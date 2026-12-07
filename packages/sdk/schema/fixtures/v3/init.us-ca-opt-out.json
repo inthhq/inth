@@ -2,7 +2,7 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:d3c49ff181f4a9d02fe7c4da813e325e9ee041a1cbc1641440f9a7a10e0b6d46",
-		"digest": "artifact:73751b06eb196277b59bfad78abb6f624ff01f96a6de615ef0b331df2a8111a6",
+		"digest": "artifact:4f0a6793f3d8b81064a837b5e0eec581c0483a4854e601aa0807688277a02446",
 		"engine": "0.0.0+e1",
 		"registration": null,
 		"release": "release:test"
@@ -54,23 +54,7 @@
 				"from": "2026-01-01T00:00:00Z"
 			}
 		},
-		"duties": {
-			"noticeAtCollection": true,
-			"signalStatus": true,
-			"languagesOffer": ["en"],
-			"languageDefault": "en",
-			"gpc": [
-				{
-					"activity": "sale",
-					"handling": "required"
-				},
-				{
-					"activity": "share",
-					"handling": "required"
-				}
-			]
-		},
-		"hash": "policy:d2312ea16e38249f5a2091cdd0a557d7e83aa87e7f310e458a3195234ceb67b5",
+		"hash": "policy:6b2d818d9b3e5c2b83f8f897c061c8208fab2b17837ae6d84f1ac22bff810fe7",
 		"notices": [
 			{
 				"id": "us-ca:gpc",
@@ -130,7 +114,7 @@
 				"service": null,
 				"synthetic": false,
 				"vendor": null,
-				"requires": ["notice-at-collection", "two-step-lift"]
+				"requires": ["notice-at-collection", "two-step-opt-back-in"]
 			},
 			{
 				"id": "purpose:necessary",
@@ -175,9 +159,25 @@
 				},
 				"agentPermissionMayBeRequired": true,
 				"icon": "ca-privacy-options",
-				"twoStepLift": true
+				"twoStepOptBackIn": true
 			}
 		],
+		"settings": {
+			"noticeAtCollection": true,
+			"signalStatus": true,
+			"languagesOffer": ["en"],
+			"languageDefault": "en",
+			"gpc": [
+				{
+					"activity": "sale",
+					"handling": "required"
+				},
+				{
+					"activity": "share",
+					"handling": "required"
+				}
+			]
+		},
 		"signals": [
 			{
 				"activity": "sale",
@@ -192,7 +192,7 @@
 				"signal": "gpc"
 			}
 		],
-		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+		"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 	},
 	"resolution": {
 		"age": {
@@ -232,14 +232,14 @@
 			["control.save", "Save choices", false, "en"],
 			["control.signal-status", "Opt-Out Request Honored", true, "en"],
 			["status.exercised", "Request honored", false, "en"],
-			["control.lift", "Allow again", false, "en"],
+			["control.opt-back-in", "Opt back in", false, "en"],
 			[
-				"confirm.lift",
-				"Confirm that you want to allow this again.",
+				"confirm.opt-back-in",
+				"Confirm that you want to opt back in.",
 				false,
 				"en"
 			],
-			["confirm.lift.yes", "Confirm", false, "en"],
+			["confirm.opt-back-in.yes", "Confirm", false, "en"],
 			["control.cancel", "Keep opted out", false, "en"],
 			["note.needs-guardian", "Needs a parent or guardian", false, "en"],
 			[
@@ -287,7 +287,7 @@
 			["right.option.protect", "Opt out", false, "en"],
 			["right.option.allow", "Allow", false, "en"],
 			[
-				"confirm.lift.description",
+				"confirm.opt-back-in.description",
 				"Confirming ends your opt-out on this browser.",
 				false,
 				"en"
@@ -359,6 +359,6 @@
 				"en"
 			]
 		],
-		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+		"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 	}
 }

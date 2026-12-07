@@ -63,7 +63,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -223,7 +223,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -372,9 +371,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -478,7 +478,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
+					"artifact": "artifact:09a44456f5bec70addc907869ebc7c16aaabf874c193fc9b46fa50be25d34773",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -565,15 +565,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -764,6 +755,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -779,7 +779,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+					"hash": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580"
 				},
 				"state": {
 					"grants": [],
@@ -850,7 +850,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
+					"artifact": "artifact:09a44456f5bec70addc907869ebc7c16aaabf874c193fc9b46fa50be25d34773",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1082,15 +1082,6 @@
 						"status": "active",
 						"territory": "US-CA"
 					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -1286,6 +1277,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -1301,7 +1301,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:f7966d9c86409b9ef3bad46c5082a9c9206a258812494853b327b82cef854b03"
+					"hash": "policy:e0e4a17d2e92230a650b304874c2fbdf4908e0c2a2250749656a0e98c7d28dc5"
 				},
 				"state": {
 					"grants": [
@@ -1359,7 +1359,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
+					"artifact": "artifact:f23855a36d2d76f0fb089c70eee12b4744095273ded2b772f521991666232b07",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1429,7 +1429,7 @@
 							"operation": "stats",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1447,7 +1447,6 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -1561,9 +1560,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+					"hash": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 				},
 				"state": {
 					"grants": [],
@@ -1617,7 +1617,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
+					"artifact": "artifact:f23855a36d2d76f0fb089c70eee12b4744095273ded2b772f521991666232b07",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1687,7 +1687,7 @@
 							"operation": "stats",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1705,7 +1705,6 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -1819,9 +1818,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+					"hash": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 				},
 				"state": {
 					"grants": [],
@@ -1874,7 +1874,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:7c96de2e37c7a63fe609d49bc1fea3367ead845499629ecfe2d3b68ed31a9928",
+					"artifact": "artifact:6231887385b38b822699ef8ca6066bc427aefa1fc88abf5d783aa64014e14376",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2019,7 +2019,6 @@
 						"status": "fallback",
 						"territory": null
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -2116,9 +2115,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:a244eadff64581100c6cea2e84222118b74f608597a45916453524fd4fb86066"
+					"hash": "policy:55a24a88271f9796bcc478b5010a0bb89f7af17fbed5eb9964544ca7ee6d1aab"
 				},
 				"state": {
 					"grants": [],
@@ -2171,7 +2171,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:66b9f728f929e769deba096508785d74f7f92e51595bcf67f21d24b74a13b046",
+					"artifact": "artifact:4ea1d0d61ea8dfadc2013568e577d879b40d8577df24b9e158170e66268345cc",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2234,10 +2234,6 @@
 						},
 						"status": "active",
 						"territory": "FR"
-					},
-					"duties": {
-						"rejectOnFirstLayer": true,
-						"equalProminence": true
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -2312,9 +2308,13 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {
+						"rejectOnFirstLayer": true,
+						"equalProminence": true
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:8807cdc4c05038fb3a1ace46cad1779ef86c08935cb032fb0c80ac0351b1b685"
+					"hash": "policy:e4529a0957fc72fcc6b9c8f4c1eec05a3f7ecd1fc9a7bdc008b4116f09080792"
 				},
 				"state": {
 					"grants": [
@@ -2413,7 +2413,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:087d8db39a50231e0e0a41925a5b409e6eb0b6b71fa1414c5bd74afcc0bb4f44",
+					"artifact": "artifact:3c6bb03843a92b9150d21138529c8734dd2ab60c96f2fa650504c395473b3598",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2452,18 +2452,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							},
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -2559,6 +2547,18 @@
 							]
 						}
 					],
+					"settings": {
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							},
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -2580,7 +2580,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:2f3dc2f5b482257d8ea3a127db4b5f779c4b4796baa8018f1c4bc63033de0286"
+					"hash": "policy:a64340454cdd6c62ee86434d72c06a3a0e4c21ef8a493b4a45eeb69160a8ddb6"
 				},
 				"state": {
 					"grants": [],
@@ -2654,7 +2654,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:c3b10883e7021a5352f4e9bbb779a55fc863099ec6c47cd8d2c9b03a788634d1",
+					"artifact": "artifact:f47e138fdf133e2f89572f3b94ab19a2b56b51b590b601cda939b31a764d932d",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2718,7 +2718,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -2817,9 +2816,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:e17120f631f77ad303d2450cb12b22e5d057ccc2396811dadda051e7c2d525fe"
+					"hash": "policy:1401f4e84d7e2d5c96bc5bcfe0c1596fdf1cfd2e9f8f68cd95369addf4f89f4b"
 				},
 				"state": {
 					"grants": [],
@@ -2884,7 +2884,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3044,7 +3044,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -3193,9 +3192,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -3278,7 +3278,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3438,7 +3438,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -3587,9 +3586,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -3660,7 +3660,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3820,7 +3820,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -3969,9 +3968,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -4041,7 +4041,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4201,7 +4201,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -4350,9 +4349,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -4434,7 +4434,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4594,7 +4594,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -4743,9 +4742,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -4834,7 +4834,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:42247eeb315591b6d6c91e48810bb6c60e5ce642dde1748735fdad7bab4b4595",
+					"artifact": "artifact:1bde61e929e64539d623fcefba82ee4374ec412d44af840950f6e7b515ba6330",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4933,9 +4933,6 @@
 						},
 						"status": "active",
 						"territory": "XT"
-					},
-					"duties": {
-						"vendors": "choice"
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -5048,9 +5045,12 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {
+						"vendors": "choice"
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+					"hash": "policy:00fa9e6ea1698d772aad09d2ee3a4269dc04e33446a1ed5b3bbc443a6975c545"
 				},
 				"state": {
 					"grants": [
@@ -5118,7 +5118,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:42247eeb315591b6d6c91e48810bb6c60e5ce642dde1748735fdad7bab4b4595",
+					"artifact": "artifact:1bde61e929e64539d623fcefba82ee4374ec412d44af840950f6e7b515ba6330",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -5217,9 +5217,6 @@
 						},
 						"status": "active",
 						"territory": "XT"
-					},
-					"duties": {
-						"vendors": "choice"
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -5332,9 +5329,12 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {
+						"vendors": "choice"
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+					"hash": "policy:00fa9e6ea1698d772aad09d2ee3a4269dc04e33446a1ed5b3bbc443a6975c545"
 				},
 				"state": {
 					"grants": [
@@ -5422,7 +5422,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:42247eeb315591b6d6c91e48810bb6c60e5ce642dde1748735fdad7bab4b4595",
+					"artifact": "artifact:1bde61e929e64539d623fcefba82ee4374ec412d44af840950f6e7b515ba6330",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -5521,9 +5521,6 @@
 						},
 						"status": "active",
 						"territory": "XT"
-					},
-					"duties": {
-						"vendors": "choice"
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -5636,9 +5633,12 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {
+						"vendors": "choice"
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+					"hash": "policy:00fa9e6ea1698d772aad09d2ee3a4269dc04e33446a1ed5b3bbc443a6975c545"
 				},
 				"state": {
 					"grants": [
@@ -5734,7 +5734,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:91962ebee7fec1fe27200d1800cfa7ccc5e3d0916ff675948e56594ea2668dd1",
+					"artifact": "artifact:080c37a57b7707e7785639f03d82fc032aeb951ceb94bf0139c2bb09c8123b55",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -5858,9 +5858,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"vendors": "choice"
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -5974,9 +5971,12 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {
+						"vendors": "choice"
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:c8aebaad2bfcedf97a3a695e88916cc7ed76128745089ffe0edb96ee72c1ed6e"
+					"hash": "policy:07eae8271684fdabcd8c7c14b5d2e304f4d9a3140859cd2fcf485f35ef41a1e1"
 				},
 				"state": {
 					"grants": [
@@ -6071,7 +6071,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:eb6ea6059f1b661cf7e6a7c0691f1b5ce1a341b6152c3b9592cb55750542516d",
+					"artifact": "artifact:945069e5c4dfd60b0ca626910deea6a6ccd5105ed16d21382b0828e8911d31d6",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -6182,9 +6182,6 @@
 						},
 						"status": "active",
 						"territory": "XT"
-					},
-					"duties": {
-						"vendors": "choice"
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -6324,9 +6321,12 @@
 							]
 						}
 					],
+					"settings": {
+						"vendors": "choice"
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:0b7202a735e9a7eef2e815511f0122b689648c9b18e7373aa4edd848effa6447"
+					"hash": "policy:e2e3bb46e7439004e80f69bd13903e279df560a90aa3531fc46a38f515def239"
 				},
 				"state": {
 					"grants": [
@@ -6409,7 +6409,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:97cdbfae2d3a91ff31da18b24154c63dff4ffd11c102bd0e943d5f605ba0a415",
+					"artifact": "artifact:e4980f7f4d60ebf8fc229b834a849af3befd5564bf2cfa55aac53a3ff2b1c772",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -6508,9 +6508,6 @@
 						},
 						"status": "active",
 						"territory": "XT"
-					},
-					"duties": {
-						"vendors": "choice"
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -6633,9 +6630,12 @@
 							]
 						}
 					],
+					"settings": {
+						"vendors": "choice"
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:964d9d5a521db73105289073820c6e219124251393ee3966aa7df0d228040b78"
+					"hash": "policy:3c2265a075ceedbd6f3c304b3f66b3ed90479948c2364847338bf02c097942b6"
 				},
 				"state": {
 					"grants": [
@@ -6734,7 +6734,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0cc89bb3c7832bd5b1d2eaba2e30072097da39b275788142c3536f60ebd8495a",
+					"artifact": "artifact:a23442b9327b6684ee82b7817d9e62e6fb02fe6ce0b94d3cb589871f46f7bb78",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -6833,9 +6833,6 @@
 						},
 						"status": "active",
 						"territory": "XT"
-					},
-					"duties": {
-						"vendors": "choice"
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -6950,9 +6947,12 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {
+						"vendors": "choice"
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:f8256ff8f7cf1971a50770a2dc2dbe2539fec598b3b71397be260f20a5a837e4"
+					"hash": "policy:f477bd3802b0912a4fa2a35f710d2a0c6161fe70c5ceb60dc20fc47b0860bca4"
 				},
 				"state": {
 					"grants": [
@@ -7033,7 +7033,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -7193,12 +7193,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"consentMax": [
-							"P13M",
-							"P1Y"
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -7347,9 +7341,15 @@
 							]
 						}
 					],
+					"settings": {
+						"consentMax": [
+							"P13M",
+							"P1Y"
+						]
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -7422,7 +7422,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -7582,12 +7582,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"consentMax": [
-							"P1M",
-							"P40DT2H30M"
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -7736,9 +7730,15 @@
 							]
 						}
 					],
+					"settings": {
+						"consentMax": [
+							"P1M",
+							"P40DT2H30M"
+						]
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -7823,7 +7823,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -7983,12 +7983,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"consentMax": [
-							"P13M",
-							"P1Y"
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -8137,9 +8131,15 @@
 							]
 						}
 					],
+					"settings": {
+						"consentMax": [
+							"P13M",
+							"P1Y"
+						]
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -8212,7 +8212,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -8372,12 +8372,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"consentMax": [
-							"P10000Y",
-							"P99999999999999999999D"
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -8526,9 +8520,15 @@
 							]
 						}
 					],
+					"settings": {
+						"consentMax": [
+							"P10000Y",
+							"P99999999999999999999D"
+						]
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -8613,7 +8613,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -8773,14 +8773,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"invalidateGrantsBefore": {
-							"marketing": "2026-05-01T00:00:04Z"
-						},
-						"consentMax": [
-							"P1Y"
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -8929,9 +8921,17 @@
 							]
 						}
 					],
+					"settings": {
+						"invalidateGrantsBefore": {
+							"marketing": "2026-05-01T00:00:04Z"
+						},
+						"consentMax": [
+							"P1Y"
+						]
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -9016,7 +9016,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -9176,9 +9176,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"vendors": "choice"
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -9327,9 +9324,12 @@
 							]
 						}
 					],
+					"settings": {
+						"vendors": "choice"
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -9408,7 +9408,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -9568,7 +9568,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -9717,9 +9716,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -9827,7 +9827,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -9987,7 +9987,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -10136,9 +10135,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -10242,7 +10242,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -10402,7 +10402,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -10551,9 +10550,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -10648,7 +10648,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -10820,7 +10820,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -10969,9 +10968,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -11070,7 +11070,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -11230,7 +11230,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -11379,9 +11378,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [
@@ -11482,7 +11482,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -11642,7 +11642,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -11663,7 +11662,7 @@
 							"vendor": "acme",
 							"requires": [
 								"future-flag",
-								"two-step-lift"
+								"two-step-opt-back-in"
 							]
 						},
 						{
@@ -11795,9 +11794,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [],
@@ -11808,7 +11808,7 @@
 				},
 				"semantics": [
 					"age-range",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				]
 			},
 			"name": "prohibited-and-semantics",
@@ -11894,7 +11894,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
+					"artifact": "artifact:09a44456f5bec70addc907869ebc7c16aaabf874c193fc9b46fa50be25d34773",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -11981,15 +11981,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -12180,6 +12171,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -12195,7 +12195,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+					"hash": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580"
 				},
 				"state": {
 					"grants": [],
@@ -12258,7 +12258,7 @@
 						{
 							"activity": "sale",
 							"firstSeenAt": "2026-05-01T00:00:07Z",
-							"liftedAt": "2026-05-01T00:00:08Z",
+							"optedBackInAt": "2026-05-01T00:00:08Z",
 							"requestId": "s-7",
 							"right": "us-ca:opt-out-sale",
 							"scope": "device",
@@ -12330,7 +12330,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -12490,12 +12490,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"noticeRepeat": [
-							"P6M",
-							"P200D"
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -12654,9 +12648,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeRepeat": [
+							"P6M",
+							"P200D"
+						]
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [],
@@ -12733,7 +12733,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -12892,11 +12892,6 @@
 						},
 						"status": "active",
 						"territory": "XT"
-					},
-					"duties": {
-						"noticeRepeat": [
-							"P6M"
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -13056,9 +13051,14 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeRepeat": [
+							"P6M"
+						]
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [],
@@ -13133,7 +13133,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -13293,7 +13293,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -13442,9 +13441,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [],
@@ -13515,7 +13515,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
+					"artifact": "artifact:f23855a36d2d76f0fb089c70eee12b4744095273ded2b772f521991666232b07",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -13525,7 +13525,7 @@
 							"operation": "purpose:analytics",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -13585,7 +13585,7 @@
 							"operation": "stats",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -13603,7 +13603,6 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -13717,9 +13716,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+					"hash": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 				},
 				"state": {
 					"grants": [],
@@ -13804,7 +13804,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
+					"artifact": "artifact:f23855a36d2d76f0fb089c70eee12b4744095273ded2b772f521991666232b07",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -13814,7 +13814,7 @@
 							"operation": "purpose:analytics",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -13874,7 +13874,7 @@
 							"operation": "stats",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -13891,9 +13891,6 @@
 						},
 						"status": "active",
 						"territory": "FR"
-					},
-					"duties": {
-						"noticeAtCollection": true
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -14008,9 +14005,12 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {
+						"noticeAtCollection": true
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+					"hash": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 				},
 				"state": {
 					"grants": [],
@@ -14068,7 +14068,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
+					"artifact": "artifact:f23855a36d2d76f0fb089c70eee12b4744095273ded2b772f521991666232b07",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -14138,7 +14138,7 @@
 							"operation": "stats",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -14156,7 +14156,6 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -14270,9 +14269,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+					"hash": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 				},
 				"state": {
 					"grants": [],
@@ -14349,7 +14349,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -14508,11 +14508,6 @@
 						},
 						"status": "active",
 						"territory": "XT"
-					},
-					"duties": {
-						"refusalMin": [
-							"P6M"
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -14663,9 +14658,14 @@
 							]
 						}
 					],
+					"settings": {
+						"refusalMin": [
+							"P6M"
+						]
+					},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"state": {
 					"grants": [],
@@ -14726,7 +14726,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:8c18e2301edb0fb5b206b8dcf67d884ccafa8a7085264edfeea50d5815d1de67",
+					"artifact": "artifact:c0df10ca2d1f892cae17b973649a65303d0ff932089291f242baa8f6c0e9f5c9",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -14814,7 +14814,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -14906,6 +14905,7 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
 					"appearance": {
@@ -14921,7 +14921,7 @@
 						"buttonStyle": "outlined",
 						"emphasis": "equal"
 					},
-					"hash": "policy:0e75e4e97073333afed280d11c26c901501db591df0a88b5b59b3631ed3e679d"
+					"hash": "policy:8b824292fc5bee465e8bbad85434ecdec2d29e5e388eb569d187c9aed224dc67"
 				},
 				"state": {
 					"grants": [],
@@ -14970,7 +14970,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1e0ca9545476140d56c204cf2ce249644afda854d8b57acfa4944230fb2631f7",
+					"artifact": "artifact:d5ff1fe72e8c7aab2c67375f1d2fef96e047d33d208de16644bfaec231601c43",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -15058,7 +15058,6 @@
 						"status": "active",
 						"territory": "DE"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -15179,9 +15178,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
-					"templateSet": "template-set:3bfab7a3ae838c1ba05f7c6357467c9597ad9d62e2aca76677d17abcf020fbde",
-					"hash": "policy:0be059120875267256b9d32477a21a459164df9d908c138762ef03d828e8a4cb"
+					"templateSet": "template-set:c6687236374af7ff78db4799859c77bfcc45fe7be1600b78bfec58b3638b23ca",
+					"hash": "policy:37e81db45530efdd549e35ca85c9774a994048040fa9f78159b5029cd518d224"
 				},
 				"state": {
 					"grants": [],
@@ -15230,7 +15230,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1e0ca9545476140d56c204cf2ce249644afda854d8b57acfa4944230fb2631f7",
+					"artifact": "artifact:d5ff1fe72e8c7aab2c67375f1d2fef96e047d33d208de16644bfaec231601c43",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -15318,7 +15318,6 @@
 						"status": "active",
 						"territory": "US-CA"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -15439,9 +15438,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
-					"templateSet": "template-set:f8e6bec3dc67f5a302b6234ff78c8061f95efcd7b8613eb9e8ae16a8d736f368",
-					"hash": "policy:e70feaa75509435f04632cd0e1675b76153c0871dd65e05f39f31ca0e642fefa"
+					"templateSet": "template-set:a16864d8e0b1bacddd3d88012c8bbeca4ee0a6b6b30d1b0491ca41fdc895e8fd",
+					"hash": "policy:58fe17f161a5274fe805d1210959f8697b4698612b1c1706df460840d6fd6231"
 				},
 				"state": {
 					"grants": [],

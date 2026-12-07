@@ -10,7 +10,7 @@ headless when you need markup the stock components cannot produce.
 | --- | --- |
 | Keep the markup, drop Inth's styles | Set `noStyle` on the provider or on one component, and style the `data-*` attributes and slot classes. |
 | Your own banner, stock settings | `getHeadlessConsent()` for the banner, `<ConsentBanner showPrompt={false} />` for reopened settings. This page's example. |
-| Your own settings too | Add `getConsentManager()` for the category list and the draft. |
+| Your own settings too | Add `getConsentStore()` for the category list and the draft. |
 
 The provider, scripts, `ConsentGate` and the stored choice work the same with
 any of them. You only replace the markup.

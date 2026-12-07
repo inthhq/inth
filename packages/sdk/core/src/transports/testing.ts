@@ -1,9 +1,9 @@
 /**
  * The transport behind `testing()`: it resolves the recommended
- * policy pack locally and sends nothing.
+ * policy locally and sends nothing.
  *
  * Only testing entries import this module, such as `@inth/sdk/testing`
- * and `@inth/react/testing`, so the policy pack and the resolver stay out
+ * and `@inth/react/testing`, so the policy and the resolver stay out
  * of every app that sets `projectUrl`.
  *
  * @packageDocumentation

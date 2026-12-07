@@ -21,7 +21,7 @@ A fixture run (`--es INTH_FIXTURE_SCENARIO demo-category`, `demo-notice`,
 `demo-iab` or `demo-california`) also reads `INTH_FIXTURE_BRANDING` (`inth`, `c15t`, or `hidden` for
 the backend's `none`) and `INTH_FIXTURE_INIT_PATCH`, a JSON object merged over
 the fixture's `/init` answer. For example,
-`--es INTH_FIXTURE_INIT_PATCH '{"policy":{"presentation":{"block":true},"duties":{"pageBlocking":"allowed"}}}'`
+`--es INTH_FIXTURE_INIT_PATCH '{"policy":{"presentation":{"block":true},"settings":{"pageBlocking":"allowed"}}}'`
 serves a policy that blocks the app. The IAB scenario serves the TCF adapter and
 the vendor list from `fixtures/iab-init.json`, as the iOS demo does. On Android,
 `--es INTH_FIXTURE_VENDOR_LIST official` serves the official vendor list excerpt

@@ -37,7 +37,7 @@ extension Policy {
         case object
         case optOut = "opt-out"
         case limit
-        case lift
+        case optBackIn = "opt-back-in"
         case acknowledge
         case dismiss
         case signal
@@ -393,9 +393,9 @@ extension Policy {
         public let firstSeenAt: String
         public let seq: Int
         public let requestId: String
-        public let liftedAt: String?
-        public let liftedRevision: String?
-        public let absentAfterLift: Bool?
+        public let optedBackInAt: String?
+        public let optedBackInRevision: String?
+        public let absentAfterOptBackIn: Bool?
 
         public init(
             signal: SignalKind,
@@ -405,9 +405,9 @@ extension Policy {
             firstSeenAt: String,
             seq: Int,
             requestId: String,
-            liftedAt: String? = nil,
-            liftedRevision: String? = nil,
-            absentAfterLift: Bool? = nil
+            optedBackInAt: String? = nil,
+            optedBackInRevision: String? = nil,
+            absentAfterOptBackIn: Bool? = nil
         ) {
             self.signal = signal
             self.activity = activity
@@ -416,14 +416,14 @@ extension Policy {
             self.firstSeenAt = firstSeenAt
             self.seq = seq
             self.requestId = requestId
-            self.liftedAt = liftedAt
-            self.liftedRevision = liftedRevision
-            self.absentAfterLift = absentAfterLift
+            self.optedBackInAt = optedBackInAt
+            self.optedBackInRevision = optedBackInRevision
+            self.absentAfterOptBackIn = absentAfterOptBackIn
         }
     }
 
     /// Step 1 state for a right that requires a two-step lift.
-    public struct PendingLift: Equatable, Hashable, Sendable {
+    public struct PendingOptBackIn: Equatable, Hashable, Sendable {
         public let right: String
         public let scope: Scope
         public let requestId: String
@@ -472,7 +472,7 @@ extension Policy {
         case alreadyActive = "already-active"
         case stepMismatch = "step-mismatch"
         case stepExpired = "step-expired"
-        case nothingToLift = "nothing-to-lift"
+        case nothingToOptBackIn = "nothing-to-opt-back-in"
         case needsSignedPermission = "needs-signed-permission"
     }
 
@@ -554,7 +554,7 @@ extension Policy {
         public let rights: [RightRestriction]
         public let objections: [Objection]
         public let signals: [SignalRestriction]
-        public let pendingLifts: [PendingLift]
+        public let pendingOptBackIns: [PendingOptBackIn]
         public let cleared: ClearedRestrictions
         public let acknowledgements: [Acknowledgement]
         public let adapters: ScopedAdapters
@@ -570,7 +570,7 @@ extension Policy {
             rights: [RightRestriction],
             objections: [Objection],
             signals: [SignalRestriction],
-            pendingLifts: [PendingLift],
+            pendingOptBackIns: [PendingOptBackIn],
             cleared: ClearedRestrictions,
             acknowledgements: [Acknowledgement],
             adapters: ScopedAdapters,
@@ -585,7 +585,7 @@ extension Policy {
             self.rights = rights
             self.objections = objections
             self.signals = signals
-            self.pendingLifts = pendingLifts
+            self.pendingOptBackIns = pendingOptBackIns
             self.cleared = cleared
             self.acknowledgements = acknowledgements
             self.adapters = adapters
@@ -646,7 +646,7 @@ extension Policy {
             rights: [],
             objections: [],
             signals: [],
-            pendingLifts: [],
+            pendingOptBackIns: [],
             cleared: ClearedRestrictions(),
             acknowledgements: [],
             adapters: ScopedAdapters(),
@@ -691,7 +691,7 @@ enum PolicyStateEngine {
 
     static func classifyAction(_ action: Policy.Action) -> ActionClass {
         switch action {
-        case .grant, .lift:
+        case .grant, .optBackIn:
             return .expanding
         case .refuse, .withdraw, .object, .optOut, .limit, .signal:
             return .restrictive
@@ -845,7 +845,7 @@ enum PolicyStateEngine {
         let objected = objections
             .filter { overlap(mine, keyEntities(policy, $0.operation)) }
             .map(recorded)
-        if act.action == .lift {
+        if act.action == .optBackIn {
             return objected
         }
 
@@ -934,7 +934,7 @@ enum PolicyStateEngine {
         var rights: [Policy.RightRestriction]?
         var objections: [Policy.Objection]?
         var signals: [Policy.SignalRestriction]?
-        var pendingLifts: [Policy.PendingLift]?
+        var pendingOptBackIns: [Policy.PendingOptBackIn]?
         var cleared: Policy.ClearedRestrictions?
         var acknowledgements: [Policy.Acknowledgement]?
     }
@@ -957,7 +957,7 @@ enum PolicyStateEngine {
             rights: patch.rights ?? state.rights,
             objections: patch.objections ?? state.objections,
             signals: patch.signals ?? state.signals,
-            pendingLifts: patch.pendingLifts ?? state.pendingLifts,
+            pendingOptBackIns: patch.pendingOptBackIns ?? state.pendingOptBackIns,
             cleared: patch.cleared ?? state.cleared,
             acknowledgements: patch.acknowledgements ?? state.acknowledgements,
             adapters: state.adapters,
@@ -998,7 +998,7 @@ enum PolicyStateEngine {
             rights: candidate.rights,
             objections: candidate.objections,
             signals: candidate.signals,
-            pendingLifts: candidate.pendingLifts,
+            pendingOptBackIns: candidate.pendingOptBackIns,
             cleared: candidate.cleared,
             acknowledgements: candidate.acknowledgements,
             adapters: adapters,
@@ -1031,7 +1031,7 @@ enum PolicyStateEngine {
             rights: state.rights,
             objections: state.objections,
             signals: state.signals,
-            pendingLifts: state.pendingLifts,
+            pendingOptBackIns: state.pendingOptBackIns,
             cleared: state.cleared,
             acknowledgements: state.acknowledgements,
             adapters: state.adapters,
@@ -1065,7 +1065,7 @@ enum PolicyStateEngine {
         case refused(Policy.IneffectiveReason)
     }
 
-    private static func grantor(_ act: Policy.Act, _ duties: Policy.ResolvedDuties) -> GrantorResult {
+    private static func grantor(_ act: Policy.Act, _ settings: Policy.ResolvedSettings) -> GrantorResult {
         let actor = act.actor
         if act.scope == .knownPerson && actor.authorization == nil {
             return .refused(.needsAuthority)
@@ -1079,7 +1079,7 @@ enum PolicyStateEngine {
             if actor.confirmedBy == .guardian && actor.authorization?.kind != .guardian {
                 return .refused(.needsGuardian)
             }
-            return (duties.agentsGrant == .allowed || actor.confirmedBy != nil)
+            return (settings.agentsGrant == .allowed || actor.confirmedBy != nil)
                 ? .granted(.agent)
                 : .refused(.needsPerson)
         case .business, .operator, .system:
@@ -1108,13 +1108,13 @@ enum PolicyStateEngine {
         let built = builtAtSeq(state, act)
         var cleared: [Policy.SignalRestriction] = []
         let signals: [Policy.SignalRestriction] = state.signals.map { s in
-            if s.liftedAt == nil || s.absentAfterLift == true {
+            if s.optedBackInAt == nil || s.absentAfterOptBackIn == true {
                 return s
             }
             let seen = act.scope == s.scope
                 ? built
                 : revisionSeq(act.observed.revisions[s.scope])
-            let lifted = revisionSeq(s.liftedRevision ?? Policy.rootRevision)
+            let lifted = revisionSeq(s.optedBackInRevision ?? Policy.rootRevision)
             guard let seen, let lifted, seen >= lifted else {
                 return s
             }
@@ -1126,9 +1126,9 @@ enum PolicyStateEngine {
                 firstSeenAt: s.firstSeenAt,
                 seq: s.seq,
                 requestId: s.requestId,
-                liftedAt: s.liftedAt,
-                liftedRevision: s.liftedRevision,
-                absentAfterLift: true
+                optedBackInAt: s.optedBackInAt,
+                optedBackInRevision: s.optedBackInRevision,
+                absentAfterOptBackIn: true
             )
             cleared.append(next)
             return next
@@ -1146,7 +1146,7 @@ enum PolicyStateEngine {
             rights: state.rights,
             objections: state.objections,
             signals: signals,
-            pendingLifts: state.pendingLifts,
+            pendingOptBackIns: state.pendingOptBackIns,
             cleared: state.cleared,
             acknowledgements: state.acknowledgements,
             adapters: state.adapters,
@@ -1176,7 +1176,7 @@ enum PolicyStateEngine {
         act: Policy.Act,
         policy: Policy.ResolvedPolicy,
         right: String,
-        pendingLifts: [Policy.PendingLift]
+        pendingOptBackIns: [Policy.PendingOptBackIn]
     ) -> Policy.Transition {
         let scope = effectiveScope(act)
         let applied = rightAppliedScope(act, policy)
@@ -1194,7 +1194,7 @@ enum PolicyStateEngine {
         let transition = commit(
             state,
             act: act,
-            patch: Patch(rights: rights, pendingLifts: pendingLifts),
+            patch: Patch(rights: rights, pendingOptBackIns: pendingOptBackIns),
             scope: applied
         )
         if !deviceOnly {
@@ -1221,7 +1221,7 @@ enum PolicyStateEngine {
             rights: s.rights,
             objections: s.objections,
             signals: s.signals,
-            pendingLifts: s.pendingLifts,
+            pendingOptBackIns: s.pendingOptBackIns,
             cleared: s.cleared,
             acknowledgements: s.acknowledgements,
             adapters: s.adapters,
@@ -1255,13 +1255,13 @@ enum PolicyStateEngine {
         case .operations, .purposes, .separate, .notice, .prompt:
             break
         }
-        let pendingLifts = state.pendingLifts.filter { p in
+        let pendingOptBackIns = state.pendingOptBackIns.filter { p in
             !restricted.contains(p.right) || (p.scope == .knownPerson && restrictedScope == .device)
         }
 
         if act.action == .optOut || act.action == .limit {
             if case let .right(right) = act.target {
-                return restrictRight(state, act: act, policy: policy, right: right, pendingLifts: pendingLifts)
+                return restrictRight(state, act: act, policy: policy, right: right, pendingOptBackIns: pendingOptBackIns)
             }
             return reject(state, act: act, reason: .actorIneligible)
         }
@@ -1278,7 +1278,7 @@ enum PolicyStateEngine {
                 }
                 if let idx = existingIndex {
                     let existing = signals[idx]
-                    if existing.liftedAt == nil || existing.absentAfterLift != true {
+                    if existing.optedBackInAt == nil || existing.absentAfterOptBackIn != true {
                         continue
                     }
                 }
@@ -1299,7 +1299,7 @@ enum PolicyStateEngine {
                 }
             }
             return changed
-                ? commit(state, act: act, patch: Patch(signals: signals, pendingLifts: pendingLifts), scope: .device)
+                ? commit(state, act: act, patch: Patch(signals: signals, pendingOptBackIns: pendingOptBackIns), scope: .device)
                 : reject(state, act: act, reason: .alreadyActive)
         }
 
@@ -1382,7 +1382,7 @@ enum PolicyStateEngine {
     private static func expectsStepOne(
         _ state: Policy.SessionState,
         _ act: Policy.Act,
-        _ pending: Policy.PendingLift
+        _ pending: Policy.PendingOptBackIn
     ) -> Bool {
         guard let expected = expectedSeq(state, act),
               let resulting = revisionSeq(pending.resultingRevision)
@@ -1392,11 +1392,11 @@ enum PolicyStateEngine {
         return expected == resulting
     }
 
-    private static func pendingStep(_ state: Policy.SessionState, _ act: Policy.Act) -> Policy.PendingLift? {
-        guard act.action == .lift, act.step == .two, case let .right(targetRight) = act.target else {
+    private static func pendingStep(_ state: Policy.SessionState, _ act: Policy.Act) -> Policy.PendingOptBackIn? {
+        guard act.action == .optBackIn, act.step == .two, case let .right(targetRight) = act.target else {
             return nil
         }
-        return state.pendingLifts.first { p in
+        return state.pendingOptBackIns.first { p in
             p.right == targetRight
                 && p.scope == act.scope
                 && p.requestId == act.requestId
@@ -1421,7 +1421,7 @@ enum PolicyStateEngine {
                 rights: s.cleared.rights + s.rights.filter(lifted)
             )
             let signals = s.signals.map { sig -> Policy.SignalRestriction in
-                if sig.right == right && sig.scope == act.scope && sig.liftedAt == nil {
+                if sig.right == right && sig.scope == act.scope && sig.optedBackInAt == nil {
                     return Policy.SignalRestriction(
                         signal: sig.signal,
                         activity: sig.activity,
@@ -1430,28 +1430,28 @@ enum PolicyStateEngine {
                         firstSeenAt: sig.firstSeenAt,
                         seq: sig.seq,
                         requestId: sig.requestId,
-                        liftedAt: act.occurredAt,
-                        liftedRevision: "r\(s.seq + 1)",
-                        absentAfterLift: false
+                        optedBackInAt: act.occurredAt,
+                        optedBackInRevision: "r\(s.seq + 1)",
+                        absentAfterOptBackIn: false
                     )
                 }
                 return sig
             }
-            let pendingLifts = s.pendingLifts.filter { !($0.right == right && $0.scope == act.scope) }
+            let pendingOptBackIns = s.pendingOptBackIns.filter { !($0.right == right && $0.scope == act.scope) }
             return commit(
                 s,
                 act: act,
-                patch: Patch(rights: rights, signals: signals, pendingLifts: pendingLifts, cleared: cleared),
+                patch: Patch(rights: rights, signals: signals, pendingOptBackIns: pendingOptBackIns, cleared: cleared),
                 scope: act.scope
             )
         }
 
-        if definition?.twoStepLift != true {
+        if definition?.twoStepOptBackIn != true {
             return act.step == .two ? reject(state, act: act, reason: .stepMismatch) : apply(state)
         }
 
         if act.step != .two {
-            let pending = Policy.PendingLift(
+            let pending = Policy.PendingOptBackIn(
                 right: right,
                 scope: act.scope,
                 requestId: act.requestId,
@@ -1463,13 +1463,13 @@ enum PolicyStateEngine {
                 actor: act.actor.type,
                 authority: authorityOf(act)
             )
-            let filtered = state.pendingLifts.filter {
+            let filtered = state.pendingOptBackIns.filter {
                 !($0.right == right && $0.scope == act.scope && $0.requestId == act.requestId)
             }
-            return commit(state, act: act, patch: Patch(pendingLifts: filtered + [pending]), scope: act.scope)
+            return commit(state, act: act, patch: Patch(pendingOptBackIns: filtered + [pending]), scope: act.scope)
         }
 
-        guard let pending = state.pendingLifts.first(where: {
+        guard let pending = state.pendingOptBackIns.first(where: {
             $0.right == right && $0.scope == act.scope && $0.requestId == act.requestId
         }),
             pending.actor == act.actor.type,
@@ -1528,7 +1528,7 @@ enum PolicyStateEngine {
         if act.verification != .verified {
             return .refused(.unverified)
         }
-        let byResult = grantor(act, policy.duties)
+        let byResult = grantor(act, policy.settings)
         guard case let .granted(by) = byResult else {
             return byResult
         }
@@ -1543,7 +1543,7 @@ enum PolicyStateEngine {
         let lifted: (Policy.Objection) -> Bool = { keys.contains($0.operation) && $0.scope == act.scope }
         let remaining = state.objections.filter { !lifted($0) }
         if remaining.count == state.objections.count {
-            return reject(state, act: act, reason: .nothingToLift)
+            return reject(state, act: act, reason: .nothingToOptBackIn)
         }
         let cleared = Policy.ClearedRestrictions(
             refusals: state.cleared.refusals,
@@ -1621,7 +1621,7 @@ enum PolicyStateEngine {
             return reject(state, act: act, reason: reason)
         }
 
-        if act.action == .lift {
+        if act.action == .optBackIn {
             if case let .right(right) = act.target {
                 return try liftRight(state, act: act, right: right, policy: policy, receivedAt: receivedAt)
             }
@@ -1771,7 +1771,7 @@ enum PolicyStateEngine {
             return false
         }
         let refusedExact = try PolicyCalendar.parseInstant(refusedAt)
-        if let min = try PolicyCalendar.pickExact(refusedExact, policy.duties.refusalMin ?? [], earliest: false),
+        if let min = try PolicyCalendar.pickExact(refusedExact, policy.settings.refusalMin ?? [], earliest: false),
            at < min
         {
             return false
@@ -2105,7 +2105,7 @@ extension Policy.Refusal: Codable {
 extension Policy.SignalRestriction: Codable {
     private enum CodingKeys: String, CodingKey {
         case signal, activity, right, scope, firstSeenAt, seq, requestId
-        case liftedAt, liftedRevision, absentAfterLift
+        case optedBackInAt, optedBackInRevision, absentAfterOptBackIn
     }
 
     public init(from decoder: any Decoder) throws {
@@ -2117,9 +2117,9 @@ extension Policy.SignalRestriction: Codable {
         firstSeenAt = try c.decode(String.self, forKey: .firstSeenAt)
         seq = try c.decode(Int.self, forKey: .seq)
         requestId = try c.decode(String.self, forKey: .requestId)
-        liftedAt = try c.decodeIfPresent(String.self, forKey: .liftedAt)
-        liftedRevision = try c.decodeIfPresent(String.self, forKey: .liftedRevision)
-        absentAfterLift = try c.decodeIfPresent(Bool.self, forKey: .absentAfterLift)
+        optedBackInAt = try c.decodeIfPresent(String.self, forKey: .optedBackInAt)
+        optedBackInRevision = try c.decodeIfPresent(String.self, forKey: .optedBackInRevision)
+        absentAfterOptBackIn = try c.decodeIfPresent(Bool.self, forKey: .absentAfterOptBackIn)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -2131,13 +2131,13 @@ extension Policy.SignalRestriction: Codable {
         try c.encode(firstSeenAt, forKey: .firstSeenAt)
         try c.encode(seq, forKey: .seq)
         try c.encode(requestId, forKey: .requestId)
-        try c.encodeIfPresent(liftedAt, forKey: .liftedAt)
-        try c.encodeIfPresent(liftedRevision, forKey: .liftedRevision)
-        try c.encodeIfPresent(absentAfterLift, forKey: .absentAfterLift)
+        try c.encodeIfPresent(optedBackInAt, forKey: .optedBackInAt)
+        try c.encodeIfPresent(optedBackInRevision, forKey: .optedBackInRevision)
+        try c.encodeIfPresent(absentAfterOptBackIn, forKey: .absentAfterOptBackIn)
     }
 }
 
-extension Policy.PendingLift: Codable {
+extension Policy.PendingOptBackIn: Codable {
     private enum CodingKeys: String, CodingKey {
         case right, scope, requestId, at, resultingRevision
         case expectedSeq, observedSeq, observedPending, actor, authority

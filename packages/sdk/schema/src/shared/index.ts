@@ -187,6 +187,11 @@ export {
 	type PolicyResolutionNoMatch,
 	type PolicyResolutionUnconfigured,
 	type PolicyResolutionWire,
+	FALLBACK_POLICY_FINGERPRINTS,
+	FALLBACK_POLICY_ID,
+	type FallbackPolicyInput,
+	fallbackPolicyInput,
+	fallbackPolicyRule,
 	parsePolicyContractHeader,
 	readPolicyResolutionWire,
 	SAFE_FALLBACK_POLICY_FINGERPRINTS,
@@ -275,6 +280,7 @@ export {
 	type ResolvedPolicySurface,
 } from './policy/policy-surface';
 export {
+	type EeaUkPolicyRuleMode,
 	type EuropePolicyRuleMode,
 	type PolicyRulePresets,
 	policyRulePresets,

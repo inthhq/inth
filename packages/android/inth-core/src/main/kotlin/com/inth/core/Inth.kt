@@ -13,7 +13,7 @@ import com.inth.core.policies.Envelope
 import com.inth.core.policies.Purpose
 import com.inth.core.session.ConfirmOptions
 import com.inth.core.session.ConsentSession
-import com.inth.core.session.PendingLiftRequest
+import com.inth.core.session.PendingOptBackInRequest
 import com.inth.core.session.PolicyTransport
 import com.inth.core.session.PressOptions
 import com.inth.core.session.PressResult
@@ -155,16 +155,16 @@ object Inth {
 		kernel.get()?.press(control, options) ?: PressResult.Failed(com.inth.core.session.PressFailure.POLICY_PENDING)
 
 	/** Confirm step 2 of a pending two-step lift. */
-	fun confirmLift(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult =
-		kernel.get()?.confirmLift(requestId, options) ?: PressResult.Failed(com.inth.core.session.PressFailure.POLICY_PENDING)
+	fun confirmOptBackIn(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult =
+		kernel.get()?.confirmOptBackIn(requestId, options) ?: PressResult.Failed(com.inth.core.session.PressFailure.POLICY_PENDING)
 
 	/** Cancel a pending two-step lift. */
-	fun cancelLift(requestId: String) {
-		kernel.get()?.cancelLift(requestId)
+	fun cancelOptBackIn(requestId: String) {
+		kernel.get()?.cancelOptBackIn(requestId)
 	}
 
 	/** Pending two-step lifts awaiting confirmation. */
-	fun pendingLifts(): List<PendingLiftRequest> = kernel.get()?.pendingLifts().orEmpty()
+	fun pendingOptBackIns(): List<PendingOptBackInRequest> = kernel.get()?.pendingOptBackIns().orEmpty()
 
 	/** Assigned experiment arm for the active session, or `null` before [bootstrap] or when none is configured. */
 	fun experiment(): com.inth.core.session.ExperimentAssignment? = kernel.get()?.experiment()

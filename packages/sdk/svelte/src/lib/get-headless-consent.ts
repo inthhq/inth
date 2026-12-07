@@ -47,7 +47,7 @@ const sessionAct = function sessionAct(
 };
 
 /**
- * Returns the reactive consent manager controller for the current component.
+ * Returns the reactive consent store controller for the current component.
  *
  * Exposes readable session state (`effectivePermissions`, `firstLayer`,
  * `gates`, `activeUI`, `has`, `isVendorAllowed`, …) and mutators
@@ -55,29 +55,28 @@ const sessionAct = function sessionAct(
  *
  * Must be called inside a component tree wrapped in `<InthProvider>`.
  */
-export const getConsentManager =
-	function getConsentManager(): ConsentManagerState {
-		const { state } = getConsentContext();
-		const surface = getSessionSurface();
-		if (!surface) {
-			return state;
-		}
-		return Object.create(state, {
-			saveConsents: {
-				value(type: SaveType) {
-					if (surface.state.envelope) {
-						warnSessionDeprecation(
-							'getConsentManager().saveConsents',
-							'getConsentSession().control(id).press'
-						);
-						sessionAct(surface, SAVE_ACTIONS[type]);
-						return Promise.resolve();
-					}
-					return state.saveConsents(type);
-				},
+export const getConsentStore = function getConsentStore(): ConsentManagerState {
+	const { state } = getConsentContext();
+	const surface = getSessionSurface();
+	if (!surface) {
+		return state;
+	}
+	return Object.create(state, {
+		saveConsents: {
+			value(type: SaveType) {
+				if (surface.state.envelope) {
+					warnSessionDeprecation(
+						'getConsentManager().saveConsents',
+						'getConsentSession().control(id).press'
+					);
+					sessionAct(surface, SAVE_ACTIONS[type]);
+					return Promise.resolve();
+				}
+				return state.saveConsents(type);
 			},
-		}) as ConsentManagerState;
-	};
+		},
+	}) as ConsentManagerState;
+};
 
 /** No footer: the banner is not open. */
 const NO_ACTIONS = {
@@ -197,6 +196,9 @@ export const getHeadlessConsent = function getHeadlessConsent() {
 		},
 	};
 };
+
+/** @deprecated Use {@link getConsentStore}. Kept for c15t backwards compatibility. */
+export const getConsentManager = getConsentStore;
 
 export const getIAB = function getIAB(): SvelteIABState | null {
 	return getConsentContext().state.iab;

@@ -216,6 +216,10 @@ export interface ConfirmedCoverage {
  */
 export interface SavePayload {
 	subjectId: string;
+	/** Set when the choice was recorded by an agent tool rather than the visitor directly. */
+	actor?: 'agent';
+	/** Set when the choice was prepared by an agent tool for visitor confirmation. */
+	preparedBy?: 'agent';
 	/** UUID made once with the action and sent unchanged by every replay. */
 	idempotencyKey?: string;
 	subject: Readonly<ConsentSubject>;
@@ -288,13 +292,14 @@ export interface SavePayload {
 		version: 1;
 		confirmedAt: number;
 		grants: Readonly<Record<string, boolean>>;
+		partial?: true;
 	};
 }
 
 export type NativeSavePayload = SavePayload;
 
 // ---------------------------------------------------------------------------
-// Contract 2 (policy packs v2)
+// Contract 2 (policies)
 
 /**
  * Where a contract-2 press came from. A stock surface names its own; every
@@ -311,7 +316,7 @@ export type WireAction =
 	| 'object'
 	| 'opt-out'
 	| 'limit'
-	| 'lift'
+	| 'opt-back-in'
 	| 'acknowledge'
 	| 'dismiss'
 	| 'signal'
@@ -337,7 +342,7 @@ export interface WireCommand {
 		| 'notice.acknowledged'
 		| 'prompt.dismissed'
 		| 'opt_out.recorded'
-		| 'opt_out.lifted'
+		| 'opt_out.opted_back_in'
 		| 'signal.applied';
 	readonly action: WireAction;
 	/** `purpose:<p>`, `operation:<key>`, `right:<id>`, `notice:<scope>`, `prompt` or `request:<id>`. */

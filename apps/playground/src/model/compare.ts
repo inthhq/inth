@@ -36,7 +36,7 @@ const ORDER: readonly Requirement[] = [
 	'prohibited',
 	'consent',
 	'opt-out',
-	'objectable',
+	'can-object',
 	'notice',
 	'exempt',
 ];
@@ -58,7 +58,7 @@ const ACTIVITY_WORDS: Record<string, string> = {
 export const gpcWords = function gpcWords(policy: ResolvedPolicy): string {
 	const activities = [
 		...new Set(
-			(policy.duties.gpc ?? [])
+			(policy.settings.gpc ?? [])
 				.filter((g) => g.handling !== 'ignored')
 				.map((g) => g.activity)
 		),
@@ -103,7 +103,7 @@ const newVisitorState = function newVisitorState(
 
 export const linksOf = (policy: ResolvedPolicy): string[] => [
 	...policy.rights.map((r) => r.titles.en ?? r.id),
-	...(policy.duties.noticeAtCollection ? ['Notice at Collection'] : []),
+	...(policy.settings.noticeAtCollection ? ['Notice at Collection'] : []),
 	...(policy.notices.some(
 		(n) => n.id === '@settings-link' && settingsLinkShown(policy, n)
 	)
@@ -169,7 +169,7 @@ export const placeOutcome = function placeOutcome(
 		delivered: {
 			notices,
 			objectionRoutes:
-				shown && policy.duties.objectionPlacement === 'first-layer'
+				shown && policy.settings.objectionPlacement === 'first-layer'
 					? site.map((o) => o.key)
 					: [],
 		},

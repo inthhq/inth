@@ -56,15 +56,15 @@ import {
 	recompute,
 } from './session-mirror';
 import {
-	cancelLift,
-	confirmLift,
+	actingActor,
+	actingSource,
+	cancelOptBackIn,
+	confirmOptBackIn,
 	dismissing,
 	liftRefusalNow,
 	markDelivered,
 	noticeFor,
-	pendingLiftsOf,
-	actingActor,
-	actingSource,
+	pendingOptBackInsOf,
 	press,
 	wrongActor,
 } from './session-presses';
@@ -462,7 +462,7 @@ export const facade = function facade(
 			const planned = planSave(core, policy, current, submitted, options);
 			return planned.ok && planned.drafts.length > 0;
 		},
-		cancel: (requestId) => cancelLift(core, requestId),
+		cancel: (requestId) => cancelOptBackIn(core, requestId),
 		capture: () => captureOf(core, actor, scope),
 		clear: () => clearSession(core),
 		clearIdentity() {
@@ -482,16 +482,22 @@ export const facade = function facade(
 			if (
 				scope === 'device' &&
 				core.identityToken !== null &&
-				!pendingLiftsOf(core, 'device').some(
+				!pendingOptBackInsOf(core, 'device').some(
 					(p) => p.requestId === requestId
 				) &&
-				pendingLiftsOf(core, 'known-person').some(
+				pendingOptBackInsOf(core, 'known-person').some(
 					(p) => p.requestId === requestId
 				)
 			) {
-				return confirmLift(core, actor, 'known-person', requestId, options);
+				return confirmOptBackIn(
+					core,
+					actor,
+					'known-person',
+					requestId,
+					options
+				);
 			}
-			return confirmLift(core, actor, scope, requestId, options);
+			return confirmOptBackIn(core, actor, scope, requestId, options);
 		},
 		get contract() {
 			return core.contract;
@@ -668,13 +674,13 @@ export const facade = function facade(
 		get outbox() {
 			return core.outbox;
 		},
-		get pendingLifts() {
+		get pendingOptBackIns() {
 			return scope === 'device' && core.identityToken !== null
 				? [
-						...pendingLiftsOf(core, 'device'),
-						...pendingLiftsOf(core, 'known-person'),
+						...pendingOptBackInsOf(core, 'device'),
+						...pendingOptBackInsOf(core, 'known-person'),
 					]
-				: pendingLiftsOf(core, scope);
+				: pendingOptBackInsOf(core, scope);
 		},
 		get policy() {
 			return policyOf();

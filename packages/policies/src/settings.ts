@@ -1,7 +1,7 @@
 /**
  * Duty merge (spec §4). Every rule is monotone towards the stricter value,
  * so a project tighten merged with the same rules can never loosen. Period
- * duties keep every contributing period; deadlines are computed later (D7).
+ * settings keep every contributing period; deadlines are computed later (D7).
  */
 
 import { compareStrings, uniqueSorted } from './internal/order';
@@ -9,19 +9,19 @@ import { compareInstants } from './period';
 import type {
 	Activity,
 	Bcp47,
-	DeadlineDuty,
-	Duties,
+	DeadlineSetting,
+	PolicySettings,
 	Id,
 	Period,
 	Purpose,
-	ResolvedDuties,
+	ResolvedSettings,
 	Territory,
 } from './types';
 
-export interface DutyContribution {
+export interface SettingContribution {
 	/** Qualified duty row id, or `project:tighten/<n>` for a tighten entry. */
 	row: Id;
-	value: Duties;
+	value: PolicySettings;
 	/**
 	 * The contributing authority's territories that contain the place (its
 	 * most specific ones). Only `languageDefault` reads them; absent for
@@ -56,20 +56,20 @@ export const mostSpecificCandidates = function mostSpecificCandidates<
 	);
 };
 
-export interface DutyTrace {
-	duty: string;
+export interface SettingTrace {
+	setting: string;
 	rows: readonly Id[];
 	rule: string;
 }
 
-export interface MergedDuties {
-	duties: ResolvedDuties;
-	trace: readonly DutyTrace[];
+export interface MergedSettings {
+	settings: ResolvedSettings;
+	trace: readonly SettingTrace[];
 	/** Equally specific or incomparable, different `languageDefault` values (a build error). */
-	conflicts: readonly { duty: string; rows: readonly Id[] }[];
+	conflicts: readonly { setting: string; rows: readonly Id[] }[];
 }
 
-const DEADLINE_DUTIES: readonly DeadlineDuty[] = [
+const DEADLINE_SETTINGS: readonly DeadlineSetting[] = [
 	'consentMax',
 	'refusalMin',
 	'noticeRepeat',
@@ -77,7 +77,7 @@ const DEADLINE_DUTIES: readonly DeadlineDuty[] = [
 	'recordRetentionMax',
 ];
 
-const RULES: Readonly<Record<keyof Duties, string>> = {
+const RULES: Readonly<Record<keyof PolicySettings, string>> = {
 	agentsGrant: 'needs-person wins',
 	consentMax: 'keep all; earliest deadline',
 	equalProminence: 'true wins',
@@ -120,21 +120,24 @@ type GpcHandling = (typeof GPC_ORDER)[number];
 
 interface Accumulator {
 	out: Record<string, unknown>;
-	periods: Record<DeadlineDuty, Period[]>;
+	periods: Record<DeadlineSetting, Period[]>;
 	gpc: Map<Activity, GpcHandling>;
 	languages: Set<Bcp47>;
 	fields: Set<'ipAddress' | 'userAgent'>;
 	invalidate: Map<Purpose, string>;
 	language: { value: Bcp47; territories: readonly Territory[]; row: Id }[];
-	conflicts: { duty: string; rows: Id[] }[];
+	conflicts: { setting: string; rows: Id[] }[];
 }
 
-const mergeScalars = function mergeScalars(acc: Accumulator, v: Duties): void {
+const mergeScalars = function mergeScalars(
+	acc: Accumulator,
+	v: PolicySettings
+): void {
 	const { out } = acc;
 	if (v.firstLayerFloor !== undefined) {
 		out.firstLayerFloor = higher(
 			['none', 'notice', 'choice'],
-			out.firstLayerFloor as Duties['firstLayerFloor'],
+			out.firstLayerFloor as PolicySettings['firstLayerFloor'],
 			v.firstLayerFloor
 		);
 	}
@@ -205,12 +208,12 @@ const mergeScalars = function mergeScalars(acc: Accumulator, v: Duties): void {
 
 const mergeCollections = function mergeCollections(
 	acc: Accumulator,
-	v: Duties
+	v: PolicySettings
 ): void {
-	for (const duty of DEADLINE_DUTIES) {
-		const period = v[duty];
+	for (const setting of DEADLINE_SETTINGS) {
+		const period = v[setting];
 		if (period !== undefined) {
-			acc.periods[duty].push(period);
+			acc.periods[setting].push(period);
 		}
 	}
 	for (const lang of v.languagesOffer ?? []) {
@@ -237,7 +240,7 @@ const mergeCollections = function mergeCollections(
 
 const mergeLanguageDefault = function mergeLanguageDefault(
 	acc: Accumulator,
-	contribution: DutyContribution
+	contribution: SettingContribution
 ): void {
 	const value = contribution.value.languageDefault;
 	if (value === undefined || contribution.territories === undefined) {
@@ -251,11 +254,11 @@ const mergeLanguageDefault = function mergeLanguageDefault(
 	});
 };
 
-const finish = function finish(acc: Accumulator): ResolvedDuties {
+const finish = function finish(acc: Accumulator): ResolvedSettings {
 	const out: Record<string, unknown> = { ...acc.out };
-	for (const duty of DEADLINE_DUTIES) {
-		if (acc.periods[duty].length > 0) {
-			out[duty] = acc.periods[duty];
+	for (const setting of DEADLINE_SETTINGS) {
+		if (acc.periods[setting].length > 0) {
+			out[setting] = acc.periods[setting];
 		}
 	}
 	if (acc.languages.size > 0) {
@@ -278,20 +281,20 @@ const finish = function finish(acc: Accumulator): ResolvedDuties {
 			[...acc.invalidate.entries()].sort(([a], [b]) => compareStrings(a, b))
 		);
 	}
-	return out as ResolvedDuties;
+	return out as ResolvedSettings;
 };
 
-const byRow = (a: DutyContribution, b: DutyContribution): number =>
+const byRow = (a: SettingContribution, b: SettingContribution): number =>
 	compareStrings(a.row, b.row);
 
 /**
  * Merges duty rows (and tighten entries) per §4. Contributions are taken
  * in canonical row order so period lists are stable.
  */
-export const mergeDuties = function mergeDuties(
-	contributions: readonly DutyContribution[],
+export const mergeSettings = function mergeSettings(
+	contributions: readonly SettingContribution[],
 	options: MergeOptions = {}
-): MergedDuties {
+): MergedSettings {
 	const contains =
 		options.contains ?? ((a: Territory, b: Territory) => a === b);
 	const acc: Accumulator = {
@@ -329,22 +332,24 @@ export const mergeDuties = function mergeDuties(
 	acc.language = mostSpecificCandidates(acc.language, contains);
 	if (new Set(acc.language.map((c) => c.value)).size > 1) {
 		acc.conflicts.push({
-			duty: 'languageDefault',
 			rows: acc.language.map((c) => c.row),
+			setting: 'languageDefault',
 		});
 	}
 	const trace = [...traceRows.entries()]
 		.sort(([a], [b]) => compareStrings(a, b))
-		.map(([duty, rows]) => ({
-			duty,
+		.map(([setting, rows]) => ({
 			rows,
-			rule: RULES[duty as keyof Duties] ?? 'unknown',
+			rule: RULES[setting as keyof PolicySettings] ?? 'unknown',
+			setting,
 		}));
-	return { conflicts: acc.conflicts, duties: finish(acc), trace };
+	return { conflicts: acc.conflicts, settings: finish(acc), trace };
 };
 
 /** Lists keys a duty value sets to an explicit null (a build error). */
-export const nullDuties = function nullDuties(value: Duties): string[] {
+export const nullSettings = function nullSettings(
+	value: PolicySettings
+): string[] {
 	return Object.entries(value)
 		.filter(([, entry]) => entry === null)
 		.map(([key]) => key);

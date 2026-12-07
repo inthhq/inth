@@ -17,7 +17,6 @@ import type {
 	TerritoryTable,
 } from './artifact';
 import { canonicalize, digest } from './digest';
-import { nullDuties } from './duties';
 import {
 	cumulativeOverlays,
 	evalException,
@@ -38,13 +37,14 @@ import { compareStrings, sortBy, uniqueSorted } from './internal/order';
 import { validateIabTcfOptions } from './internal/tcf-options';
 import { atMostViolation, compareInstants } from './period';
 import { attestationBasis, resolveDetailed } from './resolve';
+import { nullSettings } from './settings';
 import type {
 	Activity,
 	ActivityRule,
 	AdapterConfig,
 	AgeInput,
 	CompileIssue,
-	Duties,
+	PolicySettings,
 	Exception,
 	Facts,
 	FactsAttestation,
@@ -119,7 +119,7 @@ export const COMPILE_ERROR_CODES = [
 	'authority-overlap',
 	'coverage-overlap',
 	'term-conflict',
-	'null-duty',
+	'null-setting',
 	'coverage-world',
 	'coverage-pack-kind',
 	'coverage-territory',
@@ -268,9 +268,9 @@ const replaceRowIn = function replaceRowIn(
 	const from = held ?? {
 		...pack,
 		activities: {},
-		duties: [],
 		interpretations: [],
 		rights: [],
+		settings: [],
 	};
 	const activities: Pack['activities'] = {};
 	const keys = uniqueSorted([
@@ -317,7 +317,6 @@ const replaceRowIn = function replaceRowIn(
 	return {
 		...pack,
 		activities,
-		duties: restoreRow(pack.id, pack.duties, from.duties, rowId),
 		interpretations: restoreRow(
 			pack.id,
 			pack.interpretations,
@@ -325,6 +324,7 @@ const replaceRowIn = function replaceRowIn(
 			rowId
 		),
 		rights: restoreRow(pack.id, pack.rights, from.rights, rowId),
+		settings: restoreRow(pack.id, pack.settings, from.settings, rowId),
 	};
 };
 
@@ -762,7 +762,7 @@ type RowKind =
 	| 'exception'
 	| 'raise'
 	| 'right'
-	| 'duty';
+	| 'setting';
 
 interface Located {
 	kind: RowKind;
@@ -776,8 +776,8 @@ const locate = function locate(pack: CompiledPack, id: Id): Located | null {
 	if (pack.rights.some((r) => r.id === id)) {
 		return { kind: 'right' };
 	}
-	if (pack.duties.some((r) => r.id === id)) {
-		return { kind: 'duty' };
+	if (pack.settings.some((r) => r.id === id)) {
+		return { kind: 'setting' };
 	}
 	for (const rule of pack.rules) {
 		if (rule.id === id) {
@@ -815,7 +815,6 @@ const ownRows = function ownRows(pack: Pack): CompiledPack {
 	return {
 		appliesTo: pack.appliesTo,
 		authority: pack.authority,
-		duties: pack.duties.map(q),
 		effective: pack.effective,
 		id: pack.id,
 		interpretations: pack.interpretations.map(q),
@@ -823,6 +822,7 @@ const ownRows = function ownRows(pack: Pack): CompiledPack {
 		notCoverable: pack.notCoverable,
 		rights: pack.rights.map(q),
 		rules,
+		settings: pack.settings.map(q),
 		sources: { ...pack.sources },
 		templates: [],
 		terms: pack.terms,
@@ -980,13 +980,13 @@ const applyImplements = function applyImplements(
 	}
 	return {
 		...own,
-		duties: [...keep(template.duties), ...own.duties],
 		interpretations: [
 			...keep(template.interpretations),
 			...own.interpretations,
 		],
 		rights: [...keep(template.rights), ...own.rights],
 		rules: [...copiedRules, ...ownRules.filter((r) => !mergedOwn.has(r.id))],
+		settings: [...keep(template.settings), ...own.settings],
 		sources: { ...template.sources, ...own.sources },
 		templates: uniqueSorted([
 			...own.templates,
@@ -1007,10 +1007,10 @@ const withInclude = function withInclude(
 	}
 	return {
 		...result,
-		duties: [...result.duties, ...inc.duties],
 		interpretations: [...result.interpretations, ...inc.interpretations],
 		rights: [...result.rights, ...inc.rights],
 		rules: [...result.rules, ...inc.rules],
+		settings: [...result.settings, ...inc.settings],
 		sources: { ...inc.sources, ...result.sources },
 		templates: uniqueSorted(templates),
 	};
@@ -1023,7 +1023,6 @@ const canonicalPack = function canonicalPack(pack: CompiledPack): CompiledPack {
 	return {
 		...pack,
 		appliesTo: uniqueSorted(pack.appliesTo),
-		duties: byId(pack.duties),
 		interpretations: byId(pack.interpretations),
 		rights: byId(pack.rights),
 		rules: sortBy(
@@ -1034,6 +1033,7 @@ const canonicalPack = function canonicalPack(pack: CompiledPack): CompiledPack {
 			})),
 			(r) => `${r.activity}\u0000${r.id}`
 		),
+		settings: byId(pack.settings),
 	};
 };
 
@@ -1130,8 +1130,8 @@ const rowsOf = function rowsOf(
 	for (const row of pack.rights) {
 		add(row, `packs.${pack.id}.rights.${row.id}`);
 	}
-	for (const row of pack.duties) {
-		add(row, `packs.${pack.id}.duties.${row.id}`);
+	for (const row of pack.settings) {
+		add(row, `packs.${pack.id}.settings.${row.id}`);
 	}
 	return out;
 };
@@ -1169,14 +1169,14 @@ const checkAgeRange = function checkAgeRange(
  * A pack `unknownAgeAs` must be one of `Release.ageBounds`; a tighten one
  * (`bounds` null) need only be a whole-year integer ≥ 0 (§10.12).
  */
-const checkDutyValue = function checkDutyValue(
-	value: Duties,
+const checkSettingValue = function checkSettingValue(
+	value: PolicySettings,
 	path: string,
 	bounds: ReadonlySet<number> | null,
 	issues: Issues
 ): void {
-	for (const key of nullDuties(value)) {
-		issues.error('null-duty', `${path}.${key}`);
+	for (const key of nullSettings(value)) {
+		issues.error('null-setting', `${path}.${key}`);
 	}
 	const n = value.unknownAgeAs;
 	if (
@@ -1232,10 +1232,10 @@ const checkRows = function checkRows(
 				}
 			}
 		}
-		for (const row of pack.duties) {
-			checkDutyValue(
+		for (const row of pack.settings) {
+			checkSettingValue(
 				row.value,
-				`packs.${pack.id}.duties.${row.id}`,
+				`packs.${pack.id}.settings.${row.id}`,
 				bounds,
 				issues
 			);
@@ -1254,7 +1254,7 @@ const checkGpc = function checkGpc(
 	issues: Issues
 ): void {
 	for (const pack of compiled.values()) {
-		for (const row of pack.duties) {
+		for (const row of pack.settings) {
 			const rowInterval = row.effective ?? pack.effective;
 			for (const { activity, handling } of row.value.gpc ?? []) {
 				const covered = pack.rights.some(
@@ -1265,7 +1265,7 @@ const checkGpc = function checkGpc(
 				if (handling !== 'ignored' && !covered) {
 					issues.error(
 						'gpc-without-right',
-						`packs.${pack.id}.duties.${row.id}.gpc.${activity}`
+						`packs.${pack.id}.settings.${row.id}.gpc.${activity}`
 					);
 				}
 			}
@@ -1575,7 +1575,7 @@ const checkPeriods = function checkPeriods(
 	}
 	const minima = new Set<string>();
 	for (const pack of compiled.values()) {
-		for (const row of pack.duties) {
+		for (const row of pack.settings) {
 			// A null minimum is already `null-duty`.
 			if (typeof row.value.refusalMin === 'string') {
 				minima.add(row.value.refusalMin);
@@ -1583,8 +1583,8 @@ const checkPeriods = function checkPeriods(
 		}
 	}
 	for (const t of config.tighten) {
-		if (typeof t.duties?.refusalMin === 'string') {
-			minima.add(t.duties.refusalMin);
+		if (typeof t.settings?.refusalMin === 'string') {
+			minima.add(t.settings.refusalMin);
 		}
 	}
 	// Any refusal instant t with t + reaskAfter < t + refusalMin fails (§3);
@@ -1604,8 +1604,8 @@ const checkTighten = function checkTighten(
 	issues: Issues
 ): void {
 	tighten.forEach((t, i) => {
-		if (t.duties) {
-			checkDutyValue(t.duties, `tighten.${i}.duties`, null, issues);
+		if (t.settings) {
+			checkSettingValue(t.settings, `tighten.${i}.settings`, null, issues);
 		}
 	});
 };
@@ -2342,7 +2342,7 @@ const preResolve = function preResolve(
 					}
 					recordTcfPlace(policy, place, pureGroups, tcfPlaces, tcfWithConsent);
 					const { recordRetentionMax: max, recordRetentionMin: min } =
-						policy.duties;
+						policy.settings;
 					for (const t of max && min ? DEADLINE_FIXTURES : []) {
 						const late = pickExact(t, min ?? [], 'latest');
 						const early = pickExact(t, max ?? [], 'earliest');

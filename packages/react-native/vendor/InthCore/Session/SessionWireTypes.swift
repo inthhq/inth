@@ -31,7 +31,7 @@ public enum SessionWire {
         "objection-route",
         "per-operation-switches",
         "separate-grants",
-        "two-step-lift",
+        "two-step-opt-back-in",
     ]
 
     /// Whether `version` is a valid short adapter version token (`^[A-Za-z0-9._-]{1,32}$`).
@@ -369,7 +369,31 @@ public struct SessionWireRight: Codable, Equatable, Sendable {
     public let scope: Policy.RightScope
     public let targets: [Policy.RightTarget]
     public let titles: [String: String]
-    public let twoStepLift: Bool?
+    public let twoStepOptBackIn: Bool?
+
+    private enum LegacyCodingKeys: String, CodingKey {
+        case twoStepLift
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        activities = try c.decode([Policy.Activity].self, forKey: .activities)
+        agentPermissionMayBeRequired = try c.decodeIfPresent(Bool.self, forKey: .agentPermissionMayBeRequired)
+        alternativeGroup = try c.decodeIfPresent(String.self, forKey: .alternativeGroup)
+        icon = try c.decodeIfPresent(Policy.RightIcon.self, forKey: .icon)
+        id = try c.decode(String.self, forKey: .id)
+        pack = try c.decode(String.self, forKey: .pack)
+        placement = try c.decode([Policy.RightPlacement].self, forKey: .placement)
+        scope = try c.decode(Policy.RightScope.self, forKey: .scope)
+        targets = try c.decode([Policy.RightTarget].self, forKey: .targets)
+        titles = try c.decode([String: String].self, forKey: .titles)
+        if let decoded = try c.decodeIfPresent(Bool.self, forKey: .twoStepOptBackIn) {
+            twoStepOptBackIn = decoded
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
+            twoStepOptBackIn = try legacy.decodeIfPresent(Bool.self, forKey: .twoStepLift)
+        }
+    }
 
     public init(
         activities: [Policy.Activity],
@@ -382,7 +406,7 @@ public struct SessionWireRight: Codable, Equatable, Sendable {
         scope: Policy.RightScope,
         targets: [Policy.RightTarget],
         titles: [String: String],
-        twoStepLift: Bool? = nil
+        twoStepOptBackIn: Bool? = nil
     ) {
         self.activities = activities
         self.agentPermissionMayBeRequired = agentPermissionMayBeRequired
@@ -394,7 +418,7 @@ public struct SessionWireRight: Codable, Equatable, Sendable {
         self.scope = scope
         self.targets = targets
         self.titles = titles
-        self.twoStepLift = twoStepLift
+        self.twoStepOptBackIn = twoStepOptBackIn
     }
 }
 
@@ -402,7 +426,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
     public let adapters: [Policy.ResolvedAdapter]
     public let constraints: [Policy.Constraint]
     public let coverage: Policy.CoverageStatus
-    public let duties: Policy.ResolvedDuties
+    public let settings: Policy.ResolvedSettings
     public let hash: String
     public let notices: [Policy.NoticeVersion]
     public let operations: [SessionWireOperation]
@@ -411,12 +435,21 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
     public let signals: [Policy.SignalBinding]
     public let templateSet: String?
 
+    private enum LegacyCodingKeys: String, CodingKey {
+        case duties
+    }
+
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         adapters = try c.decodeIfPresent([Policy.ResolvedAdapter].self, forKey: .adapters) ?? []
         constraints = try c.decode([Policy.Constraint].self, forKey: .constraints)
         coverage = try c.decode(Policy.CoverageStatus.self, forKey: .coverage)
-        duties = try c.decode(Policy.ResolvedDuties.self, forKey: .duties)
+        if let decoded = try c.decodeIfPresent(Policy.ResolvedSettings.self, forKey: .settings) {
+            settings = decoded
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
+            settings = try legacy.decode(Policy.ResolvedSettings.self, forKey: .duties)
+        }
         hash = try c.decode(String.self, forKey: .hash)
         notices = try c.decode([Policy.NoticeVersion].self, forKey: .notices)
         operations = try c.decode([SessionWireOperation].self, forKey: .operations)
@@ -430,7 +463,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         adapters: [Policy.ResolvedAdapter] = [],
         constraints: [Policy.Constraint],
         coverage: Policy.CoverageStatus,
-        duties: Policy.ResolvedDuties,
+        settings: Policy.ResolvedSettings,
         hash: String,
         notices: [Policy.NoticeVersion],
         operations: [SessionWireOperation],
@@ -442,7 +475,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         self.adapters = adapters
         self.constraints = constraints
         self.coverage = coverage
-        self.duties = duties
+        self.settings = settings
         self.hash = hash
         self.notices = notices
         self.operations = operations
@@ -457,7 +490,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         try c.encode(adapters, forKey: .adapters)
         try c.encode(constraints, forKey: .constraints)
         try c.encode(coverage, forKey: .coverage)
-        try c.encode(duties, forKey: .duties)
+        try c.encode(settings, forKey: .settings)
         try c.encode(hash, forKey: .hash)
         try c.encode(notices, forKey: .notices)
         try c.encode(operations, forKey: .operations)
@@ -468,7 +501,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case adapters, constraints, coverage, duties, hash, notices, operations, presentation, rights, signals, templateSet
+        case adapters, constraints, coverage, settings, hash, notices, operations, presentation, rights, signals, templateSet
     }
 }
 
@@ -529,13 +562,28 @@ public struct SessionWording: Codable, Equatable, Sendable {
         self.templateSet = templateSet
     }
 
+    private static let legacySlotNames: [String: String] = [
+        "confirm.lift": "confirm.opt-back-in",
+        "confirm.lift.description": "confirm.opt-back-in.description",
+        "confirm.lift.yes": "confirm.opt-back-in.yes",
+        "control.lift": "control.opt-back-in",
+    ]
+
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.`default` = try c.decode(String.self, forKey: .default)
         language = try c.decode(String.self, forKey: .language)
         offer = try c.decode([String].self, forKey: .offer)
         placeholders = try c.decodeIfPresent([String: [String]].self, forKey: .placeholders) ?? [:]
-        slots = try c.decode([SessionWordingSlot].self, forKey: .slots)
+        let decodedSlots = try c.decode([SessionWordingSlot].self, forKey: .slots)
+        var present = Set(decodedSlots.map(\.slot))
+        slots = decodedSlots.map { entry in
+            if let mapped = Self.legacySlotNames[entry.slot], !present.contains(mapped) {
+                present.insert(mapped)
+                return SessionWordingSlot(slot: mapped, text: entry.text, locked: entry.locked, lang: entry.lang)
+            }
+            return entry
+        }
         templateSet = try c.decode(String.self, forKey: .templateSet)
     }
 
@@ -738,7 +786,9 @@ public struct SessionPolicyView: Equatable, Sendable {
             }
             let vendor: String? = (isPurposeKey || op.synthetic) ? nil : (op.vendor ?? vendorOf(key: op.id, service: service))
             let reqs: [String]? = (op.requires?.isEmpty == false)
-                ? op.requires!.sorted(by: PolicyDigest.compareUTF16)
+                ? op.requires!
+                    .map { $0 == "two-step-lift" ? "two-step-opt-back-in" : $0 }
+                    .sorted(by: PolicyDigest.compareUTF16)
                 : nil
             return Policy.ResolvedOperation(
                 key: op.id,
@@ -761,7 +811,7 @@ public struct SessionPolicyView: Equatable, Sendable {
                 alternativeGroup: r.alternativeGroup,
                 placement: r.placement,
                 scope: r.scope,
-                twoStepLift: r.twoStepLift,
+                twoStepOptBackIn: r.twoStepOptBackIn,
                 agentPermissionMayBeRequired: r.agentPermissionMayBeRequired,
                 sources: [],
                 effective: nil,
@@ -782,7 +832,7 @@ public struct SessionPolicyView: Equatable, Sendable {
             constraints: wire.constraints,
             rights: rights,
             signals: wire.signals,
-            duties: wire.duties,
+            settings: wire.settings,
             notices: wire.notices,
             templateSet: wire.templateSet ?? initOutput.wording.templateSet,
             reaskAfter: initOutput.envelopeInputs.reaskAfter,
@@ -965,7 +1015,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
         }
     }
 
-    public struct PendingLift: Codable, Equatable, Hashable, Sendable {
+    public struct PendingOptBackIn: Codable, Equatable, Hashable, Sendable {
         public let expiresAt: String
         public let requestId: String
         public let right: String
@@ -1033,12 +1083,14 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
 
     public struct Signal: Codable, Equatable, Hashable, Sendable {
         public enum Status: String, Codable, Equatable, Hashable, Sendable {
-            case active, lifted, clear
+            case active
+            case optedBackIn = "opted-back-in"
+            case clear
         }
         public let activity: Policy.Activity
         public let firstSeenAt: String
-        public let liftedAt: String?
-        public let liftedRevision: String?
+        public let optedBackInAt: String?
+        public let optedBackInRevision: String?
         public let requestId: String
         public let right: String
         public let scope: Policy.Scope
@@ -1049,8 +1101,8 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
         public init(
             activity: Policy.Activity,
             firstSeenAt: String,
-            liftedAt: String?,
-            liftedRevision: String?,
+            optedBackInAt: String?,
+            optedBackInRevision: String?,
             requestId: String,
             right: String,
             scope: Policy.Scope,
@@ -1060,8 +1112,8 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
         ) {
             self.activity = activity
             self.firstSeenAt = firstSeenAt
-            self.liftedAt = liftedAt
-            self.liftedRevision = liftedRevision
+            self.optedBackInAt = optedBackInAt
+            self.optedBackInRevision = optedBackInRevision
             self.requestId = requestId
             self.right = right
             self.scope = scope
@@ -1074,8 +1126,8 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(activity, forKey: .activity)
             try c.encode(firstSeenAt, forKey: .firstSeenAt)
-            try c.encode(liftedAt, forKey: .liftedAt)
-            try c.encode(liftedRevision, forKey: .liftedRevision)
+            try c.encode(optedBackInAt, forKey: .optedBackInAt)
+            try c.encode(optedBackInRevision, forKey: .optedBackInRevision)
             try c.encode(requestId, forKey: .requestId)
             try c.encode(right, forKey: .right)
             try c.encode(scope, forKey: .scope)
@@ -1085,7 +1137,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
         }
 
         private enum CodingKeys: String, CodingKey {
-            case activity, firstSeenAt, liftedAt, liftedRevision, requestId, right, scope, seq, signal, status
+            case activity, firstSeenAt, optedBackInAt, optedBackInRevision, requestId, right, scope, seq, signal, status
         }
     }
 
@@ -1093,7 +1145,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
     public let grants: [Grant]
     public let notices: [Notice]
     public let objections: [Objection]
-    public let pendingLifts: [PendingLift]
+    public let pendingOptBackIns: [PendingOptBackIn]
     public let refusals: [Refusal]
     public let revision: String
     public let revisions: Policy.Scoped<String>
@@ -1105,7 +1157,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
         grants: [Grant] = [],
         notices: [Notice] = [],
         objections: [Objection] = [],
-        pendingLifts: [PendingLift] = [],
+        pendingOptBackIns: [PendingOptBackIn] = [],
         refusals: [Refusal] = [],
         revision: String = SessionWire.rootRevision,
         revisions: Policy.Scoped<String> = Policy.Scoped(device: SessionWire.rootRevision, knownPerson: SessionWire.rootRevision),
@@ -1116,7 +1168,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
         self.grants = grants
         self.notices = notices
         self.objections = objections
-        self.pendingLifts = pendingLifts
+        self.pendingOptBackIns = pendingOptBackIns
         self.refusals = refusals
         self.revision = revision
         self.revisions = revisions
@@ -1130,7 +1182,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
         grants = try c.decode([Grant].self, forKey: .grants)
         notices = try c.decode([Notice].self, forKey: .notices)
         objections = try c.decode([Objection].self, forKey: .objections)
-        pendingLifts = try c.decode([PendingLift].self, forKey: .pendingLifts)
+        pendingOptBackIns = try c.decode([PendingOptBackIn].self, forKey: .pendingOptBackIns)
         refusals = try c.decode([Refusal].self, forKey: .refusals)
         revision = try c.decode(String.self, forKey: .revision)
         revisions = try c.decode(Policy.Scoped<String>.self, forKey: .revisions)
@@ -1149,7 +1201,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
             grants: grants.filter { $0.scope == scope },
             notices: notices.filter { $0.scope == scope },
             objections: objections.filter { $0.scope == scope },
-            pendingLifts: pendingLifts.filter { $0.scope == scope },
+            pendingOptBackIns: pendingOptBackIns.filter { $0.scope == scope },
             refusals: refusals.filter { $0.scope == scope },
             revision: revision,
             revisions: Policy.Scoped(
@@ -1162,7 +1214,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case adapters, grants, notices, objections, pendingLifts, refusals, revision, revisions, rights, signals
+        case adapters, grants, notices, objections, pendingOptBackIns, refusals, revision, revisions, rights, signals
     }
 }
 
@@ -1204,7 +1256,7 @@ public enum SessionCommandKind: String, Codable, Equatable, Hashable, Sendable {
     case noticeAcknowledged = "notice.acknowledged"
     case promptDismissed = "prompt.dismissed"
     case optOutRecorded = "opt_out.recorded"
-    case optOutLifted = "opt_out.lifted"
+    case optOutOptedBackIn = "opt_out.opted_back_in"
     case signalApplied = "signal.applied"
 }
 

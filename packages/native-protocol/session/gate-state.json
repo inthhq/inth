@@ -69,7 +69,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -169,10 +169,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 					"notices": [],
 					"operations": [
 						{
@@ -276,8 +275,9 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -308,7 +308,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -328,7 +328,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "root",
@@ -405,7 +405,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -505,10 +505,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 					"notices": [],
 					"operations": [
 						{
@@ -612,8 +611,9 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -626,10 +626,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+						"policy": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -652,7 +652,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+						"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 					},
 					"imported": [],
 					"lifts": {},
@@ -692,7 +692,7 @@
 						],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -720,7 +720,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -757,7 +757,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -842,7 +842,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -942,10 +942,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 					"notices": [],
 					"operations": [
 						{
@@ -1049,8 +1048,9 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -1063,10 +1063,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+						"policy": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -1089,7 +1089,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+						"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 					},
 					"imported": [],
 					"lifts": {},
@@ -1106,7 +1106,7 @@
 						"grants": [],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [
 							{
 								"at": "2026-06-01T00:00:00.000Z",
@@ -1155,7 +1155,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -1175,7 +1175,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [
 						{
 							"at": "2026-06-01T00:00:00.000Z",
@@ -1269,7 +1269,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+					"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1279,7 +1279,7 @@
 							"operation": "chat",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1303,7 +1303,7 @@
 							"operation": "purpose:analytics",
 							"pack": "xt",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1327,7 +1327,7 @@
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1351,7 +1351,7 @@
 							"operation": "purpose:functionality",
 							"pack": "xt",
 							"purpose": "functionality",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1375,7 +1375,7 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1399,7 +1399,7 @@
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1429,20 +1429,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"firstLayerFloor": "notice",
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+					"hash": "policy:20b193cb663ab71240a4cd6985a615ee5531ad9b98672cfb3e1986a11c61d53e",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -1459,7 +1448,7 @@
 							"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -1487,7 +1476,7 @@
 							"version": "notice:b088348cb78bea5a09a79e3b9d6bdffcab78e0a1b3eee7ef8fe3210d2ad799de"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -1668,6 +1657,17 @@
 							"sources": []
 						}
 					],
+					"settings": {
+						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "share",
@@ -1676,7 +1676,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8",
+					"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -1689,10 +1689,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+						"policy": "policy:20b193cb663ab71240a4cd6985a615ee5531ad9b98672cfb3e1986a11c61d53e",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -1709,7 +1709,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8"
+						"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96"
 					},
 					"imported": [],
 					"lifts": {},
@@ -1733,7 +1733,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -1753,7 +1753,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "root",
@@ -1834,7 +1834,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+					"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1844,7 +1844,7 @@
 							"operation": "chat",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1868,7 +1868,7 @@
 							"operation": "purpose:analytics",
 							"pack": "xt",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1892,7 +1892,7 @@
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1916,7 +1916,7 @@
 							"operation": "purpose:functionality",
 							"pack": "xt",
 							"purpose": "functionality",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1940,7 +1940,7 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1964,7 +1964,7 @@
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -1994,20 +1994,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"firstLayerFloor": "notice",
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+					"hash": "policy:20b193cb663ab71240a4cd6985a615ee5531ad9b98672cfb3e1986a11c61d53e",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -2024,7 +2013,7 @@
 							"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -2052,7 +2041,7 @@
 							"version": "notice:b088348cb78bea5a09a79e3b9d6bdffcab78e0a1b3eee7ef8fe3210d2ad799de"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -2233,6 +2222,17 @@
 							"sources": []
 						}
 					],
+					"settings": {
+						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "share",
@@ -2241,7 +2241,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8",
+					"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -2254,10 +2254,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+						"policy": "policy:20b193cb663ab71240a4cd6985a615ee5531ad9b98672cfb3e1986a11c61d53e",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -2274,7 +2274,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8"
+						"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96"
 					},
 					"imported": [],
 					"lifts": {},
@@ -2300,7 +2300,7 @@
 								"target": "operation:chat"
 							}
 						],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -2328,7 +2328,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -2356,7 +2356,7 @@
 							"seq": 1
 						}
 					],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -2441,7 +2441,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2541,10 +2541,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 					"notices": [],
 					"operations": [
 						{
@@ -2648,8 +2647,9 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -2662,10 +2662,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+						"policy": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -2680,7 +2680,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+						"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 					},
 					"imported": [],
 					"lifts": {},
@@ -2695,7 +2695,7 @@
 						"grants": [],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -2721,7 +2721,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -2741,7 +2741,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "root",
@@ -2827,7 +2827,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:e98b1cd8e1da6c3804436c8fce8836a28a3c00cba10957f7d09664f260e0271f",
+					"artifact": "artifact:0156040d3ffc67b59dec885c59602e7f27f65b4896a7ed588305d35e0d6413bf",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2915,10 +2915,9 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:7198239078d8b7d4c2d818302a1b2dc89510222a1ea84cd31e93fbd3a9ecaec1",
+					"hash": "policy:34fe3270ea9b8338b2a8fd4090c0359b82f7a3abe8bcffaef3e520de7815a9b5",
 					"notices": [],
 					"operations": [
 						{
@@ -3008,8 +3007,9 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
-					"templateSet": "template-set:f29abf96abd94e28a10c60fd17074e1a1a675dccf1056dc4b647f683a8dacf5f",
+					"templateSet": "template-set:37c1caa0577cae8dbe490ce45aab1460580885836985e656d4dd23078eadf301",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -3025,10 +3025,10 @@
 							14,
 							15
 						],
-						"artifact": "artifact:e98b1cd8e1da6c3804436c8fce8836a28a3c00cba10957f7d09664f260e0271f",
+						"artifact": "artifact:0156040d3ffc67b59dec885c59602e7f27f65b4896a7ed588305d35e0d6413bf",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:7198239078d8b7d4c2d818302a1b2dc89510222a1ea84cd31e93fbd3a9ecaec1",
+						"policy": "policy:34fe3270ea9b8338b2a8fd4090c0359b82f7a3abe8bcffaef3e520de7815a9b5",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3044,7 +3044,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:f29abf96abd94e28a10c60fd17074e1a1a675dccf1056dc4b647f683a8dacf5f"
+						"templateSet": "template-set:37c1caa0577cae8dbe490ce45aab1460580885836985e656d4dd23078eadf301"
 					},
 					"imported": [],
 					"lifts": {},
@@ -3073,7 +3073,7 @@
 						],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -3101,7 +3101,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -3130,7 +3130,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -3207,7 +3207,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+					"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3307,10 +3307,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+					"hash": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 					"notices": [],
 					"operations": [
 						{
@@ -3414,8 +3413,9 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
-					"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350",
+					"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -3428,10 +3428,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:244037cf961d9a7faf330e91f20d3d29525be94e73a408d7a308daa573b0613a",
+						"artifact": "artifact:01b7f6ed89e49f066385251ff16b2f95300ef654560e83cb840ecfb837077c97",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:938738161a28fb6dad1f0d9debd2b29f07638e3e2fe501a7533404f7dacc46a1",
+						"policy": "policy:6887789f913fbe3a994784be9b746894d009de285f8742eeab5035a0452fa978",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3454,7 +3454,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:a857821b37cf5c5e2081ea9de37db2108c8d642337c38d2fc957423c491b4350"
+						"templateSet": "template-set:dce0286807e16eb74165a91eaaf8a8e5c25c9ca94c94b2ba43016012495c10d4"
 					},
 					"imported": [],
 					"lifts": {},
@@ -3494,7 +3494,7 @@
 						],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -3522,7 +3522,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -3559,7 +3559,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -3611,7 +3611,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -3631,7 +3631,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "root",
@@ -3718,7 +3718,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+					"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3728,7 +3728,7 @@
 							"operation": "chat",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3752,7 +3752,7 @@
 							"operation": "purpose:analytics",
 							"pack": "xt",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3776,7 +3776,7 @@
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3800,7 +3800,7 @@
 							"operation": "purpose:functionality",
 							"pack": "xt",
 							"purpose": "functionality",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3824,7 +3824,7 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3848,7 +3848,7 @@
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -3878,20 +3878,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"firstLayerFloor": "notice",
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+					"hash": "policy:20b193cb663ab71240a4cd6985a615ee5531ad9b98672cfb3e1986a11c61d53e",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -3908,7 +3897,7 @@
 							"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -3936,7 +3925,7 @@
 							"version": "notice:b088348cb78bea5a09a79e3b9d6bdffcab78e0a1b3eee7ef8fe3210d2ad799de"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -4117,6 +4106,17 @@
 							"sources": []
 						}
 					],
+					"settings": {
+						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "share",
@@ -4125,7 +4125,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8",
+					"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -4138,10 +4138,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+						"policy": "policy:20b193cb663ab71240a4cd6985a615ee5531ad9b98672cfb3e1986a11c61d53e",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4149,7 +4149,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8"
+						"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96"
 					},
 					"imported": [],
 					"lifts": {},
@@ -4177,7 +4177,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -4207,7 +4207,7 @@
 						}
 					],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
@@ -4306,7 +4306,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+					"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4316,7 +4316,7 @@
 							"operation": "chat",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4340,7 +4340,7 @@
 							"operation": "purpose:analytics",
 							"pack": "xt",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4364,7 +4364,7 @@
 							"operation": "purpose:experience",
 							"pack": "xt",
 							"purpose": "experience",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4388,7 +4388,7 @@
 							"operation": "purpose:functionality",
 							"pack": "xt",
 							"purpose": "functionality",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4412,7 +4412,7 @@
 							"operation": "purpose:marketing",
 							"pack": "xt",
 							"purpose": "marketing",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4436,7 +4436,7 @@
 							"operation": "purpose:necessary",
 							"pack": "xt",
 							"purpose": "necessary",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": [
 								"law"
@@ -4466,20 +4466,9 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {
-						"firstLayerFloor": "notice",
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+					"hash": "policy:20b193cb663ab71240a4cd6985a615ee5531ad9b98672cfb3e1986a11c61d53e",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -4496,7 +4485,7 @@
 							"version": "notice:df7a0dbe2a901e1b1e34768efcb7d5fbfb42d2f86b8250642b1649e5306f71f5"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -4524,7 +4513,7 @@
 							"version": "notice:b088348cb78bea5a09a79e3b9d6bdffcab78e0a1b3eee7ef8fe3210d2ad799de"
 						},
 						{
-							"id": "xt:duties",
+							"id": "xt:settings",
 							"operations": [
 								"chat",
 								"purpose:analytics",
@@ -4705,6 +4694,17 @@
 							"sources": []
 						}
 					],
+					"settings": {
+						"firstLayerFloor": "notice",
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "share",
@@ -4713,7 +4713,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8",
+					"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -4726,10 +4726,10 @@
 					"clearGen": 0,
 					"context": {
 						"ageBounds": [],
-						"artifact": "artifact:1ad0470eb53f84e8d6b2cf9ba9aff894b68e9bdf30867b6a4ab35be82e196973",
+						"artifact": "artifact:17c11bd2cba2c6b3f832215bb933d825d27094cd5e521418ada5d50f4de9a1f0",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:049b1e0806ddfbe1147cacf7c796a09170a0041d4a64ad2022da8bd3d9dc655d",
+						"policy": "policy:20b193cb663ab71240a4cd6985a615ee5531ad9b98672cfb3e1986a11c61d53e",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4746,7 +4746,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:995b5039806d5496c02bfd002b5f67013cdb31a792c37cebd688ba15d92e39c8"
+						"templateSet": "template-set:d311356e5961cb5d4e4c328707d71aff7c2c22db274c17e0f0b358be5d3fff96"
 					},
 					"imported": [],
 					"lifts": {},
@@ -4763,7 +4763,7 @@
 						"grants": [],
 						"notices": [],
 						"objections": [],
-						"pendingLifts": [],
+						"pendingOptBackIns": [],
 						"refusals": [],
 						"revision": "r1",
 						"revisions": {
@@ -4775,8 +4775,8 @@
 							{
 								"activity": "share",
 								"firstSeenAt": "2026-06-01T00:00:00.000Z",
-								"liftedAt": null,
-								"liftedRevision": null,
+								"optedBackInAt": null,
+								"optedBackInRevision": null,
 								"requestId": "id-0003",
 								"right": "xt:opt-out-share",
 								"scope": "device",
@@ -4808,7 +4808,7 @@
 					"objection-route",
 					"per-operation-switches",
 					"separate-grants",
-					"two-step-lift"
+					"two-step-opt-back-in"
 				],
 				"state": {
 					"acknowledgements": [],
@@ -4828,7 +4828,7 @@
 					},
 					"log": [],
 					"objections": [],
-					"pendingLifts": [],
+					"pendingOptBackIns": [],
 					"refusals": [],
 					"revisions": {
 						"device": "r1",

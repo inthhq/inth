@@ -421,7 +421,7 @@ enum PolicyEnvelopeEngine {
             if c.requirement == .prohibited {
                 return false
             }
-            if c.requirement == .objectable {
+            if c.requirement == .canObject {
                 let reasons = try PolicyGateEngine.exactConstraintReasons(
                     input, op: op, constraint: c, atExact: &atExact
                 ).reasons
@@ -448,7 +448,7 @@ enum PolicyEnvelopeEngine {
         _ op: Policy.ResolvedOperation,
         atExact: inout PolicyCalendar.ExactInstant?
     ) throws -> Bool {
-        for c in constraintsOf(input, op.key) where c.requirement == .notice || c.requirement == .objectable {
+        for c in constraintsOf(input, op.key) where c.requirement == .notice || c.requirement == .canObject {
             let reasons = try PolicyGateEngine.exactConstraintReasons(
                 input, op: op, constraint: c, atExact: &atExact
             ).reasons
@@ -555,7 +555,7 @@ enum PolicyEnvelopeEngine {
         }
         var layer: Policy.FirstLayer = needsChoice ? .choice : (needsNotice ? .notice : .none)
         let floor: Policy.FirstLayer
-        switch input.policy.duties.firstLayerFloor ?? .none {
+        switch input.policy.settings.firstLayerFloor ?? .none {
         case .none: floor = .none
         case .notice: floor = .notice
         case .choice: floor = .choice
@@ -613,14 +613,14 @@ enum PolicyEnvelopeEngine {
         atExact: inout PolicyCalendar.ExactInstant?
     ) throws -> Bool {
         let grantExact = try PolicyCalendar.parseInstant(grant.at)
-        if let deadline = try PolicyCalendar.pickExact(grantExact, input.policy.duties.consentMax ?? [], earliest: true) {
+        if let deadline = try PolicyCalendar.pickExact(grantExact, input.policy.settings.consentMax ?? [], earliest: true) {
             let now = try resolveAt(input.at, cache: &atExact)
             if now >= deadline {
                 return false
             }
         }
         for q in purposes {
-            if let before = input.policy.duties.invalidateGrantsBefore?[q] {
+            if let before = input.policy.settings.invalidateGrantsBefore?[q] {
                 let beforeExact = try PolicyCalendar.parseInstant(before)
                 if grantExact <= beforeExact {
                     return false
@@ -709,7 +709,7 @@ enum PolicyEnvelopeEngine {
     }
 
     private static func isPurposePreselected(_ policy: Policy.ResolvedPolicy, _ q: Policy.Purpose) -> Bool {
-        guard policy.duties.preselected == .allowed,
+        guard policy.settings.preselected == .allowed,
               let optional = Policy.OptionalPurpose(rawValue: q.rawValue)
         else {
             return false
@@ -760,7 +760,7 @@ enum PolicyEnvelopeEngine {
             choicePurposes: viewInput.choicePurposes
         )
         let policy = input.policy
-        let duties = policy.duties
+        let settings = policy.settings
         let view = viewInput.view
         let viewRevision = view.viewRevision ?? input.state.revisions[view.scope]
 
@@ -880,7 +880,7 @@ enum PolicyEnvelopeEngine {
                 && refuseOps.isEmpty
                 && refusePurposes.isEmpty)
             {
-                let weight: Policy.ControlWeight? = duties.equalProminence == true ? .equal : nil
+                let weight: Policy.ControlWeight? = settings.equalProminence == true ? .equal : nil
                 push(
                     id: "accept-all",
                     layer: .first,
@@ -897,9 +897,9 @@ enum PolicyEnvelopeEngine {
                 )
                 push(
                     id: "reject-all",
-                    layer: duties.rejectOnFirstLayer == true ? .first : .settings,
+                    layer: settings.rejectOnFirstLayer == true ? .first : .settings,
                     group: "primary",
-                    required: duties.rejectOnFirstLayer == true,
+                    required: settings.rejectOnFirstLayer == true,
                     locked: false,
                     payload: .rejectAll(
                         weight: weight,
@@ -1103,9 +1103,9 @@ enum PolicyEnvelopeEngine {
         controls.append(contentsOf: deferredControls)
 
         // 3. Objection controls
-        let objectionLayer: Policy.ControlLayer = duties.objectionPlacement == .firstLayer ? .first : .settings
+        let objectionLayer: Policy.ControlLayer = settings.objectionPlacement == .firstLayer ? .first : .settings
         for op in siteOperations(input) {
-            guard constraintsOf(input, op.key).contains(where: { $0.requirement == .objectable }) else {
+            guard constraintsOf(input, op.key).contains(where: { $0.requirement == .canObject }) else {
                 continue
             }
             let objected = input.state.objections.contains { o in
@@ -1132,7 +1132,7 @@ enum PolicyEnvelopeEngine {
             }
             return input.state.signals.contains { s in
                 s.right == rightID
-                    && s.liftedAt == nil
+                    && s.optedBackInAt == nil
                     && policy.index.signalBindings.contains(
                         Policy.ResolvedPolicy.SignalBindingKey(activity: s.activity, right: s.right)
                     )
@@ -1185,7 +1185,7 @@ enum PolicyEnvelopeEngine {
         controls.append(contentsOf: rightControls)
 
         // 7. Notice at collection link
-        if duties.noticeAtCollection == true {
+        if settings.noticeAtCollection == true {
             push(
                 id: Policy.noticeAtCollectionID,
                 layer: .first,
@@ -1229,8 +1229,8 @@ enum PolicyEnvelopeEngine {
 
         // 10. Signal status
         let signalPresent = view.signalsPresent == true
-            || input.state.signals.contains { $0.liftedAt == nil }
-        if duties.signalStatus == true && signalPresent {
+            || input.state.signals.contains { $0.optedBackInAt == nil }
+        if settings.signalStatus == true && signalPresent {
             push(
                 id: "signal-status",
                 layer: .first,
@@ -1264,15 +1264,15 @@ enum PolicyEnvelopeEngine {
             firstLayer: layer,
             container: policy.container,
             edgeStyle: policy.edgeStyle,
-            blocking: policy.block && duties.pageBlocking == .allowed,
-            rejectOnFirstLayer: duties.rejectOnFirstLayer == true,
-            equalProminence: duties.equalProminence == true,
-            onClose: duties.onClose ?? .nothing,
-            onContinue: duties.onContinue ?? .nothing,
+            blocking: policy.block && settings.pageBlocking == .allowed,
+            rejectOnFirstLayer: settings.rejectOnFirstLayer == true,
+            equalProminence: settings.equalProminence == true,
+            onClose: settings.onClose ?? .nothing,
+            onContinue: settings.onContinue ?? .nothing,
             controls: controls,
             languages: Policy.EnvelopeLanguages(
-                default: duties.languageDefault,
-                offer: duties.languagesOffer ?? []
+                default: settings.languageDefault,
+                offer: settings.languagesOffer ?? []
             ),
             notices: noticeVersions,
             hash: ""

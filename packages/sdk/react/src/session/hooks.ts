@@ -22,13 +22,19 @@ import type {
 export const useConsentSession = (): ReactConsentSession | null =>
 	useSessionSurface()?.session ?? null;
 
-/** The current envelope, or `null` before the policy arrives. */
-export const useEnvelope = (): SurfaceEnvelope | null =>
+/** The current consent view, or `null` before the policy arrives. */
+export const useConsentView = (): SurfaceEnvelope | null =>
 	useSessionSurface()?.envelope ?? null;
 
+/** @deprecated Use {@link useConsentView}. */
+export const useEnvelope = useConsentView;
+
 /** `none`, `notice` or `choice`; `none` outside a session. */
-export const useFirstLayer = (): SurfaceEnvelope['firstLayer'] =>
+export const usePromptKind = (): SurfaceEnvelope['firstLayer'] =>
 	useSessionSurface()?.envelope?.firstLayer ?? 'none';
+
+/** @deprecated Use {@link usePromptKind}. */
+export const useFirstLayer = usePromptKind;
 
 /** One envelope control with its text and the actions a custom part needs. */
 export interface SessionControl {

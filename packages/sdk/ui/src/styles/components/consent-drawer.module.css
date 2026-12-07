@@ -17,7 +17,9 @@
  *
  * Hooks, read with a fallback:
  *
- *   --consent-drawer-max-width     (960px, the top and bottom column)
+ *   --consent-drawer-max-width     (960px, the top and bottom column when
+ *                                   flush; the floating drawer ceiling when
+ *                                   inset)
  *   --consent-drawer-side-width    (460px, the start and end drawer)
  *   --consent-drawer-radius        (--inth-radius-lg when inset)
  *   --consent-drawer-shadow        (layered when inset, one-sided when flush)
@@ -33,7 +35,10 @@
 			var(--inth-space-lg),
 			calc(50% - var(--consent-drawer-max-width, 960px) / 2)
 		);
-		--_consent-scroll-height: var(--consent-drawer-panel-height, 400px);
+		--_consent-scroll-height: var(
+			--consent-drawer-details-height,
+			var(--consent-drawer-panel-height, 400px)
+		);
 		--_consent-enter-duration: calc(var(--inth-duration-slow) * 1.4);
 		--_consent-inset: 0px;
 		/* 1 left to right, -1 right to left: the sign of a slide toward the
@@ -155,6 +160,22 @@
 			0 24px 48px -16px color-mix(in srgb, var(--inth-overlay) 36%, transparent)
 		);
 		padding: calc(var(--inth-space-sm) * 1.5);
+	}
+
+	.root[data-edge-style='inset'][data-placement='drawer-bottom'],
+	.root[data-edge-style='inset'][data-placement='drawer-top'] {
+		--_consent-gutter: var(--inth-space-lg);
+		align-items: center;
+	}
+
+	.root[data-edge-style='inset'][data-placement='drawer-bottom'] .shell,
+	.root[data-edge-style='inset'][data-placement='drawer-top'] .shell {
+		max-width: var(--consent-drawer-max-width, 960px);
+	}
+
+	.root[data-edge-style='inset'][data-placement='drawer-bottom'] .tag,
+	.root[data-edge-style='inset'][data-placement='drawer-top'] .tag {
+		margin-inline-end: 0;
 	}
 
 	.root[data-edge-style='inset'][data-placement='drawer-bottom'] {
@@ -279,7 +300,9 @@
 	   takes the card's 16px phone inset, which made the flush drawer float
 	   with clipped corners. */
 	@media (max-width: 640px) {
-		.root {
+		.root,
+		.root[data-edge-style='inset'][data-placement='drawer-bottom'],
+		.root[data-edge-style='inset'][data-placement='drawer-top'] {
 			--_consent-gutter: var(--inth-space-md);
 			--_consent-scroll-height: var(--consent-drawer-panel-height, 300px);
 		}

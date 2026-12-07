@@ -10,7 +10,7 @@ public enum class Action(public val wire: String) {
 	OBJECT("object"),
 	OPT_OUT("opt-out"),
 	LIMIT("limit"),
-	LIFT("lift"),
+	OPT_BACK_IN("opt-back-in"),
 	ACKNOWLEDGE("acknowledge"),
 	DISMISS("dismiss"),
 	SIGNAL("signal"),
@@ -274,7 +274,7 @@ public enum class IneffectiveReason(public val wire: String) {
 	ALREADY_ACTIVE("already-active"),
 	STEP_MISMATCH("step-mismatch"),
 	STEP_EXPIRED("step-expired"),
-	NOTHING_TO_LIFT("nothing-to-lift"),
+	NOTHING_TO_OPT_BACK_IN("nothing-to-opt-back-in"),
 	NEEDS_SIGNED_PERMISSION("needs-signed-permission");
 
 	internal companion object {
@@ -338,12 +338,12 @@ public data class SignalRestriction(
 	val firstSeenAt: String,
 	val seq: Int,
 	val requestId: String,
-	val liftedAt: String? = null,
-	val liftedRevision: String? = null,
-	val absentAfterLift: Boolean? = null,
+	val optedBackInAt: String? = null,
+	val optedBackInRevision: String? = null,
+	val absentAfterOptBackIn: Boolean? = null,
 )
 
-/** Resolved per-scope observed sequence numbers stored on a [PendingLift]. */
+/** Resolved per-scope observed sequence numbers stored on a [PendingOptBackIn]. */
 public data class ScopeObservedSeq(
 	val device: Int?,
 	val knownPerson: Int?,
@@ -356,7 +356,7 @@ public data class ScopeObservedSeq(
 }
 
 /** Step 1 of an in-progress two-step lift stored in [SessionState]. */
-public data class PendingLift(
+public data class PendingOptBackIn(
 	val right: String,
 	val scope: Scope,
 	val requestId: String,
@@ -451,7 +451,7 @@ public data class SessionState(
 	val rights: List<RightRestriction>,
 	val objections: List<Objection>,
 	val signals: List<SignalRestriction>,
-	val pendingLifts: List<PendingLift>,
+	val pendingOptBackIns: List<PendingOptBackIn>,
 	val cleared: ClearedRestrictions,
 	val acknowledgements: List<Acknowledgement>,
 	val adapters: ScopeAdapters,
@@ -473,7 +473,7 @@ public data class SessionState(
 				rights = emptyList(),
 				objections = emptyList(),
 				signals = emptyList(),
-				pendingLifts = emptyList(),
+				pendingOptBackIns = emptyList(),
 				cleared = ClearedRestrictions(),
 				acknowledgements = emptyList(),
 				adapters = ScopeAdapters(),
@@ -516,7 +516,7 @@ private enum class ActionClass {
 
 private fun classifyAction(action: Action): ActionClass =
 	when (action) {
-		Action.GRANT, Action.LIFT -> ActionClass.EXPANDING
+		Action.GRANT, Action.OPT_BACK_IN -> ActionClass.EXPANDING
 		Action.REFUSE, Action.WITHDRAW, Action.OBJECT, Action.OPT_OUT, Action.LIMIT, Action.SIGNAL ->
 			ActionClass.RESTRICTIVE
 		Action.ACKNOWLEDGE, Action.DISMISS, Action.RESPOND -> ActionClass.NEUTRAL
@@ -652,7 +652,7 @@ internal fun coveringRestrictions(
 	val objected = objections
 		.filter { o -> overlap(mine, keyEntities(policy, o.operation)) }
 		.map(::recorded)
-	if (act.action == Action.LIFT) {
+	if (act.action == Action.OPT_BACK_IN) {
 		return objected
 	}
 	val out = ArrayList<Restriction>()
@@ -801,7 +801,7 @@ private sealed class GrantorResult {
 	data class Ineffective(val reason: IneffectiveReason) : GrantorResult()
 }
 
-private fun grantor(act: Act, duties: ResolvedDuties): GrantorResult {
+private fun grantor(act: Act, settings: ResolvedSettings): GrantorResult {
 	val actor = act.actor
 	if (act.scope == Scope.KNOWN_PERSON && actor.authorization == null) {
 		return GrantorResult.Ineffective(IneffectiveReason.NEEDS_AUTHORITY)
@@ -817,7 +817,7 @@ private fun grantor(act: Act, duties: ResolvedDuties): GrantorResult {
 		ActorType.AGENT -> {
 			if (actor.confirmedBy == ConfirmedBy.GUARDIAN && actor.authorization?.kind != AuthorizationKind.GUARDIAN) {
 				GrantorResult.Ineffective(IneffectiveReason.NEEDS_GUARDIAN)
-			} else if (duties.agentsGrant == AgentsGrantMode.ALLOWED || actor.confirmedBy != null) {
+			} else if (settings.agentsGrant == AgentsGrantMode.ALLOWED || actor.confirmedBy != null) {
 				GrantorResult.Eligible(GrantBy.AGENT)
 			} else {
 				GrantorResult.Ineffective(IneffectiveReason.NEEDS_PERSON)
@@ -855,15 +855,15 @@ private fun markAbsence(state: SessionState, act: Act): AbsenceResult {
 	val built = builtAtSeq(state, act)
 	val cleared = ArrayList<SignalRestriction>()
 	val signals = state.signals.map { s ->
-		if (s.liftedAt == null || s.absentAfterLift == true) {
+		if (s.optedBackInAt == null || s.absentAfterOptBackIn == true) {
 			s
 		} else {
 			val seen = if (act.scope == s.scope) built else revisionSeq(act.observed.revisions[s.scope])
-			val lifted = revisionSeq(s.liftedRevision ?: ROOT_REVISION)
+			val lifted = revisionSeq(s.optedBackInRevision ?: ROOT_REVISION)
 			if (seen == null || lifted == null || seen < lifted) {
 				s
 			} else {
-				val next = s.copy(absentAfterLift = true)
+				val next = s.copy(absentAfterOptBackIn = true)
 				cleared.add(next)
 				next
 			}
@@ -893,7 +893,7 @@ private fun restrictRight(
 	act: Act,
 	policy: ResolvedPolicy,
 	right: String,
-	pendingLifts: List<PendingLift>,
+	pendingOptBackIns: List<PendingOptBackIn>,
 ): Transition {
 	val scope = effectiveScope(act)
 	val deviceOnly = rightAppliedScope(act, policy) != scope
@@ -903,7 +903,7 @@ private fun restrictRight(
 		state = state,
 		act = act,
 		candidate = state.copy(
-			pendingLifts = pendingLifts,
+			pendingOptBackIns = pendingOptBackIns,
 			rights = state.rights + RightRestriction(
 				kind = kind,
 				right = right,
@@ -943,13 +943,13 @@ private fun applyRestrictive(state: SessionState, act: Act, policy: ResolvedPoli
 		}
 		else -> Unit
 	}
-	val pendingLifts = state.pendingLifts.filter { p ->
+	val pendingOptBackIns = state.pendingOptBackIns.filter { p ->
 		p.right !in restricted || (p.scope == Scope.KNOWN_PERSON && restrictedScope == Scope.DEVICE)
 	}
 
 	if (act.action == Action.OPT_OUT || act.action == Action.LIMIT) {
 		return if (target is CommandTarget.Right) {
-			restrictRight(state, act, policy, target.right, pendingLifts)
+			restrictRight(state, act, policy, target.right, pendingOptBackIns)
 		} else {
 			reject(state, act, IneffectiveReason.ACTOR_INELIGIBLE)
 		}
@@ -964,7 +964,7 @@ private fun applyRestrictive(state: SessionState, act: Act, policy: ResolvedPoli
 		for (binding in target.bindings) {
 			val index = signals.indexOfFirst { s -> s.activity == binding.activity && s.right == binding.right }
 			val existing = if (index >= 0) signals[index] else null
-			if (existing != null && (existing.liftedAt == null || existing.absentAfterLift != true)) {
+			if (existing != null && (existing.optedBackInAt == null || existing.absentAfterOptBackIn != true)) {
 				continue
 			}
 			changed = true
@@ -980,7 +980,7 @@ private fun applyRestrictive(state: SessionState, act: Act, policy: ResolvedPoli
 			if (index < 0) signals.add(record) else signals[index] = record
 		}
 		return if (changed) {
-			commit(state, act, state.copy(pendingLifts = pendingLifts, signals = signals), Scope.DEVICE)
+			commit(state, act, state.copy(pendingOptBackIns = pendingOptBackIns, signals = signals), Scope.DEVICE)
 		} else {
 			reject(state, act, IneffectiveReason.ALREADY_ACTIVE)
 		}
@@ -1071,17 +1071,17 @@ private fun authorityOf(act: Act): String? {
 	return "${auth.kind.wire}:${auth.ref}"
 }
 
-private fun expectsStepOne(state: SessionState, act: Act, pending: PendingLift): Boolean {
+private fun expectsStepOne(state: SessionState, act: Act, pending: PendingOptBackIn): Boolean {
 	val expected = expectedSeq(state, act)
 	return expected != null && expected == revisionSeq(pending.resultingRevision)
 }
 
-private fun pendingStep(state: SessionState, act: Act): PendingLift? {
+private fun pendingStep(state: SessionState, act: Act): PendingOptBackIn? {
 	val target = act.target
-	if (act.action != Action.LIFT || act.step != 2 || target !is CommandTarget.Right) {
+	if (act.action != Action.OPT_BACK_IN || act.step != 2 || target !is CommandTarget.Right) {
 		return null
 	}
-	return state.pendingLifts.firstOrNull { p ->
+	return state.pendingOptBackIns.firstOrNull { p ->
 		p.right == target.right &&
 			p.scope == act.scope &&
 			p.requestId == act.requestId &&
@@ -1101,23 +1101,23 @@ private fun liftRight(
 		val (liftedRights, keptRights) = s.rights.partition { r -> r.right == right && r.scope == act.scope }
 		val cleared = s.cleared.copy(rights = s.cleared.rights + liftedRights)
 		val signals = s.signals.map { sig ->
-			if (sig.right == right && sig.scope == act.scope && sig.liftedAt == null) {
+			if (sig.right == right && sig.scope == act.scope && sig.optedBackInAt == null) {
 				sig.copy(
-					absentAfterLift = false,
-					liftedAt = act.occurredAt,
-					liftedRevision = "r${s.seq + 1}",
+					absentAfterOptBackIn = false,
+					optedBackInAt = act.occurredAt,
+					optedBackInRevision = "r${s.seq + 1}",
 				)
 			} else {
 				sig
 			}
 		}
-		val pendingLifts = s.pendingLifts.filterNot { p -> p.right == right && p.scope == act.scope }
+		val pendingOptBackIns = s.pendingOptBackIns.filterNot { p -> p.right == right && p.scope == act.scope }
 		return commit(
 			state = s,
 			act = act,
 			candidate = s.copy(
 				cleared = cleared,
-				pendingLifts = pendingLifts,
+				pendingOptBackIns = pendingOptBackIns,
 				rights = keptRights,
 				signals = signals,
 			),
@@ -1125,11 +1125,11 @@ private fun liftRight(
 		)
 	}
 
-	if (definition?.twoStepLift != true) {
+	if (definition?.twoStepOptBackIn != true) {
 		return if (act.step == 2) reject(state, act, IneffectiveReason.STEP_MISMATCH) else apply(state)
 	}
 	if (act.step != 2) {
-		val pending = PendingLift(
+		val pending = PendingOptBackIn(
 			right = right,
 			scope = act.scope,
 			requestId = act.requestId,
@@ -1141,13 +1141,13 @@ private fun liftRight(
 			actor = act.actor.type,
 			authority = authorityOf(act),
 		)
-		val updatedPending = state.pendingLifts.filterNot { p ->
+		val updatedPending = state.pendingOptBackIns.filterNot { p ->
 			p.right == right && p.scope == act.scope && p.requestId == act.requestId
 		} + pending
-		return commit(state, act, state.copy(pendingLifts = updatedPending), act.scope)
+		return commit(state, act, state.copy(pendingOptBackIns = updatedPending), act.scope)
 	}
 
-	val pending = state.pendingLifts.firstOrNull { p ->
+	val pending = state.pendingOptBackIns.firstOrNull { p ->
 		p.right == right && p.scope == act.scope && p.requestId == act.requestId
 	}
 	if (pending == null ||
@@ -1200,7 +1200,7 @@ private fun checkExpanding(
 	if (act.verification != Verification.VERIFIED) {
 		return GrantorResult.Ineffective(IneffectiveReason.UNVERIFIED)
 	}
-	val byResult = grantor(act, policy.duties)
+	val byResult = grantor(act, policy.settings)
 	if (byResult is GrantorResult.Ineffective) return byResult
 	val err = restrictionCheck(state, act, policy)
 	return if (err != null) GrantorResult.Ineffective(err) else byResult
@@ -1210,7 +1210,7 @@ private fun liftObjection(state: SessionState, act: Act): Transition {
 	val keys = objectionKeys(act.target).toHashSet()
 	val (lifted, kept) = state.objections.partition { o -> o.operation in keys && o.scope == act.scope }
 	if (lifted.isEmpty()) {
-		return reject(state, act, IneffectiveReason.NOTHING_TO_LIFT)
+		return reject(state, act, IneffectiveReason.NOTHING_TO_OPT_BACK_IN)
 	}
 	val cleared = state.cleared.copy(objections = state.cleared.objections + lifted)
 	return commit(state, act, state.copy(cleared = cleared, objections = kept), act.scope)
@@ -1269,7 +1269,7 @@ private fun applyExpanding(
 		return reject(state, act, checked.reason)
 	}
 	val by = (checked as GrantorResult.Eligible).by
-	if (act.action == Action.LIFT) {
+	if (act.action == Action.OPT_BACK_IN) {
 		return when (val target = act.target) {
 			is CommandTarget.Right -> liftRight(state, act, target.right, policy, receivedAt)
 			else -> liftObjection(state, act)
@@ -1416,7 +1416,7 @@ internal fun reduceState(
  */
 internal fun canResolicit(refusedAt: String, policy: ResolvedPolicy, at: String): Boolean {
 	val reaskAfter = policy.reaskAfter ?: return false
-	val min = pickExact(refusedAt, policy.duties.refusalMin.orEmpty(), DeadlinePick.LATEST)
+	val min = pickExact(refusedAt, policy.settings.refusalMin.orEmpty(), DeadlinePick.LATEST)
 	if (min != null && compareToExact(at, min) < 0) {
 		return false
 	}

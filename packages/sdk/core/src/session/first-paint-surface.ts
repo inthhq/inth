@@ -23,6 +23,24 @@ import type { SessionGateResult } from './session';
 
 const OPT_OUT_ICON_KIND = 'ca-privacy-options';
 
+const fallbackPrivacyLabel = function fallbackPrivacyLabel(
+	slots: ReadonlyMap<string, string>
+): string {
+	return slots.get('link.privacy-choices') ?? '';
+};
+
+const localizedRightTitle = function localizedRightTitle(
+	titles: Readonly<Record<string, string>> | undefined,
+	language: string
+): string | undefined {
+	if (!titles) {
+		return undefined;
+	}
+	const lang =
+		titles[language] === undefined ? Object.keys(titles)[0] : language;
+	return lang === undefined ? undefined : titles[lang];
+};
+
 /**
  * Project the `PrivacyChoicesLink` state from a resolved first paint so
  * deferred roots hydrating without `ServerBootData` match the server's link
@@ -76,24 +94,24 @@ export const firstPaintPrivacyChoicesLink =
 			}
 		}
 		const icon = marked !== undefined;
+		const fallbackLabel = fallbackPrivacyLabel(slots);
 		if (!primaryRight) {
-			return { icon, label: slots.get('link.privacy-choices') ?? '' };
+			return { icon, label: fallbackLabel };
 		}
 		// Use the right's own title when present: § 7015 reserves "Your Privacy
-		// Choices" for a link that also offers the right to limit, and non-CA
-		// states (e.g. MT/MN/NV) specify their own statutory link wording.
+		// Choices" for a link that also offers the right to limit and carries
+		// the opt-out icon, and non-CA states specify their own statutory wording.
 		const controlSlot = slots.get(`control.${primaryRight.id}`);
-		if (controlSlot !== undefined && controlSlot !== '') {
+		if (controlSlot) {
 			return { icon, label: controlSlot };
 		}
-		const titles = primaryRight.titles ?? {};
-		const language = wording?.language ?? 'en';
-		const lang =
-			titles[language] === undefined ? Object.keys(titles)[0] : language;
-		const title = lang === undefined ? undefined : titles[lang];
+		const title = localizedRightTitle(
+			primaryRight.titles,
+			wording?.language ?? 'en'
+		);
 		return {
 			icon,
-			label: title || (slots.get('link.privacy-choices') ?? ''),
+			label: title || fallbackLabel,
 		};
 	};
 
@@ -104,17 +122,17 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 	const policy: {
 		adapters?: readonly FirstPaintJson[];
 		appearance?: FirstPaintJson;
-		duties: Readonly<Record<string, FirstPaintJson | undefined>>;
+		settings: Readonly<Record<string, FirstPaintJson | undefined>>;
 		hash: string;
 		notices: readonly FirstPaintJson[];
 		rights: readonly FirstPaintJson[];
 	} = {
-		duties: paint.init.policy.duties as unknown as Readonly<
-			Record<string, FirstPaintJson | undefined>
-		>,
 		hash: paint.init.policy.hash,
 		notices: paint.init.policy.notices as unknown as readonly FirstPaintJson[],
 		rights: paint.init.policy.rights as unknown as readonly FirstPaintJson[],
+		settings: paint.init.policy.settings as unknown as Readonly<
+			Record<string, FirstPaintJson | undefined>
+		>,
 	};
 	if (paint.init.policy.adapters) {
 		policy.adapters = paint.init.policy

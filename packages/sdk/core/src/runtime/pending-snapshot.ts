@@ -57,7 +57,7 @@ const fallbackRule = (): ConsentSnapshot['policyRule'] => ({
 		required: ['accept', 'reject'],
 	},
 	copyRevision: null,
-	id: 'inth_safe_fallback',
+	id: 'inth_fallback',
 	model: 'opt-in',
 	preselectedCategories: [],
 	privacySignals: { gpc: { denyCategories: [] } },

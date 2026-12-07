@@ -47,6 +47,7 @@ export const rightsBundleOf = function rightsBundleOf(
 	local: Partial<OptOutReceiptData> | null
 ): RightsBundle {
 	return (
-		resolveRightsBundle(resolveOptOutReceipt(snapshot, local).rights) ?? 'all'
+		resolveRightsBundle(resolveOptOutReceipt(snapshot, local).rights) ??
+		'unknown'
 	);
 };

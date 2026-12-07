@@ -85,12 +85,12 @@ export const pack = function pack(
 		activities: {},
 		appliesTo: [],
 		display: { en: { summary: partial.id, title: partial.id } },
-		duties: [],
 		effective: { from: T0 },
 		interpretations: [],
 		kind: 'authority',
 		rights: [],
 		schema: 2,
+		settings: [],
 		sources: SOURCES,
 		...partial,
 	};

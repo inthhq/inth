@@ -2643,31 +2643,6 @@
 				"US-CA"
 			],
 			"authority": "california-opt-out",
-			"duties": [
-				{
-					"id": "california-opt-out:preset-duties",
-					"sources": [
-						"c15t:california_opt_out",
-						"us-ca-ccpa",
-						"w3c-gpc-2026"
-					],
-					"value": {
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							},
-							{
-								"activity": "share",
-								"handling": "required"
-							}
-						],
-						"noticeAtCollection": true,
-						"preselected": "forbidden",
-						"signalStatus": true
-					}
-				}
-			],
 			"effective": {
 				"from": "2026-01-01T00:00:00Z"
 			},
@@ -2734,7 +2709,7 @@
 					"titles": {
 						"en": "Do Not Sell or Share My Personal Information"
 					},
-					"twoStepLift": true
+					"twoStepOptBackIn": true
 				}
 			],
 			"rules": [
@@ -2761,6 +2736,31 @@
 					"activity": "share",
 					"exceptions": [],
 					"raises": []
+				}
+			],
+			"settings": [
+				{
+					"id": "california-opt-out:preset-settings",
+					"sources": [
+						"c15t:california_opt_out",
+						"us-ca-ccpa",
+						"w3c-gpc-2026"
+					],
+					"value": {
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							},
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						],
+						"noticeAtCollection": true,
+						"preselected": "forbidden",
+						"signalStatus": true
+					}
 				}
 			],
 			"sources": {
@@ -2825,25 +2825,6 @@
 				"YT"
 			],
 			"authority": "europe-opt-in",
-			"duties": [
-				{
-					"id": "europe-opt-in:preset-duties",
-					"sources": [
-						"c15t:europe_opt_in",
-						"edpb-guidelines-05-2020",
-						"gi-gra-gn28",
-						"uk-ico-storage-access"
-					],
-					"value": {
-						"firstLayerFloor": "choice",
-						"rejectOnFirstLayer": true,
-						"equalProminence": true,
-						"consentMax": "P365D",
-						"preselected": "forbidden",
-						"pageBlocking": "allowed"
-					}
-				}
-			],
 			"effective": {
 				"from": "2026-01-01T00:00:00Z"
 			},
@@ -2888,6 +2869,25 @@
 					"raises": []
 				}
 			],
+			"settings": [
+				{
+					"id": "europe-opt-in:preset-settings",
+					"sources": [
+						"c15t:europe_opt_in",
+						"edpb-guidelines-05-2020",
+						"gi-gra-gn28",
+						"uk-ico-storage-access"
+					],
+					"value": {
+						"firstLayerFloor": "choice",
+						"rejectOnFirstLayer": true,
+						"equalProminence": true,
+						"consentMax": "P365D",
+						"preselected": "forbidden",
+						"pageBlocking": "allowed"
+					}
+				}
+			],
 			"sources": {
 				"c15t:europe_opt_in": {
 					"force": "product",
@@ -2914,22 +2914,6 @@
 		},
 		"fallback": {
 			"appliesTo": [],
-			"duties": [
-				{
-					"id": "fallback:preset-duties",
-					"sources": [
-						"inth:fallback"
-					],
-					"value": {
-						"firstLayerFloor": "choice",
-						"rejectOnFirstLayer": true,
-						"equalProminence": true,
-						"consentMax": "P365D",
-						"preselected": "forbidden",
-						"pageBlocking": "allowed"
-					}
-				}
-			],
 			"effective": {
 				"from": "2026-01-01T00:00:00Z"
 			},
@@ -2968,22 +2952,11 @@
 					"raises": []
 				}
 			],
-			"sources": {
-				"inth:fallback": {
-					"force": "product",
-					"locator": "Inth fallback opt-in consent policy",
-					"uri": "urn:inth:policy:fallback"
-				}
-			},
-			"templates": []
-		},
-		"unknown": {
-			"appliesTo": [],
-			"duties": [
+			"settings": [
 				{
-					"id": "unknown:preset-duties",
+					"id": "fallback:preset-settings",
 					"sources": [
-						"inth:unknown-location"
+						"inth:fallback"
 					],
 					"value": {
 						"firstLayerFloor": "choice",
@@ -2995,6 +2968,17 @@
 					}
 				}
 			],
+			"sources": {
+				"inth:fallback": {
+					"force": "product",
+					"locator": "Inth fallback opt-in consent policy",
+					"uri": "urn:inth:policy:fallback"
+				}
+			},
+			"templates": []
+		},
+		"unknown": {
+			"appliesTo": [],
 			"effective": {
 				"from": "2026-01-01T00:00:00Z"
 			},
@@ -3033,6 +3017,22 @@
 					"raises": []
 				}
 			],
+			"settings": [
+				{
+					"id": "unknown:preset-settings",
+					"sources": [
+						"inth:unknown-location"
+					],
+					"value": {
+						"firstLayerFloor": "choice",
+						"rejectOnFirstLayer": true,
+						"equalProminence": true,
+						"consentMax": "P365D",
+						"preselected": "forbidden",
+						"pageBlocking": "allowed"
+					}
+				}
+			],
 			"sources": {
 				"inth:unknown-location": {
 					"force": "product",
@@ -3050,7 +3050,7 @@
 		"analytics": {},
 		"necessary": {}
 	},
-	"release": "release:05fed207d839559dc70d08fbb69317b6cb22435223dfca41f262afeb6d361a31",
+	"release": "release:d446029ff6db9767bc5f560e547c0ad28548ad39c91f45ad02403dab7c18569e",
 	"territories": {
 		"parents": {
 			"AD": [],
@@ -3575,5 +3575,5 @@
 			"ZW": []
 		}
 	},
-	"digest": "artifact:117162336d64b87572afaa67f07335c08a725cc92a5c8058b0a533ce825443d7"
+	"digest": "artifact:258b1820360d484997d414156f3c563e80088f562c0e8a3f09fda619f528b19e"
 }

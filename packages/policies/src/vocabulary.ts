@@ -52,7 +52,7 @@ export const ACTIVITIES: readonly Activity[] = [
 export const REQUIREMENTS: readonly Requirement[] = [
 	'exempt',
 	'notice',
-	'objectable',
+	'can-object',
 	'opt-out',
 	'consent',
 	'prohibited',
@@ -134,7 +134,7 @@ export const SEMANTICS = [
 	'objection-route',
 	'per-operation-switches',
 	'separate-grants',
-	'two-step-lift',
+	'two-step-opt-back-in',
 ] as const;
 export type SemanticsFlag = (typeof SEMANTICS)[number];
 
@@ -145,7 +145,7 @@ export const SEMANTICS_BY_VERSION: Readonly<
 
 /**
  * D2: `exempt < notice < objectable, opt-out < consent < prohibited`, where
- * `objectable` and `opt-out` are incomparable. True when `a <= b`.
+ * `can-object` and `opt-out` are incomparable. True when `a <= b`.
  */
 export const requirementAtMost = function requirementAtMost(
 	a: Requirement,
@@ -155,10 +155,10 @@ export const requirementAtMost = function requirementAtMost(
 		return true;
 	}
 	const rank: Record<Requirement, number> = {
+		'can-object': 2,
 		consent: 3,
 		exempt: 0,
 		notice: 1,
-		objectable: 2,
 		'opt-out': 2,
 		prohibited: 4,
 	};

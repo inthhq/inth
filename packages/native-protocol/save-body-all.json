@@ -113,7 +113,7 @@
 				"fingerprint": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
 				"gpc": false,
 				"language": "en",
-				"policyId": "europe_opt_in",
+				"policyId": "eea_uk_opt_in",
 				"region": null
 			},
 			"givenAt": 1770000000000,
@@ -217,7 +217,7 @@
 			"ready": true,
 			"resolution": {
 				"fingerprint": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
-				"policyId": "europe_opt_in",
+				"policyId": "eea_uk_opt_in",
 				"status": "matched"
 			},
 			"restrictions": {},
@@ -291,7 +291,7 @@
 			"ready": true,
 			"resolution": {
 				"fingerprint": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
-				"policyId": "europe_opt_in",
+				"policyId": "eea_uk_opt_in",
 				"status": "matched"
 			},
 			"restrictions": {},
@@ -362,7 +362,7 @@
 							"required": ["accept", "reject"]
 						},
 						"copyRevision": null,
-						"id": "europe_opt_in",
+						"id": "eea_uk_opt_in",
 						"model": "opt-in",
 						"preselectedCategories": [],
 						"privacySignals": {
@@ -384,7 +384,7 @@
 							"noticeMs": 31536000000
 						}
 					},
-					"policyId": "europe_opt_in",
+					"policyId": "eea_uk_opt_in",
 					"status": "matched",
 					"version": 1
 				},

@@ -23,8 +23,8 @@ internal fun commandKind(
 		Action.DISMISS -> V3CommandKind.PROMPT_DISMISSED
 		Action.OPT_OUT, Action.LIMIT -> V3CommandKind.OPT_OUT_RECORDED
 		Action.SIGNAL -> V3CommandKind.SIGNAL_APPLIED
-		Action.LIFT ->
-			if (target.startsWith(RIGHT_PREFIX)) V3CommandKind.OPT_OUT_LIFTED
+		Action.OPT_BACK_IN ->
+			if (target.startsWith(RIGHT_PREFIX)) V3CommandKind.OPT_OUT_OPTED_BACK_IN
 			else V3CommandKind.CONSENT_SAVED
 		Action.REFUSE ->
 			if (target == "prompt" && (control == "close" || control == "continue")) {

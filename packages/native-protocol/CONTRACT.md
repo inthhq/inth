@@ -537,7 +537,7 @@ source `custom-ui`. The session records the acts; the snapshot carries no
 `optOut` record on this path, as on the web.
 
 Kotlin's `optOut` skips a right the session refuses. Its `optIn` reads GPC live
-for each exercised right (`liftRefusalOf`) and lifts each right with up to two
+for each exercised right (`optBackInRefusalOf`) and lifts each right with up to two
 attempts, taking the second step of a two-step lift.
 
 Code-declared vendors
@@ -2982,7 +2982,7 @@ can prove that a person, rather than any script on the page, made the choice.
 Contract 2
 ----------
 
-Policy packs v2 (impl/sdk.md §4.7) is opt-in through
+Policies (impl/sdk.md §4.7) is opt-in through
 `createNativeConsentSession` in `@inth/react-native/session`. Under it the
 consent session from `@inth/sdk/session` runs in JavaScript (Hermes) with the
 `@inth/policies` engine: it reads `/v1/consent/init`, sends every

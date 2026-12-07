@@ -167,8 +167,8 @@ const manifestSchema: v.GenericSchema<unknown, ConsentManifest> = v.looseObject(
 /**
  * Validates a fetched manifest before a build accepts it.
  * @param input - Untrusted JSON from the manifest endpoint.
- * @returns The manifest with a supported contract and valid policy packs.
- * @throws {Error} When required fields, policy packs or optional data are invalid.
+ * @returns The manifest with a supported contract and valid policies.
+ * @throws {Error} When required fields, policies or optional data are invalid.
  * @internal
  */
 export const parseConsentManifest = (input: unknown): ConsentManifest => {
@@ -181,7 +181,7 @@ export const parseConsentManifest = (input: unknown): ConsentManifest => {
 		resolution.status === 'failed' &&
 		resolution.reason === 'invalid-configuration'
 	) {
-		throw new TypeError('Invalid manifest policy packs.');
+		throw new TypeError('Invalid manifest policies.');
 	}
 	return manifest;
 };

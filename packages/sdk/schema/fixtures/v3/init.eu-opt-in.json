@@ -2,7 +2,7 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:c3a3509832a2d95890d88aed0e6b387fe6b9ad66be374c2edb261f2c4f12792f",
-		"digest": "artifact:c9cf7a50e3939c34a3e4af34a9770f463fbbca8ee8435ae09673c8db40ca1e86",
+		"digest": "artifact:66252a04201c2b4ce1e0243641508b9bcc0d04e354c9140f80bd443920974d69",
 		"engine": "0.0.0+e1",
 		"registration": null,
 		"release": "release:test"
@@ -64,13 +64,7 @@
 				"from": "2026-01-01T00:00:00Z"
 			}
 		},
-		"duties": {
-			"rejectOnFirstLayer": true,
-			"equalProminence": true,
-			"languagesOffer": ["en"],
-			"languageDefault": "en"
-		},
-		"hash": "policy:fd70b5e8dbe0003394f69d15ab1bc91a01c482de3ee712810f219500c66c9877",
+		"hash": "policy:fa777fe303d2ec6c64b8d0eba01bb74ec01d00f9ec34b288636573e4753ba090",
 		"notices": [],
 		"operations": [
 			{
@@ -120,8 +114,14 @@
 			"preselected": []
 		},
 		"rights": [],
+		"settings": {
+			"rejectOnFirstLayer": true,
+			"equalProminence": true,
+			"languagesOffer": ["en"],
+			"languageDefault": "en"
+		},
 		"signals": [],
-		"templateSet": "template-set:84e1b8afdc2e83dd94fb162109cab05760f43b69b6508a3fcbdcf2feac6e0551"
+		"templateSet": "template-set:ec0e51d0b11a9499ec1267e8e5164927f333b57ff775543c90b089d71012706e"
 	},
 	"resolution": {
 		"age": {
@@ -161,14 +161,14 @@
 			["control.save", "Save choices", false, "en"],
 			["control.signal-status", "Opt-Out Request Honored", true, "en"],
 			["status.exercised", "Request honored", false, "en"],
-			["control.lift", "Allow again", false, "en"],
+			["control.opt-back-in", "Opt back in", false, "en"],
 			[
-				"confirm.lift",
-				"Confirm that you want to allow this again.",
+				"confirm.opt-back-in",
+				"Confirm that you want to opt back in.",
 				false,
 				"en"
 			],
-			["confirm.lift.yes", "Confirm", false, "en"],
+			["confirm.opt-back-in.yes", "Confirm", false, "en"],
 			["control.cancel", "Keep opted out", false, "en"],
 			["note.needs-guardian", "Needs a parent or guardian", false, "en"],
 			[
@@ -216,7 +216,7 @@
 			["right.option.protect", "Opt out", false, "en"],
 			["right.option.allow", "Allow", false, "en"],
 			[
-				"confirm.lift.description",
+				"confirm.opt-back-in.description",
 				"Confirming ends your opt-out on this browser.",
 				false,
 				"en"
@@ -282,6 +282,6 @@
 				"en"
 			]
 		],
-		"templateSet": "template-set:84e1b8afdc2e83dd94fb162109cab05760f43b69b6508a3fcbdcf2feac6e0551"
+		"templateSet": "template-set:ec0e51d0b11a9499ec1267e8e5164927f333b57ff775543c90b089d71012706e"
 	}
 }

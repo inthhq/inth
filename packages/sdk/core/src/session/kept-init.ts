@@ -41,6 +41,151 @@ export interface KeptInit {
 	offsetMs: number;
 }
 
+const upgradeLegacyKeptPolicy = (
+	rawPolicy: Record<string, unknown>
+): Record<string, unknown> | undefined => {
+	const hasSettings =
+		typeof rawPolicy.settings === 'object' && rawPolicy.settings !== null;
+	const hasDuties =
+		typeof rawPolicy.duties === 'object' && rawPolicy.duties !== null;
+	if (!hasSettings && !hasDuties) {
+		return undefined;
+	}
+	const hasLegacyConstraint =
+		Array.isArray(rawPolicy.constraints) &&
+		rawPolicy.constraints.some(
+			(c: unknown) =>
+				typeof c === 'object' &&
+				c !== null &&
+				(c as { requirement?: unknown }).requirement === 'objectable'
+		);
+	const hasLegacyRight =
+		Array.isArray(rawPolicy.rights) &&
+		rawPolicy.rights.some(
+			(r: unknown) =>
+				typeof r === 'object' && r !== null && Object.hasOwn(r, 'twoStepLift')
+		);
+	const hasLegacyOperation =
+		Array.isArray(rawPolicy.operations) &&
+		rawPolicy.operations.some(
+			(op: unknown) =>
+				typeof op === 'object' &&
+				op !== null &&
+				Array.isArray((op as { requires?: unknown }).requires) &&
+				(op as { requires: unknown[] }).requires.includes('two-step-lift')
+		);
+	if (
+		hasSettings &&
+		!hasLegacyConstraint &&
+		!hasLegacyRight &&
+		!hasLegacyOperation
+	) {
+		return rawPolicy;
+	}
+	const { duties, ...restPolicy } = rawPolicy;
+	const constraints = hasLegacyConstraint
+		? (restPolicy.constraints as unknown[]).map((c: unknown) =>
+				typeof c === 'object' &&
+				c !== null &&
+				(c as { requirement?: unknown }).requirement === 'objectable'
+					? { ...(c as Record<string, unknown>), requirement: 'can-object' }
+					: c
+			)
+		: restPolicy.constraints;
+	const rights = hasLegacyRight
+		? (restPolicy.rights as unknown[]).map((r: unknown) => {
+				if (typeof r !== 'object' || r === null) {
+					return r;
+				}
+				const rec = r as Record<string, unknown>;
+				if (!Object.hasOwn(rec, 'twoStepLift')) {
+					return r;
+				}
+				const { twoStepLift, ...restRight } = rec;
+				return Object.hasOwn(restRight, 'twoStepOptBackIn')
+					? restRight
+					: { ...restRight, twoStepOptBackIn: twoStepLift };
+			})
+		: restPolicy.rights;
+	const operations = hasLegacyOperation
+		? (restPolicy.operations as unknown[]).map((op: unknown) => {
+				if (typeof op !== 'object' || op === null) {
+					return op;
+				}
+				const rec = op as Record<string, unknown>;
+				if (
+					!Array.isArray(rec.requires) ||
+					!rec.requires.includes('two-step-lift')
+				) {
+					return op;
+				}
+				return {
+					...rec,
+					requires: rec.requires.map((r) =>
+						r === 'two-step-lift' ? 'two-step-opt-back-in' : r
+					),
+				};
+			})
+		: restPolicy.operations;
+	return {
+		...restPolicy,
+		constraints,
+		operations,
+		rights,
+		settings: hasSettings ? rawPolicy.settings : duties,
+	};
+};
+
+const LEGACY_KEPT_WORDING_SLOTS: Readonly<Record<string, string>> = {
+	'confirm.lift': 'confirm.opt-back-in',
+	'confirm.lift.description': 'confirm.opt-back-in.description',
+	'confirm.lift.yes': 'confirm.opt-back-in.yes',
+	'control.lift': 'control.opt-back-in',
+};
+
+const upgradeLegacyKeptWording = (
+	rawWording: unknown
+): { changed: boolean; wording: unknown } => {
+	if (typeof rawWording !== 'object' || rawWording === null) {
+		return { changed: false, wording: rawWording };
+	}
+	const wording = rawWording as { slots?: unknown };
+	if (!Array.isArray(wording.slots)) {
+		return { changed: false, wording: rawWording };
+	}
+	const hasLegacy = wording.slots.some(
+		(entry) =>
+			Array.isArray(entry) &&
+			typeof entry[0] === 'string' &&
+			Object.hasOwn(LEGACY_KEPT_WORDING_SLOTS, entry[0])
+	);
+	if (!hasLegacy) {
+		return { changed: false, wording: rawWording };
+	}
+	const present = new Set(
+		wording.slots
+			.filter(
+				(e): e is [string, ...unknown[]] =>
+					Array.isArray(e) && typeof e[0] === 'string'
+			)
+			.map((e) => e[0])
+	);
+	const slots = wording.slots.map((entry) => {
+		if (!Array.isArray(entry) || typeof entry[0] !== 'string') {
+			return entry;
+		}
+		const mapped = Object.hasOwn(LEGACY_KEPT_WORDING_SLOTS, entry[0])
+			? LEGACY_KEPT_WORDING_SLOTS[entry[0]]
+			: undefined;
+		if (mapped !== undefined && !present.has(mapped)) {
+			present.add(mapped);
+			return [mapped, ...entry.slice(1)];
+		}
+		return entry;
+	});
+	return { changed: true, wording: { ...wording, slots } };
+};
+
 /**
  * The kept answer for `key`, or `undefined` when there is none, it is
  * unreadable, for another key, older than seven days, or past its
@@ -80,7 +225,30 @@ export const readKeptInit = function readKeptInit(
 	) {
 		return undefined;
 	}
-	return { offsetMs: entry.o, view: entry.view };
+	const rawPolicy = (entry.view as { policy?: Record<string, unknown> }).policy;
+	if (typeof rawPolicy !== 'object' || rawPolicy === null) {
+		return undefined;
+	}
+	const upgradedPolicy = upgradeLegacyKeptPolicy(rawPolicy);
+	if (!upgradedPolicy) {
+		return undefined;
+	}
+	const rawWording = (entry.view as { wording?: unknown }).wording;
+	const upgradedWording = upgradeLegacyKeptWording(rawWording);
+	if (upgradedPolicy === rawPolicy && !upgradedWording.changed) {
+		return { offsetMs: entry.o, view: entry.view };
+	}
+	const nextView: Record<string, unknown> = {
+		...entry.view,
+		policy: upgradedPolicy,
+	};
+	if (upgradedWording.changed) {
+		nextView.wording = upgradedWording.wording;
+	}
+	return {
+		offsetMs: entry.o,
+		view: nextView as unknown as V2View,
+	};
 };
 
 /** Keeps `view` for `key`. Blocked or full storage keeps nothing. */

@@ -269,7 +269,7 @@ export class ConsentManager {
 	readonly gates: Signal<ReadonlyMap<string, SessionGateResult>>;
 	/** Signal observations (`{ gpc }`) in effect on the session. */
 	readonly signals: Signal<ConsentSnapshot['signals']>;
-	/** The policy pack's resolved wording payload, or `null`. */
+	/** The policy's resolved wording payload, or `null`. */
 	readonly wording: Signal<ConsentSnapshot['wording']>;
 	/** Whether the resolved policy includes the IAB TCF adapter. */
 	readonly isIABPolicy: Signal<boolean>;

@@ -81,10 +81,10 @@ const firstPaintView = function firstPaintView(
 		legalLinks: init.envelopeInputs.legalLinks,
 		policy: {
 			appearance: init.policy.presentation.appearance,
-			duties: init.policy.duties,
 			hash: init.policy.hash,
 			notices: init.policy.notices,
 			rights: init.policy.rights,
+			settings: init.policy.settings,
 		},
 		services: init.envelopeInputs.services,
 		wording: init.wording,
@@ -151,7 +151,7 @@ export const createFirstPaintSurface = function createFirstPaintSurface(
 		has: (target) =>
 			contractTwoHas(initialSnapshot, target as HasTarget | LegacyCondition),
 		markDelivered: () => undefined,
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		press: refused,
 		save: refused,
 		slotText: (slot) => slots.get(slot) ?? null,

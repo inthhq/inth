@@ -82,7 +82,7 @@ export interface PolicyResolutionMatched {
 	fingerprints: PolicyFingerprints;
 }
 
-/** Result of resolving a v3 policy pack for one request. */
+/** Result of resolving a v3 policy for one request. */
 export type PolicyResolution =
 	| PolicyResolutionUnconfigured
 	| PolicyResolutionNoMatch
@@ -120,10 +120,13 @@ export const FAILED_CONFIGURATION: PolicyResolutionFailed = {
 };
 
 /** Identifier of the runtime fallback rule. Never a matched policy. */
-export const SAFE_FALLBACK_POLICY_ID = 'inth_safe_fallback';
+export const FALLBACK_POLICY_ID = 'inth_fallback';
+
+/** @deprecated Use {@link FALLBACK_POLICY_ID}. Kept for c15t backwards compatibility. */
+export const SAFE_FALLBACK_POLICY_ID = FALLBACK_POLICY_ID;
 
 /**
- * The safe opt-in choice fallback used whenever resolution did not match.
+ * The opt-in choice fallback used whenever resolution did not match.
  *
  * @remarks
  * Strict scope over every optional category, accept and reject required,
@@ -132,8 +135,8 @@ export const SAFE_FALLBACK_POLICY_ID = 'inth_safe_fallback';
  * explicit choice exists. The resolution status remains observable and the
  * fallback is never reported as a matched policy.
  */
-export const safeFallbackPolicyRule =
-	function safeFallbackPolicyRule(): ResolvedPolicyRule {
+export const fallbackPolicyRule =
+	function fallbackPolicyRule(): ResolvedPolicyRule {
 		return {
 			actions: {
 				allowed: ['accept', 'customize', 'reject'],
@@ -141,7 +144,7 @@ export const safeFallbackPolicyRule =
 				required: ['accept', 'reject'],
 			},
 			copyRevision: null,
-			id: SAFE_FALLBACK_POLICY_ID,
+			id: FALLBACK_POLICY_ID,
 			model: 'opt-in',
 			preselectedCategories: [],
 			privacySignals: { gpc: { denyCategories: [] } },
@@ -154,34 +157,46 @@ export const safeFallbackPolicyRule =
 		};
 	};
 
+/** @deprecated Use {@link fallbackPolicyRule}. Kept for c15t backwards compatibility. */
+export const safeFallbackPolicyRule = fallbackPolicyRule;
+
 /**
- * Precomputed fingerprints of {@link safeFallbackPolicyRule}.
+ * Precomputed fingerprints of {@link fallbackPolicyRule}.
  *
  * @remarks
  * Constants, not runtime hashes: a kernel can adopt the fallback during
  * construction or hydration without touching the hash implementation. A test
- * pins them to `createPolicyRuleFingerprints(safeFallbackPolicyRule())`.
+ * pins them to `createPolicyRuleFingerprints(fallbackPolicyRule())`.
  */
-export const SAFE_FALLBACK_POLICY_FINGERPRINTS: Readonly<PolicyFingerprints> = {
+export const FALLBACK_POLICY_FINGERPRINTS: Readonly<PolicyFingerprints> = {
 	choice: 'd169d76d5a2089f5014b12710174cf6c0003c0007d864f5c5344c33d9913fc6a',
 	notice: '225bfd4968084006c76c6cf002aa1b15d3b39a5d923324eb53822bf675f23aff',
 	policy: '90054c1fa9d4d340f5c13e20bad17d18b2c039e759e931440cc0229f1069c78b',
 };
 
+/** @deprecated Use {@link FALLBACK_POLICY_FINGERPRINTS}. Kept for c15t backwards compatibility. */
+export const SAFE_FALLBACK_POLICY_FINGERPRINTS = FALLBACK_POLICY_FINGERPRINTS;
+
 /** Rule and fingerprints the kernel adopts for every non-matched outcome. */
-export interface SafeFallbackPolicyInput {
+export interface FallbackPolicyInput {
 	policy: ResolvedPolicyRule;
 	fingerprints: PolicyFingerprints;
 }
 
+/** @deprecated Use {@link FallbackPolicyInput}. Kept for c15t backwards compatibility. */
+export type SafeFallbackPolicyInput = FallbackPolicyInput;
+
 /** Fresh copy of the fallback rule with its precomputed fingerprints. */
-export const safeFallbackPolicyInput =
-	function safeFallbackPolicyInput(): SafeFallbackPolicyInput {
+export const fallbackPolicyInput =
+	function fallbackPolicyInput(): FallbackPolicyInput {
 		return {
-			fingerprints: { ...SAFE_FALLBACK_POLICY_FINGERPRINTS },
-			policy: safeFallbackPolicyRule(),
+			fingerprints: { ...FALLBACK_POLICY_FINGERPRINTS },
+			policy: fallbackPolicyRule(),
 		};
 	};
+
+/** @deprecated Use {@link fallbackPolicyInput}. Kept for c15t backwards compatibility. */
+export const safeFallbackPolicyInput = fallbackPolicyInput;
 
 /** Adds the contract version to a resolution for transport. */
 export const writePolicyResolutionWire = function writePolicyResolutionWire(

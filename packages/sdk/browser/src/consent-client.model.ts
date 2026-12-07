@@ -86,8 +86,12 @@ export interface ConsentUIOptions {
 		moreVendorsText?: string;
 	};
 	/** Element (or selector) to append the UI host to. Defaults to `document.body`. */
+	mountTarget?: HTMLElement | string;
+	/** @deprecated Use {@link mountTarget}. Kept for c15t backwards compatibility. */
 	container?: HTMLElement | string;
 	/** Render inside a shadow root. Defaults to `true`. */
+	useShadowDom?: boolean;
+	/** @deprecated Use {@link useShadowDom}. Kept for c15t backwards compatibility. */
 	shadow?: boolean;
 	/**
 	 * Colour scheme. `'system'` follows `prefers-color-scheme`. `null`
@@ -271,7 +275,11 @@ export type ConsentUIMounter = (
 /** Events a client emits, and their payloads. */
 export interface ConsentClientEventMap {
 	ready: ConsentSnapshot;
+	choicesChanged: ConsentSnapshot;
+	uiChanged: KernelActiveUI;
+	/** @deprecated Use `choicesChanged`. Kept for c15t backwards compatibility. */
 	consent: ConsentSnapshot;
+	/** @deprecated Use `uiChanged`. Kept for c15t backwards compatibility. */
 	ui: KernelActiveUI;
 	surfaceShown: OnSurfaceShownPayload;
 	error: unknown;
@@ -293,7 +301,12 @@ export interface ConsentClient {
 	ready: () => Promise<ConsentSnapshot>;
 	/** Whether a purpose, a service, or one of a service's operations may run. */
 	has: (target: HasTarget | HasCondition<AllConsentNames>) => boolean;
-	/** Whether the visitor has recorded a choice or acknowledged a notice. */
+	/** Whether the visitor has recorded a choice (including Reject All) or acknowledged a notice. */
+	hasDecided: () => boolean;
+	/**
+	 * @deprecated Use {@link hasDecided} to check whether a choice was recorded, or {@link has} to check whether consent was granted for a category.
+	 * Kept for c15t backwards compatibility; returns `true` after Reject All.
+	 */
 	hasConsented: () => boolean;
 	acceptAll: () => Promise<SaveResult>;
 	rejectAll: () => Promise<SaveResult>;
@@ -308,6 +321,8 @@ export interface ConsentClient {
 	getOptOutState: () => OptOutState;
 	showBanner: () => void;
 	openDialog: () => void;
+	closeConsentUI: () => void;
+	/** @deprecated Use {@link closeConsentUI}. Kept for c15t backwards compatibility. */
 	closeDialog: () => void;
 	setLanguage: (code: string) => void;
 	setOverrides: (overrides: KernelOverrides) => void;

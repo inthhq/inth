@@ -138,7 +138,7 @@ export const compileProject = function compileProject(
 		// per-vendor switches: a project choice, not a legal one.
 		tighten: [
 			{
-				duties: {
+				settings: {
 					recordFieldsForbidden: ['ipAddress', 'userAgent'],
 					vendors: 'choice',
 				},
@@ -290,9 +290,9 @@ const STOCK_CHROME = (() => {
 					requirement: 'consent',
 				})
 			),
-			duties: {},
 			operations: [],
 			rights: [],
+			settings: {},
 			terms: {},
 		} as unknown as Parameters<typeof stockTemplateSet>[0]['policy'],
 	});
@@ -522,7 +522,6 @@ export const wirePolicy = (policy: ResolvedPolicy): V3Policy => ({
 		sources: [...c.sources],
 	})),
 	coverage: { ...policy.coverage, territory: policy.coverage.territory },
-	duties: policy.duties as V3Policy['duties'],
 	hash: policy.hash,
 	notices: policy.notices.map((n) => ({ ...n, operations: [...n.operations] })),
 	operations: policy.operations.map((o) => ({
@@ -546,8 +545,9 @@ export const wirePolicy = (policy: ResolvedPolicy): V3Policy => ({
 		scope: r.scope,
 		targets: r.targets.map((t) => ({ ...t })),
 		titles: { ...r.titles },
-		twoStepLift: r.twoStepLift,
+		twoStepOptBackIn: r.twoStepOptBackIn,
 	})),
+	settings: policy.settings as V3Policy['settings'],
 	signals: policy.signals.map((s) => ({ ...s })),
 	templateSet: policy.templateSet ?? undefined,
 });

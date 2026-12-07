@@ -12,7 +12,8 @@
  *
  * Hooks, read with a fallback:
  *
- *   --consent-bar-max-width     (960px, the content column)
+ *   --consent-bar-max-width     (960px, the content column when flush;
+ *                                the floating bar ceiling when inset)
  *   --consent-bar-radius        (--inth-radius-lg when inset)
  *   --consent-bar-shadow        (layered when inset)
  *   --consent-bar-panel-height  (400px; 300px on phone)
@@ -135,8 +136,10 @@
 		margin-bottom: 0;
 	}
 
-	/* Inset (the default): a rounded bar 12px from the edges. */
+	/* Inset (the default): a floating rounded bar capped to max-width and
+	   centred 12px from the viewport edges, with normal inner padding. */
 	.root[data-edge-style='inset'] {
+		--_consent-gutter: var(--inth-space-lg);
 		--_consent-radius: var(--consent-bar-radius, var(--inth-radius-lg));
 		--_consent-shadow: var(
 			--consent-bar-shadow,
@@ -148,8 +151,17 @@
 					color-mix(in srgb, var(--inth-overlay) 36%, transparent)
 			)
 		);
+		align-items: center;
 		padding: 0 calc(var(--inth-space-sm) * 1.5)
 			calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-bottom, 0px));
+	}
+
+	.root[data-edge-style='inset'] .shell {
+		max-width: var(--consent-bar-max-width, 960px);
+	}
+
+	.root[data-edge-style='inset'] .tag {
+		margin-inline-end: 0;
 	}
 
 	.root[data-edge-style='inset'][data-placement='banner-top'] {
@@ -298,7 +310,8 @@
 	}
 
 	@media (max-width: 640px) {
-		.root {
+		.root,
+		.root[data-edge-style='inset'] {
 			--_consent-gutter: var(--inth-space-md);
 			--_consent-scroll-height: var(--consent-bar-panel-height, 300px);
 		}

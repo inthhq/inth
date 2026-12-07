@@ -232,14 +232,14 @@ const supplementary = function supplementary(
 		[
 			'consent-max-next-change',
 			derive(xt, (input) => {
-				input.policy.duties.consentMax = ['P13M', 'P1Y'];
+				input.policy.settings.consentMax = ['P13M', 'P1Y'];
 				return marketingGrant(input, '2026-05-01T00:00:04.250Z');
 			}),
 		],
 		[
 			'consent-max-month-end-fraction',
 			derive(xt, (input) => {
-				input.policy.duties.consentMax = ['P1M', 'P40DT2H30M'];
+				input.policy.settings.consentMax = ['P1M', 'P40DT2H30M'];
 				input.at = '2026-02-01T00:00:00Z';
 				return marketingGrant(input, '2026-01-31T10:00:00.000123Z');
 			}),
@@ -247,7 +247,7 @@ const supplementary = function supplementary(
 		[
 			'consent-max-expired',
 			derive(xt, (input) => {
-				input.policy.duties.consentMax = ['P13M', 'P1Y'];
+				input.policy.settings.consentMax = ['P13M', 'P1Y'];
 				input.at = '2027-05-01T00:00:04.250Z';
 				return marketingGrant(input, '2026-05-01T00:00:04.250Z');
 			}),
@@ -255,24 +255,27 @@ const supplementary = function supplementary(
 		[
 			'consent-max-past-9999',
 			derive(xt, (input) => {
-				input.policy.duties.consentMax = ['P10000Y', 'P99999999999999999999D'];
+				input.policy.settings.consentMax = [
+					'P10000Y',
+					'P99999999999999999999D',
+				];
 				return marketingGrant(input, '2026-05-01T00:00:04Z');
 			}),
 		],
 		[
 			'grants-invalidated',
 			derive(xt, (input) => {
-				input.policy.duties.invalidateGrantsBefore = {
+				input.policy.settings.invalidateGrantsBefore = {
 					marketing: '2026-05-01T00:00:04Z',
 				};
-				input.policy.duties.consentMax = ['P1Y'];
+				input.policy.settings.consentMax = ['P1Y'];
 				return marketingGrant(input, '2026-05-01T00:00:04Z');
 			}),
 		],
 		[
 			'vendors-choice',
 			derive(xt, (input) => {
-				input.policy.duties.vendors = 'choice';
+				input.policy.settings.vendors = 'choice';
 				return marketingGrant(input, '2026-05-01T00:00:04Z');
 			}),
 		],
@@ -398,10 +401,10 @@ const supplementary = function supplementary(
 				);
 				input.policy.operations = input.policy.operations.map((o) =>
 					o.key === 'ads'
-						? { ...o, requires: ['future-flag', 'two-step-lift'] }
+						? { ...o, requires: ['future-flag', 'two-step-opt-back-in'] }
 						: o
 				);
-				input.semantics = ['age-range', 'two-step-lift'];
+				input.semantics = ['age-range', 'two-step-opt-back-in'];
 				input.state = emptyState();
 				return input;
 			}),
@@ -451,7 +454,7 @@ const supplementary = function supplementary(
 						{
 							activity: 'sale',
 							firstSeenAt: '2026-05-01T00:00:07Z',
-							liftedAt: '2026-05-01T00:00:08Z',
+							optedBackInAt: '2026-05-01T00:00:08Z',
 							requestId: 's-7',
 							right: 'us-ca:opt-out-sale',
 							scope: 'device',
@@ -480,7 +483,7 @@ const supplementary = function supplementary(
 						version: 'notice:first',
 					},
 				];
-				input.policy.duties.noticeRepeat = ['P6M', 'P200D'];
+				input.policy.settings.noticeRepeat = ['P6M', 'P200D'];
 				input.delivered = {
 					notices: { 'notice:first': '2026-01-15T12:00:00.000001Z' },
 					objectionRoutes: [],
@@ -506,7 +509,7 @@ const supplementary = function supplementary(
 						version: 'notice:first',
 					},
 				];
-				input.policy.duties.noticeRepeat = ['P6M'];
+				input.policy.settings.noticeRepeat = ['P6M'];
 				input.at = '2026-07-15T12:00:00.000001Z';
 				input.delivered = {
 					notices: { 'notice:first': '2026-01-15T12:00:00.000001Z' },
@@ -535,7 +538,7 @@ const supplementary = function supplementary(
 				input.operations = ['stats', 'purpose:analytics'];
 				input.policy.constraints = input.policy.constraints.map((c) =>
 					c.operation === 'purpose:analytics'
-						? { ...c, requirement: 'objectable' }
+						? { ...c, requirement: 'can-object' }
 						: c
 				);
 				input.delivered = {
@@ -567,14 +570,14 @@ const supplementary = function supplementary(
 				input.operations = ['stats', 'purpose:analytics'];
 				input.policy.constraints = input.policy.constraints.map((c) =>
 					c.operation === 'purpose:analytics'
-						? { ...c, requirement: 'objectable' }
+						? { ...c, requirement: 'can-object' }
 						: c
 				);
 				input.policy.notices = input.policy.notices.map((n) => ({
 					...n,
 					id: 'fr:collection',
 				}));
-				input.policy.duties.noticeAtCollection = true;
+				input.policy.settings.noticeAtCollection = true;
 				input.delivered = {
 					notices: {},
 					objectionRoutes: ['purpose:analytics'],
@@ -603,7 +606,7 @@ const supplementary = function supplementary(
 			'refusal-aged-out-reads-unanswered',
 			derive(xt, (input) => {
 				input.policy.reaskAfter = 'P6M';
-				input.policy.duties.refusalMin = ['P6M'];
+				input.policy.settings.refusalMin = ['P6M'];
 				input.at = '2026-12-01T00:00:00Z';
 				input.state = {
 					...emptyState(),

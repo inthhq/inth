@@ -22,14 +22,14 @@ import com.inth.core.policies.CoverageStatus
 import com.inth.core.policies.EdgeStyle
 import com.inth.core.policies.Grant
 import com.inth.core.policies.GrantBy
-import com.inth.core.policies.GpcDuty
+import com.inth.core.policies.GpcSetting
 import com.inth.core.policies.GpcHandling
 import com.inth.core.policies.Interval
 import com.inth.core.policies.NoticePlacement
 import com.inth.core.policies.NoticeVersion
 import com.inth.core.policies.Objection
 import com.inth.core.policies.Observed
-import com.inth.core.policies.PendingLift
+import com.inth.core.policies.PendingOptBackIn
 import com.inth.core.policies.PolicyDecodeException
 import com.inth.core.policies.PreparedBy
 import com.inth.core.policies.Purpose
@@ -40,7 +40,7 @@ import com.inth.core.policies.Refusal
 import com.inth.core.policies.Requirement
 import com.inth.core.policies.ResolvedAdapter
 import com.inth.core.policies.ResolvedAge
-import com.inth.core.policies.ResolvedDuties
+import com.inth.core.policies.ResolvedSettings
 import com.inth.core.policies.ResolvedOperation
 import com.inth.core.policies.ResolvedPolicy
 import com.inth.core.policies.ResolvedRight
@@ -128,7 +128,7 @@ public val SUPPORTED_SEMANTICS: List<String> = listOf(
 	"objection-route",
 	"per-operation-switches",
 	"separate-grants",
-	"two-step-lift",
+	"two-step-opt-back-in",
 )
 
 /** The authorization ref the mirror uses for the batch identity token. */
@@ -301,7 +301,7 @@ public data class V3Policy(
 	val adapters: List<ResolvedAdapter> = emptyList(),
 	val constraints: List<Constraint>,
 	val coverage: CoverageStatus,
-	val duties: ResolvedDuties,
+	val settings: ResolvedSettings,
 	val hash: String,
 	val notices: List<NoticeVersion>,
 	val operations: List<V3Operation>,
@@ -429,7 +429,7 @@ public fun toClientPolicy(init: V3InitOutput): ResolvedPolicy {
 		constraints = wire.constraints,
 		rights = wire.rights.map { r -> r.copy(key = r.id, sources = emptyList()) },
 		signals = wire.signals,
-		duties = wire.duties,
+		settings = wire.settings,
 		notices = wire.notices,
 		templateSet = wire.templateSet ?: init.wording.templateSet,
 		reaskAfter = init.envelopeInputs.reaskAfter,
@@ -523,7 +523,7 @@ public data class V3StateObjection(
 	val seq: Int,
 )
 
-public data class V3StatePendingLift(
+public data class V3StatePendingOptBackIn(
 	val right: String,
 	val scope: Scope,
 	val requestId: String,
@@ -557,8 +557,8 @@ public data class V3StateSignal(
 	val right: String,
 	val scope: Scope,
 	val firstSeenAt: String,
-	val liftedAt: String?,
-	val liftedRevision: String?,
+	val optedBackInAt: String?,
+	val optedBackInRevision: String?,
 	val requestId: String,
 	val seq: Int,
 	val status: String,
@@ -569,7 +569,7 @@ public data class V3State(
 	val grants: List<V3StateGrant> = emptyList(),
 	val notices: List<V3StateNotice> = emptyList(),
 	val objections: List<V3StateObjection> = emptyList(),
-	val pendingLifts: List<V3StatePendingLift> = emptyList(),
+	val pendingOptBackIns: List<V3StatePendingOptBackIn> = emptyList(),
 	val refusals: List<V3StateRefusal> = emptyList(),
 	val revision: String = ROOT_REVISION,
 	val revisions: ScopeRevisions = ScopeRevisions(),
@@ -680,7 +680,7 @@ internal fun seedFromServer(
 	for (o in objections) seq = maxOf(seq, o.seq)
 	for (s in server.signals) {
 		seq = maxOf(seq, s.seq)
-		val lifted = s.liftedRevision?.let(::revisionNumber)
+		val lifted = s.optedBackInRevision?.let(::revisionNumber)
 		if (lifted != null && lifted > seq) seq = lifted
 	}
 	val revision = if (seq == 0) ROOT_REVISION else "r$seq"
@@ -697,9 +697,9 @@ internal fun seedFromServer(
 			)
 		} else {
 			val liftedRev = when {
-				s.status == "lifted" ->
-					if (s.liftedRevision != null && revisionNumber(s.liftedRevision) != null) s.liftedRevision else revision
-				s.liftedRevision != null -> s.liftedRevision
+				s.status == "opted-back-in" ->
+					if (s.optedBackInRevision != null && revisionNumber(s.optedBackInRevision) != null) s.optedBackInRevision else revision
+				s.optedBackInRevision != null -> s.optedBackInRevision
 				else -> null
 			}
 			SignalRestriction(
@@ -710,13 +710,13 @@ internal fun seedFromServer(
 				firstSeenAt = s.firstSeenAt,
 				seq = s.seq,
 				requestId = s.requestId,
-				liftedAt = s.liftedAt ?: s.firstSeenAt,
-				liftedRevision = liftedRev,
-				absentAfterLift = s.status == "clear",
+				optedBackInAt = s.optedBackInAt ?: s.firstSeenAt,
+				optedBackInRevision = liftedRev,
+				absentAfterOptBackIn = s.status == "clear",
 			)
 		}
 	}
-	val pendingLifts = server.pendingLifts.map { p ->
+	val pendingOptBackIns = server.pendingOptBackIns.map { p ->
 		val stepOne = stepOnes[p.requestId]
 		val stepObserved = stepOne?.observed
 		val authority = if (stepOne == null) {
@@ -725,7 +725,7 @@ internal fun seedFromServer(
 			stepOne.authority
 		}
 		val expiresMs = parseIsoToEpochMs(p.expiresAt)
-		PendingLift(
+		PendingOptBackIn(
 			right = p.right,
 			scope = p.scope,
 			requestId = p.requestId,
@@ -773,7 +773,7 @@ internal fun seedFromServer(
 		rights = rights,
 		objections = objections,
 		signals = signals,
-		pendingLifts = pendingLifts,
+		pendingOptBackIns = pendingOptBackIns,
 		cleared = ClearedRestrictions(),
 		acknowledgements = server.notices.map { n ->
 			Acknowledgement(
@@ -805,7 +805,7 @@ public enum class V3CommandKind(public val wire: String) {
 	NOTICE_ACKNOWLEDGED("notice.acknowledged"),
 	PROMPT_DISMISSED("prompt.dismissed"),
 	OPT_OUT_RECORDED("opt_out.recorded"),
-	OPT_OUT_LIFTED("opt_out.lifted"),
+	OPT_OUT_OPTED_BACK_IN("opt_out.opted_back_in"),
 	SIGNAL_APPLIED("signal.applied");
 
 	internal companion object {
@@ -1019,8 +1019,8 @@ private fun encodeAdapters(list: List<ResolvedAdapter>): JsonArray =
 		},
 	)
 
-private fun decodeDutiesV3(json: JsonObject, ctx: String): ResolvedDuties =
-	ResolvedDuties(
+private fun decodeSettingsV3(json: JsonObject, ctx: String): ResolvedSettings =
+	ResolvedSettings(
 		firstLayerFloor = json.optString("firstLayerFloor", ctx)?.let(FirstLayer::fromWire),
 		rejectOnFirstLayer = json.optBoolean("rejectOnFirstLayer", ctx),
 		equalProminence = json.optBoolean("equalProminence", ctx),
@@ -1042,7 +1042,7 @@ private fun decodeDutiesV3(json: JsonObject, ctx: String): ResolvedDuties =
 		recordLanguage = json.optString("recordLanguage", ctx)?.let(RecordLanguageMode::fromWire),
 		gpc = json.optArray("gpc", ctx)?.mapIndexed { i, el ->
 			val obj = el.asReqObject("$ctx.gpc[$i]")
-			GpcDuty(
+			GpcSetting(
 				activity = Activity.fromWire(obj.reqString("activity", "$ctx.gpc[$i]")),
 				handling = GpcHandling.fromWire(obj.reqString("handling", "$ctx.gpc[$i]")),
 			)
@@ -1059,7 +1059,7 @@ private fun decodeDutiesV3(json: JsonObject, ctx: String): ResolvedDuties =
 		},
 	)
 
-private fun encodeDutiesV3(d: ResolvedDuties): JsonObject =
+private fun encodeSettingsV3(d: ResolvedSettings): JsonObject =
 	buildJsonObject {
 		d.agentsGrant?.let { put("agentsGrant", it.wire) }
 		d.consentMax?.let { put("consentMax", JsonArray(it.map(::JsonPrimitive))) }
@@ -1170,7 +1170,9 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			id = oObj.reqString("id", oCtx),
 			purpose = Purpose.fromWire(oObj.reqString("purpose", oCtx)),
 			alsoServes = oObj.optStrings("alsoServes", oCtx)?.map(Purpose::fromWire),
-			requires = oObj.optStrings("requires", oCtx),
+			requires = oObj.optStrings("requires", oCtx)?.map {
+				if (it == "two-step-lift") "two-step-opt-back-in" else it
+			},
 			service = oObj["service"]?.let { if (it is JsonNull) null else it.asReqString("$oCtx.service") },
 			synthetic = oObj.reqBoolean("synthetic", oCtx),
 			vendor = oObj["vendor"]?.let { if (it is JsonNull) null else it.asReqString("$oCtx.vendor") },
@@ -1218,7 +1220,8 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			alternativeGroup = rObj.optString("alternativeGroup", rCtx),
 			placement = rObj.reqStrings("placement", rCtx).map(RightPlacement::fromWire),
 			scope = RightScope.fromWire(rObj.reqString("scope", rCtx)),
-			twoStepLift = rObj.optBoolean("twoStepLift", rCtx),
+			twoStepOptBackIn = rObj.optBoolean("twoStepOptBackIn", rCtx)
+				?: rObj.optBoolean("twoStepLift", rCtx),
 			agentPermissionMayBeRequired = rObj.optBoolean("agentPermissionMayBeRequired", rCtx),
 			targets = targets,
 		)
@@ -1239,7 +1242,10 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 		adapters = decodeAdapters(pObj.optArray("adapters", pCtx), "$pCtx.adapters"),
 		constraints = constraints,
 		coverage = coverage,
-		duties = decodeDutiesV3(pObj.reqObject("duties", pCtx), "$pCtx.duties"),
+		settings = decodeSettingsV3(
+			pObj.optObject("settings", pCtx) ?: pObj.reqObject("duties", pCtx),
+			"$pCtx.settings"
+		),
 		hash = pObj.reqString("hash", pCtx),
 		notices = notices,
 		operations = operations,
@@ -1277,7 +1283,7 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			}
 		}
 	}.orEmpty()
-	val slots = wObj.reqArray("slots", wCtx).mapIndexed { i, el ->
+	val rawSlots = wObj.reqArray("slots", wCtx).mapIndexed { i, el ->
 		val arr = el as? JsonArray ?: throw PolicyDecodeException("$wCtx.slots[$i] must be a 4-tuple")
 		if (arr.size != 4) throw PolicyDecodeException("$wCtx.slots[$i] must have 4 elements")
 		V3WordingSlot(
@@ -1286,6 +1292,22 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 			locked = arr[2].asReqBoolean("$wCtx.slots[$i][2]"),
 			lang = arr[3].asReqString("$wCtx.slots[$i][3]"),
 		)
+	}
+	val presentSlotNames = rawSlots.mapTo(HashSet(rawSlots.size)) { it.slot }
+	val slots = rawSlots.map { entry ->
+		val mapped = when (entry.slot) {
+			"confirm.lift" -> "confirm.opt-back-in"
+			"confirm.lift.description" -> "confirm.opt-back-in.description"
+			"confirm.lift.yes" -> "confirm.opt-back-in.yes"
+			"control.lift" -> "control.opt-back-in"
+			else -> null
+		}
+		if (mapped != null && !presentSlotNames.contains(mapped)) {
+			presentSlotNames.add(mapped)
+			entry.copy(slot = mapped)
+		} else {
+			entry
+		}
 	}
 	val wording = V3Wording(
 		default = wObj.reqString("default", wCtx),
@@ -1385,7 +1407,7 @@ internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 						put("territory", init.policy.coverage.territory?.let(::JsonPrimitive) ?: JsonNull)
 					},
 				)
-				put("duties", encodeDutiesV3(init.policy.duties))
+				put("settings", encodeSettingsV3(init.policy.settings))
 				put("hash", init.policy.hash)
 				put(
 					"notices",
@@ -1454,7 +1476,7 @@ internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 									),
 								)
 								put("titles", buildJsonObject { for ((k, v) in r.titles) put(k, v) })
-								r.twoStepLift?.let { put("twoStepLift", it) }
+								r.twoStepOptBackIn?.let { put("twoStepOptBackIn", it) }
 							}
 						},
 					),
@@ -1606,10 +1628,10 @@ internal fun decodeV3State(json: JsonObject): V3State {
 				seq = o.reqInt("seq", oCtx),
 			)
 		},
-		pendingLifts = json.reqArray("pendingLifts", ctx).mapIndexed { i, el ->
-			val pCtx = "$ctx.pendingLifts[$i]"
+		pendingOptBackIns = json.reqArray("pendingOptBackIns", ctx).mapIndexed { i, el ->
+			val pCtx = "$ctx.pendingOptBackIns[$i]"
 			val o = el.asReqObject(pCtx)
-			V3StatePendingLift(
+			V3StatePendingOptBackIn(
 				right = o.reqString("right", pCtx),
 				scope = Scope.fromWire(o.reqString("scope", pCtx)),
 				requestId = o.reqString("requestId", pCtx),
@@ -1657,8 +1679,8 @@ internal fun decodeV3State(json: JsonObject): V3State {
 				right = o.reqString("right", sCtx),
 				scope = Scope.fromWire(o.reqString("scope", sCtx)),
 				firstSeenAt = o.reqString("firstSeenAt", sCtx),
-				liftedAt = o.nullableString("liftedAt", sCtx),
-				liftedRevision = o.nullableString("liftedRevision", sCtx),
+				optedBackInAt = o.nullableString("optedBackInAt", sCtx),
+				optedBackInRevision = o.nullableString("optedBackInRevision", sCtx),
 				requestId = o.reqString("requestId", sCtx),
 				seq = o.reqInt("seq", sCtx),
 				status = o.reqString("status", sCtx),
@@ -1724,9 +1746,9 @@ internal fun encodeV3State(s: V3State): JsonObject =
 			),
 		)
 		put(
-			"pendingLifts",
+			"pendingOptBackIns",
 			JsonArray(
-				s.pendingLifts.map { p ->
+				s.pendingOptBackIns.map { p ->
 					buildJsonObject {
 						put("expiresAt", p.expiresAt)
 						put("requestId", p.requestId)
@@ -1784,8 +1806,8 @@ internal fun encodeV3State(s: V3State): JsonObject =
 					buildJsonObject {
 						put("activity", sig.activity.wire)
 						put("firstSeenAt", sig.firstSeenAt)
-						put("liftedAt", sig.liftedAt?.let(::JsonPrimitive) ?: JsonNull)
-						put("liftedRevision", sig.liftedRevision?.let(::JsonPrimitive) ?: JsonNull)
+						put("optedBackInAt", sig.optedBackInAt?.let(::JsonPrimitive) ?: JsonNull)
+						put("optedBackInRevision", sig.optedBackInRevision?.let(::JsonPrimitive) ?: JsonNull)
 						put("requestId", sig.requestId)
 						put("right", sig.right)
 						put("scope", sig.scope.wire)

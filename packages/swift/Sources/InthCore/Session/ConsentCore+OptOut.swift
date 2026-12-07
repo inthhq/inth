@@ -320,7 +320,7 @@ extension ConsentCore {
 
         let rights = state.rights
         let signals = state.signals.filter { signal in
-            signal.liftedAt == nil
+            signal.optedBackInAt == nil
                 && policy.signals.contains { $0.activity == signal.activity && $0.right == signal.right }
         }
         guard !rights.isEmpty || !signals.isEmpty else {

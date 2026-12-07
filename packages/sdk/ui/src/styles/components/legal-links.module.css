@@ -16,10 +16,16 @@
 
 	.legalLink:not(:global(.headless)) {
 		color: var(
-			--legal-links-color,
-			var(--inth-primary-text, var(--inth-primary))
+			--consent-legal-link-color,
+			var(
+				--legal-links-color,
+				var(--inth-link, var(--inth-primary-text, var(--inth-primary)))
+			)
 		);
-		text-decoration: var(--legal-links-text-decoration);
+		text-decoration: var(
+			--consent-legal-link-text-decoration,
+			var(--legal-links-text-decoration)
+		);
 		font-size: var(--legal-links-font-size, var(--inth-font-size-sm));
 		transition: var(
 			--legal-links-transition,
@@ -29,29 +35,53 @@
 
 	:global(.dark) .legalLink:not(:global(.headless)) {
 		color: var(
-			--legal-links-focus-color-dark,
-			var(--legal-links-color, var(--inth-primary-text, var(--inth-primary)))
+			--consent-legal-link-color,
+			var(
+				--legal-links-focus-color-dark,
+				var(
+					--legal-links-color,
+					var(--inth-link, var(--inth-primary-text, var(--inth-primary)))
+				)
+			)
 		);
 	}
 
 	:global(.inth-dark) .legalLink:not(:global(.headless)) {
 		color: var(
-			--legal-links-focus-color-dark,
-			var(--legal-links-color, var(--inth-primary-text, var(--inth-primary)))
+			--consent-legal-link-color,
+			var(
+				--legal-links-focus-color-dark,
+				var(
+					--legal-links-color,
+					var(--inth-link, var(--inth-primary-text, var(--inth-primary)))
+				)
+			)
 		);
 	}
 
 	:global(:host(.dark)) .legalLink:not(:global(.headless)) {
 		color: var(
-			--legal-links-focus-color-dark,
-			var(--legal-links-color, var(--inth-primary-text, var(--inth-primary)))
+			--consent-legal-link-color,
+			var(
+				--legal-links-focus-color-dark,
+				var(
+					--legal-links-color,
+					var(--inth-link, var(--inth-primary-text, var(--inth-primary)))
+				)
+			)
 		);
 	}
 
 	:global(:host(.inth-dark)) .legalLink:not(:global(.headless)) {
 		color: var(
-			--legal-links-focus-color-dark,
-			var(--legal-links-color, var(--inth-primary-text, var(--inth-primary)))
+			--consent-legal-link-color,
+			var(
+				--legal-links-focus-color-dark,
+				var(
+					--legal-links-color,
+					var(--inth-link, var(--inth-primary-text, var(--inth-primary)))
+				)
+			)
 		);
 	}
 

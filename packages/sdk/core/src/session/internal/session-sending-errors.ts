@@ -250,7 +250,7 @@ export const applyRotatedSubject = function applyRotatedSubject(
 	core.deliveredNotices = {};
 	core.routes.clear();
 	core.lifts.clear();
-	core.cancelledLifts.clear();
+	core.cancelledOptBackIns.clear();
 	core.receipts.clear();
 	core.actReceipts.clear();
 	core.resulting.clear();

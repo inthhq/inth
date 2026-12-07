@@ -21,14 +21,6 @@
 			"evaluatedAt": 1770000000000,
 			"explicitChoice": {
 				"categories": {
-					"marketing": {
-						"basis": {
-							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
-							"kind": "choice-v1"
-						},
-						"confirmedAt": 1770000000000,
-						"value": false
-					},
 					"analytics": {
 						"basis": {
 							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
@@ -36,6 +28,14 @@
 						},
 						"confirmedAt": 1770000000000,
 						"value": true
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
 					}
 				},
 				"version": 3
@@ -70,7 +70,7 @@
 			"ready": true,
 			"resolution": {
 				"fingerprint": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
-				"policyId": "europe_opt_in",
+				"policyId": "eea_uk_opt_in",
 				"status": "matched"
 			},
 			"restrictions": {
@@ -216,7 +216,7 @@
 							"required": ["accept", "reject"]
 						},
 						"copyRevision": null,
-						"id": "europe_opt_in",
+						"id": "eea_uk_opt_in",
 						"model": "opt-in",
 						"preselectedCategories": [],
 						"privacySignals": {
@@ -238,7 +238,7 @@
 							"noticeMs": 31536000000
 						}
 					},
-					"policyId": "europe_opt_in",
+					"policyId": "eea_uk_opt_in",
 					"status": "matched",
 					"version": 1
 				},
@@ -268,8 +268,8 @@
 		"action": {
 			"action": "explicit",
 			"consents": {
-				"marketing": false,
-				"analytics": true
+				"analytics": true,
+				"marketing": false
 			}
 		}
 	},

@@ -84,6 +84,8 @@ export interface GlobalApiBase {
 	getSnapshot: () => ConsentSnapshot;
 	subscribe: (listener: (snapshot: ConsentSnapshot) => void) => Unsubscribe;
 	has: ConsentClient['has'];
+	hasDecided: () => boolean;
+	/** @deprecated Use {@link hasDecided} or {@link has}. Kept for c15t backwards compatibility. */
 	hasConsented: () => boolean;
 	getDeclaredVendors: ConsentClient['getDeclaredVendors'];
 	getOptOutState: ConsentClient['getOptOutState'];
@@ -97,6 +99,8 @@ export interface GlobalApiBase {
 	optOut: ConsentClient['optOut'];
 	showBanner: () => void;
 	openDialog: () => void;
+	closeConsentUI: () => void;
+	/** @deprecated Use {@link closeConsentUI}. Kept for c15t backwards compatibility. */
 	closeDialog: () => void;
 	setLanguage: (code: string) => void;
 	identify: (user?: KernelUser | null) => Promise<void>;
@@ -122,6 +126,7 @@ const QUEUE_INIT_METHODS: ReadonlySet<string> = new Set(['subscribe']);
 
 const QUEUE_ACTION_METHODS: ReadonlySet<string> = new Set([
 	'acceptAll',
+	'closeConsentUI',
 	'closeDialog',
 	'dismissNotice',
 	'identify',
@@ -435,8 +440,11 @@ export const createGlobalWith = function createGlobalWith(
 		get client() {
 			return current();
 		},
+		closeConsentUI: () => {
+			require().closeConsentUI();
+		},
 		closeDialog: () => {
-			require().closeDialog();
+			require().closeConsentUI();
 		},
 		config(options) {
 			if (lifecycle.matches('live')) {
@@ -473,7 +481,8 @@ export const createGlobalWith = function createGlobalWith(
 		getSnapshot: () => require().getSnapshot(),
 		getVendorChoice: () => require().getVendorChoice(),
 		has: (condition) => require().has(condition),
-		hasConsented: () => require().hasConsented(),
+		hasConsented: () => require().hasDecided(),
+		hasDecided: () => require().hasDecided(),
 		get hosting() {
 			return current()?.getSnapshot().hosting ?? null;
 		},

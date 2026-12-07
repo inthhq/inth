@@ -154,7 +154,7 @@ public data class ConfirmationRequired(
 )
 
 /** Pending two-step lift waiting for [ConsentSession.confirm]. */
-public data class PendingLiftRequest(
+public data class PendingOptBackInRequest(
 	val requestId: String,
 	val control: String?,
 	val right: String,
@@ -615,7 +615,7 @@ public class ConsentSession(
 	private val deliveredNotices = LinkedHashMap<String, String>()
 	private val deliveredRoutes = LinkedHashSet<String>()
 	private val lifts = LinkedHashMap<String, LiftMemory>()
-	private val cancelledLifts = LinkedHashMap<String, Long>()
+	private val cancelledOptBackIns = LinkedHashMap<String, Long>()
 	private val resulting = LinkedHashMap<String, String>()
 	private val events = LinkedHashMap<String, String>()
 	private val receipts = LinkedHashMap<String, String>()
@@ -677,12 +677,12 @@ public class ConsentSession(
 	public val gates: Map<String, SessionGateResult>
 		get() = synchronized(stateLock) { gatesMap }
 
-	public val pendingLifts: List<PendingLiftRequest>
+	public val pendingOptBackIns: List<PendingOptBackInRequest>
 		get() = synchronized(stateLock) {
 			if (identityToken != null) {
-				pendingLiftsLocked(Scope.DEVICE) + pendingLiftsLocked(Scope.KNOWN_PERSON)
+				pendingOptBackInsLocked(Scope.DEVICE) + pendingOptBackInsLocked(Scope.KNOWN_PERSON)
 			} else {
-				pendingLiftsLocked(Scope.DEVICE)
+				pendingOptBackInsLocked(Scope.DEVICE)
 			}
 		}
 
@@ -707,7 +707,7 @@ public class ConsentSession(
 		public val envelope: Envelope?
 			get() = session.synchronizedEnvelope(scope)
 
-		public val pendingLifts: List<PendingLiftRequest>
+		public val pendingOptBackIns: List<PendingOptBackInRequest>
 			get() = session.synchronizedPendingLifts(scope)
 
 		public fun capture(): SessionCapture? = session.captureFor(actor, scope)
@@ -785,10 +785,10 @@ public class ConsentSession(
 				actReceipts.clear()
 				actReceipts.putAll(stored.receipts)
 				lifts.clear()
-				cancelledLifts.clear()
+				cancelledOptBackIns.clear()
 				for ((k, entry) in stored.lifts) {
 					when (entry) {
-						is StoredLiftEntry.Cancelled -> cancelledLifts[entry.requestId] = entry.at
+						is StoredLiftEntry.Cancelled -> cancelledOptBackIns[entry.requestId] = entry.at
 						is StoredLiftEntry.Active -> lifts[k] = LiftMemory(
 							requestId = entry.requestId,
 							at = entry.at,
@@ -1105,8 +1105,8 @@ public class ConsentSession(
 	internal fun synchronizedEnvelope(scope: Scope): Envelope? =
 		synchronized(stateLock) { if (ageHeldLocked()) null else envelopeForLocked(scope) }
 
-	internal fun synchronizedPendingLifts(scope: Scope): List<PendingLiftRequest> =
-		synchronized(stateLock) { pendingLiftsLocked(scope) }
+	internal fun synchronizedPendingLifts(scope: Scope): List<PendingOptBackInRequest> =
+		synchronized(stateLock) { pendingOptBackInsLocked(scope) }
 
 	// -----------------------------------------------------------------------
 	// Interactive operations
@@ -1133,8 +1133,8 @@ public class ConsentSession(
 		val targetScope = synchronized(stateLock) {
 			if (
 				identityToken != null &&
-				pendingLiftsLocked(Scope.DEVICE).none { it.requestId == requestId } &&
-				pendingLiftsLocked(Scope.KNOWN_PERSON).any { it.requestId == requestId }
+				pendingOptBackInsLocked(Scope.DEVICE).none { it.requestId == requestId } &&
+				pendingOptBackInsLocked(Scope.KNOWN_PERSON).any { it.requestId == requestId }
 			) {
 				Scope.KNOWN_PERSON
 			} else {
@@ -1146,7 +1146,7 @@ public class ConsentSession(
 
 	public fun cancel(requestId: String) {
 		synchronized(stateLock) {
-			val pending = mirrorState.pendingLifts.firstOrNull { it.requestId == requestId }
+			val pending = mirrorState.pendingOptBackIns.firstOrNull { it.requestId == requestId }
 			var at = pending?.let { parseIsoToEpochMs(it.at) } ?: clock.nowMs()
 			val it = lifts.entries.iterator()
 			while (it.hasNext()) {
@@ -1156,7 +1156,7 @@ public class ConsentSession(
 					it.remove()
 				}
 			}
-			cancelledLifts[requestId] = at
+			cancelledOptBackIns[requestId] = at
 			recomputeLocked(persist = true)
 		}
 	}
@@ -1350,7 +1350,7 @@ public class ConsentSession(
 			deliveredNotices.clear()
 			deliveredRoutes.clear()
 			lifts.clear()
-			cancelledLifts.clear()
+			cancelledOptBackIns.clear()
 			resulting.clear()
 			events.clear()
 			receipts.clear()
@@ -1387,7 +1387,7 @@ public class ConsentSession(
 			deliveredNotices.isNotEmpty() ||
 			deliveredRoutes.isNotEmpty() ||
 			lifts.isNotEmpty() ||
-			cancelledLifts.isNotEmpty() ||
+			cancelledOptBackIns.isNotEmpty() ||
 			actReceipts.isNotEmpty() ||
 			receipts.isNotEmpty() ||
 			mirrorState.grants.isNotEmpty() ||
@@ -1395,7 +1395,7 @@ public class ConsentSession(
 			mirrorState.objections.isNotEmpty() ||
 			mirrorState.rights.isNotEmpty() ||
 			mirrorState.signals.isNotEmpty() ||
-			mirrorState.pendingLifts.isNotEmpty() ||
+			mirrorState.pendingOptBackIns.isNotEmpty() ||
 			outbox.all().any { isMirrored(it) && belongsLocked(it) }
 
 	private fun hasUsedSubjectLocked(): Boolean =
@@ -1554,12 +1554,12 @@ public class ConsentSession(
 		if (lift) {
 			val hasKnownPerson =
 				mirrorState.rights.any { it.right == right && it.scope == Scope.KNOWN_PERSON } ||
-					mirrorState.pendingLifts.any { it.right == right && it.scope == Scope.KNOWN_PERSON }
+					mirrorState.pendingOptBackIns.any { it.right == right && it.scope == Scope.KNOWN_PERSON }
 			if (hasKnownPerson) return Scope.KNOWN_PERSON
 			val hasDevice =
 				mirrorState.rights.any { it.right == right && it.scope == Scope.DEVICE } ||
-					mirrorState.signals.any { it.right == right && it.scope == Scope.DEVICE && it.liftedAt == null } ||
-					mirrorState.pendingLifts.any { it.right == right && it.scope == Scope.DEVICE }
+					mirrorState.signals.any { it.right == right && it.scope == Scope.DEVICE && it.optedBackInAt == null } ||
+					mirrorState.pendingOptBackIns.any { it.right == right && it.scope == Scope.DEVICE }
 			if (hasDevice) return Scope.DEVICE
 		}
 		return Scope.KNOWN_PERSON
@@ -1628,7 +1628,7 @@ public class ConsentSession(
 
 		val definition = policy.rights.firstOrNull { it.id == right }
 		val heldForLift = synchronized(stateLock) { heldAdapterRecordsLocked(targetScope) }
-		if (definition?.twoStepLift != true) {
+		if (definition?.twoStepOptBackIn != true) {
 			return submit(
 				liftRightActs(control, right).map { SubmittedDraft(it) },
 				scopedBase.copy(adapters = scopedBase.adapters ?: heldForLift, adaptersHeld = scopedBase.adapters == null),
@@ -1652,7 +1652,7 @@ public class ConsentSession(
 
 		val memory = synchronized(stateLock) {
 			val queuedStepOne = outbox.all().firstOrNull {
-				it.command.requestId == requestId && it.command.action == Action.LIFT && it.command.step == 1
+				it.command.requestId == requestId && it.command.action == Action.OPT_BACK_IN && it.command.step == 1
 			}
 			val mem = LiftMemory(
 				requestId = requestId,
@@ -1676,14 +1676,14 @@ public class ConsentSession(
 		options: ConfirmOptions,
 	): PressResult {
 		val env: Envelope
-		val pending: PendingLiftRequest
+		val pending: PendingOptBackInRequest
 		val memory: LiftMemory
 		val control: Control
 		val viewed: PressedView
 		synchronized(stateLock) {
 			if (viewValue == null) return PressResult.Failed(PressFailure.POLICY_PENDING)
 			env = envelopeForLocked(scope) ?: return PressResult.Failed(PressFailure.POLICY_PENDING)
-			pending = pendingLiftsLocked(scope).firstOrNull { it.requestId == requestId }
+			pending = pendingOptBackInsLocked(scope).firstOrNull { it.requestId == requestId }
 				?: return PressResult.Failed(PressFailure.STEP_EXPIRED)
 			memory = stepOneOfLocked(pending.right, scope)
 				?: return PressResult.Failed(PressFailure.STEP_EXPIRED)
@@ -3575,7 +3575,7 @@ public class ConsentSession(
 		val cmd = act.command
 		var expected = builtAtLocked(cmd.expectedRevision, open)
 		if (cmd.step == 2 && expectsStepOneLocked(cmd)) {
-			val pendingLift = state.pendingLifts.firstOrNull {
+			val pendingLift = state.pendingOptBackIns.firstOrNull {
 				it.right == cmd.right && it.scope == cmd.scope && it.requestId == cmd.requestId
 			}
 			if (pendingLift != null) expected = pendingLift.resultingRevision
@@ -3787,7 +3787,7 @@ public class ConsentSession(
 		if (!gpc) return emptyList()
 		val eligible = policy.signals.filter { binding ->
 			val existing = state.signals.firstOrNull { it.activity == binding.activity && it.right == binding.right }
-			existing == null || (existing.liftedAt != null && existing.absentAfterLift == true)
+			existing == null || (existing.optedBackInAt != null && existing.absentAfterOptBackIn == true)
 		}.map { SignalTargetBinding(activity = it.activity, right = it.right) }
 			.sortedWith { a, b -> compareCodeUnits("${a.activity.wire}${a.right}", "${b.activity.wire}${b.right}") }
 
@@ -3838,7 +3838,7 @@ public class ConsentSession(
 			grants = state.grants.filter { it.scope == scope },
 			notices = state.notices.filter { it.scope == scope },
 			objections = state.objections.filter { it.scope == scope },
-			pendingLifts = state.pendingLifts.filter { it.scope == scope },
+			pendingOptBackIns = state.pendingOptBackIns.filter { it.scope == scope },
 			refusals = state.refusals.filter { it.scope == scope },
 			revision = state.revision,
 			revisions = ScopeRevisions(
@@ -3874,7 +3874,7 @@ public class ConsentSession(
 			grants = d.grants + p.grants,
 			notices = d.notices + p.notices,
 			objections = d.objections + p.objections,
-			pendingLifts = d.pendingLifts + p.pendingLifts,
+			pendingOptBackIns = d.pendingOptBackIns + p.pendingOptBackIns,
 			refusals = d.refusals + p.refusals,
 			revision = rev,
 			revisions = ScopeRevisions(device = d.revisions.device, knownPerson = p.revisions.knownPerson),
@@ -3903,8 +3903,8 @@ public class ConsentSession(
 			val key = "${s.activity.wire}|${s.right}|${s.scope.wire}"
 			signalsOut[key] = StoredSignal(
 				firstSeenAt = s.firstSeenAt,
-				liftedAt = s.liftedAt,
-				absentSinceLift = if (s.liftedAt != null) s.absentAfterLift == true else null,
+				optedBackInAt = s.optedBackInAt,
+				absentSinceOptBackIn = if (s.optedBackInAt != null) s.absentAfterOptBackIn == true else null,
 			)
 		}
 
@@ -3923,7 +3923,7 @@ public class ConsentSession(
 				)
 			}
 		}
-		for ((reqId, at) in cancelledLifts) {
+		for ((reqId, at) in cancelledOptBackIns) {
 			if (now - at <= TWO_STEP_WINDOW_MS) {
 				liftsOut[reqId] = StoredLiftEntry.Cancelled(requestId = reqId, at = at)
 			}
@@ -4046,7 +4046,7 @@ public class ConsentSession(
 
 	private fun rememberStepOneLocked(act: QueuedAct, resultingRevision: String) {
 		val cmd = act.command
-		if (cmd.action != Action.LIFT || cmd.step != 1 || cmd.requestId in cancelledLifts) return
+		if (cmd.action != Action.OPT_BACK_IN || cmd.step != 1 || cmd.requestId in cancelledOptBackIns) return
 		val key = liftKey(cmd.right.orEmpty(), cmd.scope)
 		val mem = lifts[key] ?: LiftMemory(
 			requestId = cmd.requestId,
@@ -4084,7 +4084,7 @@ public class ConsentSession(
 			Action.GRANT, Action.REFUSE, Action.WITHDRAW -> decisionIds(command)
 			Action.OBJECT -> listOf("object|${command.target}|${command.scope.wire}")
 			Action.OPT_OUT, Action.LIMIT, Action.SIGNAL -> listOf("right|${command.target}|${command.scope.wire}")
-			Action.LIFT -> when {
+			Action.OPT_BACK_IN -> when {
 				!command.target.startsWith("right:") -> listOf("object|${command.target}|${command.scope.wire}")
 				command.step == 1 -> emptyList()
 				else -> listOf("right|${command.target}|${command.scope.wire}")
@@ -4144,11 +4144,11 @@ public class ConsentSession(
 		if (mem != null && liveStepOneLocked(mem)) {
 			return mem
 		}
-		val pending = mirrorState.pendingLifts.firstOrNull {
-			it.right == right && it.scope == scope && it.requestId !in cancelledLifts
+		val pending = mirrorState.pendingOptBackIns.firstOrNull {
+			it.right == right && it.scope == scope && it.requestId !in cancelledOptBackIns
 		} ?: return null
 		val queued = outbox.all().firstOrNull {
-			it.command.requestId == pending.requestId && it.command.action == Action.LIFT && it.command.step == 1
+			it.command.requestId == pending.requestId && it.command.action == Action.OPT_BACK_IN && it.command.step == 1
 		}
 		return LiftMemory(
 			requestId = pending.requestId,
@@ -4165,7 +4165,7 @@ public class ConsentSession(
 	}
 
 	private fun liveStepOneLocked(mem: LiftMemory): Boolean =
-		mem.requestId !in cancelledLifts && mirrorState.pendingLifts.any { it.requestId == mem.requestId }
+		mem.requestId !in cancelledOptBackIns && mirrorState.pendingOptBackIns.any { it.requestId == mem.requestId }
 
 	private fun resolveStepTwoRevision(memory: LiftMemory): String? {
 		val needsFlush: Boolean
@@ -4187,24 +4187,24 @@ public class ConsentSession(
 			resulting[memory.requestId]?.let { return it }
 			val stepOneOpen = openActsLocked().any { it.command.requestId == memory.requestId && it.command.step == 1 }
 			return if (stepOneOpen) {
-				mirrorState.pendingLifts.firstOrNull { it.requestId == memory.requestId }?.resultingRevision
+				mirrorState.pendingOptBackIns.firstOrNull { it.requestId == memory.requestId }?.resultingRevision
 			} else {
 				null
 			}
 		}
 	}
 
-	private fun pendingLiftsLocked(scope: Scope): List<PendingLiftRequest> {
+	private fun pendingOptBackInsLocked(scope: Scope): List<PendingOptBackInRequest> {
 		val p = viewValue?.policy ?: return emptyList()
 		val env = envelopeForLocked(scope)
 		val now = clock.nowMs()
-		val out = ArrayList<PendingLiftRequest>()
+		val out = ArrayList<PendingOptBackInRequest>()
 		for (definition in p.rights) {
 			val mem = stepOneOfLocked(definition.id, scope) ?: continue
 			if (now - mem.at > TWO_STEP_WINDOW_MS) continue
 			val control = env?.controls?.filterIsInstance<Control.RightLink>()?.firstOrNull { definition.id in it.rights }
 			out.add(
-				PendingLiftRequest(
+				PendingOptBackInRequest(
 					requestId = mem.requestId,
 					control = control?.id,
 					right = definition.id,
@@ -4594,7 +4594,7 @@ public class ConsentSession(
 		deliveredNotices.clear()
 		deliveredRoutes.clear()
 		lifts.clear()
-		cancelledLifts.clear()
+		cancelledOptBackIns.clear()
 		receipts.clear()
 		actReceipts.clear()
 		resulting.clear()

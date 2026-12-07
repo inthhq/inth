@@ -889,7 +889,7 @@ const enqueue = async function enqueue(
 	if (ctx.env && !ageHeld(core)) {
 		noteDelivered(core, ctx.env, ctx.pressed, ctx.surface);
 		for (const draft of drafts) {
-			if (draft.action === 'object' || draft.action === 'lift') {
+			if (draft.action === 'object' || draft.action === 'opt-back-in') {
 				const control = findControl(ctx.env, draft.control);
 				if (control?.kind === 'objection-switch' && control !== ctx.pressed) {
 					noteDelivered(core, ctx.env, control, ctx.surface);

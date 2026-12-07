@@ -111,6 +111,8 @@ interface SessionUIBaseOptions {
 	container?: string | HTMLElement;
 	/** Render inside a shadow root. Defaults to `true`. */
 	shadow?: boolean;
+	/** Canonical alias for `shadow` (mounts the stock UI in a shadow root when true). */
+	useShadowDom?: boolean;
 	colorScheme?: 'light' | 'dark' | 'system' | null;
 	theme?: Theme;
 	/** Extra CSS for the UI root. */
@@ -396,7 +398,11 @@ export const mountSessionUI = function mountSessionUI(
 	const styleText = buildStyleText(activeTheme, renderedAppearance);
 	const ui = createUIRoot(
 		resolveContainer(options.container),
-		{ colorScheme: options.colorScheme, shadow: options.shadow },
+		{
+			colorScheme: options.colorScheme,
+			shadow: options.shadow,
+			useShadowDom: options.useShadowDom,
+		},
 		styleText,
 		options.nonce,
 		(created) => {
@@ -1418,7 +1424,7 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			event.preventDefault();
 			if (state.confirm) {
-				controller.cancelLift();
+				controller.cancelOptBackIn();
 			} else {
 				controller.closeSettings(settingsHost);
 			}
@@ -1429,7 +1435,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		if (state.confirm && (blocking || focusInside)) {
 			event.preventDefault();
-			controller.cancelLift();
+			controller.cancelOptBackIn();
 		} else if (
 			(expanded || pendingOpen !== null) &&
 			(blocking || focusInside)

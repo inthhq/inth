@@ -51,7 +51,7 @@ import type { EpochStore } from '../epoch';
 import type { ExperimentArmLayout } from '../experiment';
 import type { HasTarget, LegacyCondition } from '../has';
 import type { V3Records } from '../legacy-import.model';
-import type { LiftRefusal } from '../lift-refusal';
+import type { OptBackInRefusal } from '../opt-back-in-refusal';
 import type {
 	KeyValueStore,
 	Outbox,
@@ -101,8 +101,8 @@ export type PressFailure =
 	| 'needs-self'
 	| 'policy-pending'
 	| 'step-expired'
-	/** A lift refused while a live signal holds the right; see `liftRefusalOf`. */
-	| LiftRefusal;
+	/** A lift refused while a live signal holds the right; see `optBackInRefusalOf`. */
+	| OptBackInRefusal;
 
 export interface PressedAct {
 	requestId: string;
@@ -117,7 +117,7 @@ export interface PressedAct {
  * `confirm(requestId)` takes that step, within 15 minutes of the first on
  * the session clock, under the same authority.
  */
-export interface PendingLiftRequest {
+export interface PendingOptBackInRequest {
 	readonly requestId: string;
 	/** The right-link control that lifts it in the current envelope, if any. */
 	readonly control: string | null;
@@ -457,13 +457,13 @@ export interface ConsentSession {
 	) => Promise<PressResult>;
 	acknowledge: (options?: AcknowledgeOptions) => Promise<PressResult>;
 	/** Two-step lifts of this scope waiting for `confirm`, inside their window. */
-	readonly pendingLifts: readonly PendingLiftRequest[];
+	readonly pendingOptBackIns: readonly PendingOptBackInRequest[];
 	/**
 	 * Why a lift of `right` would be refused now, in the engine's lock
 	 * reason names: `signal-active` while the browser sends a signal the
 	 * policy binds to that right. `undefined` when the lift would go ahead.
 	 */
-	liftRefusal: (right: string) => LiftRefusal | undefined;
+	liftRefusal: (right: string) => OptBackInRefusal | undefined;
 	/**
 	 * Step 2 of the lift `requestId` names. `step-expired` when that request
 	 * is no longer pending (expired, cancelled, completed or replaced by a
@@ -1043,7 +1043,7 @@ export interface Core {
 	experimentLayout: ExperimentArmLayout | undefined;
 	/** Theme overrides of the assigned experiment arm, or `undefined`. */
 	experimentTheme: ExperimentArmTheme | undefined;
-	/** Whether the assigned arm is excluded under the currently resolved policy's duties. */
+	/** Whether the assigned arm is excluded under the currently resolved policy's settings. */
 	experimentExcluded: boolean;
 	/** Policy hash for which the assigned arm was excluded (sticky across notice delivery until policy changes or resets). */
 	experimentExcludedPolicyHash: string | null;
@@ -1141,7 +1141,7 @@ export interface Core {
 	draft: Map<string, boolean>;
 	lifts: Map<string, LiftMemory>;
 	/** Step 1s cancelled here or in another tab, with when each was taken: never resumed. */
-	cancelledLifts: Map<string, number>;
+	cancelledOptBackIns: Map<string, number>;
 	/** Receipt per requestId and per eventId (decision entries). */
 	receipts: Map<string, string>;
 	/** Receipt per idempotency key, for every acknowledged act (§3.6 rule 4). */

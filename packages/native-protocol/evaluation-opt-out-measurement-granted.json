@@ -21,14 +21,6 @@
 			"evaluatedAt": 1770000000000,
 			"explicitChoice": {
 				"categories": {
-					"marketing": {
-						"basis": {
-							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
-							"kind": "choice-v1"
-						},
-						"confirmedAt": 1770000000000,
-						"value": false
-					},
 					"analytics": {
 						"basis": {
 							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
@@ -36,6 +28,14 @@
 						},
 						"confirmedAt": 1770000000000,
 						"value": true
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
 					}
 				},
 				"version": 3
@@ -121,14 +121,6 @@
 		"storedRecords": {
 			"choice": {
 				"categories": {
-					"marketing": {
-						"basis": {
-							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
-							"kind": "choice-v1"
-						},
-						"confirmedAt": 1770000000000,
-						"value": false
-					},
 					"analytics": {
 						"basis": {
 							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
@@ -136,6 +128,14 @@
 						},
 						"confirmedAt": 1770000000000,
 						"value": true
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
 					}
 				},
 				"version": 3

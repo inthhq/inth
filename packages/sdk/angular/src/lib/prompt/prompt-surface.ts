@@ -776,7 +776,7 @@ export class PromptSurface {
 	};
 
 	/** @internal */
-	protected readonly idPrefix = uniqueId('inth-pc');
+	protected readonly idPrefix = uniqueId('inth-banner');
 	/** @internal */
 	protected readonly ids = {
 		panel: `${this.idPrefix}-panel`,
@@ -1337,6 +1337,9 @@ export class PromptSurface {
 	}
 
 	#followBlocking(): void {
+		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+			return;
+		}
 		afterRenderEffect((onCleanup) => {
 			const root = this.root()?.nativeElement;
 			const shell = this.shell()?.nativeElement;
@@ -1356,6 +1359,9 @@ export class PromptSurface {
 	}
 
 	#followEscape(): void {
+		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+			return;
+		}
 		afterRenderEffect((onCleanup) => {
 			if (this.phase() !== 'shown' || this.frozen()) {
 				return;
@@ -1378,7 +1384,7 @@ export class PromptSurface {
 					return;
 				}
 				if (untracked(this.#liveState).confirm && (blocking || focusInside)) {
-					this.session.cancelLift();
+					this.session.cancelOptBackIn();
 					event.preventDefault();
 					return;
 				}

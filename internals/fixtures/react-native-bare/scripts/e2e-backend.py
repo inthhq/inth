@@ -110,7 +110,7 @@ def v3_state(subject):
     """The schema 3 state of a subject, empty until its first command."""
     return v3_states.setdefault(subject, {
         'adapters': {'device': [], 'known-person': []}, 'grants': [], 'notices': [], 'objections': [],
-        'pendingLifts': [], 'refusals': [], 'revision': 'root', 'revisions': {'device': 'root', 'known-person': 'root'},
+        'pendingOptBackIns': [], 'refusals': [], 'revision': 'root', 'revisions': {'device': 'root', 'known-person': 'root'},
         'rights': [], 'signals': [], 'seq': 0})
 
 

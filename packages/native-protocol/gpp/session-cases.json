@@ -87,10 +87,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -154,9 +150,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -284,19 +284,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -458,7 +458,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -650,7 +650,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -749,10 +749,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -816,9 +812,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -946,19 +946,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -1120,7 +1120,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -1312,7 +1312,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -1339,7 +1339,7 @@
 							"grants": [],
 							"notices": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revision": "r1",
 							"revisions": {
@@ -1457,10 +1457,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -1524,9 +1520,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -1654,19 +1654,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -1828,7 +1828,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -2020,7 +2020,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -2047,7 +2047,7 @@
 							"grants": [],
 							"notices": [],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revision": "r1",
 							"revisions": {
@@ -2059,8 +2059,8 @@
 								{
 									"activity": "share",
 									"firstSeenAt": "2026-06-01T00:00:00.000Z",
-									"liftedAt": null,
-									"liftedRevision": null,
+									"optedBackInAt": null,
+									"optedBackInRevision": null,
 									"requestId": "00000000-0000-4000-8000-000000000003",
 									"right": "us-ca:sale-share",
 									"scope": "device",
@@ -2167,10 +2167,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -2234,9 +2230,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -2364,19 +2364,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -2538,7 +2538,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -2730,7 +2730,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -2831,10 +2831,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -2898,9 +2894,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -3028,19 +3028,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -3202,7 +3202,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -3394,7 +3394,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -3491,10 +3491,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -3558,9 +3554,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -3688,19 +3688,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -3862,7 +3862,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -4054,7 +4054,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -4155,10 +4155,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -4222,9 +4218,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -4352,19 +4352,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -4526,7 +4526,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -4718,7 +4718,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -4817,10 +4817,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -4884,9 +4880,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -5014,19 +5014,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -5188,7 +5188,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -5380,7 +5380,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -5479,10 +5479,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -5546,9 +5542,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -5676,19 +5676,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -5850,7 +5850,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -6042,7 +6042,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -6141,10 +6141,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -6208,9 +6204,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -6338,19 +6338,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -6512,7 +6512,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -6704,7 +6704,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -6805,10 +6805,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -6872,9 +6868,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -7002,19 +7002,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -7176,7 +7176,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -7368,7 +7368,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -7469,10 +7469,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -7536,9 +7532,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -7666,19 +7666,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -7840,7 +7840,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -8032,7 +8032,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -8133,10 +8133,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -8200,9 +8196,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -8330,19 +8330,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -8504,7 +8504,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -8696,7 +8696,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -8785,10 +8785,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -8852,9 +8848,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -8977,19 +8977,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -9151,7 +9151,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -9343,7 +9343,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -9440,10 +9440,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -9507,9 +9503,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -9637,19 +9637,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -9811,7 +9811,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -10003,7 +10003,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -10124,10 +10124,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -10191,9 +10187,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -10333,19 +10333,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -10507,7 +10507,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -10699,7 +10699,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"
@@ -10822,10 +10822,6 @@
 									]
 								}
 							],
-							"duties": {
-								"noticeAtCollection": true,
-								"signalStatus": true
-							},
 							"notices": [
 								{
 									"id": "us-ca:first-layer",
@@ -10889,9 +10885,13 @@
 										"en": "Do Not Sell or Share My Personal Information",
 										"es": "No vender ni compartir mi información personal"
 									},
-									"twoStepLift": true
+									"twoStepOptBackIn": true
 								}
 							],
+							"settings": {
+								"noticeAtCollection": true,
+								"signalStatus": true
+							},
 							"signals": [
 								{
 									"activity": "share",
@@ -11031,19 +11031,19 @@
 									"en"
 								],
 								[
-									"control.lift",
-									"Allow again",
+									"control.opt-back-in",
+									"Opt back in",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift",
-									"Confirm that you want to allow this again.",
+									"confirm.opt-back-in",
+									"Confirm that you want to opt back in.",
 									false,
 									"en"
 								],
 								[
-									"confirm.lift.yes",
+									"confirm.opt-back-in.yes",
 									"Confirm",
 									false,
 									"en"
@@ -11205,7 +11205,7 @@
 									"en"
 								],
 								[
-									"confirm.lift.description",
+									"confirm.opt-back-in.description",
 									"Confirming ends your opt-out on this browser.",
 									false,
 									"en"
@@ -11397,7 +11397,7 @@
 									"en"
 								]
 							],
-							"templateSet": "template-set:4e8c7247c5f8506c9bf71393743de8e149e8394a96bd674f17c3c6182942010a"
+							"templateSet": "template-set:9739e4f0079bdbd302f1b9eda186ade8400836dae37618b1a07f6717a6eb22b1"
 						}
 					},
 					"route": "init"

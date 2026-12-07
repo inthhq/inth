@@ -78,7 +78,7 @@ renders.
 
 ## Read the TCF state
 
-`getConsentManager().iab` holds the live IAB state: the vendor list, purpose
+`getConsentStore().iab` holds the live IAB state: the vendor list, purpose
 and vendor consents, `isLoadingGVL`, and the actions `acceptAll()`,
 `rejectAll()`, `setPurposeConsent()`, `setVendorConsent()`,
 `setSpecialFeatureOptIn()` and `save()`. It is `null` when IAB is off.

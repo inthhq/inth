@@ -324,7 +324,7 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 		return promise
 	}
 
-	// MARK: - Contract 2 (Policy Packs v2) gate & native screens
+	// MARK: - Contract 2 (Policies) gate & native screens
 
 	override fun setSessionGateState(state: String): Promise<Unit> {
 		val store = getGateStore()

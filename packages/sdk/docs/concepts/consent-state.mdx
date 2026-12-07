@@ -82,7 +82,7 @@ Choices update local state in the click task, persist immediately, and queue in 
 
 ### Verified account state (`POST /v1/consent/state`)
 
-When `user: { externalId, identityToken }` is present, Inth queries `POST /v1/consent/state` (3-second timeout) to load confirmed device and verified `known-person` state. Opt-outs on the account apply across every device while signed in. Lifting an account-held opt-out requires an explicit opt-in while signed in with a valid identity token, and rights marked `twoStepLift` require two confirmation steps.
+When `user: { externalId, identityToken }` is present, Inth queries `POST /v1/consent/state` (3-second timeout) to load confirmed device and verified `known-person` state. Opt-outs on the account apply across every device while signed in. Lifting an account-held opt-out requires an explicit opt-in while signed in with a valid identity token, and rights marked `twoStepOptBackIn` require two confirmation steps.
 
 ## Storage keys and persistence rules
 

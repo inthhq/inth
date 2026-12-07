@@ -576,7 +576,7 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 
 	return {
 		barLinks: links.bar,
-		bundle: 'all',
+		bundle: 'sale-share-ads',
 		buttons,
 		classNames,
 		container: layout,

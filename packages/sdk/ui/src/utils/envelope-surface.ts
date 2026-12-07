@@ -605,7 +605,7 @@ export const resolveSurfaceLayout = function resolveSurfaceLayout(
 				input.pageBlocking === 'allowed' ? 'allowed' : 'forbidden',
 			container: env.container ?? DEFAULT_SURFACE_CONTAINER,
 			edgeStyle: env.edgeStyle,
-			// Contract 2 has no permission model; the policy's duties decide blocking.
+			// Contract 2 has no permission model; the policy's settings decide blocking.
 			model: input.iab ? 'iab' : 'opt-in',
 			prompt: env.firstLayer === 'notice' ? 'notice' : 'choice',
 			viewport,

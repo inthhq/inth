@@ -125,11 +125,13 @@ const isSessionGpcActive = function isSessionGpcActive(
 		return true;
 	}
 	const gateSignals = session.gateInput?.input.state.signals ?? [];
-	if (gateSignals.some((s) => s.signal === 'gpc' && s.liftedAt === undefined)) {
+	if (
+		gateSignals.some((s) => s.signal === 'gpc' && s.optedBackInAt === undefined)
+	) {
 		return true;
 	}
 	return session.state.signals.some(
-		(s) => s.signal === 'gpc' && s.liftedAt === undefined
+		(s) => s.signal === 'gpc' && s.optedBackInAt === undefined
 	);
 };
 
@@ -264,7 +266,7 @@ const resolveSessionUSSectionValues = function resolveSessionUSSectionValues(
 		activity: 'sale' | 'share' | 'targeted-ads' | 'sensitive-use'
 	) => policy?.rights.some((r) => r.activities.includes(activity)) === true;
 	const hasNotice =
-		policy?.duties.noticeAtCollection === true ||
+		policy?.settings.noticeAtCollection === true ||
 		(policy?.notices.length ?? 0) > 0;
 	const covered = mspaMode !== undefined;
 	const serviceProvider = mspaMode === 'service-provider';

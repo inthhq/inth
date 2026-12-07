@@ -460,7 +460,9 @@ export {
 	type SessionControl,
 	useConsentSession,
 	useControl,
+	useConsentView,
 	useEnvelope,
 	useFirstLayer,
+	usePromptKind,
 	useText,
 } from './session/hooks';

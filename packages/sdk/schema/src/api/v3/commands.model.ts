@@ -31,7 +31,7 @@ export const v3ActionSchema = v.picklist([
 	'object',
 	'opt-out',
 	'limit',
-	'lift',
+	'opt-back-in',
 	'acknowledge',
 	'dismiss',
 	'signal',
@@ -44,7 +44,7 @@ export const v3CommandKindSchema = v.picklist([
 	'notice.acknowledged',
 	'prompt.dismissed',
 	'opt_out.recorded',
-	'opt_out.lifted',
+	'opt_out.opted_back_in',
 	'signal.applied',
 ]);
 export type V3CommandKind = v.InferOutput<typeof v3CommandKindSchema>;

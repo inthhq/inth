@@ -407,7 +407,9 @@ export const createVueConsentKernelContext =
 			value !== null &&
 			typeof (value as { capture?: unknown }).capture === 'function' &&
 			typeof (value as { slotText?: unknown }).slotText === 'function' &&
-			Array.isArray((value as { pendingLifts?: unknown }).pendingLifts);
+			Array.isArray(
+				(value as { pendingOptBackIns?: unknown }).pendingOptBackIns
+			);
 
 		const attachSessionController = (live: unknown) => {
 			if (!isControllerSession(live) || sessionRef.value === live) {

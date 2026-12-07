@@ -17,7 +17,7 @@ import type {
 	Grant,
 	Objection,
 	Observed,
-	PendingLift,
+	PendingOptBackIn,
 	Refusal,
 	RightRestriction,
 	Scope,
@@ -85,7 +85,7 @@ export const serverSeqOf = function serverSeqOf(
 
 /** Step-1 metadata this browser remembered for a server pending lift. */
 export interface StepOneSeed {
-	actor: PendingLift['actor'];
+	actor: PendingOptBackIn['actor'];
 	authority: string | null;
 	observed?: Observed;
 	resultingRevision?: string;
@@ -165,8 +165,8 @@ export const seedFromServer = function seedFromServer(
 		seq = Math.max(seq, row.seq);
 	}
 	for (const s of server.signals) {
-		if (s.liftedRevision !== null) {
-			const lifted = revisionNumber(s.liftedRevision);
+		if (s.optedBackInRevision !== null) {
+			const lifted = revisionNumber(s.optedBackInRevision);
 			if (lifted !== null && lifted > seq) {
 				seq = lifted;
 			}
@@ -184,15 +184,16 @@ export const seedFromServer = function seedFromServer(
 			signal: 'gpc',
 		};
 		if (s.status !== 'active') {
-			signal.liftedAt = s.liftedAt ?? s.firstSeenAt;
-			signal.absentAfterLift = s.status === 'clear';
-			if (s.status === 'lifted') {
-				signal.liftedRevision =
-					s.liftedRevision !== null && revisionNumber(s.liftedRevision) !== null
-						? s.liftedRevision
+			signal.optedBackInAt = s.optedBackInAt ?? s.firstSeenAt;
+			signal.absentAfterOptBackIn = s.status === 'clear';
+			if (s.status === 'opted-back-in') {
+				signal.optedBackInRevision =
+					s.optedBackInRevision !== null &&
+					revisionNumber(s.optedBackInRevision) !== null
+						? s.optedBackInRevision
 						: revision;
-			} else if (s.liftedRevision !== null) {
-				signal.liftedRevision = s.liftedRevision;
+			} else if (s.optedBackInRevision !== null) {
+				signal.optedBackInRevision = s.optedBackInRevision;
 			}
 		}
 		return signal;
@@ -202,31 +203,35 @@ export const seedFromServer = function seedFromServer(
 	// another device's step 1 falls back to the server's current revisions.
 	const browserAuthority = (scope: string): string | null =>
 		scope === 'known-person' ? `account:${IDENTITY_TOKEN_REF}` : null;
-	const pendingLifts: PendingLift[] = server.pendingLifts.map((p) => {
-		const stepOne = stepOnes.get(p.requestId);
-		const stepObserved = stepOne?.observed;
-		return {
-			actor: stepOne?.actor ?? 'subject',
-			at: new Date(Date.parse(p.expiresAt) - TWO_STEP_WINDOW_MS).toISOString(),
-			authority:
-				stepOne === undefined ? browserAuthority(p.scope) : stepOne.authority,
-			expectedSeq: seq,
-			observedPending: stepObserved ? [...stepObserved.pending] : [],
-			observedSeq: {
-				device: revisionNumber(
-					stepObserved?.revisions.device ?? server.revisions.device
-				),
-				'known-person': revisionNumber(
-					stepObserved?.revisions['known-person'] ??
-						server.revisions['known-person']
-				),
-			},
-			requestId: p.requestId,
-			resultingRevision: stepOne?.resultingRevision ?? revision,
-			right: p.right,
-			scope: p.scope,
-		};
-	});
+	const pendingOptBackIns: PendingOptBackIn[] = server.pendingOptBackIns.map(
+		(p) => {
+			const stepOne = stepOnes.get(p.requestId);
+			const stepObserved = stepOne?.observed;
+			return {
+				actor: stepOne?.actor ?? 'subject',
+				at: new Date(
+					Date.parse(p.expiresAt) - TWO_STEP_WINDOW_MS
+				).toISOString(),
+				authority:
+					stepOne === undefined ? browserAuthority(p.scope) : stepOne.authority,
+				expectedSeq: seq,
+				observedPending: stepObserved ? [...stepObserved.pending] : [],
+				observedSeq: {
+					device: revisionNumber(
+						stepObserved?.revisions.device ?? server.revisions.device
+					),
+					'known-person': revisionNumber(
+						stepObserved?.revisions['known-person'] ??
+							server.revisions['known-person']
+					),
+				},
+				requestId: p.requestId,
+				resultingRevision: stepOne?.resultingRevision ?? revision,
+				right: p.right,
+				scope: p.scope,
+			};
+		}
+	);
 	const adapters: Record<
 		Scope,
 		Partial<Record<AdapterKind, StoredAdapterRecord>>
@@ -256,7 +261,7 @@ export const seedFromServer = function seedFromServer(
 		lastApplied: { device: null, 'known-person': null },
 		log: [],
 		objections,
-		pendingLifts,
+		pendingOptBackIns,
 		refusals,
 		revisions: {
 			device: server.revisions.device,

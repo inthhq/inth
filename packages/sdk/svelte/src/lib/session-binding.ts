@@ -154,8 +154,8 @@ export interface SessionSurface {
 	 * part takes the set of the layer it acts on and calls `.as('custom-ui')`.
 	 */
 	actions: (source: SessionLayerSource | 'persistent') => SurfaceBoundActions;
-	confirmLift: () => void;
-	cancelLift: () => void;
+	confirmOptBackIn: () => void;
+	cancelOptBackIn: () => void;
 	openSettings: () => void;
 	/** Escape or Cancel on settings: drops the draft, records nothing. */
 	closeSettings: () => void;
@@ -224,10 +224,10 @@ export const sessionSurface = function sessionSurface(
 			}
 		},
 		bind: (control, element) => store.controller.bind(control, element),
-		cancelLift: () => store.controller.cancelLift(),
+		cancelOptBackIn: () => store.controller.cancelOptBackIn(),
 		closeSettings: () => store.controller.closeSettings(host),
-		confirmLift: () => {
-			void store.controller.confirmLift();
+		confirmOptBackIn: () => {
+			void store.controller.confirmOptBackIn();
 		},
 		has(target) {
 			void store.state;

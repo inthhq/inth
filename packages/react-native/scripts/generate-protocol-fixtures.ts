@@ -12,7 +12,7 @@
  * A fixture hands a client what a client actually gets, and nothing else. The
  * inputs are therefore the `/init` transport response, the records already in
  * protected storage, the overrides and privacy signals the device reports, and
- * a fixed clock. No fixture asks a core to resolve a policy pack: the backend
+ * a fixed clock. No fixture asks a core to resolve a policy: the backend
  * matches the pack and answers with a resolved `policyResolution` wire value,
  * which is the only thing a client ever reads.
  *
@@ -238,7 +238,7 @@ const TRANSLATIONS: KernelTranslations = {
 	},
 };
 
-/** The configured policy pack most scenarios resolve against. */
+/** The configured policy most scenarios resolve against. */
 const POLICY_RULES: readonly PolicyRule[] = [
 	policyRulePresets.europeOptIn(),
 	policyRulePresets.californiaOptOut(),
@@ -893,7 +893,7 @@ type Fixture =
 /** What a scenario holds that a client never sees. */
 interface Scenario {
 	/**
-	 * Policy pack the producer serves. The backend matches it and answers with a
+	 * Policy the producer serves. The backend matches it and answers with a
 	 * resolution, so it appears in no fixture: a client cannot resolve a pack.
 	 */
 	policyRules: readonly PolicyRule[];

@@ -166,7 +166,7 @@ public enum PolicyGateEngine {
     }
 
     static func collectionNoticeDelivered(_ input: Policy.GateInput, key: String) -> Bool {
-        if input.policy.duties.noticeAtCollection != true {
+        if input.policy.settings.noticeAtCollection != true {
             return true
         }
         guard let notice = currentNotice(input, kind: .noticeAtCollection, key: key) else {
@@ -266,7 +266,7 @@ public enum PolicyGateEngine {
                 reasons.append(.rightExercised(right: right.id, scope: exercised.scope))
             }
         }
-        for signal in input.state.signals where signal.liftedAt == nil {
+        for signal in input.state.signals where signal.optedBackInAt == nil {
             let bindingKey = Policy.ResolvedPolicy.SignalBindingKey(activity: signal.activity, right: signal.right)
             if input.policy.index.signalBindings.contains(bindingKey),
                input.policy.index.rightsByID[signal.right]?.targets.contains(where: {
@@ -294,7 +294,7 @@ public enum PolicyGateEngine {
         }
         let until = try PolicyCalendar.pickExact(
             deliveredAt,
-            input.policy.duties.noticeRepeat ?? [],
+            input.policy.settings.noticeRepeat ?? [],
             earliest: true
         )
         if let until {
@@ -362,8 +362,8 @@ public enum PolicyGateEngine {
         constraint: Policy.Constraint,
         atExact: inout PolicyCalendar.ExactInstant?
     ) throws -> (reason: Policy.GateReason?, expiresAt: PolicyCalendar.ExactInstant?) {
-        let consentMax = input.policy.duties.consentMax ?? []
-        let invalidateBefore = input.policy.duties.invalidateGrantsBefore?[constraint.purpose]
+        let consentMax = input.policy.settings.consentMax ?? []
+        let invalidateBefore = input.policy.settings.invalidateGrantsBefore?[constraint.purpose]
         var invalidateExact: PolicyCalendar.ExactInstant?
 
         var failure: Policy.GateReason?
@@ -531,7 +531,7 @@ public enum PolicyGateEngine {
                 notice.current ? [] : [.noticeUndelivered(notice: notice.id)],
                 notice.current ? notice.until : nil
             )
-        case .objectable:
+        case .canObject:
             var reasons: [Policy.GateReason] = []
             let notice = try noticeStatus(input, key: op.key, atExact: &atExact)
             if !notice.current {
@@ -605,7 +605,7 @@ public enum PolicyGateEngine {
         }
         if exercised { return false }
         let signalled = input.state.signals.contains { s in
-            s.liftedAt == nil
+            s.optedBackInAt == nil
                 && s.activity == activity
                 && input.policy.index.signalBindings.contains(
                     Policy.ResolvedPolicy.SignalBindingKey(activity: s.activity, right: s.right)

@@ -9,10 +9,10 @@
 		"relaunch": {
 			"decision": {
 				"allowed": {
+					"analytics": false,
 					"experience": false,
 					"functionality": false,
 					"marketing": false,
-					"analytics": false,
 					"necessary": true
 				},
 				"policyPending": true,
@@ -122,7 +122,7 @@
 							"required": ["accept", "reject"]
 						},
 						"copyRevision": null,
-						"id": "europe_opt_in",
+						"id": "eea_uk_opt_in",
 						"model": "opt-in",
 						"preselectedCategories": [],
 						"privacySignals": {
@@ -144,7 +144,7 @@
 							"noticeMs": 31536000000
 						}
 					},
-					"policyId": "europe_opt_in",
+					"policyId": "eea_uk_opt_in",
 					"status": "matched",
 					"version": 1
 				},

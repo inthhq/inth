@@ -339,7 +339,7 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
         #endif
     }
 
-    // MARK: - Contract 2 (Policy Packs v2) gate & native screens
+    // MARK: - Contract 2 (Policies) gate & native screens
 
     func setSessionGateState(state: String) throws -> any Promise<Void> {
         switch handler.setSessionGateState(state) {

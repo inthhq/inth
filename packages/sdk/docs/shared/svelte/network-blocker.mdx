@@ -76,7 +76,7 @@ provider is created in the browser. It cannot stop:
 
 Keep tracking calls out of that window. Send them from event handlers or
 effects, not at a module's top level, and check
-`getConsentManager().has('analytics')` before you call a vendor from your
+`getConsentStore().has('analytics')` before you call a vendor from your
 own code.
 
 ## Verify the blocker

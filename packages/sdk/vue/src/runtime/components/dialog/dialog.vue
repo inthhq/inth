@@ -84,7 +84,7 @@ const textDirection = computed(() => sessionSurface.value?.text.dir ?? 'ltr');
 const { session, state } = useSurfaceSession();
 const phone = usePhoneLayout();
 const mounted = useMounted();
-const prefix = `inth-pcd-${useId().replace(/:/gu, '')}`;
+const prefix = `inth-dialog-${useId().replace(/:/gu, '')}`;
 const disableAnimation = computed(() =>
 	Boolean(props.disableAnimation ?? config.value.disableAnimation)
 );
@@ -298,7 +298,7 @@ const onKeyDown = (event: KeyboardEvent) => {
 	}
 	const current = sessionSurface.value;
 	if (current?.confirm && session.getState().sheets.length === 0) {
-		current.controller.cancelLift();
+		current.controller.cancelOptBackIn();
 		event.preventDefault();
 		return;
 	}

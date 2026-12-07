@@ -214,7 +214,9 @@ export const confirmNowOf = function confirmNowOf(
 	}
 	// Core lists a step 1 only inside its window on the session clock.
 	return rt.confirm &&
-		rt.session.pendingLifts.some((p) => p.requestId === rt.confirm?.requestId)
+		rt.session.pendingOptBackIns.some(
+			(p) => p.requestId === rt.confirm?.requestId
+		)
 		? rt.confirm
 		: null;
 };
@@ -369,10 +371,10 @@ const projectSlotTextFields = (
 ) => ({
 	cancelText: slots['control.cancel'],
 	closeText: slots['control.close'],
-	confirmText: slots['confirm.lift'],
-	confirmYesText: slots['confirm.lift.yes'],
+	confirmText: slots['confirm.opt-back-in'],
+	confirmYesText: slots['confirm.opt-back-in.yes'],
 	exercisedText: slots['status.exercised'],
-	liftText: slots['control.lift'],
+	liftText: slots['control.opt-back-in'],
 	staleNote: staleNote ? slots['note.stale-view'] : undefined,
 });
 
@@ -498,7 +500,8 @@ export const createStateProjector = function createStateProjector(
 		};
 	};
 
-	const liftsKey = () => session.pendingLifts.map((p) => p.requestId).join(' ');
+	const liftsKey = () =>
+		session.pendingOptBackIns.map((p) => p.requestId).join(' ');
 
 	// The same envelope, view and local state give the same state object,
 	// subscribed or not, so a framework can compare snapshots by identity.

@@ -642,9 +642,9 @@ enum SessionIAB {
         return consent.allows(vendorId: vendorId, purposeId: purposeId, basis: basis, gvl: gvl)
     }
 
-    /// Whole days rounded up from `policy.duties.consentMax`, or `nil` when unset.
+    /// Whole days rounded up from `policy.settings.consentMax`, or `nil` when unset.
     static func consentMaxDays(from policy: Policy.ResolvedPolicy?, nowMs: Int64) -> Int? {
-        guard let periods = policy?.duties.consentMax, !periods.isEmpty else { return nil }
+        guard let periods = policy?.settings.consentMax, !periods.isEmpty else { return nil }
         let at = SessionClock.formatISO(nowMs)
         guard let deadlineISO = try? PolicyCalendar.earliestDeadline(at, periods),
               let deadlineMs = SessionClock.parseISO(deadlineISO),

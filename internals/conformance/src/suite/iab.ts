@@ -139,11 +139,15 @@ export const runIabUiConformance = function runIabUiConformance(
 							const card = () =>
 								queryByTestId(document.body, 'iab-consent-banner-card');
 							await waitForCondition(() => card() !== null);
+							const landmark = () => {
+								const el = card();
+								return el?.closest<HTMLElement>('[role="dialog"]') ?? el;
+							};
 							api
-								.expect(card()?.getAttribute('role'))
+								.expect(landmark()?.getAttribute('role'))
 								.toBe(surface === 'dialog' || blocking ? 'dialog' : 'region');
 							api
-								.expect(card()?.getAttribute('aria-modal'))
+								.expect(landmark()?.getAttribute('aria-modal'))
 								.toBe(blocking ? 'true' : null);
 							api
 								.expect(

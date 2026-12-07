@@ -55,12 +55,12 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		legalLinks: init.envelopeInputs.legalLinks,
 		policy: {
 			appearance: init.policy.presentation.appearance,
-			duties: init.policy.duties as NonNullable<
-				NonNullable<SvelteConsentSession['view']>['policy']['duties']
-			>,
 			hash: init.policy.hash,
 			notices: init.policy.notices,
 			rights: init.policy.rights,
+			settings: init.policy.settings as NonNullable<
+				NonNullable<SvelteConsentSession['view']>['policy']['settings']
+			>,
 		},
 		services: init.envelopeInputs.services,
 		wording: init.wording,
@@ -78,7 +78,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		has: (target: unknown) =>
 			firstPaintHas(gateView, target as HasTarget | LegacyCondition),
 		markDelivered: () => undefined,
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		press: () => PENDING_PRESS,
 		save: () => PENDING_PRESS,
 		slotText: (slot) => slotMap.get(slot) ?? null,

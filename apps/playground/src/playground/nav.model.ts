@@ -54,7 +54,7 @@ export const NAV_AREAS: readonly NavArea[] = [
 			{
 				area: 'studio',
 				description:
-					'Interactive site preview with live policy packs, designs, layout controls and gate status.',
+					'Interactive site preview with live policies, designs, layout controls and gate status.',
 				fullHeight: true,
 				icon: Eye,
 				label: 'Live preview',

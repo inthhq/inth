@@ -136,14 +136,16 @@ export const appendStylesheetLinks = function appendStylesheetLinks(
  */
 export const createUIRoot = function createUIRoot(
 	container: HTMLElement,
-	options: Pick<ConsentUIOptions, 'colorScheme' | 'shadow'>,
+	options: Pick<ConsentUIOptions, 'colorScheme' | 'shadow' | 'useShadowDom'>,
 	styleText: string,
 	nonce: string | undefined,
 	beforeContent?: (root: ShadowRoot | HTMLElement) => void
 ): UIRoot {
 	const host = h('div', { [HOST_ATTRIBUTE]: '' });
-	const root: ShadowRoot | HTMLElement =
-		(options.shadow ?? true) ? attachShadowRoot(host) : host;
+	const useShadow = options.useShadowDom ?? options.shadow ?? true;
+	const root: ShadowRoot | HTMLElement = useShadow
+		? attachShadowRoot(host)
+		: host;
 	const style = styleText ? createStyle(styleText, nonce) : null;
 	if (style) {
 		root.append(style);

@@ -3,9 +3,12 @@ import type { PolicyRule, PolicyRuleReview } from './policy-rule.model';
 import { policyMatchers } from './policy-runtime.model';
 
 /**
- * Preset Europe pack mode used by {@link policyRulePresets}.
+ * Preset EEA/UK pack mode used internally by {@link policyRulePresets}.
  */
-export type EuropePolicyRuleMode = 'opt-in' | 'iab';
+export type EeaUkPolicyRuleMode = 'opt-in' | 'iab';
+
+/** @deprecated Use {@link EeaUkPolicyRuleMode}. */
+export type EuropePolicyRuleMode = EeaUkPolicyRuleMode;
 
 /** Options for the US opt-out presets. */
 export interface UsOptOutPresetOptions {
@@ -63,12 +66,12 @@ const sourceReview = function sourceReview(
 
 const fullProof = { storeIp: true, storeLanguage: true, storeUserAgent: true };
 
-const europeRule = function europeRule(mode: EuropePolicyRuleMode): PolicyRule {
+const eeaUkRule = function eeaUkRule(mode: EeaUkPolicyRuleMode): PolicyRule {
 	const isIab = mode === 'iab';
 	return {
-		id: isIab ? 'europe_iab' : 'europe_opt_in',
+		id: isIab ? 'eea_uk_tcf' : 'eea_uk_opt_in',
 		match: policyMatchers.merge(
-			policyMatchers.iab(),
+			policyMatchers.eeaUk(),
 			// Gibraltar has its own cookie-consent law; it is neither EEA nor UK.
 			policyMatchers.countries(['GI']),
 			policyMatchers.fallback()
@@ -98,9 +101,9 @@ const europeRule = function europeRule(mode: EuropePolicyRuleMode): PolicyRule {
  * Known location with no consent law that grants rights: processing is
  * permitted by default, no prompt, no rights, so no consent UI renders.
  */
-const worldNoneRule = function worldNoneRule(): PolicyRule {
+const worldUnrestrictedRule = function worldUnrestrictedRule(): PolicyRule {
 	return {
-		id: 'world_none',
+		id: 'world_unrestricted',
 		match: policyMatchers.default(),
 		model: 'none',
 		prompt: 'none',
@@ -187,16 +190,16 @@ const quebecRule = function quebecRule(): PolicyRule {
 // The recommended pack calls these directly rather than through
 // `policyRulePresets`, so a bundle that only resolves the pack leaves the
 // other presets out.
-const europeOptInPreset = function europeOptInPreset(): PolicyRule {
+const eeaUkOptInPreset = function eeaUkOptInPreset(): PolicyRule {
 	return {
-		...europeRule('opt-in'),
+		...eeaUkRule('opt-in'),
 		legacyMaterial: structuredClone(legacyPresetMaterial.europeOptIn),
 	};
 };
 
-const europeIabPreset = function europeIabPreset(): PolicyRule {
+const eeaUkTcfPreset = function eeaUkTcfPreset(): PolicyRule {
 	return {
-		...europeRule('iab'),
+		...eeaUkRule('iab'),
 		legacyMaterial: structuredClone(legacyPresetMaterial.europeIab),
 	};
 };
@@ -217,10 +220,10 @@ const californiaOptOutPreset = function californiaOptOutPreset(
 	};
 };
 
-const worldOptOutNoPromptRule = function worldOptOutNoPromptRule(): PolicyRule {
+const worldOptOutRule = function worldOptOutRule(): PolicyRule {
 	return {
 		i18n: { messageProfile: 'preferences' },
-		id: 'world_opt_out_no_prompt',
+		id: 'world_opt_out',
 		match: policyMatchers.default(),
 		model: 'opt-out',
 		prompt: 'none',
@@ -440,10 +443,14 @@ export interface PolicyRulePresets {
 	brazilOptIn: () => PolicyRule;
 	/** Switzerland: opt-in starter for disclosed optional purposes relying on consent. */
 	switzerlandOptIn: () => PolicyRule;
-	/** Türkiye: opt-in starter for disclosed optional purposes relying on consent. */
-	turkeyOptIn: () => PolicyRule;
-	/** Switzerland: no prompt for reviewed low-risk processing with prior information and persistent opt-out. */
+	/** Switzerland: opt-out starter for reviewed low-risk processing with prior information and persistent opt-out. */
+	switzerlandOptOut: () => PolicyRule;
+	/** @deprecated Use {@link switzerlandOptOut}. Kept for c15t backwards compatibility. */
 	switzerlandOptOutNoPrompt: () => PolicyRule;
+	/** Türkiye: opt-in starter for disclosed optional purposes relying on consent. */
+	turkiyeOptIn: () => PolicyRule;
+	/** @deprecated Use {@link turkiyeOptIn}. Kept for c15t backwards compatibility. */
+	turkeyOptIn: () => PolicyRule;
 
 	/**
 	 * US privacy states: no automatic prompt (or a notice with
@@ -467,9 +474,13 @@ export interface PolicyRulePresets {
 	uaeOptIn: () => PolicyRule;
 	/** Saudi Arabia: opt-in starter for optional tracking. */
 	saudiArabiaOptIn: () => PolicyRule;
-	/** Europe opt-in preset (EEA + UK + Gibraltar, geo fallback). Choice prompt. */
+	/** EEA/UK opt-in preset (EEA + UK + Gibraltar, geo fallback). Choice prompt. */
+	eeaUkOptIn: () => PolicyRule;
+	/** EEA/UK IAB TCF 2.4 preset (EEA + UK + Gibraltar, geo fallback). Choice prompt. */
+	eeaUkTcf: () => PolicyRule;
+	/** @deprecated Use {@link eeaUkOptIn}. Kept for c15t backwards compatibility. */
 	europeOptIn: () => PolicyRule;
-	/** Europe IAB TCF 2.4 preset (EEA + UK + Gibraltar, geo fallback). Choice prompt. */
+	/** @deprecated Use {@link eeaUkTcf}. Kept for c15t backwards compatibility. */
 	europeIab: () => PolicyRule;
 	/** California opt-in preset (US-CA). Choice prompt, GPC honored. */
 	californiaOptIn: () => PolicyRule;
@@ -482,15 +493,19 @@ export interface PolicyRulePresets {
 	/** Quebec opt-in preset (CA-QC). Choice prompt. */
 	quebecOptIn: () => PolicyRule;
 	/**
-	 * Known location with no consent law granting rights: `none` model, no
-	 * prompt, no rights, no consent UI. The recommended global default.
+	 * Known location with no consent law granting rights: unrestricted model, no
+	 * prompt, no controls, no consent UI. The recommended global default.
 	 */
+	worldUnrestricted: () => PolicyRule;
+	/** @deprecated Use {@link worldUnrestricted}. Kept for c15t backwards compatibility. */
 	worldNone: () => PolicyRule;
 	/**
 	 * Explicit global default that keeps preferences reachable: opt-out with
 	 * no first-layer prompt. Not part of the recommended pack; choose it when
 	 * every uncovered location should still offer a preference center.
 	 */
+	worldOptOut: () => PolicyRule;
+	/** @deprecated Use {@link worldOptOut}. Kept for c15t backwards compatibility. */
 	worldOptOutNoPrompt: () => PolicyRule;
 }
 
@@ -583,8 +598,10 @@ export const policyRulePresets: PolicyRulePresets = {
 				'Personalized commercial recommendations need a non-personalized option or convenient refusal under Article 24.',
 			]
 		),
-	europeIab: () => europeIabPreset(),
-	europeOptIn: () => europeOptInPreset(),
+	eeaUkOptIn: () => eeaUkOptInPreset(),
+	eeaUkTcf: () => eeaUkTcfPreset(),
+	europeIab: () => eeaUkTcfPreset(),
+	europeOptIn: () => eeaUkOptInPreset(),
 	indiaOptIn: () =>
 		countryOptIn(
 			'india_opt_in',
@@ -736,9 +753,9 @@ export const policyRulePresets: PolicyRulePresets = {
 				'Assess sensitive data, profiling, third-party tracking and transfers separately; the CH matcher alone cannot establish a justification for processing.',
 			]
 		),
-	switzerlandOptOutNoPrompt: () => ({
+	switzerlandOptOut: () => ({
 		i18n: { messageProfile: 'preferences' },
-		id: 'switzerland_opt_out_no_prompt',
+		id: 'switzerland_opt_out',
 		match: policyMatchers.countries(['CH']),
 		model: 'opt-out',
 		prompt: 'none',
@@ -754,6 +771,7 @@ export const policyRulePresets: PolicyRulePresets = {
 		rights: ['preferences'],
 		validity: { choiceDays: 365 },
 	}),
+	switzerlandOptOutNoPrompt: () => policyRulePresets.switzerlandOptOut(),
 	thailandOptIn: () =>
 		countryOptIn(
 			'thailand_opt_in',
@@ -766,9 +784,10 @@ export const policyRulePresets: PolicyRulePresets = {
 				'Describe each consent purpose separately. Optional tracking must not be a condition for unrelated service.',
 			]
 		),
-	turkeyOptIn: () =>
+	turkeyOptIn: () => policyRulePresets.turkiyeOptIn(),
+	turkiyeOptIn: () =>
 		countryOptIn(
-			'turkey_opt_in',
+			'turkiye_opt_in',
 			'TR',
 			[
 				'https://www.kvkk.gov.tr/Icerik/7595/2022-1358',
@@ -820,11 +839,13 @@ export const policyRulePresets: PolicyRulePresets = {
 				'Keep distinct purposes separately selectable. This category preset does not implement processing impact assessments, transfer duties or platform-specific tracking obligations.',
 			]
 		),
-	worldNone: () => worldNoneRule(),
-	worldOptOutNoPrompt: () => ({
-		...worldOptOutNoPromptRule(),
+	worldNone: () => worldUnrestrictedRule(),
+	worldOptOut: () => ({
+		...worldOptOutRule(),
 		legacyMaterial: structuredClone(legacyPresetMaterial.worldOptOutNoPrompt),
 	}),
+	worldOptOutNoPrompt: () => policyRulePresets.worldOptOut(),
+	worldUnrestricted: () => worldUnrestrictedRule(),
 };
 
 /** Options for {@link recommendedPolicyRules}. */
@@ -867,7 +888,7 @@ export const recommendedPolicyRules = function recommendedPolicyRules(
 	const prompt = options.usOptOutPrompt ?? 'none';
 	const us = usPrivacyStatesRule('opt-out', prompt);
 	return [
-		options.iab ? europeIabPreset() : europeOptInPreset(),
+		options.iab ? eeaUkTcfPreset() : eeaUkOptInPreset(),
 		quebecOptInPreset(),
 		californiaOptOutPreset({ prompt }),
 		{
@@ -884,6 +905,6 @@ export const recommendedPolicyRules = function recommendedPolicyRules(
 				policyMatchers.regionFallback(['US'])
 			),
 		},
-		worldNoneRule(),
+		worldUnrestrictedRule(),
 	];
 };

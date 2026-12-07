@@ -52,7 +52,7 @@
 					"control.reject-all",
 					"control.settings-link"
 				],
-				"templateSet": "template-set:84e1b8afdc2e83dd94fb162109cab05760f43b69b6508a3fcbdcf2feac6e0551",
+				"templateSet": "template-set:ec0e51d0b11a9499ec1267e8e5164927f333b57ff775543c90b089d71012706e",
 				"variables": {}
 			}
 		}
@@ -172,10 +172,10 @@
 	"sdk": "web@0.0.0-alpha.0",
 	"shown": {
 		"age": "unknown",
-		"artifact": "artifact:c9cf7a50e3939c34a3e4af34a9770f463fbbca8ee8435ae09673c8db40ca1e86",
+		"artifact": "artifact:66252a04201c2b4ce1e0243641508b9bcc0d04e354c9140f80bd443920974d69",
 		"language": "en",
 		"pending": [],
-		"policy": "policy:fd70b5e8dbe0003394f69d15ab1bc91a01c482de3ee712810f219500c66c9877",
+		"policy": "policy:fa777fe303d2ec6c64b8d0eba01bb74ec01d00f9ec34b288636573e4753ba090",
 		"revisions": {
 			"device": "root",
 			"known-person": "root"

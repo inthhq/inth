@@ -14,6 +14,7 @@ import { slotAttrs } from '../utils/slot-attrs';
 import ConsentButton from './button.vue';
 
 type ConsentActionsDirection = 'row' | 'column';
+type ConsentButtonWidth = 'fit' | 'fill';
 type ConsentActionsProfile = 'compact' | 'balanced' | 'strict';
 type ActionGroup = T | T[];
 
@@ -23,6 +24,8 @@ const props = withDefaults(
 		actionGroups?: T[][];
 		layout?: ActionGroup[];
 		direction?: ConsentActionsDirection;
+		buttonWidth?: ConsentButtonWidth;
+		/** @deprecated Use `buttonWidth` (`'fit'` | `'fill'`). Kept for c15t backwards compatibility. */
 		uiProfile?: ConsentActionsProfile;
 		primaryActions?: T[];
 		labels?: Partial<Record<T, string>>;
@@ -96,24 +99,10 @@ const shouldFill = computed(() => {
 	if (typeof props.fill === 'boolean') {
 		return props.fill;
 	}
-	const groups = actionGroups.value;
-	const actionCount = new Set(groups.flat()).size;
-	const isColumn = resolvedDirection.value === 'column';
-
-	if (props.uiProfile === 'strict') {
-		return true;
+	if (props.buttonWidth !== undefined) {
+		return props.buttonWidth === 'fill';
 	}
-	if (props.uiProfile === 'balanced' && actionCount <= 2) {
-		return true;
-	}
-	if (
-		props.uiProfile === 'balanced' &&
-		actionCount === 3 &&
-		(isSplitLayout.value || isColumn)
-	) {
-		return true;
-	}
-	return false;
+	return props.uiProfile === 'strict' || props.uiProfile === 'balanced';
 });
 
 const isPrimary = function isPrimary(action: T) {

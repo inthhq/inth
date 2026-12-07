@@ -69,7 +69,7 @@
 				"from": "2026-01-01T00:00:00Z"
 			}
 		},
-		"duties": {
+		"settings": {
 			"gpc": [
 				{
 					"activity": "sale",
@@ -87,7 +87,7 @@
 		"hash": "policy:85ac48f2a8e4e3d0b42813a658db2afbe640625a90a868479c20b918b9e3ce1d",
 		"notices": [
 			{
-				"id": "california-opt-out:preset-duties",
+				"id": "california-opt-out:preset-settings",
 				"operations": [
 					"purpose:experience",
 					"purpose:functionality",
@@ -100,7 +100,7 @@
 				"version": "notice:8eb5cfee796f5b2fd9c7093c3f212479dbd508f6da6a9afddea5ffbdfdae0cfd"
 			},
 			{
-				"id": "california-opt-out:preset-duties",
+				"id": "california-opt-out:preset-settings",
 				"operations": [
 					"purpose:experience",
 					"purpose:functionality",
@@ -139,7 +139,7 @@
 				"service": null,
 				"synthetic": false,
 				"vendor": null,
-				"requires": ["notice-at-collection", "two-step-lift"]
+				"requires": ["notice-at-collection", "two-step-opt-back-in"]
 			},
 			{
 				"alsoServes": [],
@@ -148,7 +148,7 @@
 				"service": null,
 				"synthetic": false,
 				"vendor": null,
-				"requires": ["notice-at-collection", "two-step-lift"]
+				"requires": ["notice-at-collection", "two-step-opt-back-in"]
 			},
 			{
 				"alsoServes": [],
@@ -204,7 +204,7 @@
 				},
 				"agentPermissionMayBeRequired": true,
 				"icon": "ca-privacy-options",
-				"twoStepLift": true
+				"twoStepOptBackIn": true
 			}
 		],
 		"signals": [
@@ -268,14 +268,14 @@
 			["control.save", "Save choices", false, "en"],
 			["control.signal-status", "Opt-Out Request Honored", true, "en"],
 			["status.exercised", "Request honored", false, "en"],
-			["control.lift", "Allow again", false, "en"],
+			["control.opt-back-in", "Allow again", false, "en"],
 			[
-				"confirm.lift",
+				"confirm.opt-back-in",
 				"Confirm that you want to allow this again.",
 				false,
 				"en"
 			],
-			["confirm.lift.yes", "Confirm", false, "en"],
+			["confirm.opt-back-in.yes", "Confirm", false, "en"],
 			["control.cancel", "Keep opted out", false, "en"],
 			["note.needs-guardian", "Needs a parent or guardian", false, "en"],
 			[
@@ -323,7 +323,7 @@
 			["right.option.protect", "Opt out", false, "en"],
 			["right.option.allow", "Allow", false, "en"],
 			[
-				"confirm.lift.description",
+				"confirm.opt-back-in.description",
 				"Confirming ends your opt-out on this device.",
 				false,
 				"en"

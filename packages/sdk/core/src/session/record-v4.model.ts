@@ -42,8 +42,8 @@ export interface StoredDecision {
 
 export interface StoredSignal {
 	firstSeenAt: string;
-	liftedAt?: string;
-	absentSinceLift?: boolean;
+	optedBackInAt?: string;
+	absentSinceOptBackIn?: boolean;
 }
 
 export interface StoredStateV4 {
@@ -263,6 +263,27 @@ const isValidStateRow = (row: unknown): boolean => {
 	);
 };
 
+const isValidPendingOptBackInRow = (row: unknown): boolean => {
+	if (typeof row !== 'object' || row === null) {
+		return false;
+	}
+	const { expiresAt, requestId, right, scope } = row as {
+		expiresAt?: unknown;
+		requestId?: unknown;
+		right?: unknown;
+		scope?: unknown;
+	};
+	return (
+		typeof expiresAt === 'string' &&
+		expiresAt.length > 0 &&
+		typeof requestId === 'string' &&
+		requestId.length > 0 &&
+		typeof right === 'string' &&
+		right.length > 0 &&
+		(scope === 'device' || scope === 'known-person')
+	);
+};
+
 const hasValidStoredState = (server: unknown): server is V3State => {
 	if (typeof server !== 'object' || server === null) {
 		return false;
@@ -288,6 +309,12 @@ const hasValidStoredState = (server: unknown): server is V3State => {
 		if (!Array.isArray(rows) || !rows.every(isValidStateRow)) {
 			return false;
 		}
+	}
+	if (
+		!Array.isArray(s.pendingOptBackIns) ||
+		!s.pendingOptBackIns.every(isValidPendingOptBackInRow)
+	) {
+		return false;
 	}
 	if (s.adapters !== undefined && !isValidV3StateAdapters(s.adapters)) {
 		return false;
@@ -347,6 +374,57 @@ const normalizeLegacyDecisions = (
 	return out;
 };
 
+const normalizeLegacyServerSignalRow = (
+	row: V3State['signals'][number]
+): V3State['signals'][number] => {
+	const raw = row as Omit<V3State['signals'][number], 'status'> & {
+		liftedAt?: string | null;
+		liftedRevision?: string | null;
+		status?: string;
+	};
+	const hasLegacy =
+		Object.hasOwn(raw, 'liftedAt') ||
+		Object.hasOwn(raw, 'liftedRevision') ||
+		raw.status === 'lifted';
+	if (!hasLegacy) {
+		return row;
+	}
+	const { liftedAt, liftedRevision, ...rest } = raw;
+	return {
+		...rest,
+		optedBackInAt:
+			rest.optedBackInAt === undefined
+				? (liftedAt ?? null)
+				: rest.optedBackInAt,
+		optedBackInRevision:
+			rest.optedBackInRevision === undefined
+				? (liftedRevision ?? null)
+				: rest.optedBackInRevision,
+		status: (raw.status === 'lifted'
+			? 'opted-back-in'
+			: raw.status) as V3State['signals'][number]['status'],
+	};
+};
+
+const normalizeLegacyPendingOptBackIns = (server: unknown): unknown => {
+	if (typeof server !== 'object' || server === null) {
+		return server;
+	}
+	const raw = server as Record<string, unknown>;
+	const hasLegacyPendingLifts =
+		Object.hasOwn(raw, 'pendingLifts') || raw.pendingOptBackIns === undefined;
+	if (!hasLegacyPendingLifts) {
+		return server;
+	}
+	const { pendingLifts, ...rest } = raw;
+	return {
+		...rest,
+		pendingOptBackIns:
+			rest.pendingOptBackIns ??
+			(Array.isArray(pendingLifts) ? pendingLifts : []),
+	};
+};
+
 const normalizeLegacyServerState = (server: V3State): V3State => {
 	const hasLegacyGrantOrRefusal = (
 		rows: readonly { operation: string; purpose: string }[]
@@ -359,10 +437,19 @@ const normalizeLegacyServerState = (server: V3State): V3State => {
 	const hasLegacyObjection = server.objections.some(
 		(row) => row.target === LEGACY_MEASUREMENT_OPERATION
 	);
+	const hasLegacySignal = server.signals.some((row) => {
+		const raw = row as unknown as Record<string, unknown>;
+		return (
+			Object.hasOwn(raw, 'liftedAt') ||
+			Object.hasOwn(raw, 'liftedRevision') ||
+			raw.status === 'lifted'
+		);
+	});
 	if (
 		!hasLegacyGrantOrRefusal(server.grants) &&
 		!hasLegacyGrantOrRefusal(server.refusals) &&
-		!hasLegacyObjection
+		!hasLegacyObjection &&
+		!hasLegacySignal
 	) {
 		return server;
 	}
@@ -382,6 +469,7 @@ const normalizeLegacyServerState = (server: V3State): V3State => {
 			operation: normalizeLegacyOperation(refusal.operation),
 			purpose: normalizeLegacyPurpose(refusal.purpose) as Purpose,
 		})),
+		signals: server.signals.map(normalizeLegacyServerSignalRow),
 	};
 };
 
@@ -424,9 +512,10 @@ const normalizeLegacyActTarget = (target: unknown): unknown => {
 
 const normalizeLegacyImportedAct = (act: Act): Act => {
 	const raw = act as unknown as Record<string, unknown>;
-	const { operation, purpose, target } = raw;
+	const { action, operation, purpose, target } = raw;
 	const nextTarget = normalizeLegacyActTarget(target);
 	if (
+		action !== 'lift' &&
 		nextTarget === target &&
 		purpose !== LEGACY_MEASUREMENT_PURPOSE &&
 		operation !== LEGACY_MEASUREMENT_OPERATION
@@ -434,6 +523,9 @@ const normalizeLegacyImportedAct = (act: Act): Act => {
 		return act;
 	}
 	const next: Record<string, unknown> = { ...raw };
+	if (action === 'lift') {
+		next.action = 'opt-back-in';
+	}
 	if (nextTarget !== target) {
 		next.target = nextTarget;
 	}
@@ -444,6 +536,43 @@ const normalizeLegacyImportedAct = (act: Act): Act => {
 		next.operation = normalizeLegacyOperation(operation);
 	}
 	return next as unknown as Act;
+};
+
+const normalizeLegacySignalsRecord = (
+	signals: StoredStateV4['signals']
+): StoredStateV4['signals'] => {
+	if (!signals || typeof signals !== 'object') {
+		return signals;
+	}
+	let changed = false;
+	const out: Record<string, StoredSignal> = {};
+	for (const [key, entry] of Object.entries(signals)) {
+		const raw = entry as StoredSignal & {
+			absentSinceLift?: boolean;
+			liftedAt?: string;
+		};
+		if (
+			Object.hasOwn(raw, 'liftedAt') ||
+			Object.hasOwn(raw, 'absentSinceLift')
+		) {
+			changed = true;
+			const { absentSinceLift, liftedAt, ...rest } = raw;
+			const normalized: StoredSignal = { ...rest };
+			if (normalized.optedBackInAt === undefined && liftedAt !== undefined) {
+				normalized.optedBackInAt = liftedAt;
+			}
+			if (
+				normalized.absentSinceOptBackIn === undefined &&
+				absentSinceLift !== undefined
+			) {
+				normalized.absentSinceOptBackIn = absentSinceLift;
+			}
+			out[key] = normalized;
+		} else {
+			out[key] = entry;
+		}
+	}
+	return changed ? out : signals;
 };
 
 /**
@@ -475,9 +604,11 @@ export const decodeRecordV4 = function decodeRecordV4(
 		}
 		const merged = { ...emptyRecordV4(), ...value } as StoredStateV4;
 		merged.decisions = normalizeLegacyDecisions(merged.decisions);
+		merged.signals = normalizeLegacySignalsRecord(merged.signals);
 		if (merged.server !== null) {
-			if (hasValidStoredState(merged.server)) {
-				merged.server = normalizeLegacyServerState(merged.server);
+			const normalizedServer = normalizeLegacyPendingOptBackIns(merged.server);
+			if (hasValidStoredState(normalizedServer)) {
+				merged.server = normalizeLegacyServerState(normalizedServer);
 			} else {
 				merged.server = null;
 				merged.stateGen = 0;
@@ -584,7 +715,7 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 		...state.rights.map((r) => `right:${r.right}|${r.scope}`),
 		...state.objections.map((o) => `object:${o.operation}|${o.scope}`),
 		...state.signals
-			.filter((s) => s.liftedAt === undefined)
+			.filter((s) => s.optedBackInAt === undefined)
 			.map((s) => `signal:${s.activity}|${s.right}|${s.scope}`),
 	]
 		.map(hash8)

@@ -139,14 +139,14 @@ const ccpaRight: V3InitOutput['policy']['rights'][number] = {
 		en: 'Do Not Sell or Share My Personal Information',
 		es: 'No vender ni compartir mi información personal',
 	},
-	twoStepLift: true,
+	twoStepOptBackIn: true,
 };
 
 const everyConstraint: V3Constraint[] = [
 	...[...operations, ...purposeOperations]
 		.filter((o) => o.id !== 'purpose:necessary')
 		.map((o) => consent(o.id, o.purpose)),
-	consent('posthog', 'analytics', { requirement: 'objectable' }),
+	consent('posthog', 'analytics', { requirement: 'can-object' }),
 	consent('google-ads', 'marketing', { grantBy: 'self' }),
 	consent('google-ads', 'marketing', { grantBy: 'guardian' }),
 	consent('crm', 'marketing', { activity: 'sale', separate: true }),
@@ -164,7 +164,6 @@ const templates = stockTemplateSet({
 	languages: ['en', 'es'],
 	policy: {
 		constraints: everyConstraint,
-		duties: {},
 		operations: [...operations, ...purposeOperations].map((o) => ({
 			key: o.id,
 			purposes: [o.purpose, ...(o.alsoServes ?? [])],
@@ -173,6 +172,7 @@ const templates = stockTemplateSet({
 			vendor: o.vendor ?? null,
 		})),
 		rights: [ccpaRight],
+		settings: {},
 		terms: {
 			es: {
 				'noticeAtCollection.title': 'Aviso en el momento de la recopilación',
@@ -249,16 +249,16 @@ const policies: Record<
 			consent('purpose:analytics', 'analytics'),
 			consent('purpose:marketing', 'marketing'),
 		],
-		duties: {
+		notices: [],
+		operations: [...operations, ...purposeOperations],
+		rights: [],
+		settings: {
 			equalProminence: true,
 			onClose: 'nothing',
 			pageBlocking: 'allowed',
 			rejectOnFirstLayer: true,
 			vendors: 'choice',
 		},
-		notices: [],
-		operations: [...operations, ...purposeOperations],
-		rights: [],
 		signals: [],
 		territory: 'DE',
 	},
@@ -266,7 +266,7 @@ const policies: Record<
 		constraints: [
 			consent('posthog', 'analytics', {
 				pack: 'gb-duaa',
-				requirement: 'objectable',
+				requirement: 'can-object',
 				sources: ['DUAA s.112'],
 			}),
 			consent('google-ads', 'marketing', {
@@ -274,11 +274,6 @@ const policies: Record<
 				sources: ['PECR 6'],
 			}),
 		],
-		duties: {
-			equalProminence: true,
-			pageBlocking: 'allowed',
-			rejectOnFirstLayer: true,
-		},
 		notices: [
 			{
 				id: '@settings-link',
@@ -290,6 +285,11 @@ const policies: Record<
 		],
 		operations: operations.filter((o) => o.id !== 'crm'),
 		rights: [],
+		settings: {
+			equalProminence: true,
+			pageBlocking: 'allowed',
+			rejectOnFirstLayer: true,
+		},
 		signals: [],
 		territory: 'GB',
 	},
@@ -298,11 +298,10 @@ const policies: Record<
 		constraints: [
 			consent('posthog', 'analytics', {
 				pack: 'gb-duaa',
-				requirement: 'objectable',
+				requirement: 'can-object',
 				sources: ['DUAA s.112'],
 			}),
 		],
-		duties: { objectionPlacement: 'first-layer' },
 		notices: [
 			{
 				id: 'gb-duaa:first-layer',
@@ -314,6 +313,7 @@ const policies: Record<
 		],
 		operations: operations.filter((o) => o.id === 'posthog'),
 		rights: [],
+		settings: { objectionPlacement: 'first-layer' },
 		signals: [],
 		territory: 'GB',
 	},
@@ -322,11 +322,10 @@ const policies: Record<
 		constraints: [
 			consent('posthog', 'analytics', {
 				pack: 'gb-duaa',
-				requirement: 'objectable',
+				requirement: 'can-object',
 				sources: ['DUAA s.112'],
 			}),
 		],
-		duties: {},
 		notices: [
 			{
 				id: '@settings-link',
@@ -338,6 +337,7 @@ const policies: Record<
 		],
 		operations: operations.filter((o) => o.id === 'posthog'),
 		rights: [],
+		settings: {},
 		signals: [],
 		territory: 'GB',
 	},
@@ -356,7 +356,6 @@ const policies: Record<
 				sources: ['CCPA 1798.120'],
 			}),
 		],
-		duties: { noticeAtCollection: true, signalStatus: true },
 		notices: [
 			{
 				id: 'us-ca:first-layer',
@@ -375,6 +374,7 @@ const policies: Record<
 		],
 		operations: operations.filter((o) => o.id !== 'crm'),
 		rights: [ccpaRight],
+		settings: { noticeAtCollection: true, signalStatus: true },
 		signals: [
 			{
 				activity: 'share',
@@ -392,14 +392,14 @@ const policies: Record<
 			consent('google-ads', 'marketing', { grantBy: 'guardian' }),
 			consent('crm', 'marketing', { activity: 'sale', separate: true }),
 		],
-		duties: {
+		notices: [],
+		operations,
+		rights: [],
+		settings: {
 			equalProminence: true,
 			pageBlocking: 'allowed',
 			rejectOnFirstLayer: true,
 		},
-		notices: [],
-		operations,
-		rights: [],
 		signals: [],
 		territory: 'FR',
 	},
@@ -560,7 +560,7 @@ const toWireState = (
 			? o.operation
 			: `operation:${o.operation}`,
 	})),
-	pendingLifts: state.pendingLifts.map((p) => ({
+	pendingOptBackIns: state.pendingOptBackIns.map((p) => ({
 		expiresAt: new Date(Date.parse(p.at) + 15 * 60 * 1000).toISOString(),
 		requestId: p.requestId,
 		right: p.right,
@@ -593,15 +593,17 @@ const toWireState = (
 	signals: state.signals.map((s) => ({
 		activity: s.activity,
 		firstSeenAt: s.firstSeenAt,
-		liftedAt: s.liftedAt ?? null,
-		liftedRevision: s.liftedRevision ?? null,
+		optedBackInAt: s.optedBackInAt ?? null,
+		optedBackInRevision: s.optedBackInRevision ?? null,
 		requestId: s.requestId,
 		right: s.right,
 		scope: s.scope,
 		seq: s.seq,
 		signal: 'gpc' as const,
 		status:
-			s.liftedAt === undefined ? ('active' as const) : ('lifted' as const),
+			s.optedBackInAt === undefined
+				? ('active' as const)
+				: ('opted-back-in' as const),
 	})),
 });
 

@@ -24,7 +24,7 @@ import type { V3InitOutput } from '@inth/sdk-schema/v3';
  * into the deferred root chunk.
  */
 const purposeGranularity = function purposeGranularity(
-	vendors: ResolvedPolicy['duties']['vendors'],
+	vendors: ResolvedPolicy['settings']['vendors'],
 	operations: readonly ResolvedOperation[],
 	constraints: ReadonlyMap<OperationKey, readonly Constraint[]>,
 	purpose: Purpose
@@ -169,7 +169,6 @@ export const toClientPolicy = function toClientPolicy(
 		constraints: wire.constraints.map((c) => ({ ...c })),
 		container: wire.presentation.container,
 		coverage: { ...wire.coverage },
-		duties: wire.duties,
 		edgeStyle: wire.presentation.edgeStyle,
 		engine: init.artifact.engine,
 		hash: wire.hash,
@@ -183,6 +182,7 @@ export const toClientPolicy = function toClientPolicy(
 			key: r.id,
 			sources: [],
 		})),
+		settings: wire.settings,
 		signals: wire.signals.map((s) => ({ ...s })),
 		templateSet: wire.templateSet ?? init.wording.templateSet,
 	};
@@ -210,7 +210,7 @@ export const toClientPolicy = function toClientPolicy(
 		PURPOSES.map((q) => [
 			q,
 			purposeGranularity(
-				base.duties.vendors,
+				base.settings.vendors,
 				base.operations,
 				constraintsByOp,
 				q

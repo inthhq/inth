@@ -42,10 +42,16 @@
 @layer components {
 	.backdrop {
 		--_dialog-bg: var(--consent-dialog-background-color);
-		--_dialog-fg: var(--consent-dialog-foreground-color);
+		--_dialog-fg: var(
+			--consent-dialog-text-color,
+			var(--consent-dialog-foreground-color)
+		);
 		--_dialog-muted: var(--consent-dialog-muted-color);
 		--_dialog-edge: var(--consent-dialog-border-color);
-		--_dialog-stroke: var(--consent-dialog-stroke-color);
+		--_dialog-stroke: var(
+			--consent-dialog-divider-color,
+			var(--consent-dialog-stroke-color)
+		);
 		--_dialog-motion: var(--inth-duration-slow)
 			var(
 				--consent-dialog-animation-timing,
@@ -1165,6 +1171,14 @@
 
 	/* Theme switches flip the dialog in the same frame as the page
 	   (VIS-06), on <html> or on the script tag's shadow host. */
+	:global(html[data-inth-theme-switching]) .backdrop,
+	:global(html[data-inth-theme-switching]) .backdrop *,
+	:global(html[data-inth-theme-switching]) .backdrop *::before,
+	:global(html[data-inth-theme-switching]) .backdrop *::after,
+	:global(:host([data-inth-theme-switching])) .backdrop,
+	:global(:host([data-inth-theme-switching])) .backdrop *,
+	:global(:host([data-inth-theme-switching])) .backdrop *::before,
+	:global(:host([data-inth-theme-switching])) .backdrop *::after,
 	:global(html[data-theme-switching]) .backdrop,
 	:global(html[data-theme-switching]) .backdrop *,
 	:global(html[data-theme-switching]) .backdrop *::before,

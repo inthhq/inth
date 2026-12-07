@@ -23,6 +23,9 @@ export const registerHasAnswer = function registerHasAnswer(
 	registered = answer;
 };
 
-/** The registered contract-2 answer; without one, nothing is open. @internal */
-export const contractTwoHas: ContractTwoHas = (source, target) =>
+/** The registered session gate answer; without one, nothing is open. @internal */
+export const sessionHas: ContractTwoHas = (source, target) =>
 	registered?.(source, target) ?? false;
+
+/** @deprecated Use {@link sessionHas}. @internal */
+export const contractTwoHas: ContractTwoHas = sessionHas;

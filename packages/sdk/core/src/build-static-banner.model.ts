@@ -172,7 +172,7 @@ export const findPageBanner = function findPageBanner(
 };
 
 /**
- * Resolver inputs that land on each policy pack, in manifest order: its
+ * Resolver inputs that land on each policy, in manifest order: its
  * first country or region, or no location for the fallback and default
  * packs.
  */
@@ -219,7 +219,7 @@ export interface StaticBanner {
 }
 
 /**
- * Renders the stock banner for the first policy pack in the manifest that
+ * Renders the stock banner for the first policy in the manifest that
  * shows a choice banner, in `language`, hidden, followed by the script that
  * shows it when the page's `/v1/consent/init` answers with the same policy.
  *

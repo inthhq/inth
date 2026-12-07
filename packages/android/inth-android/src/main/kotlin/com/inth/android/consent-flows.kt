@@ -123,11 +123,11 @@ suspend fun ConsentCore.awaitPress(
 	options: com.inth.core.session.PressOptions = com.inth.core.session.PressOptions(),
 ): com.inth.core.session.PressResult = withContext(Dispatchers.IO) { press(control, options) }
 
-/** [ConsentCore.confirmLift] as a suspend function, run on [Dispatchers.IO]. */
+/** [ConsentCore.confirmOptBackIn] as a suspend function, run on [Dispatchers.IO]. */
 suspend fun ConsentCore.awaitConfirmLift(
 	requestId: String,
 	options: com.inth.core.session.ConfirmOptions = com.inth.core.session.ConfirmOptions(),
-): com.inth.core.session.PressResult = withContext(Dispatchers.IO) { confirmLift(requestId, options) }
+): com.inth.core.session.PressResult = withContext(Dispatchers.IO) { confirmOptBackIn(requestId, options) }
 
 /** The session's current UI [com.inth.core.policies.Envelope] as a [StateFlow]. */
 val ConsentCore.envelopeFlow: StateFlow<com.inth.core.policies.Envelope?>

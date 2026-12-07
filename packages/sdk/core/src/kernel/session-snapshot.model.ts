@@ -629,14 +629,14 @@ const collectSignalEvidence = (
 	rightPurposes: Map<string, readonly OptionalConsentCategory[]>
 ): void => {
 	for (const signal of signals) {
-		if (signal.liftedAt === undefined) {
+		if (signal.optedBackInAt === undefined) {
 			continue;
 		}
-		const at = parseInstantMs(signal.liftedAt);
+		const at = parseInstantMs(signal.optedBackInAt);
 		if (at === null) {
 			continue;
 		}
-		const seq = revisionSeq(signal.liftedRevision, signal.seq);
+		const seq = revisionSeq(signal.optedBackInRevision, signal.seq);
 		for (const category of rightPurposes.get(signal.right) ?? []) {
 			const slot = evidence[category];
 			if (isNewer(seq, at, slot.liftedSignal)) {
@@ -678,7 +678,7 @@ const explicitChoiceOf = function explicitChoiceOf(
 		// lift, so it would be a choice here and none after the next sync.
 		state.cleared.refusals.length > 0 ||
 		state.cleared.objections.length > 0 ||
-		state.signals.some((signal) => signal.liftedAt !== undefined);
+		state.signals.some((signal) => signal.optedBackInAt !== undefined);
 	if (!hasVisitorAct) {
 		return null;
 	}
@@ -810,7 +810,7 @@ const PROMPT_ACTIONS: Partial<Record<Control['kind'], PromptAction>> = {
 /** Requirements the visitor decides: asked first, or on until switched off. */
 const VISITOR_DECIDES: ReadonlySet<string> = new Set([
 	'consent',
-	'objectable',
+	'can-object',
 	'opt-out',
 ]);
 
@@ -845,7 +845,7 @@ const modelOf = function modelOf(policy: ClientPolicy): PolicyRule['model'] {
 		return 'opt-in';
 	}
 	return requirements.has('opt-out') ||
-		requirements.has('objectable') ||
+		requirements.has('can-object') ||
 		(policy.rights ?? []).length > 0
 		? 'opt-out'
 		: 'none';

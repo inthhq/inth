@@ -266,7 +266,7 @@ const othersSatisfiable = function othersSatisfiable(
 		if (c.requirement === 'prohibited') {
 			return false;
 		}
-		if (c.requirement === 'objectable') {
+		if (c.requirement === 'can-object') {
 			return !constraintReasons(input, op, c).reasons.some(
 				(r) => r.kind === 'objected'
 			);
@@ -294,7 +294,7 @@ const noticeOutstanding = function noticeOutstanding(
 ): boolean {
 	return constraintsOf(input, op.key).some(
 		(c) =>
-			(c.requirement === 'notice' || c.requirement === 'objectable') &&
+			(c.requirement === 'notice' || c.requirement === 'can-object') &&
 			constraintReasons(input, op, c).reasons.some(
 				(r) =>
 					r.kind === 'notice-undelivered' && r.notice !== SETTINGS_LINK_NOTICE
@@ -327,7 +327,7 @@ export const firstLayer = function firstLayer(input: GateInput): FirstLayer {
 	} else if (needsNotice) {
 		layer = 'notice';
 	}
-	const floor = input.policy.duties.firstLayerFloor ?? 'none';
+	const floor = input.policy.settings.firstLayerFloor ?? 'none';
 	// When category narrowing is active, never promote a notice/none layer to
 	// 'choice' unless a narrowed consent operation is actually grantable (avoids
 	// empty Accept/Reject traps on necessary-only or already-granted views with
@@ -406,14 +406,14 @@ const grantCurrent = function grantCurrent(
 	const { policy, at } = input;
 	const deadline = pickExact(
 		grant.at,
-		policy.duties.consentMax ?? [],
+		policy.settings.consentMax ?? [],
 		'earliest'
 	);
 	if (deadline !== null && compareToExact(at, deadline) >= 0) {
 		return false;
 	}
 	return purposes.every((q) => {
-		const before = policy.duties.invalidateGrantsBefore?.[q];
+		const before = policy.settings.invalidateGrantsBefore?.[q];
 		return before === undefined || compareInstants(grant.at, before) > 0;
 	});
 };
@@ -505,7 +505,7 @@ const choiceControls = function choiceControls(
 	layer: FirstLayer
 ): void {
 	const { input } = b;
-	const { duties } = input.policy;
+	const { settings } = input.policy;
 	if (layer !== 'choice') {
 		return;
 	}
@@ -595,7 +595,7 @@ const choiceControls = function choiceControls(
 		return;
 	}
 	const weight =
-		duties.equalProminence === true ? { weight: 'equal' as const } : {};
+		settings.equalProminence === true ? { weight: 'equal' as const } : {};
 	push(b, {
 		grants: {
 			operations: uniqueSorted(accept.operations),
@@ -613,13 +613,13 @@ const choiceControls = function choiceControls(
 		group: 'primary',
 		id: 'reject-all',
 		kind: 'reject-all',
-		layer: duties.rejectOnFirstLayer === true ? 'first' : 'settings',
+		layer: settings.rejectOnFirstLayer === true ? 'first' : 'settings',
 		locked: false,
 		refuses: {
 			operations: uniqueSorted(refuse.operations),
 			purposes: uniqueSorted(refuse.purposes),
 		},
-		required: duties.rejectOnFirstLayer === true,
+		required: settings.rejectOnFirstLayer === true,
 		...weight,
 	});
 };
@@ -638,7 +638,7 @@ const deniedOperations = function deniedOperations(
 };
 
 const isPurposePreselected = (policy: ResolvedPolicy, q: Purpose): boolean =>
-	policy.duties.preselected === 'allowed' &&
+	policy.settings.preselected === 'allowed' &&
 	q !== 'necessary' &&
 	policy.preselected.includes(q);
 
@@ -876,12 +876,12 @@ const switchControls = function switchControls(b: Builder): void {
 const objectionControls = function objectionControls(b: Builder): void {
 	const { input } = b;
 	const layer =
-		input.policy.duties.objectionPlacement === 'first-layer'
+		input.policy.settings.objectionPlacement === 'first-layer'
 			? 'first'
 			: 'settings';
 	for (const op of siteOperations(input)) {
 		if (
-			!constraintsOf(input, op.key).some((c) => c.requirement === 'objectable')
+			!constraintsOf(input, op.key).some((c) => c.requirement === 'can-object')
 		) {
 			continue;
 		}
@@ -911,7 +911,7 @@ const rightControls = function rightControls(b: Builder): void {
 		input.state.signals.some(
 			(s) =>
 				s.right === right &&
-				s.liftedAt === undefined &&
+				s.optedBackInAt === undefined &&
 				input.policy.signals.some(
 					(binding) =>
 						binding.activity === s.activity && binding.right === s.right
@@ -984,7 +984,7 @@ export const envelope = function envelope(
 ): Envelope {
 	const input = { ...viewInput, scope: viewInput.view.scope };
 	const { policy, state, view } = input;
-	const { duties } = policy;
+	const { settings } = policy;
 	const b: Builder = {
 		controls: [],
 		input,
@@ -1015,7 +1015,7 @@ export const envelope = function envelope(
 		});
 	}
 	b.controls.push(...rights.controls);
-	if (duties.noticeAtCollection === true) {
+	if (settings.noticeAtCollection === true) {
 		push(b, {
 			group: 'links',
 			id: NOTICE_AT_COLLECTION,
@@ -1063,8 +1063,8 @@ export const envelope = function envelope(
 	}
 	const signalPresent =
 		view.signalsPresent === true ||
-		state.signals.some((s) => s.liftedAt === undefined);
-	if (duties.signalStatus === true && signalPresent) {
+		state.signals.some((s) => s.optedBackInAt === undefined);
+	if (settings.signalStatus === true && signalPresent) {
 		push(b, {
 			group: 'links',
 			id: 'signal-status',
@@ -1087,25 +1087,25 @@ export const envelope = function envelope(
 		});
 	}
 	const body: Omit<Envelope, 'hash'> = {
-		blocking: policy.block === true && duties.pageBlocking === 'allowed',
+		blocking: policy.block === true && settings.pageBlocking === 'allowed',
 		container: policy.container,
 		controls: b.controls,
 		edgeStyle: policy.edgeStyle,
 		engine: ENGINE_VERSION,
-		equalProminence: duties.equalProminence === true,
+		equalProminence: settings.equalProminence === true,
 		firstLayer: layer,
 		languages: {
-			default: duties.languageDefault ?? null,
-			offer: duties.languagesOffer ?? [],
+			default: settings.languageDefault ?? null,
+			offer: settings.languagesOffer ?? [],
 		},
 		notices: uniqueSorted(
 			shown
 				.filter((n) => n.placement === 'persistent-link' || layer !== 'none')
 				.map((n) => n.version)
 		),
-		onClose: duties.onClose ?? 'nothing',
-		onContinue: duties.onContinue ?? 'nothing',
-		rejectOnFirstLayer: duties.rejectOnFirstLayer === true,
+		onClose: settings.onClose ?? 'nothing',
+		onContinue: settings.onContinue ?? 'nothing',
+		rejectOnFirstLayer: settings.rejectOnFirstLayer === true,
 	};
 	return { ...body, hash: knownHash(body, known) ?? envelopeHash(body) };
 };

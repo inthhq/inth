@@ -1894,13 +1894,13 @@ private fun openPolicy(context: android.content.Context, url: String?) {
             !session.busy && !exercised && !control.disabled) { session.exercise(control, right, ConsentEnvelopeSource.DIALOG) }
         if (exercised) Body(screen.string("status.exercised"), style = footnoteStyle())
         if (exercised && !held && confirming == null) {
-            EnvelopeLinkButton(screen.string("control.lift"), "inth.prefs.right.$right.lift", null, !session.busy) { session.lift(control, right) }
+            EnvelopeLinkButton(screen.string("control.opt-back-in"), "inth.prefs.right.$right.lift", null, !session.busy) { session.lift(control, right) }
         }
         if (exercised && !held && confirming != null) {
-            Body(screen.string("confirm.lift"), style = footnoteStyle())
+            Body(screen.string("confirm.opt-back-in"), style = footnoteStyle())
             EqualDecisions {
-                ConsentButton(screen.string("control.cancel"), "inth.prefs.right.$right.lift.dismiss", !session.busy, ButtonVariant.QUIET, settings = true) { session.cancelLift(confirming) }
-                ConsentButton(screen.string("confirm.lift.yes"), "inth.prefs.right.$right.lift.confirm", !session.busy, ButtonVariant.ACCENT, settings = true) { session.confirmLift(confirming) }
+                ConsentButton(screen.string("control.cancel"), "inth.prefs.right.$right.lift.dismiss", !session.busy, ButtonVariant.QUIET, settings = true) { session.cancelOptBackIn(confirming) }
+                ConsentButton(screen.string("confirm.opt-back-in.yes"), "inth.prefs.right.$right.lift.confirm", !session.busy, ButtonVariant.ACCENT, settings = true) { session.confirmOptBackIn(confirming) }
             }
         }
     }

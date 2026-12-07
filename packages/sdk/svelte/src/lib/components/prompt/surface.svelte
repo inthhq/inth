@@ -215,9 +215,9 @@
 	const phoneLayout = usePhoneLayout();
 	const uid = $props.id();
 	const ids = {
-		panel: `inth-pc-${uid}-panel`,
-		prefix: `inth-pc-${uid}`,
-		title: `inth-pc-${uid}-title`,
+		panel: `inth-banner-${uid}-panel`,
+		prefix: `inth-banner-${uid}`,
+		title: `inth-banner-${uid}-title`,
 	};
 
 	// Keep what was shown while animating out.
@@ -538,7 +538,7 @@
 				return;
 			}
 			if (lifting && current && (layoutBlocking || focusInside)) {
-				current.cancelLift();
+				current.cancelOptBackIn();
 				event.preventDefault();
 				return;
 			}

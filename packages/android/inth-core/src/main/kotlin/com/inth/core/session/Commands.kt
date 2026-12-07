@@ -655,7 +655,7 @@ internal fun repeatSaveActs(
 internal fun objectionActs(control: Control.ObjectionSwitch, value: Boolean): List<ActDraft> =
 	listOf(
 		ActDraft(
-			action = if (value) Action.LIFT else Action.OBJECT,
+			action = if (value) Action.OPT_BACK_IN else Action.OBJECT,
 			control = control.id,
 			target = operationTarget(control.operation),
 		),
@@ -705,7 +705,7 @@ internal fun exerciseRightActs(policy: ResolvedPolicy, control: Control, right: 
 internal fun liftRightActs(control: Control, right: String, step: Int? = null): List<ActDraft> =
 	listOf(
 		ActDraft(
-			action = Action.LIFT,
+			action = Action.OPT_BACK_IN,
 			control = control.id,
 			right = right,
 			step = step,

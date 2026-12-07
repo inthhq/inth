@@ -42,7 +42,7 @@ export {
 export { consentPending } from './consent-pending';
 export { createConsentKernel } from './kernel';
 export { hasIn } from './session/has';
-export { contractTwoHas } from './session/contract-two-gates';
+export { contractTwoHas, sessionHas } from './session/contract-two-gates';
 export type { HasTarget, LegacyCondition } from './session/has';
 
 export {
@@ -315,6 +315,7 @@ export {
 	readPolicyResolutionWire,
 	resolvePolicyRules,
 	writePolicyResolutionWire,
+	fallbackPolicyRule,
 	safeFallbackPolicyRule,
 } from '@inth/sdk-schema/types';
 export { resolveConsentPresentation } from './libs/policy-actions';

@@ -68,7 +68,7 @@ export type {
 	V3Appearance,
 	V3Constraint,
 	V3Container,
-	V3Duties,
+	V3Settings,
 	V3EnvelopeInputs,
 	V3InitOutput,
 	V3InitQuery,
@@ -169,7 +169,7 @@ export const emptyV3State = function emptyV3State(): V3State {
 		grants: [],
 		notices: [],
 		objections: [],
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		refusals: [],
 		revision: 'root',
 		revisions: { device: 'root', 'known-person': 'root' },
@@ -253,7 +253,7 @@ const NOTICE_VIA_SET: ReadonlySet<string> = new Set([
 ]);
 const SIGNAL_STATUS_SET: ReadonlySet<string> = new Set([
 	'active',
-	'lifted',
+	'opted-back-in',
 	'clear',
 ]);
 const AGE_SOURCE_SET: ReadonlySet<string> = new Set(['site', 'none', 'test']);
@@ -447,7 +447,7 @@ const isValidObjectionRow = (value: unknown): boolean =>
 	isNonNegInt(value.seq) &&
 	typeof value.target === 'string';
 
-const isValidPendingLiftRow = (value: unknown): boolean =>
+const isValidPendingOptBackInRow = (value: unknown): boolean =>
 	isRecord(value) &&
 	isInstant(value.expiresAt) &&
 	typeof value.requestId === 'string' &&
@@ -479,8 +479,9 @@ const isValidSignalRow = (value: unknown): boolean =>
 	isRecord(value) &&
 	isActivity(value.activity) &&
 	isInstant(value.firstSeenAt) &&
-	(value.liftedAt === null || isInstant(value.liftedAt)) &&
-	(value.liftedRevision === null || isNonEmptyString(value.liftedRevision)) &&
+	(value.optedBackInAt === null || isInstant(value.optedBackInAt)) &&
+	(value.optedBackInRevision === null ||
+		isNonEmptyString(value.optedBackInRevision)) &&
 	isNonEmptyString(value.requestId) &&
 	typeof value.right === 'string' &&
 	isScope(value.scope) &&
@@ -493,35 +494,91 @@ const STATE_ROW_VALIDATORS = [
 	['grants', isValidGrantRow],
 	['notices', isValidNoticeRow],
 	['objections', isValidObjectionRow],
-	['pendingLifts', isValidPendingLiftRow],
+	['pendingOptBackIns', isValidPendingOptBackInRow],
 	['refusals', isValidRefusalRow],
 	['rights', isValidRightRow],
 	['signals', isValidSignalRow],
 ] as const;
 
+const normalizeWireSignalRow = (row: unknown): unknown => {
+	if (!isRecord(row)) {
+		return row;
+	}
+	const hasLegacy =
+		Object.hasOwn(row, 'liftedAt') ||
+		Object.hasOwn(row, 'liftedRevision') ||
+		row.status === 'lifted';
+	if (!hasLegacy) {
+		return row;
+	}
+	const { liftedAt, liftedRevision, ...rest } = row;
+	return {
+		...rest,
+		optedBackInAt:
+			rest.optedBackInAt === undefined
+				? (liftedAt ?? null)
+				: rest.optedBackInAt,
+		optedBackInRevision:
+			rest.optedBackInRevision === undefined
+				? (liftedRevision ?? null)
+				: rest.optedBackInRevision,
+		status: row.status === 'lifted' ? 'opted-back-in' : row.status,
+	};
+};
+
+const normalizeWireState = (
+	input: Record<string, unknown>
+): Record<string, unknown> => {
+	const hasLegacyPending =
+		Object.hasOwn(input, 'pendingLifts') &&
+		input.pendingOptBackIns === undefined;
+	const rawSignals = Array.isArray(input.signals) ? input.signals : undefined;
+	const hasLegacySignals =
+		rawSignals?.some(
+			(row) =>
+				isRecord(row) &&
+				(Object.hasOwn(row, 'liftedAt') ||
+					Object.hasOwn(row, 'liftedRevision') ||
+					row.status === 'lifted')
+		) === true;
+	if (!hasLegacyPending && !hasLegacySignals) {
+		return input;
+	}
+	const { pendingLifts, ...rest } = input;
+	const out: Record<string, unknown> = { ...rest };
+	if (hasLegacyPending) {
+		out.pendingOptBackIns = pendingLifts;
+	}
+	if (hasLegacySignals && rawSignals) {
+		out.signals = rawSignals.map(normalizeWireSignalRow);
+	}
+	return out;
+};
+
 const parseState = function parseState(input: unknown): V3State {
 	if (!isRecord(input)) {
 		throw wireError('state');
 	}
-	if (!isNonEmptyString(input.revision)) {
+	const normalized = normalizeWireState(input);
+	if (!isNonEmptyString(normalized.revision)) {
 		throw wireError('state.revision');
 	}
 	if (
-		!isRecord(input.revisions) ||
-		!isNonEmptyString(input.revisions.device) ||
-		!isNonEmptyString(input.revisions['known-person'])
+		!isRecord(normalized.revisions) ||
+		!isNonEmptyString(normalized.revisions.device) ||
+		!isNonEmptyString(normalized.revisions['known-person'])
 	) {
 		throw wireError('state.revisions');
 	}
 	for (const [key, check] of STATE_ROW_VALIDATORS) {
-		const rows = input[key];
+		const rows = normalized[key];
 		if (!Array.isArray(rows) || !rows.every(check)) {
 			throw wireError(`state.${key}`);
 		}
 	}
 	return {
-		...(input as unknown as V3State),
-		adapters: normalizeStateAdapters(input.adapters),
+		...(normalized as unknown as V3State),
+		adapters: normalizeStateAdapters(normalized.adapters),
 	};
 };
 
@@ -747,7 +804,8 @@ const isValidRight = (value: unknown): boolean =>
 	Array.isArray(value.targets) &&
 	value.targets.every(isValidRightTarget) &&
 	isStringRecord(value.titles) &&
-	(value.twoStepLift === undefined || typeof value.twoStepLift === 'boolean');
+	(value.twoStepOptBackIn === undefined ||
+		typeof value.twoStepOptBackIn === 'boolean');
 
 const isValidNotice = (value: unknown): boolean =>
 	isRecord(value) &&
@@ -807,7 +865,7 @@ const FORBIDDEN_FIELDS_SET: ReadonlySet<string> = new Set([
 	'userAgent',
 ]);
 
-const isValidDutiesCore = (d: Record<string, unknown>): boolean =>
+const isValidSettingsCore = (d: Record<string, unknown>): boolean =>
 	isOptionalEnum(d.agentsGrant, AGENTS_GRANT_SET) &&
 	isOptionalPeriods(d.consentMax) &&
 	isOptionalBool(d.equalProminence) &&
@@ -820,7 +878,7 @@ const isValidDutiesCore = (d: Record<string, unknown>): boolean =>
 	isOptionalEnum(d.onClose, NOTHING_REFUSE_SET) &&
 	isOptionalEnum(d.onContinue, NOTHING_REFUSE_SET);
 
-const isValidDutiesExtra = (d: Record<string, unknown>): boolean =>
+const isValidSettingsExtra = (d: Record<string, unknown>): boolean =>
 	isOptionalEnum(d.pageBlocking, ALLOWED_FORBIDDEN_SET) &&
 	isOptionalEnum(d.preselected, ALLOWED_FORBIDDEN_SET) &&
 	isOptionalEnum(d.recordLanguage, RECORD_LANG_SET) &&
@@ -832,7 +890,7 @@ const isValidDutiesExtra = (d: Record<string, unknown>): boolean =>
 	(d.unknownAgeAs === undefined || isNonNegInt(d.unknownAgeAs)) &&
 	isOptionalEnum(d.vendors, VENDORS_DUTY_SET);
 
-const isValidDutiesCollections = (d: Record<string, unknown>): boolean =>
+const isValidSettingsCollections = (d: Record<string, unknown>): boolean =>
 	(d.gpc === undefined ||
 		(Array.isArray(d.gpc) &&
 			d.gpc.every(
@@ -853,38 +911,113 @@ const isValidDutiesCollections = (d: Record<string, unknown>): boolean =>
 				(f) => typeof f === 'string' && FORBIDDEN_FIELDS_SET.has(f)
 			)));
 
-const isValidDuties = (value: unknown): boolean =>
+const isValidSettings = (value: unknown): boolean =>
 	isRecord(value) &&
-	isValidDutiesCore(value) &&
-	isValidDutiesExtra(value) &&
-	isValidDutiesCollections(value);
+	isValidSettingsCore(value) &&
+	isValidSettingsExtra(value) &&
+	isValidSettingsCollections(value);
+
+const normalizeWirePolicy = (
+	input: Record<string, unknown>
+): Record<string, unknown> => {
+	const hasLegacyDuties =
+		Object.hasOwn(input, 'duties') && input.settings === undefined;
+	const hasLegacyConstraints =
+		Array.isArray(input.constraints) &&
+		input.constraints.some(
+			(c) => isRecord(c) && c.requirement === 'objectable'
+		);
+	const hasLegacyRights =
+		Array.isArray(input.rights) &&
+		input.rights.some((r) => isRecord(r) && Object.hasOwn(r, 'twoStepLift'));
+	const hasLegacyOperations =
+		Array.isArray(input.operations) &&
+		input.operations.some(
+			(op) =>
+				isRecord(op) &&
+				Array.isArray(op.requires) &&
+				op.requires.includes('two-step-lift')
+		);
+	if (
+		!hasLegacyDuties &&
+		!hasLegacyConstraints &&
+		!hasLegacyRights &&
+		!hasLegacyOperations
+	) {
+		return input;
+	}
+	const { duties, ...rest } = input;
+	const out: Record<string, unknown> = { ...rest };
+	if (hasLegacyDuties) {
+		out.settings = duties;
+	}
+	if (hasLegacyOperations && Array.isArray(input.operations)) {
+		out.operations = input.operations.map((op) => {
+			if (
+				!isRecord(op) ||
+				!Array.isArray(op.requires) ||
+				!op.requires.includes('two-step-lift')
+			) {
+				return op;
+			}
+			return {
+				...op,
+				requires: op.requires.map((r) =>
+					r === 'two-step-lift' ? 'two-step-opt-back-in' : r
+				),
+			};
+		});
+	}
+	if (hasLegacyConstraints && Array.isArray(input.constraints)) {
+		out.constraints = input.constraints.map((c) =>
+			isRecord(c) && c.requirement === 'objectable'
+				? { ...c, requirement: 'can-object' }
+				: c
+		);
+	}
+	if (hasLegacyRights && Array.isArray(input.rights)) {
+		out.rights = input.rights.map((r) => {
+			if (!isRecord(r) || !Object.hasOwn(r, 'twoStepLift')) {
+				return r;
+			}
+			const { twoStepLift, ...restRight } = r;
+			return Object.hasOwn(restRight, 'twoStepOptBackIn')
+				? restRight
+				: { ...restRight, twoStepOptBackIn: twoStepLift };
+		});
+	}
+	return out;
+};
 
 const parsePolicy = (input: unknown): V3Policy => {
+	if (!isRecord(input)) {
+		throw wireError('policy');
+	}
+	const normalized = normalizeWirePolicy(input);
 	if (
-		!isRecord(input) ||
-		!isHash(input.hash) ||
-		!Array.isArray(input.constraints) ||
-		!input.constraints.every(isValidConstraint) ||
-		!isValidCoverage(input.coverage) ||
-		!isValidDuties(input.duties) ||
-		!Array.isArray(input.notices) ||
-		!input.notices.every(isValidNotice) ||
-		!Array.isArray(input.operations) ||
-		!input.operations.every(isValidOperation) ||
-		!Array.isArray(input.rights) ||
-		!input.rights.every(isValidRight) ||
-		!Array.isArray(input.signals) ||
-		!input.signals.every(isValidSignalBinding)
+		!isHash(normalized.hash) ||
+		!Array.isArray(normalized.constraints) ||
+		!normalized.constraints.every(isValidConstraint) ||
+		!isValidCoverage(normalized.coverage) ||
+		!isValidSettings(normalized.settings) ||
+		!Array.isArray(normalized.notices) ||
+		!normalized.notices.every(isValidNotice) ||
+		!Array.isArray(normalized.operations) ||
+		!normalized.operations.every(isValidOperation) ||
+		!Array.isArray(normalized.rights) ||
+		!normalized.rights.every(isValidRight) ||
+		!Array.isArray(normalized.signals) ||
+		!normalized.signals.every(isValidSignalBinding)
 	) {
 		throw wireError('policy');
 	}
-	if (input.templateSet !== undefined && !isHash(input.templateSet)) {
+	if (normalized.templateSet !== undefined && !isHash(normalized.templateSet)) {
 		throw wireError('policy.templateSet');
 	}
 	return {
-		...(input as unknown as V3Policy),
-		adapters: normalizeAdaptersList(input.adapters),
-		presentation: parsePresentation(input.presentation),
+		...(normalized as unknown as V3Policy),
+		adapters: normalizeAdaptersList(normalized.adapters),
+		presentation: parsePresentation(normalized.presentation),
 	};
 };
 
@@ -958,6 +1091,32 @@ const isValidWordingSlot = (value: unknown): boolean =>
 	typeof value[2] === 'boolean' &&
 	typeof value[3] === 'string';
 
+const LEGACY_WORDING_SLOT_MAP: Readonly<Record<string, string>> = {
+	'confirm.lift': 'confirm.opt-back-in',
+	'confirm.lift.description': 'confirm.opt-back-in.description',
+	'confirm.lift.yes': 'confirm.opt-back-in.yes',
+	'control.lift': 'control.opt-back-in',
+};
+
+const normalizeWireWordingSlots = (
+	slots: readonly V3Wording['slots'][number][]
+): V3Wording['slots'] => {
+	if (!slots.some(([name]) => Object.hasOwn(LEGACY_WORDING_SLOT_MAP, name))) {
+		return [...slots];
+	}
+	const seen = new Set(slots.map(([name]) => name));
+	return slots.map(([name, text, locked, language]) => {
+		const mapped = Object.hasOwn(LEGACY_WORDING_SLOT_MAP, name)
+			? LEGACY_WORDING_SLOT_MAP[name]
+			: undefined;
+		if (mapped !== undefined && !seen.has(mapped)) {
+			seen.add(mapped);
+			return [mapped, text, locked, language];
+		}
+		return [name, text, locked, language];
+	});
+};
+
 export const parseV3WordingWire = (input: unknown): V3WordingResponse => {
 	if (
 		!isRecord(input) ||
@@ -977,10 +1136,12 @@ export const parseV3WordingWire = (input: unknown): V3WordingResponse => {
 	) {
 		throw wireError('wording.placeholders');
 	}
+	const raw = input as unknown as V3Wording;
 	return {
-		...(input as unknown as V3Wording),
+		...raw,
 		placeholders:
 			(input.placeholders as Record<string, string[]> | undefined) ?? {},
+		slots: normalizeWireWordingSlots(raw.slots),
 	};
 };
 

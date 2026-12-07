@@ -12,8 +12,6 @@ import type {
 	CompiledRule,
 } from './artifact';
 import { digest } from './digest';
-import { mergeDuties, mostSpecificCandidates } from './duties';
-import type { DutyContribution } from './duties';
 import {
 	cumulativeOverlays,
 	DECLARED_LAYERS,
@@ -33,6 +31,8 @@ import { activeAt } from './internal/interval';
 import { compareStrings, sortBy, uniqueSorted } from './internal/order';
 import { activePacks } from './internal/packs';
 import { compareInstants } from './period';
+import { mergeSettings, mostSpecificCandidates } from './settings';
+import type { SettingContribution } from './settings';
 import type {
 	Activity,
 	AgeInput,
@@ -41,7 +41,7 @@ import type {
 	Constraint,
 	Container,
 	CoverageStatus,
-	Duties,
+	PolicySettings,
 	EdgeStyle,
 	ExplainFact,
 	Explanation,
@@ -56,7 +56,7 @@ import type {
 	Purpose,
 	Raise,
 	ResolvedAdapter,
-	ResolvedDuties,
+	ResolvedSettings,
 	ResolvedOperation,
 	ResolvedPolicy,
 	ResolvedRight,
@@ -799,7 +799,7 @@ export interface ResolveDetail {
 
 const normaliseAge = function normaliseAge(
 	age: AgeInput,
-	contributions: readonly DutyContribution[]
+	contributions: readonly SettingContribution[]
 ): { age: AgeInput; from?: Id } {
 	if (age !== 'unknown') {
 		return { age };
@@ -876,11 +876,11 @@ const resolveRights = function resolveRights(
  * targets with its own activity (D1).
  */
 const resolveSignals = function resolveSignals(
-	duties: ResolvedDuties,
+	settings: ResolvedSettings,
 	rights: readonly ResolvedRight[]
 ): SignalBinding[] {
 	const out: SignalBinding[] = [];
-	for (const { activity, handling } of duties.gpc ?? []) {
+	for (const { activity, handling } of settings.gpc ?? []) {
 		if (handling === 'ignored') {
 			continue;
 		}
@@ -902,7 +902,7 @@ const TIGHTEN_ROW = 'project:tighten/';
  * first pack duty row setting it, else the first tighten entry.
  */
 const collectionNoticeRow = function collectionNoticeRow(
-	contributions: readonly DutyContribution[]
+	contributions: readonly SettingContribution[]
 ): Id | undefined {
 	const rows = contributions
 		.filter((c) => c.value.noticeAtCollection === true)
@@ -914,11 +914,11 @@ const collectionNoticeRow = function collectionNoticeRow(
 /**
  * The settings link carries the objectable notice when the merged
  * `firstLayerFloor` is below `notice` and `objectionPlacement` is
- * `settings` or absent (§10.4). Merged duties only, never delivery state.
+ * `settings` or absent (§10.4). Merged settings only, never delivery state.
  */
-const objectableOnSettingsLink = (duties: ResolvedDuties): boolean =>
-	(duties.firstLayerFloor ?? 'none') === 'none' &&
-	duties.objectionPlacement !== 'first-layer';
+const canObjectOnSettingsLink = (settings: ResolvedSettings): boolean =>
+	(settings.firstLayerFloor ?? 'none') === 'none' &&
+	settings.objectionPlacement !== 'first-layer';
 
 /**
  * Notice versions (§10.4): the first-layer notice discloses every operation
@@ -935,14 +935,14 @@ const objectableOnSettingsLink = (duties: ResolvedDuties): boolean =>
 const resolveNotices = function resolveNotices(
 	emitted: readonly { constraint: Constraint; row: Id }[],
 	operations: readonly ResolvedOperation[],
-	duties: ResolvedDuties,
-	contributions: readonly DutyContribution[],
+	settings: ResolvedSettings,
+	contributions: readonly SettingContribution[],
 	set: WordingTemplateSet | null
 ): NoticeVersion[] {
 	const out: NoticeVersion[] = [];
 	const disclosed = emitted.filter(
 		({ constraint: c }) =>
-			c.requirement === 'notice' || c.requirement === 'objectable'
+			c.requirement === 'notice' || c.requirement === 'can-object'
 	);
 	const withNotice = new Set(
 		disclosed
@@ -950,7 +950,8 @@ const resolveNotices = function resolveNotices(
 			.map((e) => e.constraint.operation)
 	);
 	const onLink = (e: (typeof disclosed)[number]): boolean =>
-		objectableOnSettingsLink(duties) && !withNotice.has(e.constraint.operation);
+		canObjectOnSettingsLink(settings) &&
+		!withNotice.has(e.constraint.operation);
 	const shown = disclosed.filter((e) => !onLink(e));
 	const firstLayer = uniqueSorted(shown.map((e) => e.constraint.operation));
 	const [firstLayerId] = uniqueSorted(shown.map((e) => e.row));
@@ -969,7 +970,7 @@ const resolveNotices = function resolveNotices(
 				version: noticeVersion(set, 'first-layer', firstLayer, scope),
 			});
 		}
-		if (duties.noticeAtCollection === true && collectionId !== undefined) {
+		if (settings.noticeAtCollection === true && collectionId !== undefined) {
 			out.push({
 				id: collectionId,
 				operations: all,
@@ -1212,7 +1213,7 @@ const operationRequirements = function operationRequirements(
 	operations: readonly ResolvedOperation[],
 	constraints: readonly Constraint[],
 	rights: readonly ResolvedRight[],
-	duties: ResolvedDuties
+	settings: ResolvedSettings
 ): ResolvedOperation[] {
 	const byOperation = new Map<OperationKey, Constraint[]>();
 	for (const c of constraints) {
@@ -1225,7 +1226,7 @@ const operationRequirements = function operationRequirements(
 			return known === 'operation';
 		}
 		const found = purposeGranularity(
-			duties.vendors,
+			settings.vendors,
 			operations,
 			byOperation,
 			purpose
@@ -1244,20 +1245,20 @@ const operationRequirements = function operationRequirements(
 		) {
 			flags.add('joint-consent');
 		}
-		if (own.some((c) => c.requirement === 'objectable')) {
+		if (own.some((c) => c.requirement === 'can-object')) {
 			flags.add('objection-route');
 		}
-		if (duties.noticeAtCollection === true) {
+		if (settings.noticeAtCollection === true) {
 			flags.add('notice-at-collection');
 		}
 		if (
 			rights.some(
 				(r) =>
-					r.twoStepLift === true &&
+					r.twoStepOptBackIn === true &&
 					r.targets.some((t) => t.operation === op.key)
 			)
 		) {
-			flags.add('two-step-lift');
+			flags.add('two-step-opt-back-in');
 		}
 		if (
 			!op.synthetic &&
@@ -1277,14 +1278,16 @@ const operationRequirements = function operationRequirements(
  * Every other duty merges monotonically, so a looser tighten value has no
  * effect.
  */
-const tightenDuties = function tightenDuties(duties: Duties): Duties {
-	const dropAgents = duties.agentsGrant === 'allowed';
-	const dropBlocking = duties.pageBlocking === 'allowed';
-	const dropPreselected = duties.preselected === 'allowed';
+const tightenSettings = function tightenSettings(
+	settings: PolicySettings
+): PolicySettings {
+	const dropAgents = settings.agentsGrant === 'allowed';
+	const dropBlocking = settings.pageBlocking === 'allowed';
+	const dropPreselected = settings.preselected === 'allowed';
 	if (!dropAgents && !dropBlocking && !dropPreselected) {
-		return duties;
+		return settings;
 	}
-	const out: Duties = { ...duties };
+	const out: PolicySettings = { ...settings };
 	if (dropAgents) {
 		delete out.agentsGrant;
 	}
@@ -1348,20 +1351,20 @@ export const resolveDetailed = function resolveDetailed(
 	const tightens = artifact.config.tighten
 		.map((tighten, index) => ({ index, tighten }))
 		.filter(({ tighten }) => tightenApplies(artifact, tighten, place));
-	const contributions: DutyContribution[] = [];
+	const contributions: SettingContribution[] = [];
 	for (const pack of packs) {
 		const territories = packTerritories(artifact, pack, place);
-		for (const row of pack.duties) {
+		for (const row of pack.settings) {
 			if (activeAt(row.effective, at)) {
 				contributions.push({ row: row.id, territories, value: row.value });
 			}
 		}
 	}
 	for (const { tighten, index } of tightens) {
-		if (tighten.duties !== undefined) {
+		if (tighten.settings !== undefined) {
 			contributions.push({
 				row: `project:tighten/${index}`,
-				value: tightenDuties(tighten.duties),
+				value: tightenSettings(tighten.settings),
 			});
 		}
 	}
@@ -1396,10 +1399,10 @@ export const resolveDetailed = function resolveDetailed(
 	}
 	const constraints = sortBy([...constraintMap.values()], constraintKey);
 	const rights = resolveRights(packs, results, at);
-	const merged = mergeDuties(contributions, {
+	const merged = mergeSettings(contributions, {
 		contains: (inner, outer) => contains(artifact.territories, outer, inner),
 	});
-	const signals = resolveSignals(merged.duties, rights);
+	const signals = resolveSignals(merged.settings, rights);
 
 	const resultsByContext = new Map<OperationContext, typeof results>();
 	for (const entry of results) {
@@ -1440,7 +1443,7 @@ export const resolveDetailed = function resolveDetailed(
 		operations,
 		constraints,
 		rights,
-		merged.duties
+		merged.settings
 	);
 
 	const conflicts: ResolveDetail['conflicts'][number][] = merged.conflicts.map(
@@ -1473,7 +1476,7 @@ export const resolveDetailed = function resolveDetailed(
 	const notices = resolveNotices(
 		results.flatMap(({ result }) => result.emitted),
 		withRequires,
-		merged.duties,
+		merged.settings,
 		contributions,
 		templateSet
 	);
@@ -1482,20 +1485,20 @@ export const resolveDetailed = function resolveDetailed(
 		agentOptOutRequiresSignedPermission:
 			artifact.config.agentOptOutRequiresSignedPermission !== undefined,
 		artifact: artifact.digest,
-		block: container.block && merged.duties.pageBlocking === 'allowed',
+		block: container.block && merged.settings.pageBlocking === 'allowed',
 		close: container.close,
 		constraints,
 		container: container.container,
 		coverage: lookup.coverage,
-		duties: merged.duties,
 		edgeStyle: container.edgeStyle,
 		engine: artifact.engine,
 		notices,
 		operations: withRequires,
 		preselected:
-			merged.duties.preselected === 'allowed' ? container.preselected : [],
+			merged.settings.preselected === 'allowed' ? container.preselected : [],
 		reaskAfter: artifact.config.reaskAfter,
 		rights,
+		settings: merged.settings,
 		signals,
 		templateSet: templateSet === null ? null : templateSetHash(templateSet),
 		terms: terms.value,
@@ -1505,7 +1508,7 @@ export const resolveDetailed = function resolveDetailed(
 	}
 	const resolvedAppearance = applyEqualProminence(
 		container.appearance,
-		merged.duties.equalProminence
+		merged.settings.equalProminence
 	);
 	if (resolvedAppearance !== undefined) {
 		body.appearance = resolvedAppearance;
@@ -1522,7 +1525,6 @@ export const resolveDetailed = function resolveDetailed(
 				normalised: normalised.age,
 			},
 			coverage: lookup.coverage,
-			duties: merged.trace,
 			operations: results.flatMap(({ result }) =>
 				result.explain ? [result.explain] : []
 			),
@@ -1532,6 +1534,7 @@ export const resolveDetailed = function resolveDetailed(
 					.map((t) => ({ activity: t.activity, operation: t.operation })),
 				right: r.id,
 			})),
+			settings: merged.trace,
 			version: 1,
 		};
 	}

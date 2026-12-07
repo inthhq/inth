@@ -183,7 +183,7 @@ const FIXED_CONTROLS: readonly Pick<Control, 'id' | 'kind'>[] = [
 
 export type PolicyWording = Pick<
 	ResolvedPolicy,
-	'operations' | 'constraints' | 'rights' | 'duties' | 'terms'
+	'operations' | 'constraints' | 'rights' | 'settings' | 'terms'
 >;
 
 /** A per-control label: its control id and how its text is made. */
@@ -266,7 +266,7 @@ const controlTexts = function controlTexts(
 	for (const op of site) {
 		if (
 			policy.constraints.some(
-				(c) => c.operation === op.key && c.requirement === 'objectable'
+				(c) => c.operation === op.key && c.requirement === 'can-object'
 			)
 		) {
 			add({ id: `object:${op.key}`, kind: 'operation', operation: op.key });
@@ -504,10 +504,10 @@ export const stockTemplateInput = function stockTemplateInput(
 ): TemplateSetInput {
 	const { policy } = input;
 	const languageDefault =
-		input.languageDefault ?? policy.duties.languageDefault ?? 'en';
+		input.languageDefault ?? policy.settings.languageDefault ?? 'en';
 	const languages = uniqueSorted([
 		...(input.languages ?? [
-			...(policy.duties.languagesOffer ?? []),
+			...(policy.settings.languagesOffer ?? []),
 			...Object.keys(input.project ?? {}),
 		]),
 		languageDefault,

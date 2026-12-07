@@ -55,7 +55,7 @@ export {
 	type ConsentSessionOptions,
 	type CookieWriter,
 	type GuardianActor,
-	type PendingLiftRequest,
+	type PendingOptBackInRequest,
 	type PressFailure,
 	type PressOptions,
 	type PressResult,
@@ -209,7 +209,7 @@ export {
 	supersedePendingIABSave,
 } from './save-iab';
 export {
-	liftRefusalOf,
-	type LiftRefusal,
-	type LiftRefusalInput,
-} from './lift-refusal';
+	optBackInRefusalOf,
+	type OptBackInRefusal,
+	type OptBackInRefusalInput,
+} from './opt-back-in-refusal';

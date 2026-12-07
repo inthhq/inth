@@ -25,7 +25,7 @@ export interface ConsentLabels {
  * Pairs with the `banner` and `dialog` state from `useHeadlessConsentUI`, so
  * a custom UI can label any resolved action without its own map. Keys the
  * active language leaves out use English. Under a contract-2 session every
- * label is the policy pack's, and an action the envelope does not offer
+ * label is the policy's, and an action the envelope does not offer
  * reads `''`.
  *
  * @example

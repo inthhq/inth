@@ -542,7 +542,7 @@ export interface ConsentSnapshot {
 }
 
 // ---------------------------------------------------------------------------
-// Contract 2 (policy packs v2)
+// Contract 2 (policies)
 //
 // Under contract 2 the consent session runs in JavaScript (Hermes) and these
 // are the values it reads and hands the native core. They mirror the types of
@@ -567,7 +567,7 @@ export type SessionActivity =
 export type SessionRequirement =
 	| 'exempt'
 	| 'notice'
-	| 'objectable'
+	| 'can-object'
 	| 'opt-out'
 	| 'consent'
 	| 'prohibited';
@@ -628,7 +628,7 @@ export interface ClientPolicyRight {
 	readonly titles: Readonly<Record<string, string>>;
 	readonly icon?: 'ca-privacy-options';
 	readonly alternativeGroup?: string;
-	readonly twoStepLift?: boolean;
+	readonly twoStepOptBackIn?: boolean;
 	readonly agentPermissionMayBeRequired?: boolean;
 }
 
@@ -671,8 +671,8 @@ export interface ClientPolicy {
 	readonly constraints: readonly ClientPolicyConstraint[];
 	readonly rights: readonly ClientPolicyRight[];
 	readonly signals: readonly ClientPolicySignal[];
-	/** `ResolvedDuties`; period duties are lists of ISO 8601 periods. */
-	readonly duties: object;
+	/** `ResolvedSettings`; period settings are lists of ISO 8601 periods. */
+	readonly settings: object;
 	readonly notices: readonly ClientPolicyNotice[];
 	readonly templateSet: string | null;
 	readonly reaskAfter?: string;
@@ -840,7 +840,7 @@ export interface SessionMirror {
 	readonly rights: readonly object[];
 	readonly objections: readonly object[];
 	readonly signals: readonly object[];
-	readonly pendingLifts: readonly object[];
+	readonly pendingOptBackIns: readonly object[];
 	readonly acknowledgements: readonly {
 		readonly notice: string;
 		readonly version: string;

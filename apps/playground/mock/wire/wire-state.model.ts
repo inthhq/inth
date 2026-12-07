@@ -24,10 +24,12 @@ const purposeOf = (policy: ResolvedPolicy, key: string): Purpose => {
 };
 
 const signalStatus = (s: SessionState['signals'][number]) => {
-	if (s.liftedAt === undefined) {
+	if (s.optedBackInAt === undefined) {
 		return 'active' as const;
 	}
-	return s.absentAfterLift ? ('clear' as const) : ('lifted' as const);
+	return s.absentAfterOptBackIn
+		? ('clear' as const)
+		: ('opted-back-in' as const);
 };
 
 const compareKeys = (a: string, b: string): number => {
@@ -99,7 +101,7 @@ export const sessionStateToWire = function sessionStateToWire(
 				? o.operation
 				: `operation:${o.operation}`,
 		})),
-		pendingLifts: state.pendingLifts.map((p) => ({
+		pendingOptBackIns: state.pendingOptBackIns.map((p) => ({
 			expiresAt: new Date(Date.parse(p.at) + 15 * 60 * 1000).toISOString(),
 			requestId: p.requestId,
 			right: p.right,
@@ -132,8 +134,8 @@ export const sessionStateToWire = function sessionStateToWire(
 		signals: state.signals.map((s) => ({
 			activity: s.activity,
 			firstSeenAt: s.firstSeenAt,
-			liftedAt: s.liftedAt ?? null,
-			liftedRevision: s.liftedRevision ?? null,
+			optedBackInAt: s.optedBackInAt ?? null,
+			optedBackInRevision: s.optedBackInRevision ?? null,
 			requestId: s.requestId,
 			right: s.right,
 			scope: s.scope,

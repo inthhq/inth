@@ -1,6 +1,6 @@
 ---
 title: Vendor consent
-description: Let visitors allow a category in a Svelte app while turning off individual vendors with the vendors prop and getConsentManager.
+description: Let visitors allow a category in a Svelte app while turning off individual vendors with the vendors prop and getConsentStore.
 group: frameworks
 ---
 
@@ -90,7 +90,7 @@ service or operation control offered by the active policy envelope:
 ## Check whether a vendor may run
 
 `consent.isVendorAllowed(id)` (equivalent to `consent.has({ service: id })`) on
-the object from `getConsentManager()` returns `true` while the service's gate is
+the object from `getConsentStore()` returns `true` while the service's gate is
 open under the active policy and the visitor's choices. Read it in markup or a
 `$derived` so it updates when consent changes.
 

@@ -57,7 +57,7 @@ export interface PromptIds {
 }
 
 /** The prompt's id prefix, the same on the server and in the browser. */
-export const PROMPT_ID_PREFIX = 'inth-pc-banner';
+export const PROMPT_ID_PREFIX = 'inth-banner';
 
 /** Ids for a prefix, as React builds them from `useId`. */
 export const promptIds = function promptIds(prefix: string): PromptIds {

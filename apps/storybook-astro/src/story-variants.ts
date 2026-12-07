@@ -56,13 +56,13 @@ export interface AstroStoryVariant {
 		consentCategories?: string[];
 		colorScheme?: 'light' | 'dark' | 'system';
 		/**
-		 * Turn IAB on. The prerender resolves an IAB policy pack and hands
+		 * Turn IAB on. The prerender resolves an IAB policy and hands
 		 * the integration the conformance vendor list, so the server render
 		 * has the GVL the banner needs and the island boots against a
 		 * runtime whose model is `iab`.
 		 */
 		iab?: boolean;
-		/** Use the opt-out policy pack instead of the default opt-in rule. */
+		/** Use the opt-out policy instead of the default opt-in rule. */
 		policy?: 'default' | 'opt-out';
 		/** Prevent page reloads on opt-out revocation inside Storybook fixtures. */
 		reloadOnConsentRevoked?: boolean;

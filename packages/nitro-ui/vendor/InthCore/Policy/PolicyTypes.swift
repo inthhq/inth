@@ -46,10 +46,26 @@ extension Policy {
     public enum Requirement: String, CaseIterable, Codable, Hashable, Sendable {
         case exempt
         case notice
-        case objectable
+        case canObject = "can-object"
         case optOut = "opt-out"
         case consent
         case prohibited
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            let raw = try container.decode(String.self)
+            if raw == "objectable" {
+                self = .canObject
+                return
+            }
+            guard let parsed = Self(rawValue: raw) else {
+                throw DecodingError.dataCorruptedError(
+                    in: container,
+                    debugDescription: "Unknown requirement: \(raw)"
+                )
+            }
+            self = parsed
+        }
     }
 
     /// Who may satisfy a consent constraint (spec D16).
@@ -384,7 +400,7 @@ extension Policy {
         public let alternativeGroup: String?
         public let placement: [RightPlacement]
         public let scope: RightScope
-        public let twoStepLift: Bool?
+        public let twoStepOptBackIn: Bool?
         public let agentPermissionMayBeRequired: Bool?
         public let sources: [String]
         public let effective: Interval?
@@ -401,7 +417,7 @@ extension Policy {
             alternativeGroup: String? = nil,
             placement: [RightPlacement],
             scope: RightScope,
-            twoStepLift: Bool? = nil,
+            twoStepOptBackIn: Bool? = nil,
             agentPermissionMayBeRequired: Bool? = nil,
             sources: [String],
             effective: Interval? = nil,
@@ -417,7 +433,7 @@ extension Policy {
             self.alternativeGroup = alternativeGroup
             self.placement = placement
             self.scope = scope
-            self.twoStepLift = twoStepLift
+            self.twoStepOptBackIn = twoStepOptBackIn
             self.agentPermissionMayBeRequired = agentPermissionMayBeRequired
             self.sources = sources
             self.effective = effective
@@ -477,7 +493,7 @@ extension Policy {
     }
 
     /// Whether preselected switches or page blocking are permitted.
-    public enum PermissionDuty: String, CaseIterable, Codable, Hashable, Sendable {
+    public enum PermissionSetting: String, CaseIterable, Codable, Hashable, Sendable {
         case forbidden
         case allowed
     }
@@ -495,7 +511,7 @@ extension Policy {
     }
 
     /// Vendor disclosure and control granularity.
-    public enum VendorsDuty: String, CaseIterable, Codable, Hashable, Sendable {
+    public enum VendorsSetting: String, CaseIterable, Codable, Hashable, Sendable {
         case none
         case named
         case choice
@@ -530,18 +546,18 @@ extension Policy {
         }
     }
 
-    /// Merged duties on a resolved policy.
-    public struct ResolvedDuties: Equatable, Hashable, Sendable {
+    /// Merged settings on a resolved policy.
+    public struct ResolvedSettings: Equatable, Hashable, Sendable {
         public let firstLayerFloor: FirstLayerFloor?
         public let rejectOnFirstLayer: Bool?
         public let equalProminence: Bool?
-        public let preselected: PermissionDuty?
-        public let pageBlocking: PermissionDuty?
+        public let preselected: PermissionSetting?
+        public let pageBlocking: PermissionSetting?
         public let onClose: DismissBehavior?
         public let onContinue: DismissBehavior?
         public let objectionPlacement: ObjectionPlacement?
         public let noticeAtCollection: Bool?
-        public let vendors: VendorsDuty?
+        public let vendors: VendorsSetting?
         public let languagesOffer: [String]?
         public let languageDefault: String?
         public let consentMax: [String]?
@@ -561,13 +577,13 @@ extension Policy {
             firstLayerFloor: FirstLayerFloor? = nil,
             rejectOnFirstLayer: Bool? = nil,
             equalProminence: Bool? = nil,
-            preselected: PermissionDuty? = nil,
-            pageBlocking: PermissionDuty? = nil,
+            preselected: PermissionSetting? = nil,
+            pageBlocking: PermissionSetting? = nil,
             onClose: DismissBehavior? = nil,
             onContinue: DismissBehavior? = nil,
             objectionPlacement: ObjectionPlacement? = nil,
             noticeAtCollection: Bool? = nil,
-            vendors: VendorsDuty? = nil,
+            vendors: VendorsSetting? = nil,
             languagesOffer: [String]? = nil,
             languageDefault: String? = nil,
             consentMax: [String]? = nil,
@@ -636,7 +652,7 @@ extension Policy {
         public let constraints: [Constraint]
         public let rights: [ResolvedRight]
         public let signals: [SignalBinding]
-        public let duties: ResolvedDuties
+        public let settings: ResolvedSettings
         public let notices: [NoticeVersion]
         public let templateSet: String?
         public let reaskAfter: String?
@@ -681,7 +697,7 @@ extension Policy {
             constraints: [Constraint],
             rights: [ResolvedRight],
             signals: [SignalBinding],
-            duties: ResolvedDuties,
+            settings: ResolvedSettings,
             notices: [NoticeVersion],
             templateSet: String?,
             reaskAfter: String? = nil,
@@ -705,7 +721,7 @@ extension Policy {
             self.constraints = constraints
             self.rights = rights
             self.signals = signals
-            self.duties = duties
+            self.settings = settings
             self.notices = notices
             self.templateSet = templateSet
             self.reaskAfter = reaskAfter
@@ -725,7 +741,7 @@ extension Policy {
                 constraints: constraints,
                 rights: rights,
                 signals: signals,
-                vendors: duties.vendors
+                vendors: settings.vendors
             )
         }
 
@@ -734,7 +750,7 @@ extension Policy {
             constraints: [Constraint],
             rights: [ResolvedRight],
             signals: [SignalBinding],
-            vendors: VendorsDuty?
+            vendors: VendorsSetting?
         ) -> Index {
             var opsByKey: [String: ResolvedOperation] = [:]
             opsByKey.reserveCapacity(operations.count)
@@ -780,7 +796,7 @@ extension Policy {
         /// A purpose with no declared services of its own has only `purpose:<q>`,
         /// which remains per purpose even when `vendors == .choice`.
         static func purposeGranularity(
-            vendors: VendorsDuty?,
+            vendors: VendorsSetting?,
             operations: [ResolvedOperation],
             constraintsByOperation: [String: [Constraint]],
             purpose: Purpose
@@ -875,7 +891,7 @@ extension Policy.ResolvedOperation: Codable {
 extension Policy.ResolvedRight: Codable {
     private enum CodingKeys: String, CodingKey {
         case id, key, pack, activities, titles, icon, alternativeGroup
-        case placement, scope, twoStepLift, agentPermissionMayBeRequired
+        case placement, scope, twoStepOptBackIn, agentPermissionMayBeRequired
         case sources, effective, display, targets
     }
 
@@ -890,7 +906,7 @@ extension Policy.ResolvedRight: Codable {
         alternativeGroup = try container.decodeIfPresent(String.self, forKey: .alternativeGroup)
         placement = try container.decode([Policy.RightPlacement].self, forKey: .placement)
         scope = try container.decode(Policy.RightScope.self, forKey: .scope)
-        twoStepLift = try container.decodeIfPresent(Bool.self, forKey: .twoStepLift)
+        twoStepOptBackIn = try container.decodeIfPresent(Bool.self, forKey: .twoStepOptBackIn)
         agentPermissionMayBeRequired = try container.decodeIfPresent(Bool.self, forKey: .agentPermissionMayBeRequired)
         sources = try container.decode([String].self, forKey: .sources)
         effective = try container.decodeIfPresent(Policy.Interval.self, forKey: .effective)
@@ -909,7 +925,7 @@ extension Policy.ResolvedRight: Codable {
         try container.encodeIfPresent(alternativeGroup, forKey: .alternativeGroup)
         try container.encode(placement, forKey: .placement)
         try container.encode(scope, forKey: .scope)
-        try container.encodeIfPresent(twoStepLift, forKey: .twoStepLift)
+        try container.encodeIfPresent(twoStepOptBackIn, forKey: .twoStepOptBackIn)
         try container.encodeIfPresent(agentPermissionMayBeRequired, forKey: .agentPermissionMayBeRequired)
         try container.encode(sources, forKey: .sources)
         try container.encodeIfPresent(effective, forKey: .effective)
@@ -918,7 +934,7 @@ extension Policy.ResolvedRight: Codable {
     }
 }
 
-extension Policy.ResolvedDuties: Codable {
+extension Policy.ResolvedSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case firstLayerFloor, rejectOnFirstLayer, equalProminence
         case preselected, pageBlocking, onClose, onContinue
@@ -936,13 +952,13 @@ extension Policy.ResolvedDuties: Codable {
         firstLayerFloor = try container.decodeIfPresent(Policy.FirstLayerFloor.self, forKey: .firstLayerFloor)
         rejectOnFirstLayer = try container.decodeIfPresent(Bool.self, forKey: .rejectOnFirstLayer)
         equalProminence = try container.decodeIfPresent(Bool.self, forKey: .equalProminence)
-        preselected = try container.decodeIfPresent(Policy.PermissionDuty.self, forKey: .preselected)
-        pageBlocking = try container.decodeIfPresent(Policy.PermissionDuty.self, forKey: .pageBlocking)
+        preselected = try container.decodeIfPresent(Policy.PermissionSetting.self, forKey: .preselected)
+        pageBlocking = try container.decodeIfPresent(Policy.PermissionSetting.self, forKey: .pageBlocking)
         onClose = try container.decodeIfPresent(Policy.DismissBehavior.self, forKey: .onClose)
         onContinue = try container.decodeIfPresent(Policy.DismissBehavior.self, forKey: .onContinue)
         objectionPlacement = try container.decodeIfPresent(Policy.ObjectionPlacement.self, forKey: .objectionPlacement)
         noticeAtCollection = try container.decodeIfPresent(Bool.self, forKey: .noticeAtCollection)
-        vendors = try container.decodeIfPresent(Policy.VendorsDuty.self, forKey: .vendors)
+        vendors = try container.decodeIfPresent(Policy.VendorsSetting.self, forKey: .vendors)
         languagesOffer = try container.decodeIfPresent([String].self, forKey: .languagesOffer)
         languageDefault = try container.decodeIfPresent(String.self, forKey: .languageDefault)
         consentMax = try container.decodeIfPresent([String].self, forKey: .consentMax)
@@ -1039,7 +1055,7 @@ extension Policy.ResolvedPolicy: Equatable {
             && lhs.constraints == rhs.constraints
             && lhs.rights == rhs.rights
             && lhs.signals == rhs.signals
-            && lhs.duties == rhs.duties
+            && lhs.settings == rhs.settings
             && lhs.notices == rhs.notices
             && lhs.templateSet == rhs.templateSet
             && lhs.reaskAfter == rhs.reaskAfter
@@ -1060,7 +1076,7 @@ extension Policy.ResolvedPolicy: Equatable {
 extension Policy.ResolvedPolicy: Codable {
     private enum CodingKeys: String, CodingKey {
         case engine, artifact, coverage, age, operations, constraints, rights
-        case signals, duties, notices, templateSet, reaskAfter
+        case signals, settings, notices, templateSet, reaskAfter
         case agentOptOutRequiresSignedPermission
         case container, edgeStyle, close, block, preselected, appearance
         case terms, adapters, hash, explain
@@ -1077,7 +1093,7 @@ extension Policy.ResolvedPolicy: Codable {
             constraints: try c.decode([Policy.Constraint].self, forKey: .constraints),
             rights: try c.decode([Policy.ResolvedRight].self, forKey: .rights),
             signals: try c.decode([Policy.SignalBinding].self, forKey: .signals),
-            duties: try c.decode(Policy.ResolvedDuties.self, forKey: .duties),
+            settings: try c.decode(Policy.ResolvedSettings.self, forKey: .settings),
             notices: try c.decode([Policy.NoticeVersion].self, forKey: .notices),
             templateSet: try c.decode(String?.self, forKey: .templateSet),
             reaskAfter: try c.decodeIfPresent(String.self, forKey: .reaskAfter),
@@ -1105,7 +1121,7 @@ extension Policy.ResolvedPolicy: Codable {
         try c.encode(constraints, forKey: .constraints)
         try c.encode(rights, forKey: .rights)
         try c.encode(signals, forKey: .signals)
-        try c.encode(duties, forKey: .duties)
+        try c.encode(settings, forKey: .settings)
         try c.encode(notices, forKey: .notices)
         try c.encode(templateSet, forKey: .templateSet)
         try c.encodeIfPresent(reaskAfter, forKey: .reaskAfter)

@@ -16,8 +16,8 @@ import {
 	rejectAllActs,
 	saveActs,
 } from '../commands.model';
-import type { LiftRefusal } from '../lift-refusal';
-import { liftRefusalOf } from '../lift-refusal';
+import type { OptBackInRefusal } from '../opt-back-in-refusal';
+import { optBackInRefusalOf } from '../opt-back-in-refusal';
 import { readGpc } from '../signals/gpc';
 import {
 	flushQuietly,
@@ -47,7 +47,7 @@ import type {
 	ChoiceCommitMeta,
 	Core,
 	LiftMemory,
-	PendingLiftRequest,
+	PendingOptBackInRequest,
 	PressContext,
 	PressOptions,
 	PressResult,
@@ -93,18 +93,22 @@ const stepTwoRevision = async function stepTwoRevision(
 	}
 	// Without a backend acts stay local; the mirror reads step 1's revision.
 	return stepOneOpen()
-		? core.mirror.pendingLifts.find((p) => p.requestId === memory.requestId)
-				?.resultingRevision
+		? core.mirror.pendingOptBackIns.find(
+				(p) => p.requestId === memory.requestId
+			)?.resultingRevision
 		: undefined;
 };
 
-/** {@link liftRefusalOf} with the signal this session reads. */
+/** {@link optBackInRefusalOf} with the signal this session reads. */
 export const liftRefusalNow = (
 	core: Core,
 	policy: Pick<ResolvedPolicy, 'signals'>,
 	right: string
-): LiftRefusal | undefined =>
-	liftRefusalOf({ gpc: (core.options.readGpc ?? readGpc)(), policy }, right);
+): OptBackInRefusal | undefined =>
+	optBackInRefusalOf(
+		{ gpc: (core.options.readGpc ?? readGpc)(), policy },
+		right
+	);
 
 /**
  * Step 1 of this right and scope: the session's memory, or a pending lift
@@ -119,18 +123,18 @@ const stepOneOf = function stepOneOf(
 	const memory = core.lifts.get(key);
 	if (
 		memory !== undefined &&
-		!core.cancelledLifts.has(memory.requestId) &&
-		core.mirror.pendingLifts.some((p) => p.requestId === memory.requestId)
+		!core.cancelledOptBackIns.has(memory.requestId) &&
+		core.mirror.pendingOptBackIns.some((p) => p.requestId === memory.requestId)
 	) {
 		return memory;
 	}
 	// Step 1 was completed or cancelled (here or in another tab): start over.
 	core.lifts.delete(key);
-	const pending = core.mirror.pendingLifts.find(
+	const pending = core.mirror.pendingOptBackIns.find(
 		(p) =>
 			p.right === right &&
 			p.scope === scope &&
-			!core.cancelledLifts.has(p.requestId)
+			!core.cancelledOptBackIns.has(p.requestId)
 	);
 	if (pending === undefined) {
 		return undefined;
@@ -138,7 +142,7 @@ const stepOneOf = function stepOneOf(
 	const queued = viewActs(core).find(
 		(a) =>
 			a.command.requestId === pending.requestId &&
-			a.command.action === 'lift' &&
+			a.command.action === 'opt-back-in' &&
 			a.command.step === 1
 	);
 	return {
@@ -156,10 +160,10 @@ const stepOneOf = function stepOneOf(
 };
 
 /** Step 1s of `scope` still inside their window, as the facade lists them. */
-export const pendingLiftsOf = function pendingLiftsOf(
+export const pendingOptBackInsOf = function pendingOptBackInsOf(
 	core: Core,
 	scope: Scope
-): PendingLiftRequest[] {
+): PendingOptBackInRequest[] {
 	const policy = core.view?.policy;
 	const env = envelopeFor(core, scope);
 	const now = core.clock.nowMs();
@@ -183,11 +187,11 @@ export const pendingLiftsOf = function pendingLiftsOf(
 	});
 };
 
-export const cancelLift = function cancelLift(
+export const cancelOptBackIn = function cancelOptBackIn(
 	core: Core,
 	requestId: string
 ): void {
-	const pending = core.mirror.pendingLifts.find(
+	const pending = core.mirror.pendingOptBackIns.find(
 		(p) => p.requestId === requestId
 	);
 	let at = pending === undefined ? core.clock.nowMs() : Date.parse(pending.at);
@@ -197,7 +201,7 @@ export const cancelLift = function cancelLift(
 			core.lifts.delete(key);
 		}
 	}
-	core.cancelledLifts.set(requestId, at);
+	core.cancelledOptBackIns.set(requestId, at);
 	recompute(core);
 };
 
@@ -218,7 +222,7 @@ const liftDrafts = async function liftDrafts(
 	commit?: (actualObserved?: Observed) => LiftMemory;
 }> {
 	const definition = core.view?.policy.rights.find((r) => r.id === right);
-	if (definition?.twoStepLift !== true) {
+	if (definition?.twoStepOptBackIn !== true) {
 		return { drafts: liftRightActs(control, right) };
 	}
 	const requestId = core.uuid();
@@ -334,7 +338,7 @@ const rightActionScope = function rightActionScope(
 			core.mirror.rights.some(
 				(r) => r.right === right && r.scope === 'known-person'
 			) ||
-			core.mirror.pendingLifts.some(
+			core.mirror.pendingOptBackIns.some(
 				(pl) => pl.right === right && pl.scope === 'known-person'
 			);
 		if (hasKnownPerson) {
@@ -346,9 +350,11 @@ const rightActionScope = function rightActionScope(
 			) ||
 			core.mirror.signals.some(
 				(s) =>
-					s.right === right && s.scope === 'device' && s.liftedAt === undefined
+					s.right === right &&
+					s.scope === 'device' &&
+					s.optedBackInAt === undefined
 			) ||
-			core.mirror.pendingLifts.some(
+			core.mirror.pendingOptBackIns.some(
 				(pl) => pl.right === right && pl.scope === 'device'
 			);
 		if (hasDevice) {
@@ -454,7 +460,7 @@ const pressRight = async function pressRight(
 	const queuedStepOne = viewActs(p.core).find(
 		(a) =>
 			a.command.requestId === lift.requestId &&
-			a.command.action === 'lift' &&
+			a.command.action === 'opt-back-in' &&
 			a.command.step === 1
 	);
 	const memory = lift.commit(queuedStepOne?.observed);
@@ -466,7 +472,7 @@ const pressRight = async function pressRight(
 };
 
 /** Step 2 of the lift `requestId` names, under the authority step 1 had (§3.4 rule 4, api.md §4.6). */
-export const confirmLift = async function confirmLift(
+export const confirmOptBackIn = async function confirmOptBackIn(
 	core: Core,
 	actor: ActorInfo,
 	scope: Scope,
@@ -477,7 +483,7 @@ export const confirmLift = async function confirmLift(
 	if (core.view === null || env === null) {
 		return { ok: false, reason: 'policy-pending' };
 	}
-	const pending = pendingLiftsOf(core, scope).find(
+	const pending = pendingOptBackInsOf(core, scope).find(
 		(p) => p.requestId === requestId
 	);
 	const memory =

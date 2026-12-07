@@ -118,9 +118,9 @@ const phone = usePhoneLayout();
 const mounted = useMounted();
 const id = useId().replace(/:/gu, '');
 const ids = {
-	panel: `inth-pc-${id}-panel`,
-	prefix: `inth-pc-${id}`,
-	title: `inth-pc-${id}-title`,
+	panel: `inth-banner-${id}-panel`,
+	prefix: `inth-banner-${id}`,
+	title: `inth-banner-${id}-title`,
 };
 
 const liveEnvelope = useSessionSurface();
@@ -483,7 +483,7 @@ const onKeyDown = (event: KeyboardEvent) => {
 	}
 	const controller = sessionSurface.value?.controller;
 	if (liveEnvelope.value?.confirm && controller && reach) {
-		controller.cancelLift();
+		controller.cancelOptBackIn();
 		event.preventDefault();
 		return;
 	}

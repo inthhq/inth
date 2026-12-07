@@ -1,5 +1,5 @@
 /**
- * `@inth/nitro-ui/session`: opt in to contract 2 (policy packs v2).
+ * `@inth/nitro-ui/session`: opt in to contract 2 (policies).
  *
  * This entry runs `@inth/sdk/session` in Hermes, so an app that imports it
  * installs `@inth/sdk`. The main entry never imports it, so the core

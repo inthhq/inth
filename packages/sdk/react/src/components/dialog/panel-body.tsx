@@ -558,7 +558,7 @@ const DialogContent = ({
 	const legalLinks = useLegalLinksConfig();
 	const [cue, showCue] = useSavedCue();
 	const id = useId().replace(/:/gu, '');
-	const prefix = `inth-pcd-${id}`;
+	const prefix = `inth-dialog-${id}`;
 
 	const backdropRef = useRef<HTMLDivElement>(null);
 	const composedBackdropRef = useComposedRefs(backdropRef, surfaceRef);
@@ -740,7 +740,7 @@ const DialogContent = ({
 				sessionController &&
 				session.getState().sheets.length === 0
 			) {
-				sessionController.cancelLift();
+				sessionController.cancelOptBackIn();
 				event.preventDefault();
 				return;
 			}

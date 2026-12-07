@@ -225,7 +225,7 @@ fun resolveOptOutState(
 		else -> categories.firstOrNull()
 	}
 
-	val hasSignal = sessionState?.signals?.any { it.liftedAt == null } == true ||
+	val hasSignal = sessionState?.signals?.any { it.optedBackInAt == null } == true ||
 		(snapshot.privacySignals.gpc.active && activePolicy?.signals?.isNotEmpty() == true)
 	val liveRightIds = activePolicy?.rights?.map { it.id }?.toHashSet()
 	val exercisedRights = sessionState?.rights.orEmpty().let { rights ->
@@ -259,7 +259,7 @@ fun resolveOptOutState(
 		OptOutVia.REQUEST
 	}
 	val boundSignals = sessionState?.signals.orEmpty().filter { signal ->
-		signal.liftedAt == null &&
+		signal.optedBackInAt == null &&
 			activePolicy?.signals?.any { it.activity == signal.activity && it.right == signal.right } == true
 	}
 	val receipt = when {
@@ -318,7 +318,7 @@ fun isOptedOut(
 	if (snapshot.optOut != null || sessionState?.rights?.isNotEmpty() == true) {
 		return true
 	}
-	if (sessionState?.signals?.any { it.liftedAt == null } == true) {
+	if (sessionState?.signals?.any { it.optedBackInAt == null } == true) {
 		return true
 	}
 	if (categories != null) {

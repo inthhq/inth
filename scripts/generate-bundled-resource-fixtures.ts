@@ -188,7 +188,7 @@ const cases: Case[] = [
 	{
 		base: 'parity',
 		expect: 'refused',
-		name: 'no policy packs',
+		name: 'no policies',
 		payload: (p) => {
 			p.policyPacks = [];
 		},

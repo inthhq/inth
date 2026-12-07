@@ -62,7 +62,16 @@ const euOptInScenario = () => ({
 				processing: rule('processing', { default: 'consent' }),
 			},
 			appliesTo: ['EU'],
-			duties: [
+			id: 'eu-opt-in',
+			interpretations: [
+				{
+					activity: 'processing',
+					id: 'optional',
+					sources: ['law'],
+					when: [{ fact: 'purpose', in: OPTIONAL_PURPOSES }],
+				},
+			],
+			settings: [
 				{
 					id: 'choice',
 					sources: ['law'],
@@ -72,15 +81,6 @@ const euOptInScenario = () => ({
 						languagesOffer: ['en'],
 						rejectOnFirstLayer: true,
 					},
-				},
-			],
-			id: 'eu-opt-in',
-			interpretations: [
-				{
-					activity: 'processing',
-					id: 'optional',
-					sources: ['law'],
-					when: [{ fact: 'purpose', in: OPTIONAL_PURPOSES }],
 				},
 			],
 		}),
@@ -97,22 +97,6 @@ const usCaOptOutScenario = () => ({
 				share: rule('share', { default: 'opt-out' }),
 			},
 			appliesTo: ['US-CA'],
-			duties: [
-				{
-					id: 'gpc',
-					sources: ['law'],
-					value: {
-						gpc: [
-							{ activity: 'sale', handling: 'required' },
-							{ activity: 'share', handling: 'required' },
-						],
-						languageDefault: 'en',
-						languagesOffer: ['en'],
-						noticeAtCollection: true,
-						signalStatus: true,
-					},
-				},
-			],
 			id: 'us-ca',
 			interpretations: [
 				{
@@ -139,7 +123,23 @@ const usCaOptOutScenario = () => ({
 					scope: 'both',
 					sources: ['law'],
 					titles: { en: 'Do Not Sell or Share My Personal Information' },
-					twoStepLift: true,
+					twoStepOptBackIn: true,
+				},
+			],
+			settings: [
+				{
+					id: 'gpc',
+					sources: ['law'],
+					value: {
+						gpc: [
+							{ activity: 'sale', handling: 'required' },
+							{ activity: 'share', handling: 'required' },
+						],
+						languageDefault: 'en',
+						languagesOffer: ['en'],
+						noticeAtCollection: true,
+						signalStatus: true,
+					},
 				},
 			],
 		}),
@@ -220,8 +220,8 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 		if (r.icon !== undefined) {
 			right.icon = r.icon;
 		}
-		if (r.twoStepLift !== undefined) {
-			right.twoStepLift = r.twoStepLift;
+		if (r.twoStepOptBackIn !== undefined) {
+			right.twoStepOptBackIn = r.twoStepOptBackIn;
 		}
 		return right;
 	});
@@ -243,7 +243,6 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 			sources: [...c.sources],
 		})),
 		coverage,
-		duties: policy.duties as V3Policy['duties'],
 		hash: policy.hash,
 		notices: policy.notices.map((n) => ({
 			...n,
@@ -252,6 +251,7 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 		operations,
 		presentation,
 		rights,
+		settings: policy.settings as V3Policy['settings'],
 		signals: policy.signals.map((s) => ({ ...s })),
 	};
 	if (policy.templateSet !== null) {
@@ -292,8 +292,8 @@ const toV3InitOutput = function toV3InitOutput(
 	place: Territory,
 	activePacks: readonly string[]
 ): V3InitOutput {
-	const languageDefault = policy.duties.languageDefault ?? 'en';
-	const offer = [...(policy.duties.languagesOffer ?? [languageDefault])];
+	const languageDefault = policy.settings.languageDefault ?? 'en';
+	const offer = [...(policy.settings.languagesOffer ?? [languageDefault])];
 	const envelopeInputs: V3InitOutput['envelopeInputs'] = {
 		adapters: toV3Adapters(policy.adapters),
 		agentOptOutRequiresSignedPermission:
@@ -346,11 +346,11 @@ const purposeOf = (policy: ResolvedPolicy, key: string): Purpose => {
 
 const signalStatus = (
 	signal: SessionState['signals'][number]
-): 'active' | 'lifted' | 'clear' => {
-	if (signal.liftedAt === undefined) {
+): 'active' | 'opted-back-in' | 'clear' => {
+	if (signal.optedBackInAt === undefined) {
 		return 'active';
 	}
-	return signal.absentAfterLift ? 'clear' : 'lifted';
+	return signal.absentAfterOptBackIn ? 'clear' : 'opted-back-in';
 };
 
 const compareKeys = (a: string, b: string): number => {
@@ -420,7 +420,7 @@ const toV3State = function toV3State(
 				? o.operation
 				: `operation:${o.operation}`,
 		})),
-		pendingLifts: state.pendingLifts.map((p) => ({
+		pendingOptBackIns: state.pendingOptBackIns.map((p) => ({
 			expiresAt: new Date(Date.parse(p.at) + 15 * 60 * 1000).toISOString(),
 			requestId: p.requestId,
 			right: p.right,
@@ -458,8 +458,8 @@ const toV3State = function toV3State(
 		signals: state.signals.map((s) => ({
 			activity: s.activity,
 			firstSeenAt: s.firstSeenAt,
-			liftedAt: s.liftedAt ?? null,
-			liftedRevision: s.liftedRevision ?? null,
+			optedBackInAt: s.optedBackInAt ?? null,
+			optedBackInRevision: s.optedBackInRevision ?? null,
 			requestId: s.requestId,
 			right: s.right,
 			scope: s.scope,

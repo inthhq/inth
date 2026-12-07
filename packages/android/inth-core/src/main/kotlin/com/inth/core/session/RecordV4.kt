@@ -74,8 +74,8 @@ public data class StoredDecision(
 
 public data class StoredSignal(
 	val firstSeenAt: String,
-	val liftedAt: String? = null,
-	val absentSinceLift: Boolean? = null,
+	val optedBackInAt: String? = null,
+	val absentSinceOptBackIn: Boolean? = null,
 )
 
 public data class StoredDelivery(
@@ -383,9 +383,9 @@ internal fun encodeRecordV4(record: StoredStateV4): JsonObject =
 					put(
 						k,
 						buildJsonObject {
-							s.absentSinceLift?.let { put("absentSinceLift", it) }
+							s.absentSinceOptBackIn?.let { put("absentSinceOptBackIn", it) }
 							put("firstSeenAt", s.firstSeenAt)
-							s.liftedAt?.let { put("liftedAt", it) }
+							s.optedBackInAt?.let { put("optedBackInAt", it) }
 						},
 					)
 				}
@@ -514,6 +514,36 @@ private fun normalizeLegacyServerJson(server: JsonObject): JsonObject = buildJso
 					}
 				}
 			)
+			k == "pendingLifts" -> if (!server.containsKey("pendingOptBackIns")) {
+				put("pendingOptBackIns", el)
+			}
+			k == "signals" && el is JsonArray -> put(
+				k,
+				buildJsonArray {
+					for (item in el) {
+						val row = item as? JsonObject
+						if (row == null) {
+							add(item)
+						} else {
+							add(buildJsonObject {
+								for ((rk, rv) in row) {
+									when {
+										rk == "liftedAt" -> if (!row.containsKey("optedBackInAt")) {
+											put("optedBackInAt", rv)
+										}
+										rk == "liftedRevision" -> if (!row.containsKey("optedBackInRevision")) {
+											put("optedBackInRevision", rv)
+										}
+										rk == "status" && rv is JsonPrimitive && rv.isString && rv.content == "lifted" ->
+											put(rk, JsonPrimitive("opted-back-in"))
+										else -> put(rk, rv)
+									}
+								}
+							})
+						}
+					}
+				}
+			)
 			else -> put(k, el)
 		}
 	}
@@ -522,6 +552,8 @@ private fun normalizeLegacyServerJson(server: JsonObject): JsonObject = buildJso
 private fun normalizeLegacyActJson(act: JsonObject): JsonObject = buildJsonObject {
 	for ((k, el) in act) {
 		when {
+			k == "action" && el is JsonPrimitive && el.isString && el.content == "lift" ->
+				put(k, JsonPrimitive("opt-back-in"))
 			k == "target" && el is JsonPrimitive && el.isString ->
 				put(k, normalizeLegacyOperation(el.content))
 			k == "target" && el is JsonObject -> put(
@@ -710,8 +742,10 @@ internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 					val o = el.asReqObject("record.signals.$k")
 					out[k] = StoredSignal(
 						firstSeenAt = o.reqString("firstSeenAt", "record.signals.$k"),
-						liftedAt = o.optString("liftedAt", "record.signals.$k"),
-						absentSinceLift = o.optBoolean("absentSinceLift", "record.signals.$k"),
+						optedBackInAt = o.optString("optedBackInAt", "record.signals.$k")
+							?: o.optString("liftedAt", "record.signals.$k"),
+						absentSinceOptBackIn = o.optBoolean("absentSinceOptBackIn", "record.signals.$k")
+							?: o.optBoolean("absentSinceLift", "record.signals.$k"),
 					)
 				}
 			}

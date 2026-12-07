@@ -2,7 +2,7 @@
 	"ageBounds": [],
 	"artifact": {
 		"config": "config:4606dc7c6ee5f1d315178f4a2d24502b33f473cddbada7b951990d5431dc2507",
-		"digest": "artifact:af424052d65c30783c5f4c9f34821bd62871b8d86704c9ff8e7c0fd1c8661a51",
+		"digest": "artifact:032d42dbce3c6c73500b86b6c30a03614c5101af1e8f9af2b84ae3dab7041747",
 		"engine": "0.0.0+e1",
 		"registration": null,
 		"release": "release:test"
@@ -15,7 +15,7 @@
 	},
 	"issuedAt": "2026-06-01T00:00:00Z",
 	"policies": {
-		"policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3": {
+		"policy:cc37700d8e7a4d693340372d70951d04899db930027e7e3216065402356740fe": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -118,8 +118,7 @@
 				"status": "fallback",
 				"territory": null
 			},
-			"duties": {},
-			"hash": "policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3",
+			"hash": "policy:cc37700d8e7a4d693340372d70951d04899db930027e7e3216065402356740fe",
 			"notices": [],
 			"operations": [
 				{
@@ -169,10 +168,11 @@
 				"preselected": []
 			},
 			"rights": [],
+			"settings": {},
 			"signals": [],
-			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+			"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 		},
-		"policy:66ad8a83349a51e2bb5db8c976a0fee1467adfd75b459200a83702a797672d6e": {
+		"policy:1fdc92dba860ed059187a557450f5df141d288ddcabb1c2ec387c22464f83aeb": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -228,13 +228,7 @@
 					"from": "2026-01-01T00:00:00Z"
 				}
 			},
-			"duties": {
-				"rejectOnFirstLayer": true,
-				"equalProminence": true,
-				"languagesOffer": ["en"],
-				"languageDefault": "en"
-			},
-			"hash": "policy:66ad8a83349a51e2bb5db8c976a0fee1467adfd75b459200a83702a797672d6e",
+			"hash": "policy:1fdc92dba860ed059187a557450f5df141d288ddcabb1c2ec387c22464f83aeb",
 			"notices": [],
 			"operations": [
 				{
@@ -284,10 +278,16 @@
 				"preselected": []
 			},
 			"rights": [],
+			"settings": {
+				"rejectOnFirstLayer": true,
+				"equalProminence": true,
+				"languagesOffer": ["en"],
+				"languageDefault": "en"
+			},
 			"signals": [],
-			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+			"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 		},
-		"policy:e570654903f1f11f00820de03f9435af0a320d926b2bb5c21d879db224ec71a8": {
+		"policy:58e8d750ca6d171d7844a4ba952b01d8f080a6a804187e988f2689766984ae63": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
@@ -323,23 +323,7 @@
 					"from": "2026-01-01T00:00:00Z"
 				}
 			},
-			"duties": {
-				"noticeAtCollection": true,
-				"signalStatus": true,
-				"languagesOffer": ["en"],
-				"languageDefault": "en",
-				"gpc": [
-					{
-						"activity": "sale",
-						"handling": "required"
-					},
-					{
-						"activity": "share",
-						"handling": "required"
-					}
-				]
-			},
-			"hash": "policy:e570654903f1f11f00820de03f9435af0a320d926b2bb5c21d879db224ec71a8",
+			"hash": "policy:58e8d750ca6d171d7844a4ba952b01d8f080a6a804187e988f2689766984ae63",
 			"notices": [
 				{
 					"id": "us-ca:gpc",
@@ -399,7 +383,7 @@
 					"service": null,
 					"synthetic": false,
 					"vendor": null,
-					"requires": ["notice-at-collection", "two-step-lift"]
+					"requires": ["notice-at-collection", "two-step-opt-back-in"]
 				},
 				{
 					"id": "purpose:necessary",
@@ -444,9 +428,25 @@
 					},
 					"agentPermissionMayBeRequired": true,
 					"icon": "ca-privacy-options",
-					"twoStepLift": true
+					"twoStepOptBackIn": true
 				}
 			],
+			"settings": {
+				"noticeAtCollection": true,
+				"signalStatus": true,
+				"languagesOffer": ["en"],
+				"languageDefault": "en",
+				"gpc": [
+					{
+						"activity": "sale",
+						"handling": "required"
+					},
+					{
+						"activity": "share",
+						"handling": "required"
+					}
+				]
+			},
 			"signals": [
 				{
 					"activity": "sale",
@@ -461,7 +461,7 @@
 					"signal": "gpc"
 				}
 			],
-			"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+			"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 		}
 	},
 	"schema": 3,
@@ -469,17 +469,17 @@
 		[
 			"*fallback",
 			"unknown",
-			"policy:d218f9ef49b66582747cbe499489f5066d3c3181b60cb8ab4891dfaadf533ba3"
+			"policy:cc37700d8e7a4d693340372d70951d04899db930027e7e3216065402356740fe"
 		],
 		[
 			"FR",
 			"unknown",
-			"policy:66ad8a83349a51e2bb5db8c976a0fee1467adfd75b459200a83702a797672d6e"
+			"policy:1fdc92dba860ed059187a557450f5df141d288ddcabb1c2ec387c22464f83aeb"
 		],
 		[
 			"US-CA",
 			"unknown",
-			"policy:e570654903f1f11f00820de03f9435af0a320d926b2bb5c21d879db224ec71a8"
+			"policy:58e8d750ca6d171d7844a4ba952b01d8f080a6a804187e988f2689766984ae63"
 		]
 	],
 	"territories": {
@@ -507,8 +507,8 @@
 				"Save choices",
 				"Opt-Out Request Honored",
 				"Request honored",
-				"Allow again",
-				"Confirm that you want to allow this again.",
+				"Opt back in",
+				"Confirm that you want to opt back in.",
 				"Confirm",
 				"Keep opted out",
 				"Needs a parent or guardian",
@@ -579,9 +579,9 @@
 			"control.save",
 			"control.signal-status",
 			"status.exercised",
-			"control.lift",
-			"confirm.lift",
-			"confirm.lift.yes",
+			"control.opt-back-in",
+			"confirm.opt-back-in",
+			"confirm.opt-back-in.yes",
 			"control.cancel",
 			"note.needs-guardian",
 			"note.stale-view",
@@ -608,7 +608,7 @@
 			"status.always-on",
 			"right.option.protect",
 			"right.option.allow",
-			"confirm.lift.description",
+			"confirm.opt-back-in.description",
 			"vendors.view",
 			"vendors.view-one",
 			"vendors.hide",
@@ -636,7 +636,7 @@
 			"control.purpose:necessary.description",
 			"control.right:us-ca:opt-out-sale-share"
 		],
-		"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba",
+		"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81",
 		"locked": [
 			"noticeAtCollection.title",
 			"control.signal-status",

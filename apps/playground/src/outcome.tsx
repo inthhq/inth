@@ -74,7 +74,7 @@ const rowIndex = function rowIndex(
 				add(r.id, 'raise', r);
 			}
 		}
-		for (const d of pack.duties) {
+		for (const d of pack.settings) {
 			add(d.id, 'duty', d);
 		}
 		for (const r of pack.rights) {
@@ -104,7 +104,7 @@ const REQUIREMENT_ORDER = [
 	'prohibited',
 	'consent',
 	'opt-out',
-	'objectable',
+	'can-object',
 	'notice',
 	'exempt',
 ] as const;
@@ -265,16 +265,16 @@ const PackList = ({
 	);
 };
 
-const Duties = ({
+const PolicySettings = ({
 	policy,
 	rows,
 }: {
 	policy: ResolvedPolicy;
 	rows: Map<string, RowInfo>;
 }) => {
-	const trace = policy.explain?.duties ?? [];
+	const trace = policy.explain?.settings ?? [];
 	if (trace.length === 0) {
-		return <Muted>No duties.</Muted>;
+		return <Muted>No settings.</Muted>;
 	}
 	return (
 		<TableWrap>
@@ -289,14 +289,14 @@ const Duties = ({
 				{trace.map((d) => (
 					<tr
 						className="border-t border-(--rule)"
-						key={d.duty}
+						key={d.setting}
 					>
 						<td className="px-2 py-1.5">
-							<Code>{d.duty}</Code>
+							<Code>{d.setting}</Code>
 						</td>
 						<td className="px-2 py-1.5 font-mono text-xs">
 							{JSON.stringify(
-								(policy.duties as Record<string, unknown>)[d.duty]
+								(policy.settings as Record<string, unknown>)[d.setting]
 							).replaceAll(',', ', ')}
 						</td>
 						<td className="text-text-sub-600 px-2 py-1.5 text-xs">
@@ -540,7 +540,7 @@ const RightsAndNotices = ({ policy }: { policy: ResolvedPolicy }) => {
 								<div className="text-text-sub-600 text-xs">
 									<Code>{r.id}</Code> · {r.activities.join(', ')} ·{' '}
 									{r.placement.join(', ')} · scope {r.scope}
-									{r.twoStepLift ? ' · two-step lift' : ''}
+									{r.twoStepOptBackIn ? ' · two-step lift' : ''}
 								</div>
 							</li>
 						))}
@@ -703,8 +703,8 @@ export const OutcomePanel = ({
 						resolved={resolved}
 					/>
 				</Section>
-				<Section title="Merged duties">
-					<Duties
+				<Section title="Merged settings">
+					<PolicySettings
 						policy={policy}
 						rows={rows}
 					/>

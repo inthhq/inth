@@ -180,15 +180,15 @@ const consentScenario: Scenario = {
 				'device-access': rule('device-access', { default: 'consent' }),
 			},
 			appliesTo: ['XT'],
-			duties: [
+			id: 'xt',
+			interpretations: [accessesDevice()],
+			settings: [
 				{
 					id: 'reject-first',
 					sources: ['law'],
 					value: { rejectOnFirstLayer: true },
 				},
 			],
-			id: 'xt',
-			interpretations: [accessesDevice()],
 		}),
 	],
 	services: [
@@ -216,13 +216,6 @@ const multiPartScenario: Scenario = {
 				profiling: rule('profiling', { default: 'consent', separate: true }),
 			},
 			appliesTo: ['XT'],
-			duties: [
-				{
-					id: 'vendors-choice',
-					sources: ['law'],
-					value: { rejectOnFirstLayer: true, vendors: 'choice' },
-				},
-			],
 			id: 'xt',
 			interpretations: [
 				accessesDevice(),
@@ -231,6 +224,13 @@ const multiPartScenario: Scenario = {
 					id: 'profiles',
 					sources: ['law'],
 					when: [{ fact: 'buildsProfiles', in: [true] }],
+				},
+			],
+			settings: [
+				{
+					id: 'vendors-choice',
+					sources: ['law'],
+					value: { rejectOnFirstLayer: true, vendors: 'choice' },
 				},
 			],
 		}),
@@ -260,7 +260,7 @@ const twoStepRight: Pack['rights'][number] = {
 	scope: 'both',
 	sources: ['law'],
 	titles: { en: 'Do not sell' },
-	twoStepLift: true,
+	twoStepOptBackIn: true,
 };
 
 const optOutTwoStepScenario: Scenario = {
@@ -294,15 +294,15 @@ const consentScenarioV2: Scenario = {
 				'device-access': rule('device-access', { default: 'consent' }),
 			},
 			appliesTo: ['XT'],
-			duties: [
+			id: 'xt',
+			interpretations: [accessesDevice()],
+			settings: [
 				{
 					id: 'reject-first',
 					sources: ['law'],
 					value: { equalProminence: true, rejectOnFirstLayer: true },
 				},
 			],
-			id: 'xt',
-			interpretations: [accessesDevice()],
 		}),
 	],
 	services: [
@@ -330,15 +330,15 @@ const reaskScenario: Scenario = {
 				'device-access': rule('device-access', { default: 'consent' }),
 			},
 			appliesTo: ['XT'],
-			duties: [
+			id: 'xt',
+			interpretations: [accessesDevice()],
+			settings: [
 				{
 					id: 'reject-first',
 					sources: ['law'],
 					value: { refusalMin: 'P6M', rejectOnFirstLayer: true },
 				},
 			],
-			id: 'xt',
-			interpretations: [accessesDevice()],
 		}),
 	],
 	services: [
@@ -969,7 +969,7 @@ export const buildSessionParityCases =
 		// 4. Opt-out right and its two-step lift
 		{
 			const r = createCaseRunner(
-				'opt-out-and-two-step-lift',
+				'opt-out-and-two-step-opt-back-in',
 				optOutTwoStepScenario,
 				{
 					autoFlush: false,
@@ -1686,15 +1686,15 @@ export const buildSessionParityCases =
 							'device-access': rule('device-access', { default: 'consent' }),
 						},
 						appliesTo: ['DE'],
-						duties: [
+						id: 'de',
+						interpretations: [accessesDevice()],
+						settings: [
 							{
 								id: 'reject-first',
 								sources: ['law'],
 								value: { rejectOnFirstLayer: true },
 							},
 						],
-						id: 'de',
-						interpretations: [accessesDevice()],
 					}),
 					pack({
 						activities: {
@@ -1950,7 +1950,7 @@ export const buildSessionParityCases =
 									grants: [],
 									notices: [],
 									objections: [],
-									pendingLifts: [],
+									pendingOptBackIns: [],
 									refusals: [],
 									revision: 'r1',
 									revisions: { device: 'r1', 'known-person': 'root' },

@@ -131,26 +131,69 @@ const warnLegacyFrameOnce = function warnLegacyFrameOnce(): void {
  * // { consentGate: { title: 'Blocked' } }
  * ```
  */
+const foldSectionAlias = function foldSectionAlias(
+	record: Record<string, unknown>,
+	fromKey: string,
+	toKey: string,
+	preferIncoming: boolean
+): Record<string, unknown> {
+	if (!Object.hasOwn(record, fromKey)) {
+		return record;
+	}
+	const { [fromKey]: source, ...rest } = record;
+	if (!isPlainObject(source)) {
+		return rest;
+	}
+	const existing = isPlainObject(rest[toKey]) ? rest[toKey] : {};
+	return {
+		...rest,
+		[toKey]: preferIncoming
+			? { ...existing, ...source }
+			: { ...source, ...existing },
+	};
+};
+
 export const migrateLegacyTranslationKeys =
 	function migrateLegacyTranslationKeys<
 		TranslationsType extends Partial<Translations>,
 	>(translations: TranslationsType): TranslationsType {
-		if (!isPlainObject(translations) || !Object.hasOwn(translations, 'frame')) {
+		if (!isPlainObject(translations)) {
 			return translations;
 		}
-		// `frame` is not in the `Translations` type: only copy from a backend
-		// or a stored prefetch still carries it.
-		const { frame, ...rest } = translations as TranslationsType & {
-			frame?: unknown;
-		};
-		if (!isPlainObject(frame)) {
-			return rest as TranslationsType;
+		const record = translations as Record<string, unknown>;
+		const commonObj = isPlainObject(record.common) ? record.common : null;
+		const hasAttribution =
+			commonObj !== null && Object.hasOwn(commonObj, 'attribution');
+		const hasAlias =
+			Object.hasOwn(record, 'frame') ||
+			Object.hasOwn(record, 'banner') ||
+			Object.hasOwn(record, 'dialog') ||
+			Object.hasOwn(record, 'categories') ||
+			hasAttribution;
+		if (!hasAlias) {
+			return translations;
 		}
-		warnLegacyFrameOnce();
-		return {
-			...rest,
-			consentGate: { ...frame, ...rest.consentGate },
-		} as TranslationsType;
+		if (Object.hasOwn(record, 'frame') && isPlainObject(record.frame)) {
+			warnLegacyFrameOnce();
+		}
+		let next = foldSectionAlias(record, 'frame', 'consentGate', false);
+		next = foldSectionAlias(next, 'banner', 'cookieBanner', true);
+		next = foldSectionAlias(next, 'dialog', 'consentManagerDialog', true);
+		next = foldSectionAlias(next, 'categories', 'consentTypes', true);
+		if (hasAttribution && commonObj) {
+			const { attribution, ...commonRest } = commonObj;
+			next = {
+				...next,
+				common: {
+					...commonRest,
+					securedBy:
+						typeof attribution === 'string'
+							? attribution
+							: commonRest.securedBy,
+				},
+			};
+		}
+		return next as TranslationsType;
 	};
 
 /**

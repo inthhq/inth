@@ -14,6 +14,11 @@ export interface CommonTranslations {
 	save: string;
 	close: string;
 	/**
+	 * Canonical alias for `securedBy` ("Consent by [INTH]").
+	 * Folded into `securedBy` at runtime by `migrateLegacyTranslationKeys`.
+	 */
+	attribution?: string;
+	/**
 	 * Lead-in of the attribution tag, which the brand mark finishes:
 	 * "Consent by [INTH]". It names who provides the consent tool, so it must
 	 * not read as a security or privacy assurance.
@@ -613,6 +618,12 @@ export interface CompleteTranslations {
 
 // Partial translations interface (used for other languages)
 export interface Translations {
+	/** Canonical alias for `cookieBanner`. */
+	banner?: Partial<CookieBannerTranslations>;
+	/** Canonical alias for `consentTypes`. */
+	categories?: {
+		[key in AllConsentNames]?: Partial<ConsentTypeTranslations>;
+	};
 	common: Partial<CommonTranslations>;
 	cookieBanner: Partial<CookieBannerTranslations>;
 	consentManagerDialog: Partial<ConsentManagerDialogTranslations>;
@@ -620,6 +631,8 @@ export interface Translations {
 		[key in AllConsentNames]?: Partial<ConsentTypeTranslations>;
 	};
 	consentGate?: Partial<ConsentGateTranslations>;
+	/** Canonical alias for `consentManagerDialog`. */
+	dialog?: Partial<ConsentManagerDialogTranslations>;
 	legalLinks?: Partial<LegalLinksTranslations>;
 	iab?: DeepPartial<IABTranslations>;
 	optOut?: Partial<OptOutTranslations>;

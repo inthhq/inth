@@ -15,7 +15,7 @@
 `ConsentGate` renders a `<div>` wrapper. Inside it, it renders the children
 while the visitor's effective permission for `category` is granted, and the
 placeholder otherwise. The permission is the same value as
-`getConsentManager().has(category)`. It can be granted before the visitor
+`getConsentStore().has(category)`. It can be granted before the visitor
 chooses, under an opt-out policy, and a recorded grant can be overridden by a
 privacy signal such as Global Privacy Control.
 

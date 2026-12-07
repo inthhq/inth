@@ -17,7 +17,7 @@
 						"reasons": ["unknown-operation"]
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 			},
 			"input": {
 				"acts": [
@@ -112,7 +112,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -155,6 +154,7 @@
 								}
 							],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -194,7 +194,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -230,6 +229,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -269,7 +269,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -305,6 +304,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -413,7 +413,7 @@
 						"reasons": ["signal-active"]
 					}
 				},
-				"policy": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+				"policy": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580"
 			},
 			"input": {
 				"acts": [
@@ -508,21 +508,6 @@
 									"title": "us-ca"
 								}
 							},
-							"duties": [
-								{
-									"id": "gpc",
-									"sources": ["law"],
-									"value": {
-										"gpc": [
-											{
-												"activity": "sale",
-												"handling": "required"
-											}
-										],
-										"noticeAtCollection": true
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -554,6 +539,21 @@
 								}
 							],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "gpc",
+									"sources": ["law"],
+									"value": {
+										"gpc": [
+											{
+												"activity": "sale",
+												"handling": "required"
+											}
+										],
+										"noticeAtCollection": true
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -593,7 +593,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -629,6 +628,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -668,7 +668,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -704,6 +703,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -854,7 +854,7 @@
 						"reasons": ["notice-undelivered", "no-grant"]
 					}
 				},
-				"policy": "policy:f7966d9c86409b9ef3bad46c5082a9c9206a258812494853b327b82cef854b03"
+				"policy": "policy:e0e4a17d2e92230a650b304874c2fbdf4908e0c2a2250749656a0e98c7d28dc5"
 			},
 			"input": {
 				"acts": [
@@ -942,21 +942,6 @@
 									"title": "us-ca"
 								}
 							},
-							"duties": [
-								{
-									"id": "gpc",
-									"sources": ["law"],
-									"value": {
-										"gpc": [
-											{
-												"activity": "sale",
-												"handling": "required"
-											}
-										],
-										"noticeAtCollection": true
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -988,6 +973,21 @@
 								}
 							],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "gpc",
+									"sources": ["law"],
+									"value": {
+										"gpc": [
+											{
+												"activity": "sale",
+												"handling": "required"
+											}
+										],
+										"noticeAtCollection": true
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1027,7 +1027,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1063,6 +1062,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1102,7 +1102,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1138,6 +1137,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1288,7 +1288,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+				"policy": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 			},
 			"input": {
 				"acts": [
@@ -1329,7 +1329,7 @@
 						"requestId": "req-2",
 						"scope": "device",
 						"verification": "verified",
-						"action": "lift",
+						"action": "opt-back-in",
 						"expectedRevision": "r1",
 						"target": {
 							"kind": "operations",
@@ -1399,7 +1399,6 @@
 									"title": "eu-ep"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1419,6 +1418,7 @@
 							"kind": "template",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1448,7 +1448,7 @@
 									"exceptions": [
 										{
 											"id": "audience",
-											"requirement": "objectable",
+											"requirement": "can-object",
 											"sources": ["law"],
 											"when": [
 												{
@@ -1471,7 +1471,6 @@
 									"title": "fr"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1479,6 +1478,7 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1524,7 +1524,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1560,6 +1559,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1599,7 +1599,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1635,6 +1634,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1735,7 +1735,7 @@
 						"reasons": ["notice-undelivered"]
 					}
 				},
-				"policy": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+				"policy": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 			},
 			"input": {
 				"acts": [],
@@ -1801,7 +1801,6 @@
 									"title": "eu-ep"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1821,6 +1820,7 @@
 							"kind": "template",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1850,7 +1850,7 @@
 									"exceptions": [
 										{
 											"id": "audience",
-											"requirement": "objectable",
+											"requirement": "can-object",
 											"sources": ["law"],
 											"when": [
 												{
@@ -1873,7 +1873,6 @@
 									"title": "fr"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1881,6 +1880,7 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -1926,7 +1926,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -1962,6 +1961,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -2001,7 +2001,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2037,6 +2036,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -2141,7 +2141,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:a244eadff64581100c6cea2e84222118b74f608597a45916453524fd4fb86066"
+				"policy": "policy:55a24a88271f9796bcc478b5010a0bb89f7af17fbed5eb9964544ca7ee6d1aab"
 			},
 			"input": {
 				"acts": [],
@@ -2196,7 +2196,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2239,6 +2238,7 @@
 								}
 							],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -2278,7 +2278,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2314,6 +2313,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -2353,7 +2353,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2389,6 +2388,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -2493,7 +2493,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:8807cdc4c05038fb3a1ace46cad1779ef86c08935cb032fb0c80ac0351b1b685"
+				"policy": "policy:e4529a0957fc72fcc6b9c8f4c1eec05a3f7ecd1fc9a7bdc008b4116f09080792"
 			},
 			"input": {
 				"acts": [
@@ -2556,16 +2556,6 @@
 									"title": "eu-opt-in"
 								}
 							},
-							"duties": [
-								{
-									"id": "choice",
-									"sources": ["law"],
-									"value": {
-										"equalProminence": true,
-										"rejectOnFirstLayer": true
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2590,6 +2580,16 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "choice",
+									"sources": ["law"],
+									"value": {
+										"equalProminence": true,
+										"rejectOnFirstLayer": true
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -2629,7 +2629,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2665,6 +2664,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -2704,7 +2704,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2740,6 +2739,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -2844,7 +2844,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:2f3dc2f5b482257d8ea3a127db4b5f779c4b4796baa8018f1c4bc63033de0286"
+				"policy": "policy:a64340454cdd6c62ee86434d72c06a3a0e4c21ef8a493b4a45eeb69160a8ddb6"
 			},
 			"input": {
 				"acts": [
@@ -2918,24 +2918,6 @@
 									"title": "us-ca"
 								}
 							},
-							"duties": [
-								{
-									"id": "gpc",
-									"sources": ["law"],
-									"value": {
-										"gpc": [
-											{
-												"activity": "sale",
-												"handling": "required"
-											},
-											{
-												"activity": "share",
-												"handling": "required"
-											}
-										]
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -2978,6 +2960,24 @@
 								}
 							],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "gpc",
+									"sources": ["law"],
+									"value": {
+										"gpc": [
+											{
+												"activity": "sale",
+												"handling": "required"
+											},
+											{
+												"activity": "share",
+												"handling": "required"
+											}
+										]
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3017,7 +3017,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3053,6 +3052,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3092,7 +3092,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3128,6 +3127,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3232,7 +3232,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:e17120f631f77ad303d2450cb12b22e5d057ccc2396811dadda051e7c2d525fe"
+				"policy": "policy:1401f4e84d7e2d5c96bc5bcfe0c1596fdf1cfd2e9f8f68cd95369addf4f89f4b"
 			},
 			"input": {
 				"acts": [],
@@ -3267,7 +3267,6 @@
 									"title": "xt-notice"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3292,6 +3291,7 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3331,7 +3331,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3367,6 +3366,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3406,7 +3406,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3442,6 +3441,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3546,7 +3546,7 @@
 						"reasons": ["right-exercised"]
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 			},
 			"input": {
 				"acts": [
@@ -3645,7 +3645,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3688,6 +3687,7 @@
 								}
 							],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3727,7 +3727,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3763,6 +3762,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3802,7 +3802,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -3838,6 +3837,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -3942,7 +3942,7 @@
 						"reasons": ["right-exercised"]
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 			},
 			"input": {
 				"acts": [
@@ -4041,7 +4041,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4084,6 +4083,7 @@
 								}
 							],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -4123,7 +4123,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4159,6 +4158,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -4198,7 +4198,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4234,6 +4233,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -4338,7 +4338,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 			},
 			"input": {
 				"acts": [
@@ -4437,7 +4437,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4480,6 +4479,7 @@
 								}
 							],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -4519,7 +4519,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4555,6 +4554,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -4594,7 +4594,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4630,6 +4629,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -4734,7 +4734,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 			},
 			"input": {
 				"acts": [
@@ -4833,7 +4833,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4876,6 +4875,7 @@
 								}
 							],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -4915,7 +4915,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -4951,6 +4950,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -4990,7 +4990,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5026,6 +5025,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -5135,7 +5135,7 @@
 						"reasons": ["right-exercised"]
 					}
 				},
-				"policy": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+				"policy": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 			},
 			"input": {
 				"acts": [
@@ -5228,7 +5228,7 @@
 						"requestId": "req-4",
 						"scope": "known-person",
 						"verification": "verified",
-						"action": "lift",
+						"action": "opt-back-in",
 						"expectedRevision": "r3",
 						"target": {
 							"kind": "right",
@@ -5282,7 +5282,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5325,6 +5324,7 @@
 								}
 							],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -5364,7 +5364,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5400,6 +5399,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -5439,7 +5439,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5475,6 +5474,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -5583,7 +5583,7 @@
 						"reasons": ["no-grant"]
 					}
 				},
-				"policy": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+				"policy": "policy:00fa9e6ea1698d772aad09d2ee3a4269dc04e33446a1ed5b3bbc443a6975c545"
 			},
 			"input": {
 				"age": "unknown",
@@ -5634,15 +5634,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [
-								{
-									"id": "duties",
-									"sources": ["law"],
-									"value": {
-										"vendors": "choice"
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5662,6 +5653,15 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "settings",
+									"sources": ["law"],
+									"value": {
+										"vendors": "choice"
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -5701,7 +5701,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5737,6 +5736,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -5776,7 +5776,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -5812,6 +5811,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -5944,7 +5944,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+				"policy": "policy:00fa9e6ea1698d772aad09d2ee3a4269dc04e33446a1ed5b3bbc443a6975c545"
 			},
 			"input": {
 				"age": "unknown",
@@ -5995,15 +5995,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [
-								{
-									"id": "duties",
-									"sources": ["law"],
-									"value": {
-										"vendors": "choice"
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6023,6 +6014,15 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "settings",
+									"sources": ["law"],
+									"value": {
+										"vendors": "choice"
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -6062,7 +6062,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6098,6 +6097,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -6137,7 +6137,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6173,6 +6172,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -6305,7 +6305,7 @@
 						"reasons": ["no-grant"]
 					}
 				},
-				"policy": "policy:8f1cefba54f351bf67e3466c5040020738fd45842181ef49fd3748cf6efa2868"
+				"policy": "policy:00fa9e6ea1698d772aad09d2ee3a4269dc04e33446a1ed5b3bbc443a6975c545"
 			},
 			"input": {
 				"age": "unknown",
@@ -6356,15 +6356,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [
-								{
-									"id": "duties",
-									"sources": ["law"],
-									"value": {
-										"vendors": "choice"
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6384,6 +6375,15 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "settings",
+									"sources": ["law"],
+									"value": {
+										"vendors": "choice"
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -6423,7 +6423,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6459,6 +6458,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -6498,7 +6498,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6534,6 +6533,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -6710,7 +6710,7 @@
 						"reasons": ["no-grant"]
 					}
 				},
-				"policy": "policy:c8aebaad2bfcedf97a3a695e88916cc7ed76128745089ffe0edb96ee72c1ed6e"
+				"policy": "policy:07eae8271684fdabcd8c7c14b5d2e304f4d9a3140859cd2fcf485f35ef41a1e1"
 			},
 			"input": {
 				"acts": [
@@ -6821,15 +6821,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [
-								{
-									"id": "duties",
-									"sources": ["law"],
-									"value": {
-										"vendors": "choice"
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6861,6 +6852,15 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "settings",
+									"sources": ["law"],
+									"value": {
+										"vendors": "choice"
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -6900,7 +6900,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -6936,6 +6935,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -6975,7 +6975,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7011,6 +7010,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -7119,7 +7119,7 @@
 						"reasons": []
 					}
 				},
-				"policy": "policy:0b7202a735e9a7eef2e815511f0122b689648c9b18e7373aa4edd848effa6447"
+				"policy": "policy:e2e3bb46e7439004e80f69bd13903e279df560a90aa3531fc46a38f515def239"
 			},
 			"input": {
 				"acts": [
@@ -7222,15 +7222,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [
-								{
-									"id": "duties",
-									"sources": ["law"],
-									"value": {
-										"vendors": "choice"
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7274,6 +7265,15 @@
 								}
 							],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "settings",
+									"sources": ["law"],
+									"value": {
+										"vendors": "choice"
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -7313,7 +7313,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7349,6 +7348,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -7388,7 +7388,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7424,6 +7423,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -7528,7 +7528,7 @@
 						"reasons": ["right-exercised"]
 					}
 				},
-				"policy": "policy:964d9d5a521db73105289073820c6e219124251393ee3966aa7df0d228040b78"
+				"policy": "policy:3c2265a075ceedbd6f3c304b3f66b3ed90479948c2364847338bf02c097942b6"
 			},
 			"input": {
 				"acts": [
@@ -7645,15 +7645,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [
-								{
-									"id": "duties",
-									"sources": ["law"],
-									"value": {
-										"vendors": "choice"
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7697,6 +7688,15 @@
 								}
 							],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "settings",
+									"sources": ["law"],
+									"value": {
+										"vendors": "choice"
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -7736,7 +7736,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7772,6 +7771,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -7811,7 +7811,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -7847,6 +7846,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -7955,7 +7955,7 @@
 						"reasons": ["no-grant"]
 					}
 				},
-				"policy": "policy:f8256ff8f7cf1971a50770a2dc2dbe2539fec598b3b71397be260f20a5a837e4"
+				"policy": "policy:f477bd3802b0912a4fa2a35f710d2a0c6161fe70c5ceb60dc20fc47b0860bca4"
 			},
 			"input": {
 				"acts": [
@@ -8067,15 +8067,6 @@
 									"title": "xt"
 								}
 							},
-							"duties": [
-								{
-									"id": "duties",
-									"sources": ["law"],
-									"value": {
-										"vendors": "choice"
-									}
-								}
-							],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -8107,6 +8098,15 @@
 							"kind": "authority",
 							"rights": [],
 							"schema": 2,
+							"settings": [
+								{
+									"id": "settings",
+									"sources": ["law"],
+									"value": {
+										"vendors": "choice"
+									}
+								}
+							],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -8146,7 +8146,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -8182,6 +8181,7 @@
 							"kind": "fallback",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",
@@ -8221,7 +8221,6 @@
 									"title": "fallback"
 								}
 							},
-							"duties": [],
 							"effective": {
 								"from": "2026-01-01T00:00:00Z"
 							},
@@ -8257,6 +8256,7 @@
 							"kind": "unknown",
 							"rights": [],
 							"schema": 2,
+							"settings": [],
 							"sources": {
 								"counsel": {
 									"force": "counsel",

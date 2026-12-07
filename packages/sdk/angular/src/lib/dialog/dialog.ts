@@ -422,7 +422,7 @@ export class ConsentDialogBody {
 	/** @internal */
 	protected readonly styles = styles;
 	/** @internal */
-	protected readonly prefix = uniqueId('inth-pcd');
+	protected readonly prefix = uniqueId('inth-dialog');
 
 	readonly #noStyle = resolveNoStyle(this.noStyle);
 	readonly #surface = injectSurfaceSession();
@@ -797,7 +797,7 @@ export class ConsentDialogBody {
 					untracked(this.#sessionState).confirm &&
 					session.getState().sheets.length === 0
 				) {
-					this.session.cancelLift();
+					this.session.cancelOptBackIn();
 					event.preventDefault();
 					return;
 				}

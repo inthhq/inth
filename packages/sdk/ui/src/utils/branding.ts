@@ -88,6 +88,11 @@ export type BrandingSurface =
 	| 'iab-banner'
 	| 'iab-dialog';
 
+/** Where attribution sits: on top of the banner, or inside the dialog. */
+export type BrandingVariant = 'banner' | 'dialog';
+
+/** @deprecated Use {@link BrandingVariant}. */
+export type BrandingTagVariant = 'banner-tag' | 'dialog-tag';
 /** Input for {@link resolveBrandingTag}. */
 export interface BrandingTagInput {
 	/**

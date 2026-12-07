@@ -130,6 +130,7 @@
 		},
 		"./package.json": "./package.json",
 		"./components/consent-head.astro": "./src/components/consent-head.astro",
+		"./components/deferred-consent-banner.astro": "./src/components/prompt-deferred.astro",
 		"./components/consent-banner-deferred.astro": "./src/components/prompt-deferred.astro",
 		"./components/consent-banner.astro": "./src/components/prompt.astro",
 		"./components/iab-consent-banner.astro": "./src/components/iab-prompt.astro",

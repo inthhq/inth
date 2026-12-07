@@ -153,7 +153,7 @@ const overlayActs = function overlayActs(
 	let expected = builtAt(core, command.expectedRevision, open);
 	if (command.step === 2 && expectsStepOne(core, command)) {
 		// Step 2 expects step 1's resulting revision (§10.12).
-		const pendingLift = state.pendingLifts.find(
+		const pendingLift = state.pendingOptBackIns.find(
 			(p) =>
 				p.right === command.right &&
 				p.scope === command.scope &&
@@ -438,7 +438,7 @@ const hasStateToPersist = (core: Core): boolean =>
 	Object.keys(core.legacyDecisions).length > 0 ||
 	Object.keys(core.deliveredNotices).length > 0 ||
 	core.lifts.size > 0 ||
-	core.cancelledLifts.size > 0 ||
+	core.cancelledOptBackIns.size > 0 ||
 	core.actReceipts.size > 0 ||
 	core.receiptKeys.size > 0 ||
 	core.mirror.grants.length > 0 ||
@@ -446,7 +446,7 @@ const hasStateToPersist = (core: Core): boolean =>
 	core.mirror.objections.length > 0 ||
 	core.mirror.rights.length > 0 ||
 	core.mirror.signals.length > 0 ||
-	core.mirror.pendingLifts.length > 0 ||
+	core.mirror.pendingOptBackIns.length > 0 ||
 	actsOf(core).some((a) => isMirrored(a) && belongs(core, a));
 
 /**
@@ -748,7 +748,7 @@ export const envelopeFor = function envelopeFor(
 	return env;
 };
 
-/** Exclude the visitor from the experiment when the assigned layout arm conflicts with the resolved policy's duties. */
+/** Exclude the visitor from the experiment when the assigned layout arm conflicts with the resolved policy's settings. */
 export const syncExperimentExclusion = function syncExperimentExclusion(
 	core: Core,
 	policy: ClientPolicy
@@ -866,8 +866,8 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 		candidates.push(liftExpiry(memory));
 	}
 	// A step 1 known only from /state is listed from the mirror, so its window is timed from there too.
-	for (const pending of core.mirror.pendingLifts) {
-		if (!core.cancelledLifts.has(pending.requestId)) {
+	for (const pending of core.mirror.pendingOptBackIns) {
+		if (!core.cancelledOptBackIns.has(pending.requestId)) {
 			candidates.push(
 				new Date(Date.parse(pending.at) + TWO_STEP_WINDOW_MS).toISOString()
 			);

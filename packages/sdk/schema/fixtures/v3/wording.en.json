@@ -21,9 +21,14 @@
 		["control.save", "Save choices", false, "en"],
 		["control.signal-status", "Opt-Out Request Honored", true, "en"],
 		["status.exercised", "Request honored", false, "en"],
-		["control.lift", "Allow again", false, "en"],
-		["confirm.lift", "Confirm that you want to allow this again.", false, "en"],
-		["confirm.lift.yes", "Confirm", false, "en"],
+		["control.opt-back-in", "Opt back in", false, "en"],
+		[
+			"confirm.opt-back-in",
+			"Confirm that you want to opt back in.",
+			false,
+			"en"
+		],
+		["confirm.opt-back-in.yes", "Confirm", false, "en"],
 		["control.cancel", "Keep opted out", false, "en"],
 		["note.needs-guardian", "Needs a parent or guardian", false, "en"],
 		[
@@ -71,7 +76,7 @@
 		["right.option.protect", "Opt out", false, "en"],
 		["right.option.allow", "Allow", false, "en"],
 		[
-			"confirm.lift.description",
+			"confirm.opt-back-in.description",
 			"Confirming ends your opt-out on this browser.",
 			false,
 			"en"
@@ -138,5 +143,5 @@
 			"en"
 		]
 	],
-	"templateSet": "template-set:3516906191636de50d99499d31063a57fe7f6e849074afa0f313b74d558d0dba"
+	"templateSet": "template-set:c557783f38ef15ced54aee6aeb3a215fb676a20420b305a318d5d0b202d09b81"
 }

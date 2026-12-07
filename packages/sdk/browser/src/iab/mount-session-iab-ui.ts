@@ -83,7 +83,7 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		.join('\n');
 
 	const ui = createUIRoot(
-		resolveContainer(options.container),
+		resolveContainer(options.mountTarget ?? options.container),
 		options,
 		styleText,
 		client.options.nonce,

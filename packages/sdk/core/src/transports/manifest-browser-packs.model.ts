@@ -1,5 +1,5 @@
 /**
- * Cheap reads of a manifest's policy packs, for the first-load transport:
+ * Cheap reads of a manifest's policies, for the first-load transport:
  * no matcher, no hashing. `./manifest-browser-location` gives the exact
  * answer once the resolver chunk is loaded.
  *

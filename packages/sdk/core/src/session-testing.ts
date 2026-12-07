@@ -125,12 +125,12 @@ const basePack = (partial: Partial<Pack> & Pick<Pack, 'id'>): Pack => ({
 	activities: {},
 	appliesTo: [],
 	display: { en: { summary: partial.id, title: partial.id } },
-	duties: [],
 	effective: { from: T0 },
 	interpretations: [],
 	kind: 'authority',
 	rights: [],
 	schema: 2,
+	settings: [],
 	sources: SOURCES,
 	...partial,
 });
@@ -154,17 +154,6 @@ const EU_PACK: Pack = basePack({
 		processing: actRule('processing', 'consent'),
 	},
 	appliesTo: ['EU', 'GB'],
-	duties: [
-		{
-			id: 'first-layer',
-			sources: ['law'],
-			value: {
-				firstLayerFloor: 'choice',
-				pageBlocking: 'allowed',
-				rejectOnFirstLayer: true,
-			},
-		},
-	],
 	id: 'eu-opt-in',
 	interpretations: [
 		{
@@ -191,6 +180,17 @@ const EU_PACK: Pack = basePack({
 			],
 		},
 	],
+	settings: [
+		{
+			id: 'first-layer',
+			sources: ['law'],
+			value: {
+				firstLayerFloor: 'choice',
+				pageBlocking: 'allowed',
+				rejectOnFirstLayer: true,
+			},
+		},
+	],
 });
 
 const US_OPT_OUT_PACK: Pack = basePack({
@@ -198,13 +198,6 @@ const US_OPT_OUT_PACK: Pack = basePack({
 		sale: actRule('sale', 'opt-out'),
 	},
 	appliesTo: ['US-CA', 'US-CO', 'US-CT', 'US-OR', 'US-TX', 'US-VA'],
-	duties: [
-		{
-			id: 'gpc-sale',
-			sources: ['law'],
-			value: { gpc: [{ activity: 'sale', handling: 'required' }] },
-		},
-	],
 	id: 'us-opt-out',
 	interpretations: [
 		{
@@ -223,6 +216,13 @@ const US_OPT_OUT_PACK: Pack = basePack({
 			scope: 'both',
 			sources: ['law'],
 			titles: { en: 'Do Not Sell or Share My Personal Information' },
+		},
+	],
+	settings: [
+		{
+			id: 'gpc-sale',
+			sources: ['law'],
+			value: { gpc: [{ activity: 'sale', handling: 'required' }] },
 		},
 	],
 });
@@ -497,7 +497,6 @@ export const createSessionTestingTransport =
 						sources: [...c.sources],
 					})),
 					coverage: { ...resolved.coverage },
-					duties: { ...resolved.duties } as V3InitOutput['policy']['duties'],
 					hash: resolved.hash,
 					notices: resolved.notices.map((n) => ({
 						...n,
@@ -519,6 +518,9 @@ export const createSessionTestingTransport =
 						targets: r.targets.map((t) => ({ ...t })),
 						titles: { ...r.titles },
 					})),
+					settings: {
+						...resolved.settings,
+					} as V3InitOutput['policy']['settings'],
 					signals: resolved.signals.map((s) => ({ ...s })),
 					templateSet,
 				},

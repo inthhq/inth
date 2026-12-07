@@ -49,9 +49,9 @@ export const commandKind = function commandKind(
 			return 'opt_out.recorded';
 		case 'signal':
 			return 'signal.applied';
-		case 'lift':
+		case 'opt-back-in':
 			return target.startsWith(RIGHT_PREFIX)
-				? 'opt_out.lifted'
+				? 'opt_out.opted_back_in'
 				: 'consent.saved';
 		case 'refuse':
 			return target === 'prompt' &&

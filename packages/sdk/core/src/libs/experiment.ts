@@ -8,7 +8,7 @@
  * visitors the banner showed it to, so a dashboard can compare opt-in
  * rates per arm. On a policies session, arms may vary `theme` and prompt
  * layout (`prompt.container`, `prompt.edgeStyle`, `prompt.blockUntilChoice`),
- * subject to the visitor's resolved policy duties (`pageBlocking`, choice
+ * subject to the visitor's resolved policy settings (`pageBlocking`, choice
  * prompt only, no `pill` under IAB TCF); a conflicting arm falls back to the
  * default presentation with `experiment: null`. Action layout and ordering
  * (`prompt.layout`, `prompt.primaryActions`), `preferences`, `optOutLink`,

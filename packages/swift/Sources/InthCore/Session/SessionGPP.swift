@@ -105,11 +105,11 @@ enum SessionGPPResolver {
 
     static func isSessionGpcActive(_ session: ConsentSession) -> Bool {
         if let gateSignals = session.currentGateInput?.input.state.signals,
-           gateSignals.contains(where: { $0.signal == .gpc && $0.liftedAt == nil })
+           gateSignals.contains(where: { $0.signal == .gpc && $0.optedBackInAt == nil })
         {
             return true
         }
-        return session.currentState.signals.contains { $0.signal == .gpc && $0.liftedAt == nil }
+        return session.currentState.signals.contains { $0.signal == .gpc && $0.optedBackInAt == nil }
     }
 
     static func usSectionValues(
@@ -123,7 +123,7 @@ enum SessionGPPResolver {
             policy.rights.contains { $0.activities.contains(activity) }
         }
 
-        let hasNotice = policy.duties.noticeAtCollection == true || !policy.notices.isEmpty
+        let hasNotice = policy.settings.noticeAtCollection == true || !policy.notices.isEmpty
         let covered = mspaMode != nil
         let serviceProvider = mspaMode == .serviceProvider
         let sensitiveNotice = hasRight(.sensitiveUse) ? 1 : 0

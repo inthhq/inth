@@ -50,7 +50,7 @@ public struct InthGatePolicy: Decodable, Sendable {
         public let operations: [String]
     }
 
-    public struct Duties: Decodable, Sendable {
+    public struct PolicySettings: Decodable, Sendable {
         public let vendors: String?
         public let consentMax: [String]?
         public let noticeRepeat: [String]?
@@ -64,7 +64,7 @@ public struct InthGatePolicy: Decodable, Sendable {
     public let rights: [Right]
     public let signals: [SignalBinding]
     public let notices: [Notice]
-    public let duties: Duties
+    public let settings: PolicySettings
 
     let constraintsByOperation: [String: [Constraint]]
     let granularity: [String: Granularity]
@@ -73,7 +73,7 @@ public struct InthGatePolicy: Decodable, Sendable {
     enum Granularity: Sendable { case purpose, operation }
 
     private enum CodingKeys: String, CodingKey {
-        case hash, operations, constraints, rights, signals, notices, duties
+        case hash, operations, constraints, rights, signals, notices, settings
     }
 
     public init(from decoder: Decoder) throws {
@@ -84,7 +84,7 @@ public struct InthGatePolicy: Decodable, Sendable {
         rights = try container.decode([Right].self, forKey: .rights)
         signals = try container.decode([SignalBinding].self, forKey: .signals)
         notices = try container.decode([Notice].self, forKey: .notices)
-        duties = try container.decode(Duties.self, forKey: .duties)
+        settings = try container.decode(PolicySettings.self, forKey: .settings)
 
         var byOperation: [String: [Constraint]] = [:]
         for constraint in constraints {
@@ -193,11 +193,11 @@ public struct InthGatePolicy: Decodable, Sendable {
                 operations: n.operations
             )
         }
-        let vendorsDuty: Policy.VendorsDuty?
-        if let rawVendors = duties.vendors {
-            guard let parsed = Policy.VendorsDuty(rawValue: rawVendors) else {
+        let vendorsDuty: Policy.VendorsSetting?
+        if let rawVendors = settings.vendors {
+            guard let parsed = Policy.VendorsSetting(rawValue: rawVendors) else {
                 throw DecodingError.dataCorruptedError(
-                    forKey: .duties, in: container,
+                    forKey: .settings, in: container,
                     debugDescription: "Unknown vendors duty '\(rawVendors)'"
                 )
             }
@@ -206,12 +206,12 @@ public struct InthGatePolicy: Decodable, Sendable {
             vendorsDuty = nil
         }
         var invalidateBefore: [Policy.Purpose: String]?
-        if let rawMap = duties.invalidateGrantsBefore {
+        if let rawMap = settings.invalidateGrantsBefore {
             var typed: [Policy.Purpose: String] = [:]
             for (rawPurpose, instant) in rawMap {
                 guard let purpose = Policy.Purpose(rawValue: rawPurpose) else {
                     throw DecodingError.dataCorruptedError(
-                        forKey: .duties, in: container,
+                        forKey: .settings, in: container,
                         debugDescription: "Unknown purpose '\(rawPurpose)' in invalidateGrantsBefore"
                     )
                 }
@@ -219,11 +219,11 @@ public struct InthGatePolicy: Decodable, Sendable {
             }
             invalidateBefore = typed
         }
-        let coreDuties = Policy.ResolvedDuties(
-            noticeAtCollection: duties.noticeAtCollection,
+        let coreDuties = Policy.ResolvedSettings(
+            noticeAtCollection: settings.noticeAtCollection,
             vendors: vendorsDuty,
-            consentMax: duties.consentMax,
-            noticeRepeat: duties.noticeRepeat,
+            consentMax: settings.consentMax,
+            noticeRepeat: settings.noticeRepeat,
             invalidateGrantsBefore: invalidateBefore
         )
         let builtPolicy = Policy.ResolvedPolicy(
@@ -235,7 +235,7 @@ public struct InthGatePolicy: Decodable, Sendable {
             constraints: coreConstraints,
             rights: coreRights,
             signals: coreSignals,
-            duties: coreDuties,
+            settings: coreDuties,
             notices: coreNotices,
             templateSet: nil,
             agentOptOutRequiresSignedPermission: false,
@@ -291,7 +291,7 @@ public struct InthGateState: Decodable, Sendable {
     public struct Signal: Decodable, Sendable {
         public let activity: String
         public let right: String
-        public let liftedAt: String?
+        public let optedBackInAt: String?
     }
 
     public let grants: [Grant]
@@ -426,7 +426,7 @@ public struct InthGateState: Decodable, Sendable {
                 firstSeenAt: "",
                 seq: 0,
                 requestId: "",
-                liftedAt: s.liftedAt
+                optedBackInAt: s.optedBackInAt
             )
         }
 
@@ -441,7 +441,7 @@ public struct InthGateState: Decodable, Sendable {
             rights: coreRights,
             objections: coreObjections,
             signals: coreSignals,
-            pendingLifts: empty.pendingLifts,
+            pendingOptBackIns: empty.pendingOptBackIns,
             cleared: empty.cleared,
             acknowledgements: empty.acknowledgements,
             adapters: empty.adapters,

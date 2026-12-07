@@ -21,7 +21,7 @@ import type {
 	OperationKey,
 	Period,
 	Purpose,
-	ResolvedDuties,
+	ResolvedSettings,
 	ResolvedPolicy,
 } from './types';
 import { syntheticKey } from './vocabulary';
@@ -34,7 +34,7 @@ export type Action =
 	| 'object'
 	| 'opt-out'
 	| 'limit'
-	| 'lift'
+	| 'opt-back-in'
 	| 'acknowledge'
 	| 'dismiss'
 	| 'signal'
@@ -199,14 +199,14 @@ export interface SignalRestriction {
 	firstSeenAt: Instant;
 	seq: number;
 	requestId: string;
-	liftedAt?: Instant;
+	optedBackInAt?: Instant;
 	/** The lift's resulting revision; absence counts only from acts built at or after it. */
-	liftedRevision?: string;
+	optedBackInRevision?: string;
 	/** Observed absent after the lift (the binding is clear), so a re-assertion applies again. */
-	absentAfterLift?: boolean;
+	absentAfterOptBackIn?: boolean;
 }
 
-export interface PendingLift {
+export interface PendingOptBackIn {
 	right: Id;
 	scope: Scope;
 	requestId: string;
@@ -236,7 +236,7 @@ export type IneffectiveReason =
 	| 'already-active'
 	| 'step-mismatch'
 	| 'step-expired'
-	| 'nothing-to-lift'
+	| 'nothing-to-opt-back-in'
 	/** An agent opt-out lacking required signed permission: device only (§10.7). */
 	| 'needs-signed-permission';
 
@@ -262,7 +262,7 @@ export interface SessionState {
 	rights: readonly RightRestriction[];
 	objections: readonly Objection[];
 	signals: readonly SignalRestriction[];
-	pendingLifts: readonly PendingLift[];
+	pendingOptBackIns: readonly PendingOptBackIn[];
 	/**
 	 * Restrictions a later expanding act cleared. They no longer close a gate
 	 * but still count in the revision check of every expanding act, so an act
@@ -315,7 +315,7 @@ export const initialState = function initialState(): SessionState {
 		lastApplied: { device: null, 'known-person': null },
 		log: [],
 		objections: [],
-		pendingLifts: [],
+		pendingOptBackIns: [],
 		refusals: [],
 		revisions: { device: ROOT_REVISION, 'known-person': ROOT_REVISION },
 		rights: [],
@@ -330,7 +330,7 @@ export const classifyAction = function classifyAction(
 ): 'restrictive' | 'expanding' | 'neutral' {
 	switch (action) {
 		case 'grant':
-		case 'lift':
+		case 'opt-back-in':
 			return 'expanding';
 		case 'refuse':
 		case 'withdraw':
@@ -546,7 +546,7 @@ export const coveringRestrictions = function coveringRestrictions(
 	const objected = objections
 		.filter((o) => overlap(mine, keyEntities(policy, o.operation)))
 		.map(recorded);
-	if (act.action === 'lift') {
+	if (act.action === 'opt-back-in') {
 		return objected;
 	}
 	// A separate refusal covers only a grant of that exact constraint (D23).
@@ -805,7 +805,7 @@ const lacksSignedPermission = function lacksSignedPermission(
 /** D16, D17: who an expanding act counts as, or why it is ineffective. */
 const grantor = function grantor(
 	act: Act,
-	duties: ResolvedDuties
+	settings: ResolvedSettings
 ): GrantBy | IneffectiveReason {
 	const { actor } = act;
 	if (act.scope === 'known-person' && actor.authorization === undefined) {
@@ -827,7 +827,8 @@ const grantor = function grantor(
 			) {
 				return 'needs-guardian';
 			}
-			return duties.agentsGrant === 'allowed' || actor.confirmedBy !== undefined
+			return settings.agentsGrant === 'allowed' ||
+				actor.confirmedBy !== undefined
 				? 'agent'
 				: 'needs-person';
 		default:
@@ -877,18 +878,18 @@ const markAbsence = function markAbsence(
 	const built = builtAtSeq(state, act);
 	const cleared: SignalRestriction[] = [];
 	const signals = state.signals.map((s) => {
-		if (s.liftedAt === undefined || s.absentAfterLift === true) {
+		if (s.optedBackInAt === undefined || s.absentAfterOptBackIn === true) {
 			return s;
 		}
 		const seen =
 			act.scope === s.scope
 				? built
 				: revisionSeq(act.observed.revisions[s.scope]);
-		const lifted = revisionSeq(s.liftedRevision ?? ROOT_REVISION);
+		const lifted = revisionSeq(s.optedBackInRevision ?? ROOT_REVISION);
 		if (seen === null || lifted === null || seen < lifted) {
 			return s;
 		}
-		const next = { ...s, absentAfterLift: true };
+		const next = { ...s, absentAfterOptBackIn: true };
 		cleared.push(next);
 		return next;
 	});
@@ -927,7 +928,7 @@ const restrictRight = function restrictRight(
 	act: Act,
 	policy: ResolvedPolicy,
 	right: Id,
-	pendingLifts: readonly PendingLift[]
+	pendingOptBackIns: readonly PendingOptBackIn[]
 ): Transition {
 	const scope = effectiveScope(act);
 	const deviceOnly = rightAppliedScope(act, policy) !== scope;
@@ -937,7 +938,7 @@ const restrictRight = function restrictRight(
 		state,
 		act,
 		{
-			pendingLifts,
+			pendingOptBackIns,
 			rights: [
 				...state.rights,
 				{
@@ -989,14 +990,14 @@ const applyRestrictive = function applyRestrictive(
 	} else if (target.kind === 'signal') {
 		target.bindings.forEach((b) => restricted.add(b.right));
 	}
-	const pendingLifts = state.pendingLifts.filter(
+	const pendingOptBackIns = state.pendingOptBackIns.filter(
 		(p) =>
 			!restricted.has(p.right) ||
 			(p.scope === 'known-person' && restrictedScope === 'device')
 	);
 	if (act.action === 'opt-out' || act.action === 'limit') {
 		return target.kind === 'right'
-			? restrictRight(state, act, policy, target.right, pendingLifts)
+			? restrictRight(state, act, policy, target.right, pendingOptBackIns)
 			: reject(state, act, 'actor-ineligible');
 	}
 	if (act.action === 'signal') {
@@ -1012,7 +1013,7 @@ const applyRestrictive = function applyRestrictive(
 			const existing = signals[index];
 			if (
 				existing &&
-				(existing.liftedAt === undefined || !existing.absentAfterLift)
+				(existing.optedBackInAt === undefined || !existing.absentAfterOptBackIn)
 			) {
 				// Already active, or lifted and never observed absent since (§3).
 				continue;
@@ -1033,7 +1034,7 @@ const applyRestrictive = function applyRestrictive(
 			}
 		}
 		return changed
-			? commit(state, act, { pendingLifts, signals }, 'device')
+			? commit(state, act, { pendingOptBackIns, signals }, 'device')
 			: reject(state, act, 'already-active');
 	}
 	if (act.action === 'object') {
@@ -1141,7 +1142,7 @@ const authorityOf = (act: Act): string | null =>
 const expectsStepOne = (
 	state: SessionState,
 	act: Act,
-	pending: PendingLift
+	pending: PendingOptBackIn
 ): boolean => {
 	const expected = expectedSeq(state, act);
 	return (
@@ -1158,12 +1159,16 @@ const expectsStepOne = (
 const pendingStep = function pendingStep(
 	state: SessionState,
 	act: Act
-): PendingLift | undefined {
+): PendingOptBackIn | undefined {
 	const { target } = act;
-	if (act.action !== 'lift' || act.step !== 2 || target.kind !== 'right') {
+	if (
+		act.action !== 'opt-back-in' ||
+		act.step !== 2 ||
+		target.kind !== 'right'
+	) {
 		return undefined;
 	}
-	return state.pendingLifts.find(
+	return state.pendingOptBackIns.find(
 		(p) =>
 			p.right === target.right &&
 			p.scope === act.scope &&
@@ -1192,34 +1197,34 @@ const liftRight = function liftRight(
 		const signals = s.signals.map((sig) =>
 			sig.right === right &&
 			sig.scope === act.scope &&
-			sig.liftedAt === undefined
+			sig.optedBackInAt === undefined
 				? {
 						...sig,
-						absentAfterLift: false,
-						liftedAt: act.occurredAt,
-						liftedRevision: `r${s.seq + 1}`,
+						absentAfterOptBackIn: false,
+						optedBackInAt: act.occurredAt,
+						optedBackInRevision: `r${s.seq + 1}`,
 					}
 				: sig
 		);
 		// The right is lifted in this scope; a pending lift in another scope
 		// stays (§10.7).
-		const pendingLifts = s.pendingLifts.filter(
+		const pendingOptBackIns = s.pendingOptBackIns.filter(
 			(p) => !(p.right === right && p.scope === act.scope)
 		);
 		return commit(
 			s,
 			act,
-			{ cleared, pendingLifts, rights, signals },
+			{ cleared, pendingOptBackIns, rights, signals },
 			act.scope
 		);
 	};
-	if (definition?.twoStepLift !== true) {
+	if (definition?.twoStepOptBackIn !== true) {
 		// A step 2 is bound to its step 1; if the right no longer takes a
 		// two-step lift, it must not clear the restriction as a one-step lift.
 		return act.step === 2 ? reject(state, act, 'step-mismatch') : apply(state);
 	}
 	if (act.step !== 2) {
-		const pending: PendingLift = {
+		const pending: PendingOptBackIn = {
 			actor: act.actor.type,
 			at: receivedAt,
 			authority: authorityOf(act),
@@ -1235,8 +1240,8 @@ const liftRight = function liftRight(
 			state,
 			act,
 			{
-				pendingLifts: [
-					...state.pendingLifts.filter(
+				pendingOptBackIns: [
+					...state.pendingOptBackIns.filter(
 						(p) =>
 							!(
 								p.right === right &&
@@ -1250,7 +1255,7 @@ const liftRight = function liftRight(
 			act.scope
 		);
 	}
-	const pending = state.pendingLifts.find(
+	const pending = state.pendingOptBackIns.find(
 		(p) =>
 			p.right === right &&
 			p.scope === act.scope &&
@@ -1325,7 +1330,7 @@ const checkExpanding = function checkExpanding(
 	if (act.verification !== 'verified') {
 		return 'unverified';
 	}
-	const by = grantor(act, policy.duties);
+	const by = grantor(act, policy.settings);
 	if (by !== 'subject' && by !== 'guardian' && by !== 'agent') {
 		return by;
 	}
@@ -1341,7 +1346,7 @@ const liftObjection = function liftObjection(
 		keys.has(o.operation) && o.scope === act.scope;
 	const objections = state.objections.filter((o) => !lifted(o));
 	if (objections.length === state.objections.length) {
-		return reject(state, act, 'nothing-to-lift');
+		return reject(state, act, 'nothing-to-opt-back-in');
 	}
 	const cleared = {
 		...state.cleared,
@@ -1397,7 +1402,7 @@ const applyExpanding = function applyExpanding(
 	if (by !== 'subject' && by !== 'guardian' && by !== 'agent') {
 		return reject(state, act, by);
 	}
-	if (act.action === 'lift') {
+	if (act.action === 'opt-back-in') {
 		return act.target.kind === 'right'
 			? liftRight(state, act, act.target.right, policy, receivedAt)
 			: liftObjection(state, act);
@@ -1566,7 +1571,9 @@ export const observeSignals = function observeSignals(
 			state: {
 				...state,
 				signals: state.signals.map((s) =>
-					s.liftedAt === undefined ? s : { ...s, absentAfterLift: true }
+					s.optedBackInAt === undefined
+						? s
+						: { ...s, absentAfterOptBackIn: true }
 				),
 			},
 		};
@@ -1578,7 +1585,8 @@ export const observeSignals = function observeSignals(
 			);
 			return (
 				existing === undefined ||
-				(existing.liftedAt !== undefined && existing.absentAfterLift === true)
+				(existing.optedBackInAt !== undefined &&
+					existing.absentAfterOptBackIn === true)
 			);
 		})
 		.map((b) => ({ activity: b.activity, right: b.right }))
@@ -1594,13 +1602,13 @@ export const observeSignals = function observeSignals(
  */
 export const canResolicit = function canResolicit(
 	refusedAt: Instant,
-	policy: Pick<ResolvedPolicy, 'duties' | 'reaskAfter'>,
+	policy: Pick<ResolvedPolicy, 'settings' | 'reaskAfter'>,
 	at: Instant
 ): boolean {
 	if (policy.reaskAfter === undefined) {
 		return false;
 	}
-	const min = pickExact(refusedAt, policy.duties.refusalMin ?? [], 'latest');
+	const min = pickExact(refusedAt, policy.settings.refusalMin ?? [], 'latest');
 	if (min !== null && compareToExact(at, min) < 0) {
 		return false;
 	}

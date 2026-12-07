@@ -42,7 +42,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -90,7 +90,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -161,7 +161,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -229,7 +229,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -265,7 +265,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -401,7 +401,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -514,9 +513,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"steps": [
 					{
@@ -652,7 +652,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -711,14 +711,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-2",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -739,7 +739,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -875,7 +875,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -988,9 +987,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"steps": [
 					{
@@ -1033,7 +1033,7 @@
 							"requestId": "req-2",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"target": {
 								"kind": "right",
@@ -1078,7 +1078,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -1128,14 +1128,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-lift",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-05-01T00:01:00Z",
@@ -1210,20 +1210,20 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-lift",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-lift",
 									"resultingRevision": "r3"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -1248,7 +1248,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:11e76af9b9036e7bfb3a5a2d5149349e855876870406e5ac4e5c4ae63688985b",
+					"artifact": "artifact:e6f3dd0d82daa1eaf88e2a58a515eaf94ca8e25c053d492c5aedd2b91fa51e7e",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1324,16 +1324,6 @@
 						"status": "active",
 						"territory": "US-CA"
 					},
-					"duties": {
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -1376,7 +1366,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -1387,7 +1377,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -1398,7 +1388,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -1409,7 +1399,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -1420,7 +1410,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -1431,7 +1421,7 @@
 							"service": "shop-ads",
 							"synthetic": false,
 							"vendor": "acme",
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						}
 					],
 					"preselected": [],
@@ -1446,7 +1436,7 @@
 							"titles": {
 								"en": "Do not sell"
 							},
-							"twoStepLift": true,
+							"twoStepOptBackIn": true,
 							"pack": "us-ca",
 							"targets": [
 								{
@@ -1482,6 +1472,16 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -1497,7 +1497,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:fc19b23951dd4a0a206815cb98762911d880c0d882284fb76be9891ed260903b"
+					"hash": "policy:1d93e0f6292d8d90c884cf2a473ff5e9f34433794f3c780f7ff10c3343ec40e7"
 				},
 				"steps": [
 					{
@@ -1540,7 +1540,7 @@
 							"requestId": "req-lift",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"step": 1,
 							"target": {
@@ -1566,7 +1566,7 @@
 							"requestId": "req-lift",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r2",
 							"step": 2,
 							"target": {
@@ -1578,7 +1578,7 @@
 					}
 				]
 			},
-			"name": "two-step-lift"
+			"name": "two-step-opt-back-in"
 		},
 		{
 			"expected": {
@@ -1613,7 +1613,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -1664,14 +1664,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-2",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -1689,9 +1689,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": false,
-									"liftedAt": "2026-05-01T00:00:04Z",
-									"liftedRevision": "r2"
+									"absentAfterOptBackIn": false,
+									"optedBackInAt": "2026-05-01T00:00:04Z",
+									"optedBackInRevision": "r2"
 								}
 							]
 						}
@@ -1734,7 +1734,7 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-2",
 									"resultingRevision": "r2"
@@ -1747,7 +1747,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -1765,9 +1765,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": true,
-									"liftedAt": "2026-05-01T00:00:04Z",
-									"liftedRevision": "r2"
+									"absentAfterOptBackIn": true,
+									"optedBackInAt": "2026-05-01T00:00:04Z",
+									"optedBackInRevision": "r2"
 								}
 							]
 						}
@@ -1810,7 +1810,7 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-2",
 									"resultingRevision": "r2"
@@ -1829,7 +1829,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r4",
@@ -1864,7 +1864,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
+					"artifact": "artifact:09a44456f5bec70addc907869ebc7c16aaabf874c193fc9b46fa50be25d34773",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -1939,15 +1939,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -2096,6 +2087,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -2111,7 +2111,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+					"hash": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580"
 				},
 				"steps": [
 					{
@@ -2161,7 +2161,7 @@
 							"requestId": "req-2",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"target": {
 								"kind": "right",
@@ -2262,7 +2262,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -2313,14 +2313,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-2",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -2338,9 +2338,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": false,
-									"liftedAt": "2026-05-01T00:00:04Z",
-									"liftedRevision": "r2"
+									"absentAfterOptBackIn": false,
+									"optedBackInAt": "2026-05-01T00:00:04Z",
+									"optedBackInRevision": "r2"
 								}
 							]
 						}
@@ -2374,7 +2374,7 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-2",
 									"resultingRevision": "r2"
@@ -2394,7 +2394,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -2436,7 +2436,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
+					"artifact": "artifact:09a44456f5bec70addc907869ebc7c16aaabf874c193fc9b46fa50be25d34773",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -2511,15 +2511,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -2668,6 +2659,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -2683,7 +2683,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+					"hash": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580"
 				},
 				"steps": [
 					{
@@ -2733,7 +2733,7 @@
 							"requestId": "req-2",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"target": {
 								"kind": "right",
@@ -2815,7 +2815,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -2873,7 +2873,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -2929,7 +2929,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -2999,7 +2999,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -3029,7 +3029,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3165,7 +3165,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -3278,9 +3277,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"steps": [
 					{
@@ -3424,7 +3424,7 @@
 									"operation": "stats"
 								}
 							],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -3473,14 +3473,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-2",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -3501,7 +3501,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
+					"artifact": "artifact:f23855a36d2d76f0fb089c70eee12b4744095273ded2b772f521991666232b07",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3561,7 +3561,7 @@
 							"operation": "stats",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": ["law"]
 						}
@@ -3577,7 +3577,6 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -3661,9 +3660,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+					"hash": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 				},
 				"steps": [
 					{
@@ -3706,7 +3706,7 @@
 							"requestId": "req-2",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"target": {
 								"kind": "operations",
@@ -3758,7 +3758,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -3813,7 +3813,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -3838,7 +3838,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
+					"artifact": "artifact:09a44456f5bec70addc907869ebc7c16aaabf874c193fc9b46fa50be25d34773",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -3913,15 +3913,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -4070,6 +4061,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -4085,7 +4085,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+					"hash": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580"
 				},
 				"steps": [
 					{
@@ -4173,7 +4173,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -4232,14 +4232,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-2",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -4260,7 +4260,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:d946b2194f620737dc96d5574d2a1e3c367c776025dc150e711f8b206851292d",
+					"artifact": "artifact:61cbdae310a79645fe10fe0e48fecf648e777de03ead09aa43873619a4f8160c",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4336,7 +4336,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -4449,9 +4448,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:840360c8ab4277b82170c75c0a4a9a60c415e127e45c687e42b3c7e762cee6a5"
+					"hash": "policy:63197c2bd4dd787cf09f88f9f3fc286f7ea8150177526ffbfa8b3ed2a35a9912"
 				},
 				"steps": [
 					{
@@ -4494,7 +4494,7 @@
 							"requestId": "req-2",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"target": {
 								"kind": "right",
@@ -4550,7 +4550,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -4598,7 +4598,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -4683,7 +4683,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -4704,7 +4704,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:10b9eacb96a2111e8550d1e76978f1476359100f8bf161a1bf54e7e864ac84de",
+					"artifact": "artifact:2a939e3a56be5278e5a902ce7054a03052c95dd916e23320ab1b2e1f77e3f15f",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -4740,7 +4740,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -4802,9 +4801,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:eeca2918787d1edc952c98896f94a4fbbe1a97b852b6ecac2ed6b6fb34dd60f2"
+					"hash": "policy:5bf724a9af2502933a61002f9e0409676ad0e4a0233d70a34235167c5c7c9c08"
 				},
 				"steps": [
 					{
@@ -4922,7 +4922,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -4972,14 +4972,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-lift",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-05-01T00:01:00Z",
@@ -5045,13 +5045,13 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-lift",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": false,
 									"reason": "step-mismatch",
 									"requestId": "req-lift",
@@ -5059,7 +5059,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-05-01T00:01:00Z",
@@ -5126,20 +5126,20 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-lift",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": false,
 									"reason": "step-mismatch",
 									"requestId": "req-lift",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": false,
 									"reason": "step-expired",
 									"requestId": "req-lift",
@@ -5147,7 +5147,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-05-01T00:01:00Z",
@@ -5203,7 +5203,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:11e76af9b9036e7bfb3a5a2d5149349e855876870406e5ac4e5c4ae63688985b",
+					"artifact": "artifact:e6f3dd0d82daa1eaf88e2a58a515eaf94ca8e25c053d492c5aedd2b91fa51e7e",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -5279,16 +5279,6 @@
 						"status": "active",
 						"territory": "US-CA"
 					},
-					"duties": {
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -5331,7 +5321,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -5342,7 +5332,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -5353,7 +5343,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -5364,7 +5354,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -5375,7 +5365,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -5386,7 +5376,7 @@
 							"service": "shop-ads",
 							"synthetic": false,
 							"vendor": "acme",
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						}
 					],
 					"preselected": [],
@@ -5401,7 +5391,7 @@
 							"titles": {
 								"en": "Do not sell"
 							},
-							"twoStepLift": true,
+							"twoStepOptBackIn": true,
 							"pack": "us-ca",
 							"targets": [
 								{
@@ -5437,6 +5427,16 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -5452,7 +5452,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:fc19b23951dd4a0a206815cb98762911d880c0d882284fb76be9891ed260903b"
+					"hash": "policy:1d93e0f6292d8d90c884cf2a473ff5e9f34433794f3c780f7ff10c3343ec40e7"
 				},
 				"steps": [
 					{
@@ -5495,7 +5495,7 @@
 							"requestId": "req-lift",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"step": 1,
 							"target": {
@@ -5521,7 +5521,7 @@
 							"requestId": "req-lift",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"idempotencyKey": "req-lift#2-mismatch",
 							"step": 2,
@@ -5548,7 +5548,7 @@
 							"requestId": "req-lift",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r2",
 							"idempotencyKey": "req-lift#2-expired",
 							"step": 2,
@@ -5561,7 +5561,7 @@
 					}
 				]
 			},
-			"name": "two-step-lift-errors"
+			"name": "two-step-opt-back-in-errors"
 		},
 		{
 			"expected": {
@@ -5620,7 +5620,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -5693,7 +5693,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -5756,7 +5756,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:06Z",
@@ -5785,7 +5785,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -5921,7 +5921,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -6034,9 +6033,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"steps": [
 					{
@@ -6187,7 +6187,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -6252,7 +6252,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -6324,7 +6324,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -6404,7 +6404,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -6426,7 +6426,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -6562,7 +6562,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -6675,9 +6674,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"steps": [
 					{
@@ -6853,7 +6853,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -6918,7 +6918,7 @@
 									"operation": "stats"
 								}
 							],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -7004,7 +7004,7 @@
 									"operation": "stats"
 								}
 							],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -7081,14 +7081,14 @@
 									"resultingRevision": "r3"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-4",
 									"resultingRevision": "r4"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r4",
@@ -7109,7 +7109,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:0a68167fcfa55c51de5572d1674d8448d22a68c0971a6a8a68e55de73596ed3d",
+					"artifact": "artifact:f23855a36d2d76f0fb089c70eee12b4744095273ded2b772f521991666232b07",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -7169,7 +7169,7 @@
 							"operation": "stats",
 							"pack": "fr",
 							"purpose": "analytics",
-							"requirement": "objectable",
+							"requirement": "can-object",
 							"separate": false,
 							"sources": ["law"]
 						}
@@ -7185,7 +7185,6 @@
 						"status": "active",
 						"territory": "FR"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -7269,9 +7268,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:b566d3105ce4d2cc69fc8f1043dc7ba4e5ecef3532ca4745f25fe267aa10382b"
+					"hash": "policy:159bdb05dd45851e1cbee6a706d58ff632ff43574f7ff6d2efc0dd25f2164535"
 				},
 				"steps": [
 					{
@@ -7378,7 +7378,7 @@
 							"requestId": "req-4",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r3",
 							"target": {
 								"kind": "operations",
@@ -7440,7 +7440,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -7497,7 +7497,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -7568,7 +7568,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -7647,14 +7647,14 @@
 									"resultingRevision": "r3"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-two-step",
 									"resultingRevision": "r4"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-05-01T00:01:00Z",
@@ -7750,20 +7750,20 @@
 									"resultingRevision": "r3"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-two-step",
 									"resultingRevision": "r4"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-two-step",
 									"resultingRevision": "r5"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r5",
@@ -7848,13 +7848,13 @@
 									"resultingRevision": "r3"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-two-step",
 									"resultingRevision": "r4"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-two-step",
 									"resultingRevision": "r5"
@@ -7867,7 +7867,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r6",
@@ -7945,13 +7945,13 @@
 									"resultingRevision": "r3"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-two-step",
 									"resultingRevision": "r4"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-two-step",
 									"resultingRevision": "r5"
@@ -7970,7 +7970,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r7",
@@ -8012,7 +8012,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:11e76af9b9036e7bfb3a5a2d5149349e855876870406e5ac4e5c4ae63688985b",
+					"artifact": "artifact:e6f3dd0d82daa1eaf88e2a58a515eaf94ca8e25c053d492c5aedd2b91fa51e7e",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -8088,16 +8088,6 @@
 						"status": "active",
 						"territory": "US-CA"
 					},
-					"duties": {
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -8140,7 +8130,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -8151,7 +8141,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -8162,7 +8152,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -8173,7 +8163,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -8184,7 +8174,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -8195,7 +8185,7 @@
 							"service": "shop-ads",
 							"synthetic": false,
 							"vendor": "acme",
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						}
 					],
 					"preselected": [],
@@ -8210,7 +8200,7 @@
 							"titles": {
 								"en": "Do not sell"
 							},
-							"twoStepLift": true,
+							"twoStepOptBackIn": true,
 							"pack": "us-ca",
 							"targets": [
 								{
@@ -8246,6 +8236,16 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -8261,7 +8261,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:fc19b23951dd4a0a206815cb98762911d880c0d882284fb76be9891ed260903b"
+					"hash": "policy:1d93e0f6292d8d90c884cf2a473ff5e9f34433794f3c780f7ff10c3343ec40e7"
 				},
 				"steps": [
 					{
@@ -8368,7 +8368,7 @@
 							"requestId": "req-two-step",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r3",
 							"step": 1,
 							"target": {
@@ -8394,7 +8394,7 @@
 							"requestId": "req-two-step",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r4",
 							"step": 2,
 							"target": {
@@ -8462,7 +8462,7 @@
 					}
 				]
 			},
-			"name": "adapter-record-repeat-opt-out-and-two-step-lift"
+			"name": "adapter-record-repeat-opt-out-and-two-step-opt-back-in"
 		},
 		{
 			"expected": {
@@ -8514,7 +8514,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -8571,7 +8571,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -8651,7 +8651,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -8747,14 +8747,14 @@
 									"resultingRevision": "r3"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-4",
 									"resultingRevision": "r4"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r4",
@@ -8775,7 +8775,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:d946b2194f620737dc96d5574d2a1e3c367c776025dc150e711f8b206851292d",
+					"artifact": "artifact:61cbdae310a79645fe10fe0e48fecf648e777de03ead09aa43873619a4f8160c",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -8851,7 +8851,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -8964,9 +8963,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:840360c8ab4277b82170c75c0a4a9a60c415e127e45c687e42b3c7e762cee6a5"
+					"hash": "policy:63197c2bd4dd787cf09f88f9f3fc286f7ea8150177526ffbfa8b3ed2a35a9912"
 				},
 				"steps": [
 					{
@@ -9073,7 +9073,7 @@
 							"requestId": "req-4",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r3",
 							"target": {
 								"kind": "right",
@@ -9135,7 +9135,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -9192,7 +9192,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -9273,7 +9273,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -9361,7 +9361,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -9441,14 +9441,14 @@
 									"resultingRevision": "r3"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "req-5",
 									"resultingRevision": "r4"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r4",
@@ -9466,9 +9466,9 @@
 									"scope": "device",
 									"seq": 2,
 									"signal": "gpc",
-									"absentAfterLift": false,
-									"liftedAt": "2026-05-01T00:00:10Z",
-									"liftedRevision": "r4"
+									"absentAfterOptBackIn": false,
+									"optedBackInAt": "2026-05-01T00:00:10Z",
+									"optedBackInRevision": "r4"
 								}
 							]
 						}
@@ -9486,7 +9486,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
+					"artifact": "artifact:09a44456f5bec70addc907869ebc7c16aaabf874c193fc9b46fa50be25d34773",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -9561,15 +9561,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -9718,6 +9709,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -9733,7 +9733,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+					"hash": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580"
 				},
 				"steps": [
 					{
@@ -9878,7 +9878,7 @@
 							"requestId": "req-5",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r3",
 							"target": {
 								"kind": "right",
@@ -9940,7 +9940,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -10012,7 +10012,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r2",
@@ -10090,7 +10090,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -10174,7 +10174,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r4",
@@ -10264,7 +10264,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r5",
@@ -10360,7 +10360,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r6",
@@ -10469,7 +10469,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r7",
@@ -10502,7 +10502,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:ebd251a2d8e6795985eab05e9ac4628d8c15a0f5aa8d2e7be403f6033d19e98a",
+					"artifact": "artifact:09a44456f5bec70addc907869ebc7c16aaabf874c193fc9b46fa50be25d34773",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -10577,15 +10577,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -10734,6 +10725,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -10749,7 +10749,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:c52d4f01c67e1103f3db48d457ce23fc8a7129e698822199f9a409230702b0ba"
+					"hash": "policy:2e242ceb1a2aed81afe5edd0097ecd0ae1b2e4fd7d551f17cd7bec4639744580"
 				},
 				"steps": [
 					{
@@ -10981,7 +10981,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -11065,7 +11065,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -11148,7 +11148,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -11183,7 +11183,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": true,
-					"artifact": "artifact:3102bbf0bf061baae7299da87ceb878d2299bac7f69cce065b3978d64c6a4043",
+					"artifact": "artifact:cb07f359d0c568c2bb4abf872495cf3ad72e623b9c3799c5dfa9cdfe8a13e22f",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -11258,15 +11258,6 @@
 						},
 						"status": "active",
 						"territory": "US-CA"
-					},
-					"duties": {
-						"noticeAtCollection": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
@@ -11416,6 +11407,15 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -11431,7 +11431,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:3665055054a903638a573a09f563340a8dc1c55e1140745af0eedc5b4dd0238a"
+					"hash": "policy:e54aeb2e83089cf2d029e39702b0a70e0cd0d53b1d675ef0849ab34a9e7dc3be"
 				},
 				"steps": [
 					{
@@ -11592,7 +11592,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -11649,7 +11649,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -11722,7 +11722,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -11802,7 +11802,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -11899,7 +11899,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:04Z",
@@ -11930,7 +11930,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:10b9eacb96a2111e8550d1e76978f1476359100f8bf161a1bf54e7e864ac84de",
+					"artifact": "artifact:2a939e3a56be5278e5a902ce7054a03052c95dd916e23320ab1b2e1f77e3f15f",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -11966,7 +11966,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -12028,9 +12027,10 @@
 					],
 					"preselected": [],
 					"rights": [],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:eeca2918787d1edc952c98896f94a4fbbe1a97b852b6ecac2ed6b6fb34dd60f2"
+					"hash": "policy:5bf724a9af2502933a61002f9e0409676ad0e4a0233d70a34235167c5c7c9c08"
 				},
 				"steps": [
 					{
@@ -12215,7 +12215,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -12266,14 +12266,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-05-01T00:00:04Z",
@@ -12340,20 +12340,20 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r3"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -12371,9 +12371,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": false,
-									"liftedAt": "2026-05-01T00:00:06Z",
-									"liftedRevision": "r3"
+									"absentAfterOptBackIn": false,
+									"optedBackInAt": "2026-05-01T00:00:06Z",
+									"optedBackInRevision": "r3"
 								}
 							]
 						}
@@ -12410,13 +12410,13 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r3"
@@ -12429,7 +12429,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -12456,9 +12456,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": true,
-									"liftedAt": "2026-05-01T00:00:06Z",
-									"liftedRevision": "r3"
+									"absentAfterOptBackIn": true,
+									"optedBackInAt": "2026-05-01T00:00:06Z",
+									"optedBackInRevision": "r3"
 								}
 							]
 						}
@@ -12476,7 +12476,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:11e76af9b9036e7bfb3a5a2d5149349e855876870406e5ac4e5c4ae63688985b",
+					"artifact": "artifact:e6f3dd0d82daa1eaf88e2a58a515eaf94ca8e25c053d492c5aedd2b91fa51e7e",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -12552,16 +12552,6 @@
 						"status": "active",
 						"territory": "US-CA"
 					},
-					"duties": {
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -12604,7 +12594,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -12615,7 +12605,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -12626,7 +12616,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -12637,7 +12627,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -12648,7 +12638,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -12659,7 +12649,7 @@
 							"service": "shop-ads",
 							"synthetic": false,
 							"vendor": "acme",
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						}
 					],
 					"preselected": [],
@@ -12674,7 +12664,7 @@
 							"titles": {
 								"en": "Do not sell"
 							},
-							"twoStepLift": true,
+							"twoStepOptBackIn": true,
 							"pack": "us-ca",
 							"targets": [
 								{
@@ -12710,6 +12700,16 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -12725,7 +12725,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:fc19b23951dd4a0a206815cb98762911d880c0d882284fb76be9891ed260903b"
+					"hash": "policy:1d93e0f6292d8d90c884cf2a473ff5e9f34433794f3c780f7ff10c3343ec40e7"
 				},
 				"steps": [
 					{
@@ -12776,7 +12776,7 @@
 							"requestId": "lift-dev",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"step": 1,
 							"target": {
@@ -12801,7 +12801,7 @@
 							"requestId": "lift-dev",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r2",
 							"step": 2,
 							"target": {
@@ -12876,7 +12876,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -12927,14 +12927,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-05-01T00:00:04Z",
@@ -13001,20 +13001,20 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r3"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -13032,9 +13032,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": false,
-									"liftedAt": "2026-05-01T00:00:06Z",
-									"liftedRevision": "r3"
+									"absentAfterOptBackIn": false,
+									"optedBackInAt": "2026-05-01T00:00:06Z",
+									"optedBackInRevision": "r3"
 								}
 							]
 						}
@@ -13071,13 +13071,13 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r3"
@@ -13090,7 +13090,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -13117,9 +13117,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": false,
-									"liftedAt": "2026-05-01T00:00:06Z",
-									"liftedRevision": "r3"
+									"absentAfterOptBackIn": false,
+									"optedBackInAt": "2026-05-01T00:00:06Z",
+									"optedBackInRevision": "r3"
 								}
 							]
 						}
@@ -13156,13 +13156,13 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-dev",
 									"resultingRevision": "r3"
@@ -13181,7 +13181,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -13222,9 +13222,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": false,
-									"liftedAt": "2026-05-01T00:00:06Z",
-									"liftedRevision": "r3"
+									"absentAfterOptBackIn": false,
+									"optedBackInAt": "2026-05-01T00:00:06Z",
+									"optedBackInRevision": "r3"
 								}
 							]
 						}
@@ -13242,7 +13242,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:11e76af9b9036e7bfb3a5a2d5149349e855876870406e5ac4e5c4ae63688985b",
+					"artifact": "artifact:e6f3dd0d82daa1eaf88e2a58a515eaf94ca8e25c053d492c5aedd2b91fa51e7e",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -13318,16 +13318,6 @@
 						"status": "active",
 						"territory": "US-CA"
 					},
-					"duties": {
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -13370,7 +13360,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -13381,7 +13371,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -13392,7 +13382,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -13403,7 +13393,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -13414,7 +13404,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -13425,7 +13415,7 @@
 							"service": "shop-ads",
 							"synthetic": false,
 							"vendor": "acme",
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						}
 					],
 					"preselected": [],
@@ -13440,7 +13430,7 @@
 							"titles": {
 								"en": "Do not sell"
 							},
-							"twoStepLift": true,
+							"twoStepOptBackIn": true,
 							"pack": "us-ca",
 							"targets": [
 								{
@@ -13476,6 +13466,16 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -13491,7 +13491,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:fc19b23951dd4a0a206815cb98762911d880c0d882284fb76be9891ed260903b"
+					"hash": "policy:1d93e0f6292d8d90c884cf2a473ff5e9f34433794f3c780f7ff10c3343ec40e7"
 				},
 				"steps": [
 					{
@@ -13542,7 +13542,7 @@
 							"requestId": "lift-dev",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"step": 1,
 							"target": {
@@ -13567,7 +13567,7 @@
 							"requestId": "lift-dev",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r2",
 							"step": 2,
 							"target": {
@@ -13671,7 +13671,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:02Z",
@@ -13728,7 +13728,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [
 								{
 									"at": "2026-05-01T00:00:02Z",
@@ -13758,7 +13758,7 @@
 						"normalised": "unknown"
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:322a71902088f8236b03af1a4c18dea6a08fc321acf379a03173e8ea5ce929af",
+					"artifact": "artifact:9223f9ca71798a2db6c6f544f05b56cdb54b1ee9f2d74fe784a1bb7ec3640a68",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -13894,7 +13894,6 @@
 						"status": "active",
 						"territory": "XT"
 					},
-					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
@@ -14007,9 +14006,10 @@
 							]
 						}
 					],
+					"settings": {},
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:fef7096fb219811567f3290185e8b78344240895631554dcdf0f1779549f92cf"
+					"hash": "policy:60ff8dd9bd97dd92ff452c0f51c15339f0eec2846ad069c90443e589f415f984"
 				},
 				"steps": [
 					{
@@ -14098,7 +14098,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r1",
@@ -14149,14 +14149,14 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-gpc",
 									"resultingRevision": "r2"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [
+							"pendingOptBackIns": [
 								{
 									"actor": "subject",
 									"at": "2026-05-01T00:00:04Z",
@@ -14223,20 +14223,20 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-gpc",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-gpc",
 									"resultingRevision": "r3"
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r3",
@@ -14254,9 +14254,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": false,
-									"liftedAt": "2026-05-01T00:00:06Z",
-									"liftedRevision": "r3"
+									"absentAfterOptBackIn": false,
+									"optedBackInAt": "2026-05-01T00:00:06Z",
+									"optedBackInRevision": "r3"
 								}
 							]
 						}
@@ -14299,13 +14299,13 @@
 									"resultingRevision": "r1"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-gpc",
 									"resultingRevision": "r2"
 								},
 								{
-									"action": "lift",
+									"action": "opt-back-in",
 									"effective": true,
 									"requestId": "lift-gpc",
 									"resultingRevision": "r3"
@@ -14318,7 +14318,7 @@
 								}
 							],
 							"objections": [],
-							"pendingLifts": [],
+							"pendingOptBackIns": [],
 							"refusals": [],
 							"revisions": {
 								"device": "r4",
@@ -14336,9 +14336,9 @@
 									"scope": "device",
 									"seq": 1,
 									"signal": "gpc",
-									"absentAfterLift": true,
-									"liftedAt": "2026-05-01T00:00:06Z",
-									"liftedRevision": "r3"
+									"absentAfterOptBackIn": true,
+									"optedBackInAt": "2026-05-01T00:00:06Z",
+									"optedBackInRevision": "r3"
 								}
 							]
 						}
@@ -14356,7 +14356,7 @@
 						}
 					},
 					"agentOptOutRequiresSignedPermission": false,
-					"artifact": "artifact:11e76af9b9036e7bfb3a5a2d5149349e855876870406e5ac4e5c4ae63688985b",
+					"artifact": "artifact:e6f3dd0d82daa1eaf88e2a58a515eaf94ca8e25c053d492c5aedd2b91fa51e7e",
 					"block": false,
 					"close": false,
 					"constraints": [
@@ -14432,16 +14432,6 @@
 						"status": "active",
 						"territory": "US-CA"
 					},
-					"duties": {
-						"noticeAtCollection": true,
-						"signalStatus": true,
-						"gpc": [
-							{
-								"activity": "sale",
-								"handling": "required"
-							}
-						]
-					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
@@ -14484,7 +14474,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -14495,7 +14485,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -14506,7 +14496,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -14517,7 +14507,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -14528,7 +14518,7 @@
 							"service": null,
 							"synthetic": true,
 							"vendor": null,
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						},
 						{
 							"activitiesByPack": {
@@ -14539,7 +14529,7 @@
 							"service": "shop-ads",
 							"synthetic": false,
 							"vendor": "acme",
-							"requires": ["notice-at-collection", "two-step-lift"]
+							"requires": ["notice-at-collection", "two-step-opt-back-in"]
 						}
 					],
 					"preselected": [],
@@ -14554,7 +14544,7 @@
 							"titles": {
 								"en": "Do not sell"
 							},
-							"twoStepLift": true,
+							"twoStepOptBackIn": true,
 							"pack": "us-ca",
 							"targets": [
 								{
@@ -14590,6 +14580,16 @@
 							]
 						}
 					],
+					"settings": {
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
 					"signals": [
 						{
 							"activity": "sale",
@@ -14605,7 +14605,7 @@
 							"version": "1"
 						}
 					],
-					"hash": "policy:fc19b23951dd4a0a206815cb98762911d880c0d882284fb76be9891ed260903b"
+					"hash": "policy:1d93e0f6292d8d90c884cf2a473ff5e9f34433794f3c780f7ff10c3343ec40e7"
 				},
 				"steps": [
 					{
@@ -14656,7 +14656,7 @@
 							"requestId": "lift-gpc",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r1",
 							"step": 1,
 							"target": {
@@ -14681,7 +14681,7 @@
 							"requestId": "lift-gpc",
 							"scope": "device",
 							"verification": "verified",
-							"action": "lift",
+							"action": "opt-back-in",
 							"expectedRevision": "r2",
 							"step": 2,
 							"target": {
