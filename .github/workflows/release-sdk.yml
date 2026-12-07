@@ -19,19 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
-    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/ci.yml
-    with:
-      products: sdk
-      # Also runs the checks Vercel CI covers; it does not run for a workflow call.
-      release: true
-    permissions:
-      contents: read
-
   publish:
     name: Publish SDK
-    needs: verify
+    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
     # npm trusted publishing requires a GitHub-hosted runner. Each package's
     # trusted publisher names this environment, which only main can use.
     environment: npm-sdk

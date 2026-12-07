@@ -1,6 +1,7 @@
 {
 	"name": "@inth/angular",
 	"version": "1.0.0",
+	"private": true,
 	"description": "Angular cookie consent banner for Inth, with a consent dialog and preference center. Standalone components, signals and zoneless change detection.",
 	"keywords": [
 		"angular",

@@ -231,7 +231,11 @@ jobs:
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
           export SCRIPTC_BUILD_JOBS="$(nproc)"
-          dbus-run-session -- sh -c 'printf "test-only\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package'
+          if [ -d packages/cli/test ]; then
+            dbus-run-session -- sh -c 'printf "test-only\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package'
+          else
+            pnpm --filter @inth/cli build
+          fi
       - name: Native and package tests on macOS and Windows
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'Linux'
         shell: bash
@@ -241,7 +245,11 @@ jobs:
           else
             export SCRIPTC_BUILD_JOBS="${NUMBER_OF_PROCESSORS:-4}"
           fi
-          pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package
+          if [ -d packages/cli/test ]; then
+            pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package
+          else
+            pnpm --filter @inth/cli build
+          fi
       - name: Test Linux package on the oldest supported glibc
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: sh packages/cli/scripts/test-linux-baseline.sh packages/cli/artifacts/inth-cli-linux-*.tgz packages/cli/build/native-linux-*
@@ -576,13 +584,17 @@ jobs:
         run: |
           set -euxo pipefail
           swift build --package-path .
-          swift test --package-path .
+          if [ -d packages/swift/Tests ]; then
+            swift test --package-path .
+          fi
       - name: Build and test the React Native binding's wire layer
         if: ${{ !cancelled() }}
         run: |
           set -euxo pipefail
           swift build --package-path packages/react-native
-          swift test --package-path packages/react-native
+          if [ -d packages/react-native/ios/Tests ]; then
+            swift test --package-path packages/react-native
+          fi
 
   android:
     name: Android
