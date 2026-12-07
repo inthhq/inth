@@ -440,7 +440,8 @@ export type ButtonEmphasis = 'equal' | 'accept';
  * How the prompt's footer meets its body: `'divided'` (stock) draws a hairline
  * and a tinted band behind the actions; `'seamless'` draws neither and drops
  * the footer's own top gap so the prompt reads as one surface. Open choices
- * keep the divider.
+ * stay seamless with a quick background fade above the footer instead of a
+ * hairline divider.
  */
 export type FooterStyle = 'divided' | 'seamless';
 /**
