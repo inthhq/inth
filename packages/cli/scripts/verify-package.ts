@@ -40,8 +40,10 @@ try {
     "artifacts",
     `inth-cli-${process.platform}-${process.arch}-${source.version}.tgz`
   );
-  const extracted = spawnSync("tar", ["-xzf", archive, "-C", temporary], {
+  const extracted = spawnSync("tar", ["-xz"], {
+    cwd: temporary,
     encoding: "utf-8",
+    input: await readFile(archive),
     timeout: 10_000,
   });
   assert.equal(extracted.status, 0, extracted.stderr);
