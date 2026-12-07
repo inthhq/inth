@@ -61,6 +61,10 @@ Key differences in `'after-consent'` mode:
 - **No cookieless modeling.** Denied visitors send zero requests to Google, so Google cannot model conversions for them.
 - **Revocation.** Withdrawing the category triggers Inth's default page reload so `gtag/js` does not load on the next page. With `reloadOnConsentRevoked: false`, the running tag stays mounted and receives a denied `update`.
 
+## Load gtag.js from your own domain
+
+To load `gtag/js` through a first-party proxy, replace `src` on the entry the helper returns, such as `{ ...gtag({ id: 'G-XXXXXXXXXX', category: 'analytics' }), src: '/gtag/js?id=G-XXXXXXXXXX' }`. The script loader and the server start both load that URL. This replaces c15t's `script: { src }` option.
+
 <include src="../shared/integrations/google-consent-mode.mdx" />
 
 ## Verify the Google tag

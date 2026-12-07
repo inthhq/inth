@@ -671,27 +671,65 @@ const bitmaskKey = (q: Purpose): DecisionKey =>
  */
 const cookieDecisions = function cookieDecisions(
 	record: StoredStateV4
-): [DecisionKey, boolean][] {
+): [DecisionKey, StoredDecision][] {
 	const confirmed = new Set(
 		(record.server?.grants ?? [])
 			.filter((g) => g.legacy)
 			.map((g) => g.requestId)
 	);
-	return Object.entries(record.decisions)
-		.filter(([, d]) => d.status !== 'legacy' || confirmed.has(d.requestId))
-		.map(([key, d]) => [key, d.value]);
+	return Object.entries(record.decisions).filter(
+		([, d]) => d.status !== 'legacy' || confirmed.has(d.requestId)
+	);
+};
+
+const earliestGrantTime = (
+	decisions: readonly [DecisionKey, StoredDecision][],
+	lastActMs: number | null
+): string | null => {
+	if (lastActMs === null || !Number.isFinite(lastActMs)) {
+		return null;
+	}
+	let earliest: number | null = null;
+	for (const [, d] of decisions) {
+		if (!d.value) {
+			continue;
+		}
+		const atMs = Date.parse(d.at);
+		if (Number.isFinite(atMs) && (earliest === null || atMs < earliest)) {
+			earliest = atMs;
+		}
+	}
+	return earliest !== null && earliest < lastActMs
+		? `e=${earliest.toString(36)}`
+		: null;
+};
+
+const latestActMs = (record: StoredStateV4): number | null => {
+	let latest = '';
+	for (const d of Object.values(record.decisions)) {
+		if (d.at > latest) {
+			latest = d.at;
+		}
+	}
+	if (!latest) {
+		return null;
+	}
+	const ms = Date.parse(latest);
+	return Number.isFinite(ms) ? ms : null;
 };
 
 /**
- * The compact cookie: `v=4&r=&p=&g=&o=&x=&t=[&s=]`. A granted purpose-level
- * subject/device decision is a bitmask bit; every other decision, refused
- * purposes included, is a delta (8 hex of `sha256(DecisionKey)` plus
- * `1`/`0`), and `s` carries the subject ID when present. The written value
- * never exceeds 1,024 bytes: over budget, or on a hash collision, it writes
- * `o=*` (every per-operation decision unanswered, closed); if the restriction
- * list still doesn't fit it writes `x=*` (SSR treats every optional operation
- * as restricted), then drops `s`, and last of all drops the purpose bits too.
- * Each step only closes more.
+ * The compact cookie: `v=4&r=&p=&g=&o=&x=&t=[&e=][&s=]`. A granted
+ * purpose-level subject/device decision is a bitmask bit; every other
+ * decision, refused purposes included, is a delta (8 hex of
+ * `sha256(DecisionKey)` plus `1`/`0`). `e` carries the earliest grant
+ * timestamp when it predates `t`, so SSR never extends an older grant's
+ * `consentMax` window past its original timestamp. `s` carries the subject ID
+ * when present. The written value never exceeds 1,024 bytes: over budget, or on
+ * a hash collision, it writes `o=*` (every per-operation decision unanswered,
+ * closed); if the restriction list still doesn't fit it writes `x=*` (SSR
+ * treats every optional operation as restricted), then drops `s`, and last of
+ * all drops the purpose bits too. Each step only closes more.
  */
 export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 	record: StoredStateV4,
@@ -699,7 +737,7 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 ): string {
 	const decisions = cookieDecisions(record);
 	const granted = new Set(
-		decisions.filter(([, value]) => value).map(([key]) => key)
+		decisions.filter(([, d]) => d.value).map(([key]) => key)
 	);
 	let bitmask = 0;
 	PURPOSES.forEach((q, index) => {
@@ -712,8 +750,8 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 	const deltas: string[] = [];
 	const seen = new Set<string>();
 	let collision = false;
-	for (const [key, value] of decisions.sort(([a], [b]) => (a < b ? -1 : 1))) {
-		if (value && implied.has(key)) {
+	for (const [key, d] of decisions.sort(([a], [b]) => (a < b ? -1 : 1))) {
+		if (d.value && implied.has(key)) {
 			continue;
 		}
 		const short = hash8(key);
@@ -721,7 +759,7 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 			collision = true;
 		}
 		seen.add(short);
-		deltas.push(`${short}${value ? '1' : '0'}`);
+		deltas.push(`${short}${d.value ? '1' : '0'}`);
 	}
 	const restrictions = [
 		...state.rights.map((r) => `right:${r.right}|${r.scope}`),
@@ -732,14 +770,12 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 	]
 		.map(hash8)
 		.sort();
-	const lastAct = Object.values(record.decisions).reduce(
-		(latest, d) => (d.at > latest ? d.at : latest),
-		''
-	);
+	const lastActMs = latestActMs(record);
 	const policyHash = (record.context?.policy ?? '').split(':')[1] ?? '';
 	const revision = `r=${encodeURIComponent(record.revision)}`;
 	const policy = `p=${policyHash.slice(0, 16)}`;
-	const time = `t=${lastAct ? Date.parse(lastAct).toString(36) : ''}`;
+	const time = `t=${lastActMs === null ? '' : lastActMs.toString(36)}`;
+	const earliest = earliestGrantTime(decisions, lastActMs);
 	const x = `x=${restrictions.join('.')}`;
 	const g = `g=${bitmask.toString(16)}`;
 	const subjectId = record.subject?.subjectId;
@@ -749,20 +785,18 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 			: null;
 	const withSubject = (fields: string[]): string[] =>
 		subject === null ? fields : [...fields, subject];
+	const primaryFields = [
+		'v=4',
+		revision,
+		policy,
+		g,
+		`o=${deltas.join('.')}`,
+		x,
+		time,
+		...(earliest === null ? [] : [earliest]),
+	];
 	const candidates = [
-		...(collision
-			? []
-			: [
-					withSubject([
-						'v=4',
-						revision,
-						policy,
-						g,
-						`o=${deltas.join('.')}`,
-						x,
-						time,
-					]),
-				]),
+		...(collision ? [] : [withSubject(primaryFields)]),
 		withSubject(['v=4', revision, policy, g, 'o=*', x, time]),
 		withSubject(['v=4', revision, policy, g, 'o=*', 'x=*', time]),
 		...(subject === null
@@ -786,6 +820,8 @@ export interface DecodedRecordV4Cookie {
 	/** `null` when the writer gave up (`x=*`): every optional operation reads as restricted. */
 	restrictions: string[] | null;
 	lastActAt: number | null;
+	/** Earliest active grant timestamp in `e=`, when older than `lastActAt`. */
+	earliestGrantAt?: number;
 	/** Subject ID carried in `s=`, when present. */
 	subjectId?: string;
 }
@@ -799,7 +835,7 @@ const REQUIRED_COOKIE_FIELDS: readonly string[] = [
 	'x',
 	't',
 ];
-const OPTIONAL_COOKIE_FIELDS: readonly string[] = ['s'];
+const OPTIONAL_COOKIE_FIELDS: readonly string[] = ['e', 's'];
 const POLICY_FIELD = /^[0-9a-f]{0,16}$/u;
 const MASK_FIELD = /^(?:0|[1-9a-f][0-9a-f]*)$/u;
 const DELTAS_FIELD = /^[0-9a-f]{8}[01](?:\.[0-9a-f]{8}[01])*$/u;
@@ -868,6 +904,24 @@ const decodedRevision = function decodedRevision(raw: string): string | null {
 	}
 };
 
+const cookieEarliestGrant = (
+	fields: Map<string, string>,
+	lastActAt: number | null | undefined
+): number | null | undefined => {
+	if (!fields.has('e')) {
+		return undefined;
+	}
+	const parsed = cookieTime(fields.get('e') ?? '');
+	if (
+		typeof parsed !== 'number' ||
+		typeof lastActAt !== 'number' ||
+		parsed > lastActAt
+	) {
+		return null;
+	}
+	return parsed;
+};
+
 /**
  * Reads the compact cookie (SSR first paint). Anything the writer could not
  * have written is `null`: over the byte budget, a missing, unknown or
@@ -899,10 +953,12 @@ export const decodeRecordV4Cookie = function decodeRecordV4Cookie(
 	const deltas = cookieDeltas(field('o'));
 	const x = field('x');
 	const lastActAt = cookieTime(field('t'));
+	const earliestGrantAt = cookieEarliestGrant(fields, lastActAt);
 	const subjectId = fields.has('s') ? decodedRevision(field('s')) : undefined;
 	if (
 		deltas === undefined ||
 		lastActAt === undefined ||
+		earliestGrantAt === null ||
 		subjectId === null ||
 		(x !== '*' && x !== '' && !CODES_FIELD.test(x))
 	) {
@@ -910,6 +966,7 @@ export const decodeRecordV4Cookie = function decodeRecordV4Cookie(
 	}
 	return {
 		deltas,
+		...(earliestGrantAt !== undefined && { earliestGrantAt }),
 		grantedPurposes: PURPOSES.filter(
 			// oxlint-disable-next-line no-bitwise
 			(_, index) => (mask & (1 << index)) !== 0

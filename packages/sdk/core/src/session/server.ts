@@ -198,10 +198,11 @@ export interface ReadVerifiedStateOptions {
 }
 
 /**
- * Reads a visitor's `State` from the backend with the subject's
- * credentials, for a first paint that may open gates on its grants. The
- * record v4 cookie is unsigned and never grants; this is the only way to
- * make a {@link VerifiedState}.
+ * Reads a visitor's `State` from the backend with the subject's credentials,
+ * for cross-domain or signed-in grants that the browser's cookie on this host
+ * does not carry yet. When passed as `firstPaintInput.state`, the verified
+ * state is authoritative and cookie grants do not override it (restrictions
+ * and refusals from the cookie still apply).
  *
  * @throws {ConsentRequestError} When `/state` answers an error.
  */
@@ -554,7 +555,8 @@ export interface ServerState {
 	state: SessionState;
 	/**
 	 * The first layer the cookie's own answers imply: a returning visitor
-	 * is not shown a choice they made. Display only; it opens nothing.
+	 * is not shown a choice they made. Matches `state` when no verified state
+	 * was passed.
 	 */
 	answered: SessionState;
 }
@@ -584,8 +586,10 @@ const cookieRefusals = function cookieRefusals(
 
 /**
  * The state a server render may act on: the authenticated `State` when the
- * caller has one, then every restriction and refusal the cookie names or
- * could name, each after everything already there.
+ * caller has one, otherwise the cookie's own grants, restrictions and refusals
+ * when the cookie is readable and matches the current policy. Every
+ * restriction and refusal the cookie names or could name always applies on top
+ * of `verified` too.
  */
 export const serverState = function serverState(
 	read: CookieRead,
@@ -616,14 +620,19 @@ export const serverState = function serverState(
 		const state = applyRefusals(baseState, refusals, at);
 		return { answered: state, state };
 	}
-	// A claimed answer or refusal ages from the cookie's last act, so the first
-	// layer and envelope agree once `reaskAfter` / `consentMax` passes. `gate()`
-	// checks sequence order rather than `r.at`, so gates remain closed.
+	// Refusals age from the cookie's latest decision (`t`), while grants age
+	// conservatively from `earliestGrantAt` (`e`, falling back to `t`) so a
+	// newer decision on another category never extends an older grant past its
+	// `consentMax` window.
 	const answeredAt =
 		cookie.lastActAt === null
 			? at
 			: iso(Math.min(cookie.lastActAt, Date.parse(at)));
-	const state = applyRefusals(baseState, refusals, answeredAt);
+	const grantAt =
+		cookie.earliestGrantAt === undefined
+			? answeredAt
+			: iso(Math.min(cookie.earliestGrantAt, Date.parse(at)));
+	const stateWithRefusals = applyRefusals(baseState, refusals, answeredAt);
 	const claimed: GrantTarget[] = [
 		...cookie.grantedPurposes.map((q): GrantTarget => ({
 			by: 'subject',
@@ -633,7 +642,7 @@ export const serverState = function serverState(
 		...deltas.flatMap((d) => (d.value && d.target ? [d.target.grant] : [])),
 	];
 	if (claimed.length === 0) {
-		return { answered: state, state };
+		return { answered: stateWithRefusals, state: stateWithRefusals };
 	}
 	// Broader purpose decisions apply before narrower operation decisions so a
 	// specific service grant survives a broader purpose refusal while a specific
@@ -650,11 +659,11 @@ export const serverState = function serverState(
 	const operationRefusals = refusals.filter(
 		(refusal) => !isPurposeTarget(refusal.target)
 	);
-	let answered = applyGrants(baseState, purposeGrants, answeredAt);
+	let answered = applyGrants(baseState, purposeGrants, grantAt);
 	answered = applyRefusals(answered, purposeRefusals, answeredAt);
-	answered = applyGrants(answered, operationGrants, answeredAt);
+	answered = applyGrants(answered, operationGrants, grantAt);
 	answered = applyRefusals(answered, operationRefusals, answeredAt);
-	return { answered, state };
+	return { answered, state: verified ? stateWithRefusals : answered };
 };
 
 const NO_DELIVERIES: GateInput['delivered'] = {
