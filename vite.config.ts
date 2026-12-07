@@ -98,6 +98,7 @@ export default defineConfig({
       "scripts/**",
       "packages/sdk/**",
       "packages/react-native/**",
+      "packages/nitro-ui/**",
       "packages/swift/**",
       "packages/android/**",
       "packages/native-protocol/**",

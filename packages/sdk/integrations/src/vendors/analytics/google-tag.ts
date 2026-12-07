@@ -1,14 +1,23 @@
 import type { AllConsentNames, Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { runtimeDateValue, vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import {
+	runtimeDateValue,
+	vendorManifestContract,
+} from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import {
 	GOOGLE_CONSENT_MODE_V2_DEFAULT_MAPPING,
 	GTAG_BOOTSTRAP,
 	withOptionalConsentMapping,
 } from '../_shared/google-consent';
-import { readId, skipMissingId } from '../_shared/required-id';
+import { loadModeOption } from '../_shared/remote-options';
+import { readId, skipMissingId } from '../_shared/required-id.model';
 
 declare global {
 	interface Window {
@@ -60,6 +69,12 @@ export const gtagManifest = {
 	},
 } as const satisfies VendorManifest;
 
+/** Google Tag manifest for `loadMode: 'after-consent'`. */
+const gtagAfterConsentManifest = {
+	...gtagManifest,
+	alwaysLoad: undefined,
+} as const satisfies VendorManifest;
+
 /**
  * When the `gtag` helper requests `gtag/js` from Google.
  *
@@ -95,7 +110,7 @@ export interface GtagOptions {
 	 * {
 	 *   necessary: ['security_storage'],
 	 *   functionality: ['functionality_storage'],
-	 *   measurement: ['analytics_storage'],
+	 *   analytics: ['analytics_storage'],
 	 *   marketing: ['ad_storage', 'ad_user_data', 'ad_personalization'],
 	 *   experience: ['personalization_storage'],
 	 * }
@@ -120,7 +135,7 @@ export interface GtagOptions {
 	 * `after-consent` waits for `category` to be allowed, not for a recorded
 	 * choice. Under an `opt-out` or `none` policy, optional categories are
 	 * allowed before a choice, so the script loads on the first page.
-	 * `necessary` is always allowed, so pair this mode with `measurement` or
+	 * `necessary` is always allowed, so pair this mode with `analytics` or
 	 * `marketing`.
 	 *
 	 * After a withdrawal Inth reloads the page by default. With
@@ -130,15 +145,69 @@ export interface GtagOptions {
 	 * @default 'always'
 	 */
 	loadMode?: GtagLoadMode;
-
-	/**
-	 * Deprecated script-level overrides preserved for backwards compatibility.
-	 *
-	 * Prefer manifest-backed options instead of this generic override bag.
-	 * @deprecated
-	 */
-	script?: Partial<Script>;
 }
+
+/**
+ * Builds the serializable manifest behind {@link gtag}. `id` must already be
+ * a trimmed, non-empty tag ID.
+ */
+export const resolveGtagManifest = function resolveGtagManifest({
+	id,
+	config,
+	category,
+	consentMapping,
+	loadMode = 'always',
+}: GtagOptions): ResolvedManifest {
+	const loadModeManifest =
+		loadMode === 'after-consent' ? gtagAfterConsentManifest : gtagManifest;
+	const base =
+		config === undefined
+			? loadModeManifest
+			: {
+					...loadModeManifest,
+					install: loadModeManifest.install.map((step) =>
+						step.type === 'callGlobal' && step.args[0] === 'config'
+							? { ...step, args: ['config', '{{id}}', '{{config}}'] }
+							: step
+					),
+				};
+
+	return getCompiledManifest(withOptionalConsentMapping(base, consentMapping), {
+		category,
+		config,
+		dataLayer: 'dataLayer',
+		gtag: 'gtag',
+		id,
+	});
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'gtag',
+		{
+			category: {
+				default: 'analytics',
+				kind: 'enum',
+				label: 'Consent category',
+				values: ['analytics', 'marketing'],
+			},
+			id: {
+				example: 'G-ABC123XYZ',
+				kind: 'id',
+				label: 'Tag ID',
+				pattern: '^(?:G|GT|AW|DC)-[A-Z0-9]+$',
+				required: true,
+			},
+			loadMode: loadModeOption,
+		},
+		resolveGtagManifest
+	);
 
 /**
  * Creates a Google Tag (gtag.js) script.
@@ -156,62 +225,21 @@ export interface GtagOptions {
  * ```ts
  * gtag({
  * 	id: 'G-XXXXXXXXXX',
- * 	category: 'measurement',
+ * 	category: 'analytics',
  * 	loadMode: 'after-consent',
  * });
  * ```
  */
-export const gtag = function gtag({
-	id,
-	config,
-	category,
-	consentMapping,
-	loadMode = 'always',
-	script,
-}: GtagOptions): Script {
-	const normalizedId = readId(id);
+export const gtag = function gtag(options: GtagOptions): Script {
+	const normalizedId = readId(options.id);
 	if (normalizedId === undefined) {
 		return skipMissingId('gtag', 'id', {
-			category,
+			category: options.category,
 			manifest: gtagManifest,
 		});
 	}
 
-	const base =
-		config === undefined
-			? gtagManifest
-			: {
-					...gtagManifest,
-					install: gtagManifest.install.map((step) =>
-						step.type === 'callGlobal' && step.args[0] === 'config'
-							? { ...step, args: ['config', '{{id}}', '{{config}}'] }
-							: step
-					),
-				};
-	const manifest = withOptionalConsentMapping(base, consentMapping);
-
-	const resolved = resolveManifest(manifest, {
-		category,
-		config,
-		dataLayer: 'dataLayer',
-		gtag: 'gtag',
-		id: normalizedId,
-	});
-
-	if (loadMode === 'after-consent') {
-		resolved.alwaysLoad = undefined;
-	}
-
-	if (!script) {
-		return resolved;
-	}
-
-	return {
-		...resolved,
-		...script,
-		attributes: {
-			...(resolved.attributes ?? {}),
-			...(script.attributes ?? {}),
-		},
-	};
+	return resolvedManifestToScript(
+		resolveGtagManifest({ ...options, id: normalizedId })
+	);
 };

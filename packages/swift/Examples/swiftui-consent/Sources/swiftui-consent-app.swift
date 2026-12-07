@@ -71,7 +71,7 @@ private struct ConsentDashboard: View {
                     Text(consent.ready ? "Consent ready" : "Waiting for consent policy")
                         .accessibilityIdentifier("sample.readiness")
                     Text("Measurement: \(decisionLabel)")
-                        .accessibilityIdentifier("sample.measurement")
+                        .accessibilityIdentifier("sample.analytics")
                     Text(consent.snapshot?.explicitChoice == nil ? "No choice recorded" : "Choice recorded on this device")
                         .accessibilityIdentifier("sample.choice")
                     Button("Privacy settings") {

@@ -1,6 +1,6 @@
 {
 	"name": "@inth/svelte",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "Svelte cookie consent banner for Svelte and SvelteKit, with a consent dialog and preference center. The Svelte package for Inth.",
 	"keywords": [
 		"banner",
@@ -44,12 +44,14 @@
 		"dist",
 		"styles.css",
 		"iab",
-		"!dist/**/__tests__/**",
-		"!dist/**/*.test.*",
-		"!dist/**/*.spec.*",
 		"docs",
 		"AGENTS.md",
-		"SKILL.md"
+		"SKILL.md",
+		"!**/__tests__/**",
+		"!**/__mocks__/**",
+		"!**/*.test.*",
+		"!**/*.spec.*",
+		"!**/*.stories.*"
 	],
 	"type": "module",
 	"sideEffects": [
@@ -63,8 +65,8 @@
 			"devtools": [
 				"./dist/devtools.d.ts"
 			],
-			"dialog-panel": [
-				"./dist/dialog-panel.d.ts"
+			"runtime-provider": [
+				"./dist/runtime-provider.d.ts"
 			],
 			"headless": [
 				"./dist/headless.d.ts"
@@ -106,10 +108,10 @@
 			"svelte": "./dist/devtools.js",
 			"default": "./dist/devtools.js"
 		},
-		"./dialog-panel": {
-			"types": "./dist/dialog-panel.d.ts",
-			"svelte": "./dist/dialog-panel.js",
-			"default": "./dist/dialog-panel.js"
+		"./runtime-provider": {
+			"types": "./dist/runtime-provider.d.ts",
+			"svelte": "./dist/runtime-provider.js",
+			"default": "./dist/runtime-provider.js"
 		},
 		"./testing": {
 			"types": "./dist/testing.d.ts",
@@ -145,6 +147,12 @@
 			"import": "./dist/generated.js",
 			"default": "./dist/generated.js"
 		},
+		"./user-config": {
+			"types": "./dist/user-config.d.ts",
+			"svelte": "./dist/user-config.js",
+			"import": "./dist/user-config.js",
+			"default": "./dist/user-config.js"
+		},
 		"./engine": {
 			"types": "./dist/engine.d.ts",
 			"import": "./dist/engine.js",
@@ -157,8 +165,7 @@
 		}
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "pnpm run prebuild && svelte-package -o dist && pnpm run copy:dist:css && pnpm run clean:dist:test-artifacts && node ../shared/write-translation-entries.mjs dist",
@@ -181,6 +188,7 @@
 	},
 	"devDependencies": {
 		"@inth/conformance": "workspace:*",
+		"@inth/integrations": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",
 		"@sveltejs/kit": "^2.63.0",

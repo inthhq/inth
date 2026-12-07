@@ -1,7 +1,7 @@
 /**
  * `ng add @inth/angular`: adds `provideInth()` to the app's root providers
- * and, unless `components` is false, the consent banner and dialog to the
- * root component. It edits source files once and adds no build steps.
+ * and, unless `components` is false, the consent banner to the root
+ * component. It edits source files once and adds no build steps.
  *
  * The Angular CLI loads this file with `require`, so it builds to CommonJS.
  * `@angular-devkit/schematics`, `@schematics/angular`, `@angular/compiler`
@@ -37,7 +37,7 @@ export interface NgAddOptions {
 	project?: string;
 	/** The backend URL. Empty means the docs' placeholder. */
 	projectUrl?: string;
-	/** Whether to add the banner and dialog to the root component. */
+	/** Whether to add the consent banner to the root component. */
 	components?: boolean;
 }
 
@@ -62,11 +62,6 @@ const DEFAULT_INDENT_UNIT = '  ';
 
 const COMPONENTS = [
 	{ from: PACKAGE_NAME, name: 'ConsentBanner', tag: 'inth-consent-banner' },
-	{
-		from: `${PACKAGE_NAME}/consent-dialog`,
-		name: 'ConsentDialog',
-		tag: 'inth-consent-dialog',
-	},
 ] as const;
 
 const readText = (tree: Tree, path: string): string => tree.readText(path);
@@ -423,10 +418,6 @@ const MODULE_STUBS: Readonly<Record<string, { file: string; text: string }>> = {
 	[PACKAGE_NAME]: {
 		file: '/__inth_angular__.d.ts',
 		text: 'export declare function provideInth(...options: unknown[]): unknown;\nexport declare class ConsentBanner {}\n',
-	},
-	[`${PACKAGE_NAME}/consent-dialog`]: {
-		file: '/__inth_angular_consent_dialog__.d.ts',
-		text: 'export declare class ConsentDialog {}\n',
 	},
 };
 const STUB_TEXT = new Map(
@@ -1190,7 +1181,7 @@ const addToImportsArray = (
 	);
 };
 
-/** Adds `ConsentBanner` and `ConsentDialog` to the bootstrapped component. */
+/** Adds `ConsentBanner` to the bootstrapped component. */
 const addComponents = (
 	tree: Tree,
 	mainFile: string,
@@ -1199,7 +1190,7 @@ const addComponents = (
 ): void => {
 	const manual = (reason: string): void => {
 		context.logger.warn(
-			`${reason} Add ConsentBanner from ${PACKAGE_NAME} and ConsentDialog from ${PACKAGE_NAME}/consent-dialog to your root component's imports, and <inth-consent-banner /> <inth-consent-dialog /> to its template.`
+			`${reason} Add ConsentBanner from ${PACKAGE_NAME} to your root component's imports, and <inth-consent-banner /> to its template.`
 		);
 	};
 
@@ -1345,7 +1336,7 @@ export const ngAdd =
 				// user adds both, so the app never runs half set up.
 				if (outcome.failed) {
 					context.logger.warn(
-						`Add ConsentBanner from ${PACKAGE_NAME} and ConsentDialog from ${PACKAGE_NAME}/consent-dialog to your root component's imports, and <inth-consent-banner /> <inth-consent-dialog /> to its template, once provideInth() is in the providers.`
+						`Add ConsentBanner from ${PACKAGE_NAME} to your root component's imports, and <inth-consent-banner /> to its template, once provideInth() is in the providers.`
 					);
 					return;
 				}

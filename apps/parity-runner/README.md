@@ -1,6 +1,6 @@
 # Cross-framework parity
 
-The runner requires all 16 core stories in each configured React, Svelte, Vue, and Angular Storybook. A missing story or unavailable index fails discovery. Solid is excluded because it supplies primitives, not the core adapter contract.
+The runner requires every core story in each configured React, Svelte, Vue, and Angular Storybook, and the subset Astro ships in the Astro Storybook (`ASTRO_CORE_STORIES` in `tests/parity.spec.ts`: Astro has no Consent Widget or Consent Gate component, and its dialog trigger and link differ from React's by design). Coverage is read from every indexed story, so a run of React against Astro alone still finds the React stories Astro lacks. A missing story or unavailable index fails discovery. Solid is excluded because it supplies primitives, not the core adapter contract.
 
 Capture starts after story rendering and interaction play finish. It includes tagged UI roots portaled into the document body, their complete descendant trees, the accessibility tree, computed styles, dialog evidence, and per-framework screenshots. JSON attachments retain each framework's capture for review.
 
@@ -11,11 +11,12 @@ The DOM comparison recognizes these specific implementation equivalents:
 - Native dialogs and a framework's separate Content/Positioner arrangement share a canonical dialog root. Only the known container wrapper is flattened; extra classes, attributes, roles, or text remain visible. Actual role, name, description, modal state, focus, visibility, positioned shell bounds, and card bounds are compared separately. A card with `tabindex="-1"` remains outside sequential keyboard navigation; the actual focused node is still checked.
 - Known visible-state classes and overlay transition metadata do not determine equality. Computed opacity and visibility still do, including the product of every ancestor opacity on the actual card. Focus evidence includes the actual control role, name, relationships, and child path beneath its nearest test ID, so two untagged controls cannot collapse into one identity.
 - Explicit direction and inherited direction agree only when the computed direction agrees. Known banner/dialog context markers carry the same information as their canonical test IDs.
-- A branding content wrapper can match direct children only for its exact built-in class and slot attributes. Unknown wrappers and content remain in the comparison.
 - Hidden SVG labels and the built-in icon marker class are presentation metadata. SVG paths, view boxes, stroke/fill attributes, and actual size, position, computed paint, and transforms remain compared. Intrinsic dimensions can match CSS dimensions only at the same rendered bounds.
 - Fixed trigger positions can use classes or inline coordinates when their actual bounds agree. Computed position and stacking order remain checked.
 - Small switch variant classes can match the corresponding size attribute. Checked/disabled state remains in the DOM, and computed styles include the switch track and thumb.
 - On an Angular page (one with an `[ng-version]` root), empty attributes named `inth…` are the attribute selectors Angular writes into the DOM: dash-case for components, such as `inth-consent-button=""`, and lowercased camelCase for directives, such as `inthconsentdialoglink=""`. They carry no state. The same attribute outside Angular, or with a value, remains compared.
+- On an Astro page (one carrying the `data-inth-config` script or the `__inthAstroConfig` global it sets), the hooks Astro's client boot reads from its server-rendered markup are ignored by name: `data-inth-action`, `data-inth-dialog`, `data-inth-session`, `data-inth-visible`, `data-inth-default-label`, `data-inth-icon-class` and `data-inth-privacy-choices-link`. Its consent prompt's fixed id prefix `inth-banner` counts as the generated token React's `useId` puts in the same ids. Off an Astro page, or for any other attribute, the markup remains compared.
+- A tagged root records whether it is inert, not whether it carries `inert` itself: a modal surface makes the siblings on its path to `<body>` inert, so which element carries it depends on where the framework portals the surface. Inside a root, `inert` remains compared as written.
 
 Browser regressions cover incorrect dialog semantics, focus, visibility and geometry; wrong heading levels and ID references; changed SVG shape and position; substantive wrappers; and changed switch state or thumb styling. These rules do not permit blanket removal of attributes, classes, or descendants to make a failing story pass.
 
@@ -111,12 +112,23 @@ PARITY_FRAMEWORKS=react,svelte,vue,astro,angular PARITY_SKIP_PIXEL=1 \
 | `SOLID_STORYBOOK_URL` | `http://127.0.0.1:6009` |
 | `ASTRO_STORYBOOK_URL` | `http://127.0.0.1:6010` |
 | `ANGULAR_STORYBOOK_URL` | `http://127.0.0.1:6011` |
-| `PARITY_FRAMEWORKS` | `react,svelte` |
+| `PARITY_FRAMEWORKS` | `react,svelte,vue` (`react,svelte` in `tests/visual-parity.spec.ts`) |
 | `PARITY_SKIP_PIXEL` | unset |
 | `PARITY_DEBUG` | unset — prints the first DOM/a11y diff |
 
-`--ignore-snapshots` skips the per-framework screenshot baselines, which
-are darwin-only. `--update-snapshots` regenerates them.
+`--ignore-snapshots` skips the per-framework screenshot baselines in
+`tests/parity.spec.ts-snapshots/`. CI always passes it, so there are no Linux
+baselines and CI never reads these files: CI's visual checks are the live
+React comparisons above. The committed baselines are macOS (`-darwin`) only,
+a local lock on each framework's own rendering. Regenerate them on a Mac after
+a visual change, deleting the old files first so renamed stories leave none
+behind:
+
+```sh
+rm apps/parity-runner/tests/parity.spec.ts-snapshots/*.png
+PARITY_FRAMEWORKS=react,svelte,vue \
+  bun run --cwd apps/parity-runner test:update-snapshots -g "screenshot baselines"
+```
 
 ## Pairing
 
@@ -143,9 +155,8 @@ PARITY_FRAMEWORKS=react,svelte,vue bun run --cwd apps/parity-runner test:parity 
 ```
 
 This checks all seven tabs and the circular launcher at desktop and mobile
-sizes, in light and dark mode. The Angular Storybook has no DevTools story
-yet, so this comparison leaves Angular out even when `PARITY_FRAMEWORKS`
-names it. It compares the floating panel itself, including
+sizes, in light and dark mode. Astro ships no DevTools component, so this
+comparison leaves Astro out even when `PARITY_FRAMEWORKS` names it. It compares the floating panel itself, including
 its portaled content, through DOM, accessibility, computed styles, and exact
 screenshots. It also rejects horizontal overflow and off-screen placement.
 

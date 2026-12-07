@@ -17,6 +17,12 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--out', type=Path, required=True)
 parser.add_argument('--port', type=int, default=3000)
 parser.add_argument('--scenario', choices=['category', 'iab', 'expiry', 'adapter'], default='category')
+# The contract of the core under test. The Swift core still speaks the older one
+# (/init with policyResolution, /records). The Kotlin core speaks schema 3
+# (/init, /state, /commands, /impressions) and nothing else.
+parser.add_argument('--contract', choices=['records', 'v3'], default='records')
+# Start reachable. The journeys that take the backend down say so with /e2e/network.
+parser.add_argument('--online', action='store_true')
 args = parser.parse_args()
 args.out.mkdir(parents=True, exist_ok=True)
 root = Path(__file__).resolve().parents[4]
@@ -29,7 +35,18 @@ vendor_probes = []
 transport = json.loads((root / 'packages/native-protocol/evaluation-eu-fresh-install.json').read_text())['input']['transport']
 if args.scenario == 'iab':
     transport = {'status': 200, 'body': json.loads((root / 'examples/native/consent-demo/fixtures/iab-init.json').read_text())}
-online = False
+online = args.online
+# Schema 3 init answers: the native consent demo's, so both apps read one fixture.
+V3_INIT = root / 'examples/native/consent-demo/fixtures'
+v3_init = json.loads((V3_INIT / 'v3-choice-init.json').read_text())
+if args.contract == 'v3' and args.scenario == 'iab':
+    sys.exit('No schema 3 IAB init fixture exists yet, so --contract v3 cannot run --scenario iab.')
+# Schema 3 state, one per subject: what /state and /commands answer.
+v3_states = {}
+# Every schema 3 command batch the backend accepted, in order.
+command_batches = []
+# idempotencyKey -> (subjectId, result): a command is recorded once, as on /v1.
+v3_recorded = {}
 # Explicitly authored fixture fallback. No /init identity, receipt or token is exported.
 policy = transport['body']['policyResolution']
 manifest = {'schemaVersion': 2, 'revision': 'app-e2e-offline-policy-1', 'branding': 'c15t', 'hosting': 'inth',
@@ -39,7 +56,7 @@ native_state = {}
 js_block = {}
 # Fixed fixture times, unrelated to the reference app's disclosure ages.
 control = {'now': 1793232000000, 'expiresAt': 1793232001000,
-           'categories': ['necessary', 'functionality', 'experience', 'measurement', 'marketing']} if args.scenario == 'expiry' else {}
+           'categories': ['necessary', 'functionality', 'experience', 'analytics', 'marketing']} if args.scenario == 'expiry' else {}
 saves = []
 # idempotencyKey -> (subjectId, property, response): a key is recorded once, as on /v1.
 recorded = {}
@@ -48,6 +65,9 @@ lock = Lock()
 BASE = '/api/self-host'
 INIT = BASE + '/v1/consent/init'
 RECORDS = BASE + '/v1/consent/records'
+STATE = BASE + '/v1/consent/state'
+COMMANDS = BASE + '/v1/consent/commands'
+IMPRESSIONS = BASE + '/v1/consent/impressions'
 LINK = re.compile(re.escape(BASE) + r'/v1/subjects/([^/]+)/link')
 # The request headers no core may send, pinned by the shared transport fixture.
 HEADER_RULES = json.loads((root / 'packages/native-protocol/transport/cases.json').read_text())['headers']
@@ -84,6 +104,49 @@ def records_problem(body):
             or not set(confirmed) <= set(categories):
         return 'confirmed must name keys of answer.categories'
     return None
+
+
+def v3_state(subject):
+    """The schema 3 state of a subject, empty until its first command."""
+    return v3_states.setdefault(subject, {
+        'adapters': {'device': [], 'known-person': []}, 'grants': [], 'notices': [], 'objections': [],
+        'pendingOptBackIns': [], 'refusals': [], 'revision': 'root', 'revisions': {'device': 'root', 'known-person': 'root'},
+        'rights': [], 'signals': [], 'seq': 0})
+
+
+def v3_wire(subject):
+    return {key: value for key, value in v3_state(subject).items() if key != 'seq'}
+
+
+def v3_apply(subject, command):
+    """Record one command: each decision becomes a grant or a refusal of its operation."""
+    current = v3_state(subject)
+    current['seq'] += 1
+    seq = current['seq']
+    event = 'evt-' + command['idempotencyKey']
+    scope = command.get('scope', 'device')
+    occurred = command.get('occurredAt', '')
+    request = command.get('requestId', '')
+    if command.get('action') == 'acknowledge' and command.get('notice'):
+        current['notices'] = [n for n in current['notices'] if n['scope'] != scope] + [
+            {'deliveredAt': occurred, 'scope': scope, 'version': command['notice'], 'via': 'prompt'}]
+    for decision in command.get('decisions') or []:
+        operation = decision['operation']
+        current['grants'] = [g for g in current['grants'] if (g['operation'], g['scope']) != (operation, scope)]
+        current['refusals'] = [r for r in current['refusals'] if (r['operation'], r['scope']) != (operation, scope)]
+        record = {'at': occurred, 'eventId': event, 'operation': operation, 'purpose': decision['purpose'],
+                  'requestId': request, 'scope': scope, 'seq': seq}
+        if 'activity' in decision:
+            record['activity'] = decision['activity']
+        if decision.get('value') is True and command.get('action') == 'grant':
+            current['grants'].append({**record, 'actor': 'subject', 'legacy': False})
+        else:
+            current['refusals'].append({**record, 'migratedVendorDenial': False})
+    revision = 'r' + str(seq)
+    current['revision'] = revision
+    current['revisions'][scope if scope in current['revisions'] else 'device'] = revision
+    return {'effective': True, 'eventId': event, 'idempotencyKey': command['idempotencyKey'],
+            'resultingRevision': revision, 'status': 'recorded', 'verification': 'verified'}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -136,18 +199,21 @@ class Handler(BaseHTTPRequestHandler):
                 if problem:
                     self.fail(400, 'invalid_request', problem)
                     return
-                self.reply(transport['status'], transport['body'])
+                if args.contract == 'v3':
+                    self.reply(200, v3_init)
+                else:
+                    self.reply(transport['status'], transport['body'])
             elif self.path == '/e2e/control':
                 self.reply(200, control)
             elif self.path == '/e2e/state':
-                self.reply(200, {**state, 'saves': saves, 'native': native_state, 'jsBlock': js_block, 'backendOnline': online, 'vendorProbes': vendor_probes})
+                self.reply(200, {**state, 'saves': saves, 'commandBatches': command_batches, 'native': native_state, 'jsBlock': js_block, 'backendOnline': online, 'vendorProbes': vendor_probes})
             elif self.path == '/health':
                 self.reply(200, {'fixture': 'evaluation-eu-fresh-install'})
             else:
                 self.fail(404, 'not_found', 'unexpected route')
 
     def do_POST(self):
-        global transport, online
+        global transport, online, v3_init
         data = read_body(self)
         if self.vendor(data):
             return
@@ -175,6 +241,12 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 control.update(body)
                 self.reply(200, control)
+            elif self.path == '/e2e/scenario' and args.contract == 'v3':
+                if body.get('kind') != 'notice':
+                    self.reply(409, {'error': 'no schema 3 init fixture for this scenario'})
+                    return
+                v3_init = json.loads((V3_INIT / 'v3-notice-init.json').read_text())
+                self.reply(200, {})
             elif self.path == '/e2e/scenario':
                 fixture = 'notice-init.json' if body.get('kind') == 'notice' else 'iab-init.json'
                 transport = {'status': 200, 'body': json.loads((root / 'examples/native/consent-demo/fixtures' / fixture).read_text())}
@@ -209,8 +281,41 @@ class Handler(BaseHTTPRequestHandler):
                 body['bootstrap'] = json.loads(body['bootstrap']) if body.get('bootstrap') else None
                 state.clear()
                 state.update(body)
-                (args.out / 'native-state.json').write_text(json.dumps({**state, 'saves': saves, 'native': native_state, 'jsBlock': js_block, 'backendOnline': online}, indent=2))
+                (args.out / 'native-state.json').write_text(json.dumps({**state, 'saves': saves, 'commandBatches': command_batches, 'native': native_state, 'jsBlock': js_block, 'backendOnline': online}, indent=2))
                 self.reply(200, {})
+            elif path in (STATE, COMMANDS, IMPRESSIONS) and args.contract == 'v3':
+                if path == COMMANDS:
+                    with (args.out / 'delivery-attempts.jsonl').open('a') as attempts:
+                        attempts.write(json.dumps({'at': time(), 'online': online, 'body': body}) + '\n')
+                if not online:
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                    self.connection.close()
+                    return
+                problem = header_problem(self.headers)
+                if problem:
+                    self.fail(400, 'invalid_request', problem)
+                    return
+                if not isinstance(body, dict) or not isinstance(body.get('subjectId'), str) or not body['subjectId']:
+                    self.fail(400, 'invalid_request', 'subjectId is required')
+                    return
+                subject = body['subjectId']
+                if path == STATE:
+                    self.reply(200, {'state': v3_wire(subject)})
+                elif path == IMPRESSIONS:
+                    self.reply(200, {})
+                else:
+                    results = []
+                    for command in body.get('commands') or []:
+                        key = command.get('idempotencyKey')
+                        if key in v3_recorded and v3_recorded[key][0] != subject:
+                            self.fail(409, 'conflict', 'idempotencyKey was recorded for another subject')
+                            return
+                        # A resend of a recorded command: the same answer, recorded once.
+                        if key not in v3_recorded:
+                            v3_recorded[key] = (subject, v3_apply(subject, command))
+                        results.append(v3_recorded[key][1])
+                    command_batches.append(body)
+                    self.reply(200, {'results': results, 'state': v3_wire(subject)})
             elif path == RECORDS:
                 with (args.out / 'delivery-attempts.jsonl').open('a') as attempts:
                     attempts.write(json.dumps({'at': time(), 'online': online, 'rawHex': data.hex(), 'body': body}) + '\n')

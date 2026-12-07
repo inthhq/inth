@@ -11,10 +11,11 @@
  * @packageDocumentation
  */
 
+import type { ConsentState, ConsentSnapshot } from '../consent-kernel.model';
+import { consentPending } from '../consent-pending';
 import { has } from '../libs/has';
 import { isProductionBuild } from '../libs/is-production';
 import { vendorAxisActive } from '../libs/vendors';
-import type { ConsentState, ConsentSnapshot } from '../types';
 import { isVendorDenied } from './vendor-denial';
 
 /** Undeclared vendor ids already warned about, so each warns once. */
@@ -51,7 +52,7 @@ export const vendorAllowedUnder = function vendorAllowedUnder(
 		(entry) => entry.id === vendorId
 	);
 	if (!vendor) {
-		if (!snapshot.policyPending) {
+		if (!consentPending(snapshot)) {
 			warnUndeclaredVendor(vendorId);
 		}
 		return false;

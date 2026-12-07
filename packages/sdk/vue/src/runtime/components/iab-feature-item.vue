@@ -1,31 +1,20 @@
 <script setup lang="ts">
-import dialogStyles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
-
-import '@inth/sdk/ui/styles/components/iab-consent-dialog.css';
 /**
  * One informational IAB Feature row.
  *
  * TCF Policies v5.0.b forbid showing Features next to a control that cannot
  * be disabled, so this row has no switch, no lock and no per-vendor toggles.
  * It shows the name, the description, the illustrations and the names of
- * the vendors that use the feature, with the same `PreferenceItem` structure
- * and classes as the purpose rows.
+ * the vendors that use the feature.
  */
+import '@inth/sdk/ui/styles/components/iab-surface.css';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import { ref } from 'vue';
 
-import { useConsentConfig, useIabTranslations } from '#inth/composables';
+import { useConsentConfig, useIABTranslations } from '#inth/composables';
 
-import {
-	PreferenceItemContent,
-	PreferenceItemHeader,
-	PreferenceItemLeading,
-	PreferenceItemMeta,
-	PreferenceItemRoot,
-	PreferenceItemTitle,
-	PreferenceItemTrigger,
-} from '../primitives';
+import { slotAttrs } from '../utils/slot-attrs';
 import type { IabProcessedPurpose } from './iab-purpose-item.vue';
-import ChevronRightIcon from './icons/chevron-right-icon.vue';
 
 defineProps<{
 	feature: IabProcessedPurpose;
@@ -34,118 +23,139 @@ defineProps<{
 }>();
 
 const config = useConsentConfig();
+const iabT = useIABTranslations();
 const isExpanded = ref(false);
-const showExamples = ref(false);
-const showVendors = ref(false);
-
-const iabT = useIabTranslations();
-
-const interpolate = function interpolate(
-	template: string | undefined,
-	count: number
-) {
-	return (template ?? '').replace('{count}', String(count));
-};
+const vendorsOpen = ref(false);
 </script>
 
 <template>
-	<PreferenceItemRoot
-		v-model:open="isExpanded"
-		v-bind="config.components?.['iab-purpose-item']?.root"
-		:class="dialogStyles.purposeItem"
+	<div
+		v-bind="
+			slotAttrs(config.components?.['iab-purpose-item']?.root, iabStyles.row)
+		"
 		:data-testid="testId ?? `feature-item-${feature.id}`"
-		no-style
 	>
 		<div
-			v-bind="config.components?.['iab-purpose-item']?.header"
-			:class="dialogStyles.purposeHeader"
+			v-bind="
+				slotAttrs(
+					config.components?.['iab-purpose-item']?.header,
+					iabStyles.rowMain
+				)
+			"
 		>
-			<PreferenceItemTrigger
-				v-bind="config.components?.['iab-purpose-item']?.trigger"
-				:class="dialogStyles.purposeTrigger"
+			<button
+				type="button"
+				v-bind="
+					slotAttrs(
+						config.components?.['iab-purpose-item']?.trigger,
+						iabStyles.rowTrigger
+					)
+				"
+				:aria-expanded="isExpanded"
+				@click="isExpanded = !isExpanded"
 			>
-				<PreferenceItemLeading>
-					<ChevronRightIcon
-						aria-hidden="true"
-						:class="dialogStyles.purposeArrow"
-						:expanded="isExpanded"
-					/>
-				</PreferenceItemLeading>
-				<PreferenceItemHeader :class="dialogStyles.purposeInfo">
-					<PreferenceItemTitle :class="dialogStyles.purposeName">
-						{{ feature.name }}
-					</PreferenceItemTitle>
-					<PreferenceItemMeta :class="dialogStyles.purposeMeta">
+				<svg
+					aria-hidden="true"
+					:class="iabStyles.chevron"
+					:data-open="isExpanded"
+					fill="none"
+					height="14"
+					stroke="currentColor"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					stroke-width="2"
+					viewBox="0 0 24 24"
+					width="14"
+				>
+					<path d="m9 18 6-6-6-6" />
+				</svg>
+				<span :class="iabStyles.rowMeta">
+					<span :class="iabStyles.rowTitle">{{ feature.name }}</span>
+					<span
+						v-if="feature.vendors.length > 0"
+						:class="iabStyles.rowSub"
+					>
+						{{ feature.vendors.length }}
 						{{
-							interpolate(
-								iabT?.preferenceCenter?.purposeItem?.partners,
-								feature.vendors.length
-							)
+							feature.vendors.length === 1
+								? iabT.preferenceCenter.vendorList.partnerSingular
+								: iabT.preferenceCenter.vendorList.partnerPlural
 						}}
-					</PreferenceItemMeta>
-				</PreferenceItemHeader>
-			</PreferenceItemTrigger>
+					</span>
+				</span>
+			</button>
 		</div>
 
-		<PreferenceItemContent
-			:inner-attrs="config.components?.['iab-purpose-item']?.content"
-			:inner-class="dialogStyles.purposeContent"
-			:no-style="false"
+		<div
+			:class="iabStyles.details"
+			:data-open="isExpanded"
+			:inert="!isExpanded || undefined"
 		>
-			<p :class="dialogStyles.purposeDescription">{{ feature.description }}</p>
-
-			<div
-				v-if="feature.illustrations.length > 0"
-				v-bind="config.components?.['iab-purpose-item']?.examples"
-			>
-				<PreferenceItemRoot
-					v-model:open="showExamples"
-					no-style
+			<div :class="iabStyles.detailsInner">
+				<div
+					v-bind="
+						slotAttrs(
+							config.components?.['iab-purpose-item']?.content,
+							iabStyles.detailsBody
+						)
+					"
 				>
-					<PreferenceItemTrigger :class="dialogStyles.examplesToggle">
-						<ChevronRightIcon
-							aria-hidden="true"
-							style="height: 0.75rem; width: 0.75rem"
-							:expanded="showExamples"
-						/>
-						{{ iabT?.preferenceCenter?.purposeItem?.examples }} ({{
-							feature.illustrations.length
-						}})
-					</PreferenceItemTrigger>
-					<PreferenceItemContent :no-style="false">
-						<ul :class="dialogStyles.examplesList">
-							<li
-								v-for="illustration in feature.illustrations"
-								:key="illustration"
+					<p
+						v-if="feature.description"
+						:class="iabStyles.detailsCopy"
+					>
+						{{ feature.description }}
+					</p>
+
+					<ul
+						v-if="feature.illustrations.length > 0"
+						v-bind="config.components?.['iab-purpose-item']?.examples"
+						:class="iabStyles.purposeSubList"
+					>
+						<li
+							v-for="(illustration, index) in feature.illustrations"
+							:key="`${index}-${illustration}`"
+						>
+							{{ illustration }}
+						</li>
+					</ul>
+
+					<!-- Vendors using the feature: names only, no controls (TCF Policies v5.0.b) -->
+					<div
+						v-if="feature.vendors.length > 0"
+						v-bind="config.components?.['iab-purpose-item']?.vendors"
+					>
+						<button
+							type="button"
+							:class="iabStyles.rowTrigger"
+							:aria-expanded="vendorsOpen"
+							@click="vendorsOpen = !vendorsOpen"
+						>
+							<svg
+								aria-hidden="true"
+								:class="iabStyles.chevron"
+								:data-open="vendorsOpen"
+								fill="none"
+								height="14"
+								stroke="currentColor"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								viewBox="0 0 24 24"
+								width="14"
 							>
-								{{ illustration }}
-							</li>
-						</ul>
-					</PreferenceItemContent>
-				</PreferenceItemRoot>
-			</div>
-
-			<!-- Vendors using the feature: names only, no controls -->
-			<div
-				v-if="feature.vendors.length > 0"
-				v-bind="config.components?.['iab-purpose-item']?.vendors"
-			>
-				<PreferenceItemRoot
-					v-model:open="showVendors"
-					no-style
-				>
-					<PreferenceItemTrigger :class="dialogStyles.vendorsToggle">
-						<ChevronRightIcon
-							aria-hidden="true"
-							style="height: 0.75rem; width: 0.75rem"
-							:expanded="showVendors"
-						/>
-						{{ iabT?.preferenceCenter?.vendorList?.iabVendorsHeading }} ({{
-							feature.vendors.length
-						}})
-					</PreferenceItemTrigger>
-					<PreferenceItemContent :no-style="false">
-						<ul :class="dialogStyles.examplesList">
+								<path d="m9 18 6-6-6-6" />
+							</svg>
+							<span :class="iabStyles.rowSub">
+								{{ iabT.preferenceCenter.vendorList.iabVendorsHeading }} ({{
+									feature.vendors.length
+								}})
+							</span>
+						</button>
+						<ul
+							v-if="vendorsOpen"
+							:class="iabStyles.purposeSubList"
+						>
 							<li
 								v-for="vendor in feature.vendors"
 								:key="vendor.id"
@@ -153,9 +163,9 @@ const interpolate = function interpolate(
 								{{ vendor.name }}
 							</li>
 						</ul>
-					</PreferenceItemContent>
-				</PreferenceItemRoot>
+					</div>
+				</div>
 			</div>
-		</PreferenceItemContent>
-	</PreferenceItemRoot>
+		</div>
+	</div>
 </template>

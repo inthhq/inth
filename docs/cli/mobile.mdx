@@ -37,7 +37,7 @@ Setup adds the plugin entry, with the project URL and the categories your app of
         "@inth/react-native/expo-plugin",
         {
           "projectUrl": "https://your-project.inth.app",
-          "consentCategories": ["necessary", "measurement", "marketing"]
+          "consentCategories": ["necessary", "analytics", "marketing"]
         }
       ]
     ]
@@ -57,7 +57,7 @@ Then build a native app with `npx expo prebuild`, and `npx expo run:ios` or `npx
 | --- | --- |
 | `--backend-url <url>` | Required. The project URL from your Inth dashboard, such as `https://your-project.inth.app`. |
 | `--privacy-policy-url <url>` | Required. Your privacy policy, which the consent screens link to on every platform. It must be https with a DNS name or IPv4 host, as the iOS and Android screens require, so plain http is refused even on a loopback host. |
-| `--categories <list>` | Comma-separated categories the app offers: `functionality`, `experience`, `measurement` or `marketing`. `necessary` is always included. Defaults to `measurement,marketing`. |
+| `--categories <list>` | Comma-separated categories the app offers: `functionality`, `experience`, `analytics` or `marketing`. `necessary` is always included. Defaults to `analytics,marketing`. |
 | `--overwrite` | Replace an existing plugin entry and provider file. |
 | `--dry-run` | Show the files and steps without writing anything. It does not turn on the SDK's `dryRun` option. |
 | `--json` | Print the result as JSON. |
@@ -89,4 +89,4 @@ inth mobile setup --backend-url https://your-project.inth.app \
 
 ## Can setup bundle the policy for a first launch without network?
 
-Not yet. The Expo plugin's `bundleManifest` option fetches the hosted policy at prebuild with a manifest command that the Inth CLI does not have yet, so setup does not turn it on. To cover a first launch without network now, define the policy in code, as `docs/frameworks/react-native/offline.md` in the React Native package describes.
+No. The mobile SDKs fetch policy from your Inth project and cache it after the first answer. Until a fresh install reaches the project, every optional category stays denied. `docs/frameworks/react-native/offline.md` in the React Native package describes what works without network.

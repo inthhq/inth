@@ -1,7 +1,7 @@
+import type { HydrationRecords } from '../packages/sdk/core/src/consent-kernel.model';
 import type { ConsentPresentation } from '../packages/sdk/core/src/libs/policy-actions';
 import type { ProviderTransportFactory } from '../packages/sdk/core/src/transports/mode';
 import { createOfflineTransport } from '../packages/sdk/core/src/transports/offline';
-import type { HydrationRecords } from '../packages/sdk/core/src/types';
 import {
 	createPolicyRuleFingerprints,
 	normalizePolicyRule,
@@ -14,7 +14,7 @@ import type {
 } from '../packages/sdk/schema/src/types';
 
 export const storybookPolicy: PolicyRule = {
-	categories: ['functionality', 'measurement', 'experience', 'marketing'],
+	categories: ['functionality', 'analytics', 'experience', 'marketing'],
 	id: 'storybook',
 	match: { fallback: true, isDefault: true },
 	model: 'opt-in',
@@ -26,6 +26,15 @@ export const storybookIABPolicy: PolicyRule = {
 	...storybookPolicy,
 	id: 'storybook-iab',
 	model: 'iab',
+};
+
+export const storybookOptOutPolicy: PolicyRule = {
+	...storybookPolicy,
+	id: 'storybook-opt-out',
+	model: 'opt-out',
+	privacySignals: { gpc: { denyCategories: ['marketing', 'analytics'] } },
+	prompt: 'notice',
+	rights: ['disclosure', 'preferences', 'opt-out'],
 };
 
 /**
@@ -68,11 +77,18 @@ export const storybookPolicyResolution: PolicyResolution = resolvePolicyRules({
 	rules: [storybookPolicy],
 });
 
+export const storybookOptOutPolicyResolution: PolicyResolution =
+	resolvePolicyRules({
+		countryCode: 'US',
+		regionCode: 'CA',
+		rules: [storybookOptOutPolicy],
+	});
+
 /**
  * Shared story presentation. The prompt keeps the resolver's non-blocking
  * default (a labelled region that never steals focus); the preference dialog
  * keeps its blocking default (backdrop, focus trap, scroll lock). Stories
- * that need a blocking banner pass `blocking` or the legacy `trapFocus`.
+ * that need a blocking banner pass `blockUntilChoice`.
  */
 export const storybookPresentation: ConsentPresentation = {
 	preferences: {
@@ -109,7 +125,7 @@ export const storybookVendors: Vendor[] = [
 		privacyPolicyUrl: 'https://policies.google.com/privacy',
 	},
 	{
-		category: 'measurement',
+		category: 'analytics',
 		id: 'google-analytics',
 		name: 'Google Analytics',
 		privacyPolicyUrl: 'https://policies.google.com/privacy',
@@ -118,10 +134,10 @@ export const storybookVendors: Vendor[] = [
 
 /** Marketing and measurement on, so every vendor switch is live. */
 export const storybookVendorStoredConsent: Record<string, boolean> = {
+	analytics: true,
 	experience: false,
 	functionality: false,
 	marketing: true,
-	measurement: true,
 	necessary: true,
 };
 
@@ -161,5 +177,92 @@ export const seedStorybookChoice = (
 export const storybookIABPresentation: ConsentPresentation = {
 	...storybookPresentation,
 	preferences: { ...storybookPresentation.preferences, blocking: true },
-	prompt: { ...storybookPresentation.prompt, blocking: true },
+	prompt: { ...storybookPresentation.prompt, blockUntilChoice: true },
+};
+
+/** Stored grants under an opt-out policy; opted-out categories still show off. */
+export const storybookOptOutStoredConsent: Record<string, boolean> = {
+	analytics: true,
+	experience: true,
+	functionality: true,
+	marketing: true,
+	necessary: true,
+};
+
+/** Fixed timestamp for deterministic opt-out receipt stories. */
+export const STORYBOOK_OPT_OUT_RECORDED_AT = Date.UTC(2026, 0, 15, 12, 0, 0);
+
+/** Fixed local reference for deterministic opt-out receipt stories. */
+export const STORYBOOK_OPT_OUT_REFERENCE =
+	'0193e5a8-8a00-7d3a-9b1c-6e3f8a0b1c2d';
+
+/** Initial choice and opt-out records for the opt-out widget and dialog stories. */
+export const storybookOptOutRecords = (
+	kind: 'request' | 'gpc' | 'account'
+): HydrationRecords => {
+	const records: HydrationRecords = {
+		choice: storybookChoiceRecord(
+			storybookOptOutStoredConsent,
+			storybookOptOutPolicy
+		),
+		optOut: {
+			heldBy: kind === 'account' ? 'person' : 'device',
+			method: kind === 'gpc' ? 'gpc' : 'button',
+			recordedAt: STORYBOOK_OPT_OUT_RECORDED_AT,
+			rights: ['sale', 'share'],
+		},
+	};
+	if (kind === 'gpc') {
+		records.optOutGpcReported = true;
+	}
+	return records;
+};
+
+/** Variants for the five opt-out confirmation receipt stories. */
+export type StorybookOptOutConfirmationKind =
+	| 'request'
+	| 'confirmed'
+	| 'account-covered'
+	| 'signal'
+	| 'account-adopted';
+
+/** Seeded opt-out records for the opt-out confirmation receipt stories. */
+export const storybookOptOutConfirmationRecords = (
+	kind: StorybookOptOutConfirmationKind
+): HydrationRecords => {
+	if (kind === 'account-adopted') {
+		return {
+			optOut: {
+				heldBy: 'person',
+				method: 'propagated',
+				recordedAt: STORYBOOK_OPT_OUT_RECORDED_AT,
+				rights: ['sale', 'share', 'targeted_ads'],
+			},
+			optOutRightsConfirmed: true,
+		};
+	}
+	if (kind === 'signal') {
+		return {
+			optOut: {
+				heldBy: 'device',
+				method: 'gpc',
+				recordedAt: STORYBOOK_OPT_OUT_RECORDED_AT,
+				rights: ['sale', 'share'],
+			},
+			optOutGpcReported: true,
+			optOutLocalAct: 'gpc',
+			optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
+		};
+	}
+	return {
+		optOut: {
+			heldBy: kind === 'account-covered' ? 'both' : 'device',
+			method: 'button',
+			recordedAt: STORYBOOK_OPT_OUT_RECORDED_AT,
+			rights: ['sale', 'share'],
+		},
+		optOutLocalAct: 'button',
+		optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
+		optOutRightsConfirmed: kind === 'confirmed' || kind === 'account-covered',
+	};
 };

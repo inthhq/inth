@@ -1,56 +1,42 @@
 /**
- * The browser manifest mode for ES module builds. The resolver lives in
- * `@inth/sdk/transports/manifest-browser`, shared with every adapter that
- * resolves a manifest in the browser; this wrapper adds the policy and
- * backend URL the build integration downloaded as defaults.
+ * Manifest mode for the browser SDK: resolves `/v1/consent/manifest` and
+ * `/v1/consent/wording` on the policies session (`createManifestTransport`),
+ * falling back to `/v1/consent/init` when a territory or wording cannot be
+ * answered from the manifest table.
  */
-import {
-	projectUrl as builtProjectUrl,
-	snapshot,
-} from '@inth/sdk-core/generated';
-import {
-	manifest as browserManifest,
-	withBuildDefaults,
-} from '@inth/sdk-core/transports/manifest-browser';
-import type {
-	BrowserManifestModeFactory,
-	BrowserManifestOptions,
-} from '@inth/sdk-core/transports/manifest-browser';
+
+/** Options for {@link manifest}. */
+export interface ManifestModeOptions {
+	/** Project URL serving `/v1/consent/manifest` and `/v1/consent/wording`. */
+	projectUrl?: string;
+	/** Known visitor territory (`country` / `region`) for table lookups. */
+	inputs?: {
+		country?: string;
+		region?: string;
+	};
+	/** Explicit territory code such as `'DE'` or `'US-CA'`. */
+	territory?: string | null;
+	/** Custom fetch implementation. */
+	fetch?: typeof globalThis.fetch;
+	/** Extra headers sent with manifest and init requests. */
+	headers?: Record<string, string>;
+}
+
+/** Serializable manifest mode descriptor consumed by `init()` and `createConsentClient()`. */
+export interface BrowserManifestMode extends ManifestModeOptions {
+	readonly type: 'manifest';
+}
 
 /**
- * Resolve the policy in the browser from the backend's consent manifest.
- *
- * Without options it uses what `consentManifest()` from `@inth/sdk/build`
- * downloaded: the snapshot and the backend URL from
- * `VITE_INTH_PROJECT_URL`, both served as
- * `@inth/sdk/generated`. Without a
- * snapshot, such as in dev after a failed fetch, it fetches
- * `${projectUrl}/manifest` at runtime. Saves go to the backend either way.
- * With `manifestUrl` or `source: 'runtime'`, also pass `source: 'runtime'`
- * to `consentManifest()`, so the build downloads no snapshot.
- *
- * @param options - Overrides: your own `snapshot`, `source: 'runtime'`, a
- * `manifestUrl`, a `projectUrl`, or the visitor's location as `inputs`.
- * @returns A transport factory for `mode`, carrying its options.
- * @throws {Error} When no snapshot, manifest URL or backend URL is known.
- * @example
- * ```ts
- * import { init, manifest } from '@inth/sdk';
- *
- * init({ mode: manifest() });
- * ```
+ * Resolve the visitor's policy from `/v1/consent/manifest` and
+ * `/v1/consent/wording` with fallback to `/v1/consent/init`.
  */
-export const manifest = function manifest(
-	options: BrowserManifestOptions = {}
-): BrowserManifestModeFactory {
-	return browserManifest(
-		withBuildDefaults(options, { projectUrl: builtProjectUrl, snapshot })
-	);
+export const manifest = function manifest<
+	Options extends ManifestModeOptions = ManifestModeOptions,
+>(
+	// Generic so a `projectUrl` given here is known to the client's option
+	// types, which then need no second `projectUrl` beside `mode`.
+	options: Options = {} as Options
+): BrowserManifestMode & Options {
+	return { ...options, type: 'manifest' };
 };
-
-// oxlint-disable-next-line oxc/no-barrel-file -- Part of the public `manifest` export of @inth/sdk.
-export { manifestNeedsLocation } from '@inth/sdk-core/transports/manifest-location';
-export type {
-	BrowserManifestModeFactory,
-	BrowserManifestOptions as ManifestModeOptions,
-} from '@inth/sdk-core/transports/manifest-browser';

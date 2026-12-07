@@ -1,9 +1,4 @@
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/react';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/react';
 import type { InthProviderCallbacks } from '@inth/react';
 import { defineExperiment } from '@inth/sdk/engine';
 import type { ReactNode } from 'react';
@@ -19,7 +14,9 @@ const backend = {
 // `control` is the stock banner. `wall` blocks the page until the visitor
 // chooses.
 const bannerExperiment = defineExperiment({
-	arms: { wall: { prompt: { variant: 'wall' } } },
+	arms: {
+		wall: { prompt: { container: { position: 'center', type: 'card' } } },
+	},
 	id: 'banner-shape',
 });
 
@@ -74,9 +71,8 @@ export const Consent = ({
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

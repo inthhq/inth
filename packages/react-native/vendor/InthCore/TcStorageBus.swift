@@ -63,18 +63,21 @@ enum TcStorageBus {
                 TcStorageBusKeys.cmpSdkVersion: .number(c.cmpVersion)]
     }
 
-    static func values(for envelope: StoredEnvelope, configuration: IABConfiguration? = nil) -> [String: TcBusValue] {
+    /// Derive the `IABTCF_*` storage bus table for a policies session.
+    static func sessionValues(
+        isIAB: Bool,
+        configuration: IABConfiguration?,
+        gvl: GlobalVendorList?,
+        iabConsent: IABCommittedConsent?,
+        policyReady: Bool
+    ) -> [String: TcBusValue] {
         var values = detection(configuration)
-        if let gvl = envelope.snapshot.iab?.gvl {
+        if isIAB, let gvl {
             values[TcStorageBusKeys.policyVersion] = .number(gvl.tcfPolicyVersion)
         }
-        guard !envelope.snapshot.policyPending, envelope.snapshot.resolution.status == .matched else { return values }
-        let isIAB: Bool
-        if case let .resolved(resolved) = PolicyWireReader.read(envelope.policyResolution) {
-            isIAB = resolved.policy.model == .iab
-        } else { isIAB = false }
+        guard policyReady else { return values }
         values[TcStorageBusKeys.gdprApplies] = .number(isIAB ? 1 : 0)
-        if isIAB, let saved = envelope.iabConsent {
+        if isIAB, let saved = iabConsent {
             values.merge(decisionValues(saved)) { _, new in new }
         }
         return values
@@ -137,6 +140,9 @@ public final class UserDefaultsStorageBus: TcStorageBusWriting, @unchecked Senda
     private let defaults: UserDefaults
     private let lock = NSRecursiveLock()
     private let onWriteFailure: @Sendable () -> Void
+    /// Who else hears of a refused publication: the core that writes through this
+    /// bus, so a failure reaches its event stream instead of passing in silence.
+    private var reporters: [@Sendable () -> Void] = []
     /// The last table this instance published in full and read back, or `nil` before
     /// the first write and after a refused one.
     private var lastPublished: [String: TcBusValue]?
@@ -201,6 +207,15 @@ public final class UserDefaultsStorageBus: TcStorageBusWriting, @unchecked Senda
     private func refusePublication() {
         for key in Self.ownedNames { defaults.removeObject(forKey: key) }
         onWriteFailure()
+        for report in reporters { report() }
+    }
+
+    /// Also call `report` whenever a publication is refused. Runs under this bus's
+    /// lock, on the writing thread.
+    func addFailureReporter(_ report: @escaping @Sendable () -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        reporters.append(report)
     }
     public func clear() { write([:]) }
 }

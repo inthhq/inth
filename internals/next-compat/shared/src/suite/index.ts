@@ -377,9 +377,11 @@ export const defineCompatSuite = function defineCompatSuite({
 						}
 						case 'ssr-stream': {
 							// The layout handed the root the pending promise. The
-							// server still called /init with the forwarded country, the
-							// browser did not, and the banner followed the shell in a
-							// later chunk of the same response.
+							// server still called /init with the forwarded country, and
+							// the banner followed the shell in a later chunk of the same
+							// response. The streamed state carries the server's /init
+							// answer, and the browser session answers its first init()
+							// from it, so the browser sends none.
 							expect(serverSide.length).toBeGreaterThanOrEqual(1);
 							expect(serverSide[0]?.headers['x-inth-country']).toBe(
 								TEST_COUNTRY
@@ -596,18 +598,22 @@ export const defineCompatSuite = function defineCompatSuite({
 			});
 			await page.goto(`${baseURL}${scenario.path}`, { waitUntil: 'load' });
 			await waitForInit(page);
-			await page.click('[data-testid="consent-banner-customize-button"]');
-			const card = page.locator('[data-testid="consent-dialog-card"]');
-			await card.waitFor({ state: 'visible', timeout: 30_000 });
+			// Focus and Enter on the footer link so the banner covering the footer
+			// cannot intercept a click; this reopens the banner in settings and
+			// loads the deferred panel stylesheets.
+			const dialogLink = page.locator('[data-testid="privacy-choices-link"]');
+			await dialogLink.focus();
+			await dialogLink.press('Enter');
+			const panel = page.locator(
+				'[data-testid="consent-banner-expand-panel"][data-open="true"]'
+			);
+			await panel.waitFor({ state: 'visible', timeout: 30_000 });
 
-			// `.card` in the dialog's rules: `position: relative; display: flex`.
-			// An unstyled card is a static block.
+			// `.panel` in `inth-expand` sets `display: grid`.
+			// An unstyled panel is a plain block.
 			expect(
-				await card.evaluate((element) => {
-					const style = getComputedStyle(element);
-					return { display: style.display, position: style.position };
-				})
-			).toEqual({ display: 'flex', position: 'relative' });
+				await panel.evaluate((element) => getComputedStyle(element).display)
+			).toBe('grid');
 			if (styles === 'automatic') {
 				const nonces = await page
 					.locator('style[data-inth-styles="inth-dialog"]')

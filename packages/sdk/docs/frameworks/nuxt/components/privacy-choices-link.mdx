@@ -1,0 +1,41 @@
+---
+title: PrivacyChoicesLink
+description: Add a globally registered PrivacyChoicesLink to your Nuxt footer so visitors can reopen ConsentBanner in settings.
+group: frameworks
+---
+
+Add a footer link that reopens `ConsentBanner` in settings. Its label comes
+from the visitor's policy. It shows the California Privacy Protection Agency
+opt-out icon only when a right in the policy asks for it, as California's does.
+
+## Add the link to your footer
+
+`@inth/nuxt` registers `PrivacyChoicesLink` globally, so place it in your
+footer beside `<InthProvider />` without an import:
+
+{/* example: fragment */}
+
+```vue title="app/app.vue"
+<template>
+	<InthProvider />
+	<NuxtPage />
+	<footer>
+		<nav aria-label="Legal">
+			<NuxtLink to="/privacy">Privacy policy</NuxtLink>
+			<NuxtLink to="/terms">Terms</NuxtLink>
+			<PrivacyChoicesLink class="footer-link" />
+		</nav>
+	</footer>
+</template>
+```
+
+<import src="../../../shared/vue/components/privacy-choices-link.mdx#behavior" />
+
+<import src="../../../shared/vue/components/privacy-choices-link.mdx#accessibility" />
+
+<import src="../../../shared/vue/components/privacy-choices-link.mdx#verify" />
+
+## Next steps
+
+- [ConsentBannerTrigger](/docs/frameworks/nuxt/components/consent-banner-trigger):
+  use a floating corner button instead.

@@ -12,21 +12,6 @@ The banner, dialog, widget, gate placeholder, and IAB surfaces read their text f
 
 The browser bundle carries English only. Other languages arrive from Inth or from messages you pass.
 
-## Change the copy for one banner
-
-`ConsentBanner` accepts `title`, `description`, `acceptButtonText`, `rejectButtonText`, `customizeButtonText`, and `dismissButtonText`. These props override copy in every mode:
-
-{/* example: fragment */}
-
-```svelte
-<ConsentBanner
-	title="Cookies on this site"
-	rejectButtonText="Reject optional"
-/>
-```
-
-These props replace text in every language, so pass strings in the page's language or compute them from your own i18n library.
-
 ## Change the copy site-wide
 
 Pass `i18n` to the provider. `messages` holds partial translations per language; keys you omit keep Inth's copy:
@@ -49,16 +34,16 @@ In `testing()` mode, `i18n` is the only source of copy and applies from the firs
 | `cookieBanner.noticeTitle`, `cookieBanner.noticeDescription` | Notice banner heading and body. |
 | `common.acceptAll`, `common.rejectAll`, `common.customize`, `common.save` | Banner and dialog buttons. |
 | `common.acknowledge` | The notice's dismiss button. |
-| `common.securedBy` | The "Secured by" tag. |
+| `common.securedBy` | The "Consent by" tag. |
 | `consentManagerDialog.title`, `consentManagerDialog.description` | Preference dialog heading and body. |
-| `consentTypes.<category>.title`, `consentTypes.<category>.description` | A category's name and description, such as `consentTypes.measurement.title`. |
+| `consentTypes.<category>.title`, `consentTypes.<category>.description` | A category's name and description, such as `consentTypes.analytics.title`. |
 | `consentGate.title`, `consentGate.actionButton` | The `ConsentGate` placeholder. `{category}` is replaced by the category title. |
 
 [Copy and translations](/docs/customization/translations) covers wording for each action and testing long labels.
 
 ## Switch the language
 
-`getConsentManager().setLanguage(code)` switches the language and resolves the policy again, so Inth returns copy in the new language and your `i18n` messages for that language apply on top. Call it from your language switcher's event handler. Otherwise, the visitor's language comes from the `Accept-Language` header or `overrides.language` on the provider.
+`getConsentStore().setLanguage(code)` switches the language and resolves the policy again, so Inth returns copy in the new language and your `i18n` messages for that language apply on top. Call it from your language switcher's event handler. Otherwise, the visitor's language comes from the `Accept-Language` header or `overrides.language` on the provider.
 
 The root of the banner, dialog, and widget sets `dir` from the active language, so right-to-left languages such as Hebrew lay out properly.
 

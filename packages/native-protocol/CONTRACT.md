@@ -38,7 +38,7 @@ own:
                     asks for a choice instead of coming up deny-all. What that
                     evaluation answers, and where it still differs from the web
                     kernel, is the three paragraphs below plus
-                    `docs/internal/evaluator-parity.md`.
+                    `packages/sdk/docs/internal/evaluator-parity.md`.
     TC string       explicit native CMP/publisher configuration and complete IAB
                     choices feed the existing native codecs. Choices, TC bytes,
                     consent version and exact pending HTTP body commit together
@@ -55,7 +55,7 @@ own:
                     @inth/sdk-translations through the generated IABCopy /
                     IabCopy tables, and category-mode copy through the
                     generated ConsentCopy table, in the policy's language
-                    (`bun run generate:native-iab-copy`).
+                    (`bun scripts/generate-native-iab-copy.ts`).
     Consent Mode    Google Consent Mode v2 maps categories to signals
                     exactly as the web does. The mapping lives in
                     packages/sdk/integrations/src/vendors/_shared/google-consent.ts;
@@ -66,19 +66,46 @@ own:
                     Kotlin and resolveGoogleConsentMode in React Native are
                     tested against that file. Firebase helpers send its four
                     Firebase types; later vendor helpers read the same mapping.
+    Policy surface  a matched rule may carry `surface: { container?,
+                    edgeStyle?, blocking? }` and `fingerprints.presentation`.
+                    Both cores read them as readPolicyResolutionWire does:
+                    strictly (an unknown key, container type, position,
+                    edge, side, edge style or blocking constraint is
+                    `unsupported-contract`; a wrong JSON type, a `required`
+                    blocking on a rule that cannot block, or a surface without
+                    its presentation fingerprint is `invalid-payload`, and
+                    either fails closed like any unreadable policy), then in
+                    canonical form (default position, edge or side filled in,
+                    a card's edge style dropped, a blocking constraint the
+                    rule implies dropped, an empty surface read as none).
+                    The snapshot's `resolution` carries the canonical
+                    `surface` and the `layout` it resolves to on a phone with
+                    no host presentation (`type`, `placement`, `flow`,
+                    `blocking`, `edgeStyle`, from `resolveLayout` in
+                    @inth/sdk-core); both keys are absent under a rule without
+                    a surface, so that snapshot is unchanged. `surface` never
+                    reaches the evaluator and is in no consent fingerprint.
+                    packages/native-protocol/policy-surface/cases.json pins it;
+                    packages/sdk/core/src/libs/__tests__/policy-surface-native-fixture.test.ts
+                    regenerates it from the web reader and fails when it is
+                    stale, and both cores run every case. The stock SwiftUI
+                    and Compose first layers do not draw the layout: each is
+                    a full page under every container, and only its × follows
+                    the envelope's `blocking` (see the screen payload below).
 
     IAB GPP         off until the host passes `gpp` (Kotlin NativeConfig.gpp,
                     Swift CoreConfig.gpp, the Expo plugin's `gpp` option). Then
                     both cores derive one GPP string per state, publish it as
                     `snapshot.gppString`, and write the IABGPP_* rows in the
-                    same publication as the IABTCF_* rows. Sections: US National
-                    (usnat, MSPA version 2) and TCF EU (the committed TC String,
-                    unchanged). See "IAB GPP" at the end of this document.
+                    same publication as the IABTCF_* rows. Sections: the US
+                    state sections web encodes, US National (usnat, MSPA
+                    version 2) and TCF EU (the committed TC String, unchanged).
+                    See "IAB GPP" at the end of this document.
 
-`docs/internal/native-iab-commits.mdx` defines the native commit, migration,
+`packages/sdk/docs/internal/native-iab-commits.mdx` defines the native commit, migration,
 withdrawal and delivery contract, including the storage adapter requirements.
 
-`docs/internal/tcf-mobile.md` records the sources behind all of that, including
+`packages/sdk/docs/internal/tcf-mobile.md` records the sources behind all of that, including
 the Keychain-versus-shared-defaults trade-off the bus forces.
 
 An IAB rule is evaluated by copying the web kernel rather than by inventing a
@@ -87,7 +114,7 @@ core could quietly grant more than the web does. An in-scope category is denied
 until a current explicit choice grants it: `defaultPermission` in
 `packages/sdk/core/src/consent-record/evaluate.ts` permits an in-scope category only
 for `model === 'opt-out' || model === 'none'`, so `iab` and `opt-in` answer the
-same way, and `docs/internal/evaluator-parity.md` measured that identity cell by
+same way, and `packages/sdk/docs/internal/evaluator-parity.md` measured that identity cell by
 cell. `necessary` is granted and is not the rule's to take: the web evaluator
 seeds `permissions` with `necessary: true` and never revisits it, and its GPC
 check refuses a mapping that names `necessary`. The prompt is `choice` and
@@ -114,7 +141,7 @@ there: permissive allows, strict refuses. Both kernels instead answer the model
 default, so today an IAB rule with a permissive scope withholds the categories it
 never named. This lane changed neither that branch's answer nor `opt-in`'s, and
 an `iab` case added to it inherits exactly what `opt-in` already did; divergence 1
-in `docs/internal/evaluator-parity.md` owns the fix, and it flips both models in
+in `packages/sdk/docs/internal/evaluator-parity.md` owns the fix, and it flips both models in
 both kernels on one measured fixture rather than carving an exception for IAB.
 
 With native IAB configuration, an IAB policy reports `model: "iab"` and saves
@@ -149,6 +176,7 @@ Rules that hold everywhere
 1. Native owns consent state. There is no second consent kernel in JavaScript.
    The React Native layer renders native state and forwards user actions. It may
    import `@inth/sdk-core` for types and pure selectors, never for state ownership.
+   Contract 2 is the one, opt-in, exception: see "Contract 2" at the end.
 2. The consent cores (`InthCore`, `InthApple`, `inth-core`, `inth-android`) must not
    import React Native, Expo, UIKit, SwiftUI, or Android UI classes. Native screens
    live in the optional `InthConsentUI` and `inth-consent-ui` modules, and React
@@ -170,7 +198,7 @@ State model
 -----------
 
 Native holds one immutable `ConsentSnapshot`, versioned by `revision`. It mirrors
-the fields of `ConsentSnapshot` in `packages/sdk/core/src/types.ts` that matter on
+the fields of `ConsentSnapshot` in `packages/sdk/core/src/consent-kernel.model.ts` that matter on
 mobile:
 
     revision: number                  // monotonic, bumps on every mutation
@@ -181,28 +209,50 @@ mobile:
     effectivePermissions: { necessary, functionality, experience, measurement, marketing }  // all boolean
     consentCategories: string[] | null
     restrictions: { [category]: string[] }
-    resolution: { status, policyId, fingerprint }
+    resolution: { status, policyId, fingerprint, reason?, surface?, layout? }  // surface and layout: see "Policy surface"
     policySnapshotToken: string | null
     overrides: { country | null, region | null, language, gpc | null }
     privacySignals: { gpc: { detected, override | null, active } }
     translations: KernelTranslations | null
     nextDeadline: number | null
+    optOut: { rights, method, recordedAt, heldBy } | null
     evaluatedAt: number
     error: { code, message } | null
     iab: { gvl } | null               // the `/init`-served vendor list, see the top of this file
+    branding?: 'c15t' | 'inth' | 'consent' | 'none' | null  // see below
 
 `iab` is `null` until a vendor list has been served, and the key is always present.
 
+`branding` is the backend's `branding` from schema-3 `/init`, the web snapshot's
+`branding`: who the stock "Consent by" tag credits, with `none` hiding it. An
+`/init` without it keeps the last value, as on the web. Only the backend sets
+it; the stock screens let nothing in the app's theme change the tag. Kotlin
+carries it as `null` until a backend names one, with the key always present;
+Swift leaves the key out until an `/init` sends one, so a reader treats an
+absent key as `null`. A contract-2 screen payload may carry the same `branding`
+key; when it does, the screens use it, and they fall back to the snapshot's
+only when the screen has none.
+
 `consentCategories` is the subject-facing list a consent surface draws: `necessary`
-first, then the choice scope, all optional names in canonical sorted order. The choice
-scope is `projectChoiceScope` in `packages/sdk/core/src/policy.ts`: the resolved policy
-scope narrowed by the host's declared categories, or, when the host declares nothing,
-none of a `permissive` rule's scope and all of a `strict` one's. That is the same set
-the web dialog derives, so the same backend and the same declaration list the same rows
-on both platforms, and a name the policy does not govern is never rendered. With no
-policy resolved the list falls back to the safe fallback rule, which is strict and
-covers every optional category the vocabulary knows, narrowed by the declaration.
-`null` answers only for a core with no configuration installed at all.
+first, then the optional purposes the envelope's switches ask about, in canonical
+sorted order. On a category-only policy (every operation a `purpose:` key, no IAB TCF
+adapter) the session narrows those to the declared categories, as the web kernel's
+`baseChoicePurposes` in `packages/sdk/core/src/kernel/session-kernel.ts` does: the
+categories in `consentCategories` plus the ones the app's integrations register with
+`registerConsentCategories` (the web counts loaded scripts and vendors the same way).
+Nothing declared or registered offers `necessary` alone. Any other policy is not
+narrowed. So the same backend and the same declaration list the same rows on every
+platform, and a name the policy does not govern is never rendered. Before a policy
+resolves, Kotlin lists `necessary` plus the declared and registered categories and
+Swift answers `null`.
+
+A debug build warns once per category when app code reads one through `gate`,
+`isAllowed` or `has` (Kotlin: `gate`, `gateDecision`, `isAllowed`, `gatePurpose`) that
+is neither declared nor registered while a category-only policy is in force, as
+`warnUndeclaredRuntimeCategories` does on the web. A read before the policy resolves
+is checked once it does. Release builds stay silent. The vendor integrations
+(`InthApple`, `inth-android`, and the React Native and NitroUI `connect*` helpers)
+register the categories they read before they subscribe, so they never warn.
 
 The choice scope is also what the choice prompt asks about and what a bulk action
 covers: `save(all)` and `save(necessary)` confirm the categories in it and nothing
@@ -253,12 +303,14 @@ Four fields are deliberately missing from the list above: `promptRequirement`,
 they keep the kernel's own key names. `promptRequirement` is `{ kind, reason }`, not
 a notice/acknowledge/purpose triple. `subject` is keyed `subjectId`, not `id`.
 `location` is `{ countryCode, regionCode }`, not `country` and `region`.
-`explicitChoice` is the kernel's `ExplicitChoice`.
+`explicitChoice` is the kernel's `ExplicitChoice`. `optOut` is also a kernel-owned
+object (`{ rights, method, recordedAt, heldBy } | null`) added without a protocol
+bump; older binaries omit it and the client reads it as `null`.
 
-The declaration is `ConsentSnapshot` in `packages/react-native/src/protocol/snapshot.ts`,
+The declaration is `ConsentSnapshot` in `packages/react-native/src/protocol/consent-snapshot.model.ts`,
 which says plainly that it is the shape on the wire and that the JavaScript layer never
-derives it. It takes all four types from `src/protocol/vocabulary.ts`, a copy that keeps
-`@inth/sdk-core` out of a phone app; `vocabulary.type-test.ts` fails the type check when the
+derives it. It takes all four types from `src/protocol/consent-vocabulary.model.ts`, a copy that keeps
+`@inth/sdk-core` out of a phone app; `consent-vocabulary.model.type-test.ts` fails the type check when the
 copy and `@inth/sdk-core` disagree. The fixtures are
 generated from the TypeScript kernel, so where a native model and a fixture disagree
 about a key name, the fixture is right.
@@ -350,14 +402,17 @@ Native API (Swift and Kotlin, same shape)
     decision(_ category)              // granted | denied | pending
     isReady() -> Bool                 // hydrated, and the first init has resolved
     gate(_ category, onChange)        // fires now and on every change
+    registerConsentCategories(_ categories)  // declare categories used at runtime
     onChange(_ observer)              // snapshot callback, owned by its handle
+    onChoiceRecorded / onSurfaceShown / onPermissionsChanged  // Kotlin; web event names
+    optOut(uiSource?) / optIn(uiSource?)  // Kotlin; web commands.optOut / optIn
     save(_ intent) -> CommitResult    // 'all' | 'necessary' | explicit map
     dismissNotice()
     refresh()
     identify(user, identityToken?) / logout()
     setOverrides({ country, region, language, gpc })
     flushPending()                    // retry the offline queue
-    reset()                           // wipe consent, keep the subject id
+    reset()                           // wipe consent, start a new subject id
 
 `snapshot()` and `isAllowed()` must not touch the network, the disk, or a lock
 that can be held across either. They are called from ad SDKs on the main thread.
@@ -374,6 +429,204 @@ is dropped without `close()` keeps its callback for the life of the core. A
 callback that captures its owner captures it weakly, or the owner keeps its own
 registration alive. Swift reports errors through `eventStream`, whose consumer
 task owns its lifetime.
+
+Consent events
+--------------
+
+A core on the policies session sends the three events the web session kernel
+sends to `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`, at
+the same moments and with the web payload keys. The name drops the colon and
+camel-cases the rest: `choice:recorded` is `choiceRecorded`. Swift sends them
+on `eventStream` as `CoreEvent.choiceRecorded`, `.surfaceShown` and
+`.permissionsChanged`. Kotlin queues each behind the snapshot it belongs to and
+delivers it after the `onChange` observers, with the lock released, on the
+thread that made the change. A choice carries the snapshot it committed, even
+when an `onChange` observer changes consent again.
+
+    surfaceShown        { surface, shownAt, snapshot, experiment? }
+    choiceRecorded      { snapshot, confirmed, actionAt, uiSource, consentAction,
+                          timeToDecisionMs?, experiment? }
+    permissionsChanged  { snapshot, previous }
+
+- `permissionsChanged` follows the snapshot whose `effectivePermissions`
+  differ by value from the one before it.
+- `surfaceShown` follows the snapshot that first owes the banner on a ready
+  session, or that owes it again once the session is ready, and only if no
+  banner impression is stamped yet. The snapshot carries the stamp in
+  `surfaceShownAt.banner`, epoch milliseconds on the device clock. The stamp
+  lasts for the core's life, as the web stamp lasts for the page, and like
+  `promptOwedSince` it is off the wire and out of storage. The
+  dialog is drawn by the native screens, which do not tell the core when it
+  opens, so no `dialog` impression is sent yet and `surfaceShownAt.dialog`
+  stays `null`.
+- `choiceRecorded` follows a press, save or dismissal whose acts were all
+  locally effective and decided at least one optional purpose: an accept or
+  reject counts every purpose it decided, a switch counts its own purpose, a
+  save counts a vendor's purpose unless the person set that vendor's switch
+  (web's `confirmedCategoriesFromActs`). An opt-out, a lift, an objection, an
+  acknowledgement and a close that refuses nothing send none. `consentAction`
+  is `all` for accept all, `necessary` for reject all, close or continue, and
+  `custom` otherwise. `uiSource` maps the act's source, with `custom-ui` read
+  as `none`. `timeToDecisionMs` is set only when the source surface has a
+  stamp no later than the action. `experiment` is the assigned arm once the
+  banner was shown.
+
+Web sends `notice:dismissed` and the `opt-out:*` events only from the legacy
+kernel. Its session kernel, which the mobile cores follow, sends none of them,
+so neither do the cores.
+
+The React Native bridge forwards the three events as `choiceRecorded`,
+`surfaceShown` and `permissionsChanged`, after the `snapshot` event they
+follow. Each payload is the web payload without `snapshot`, plus the
+`revision` it follows (`choiceRecordedEvent`, `surfaceShownEvent` and
+`permissionsChangedEvent` in `bridge/payloads.json`); the client adds the
+snapshot it pulls. The bridge adds `surfaceShownAt` to the snapshot it sends,
+as it adds `promptOwedSince`; it stays off the kernel wire. The NitroUI bridge
+does not forward them yet.
+
+Opt-out commands
+----------------
+
+On the policies session, `optOut()`, `optIn()` and `optOutState()` follow the
+web session kernel's `optOutAll`, `optInAll` and `resolveSessionOptOut`. Swift
+has all three (`optOut` and `optIn` are `async`); Kotlin has them as blocking
+calls.
+
+- `optOut(uiSource?, actionAt?)` presses every right a right link offers that
+  is not exercised and not disabled. It answers `not-available` when no policy
+  is ready or the envelope has no right link, and `queue-write-failed` when the
+  device could not store a press. Otherwise it answers `ok` with a
+  record `{ rights: [], method: 'button', recordedAt, heldBy }`, where
+  `heldBy` reads the exercised rights' scopes (`device`, `person` or `both`),
+  and `changed` when a press queued an act.
+- `optIn(uiSource?, actionAt?)` lifts every exercised right and confirms a
+  two-step lift: the caller has shown the opt-in confirmation. It answers
+  `not-opted-out` when nothing is exercised, `gpc-active` (lifting nothing)
+  when GPC is active and the policy binds GPC to an exercised right, and
+  `held-by-account` when a right is still exercised afterwards.
+- `optOutState()` answers `{ available, honored, via, lock, categories,
+  decidingCategory, optInPromptAllowedAt }`. `available` is the policy having
+  a right. `categories` are the optional purposes the rights target or an
+  `opt-out` constraint names, in reverse canonical order, and the first is
+  `decidingCategory`. `honored` is an exercised right or a live signal the
+  policy binds. `lock` is `gpc-active` when GPC is active under a policy with
+  signals, else `held-by-account` when the person's scope holds it. `via` is
+  `signal` for a held signal or a GPC lock, else `request`.
+  `optInPromptAllowedAt` is the latest exercise plus 366 days.
+  Both cores also answer the receipt fields web's `OptOutState` carries:
+  `optedOut` (same as `honored`); `scope`, `account` when the person's scope
+  holds it, else `browser`; `source`, `gpc` when only a signal holds it,
+  `click` when a device-scope right or a request this device logged holds
+  it, else `account`; `at`, the latest exercise or signal time; `reference`,
+  the request id of the latest opt-out this device logged, else of the latest
+  one held; and `rights`, the held rights' activities as `sale`, `share` and
+  `targeted_ads` in that order. Kotlin names them as enums
+  (`OptOutReceiptScope`, `OptOutReceiptSource`, `OptOutRight`) and, for a
+  held record with no session entries behind it, reads them from
+  `snapshot.optOut` as web's `resolveOptOutReceipt` does.
+
+The React Native bridge exposes them as `getOptOutState()` (synchronous, a
+JSON `optOutState`), `optOut(request)` and `optIn(request)` (a JSON
+`optOutRequest` `{ uiSource? }`, resolving with `optOutResult` or
+`optInResult`), all in web's shapes; see `bridge/payloads.json`. Kotlin's
+`categories`, `decidingCategory` and `lock` are still derived its own way, not
+yet as web's `resolveSessionOptOut` does.
+
+The `uiSource` defaults to the snapshot's `activeUI`, and `none` presses with
+source `custom-ui`. The session records the acts; the snapshot carries no
+`optOut` record on this path, as on the web.
+
+Kotlin's `optOut` skips a right the session refuses. Its `optIn` reads GPC live
+for each exercised right (`optBackInRefusalOf`) and lifts each right with up to two
+attempts, taking the second step of a two-step lift.
+
+Code-declared vendors
+---------------------
+
+The web SDK's `vendors` option declares vendors outside the policy, each with
+a category. On the policies session a Swift core takes them as `codeVendors`
+(`CodeVendor { id, category, name, description?, privacyPolicyUrl?,
+disabled }`, one category where web allows a condition tree) and follows web's
+`serviceGate`, `operationGate` and `codeVendors` overlay:
+
+- A policy gate under the id decides first. Otherwise a device-local refusal
+  closes the gate. Otherwise a declared vendor reads its category's gate,
+  `site-<purpose>` when the policy has one, else `purpose:<purpose>`. An
+  operation `<id>/<op>` the policy does not hold reads the same way while the
+  policy holds no gate under `<id>`.
+- A vendor's category counts as declared (web's `declaredVendorCategories()`),
+  so on a category-only policy the choice controls offer it without a
+  `consentCategories` entry. A vendor whose id is not a service id declares
+  nothing.
+- The switch list (web's `codeVendors.declared`, Swift `codeVendors()`) is
+  empty without a policy or envelope and under an IAB policy. It leaves out an
+  id that is not `^[a-z0-9][a-z0-9-]{0,63}$` and an id the policy holds as an
+  operation key, a service, or a `<id>/` prefix. A `necessary` or `disabled`
+  vendor is listed without a switch.
+- A save (Swift `saveCodeVendors`) changes only switchable ids and writes
+  `{ denied, confirmedAt }` under `com.inth.v4.refused-services`. It sends
+  nothing. A clear or reset removes it. The snapshot carries the sorted ids as
+  `refusedServices`, outside its wire form, and a change publishes a revision.
+
+Kotlin takes them as `NativeConfig.codeVendors` (the name `vendors` already
+holds the IAB vendor list on both native platforms). Ids follow web
+`vendorIdSchema`; an invalid one is dropped with `invalid-vendor-id`. The
+session takes them as `codeServices` and answers a gate the policy does not
+hold as web `serviceGate` and `operationGate` do: closed while the vendor is
+switched off on the device, closed when `/init`'s registration is `known`, else
+the gate of the vendor's purpose (`site-<purpose>`, then `purpose:<purpose>`).
+`CommitIntent.Custom(vendors = ...)` saves a vendor the policy holds through its
+operation or objection switches, matched by vendor id or operation key as web
+`resolveVendorControls` does, and keeps a declared vendor's switch on the device
+as web `VendorChoice` (`com.inth.vendors`), never sent to `/v1/consent/commands`.
+A declared vendor's category is offered for choice, as web
+`declaredVendorCategories`. Accept all and reject all, from `save` or pressed in
+the stock screens, and `reset()` clear the device switches.
+`snapshot.refusedServices` lists them, off the wire and out of storage. The
+stock Compose screens do not render code-declared vendors yet.
+
+The React Native bridge reads both cores through `has(target)` (a JSON
+`hasTarget` `{ purpose | service, operation? }`, answering `gateAnswer`
+`{ allowed }`), `getCodeVendors()` (`codeVendors`) and
+`saveCodeVendors(decisions)` (`codeVendorDecisions`, answering
+`codeVendorsSaved`), and adds `refusedServices` to the snapshot it sends. Swift
+lists the policy-filtered switch list (`codeVendors()`), Kotlin the declared
+vendors it accepted, with `disabled` for one without a switch. The same bridge
+answers `isIABAllowed(vendorId, purposeId, basis)` and
+`isAdTechProviderAllowed(providerId)` as `gateAnswer`, and takes `setAge(age)`
+as `ageInput`, `{}` for unknown.
+
+Unclaimed sandbox projects
+--------------------------
+
+`npx inth init` without an account makes a temporary sandbox project on a host
+`sandbox-<id>-inth-sandbox.<domain>` (web's `isTemporarySandboxUrl`, Kotlin's
+`InthProjectUrl.isTemporarySandbox`), and its `/init` carries
+`unclaimed: { expiresAt }`. Claiming moves the project to its canonical URL.
+The web SDK fails a production build against an unclaimed project unless
+`INTH_ALLOW_UNCLAIMED=1`, and never blocks at runtime.
+
+A mobile app has no build step that reads `/init`, so the guard runs at
+install, and a refused install starts no core, as a refused `dryRun` does. In a
+release build, `InthApple.install` refuses a sandbox host with
+`unclaimedSandboxInReleaseBuild`.
+In a non-debuggable Android app (`ApplicationInfo.FLAG_DEBUGGABLE` clear),
+`InthAndroid.install` throws `UnclaimedSandboxInReleaseBuildException`, and
+manifest startup logs the message and stays inactive. `allowUnclaimedSandbox`
+(Kotlin `NativeConfig.allowUnclaimedSandbox`, manifest
+`com.inth.ALLOW_UNCLAIMED_SANDBOX`; Swift `InthAppleConfiguration.allowUnclaimedSandbox`,
+which the React Native bridge reads from `Info.plist` `com.inth.allowUnclaimedSandbox`;
+the Expo plugin option `allowUnclaimedSandbox` writes both keys) lets a preview
+build through. A debug build installs.
+
+At runtime the core reads `unclaimed` from `/init` and exposes it: Swift as
+`ConsentCore.unclaimed`, Kotlin as `snapshot.unclaimed`, which like
+`surfaceShownAt` stays off the wire and out of storage. The React Native bridge
+adds it to the snapshot it sends as `unclaimed: { expiresAt } | null`. Kotlin decodes it as the
+web wire does: present means an object whose `expiresAt` is an instant, else
+the init is invalid. The core logs the expiry once (Kotlin's
+`warnWhileUnclaimed`, which `InthAndroid` installs). Consent keeps working until
+the sandbox expires; nothing at runtime refuses it.
 
 Observable state for UI code
 ----------------------------
@@ -526,7 +779,10 @@ them with one call and hears three events:
 
 `configureAutoPresent` attaches the host to the installed core's prompt with
 that `autoPresent`, exactly as a scene attaches, with ATT left to JavaScript
-(`trackingRequest` is `manual` on the native side). The outermost provider sends
+(`trackingRequest` is `manual` on the native side). An optional `presentation`
+(`fullPage` or `card`) is the provider's: the binding puts it on
+`ConsentTheme.current`, so an `Info.plist` or manifest `presentation` the Expo
+theme wrote still wins, and a value it does not know reads as none. The outermost provider sends
 it on mount and on every change, and sends `autoPresent: false` when it
 unmounts, so nothing opens by itself while no provider is mounted. Turning it
 off withdraws, with no outcome, a session that opened by itself and was never
@@ -584,11 +840,12 @@ also permanent: the provider reports it once. When the bootstrap already says
 `privacyPolicyURL`, because the app draws its own consent UI. Every other
 presenter refusal is `INTH_PRESENTER_UNAVAILABLE`, which is transient.
 
-**The notice card's touch area.** A UIKit root hit-tests against the card's
+**The notice's touch area.** A UIKit root hit-tests against the notice's
 bounds only while that scene draws the prompt and the notice is showing
-(`NoticeTouchRegion`), so an acknowledged or cleared card leaves no area that
-swallows the app's touches. The Android notice view wraps its content and takes
-no space once the card is gone.
+(`NoticeTouchRegion`), so an acknowledged or cleared notice leaves no area that
+swallows the app's touches. The SwiftUI notice page takes every touch while it
+shows. On Android the notice is a full page in a window of its own, so the
+app's content view takes no space for it.
 
 `ConsentPrompt.onFinished` (Swift and Kotlin) and `onConsentPresenterOutcome`
 (React Native) report each closed session with its outcome. A step that must
@@ -785,7 +1042,7 @@ it puts them in a query only while the id count is small enough to travel safely
 Above that cap the whole document is fetched and narrowed before it is served, so a
 publisher who scoped wide pays more bytes and never a wider disclosure. The same rule
 lives twice on web, in `packages/sdk/iab` when it fetches for itself and in
-`packages/backend` when it serves `/init`. The mobile helpers must return exactly what
+the hosted Inth backend when it serves `/init`. The mobile helpers must return exactly what
 `narrowGVLToVendors` returns for the same document and the same ids. That equal answer
 is owed by a fixture whose expected value came from the web function itself.
 
@@ -836,7 +1093,7 @@ slot, so refusing an envelope never costs a device its identity. What each write
 - Swift stores plain JSON under `StoredEnvelope`: `version` (this build reads `1` and
   nothing else), `storedAt` in epoch milliseconds, `snapshot`, `noticeDismissal`, and
   `policyResolution`, plus the IAB authority and `pendingSaves` fields that
-  `docs/internal/native-iab-commits.mdx` defines.
+  `packages/sdk/docs/internal/native-iab-commits.mdx` defines.
 - Kotlin stores a `SnapshotEnvelope` in the encrypted blob: `snapshot`,
   `evaluationPolicy`, and `noticeDismissal`, plus `gvl` and the same IAB authority and
   `pendingSaves` fields. It carries no format version of its own
@@ -890,9 +1147,9 @@ directive an alpha build stored. Every alpha snapshot wrote `optOutDirectives`, 
 an empty list, and a category it denied carried an `opt-out-directive` restriction.
 Both cores drop the key, and drop that reason from `restrictions`, before the
 unknown-key check runs; any other unknown restriction reason still makes the envelope
-unreadable. Dropping is safe because a directive only ever restricted, v3 no longer
-stores one, and hydration re-runs the evaluator with the signal as it is now, so a GPC
-signal that is still live puts its `gpc` restriction straight back. Refusing instead
+unreadable. Dropping is safe because that alpha directive format was retired, durable
+opt-outs in v3 use the separate `optOut` record instead, and hydration re-runs the
+evaluator with the live signal as it is now. Refusing instead
 would reset every alpha install to deny-all.
 - a document from another codec entirely, including a genuine web v3 envelope.
 
@@ -931,7 +1188,7 @@ actions for the same subject ID, external ID and property. Other owners' frozen
 withdrawals remain owed. Identity changes and reset
 persist an empty consent record while retaining frozen withdrawals and an action
 time watermark. Their failure semantics and migration rules are defined in
-`docs/internal/native-iab-commits.mdx`.
+`packages/sdk/docs/internal/native-iab-commits.mdx`.
 
 Order is what makes the assertion honest. The queue write lands before the
 snapshot moves, and no branch answers committed without a durable entry behind
@@ -1004,7 +1261,7 @@ plus the IAB and bundled-policy refusals `bundled-policy-unusable`,
 `additional-consent-list-stale`, `additional-consent-unavailable`,
 `iab-draft-required`, `iab-unavailable`, `iab-list-stale`, `iab-choices-required`,
 `invalid-iab-choices` and `invalid-action-time`. `COMMIT_FAILURE_REASONS` in
-`packages/react-native/src/protocol/commit.ts` is the list.
+`packages/react-native/src/protocol/commit-payload.model.ts` is the list.
 These are the values of `CommitResult.reason` when `ok` is false. Delivery
 failures such as `transport-unavailable`, `save-rejected` and
 `save-undeliverable` are error-event codes, not commit refusal reasons.
@@ -1283,8 +1540,7 @@ replacement:
     mode: 'hosted', com.inth.backend.mode                Remove it. Hosted is the only mode.
     mode: 'selfHosted'                                   None. Set the Inth project URL.
     mode: 'offline', com.inth.MODE=offline,              dryRun for development and CI. In production
-      NativeConfig(backendUrl = null)                      keep the project URL; a bundled manifest or
-                                                           in-code policy covers a launch without network.
+      NativeConfig(backendUrl = null)                      keep the project URL.
     mode: 'custom'                                       autoBootstrap: false. Custom transports are gone.
     initURL, com.inth.backend.initUrl,                   None. Policy is fetched from the project URL.
       com.inth.BACKEND_INIT_URL, NativeConfig.initUrl
@@ -1442,7 +1698,7 @@ What the core publishes, and what it keeps:
     explicitChoice, noticeDismissal, resolution, policySnapshotToken, location,
     translations, restrictions, nextDeadline, error
                                               absent, as a cold start leaves them
-    subject                                   kept, external id included
+    subject                                   a new subject id
     overrides, privacySignals                 kept: configuration, not consent
     consentCategories                         recomputed from that configuration: the
                                               declared scope with no policy left to narrow it
@@ -1450,9 +1706,9 @@ What the core publishes, and what it keeps:
 The kept list is load bearing. A host that pinned a country for QA, switched GPC on, or
 narrowed the category scope has configured the device rather than consented with it, and
 a wipe that un-pinned those would resolve a different policy than the one the app is set
-up to evaluate. The subject id stays for the reason "Subject identity" gives: the backend
-holds an audit history keyed to it, and dropping it locally orphans that history without
-erasing a byte of it. Erasure is a backend call and a separate API. `reset()` wipes the
+up to evaluate. The subject id does not stay: both cores start a new one, so a record made
+after the wipe is never filed under the subject who withdrew. The backend keeps the old
+subject's audit history; erasure is a backend call and a separate API. `reset()` wipes the
 device and says so.
 
 Reset is a committed mutation, so the rule under "Revisions and error writes" covers it
@@ -1505,10 +1761,11 @@ New Architecture only. TurboModule plus Codegen, no legacy bridge, no
     commit(intent: CommitIntent): Promise<CommitResult>
     setOverrides(overrides): Promise<void>
     dismissNotice(): void
+    registerConsentCategories(categories): void  // JSON array of names; local
     refresh(): Promise<void>
     identify(externalId, identityToken | null): Promise<void>
     logout(): Promise<void>
-    reset(): Promise<void>                      // wipe consent, keep the subject id
+    reset(): Promise<void>                      // wipe consent, start a new subject id
     getTrackingAuthorization(): TrackingAuthorizationPayload   // sync, JSON string
     requestTrackingAuthorization(): Promise<TrackingRequestPayload>
     presentConsentPrompt(privacyPolicyURL): Promise<ConsentPresenterSession>
@@ -1563,7 +1820,7 @@ and the headless commit write, and the refused selections. The web encoder
 writes restriction vendors that are adjacent in the narrowed list as one range,
 which also covers the IDs between them; both native encoders write each vendor,
 so the fixture avoids such groups. These keys are additive without a protocol
-bump: `ADDITIVE_IAB_DEFAULTS` in `wire-shape.ts` reads an older bridge as
+bump: `ADDITIVE_IAB_DEFAULTS` in `snapshot-wire-shape.model.ts` reads an older bridge as
 `committed: null, disclosure: null, editable: false, acceptAll: null,
 headlessUnsupported: [], customVendors: []`, so JavaScript offers no edit it
 cannot commit. `BRIDGE_PAYLOADS` types the `iab` object with these keys, so both
@@ -1575,7 +1832,7 @@ pod drops `vendor/InthConsentUI` and `InthConsentHost.swift` and compiles with
 `INTH_NO_NATIVE_UI`; Android compiles `src/withoutNativeUi` instead of
 `src/nativeUi` and drops `inth-consent-ui`. `getBootstrap()` reports `nativeUI`,
 and the presenter methods reject with `INTH_NATIVE_UI_EXCLUDED`. `nativeUI` is
-additive without a protocol bump: `ADDITIVE_BOOTSTRAP_DEFAULTS` in `wire-shape.ts`
+additive without a protocol bump: `ADDITIVE_BOOTSTRAP_DEFAULTS` in `snapshot-wire-shape.model.ts`
 reads an older binary, which sends no flag and always links the screens, as `true`.
 
 Events: `snapshot`, `error`, `initialized`, and `onConsentPresenterOutcome` for the
@@ -1624,14 +1881,13 @@ checkable:
   `removeListeners(Double)` and `removeListeners(double)` are two different overrides to a
   Kotlin subclass and both compile, and a renamed selector surfaces as an unrecognized
   selector on a user's JavaScript thread rather than a compile error.
-- CI runs both on a plain Linux runner, in `Mobile SDK (android-js)`: the Node check as
-  part of the package suite, the Gradle command as a step that fails when generation
-  wrote no file or when the spec class reached the AAR.
+- CI runs the Node checks on a plain Linux runner, as part of the package suite in the
+  `React Native` job of `.github/workflows/ci.yml`. No CI step runs the `codegen` Gradle
+  command.
 
 The generated class stays `compileOnly` in every mode, because two copies of it in one app
 is a duplicate-class failure. Codegen mode changes what the spec module compiles, never
-what any published artifact carries, and the CI assertion against `classes.jar` is what
-keeps that from being a hope.
+what any published artifact carries. No CI step unzips `classes.jar` to check it.
 
 Safe-area insets
 ----------------
@@ -1677,10 +1933,11 @@ against an older embedded native build.
 
 A snapshot key added without a protocol bump must be additive: its absence has to
 mean "this build has no such state". The key goes in `ADDITIVE_SNAPSHOT_DEFAULTS`
-(`packages/react-native/src/protocol/wire-shape.ts`) with that default, and the
+(`packages/react-native/src/protocol/snapshot-wire-shape.model.ts`) with that default, and the
 client fills it before reading or grading the snapshot, so an older binary is
 neither `undefined` behind a typed field nor reported as drift. `gppString` is
-one: an older binary has no GPP, so it reads as `null`. `promptOwedSince` is
+one: an older binary has no GPP, so it reads as `null`. `optOut` is another: an
+older binary holds no durable opt-out record, so it reads as `null`. `promptOwedSince` is
 another, and a bridge-added one (`BRIDGE_SNAPSHOT_KEYS`): an older binary names
 no owed prompt, so it reads as `null`. A key whose absence cannot be answered
 that way needs a new protocol version.
@@ -1785,7 +2042,7 @@ Recorded here as the pieces land, so the Swift, Kotlin, and JavaScript workers
 build against the same reality.
 
 - `packages/react-native/src/protocol/` is the TypeScript source of truth for the
-  boundary types. `PROTOCOL_VERSION` and the supported range live in `version.ts`.
+  boundary types. `PROTOCOL_VERSION` and the supported range live in `protocol-version.model.ts`.
 - The Codegen spec is `packages/react-native/src/specs/NativeInth.ts`. The
   codegen config name is `InthSpec` and the module name is `Inth`. Native targets
   must register exactly that module name.
@@ -1850,21 +2107,21 @@ Swift core, as built
   contract said Command Line Tools was selected and that every Swift command had
   to set the variable; that was a property of one machine's shell, not of the
   package, and CI does not need it.
-- Layout: `ConsentCore`, `ConsentSnapshot`, `ConsentRecord`, `ConsentCategory`,
-  `ConsentStore` with in-memory, file, and Keychain conformances, `PolicyEvaluator`,
-  `PolicyWire`, `SavePayload`, `StoredEnvelope`, `PendingSaveQueue`,
-  `SubjectIdentity`, `Transports`, `Events`, `Lock`, `JSONValue`.
-- Measured: hydrate from store 212.67 us, policy evaluation 1.82 us mean, snapshot
-  and isAllowed 0.09 us each over 500000 iterations, save acknowledged without
-  network 205.74 us in memory and 1434.66 us on FileStore. `swift run -c release
-  InthCoreBench` reproduces them.
+- Layout: `ConsentCore` on `ConsentSession` (the schema-3 policy session under
+  `Session/`), `ConsentSnapshot`, `ConsentRecord`, `ConsentCategory`, `ConsentStore`
+  with in-memory, file, and Keychain conformances, `CommitIntent`, `SubjectIdentity`,
+  `Transports`, `Events`, `Lock`, `JSONValue`.
+- Measured on the policy session (Apple silicon, 2026-12-04): bootstrap and hydrate
+  from a stored policy 296 us p50, every purpose gate 0.92 us, snapshot 0.12 us and
+  isAllowed 0.04 us p50 over 500000 iterations, save acknowledged without network
+  14.07 ms p50 in memory and 12.15 ms on FileStore. The save is about seventy times
+  the old engine's; it stays inside the 50 ms budget, and making it cheaper is open
+  work. `swift run -c release InthCoreBench` reproduces them.
 - The iOS simulator slice builds with
   `xcodebuild -destination 'generic/platform=iOS Simulator' build`.
-- `Tests/InthCoreTests/ProtocolFixtureTests.swift` runs the shared fixtures: it
-  enumerates `index.json`, verifies every hash and `protocolVersion`, dispatches on
-  `kind`, and diffs the produced snapshot against `expected` recursively, so a
-  mismatch names the field and both values. It claims every entry in `index.json`;
-  an unclaimed entry fails the run.
+- The shared protocol fixtures describe the older engine's snapshot, and their Swift
+  runner went with that engine. The suites under `Tests/InthCoreTests/Session/` run the
+  policy session against the session fixtures.
 - Fixed while wiring the fixtures: `save()` reported `uiSource` from the snapshot
   published after the commit, so a save made from the dialog after the banner had
   already cleared said `banner`. The surface the subject acted on is now captured
@@ -1892,7 +2149,7 @@ Apple sources in the same compiled module:
 - Do not also link `InthCore` or `InthApple` separately in that RN process. Host
   installation imports `InthReactNative` and uses the types compiled into that
   module, so RN attaches to the same core and Keychain owner. See
-  `docs/internal/apple-installation.md` for the source-consumer distinction.
+  `packages/sdk/docs/internal/apple-installation.md` for the source-consumer distinction.
   `InthCore.podspec` remains a local core-only spec, not a published dependency.
   The app must declare iOS 16.4, which is above RN 0.87's own 15.1 floor.
 - `packages/react-native/package.json` needs
@@ -1968,8 +2225,9 @@ tests drive. A standard install adds one `plugins` entry and nothing else:
 plugin embeds its normal form. `dryRun` is an optional boolean; with it on the
 plugin applies the relaxed URL rule, writes the flag and warns once, because
 prebuild cannot see the build type. `mode` and `initURL` are gone, and each
-throws an error naming its replacement. `policy` works with `backendURL`; it is
-still refused beside `policyResource`, `bundleManifest` or `iab`. There is no
+throws an error naming its replacement. `policy`, `policyResource` and
+`bundleManifest` are refused too: the iOS and Android cores read policy only from
+the backend and do not start with the keys they wrote. There is no
 credential parameter: a project is identified
 by its backend URL, and no `/v1` request a core makes carries
 a key, so the plugin has nowhere honest to put one. `forceGPC` is for staged
@@ -1992,7 +2250,6 @@ Android through `InthAndroid` and `InthReactNativeBootstrap`:
     iOS Info.plist                      Android <meta-data>
     com.inth.backend.url                com.inth.BACKEND_URL
     com.inth.dryRun                     com.inth.DRY_RUN
-    com.inth.policy.rules               com.inth.POLICY_RULES
     com.inth.backend.property           com.inth.BACKEND_PROPERTY
     com.inth.forceGPC                   com.inth.FORCE_GPC
     com.inth.categories                 com.inth.CATEGORIES
@@ -2006,7 +2263,9 @@ bridge's own default. The `dryRun` keys are written only when `dryRun` is on.
 
 Prebuild also deletes the retired keys `com.inth.backend.mode`,
 `com.inth.backend.initUrl`, `com.inth.backend.domain`, `com.inth.MODE`,
-`com.inth.BACKEND_INIT_URL` and `com.inth.BACKEND_DOMAIN`. A
+`com.inth.BACKEND_INIT_URL`, `com.inth.BACKEND_DOMAIN`, `com.inth.POLICY_RULES`,
+`com.inth.POLICY_RESOURCE`, `com.inth.policy.rules` and `com.inth.policy.resource`,
+whatever their value. A
 prebuild without `--clean` keeps the old plist and manifest, and native start
 refuses a build that still declares one.
 
@@ -2015,8 +2274,8 @@ spellings, the same declaration a web host passes to its provider as
 `consentCategories`. The list is what the app offers, and it only ever narrows
 the optional half of the resolved policy scope: `snapshot.consentCategories` is
 `necessary` plus (scope ∩ declaration), and a name the policy does not govern is
-dropped. With no declaration a strict or IAB rule offers its full scope and any other
-permissive rule offers `necessary` alone, with an acknowledgement prompt; see "State model". iOS reads a string
+dropped. Categories the integrations register join the declaration. On a category-only
+policy, nothing declared or registered offers `necessary` alone; see "State model". iOS reads a string
 array and drops entries that are not category raw values; Android reads a
 comma-separated list, trims spaces around each name, and drops unknown names the
 same way, so a mistyped id narrows the rows rather than installing a category
@@ -2054,7 +2313,7 @@ The `theme` prop writes the native theme keys, `com.inth.consent.*`, that
 `consent-theme.kt` read. Its field names follow the web `Theme` in `@inth/sdk-ui`,
 and so do the native token names. The prop is the `ConsentThemeOptions` type
 `createConsentTheme` takes, so one object themes both renderers. The plugin
-maps it in `src/expo-plugin/theme.ts`:
+maps it in `src/expo-plugin/with-inth-theme.ts`:
 
     theme field              web token                 iOS / Android key suffix
     colors.primary           --inth-primary            primary / PRIMARY
@@ -2074,9 +2333,20 @@ maps it in `src/expo-plugin/theme.ts`:
     slots.<slot>.<field>     web slots                 <slot>.<field> / <SLOT>_<FIELD>
     brand.name, brand.mark   (none)                    brandName, brandMark / BRAND_NAME, BRAND_MARK
     brand.hidden (inverted)  (none)                    brand / BRAND
-    branding.provider        (none)                    brandingProvider / BRANDING_PROVIDER
-    branding.name, .mark     (none)                    brandingName, brandingMark / BRANDING_NAME, BRANDING_MARK
-    branding.hidden (inv.)   (none)                    branding / BRANDING
+
+The "Consent by" tag follows the snapshot's `branding`, which the core reads
+from the schema 3 `/init` (`c15t`, `inth`, `consent` or `none`; `none` hides
+the tag, and every other value, `c15t` included, draws the Inth mark, since the
+mobile SDKs draw no c15t mark; an `/init` without it keeps the last value; the
+key is absent from the snapshot until an `/init` sends it). An app cannot hide
+or rename the tag, as on the web.
+
+The plugin refuses the removed `theme.branding` option at prebuild and never
+writes the provider keys earlier versions wrote (`branding`,
+`brandingProvider`, `brandingName`, `brandingMark`; Android `BRANDING`,
+`BRANDING_PROVIDER`, `BRANDING_NAME`, `BRANDING_MARK`). With `theme` set it
+clears them, so a prebuild over an older project leaves none behind. The
+SwiftUI screens no longer read them; Android still reads them, with no effect.
 
 `dark.<color>` joins its `colors.<color>` as the `#light,#dark` pair both readers
 parse, and needs that light value. Colors must be `#RRGGBB`; a CSS function, an
@@ -2093,7 +2363,7 @@ key only. The body readers know no keywords, so `fontFamily: 'serif'` fails too.
 With `theme` set the plugin owns every key above and clears the ones the prop no
 longer names; without it the plugin registers no theme write, so an app-owned
 config plugin keeps working. The copy keys (`headline`, `introduction`) are not
-part of the prop. `__tests__/theme.test.ts` checks every key against both reader
+part of the prop. `__tests__/with-inth-theme.test.ts` checks every key against both reader
 sources.
 
 Rules the plugin enforces at build time
@@ -2150,7 +2420,7 @@ Rules the plugin enforces at build time
   Android mod, which runs after every other plugin's mods, reads
   `gradle.properties` and the root and app `build.gradle(.kts)` and fails the
   prebuild when the level Gradle applies (an app-module literal, else the last root `ext` assignment, else the last `gradle.properties` entry; comments never count) is below the floor, naming that setting and where to change it.
-  `__tests__/android-sdk-floor.test.ts` runs it against the unchanged SDK 55,
+  `__tests__/with-android-sdk-floor.test.ts` runs it against the unchanged SDK 55,
   57 and 58 templates. `targetSdkVersion` is never read.
 - Expo Go fails the build with a message rather than failing at runtime. The
   check stays quiet when an `EAS_BUILD*` variable is set, when the command is a
@@ -2239,12 +2509,40 @@ the contract moved, not the kernel.
 - Privacy signals follow `KernelPrivacySignals`: `gpc` is an object with
   `detected`, `override`, and `active`, and the evaluator honors `active`. There
   is no `msa` signal anywhere in v3.
-- GPC is a live signal, never a stored record. The snapshot has no
-  `optOutDirectives` and `restrictions` has no `opt-out-directive` reason: the `gpc`
-  restriction applies while `privacySignals.gpc.active` is true and lifts when it is
-  not. No directive is stored or sent to a server; the signal reaches the backend
-  only as the decision inputs of a save. An alpha of v3 briefly recorded a standing directive from a live
-  signal; that was removed, and the native cores never recorded one.
+- A Swift core built around an existing session (`ConsentCore(session:)`) takes
+  GPC only from that session's `readGpc`: `setOverrides` ignores its `gpc` field,
+  and `privacySignals.gpc` reports what the session reads, with no override.
+- The retired alpha `optOutDirectives` snapshot field and `opt-out-directive`
+  restriction reason remain gone. Instead, the kernel models a durable opt-out record
+  on `snapshot.optOut` (`{ rights, method, recordedAt, heldBy } | null`) and an
+  `opt-out` restriction reason. The `gpc` restriction applies while
+  `privacySignals.gpc.active` is true under a matched rule that maps GPC. The first
+  time a live kernel sees an active GPC signal under a matched rule with a GPC deny
+  list, it records a durable opt-out with `method: 'gpc'` and `heldBy: 'device'`.
+  When GPC is active under a matched rule with a GPC deny list while the device already
+  holds an opt-out record it has not yet reported GPC for, the core sends one `gpc`
+  opt-out request without modifying `snapshot.optOut` locally, stores a local mark
+  (`optOutGpcReported` in Kotlin's stored envelope, defaulting to `false` when absent
+  in an older envelope) so restarts do not repeat the request, preserves that mark
+  across backend opt-out answers, and clears it when the record is cleared or GPC
+  turns off.
+  When the signal stops, the `gpc` restriction lifts, while the durable opt-out
+  record stays and keeps `marketing` and `measurement` in scope restricted with
+  `opt-out`, except when a non-deciding category holds a valid explicit grant
+  while the deciding category holds an explicit `false`. The deciding category
+  is `marketing` when it is in scope, else `measurement` when it is in scope,
+  else none. Under an `opt-out` rule, a save that refuses the deciding category
+  (such as rejecting all or turning `marketing` off) records a durable opt-out
+  with `method: 'button'`. Under any model, a save that grants the deciding
+  category lifts a device-held opt-out when GPC is not active; granting a
+  non-deciding category never lifts it. The durable opt-out record never expires
+  and ignores policy changes. The backend
+  derives which legal rights apply from the visitor's location and returns them in
+  `optOut.rights`: a local record starts with `rights: []` and keeps it until the
+  backend answers. A native core always talks to a backend that stores opt-outs, and
+  no fixture serves an opt-out answer, so every record a fixture's kernel creates has
+  `rights: []`. On the web, a transport with no `optOut` method and a backend that
+  answers `404` record all three rights (`sale`, `share`, `targeted_ads`) instead.
 - `revision` is a monotonic counter over committed mutations, not a count of the
   steps a runner took. It is not comparable
   across the three implementations, because hydration and bootstrap are mutations in
@@ -2261,8 +2559,9 @@ Rule 4 says the native cores must produce what `@inth/sdk-core` produces. Where 
 TS evaluator has a rule the kernels have never been run against, that gap is now
 written down with its measurement: the web answer table and the three kernel
 divergences it found live in
-[`docs/internal/evaluator-parity.md`](../sdk/docs/internal/evaluator-parity.md).
-Read it before changing either `PolicyEvaluator`, or the evaluation scenarios in
+[`packages/sdk/docs/internal/evaluator-parity.md`](../sdk/docs/internal/evaluator-parity.md).
+Neither native core has a `PolicyEvaluator` any more: both take their gates from the
+policy session. Read it before changing the evaluation scenarios in
 `packages/react-native/scripts/generate-protocol-fixtures.ts`. Permissions and
 `restrictions` are bridge and storage surface: a kernel may not change them to
 match a hunch, and no fixture expectation may be edited to make a core pass.
@@ -2298,7 +2597,7 @@ recovery finish replay before refreshing policy, including a delivery pass alrea
 in progress. These callbacks schedule work without blocking their caller.
 Custom IAB saves require the revision the draft opened on. TCF 2.4
 standardTexts, including the Features explanation, survive narrowing and storage.
-See docs/internal/native-iab-commits.mdx for refresh and retry behavior.
+See packages/sdk/docs/internal/native-iab-commits.mdx for refresh and retry behavior.
 Native Additional Consent v2 uses the backend's scoped official ATP disclosures,
 not GVL vendor IDs. A complete native draft carries ATP selections; purposes 1,
 3 and 4 gate every positive ATP signal. The generated addtlConsent, TCF authority
@@ -2315,7 +2614,7 @@ declares that are not on the Global Vendor List. Both cores read `/init`'s
 `customVendors` with `nonIABVendorSchema`'s rules (`IABCustomVendor`,
 `IabCustomVendor`). An entry that breaks them, or two entries with one id, makes the
 core hold none, as for ad tech providers. An absent key keeps the list held, as
-`init-lifecycle.ts` does on the web, with one exception. The backend sends the key
+`create-init-lifecycle.ts` does on the web, with one exception. The backend sends the key
 in every answer for a matched IAB policy when the publisher declares custom vendors,
 and leaves it out when it declares none. So a live answer for a matched IAB policy
 without the key withdraws the list and its grants, and removing every custom vendor
@@ -2324,7 +2623,10 @@ the list. The list lives in the stored envelope's `customVendors` key and goes w
 reset. A bundled manifest carries the list as `disclosures.customVendors`, `[]` when
 there are none, and both cores read it with the same rules, so a launch served only
 by a bundle lists the vendors and Accept all grants them. A bundle exported before
-that key existed keeps the held list, which is none on a first launch.
+that key existed keeps the held list, which is none on a first launch. The policy
+session's `/init` carries no `customVendors`: there the app declares them, as the web
+passes `iab.customVendors`, through Swift's `CoreConfig.customVendors` and Kotlin's
+`NativeConfig.customVendors`.
 
 A custom vendor's id is a string, `String(vendor.id)`, as the web keys its consent
 maps. `IABChoices` carries `customVendorConsents` and
@@ -2357,81 +2659,36 @@ synchronous preferences transaction. Mirror rejection removes owned values and
 can be repaired from the core without reading vendor storage as authority.
 Numbered publisher restriction keys are owned and cleared. Reset removes consent
 rows while configured CMP detection remains. See the spec-linked key/type table
-and reader ordering limits in docs/internal/native-iab-commits.mdx. The real ad SDK
+and reader ordering limits in packages/sdk/docs/internal/native-iab-commits.mdx. The real ad SDK
 reference, device latency and power-loss behavior remain separate evidence gates.
 
-## Build policy fallback
+## Policy source
 
-Every configuration has a project URL. It picks one of two policy sources, and
-they do not mix.
+Both cores take policy only from the backend, through the schema-3 policy session
+(`/v1/consent/init`), and keep the last answer on the device. A launch without network
+starts from that stored answer: the prompt, stored choices and gates work as they did
+online, and records queue until the network returns. A first launch that has never
+reached the backend has no policy: `policyPending` is true, no prompt shows, every
+optional category is denied, a save is refused with `policy-pending`, and the core
+fetches the policy again on foreground and on reachability change.
 
-- Without an in-code policy, precedence is the live `/init`
-  response, then the last good cached response, then the manifest bundled at
-  build time. A bundled manifest replaces a cached one only when the cached one
-  also came from a bundle and is stale, older, or bound to another endpoint.
-- An in-code policy is a `ConsentPolicy`, rules in the backend's `PolicyRule`
-  names (`InthAppleConfiguration.policy`, `NativeConfig.policy`, Expo `policy`).
-  The device resolves the rules locally and never calls `/init`. Records go to
-  the project through the hosted transport, or are dropped under `dryRun`. The
-  backend recomputes each decision against the project's own policy and rejects
-  a record whose policy it does not serve (`decision-mismatch`, HTTP 422), so
-  the in-code rules must match the project's policy. A bundled manifest is
-  exported from the project and cannot drift that way. An in-code policy beside
-  a bundled manifest is refused: Kotlin's `NativeConfig` throws, the Android
-  manifest path refuses `com.inth.POLICY_RULES` beside
-  `com.inth.POLICY_RESOURCE`, the Expo plugin refuses `policy` beside
-  `policyResource` or `bundleManifest`, and `InthAppleConfiguration` lets the
-  manifest win. Both cores normalize rules exactly as
-  `normalizePolicyRule` does and match them as `resolvePolicyRules` does;
-  `packages/native-protocol/local-policy/parity.json`, generated from `@inth/sdk-schema`,
-  holds the shared cases: a matrix of every `PolicyRule` field against every
-  kind of value, sorted by the backend's own `inspectPolicyRules` into
-  policies all three validators (Expo prebuild and both cores) must refuse and
-  policies they must accept and normalize identically. Matching returns the
-  backend's three outcomes: a location no rule covers resolves to `no-match`
-  (the safe opt-in fallback) or `failed` with `insufficient-inputs`, never to
-  silence, for in-code policies and bundled manifests alike. An explicit
-  `no-match` or `unconfigured` answer replaces the rule in force on both cores,
-  as `resolveEffectivePolicy` does on the web; only a failed init keeps it. An
-  in-code answer is local and final, so no init will revise it: a location the
-  in-code policy cannot answer without a region drops the rule in force, sets
-  `policyPending` and denies optional gates on both cores. Stored choices stay,
-  and apply again when the policy answers. The `transitions` cases pin this. Validity days may be fractional and round to whole
-  milliseconds. Fingerprints hash the backend's fingerprint inputs on the device
-  and never leave it; choice and notice validity feed only their own prompt. A
-  declared policy a core refuses is reported as `policy-invalid` with resolution
-  reason `invalid-configuration`, and fails closed: a policy cached by an earlier
-  build stops applying and optional gates are denied, while stored choices stay
-  for a later build with a usable policy. Bootstrap and `reset()` both report it. The `iab` model is refused in an in-code policy, because the vendor list comes from `/init`. iOS reads the
-  rules file from `com.inth.policy.rules`, Android from `com.inth.POLICY_RULES`.
-
-Native bootstrap can resolve an endpoint-bound resource exported from hosted
-`/manifest` before JavaScript starts. See
-[mobile policy resources](docs/mobile-policy-resources.md) for resource
-version 1, expiry, unknown-geography and disclosure rules.
-
-The resource has no visitor identity, grant, receipt, queue or policy token.
-Its original GVL and ATP timestamps survive storage and relaunch. A manifest
-past `expiresAt` stays usable: the prompt shows, choices save, optional gates
-need an explicit grant, and both cores emit `policyStale` once per manifest
-(Swift `CoreEvent.policyStale`, Kotlin `ConsentCore.onPolicyStale`) and report
-`isPolicyStale`. A manifest bound to another endpoint or issued in the future
-supplies no policy and reports `bundled-policy-unusable`. Readable disclosure
-copy remains separate from authority to accept a new IAB grant. Hosted refresh
-and durable replay stay installed.
-
-The iOS bridge reads `com.inth.policy.resource` from Info.plist. Android reads
-`com.inth.POLICY_RESOURCE` as an app asset path. The Expo plugin writes both from
-`policyResource` and copies the exact resource bytes during prebuild.
+Neither core takes an in-code or bundled policy. In Swift, `ConsentPolicy`,
+`BundledPolicyResource` and the `policy`, `bundledPolicy` and `policyError` options of
+`InthAppleConfiguration` are unavailable, so a host that still names one fails to
+compile with a message naming the replacement. The iOS bridges refuse
+`com.inth.policy.rules` and `com.inth.policy.resource` in `Info.plist`, and Android
+refuses `com.inth.POLICY_RULES` and `com.inth.POLICY_RESOURCE`; either leaves the core
+uninstalled and logs `INTH_CONFIGURATION_RETIRED`. Expo prebuild refuses `policy`,
+`policyResource` and `bundleManifest`.
 
 ## IAB GPP
 
 Both cores encode the IAB Global Privacy Platform string with the same rules as
-`@c15t/iab/gpp` on the web. `GppEncoder.kt` and `GPPEncoder.swift` port
-`packages/sdk/iab/src/gpp/encoder.ts`; `GppResolver.kt` and `GPPResolver.swift` port
-`resolveUSSectionDefinition` and `resolveUSSectionValues` from
-`packages/sdk/iab/src/gpp/us-section.ts`, restricted to the two sections a device
-encodes. State sections (`usca`, `usva` and the rest) are not encoded on mobile.
+`@inth/sdk/iab/gpp` on the web. `GppEncoder.kt` and `GPPEncoder.swift` port
+`packages/sdk/iab/src/gpp/gpp-encoder.model.ts` and its section table: US National
+and the 16 state sections web encodes (`usca` to `usmn`). Under a policy session,
+`GppResolver.kt` and `SessionGPP.swift` port
+`packages/sdk/iab/src/session/create-session-gpp.ts`.
 
 **GPP is off by default.** A US section reports notices as given, and that is
 the app's claim about its own UI, so the SDK makes it only when the host turns
@@ -2439,29 +2696,42 @@ GPP on. With `gpp` unset, `gppString` is `null` and no IABGPP_* row is written.
 Turning GPP off removes the rows an earlier launch wrote.
 
 **Which section applies.** Nothing applies until the snapshot is ready, no policy
-is pending and the resolution is `matched`. Then:
+is pending, the resolution is `matched` and the resolved policy carries an
+`iab-gpp` adapter. Then:
 
-| Matched rule | Section |
+| Resolved policy | Section |
 | --- | --- |
-| `iab`, with a committed TC String that still authorizes vendors, `tcf` not `false` | TCF EU (ID 2): the TC String, byte for byte |
-| `iab`, any other case | none |
-| any other model with the `preferences` or `opt-out` right, and the country (override, else location) is `US` | US National (ID 7) |
+| an `iab-tcf` adapter with a CMP ID, `tcf` not `false`, a committed TC String | TCF EU (ID 2): the TC String, byte for byte |
+| an `iab-tcf` adapter, any other case | none, also for a US visitor |
+| anything else, country `US`, `usApproach` `national` | US National (ID 7) |
+| anything else, country `US`, `usApproach` `state` (the default) | the state's section; for a state without one or no region, US National under `usFallback` `usnat` (the default), none under `none` |
 | anything else | none |
 
-The rule's `rights` come from `/init`. Kotlin's `EvaluationPolicy.rights` falls
-back to `requiredPolicyRights(model)` for an envelope stored before the key
-existed; Swift reads them from the stored wire.
+The country is the override, else the territory's country. The region is the
+override, else the territory's region unless the override names another
+country; a `US-` prefix is dropped.
 
-**US National values.** `SharingNotice` is 1 with the `disclosure` right, else 2.
-The three opt-out notices are 1. The sale, sharing and targeted advertising
-opt-outs are 1 when any `optOutCategories` entry (default `marketing`) is not
-permitted in the snapshot's effective permissions, else 2. `Gpc` is
-`privacySignals.gpc.active`. MSPA fields follow `mspaMode`: unset reports
+**US section values.** The sharing and processing notices are 1 when the policy
+has a notice at collection or any notice, else 2. Each opt-out notice is 1 when
+a right covers its activity (`sale`, `share`, `targeted-ads`), else 2. Each
+opt-out is 1 when the visitor used that right, a GPC signal the policy honours
+is on, or a purpose the policy ties to the activity is withheld (no grant,
+expired, objected, refused by a right or a signal); with no tied purpose,
+measurement and marketing decide. The sensitive data notices are 1 with a
+`sensitive-use` right, else 0. `Gpc` is the snapshot's GPC or an unlifted
+session signal. MSPA fields follow `mspaMode`: unset reports
 `MspaCoveredTransaction` 2 and both modes 0; service provider mode reports the
-notices and opt-outs as 0. Every field Inth has no input for is 0 (not
-applicable): `SensitiveDataProcessingOptOutNotice`,
-`SensitiveDataLimitUseNotice`, all 16 `SensitiveDataProcessing` entries, all 3
-`KnownChildSensitiveDataConsents` entries and `PersonalDataConsents`.
+sale, sharing and targeted advertising opt-outs and their opt-out notices as 0,
+and keeps the sharing, processing and sensitive data notices. Every other field
+is 0 (not applicable).
+`optOutCategories` is not read under a policy session.
+
+`packages/native-protocol/gpp/session-cases.json` records sessions with the
+string web publishes for each. `SessionGppFixtureTest.kt` and
+`SessionGPPFixtureTests.swift` replay them, the GPC case included. Both cores
+read `tcf`, `mspaMode`,
+`usApproach` and `usFallback` from the host's options, as web does, never from
+the `iab-gpp` adapter.
 
 **Why version 2.** IAB Tech Lab published US National version 3 on 2026-11-04.
 It replaces every field with `MspaVersion`, `MspaNotice`, `MspaOptOut` and a
@@ -2488,11 +2758,13 @@ No document defines per-field keys for US National, so none are written. The row
 share the IABTCF_* sink: Android replaces both tables in one preferences commit,
 Apple treats `IABGPP_HDR_GppString` as a marker it removes first and writes last.
 
-**Conformance.** `packages/native-protocol/gpp/cases.json` holds encoder and resolver
-cases with the expected string and in-app rows. `GppTest.kt` and
-`GPPTests.swift` assert every case, and
-`packages/sdk/iab/src/__tests__/native-gpp-fixtures.test.ts` checks each expected
-string against the web encoder and decodes it with `@iabgpp/cmpapi`.
+**Conformance.** `packages/native-protocol/gpp/cases.json` holds encoder and
+snapshot resolver cases with the expected string and in-app rows; `GPPTests.swift`
+asserts every case, and `packages/sdk/iab/src/__tests__/native-gpp-fixtures.test.ts`
+checks each expected string against the web encoder and decodes it with
+`@iabgpp/cmpapi`. `gpp/session-cases.json` is written and checked by
+`native-session-gpp-fixtures.test.ts` from `createSessionGPP`, which also decodes
+every string with `@iabgpp/cmpapi`.
 
 ## WebView consent
 
@@ -2503,10 +2775,14 @@ gets a read-only copy, and nothing it does is recorded as a native choice.
 ### Scripts
 
 `packages/native-protocol/webview/` holds the two scripts every platform injects, byte
-for byte. `bun run generate:webview-consent-scripts` copies them into
-`WebViewConsentScripts` (Swift and Kotlin) and `scripts.generated.ts` (React
-Native); `scripts/generate-webview-consent-scripts.test.ts` fails on drift. Each
+for byte. `bun scripts/generate-webview-consent-scripts.ts` first bundles the IAB
+CMP APIs into `document-start.js` (see "IAB CMP APIs" below), then copies both
+files into `WebViewConsentScripts` (Swift and Kotlin) and `scripts.generated.ts`
+(React Native and nitro-ui); `scripts/generate-webview-consent-scripts.test.ts`
+fails on drift, and each platform's tests compare its copy with the files. Each
 file is one parenthesized function expression, called with JSON arguments.
+Kotlin escapes each `$` as `${'$'}`, and joins `document-start.js` from chunks
+because the JVM stores a string constant in at most 65535 bytes.
 
     document-start.js   <script>(<origins>, <token>, <key>, <state>);
                         runs before any page script. It returns at once unless
@@ -2514,7 +2790,8 @@ file is one parenthesized function expression, called with JSON arguments.
                         top frame. Otherwise it defines window.__inthNativeConsent
                         as a frozen object on a non-writable, non-configurable
                         property: { version: 1, getState(), subscribe(listener),
-                        update(token, state), openPreferences() }.
+                        update(token, state), openPreferences() }. Then it
+                        installs the IAB CMP APIs from that object.
     update.js           <script>(<origins>, <token>, <state>);
                         runs in the loaded main frame when consent changes. It
                         checks the origin the same way, then calls
@@ -2537,12 +2814,42 @@ an empty list.
                        "measurement", "marketing" },  // effectivePermissions,
                                                       // all false until ready
       "tcString": string | null,  // the committed native TC string under IAB
-      "gppString": string | null  // snapshot.gppString; null while GPP is off
+      "gppString": string | null, // snapshot.gppString; null while GPP is off
+      "cmpId": number | null      // the app's CMP ID: the iab-tcf adapter's, else
+                                  // the native IAB configuration's
     }
 
 Nothing else crosses: no subject id, external id, policy snapshot token,
 location, overrides, translations or receipts. The web side does not need any
 of them, because it records nothing.
+
+### IAB CMP APIs
+
+Ad tags read consent only through `__tcfapi` and `__gpp`, so the document-start
+script installs both on a listed top frame, fed from the state above. The code
+between the `<cmp-apis>` markers in `document-start.js` is
+`packages/sdk/iab/src/webview/webview-cmp-apis.ts` bundled with esbuild, with
+`@iabtechlabtcf/core` inlined. It uses web Inth's `createCMPApi`,
+`createGPPCmpApi` and their stubs, so a page answers as a web page with the same
+TC string would. Edit the TypeScript and rerun the generator; never edit the
+bundle.
+
+| API | Present | Answers |
+| --- | --- | --- |
+| `__tcfapi` | from the first state whose `model` is `iab` | Before a TC string: the web stub (`ping` with `cmpStatus: "stub"`, other calls queued). With one: TCF CMP API v2 `ping`, `getTCData`, `getInAppTCData`, `addEventListener`, `removeEventListener`, with the CMP ID, policy version and vendor list version read from the string. `getVendorList` answers `(null, false)`: the page has no list. A TC string counts only while `ready` is true; until then, or once a ready state becomes unready, the page has none. Once `model` leaves `iab`, `gdprApplies: false`; if that happens before any TC string, the stub becomes an outside-TCF API under `cmpId` (`0` without one), so queued callers get their answer. |
+| `__gpp` | from the first state with a `gppString` | GPP CMP API 1.1 `ping`, `addEventListener`, `removeEventListener`, `hasSection`, `getSection`, `getField`. The sections in the string are the applicable ones (`[-1]` once the string is `null`). `supportedAPIs` is `["2:tcfeuv2", "7:usnat"]`, the sections a core encodes. `cmpId` is the TC string's, else `1`. `signalStatus` is `ready` when `ready` is true and the string has decoded. `cmpDisplayStatus` is always `hidden`: the page cannot see the native UI. As on the web, `tcfeuv2` data is in `ping` and events only. |
+
+Both add their locator frame (`__tcfapiLocator`, `__gppLocator`) and answer
+`__tcfapiCall` and `__gppCall` messages, so ad tags in child frames of any
+origin reach them, as on the web. Each state the native side pushes through
+`update.js` republishes both, and listeners hear it: a new or withdrawn TC
+string as TCF `tcloaded` or no status (the change came from outside the page,
+like a change in another tab on the web), a GPP change as `signalStatus`,
+`sectionChange` and `signalStatus` events. A failure inside the CMP code leaves
+`__inthNativeConsent` working.
+
+A page in the WebView must not load another CMP: the first one to define
+`__tcfapi` or `__gpp` keeps it.
 
 ### Platform glue
 
@@ -2623,7 +2930,8 @@ when it finds the injected object with its locks (non-writable,
 non-configurable, frozen, version 1), and `undefined` everywhere else. A site
 passes it as `consentSource`, so it opts in explicitly. Under a consent source
 web Inth shows no banner or dialog, stores nothing, sends no receipt and mounts
-no IAB CMP; permissions follow the injected state and are all denied until
+no IAB CMP of its own (the document-start script has installed `__tcfapi` and
+`__gpp`); permissions follow the injected state and are all denied until
 `ready`.
 
 ### Direction
@@ -2670,3 +2978,323 @@ can prove that a person, rather than any script on the page, made the choice.
   without document-start support), a page script on a listed origin could
   define the global first and capture the token. It could then forge updates
   for that page only; native state is never affected.
+
+Contract 2
+----------
+
+Policies (impl/sdk.md §4.7) is opt-in through
+`createNativeConsentSession` in `@inth/react-native/session`. Under it the
+consent session from `@inth/sdk/session` runs in JavaScript (Hermes) with the
+`@inth/policies` engine: it reads `/v1/consent/init`, sends every
+act to `/v1/consent/commands`, and keeps record v4 and the outbox in an app
+store. Contract 1 stays the default, and the native core keeps running beside
+the session for everything else (tracking, WebView, IAB).
+
+SDKs that read permission before JavaScript starts need the session's answer
+natively, so after every change the session hands the native core its gate
+state, and native stores it durably for the next launch:
+
+    setSessionGateState(state: string): Promise<void>     JavaScript to native
+    clearSessionGateState(): Promise<void>                JavaScript to native
+
+Contract 2 needs both: on a binary whose module lacks either, the session
+stays on contract 1 (JavaScript reports `native-gate-unsupported` and a
+development error), so the pre-JS gate never reads contract-1 state while
+JavaScript decides under contract 2, and never keeps a contract-2 state it
+cannot clear. A module with `setSessionGateState` alone is written one state
+before any policy (`policy: null`, every gate closed) once, so a contract-2
+state an earlier build stored holds no gate open. JavaScript writes one state
+at a time per native module, in the order it built them, sending only the
+latest one waiting, so an older state never lands after a newer one. That
+holds across sessions: a session that replaces another on the same module
+starts its first write only once the older session's write in flight
+settled, and the older session starts no write after that. A write counts
+once its promise resolves; a rejected write is retried with backoff, and a
+state is skipped only when native already acknowledged that same state. A
+state that closes a gate native may hold open (the last acknowledged state's,
+or a rejected write's since, whichever session wrote them) never waits for
+that backoff: it is written as soon as the write in flight settles. A session
+started with a signed test context never writes it.
+
+`clearSessionGateState` removes the stored contract-2 state, so the pre-JS
+gate reads contract-1 state again. JavaScript calls it when the session falls
+back to contract 1 after it wrote a contract-2 state (`/init` answered
+contract 1), under the same ordering as a write and ahead of any backoff; a
+contract-2 state is never written after it while the session stays on
+contract 1. A sink the app passes itself (`nativeGate`) without a clear keeps
+the last contract-2 state; JavaScript then reports
+`native-gate-clear-unsupported` (and a development error) and writes nothing
+more. Native clears durably before the promise resolves; a
+clear with nothing stored resolves.
+
+Native rejects a payload it cannot read with `INTH_SESSION_GATE_STATE_REJECTED`,
+and a write that did not reach storage with `INTH_SESSION_GATE_STATE_NOT_STORED`;
+either way it drops the stored state, so its gates read closed rather than
+answer from an older state. A clear that could not remove the stored state
+rejects with `INTH_SESSION_GATE_STATE_NOT_CLEARED`. Swift keeps the state in the store the `Info.plist`
+configuration names, under `com.inth.v2.session-gate-state`
+(`InthPolicyGateStore.shared`); Android in an encrypted file in no-backup
+storage (`InthPolicyGateStore.create(context)`). The payload is
+`sessionGateState` in `bridge/payloads.json`, declared as
+`NativeSessionGateState` in `packages/react-native/src/protocol/snapshot.ts`:
+
+    v              1
+    contract       2
+    status         pending | ready | refreshing | failed
+    clockOffsetMs  server clock minus device clock, milliseconds
+    writtenAt      server-clock instant the gates were evaluated at
+    subjectId      the session's subject
+    policy         the last ClientPolicy (ResolvedPolicy without explain, plus
+                   grantGranularity), or null before the first /init
+    record         record v4 (decisions, server state, deliveries, signals, hashes)
+    state          the SessionState the gates were evaluated from: the mirror
+                   (server state plus unacknowledged acts) without grants of a
+                   scope still being read, with observed signals applied
+    delivered      { notices: { version: instant }, objectionRoutes: [operation] },
+                   the session's own delivery record
+    scope          device
+    semantics      the semantics flags this SDK implements
+    hold           age | failed | null: what closes gates the input would open
+    gates          { operationKey: { open, nextChangeAt, reasons } }
+
+`policy`, `state`, `delivered`, `scope` and `semantics` with `writtenAt` as `at`
+are exactly the `GateInput` the session evaluated `gates` from. A native port of
+`gate` evaluates every operation of `policy` at the device clock plus
+`clockOffsetMs`, must agree with `@inth/policies/vectors`, and then applies
+`hold` exactly as JavaScript does:
+
+- `age` (an age change is being read): every gate is closed;
+- `failed` (`/init` failed): every gate of an operation with any constraint
+  whose requirement is not `exempt` is closed; an operation whose constraints
+  are all `exempt` keeps its gate;
+- `null`: nothing more is closed. `status` alone closes nothing: during an
+  ordinary refresh (`refreshing` with `hold: null`, another language for
+  example) the last policy's gates stand, as they do in JavaScript.
+
+A closed gate adds the reason `policy-pending`. `InthPolicyGate` in Swift and
+Kotlin is that port. A reader without it may answer from `gates`: `open` holds
+only while `nextChangeAt` is null or still ahead on that clock. Either way,
+before any policy (`policy: null`) every gate reads closed; a payload it cannot
+parse reads as no payload, and so does a cleared one. An operation key the payload does not list is closed.
+
+`session/gate-state.json` holds payloads from real sessions against the mocked
+v2 backend, generated by
+`packages/react-native/src/session/__tests__/gate-state-fixture.test.ts`, which
+also re-evaluates every case with the engine's `gate` and the `hold` rule: a
+pending identity, an age change being read, an ordinary refresh, a failed
+`/init` and GPC observed or gone included. A gate port evaluates each case at
+its `writtenAt`, applies its `hold`, and must reproduce its `gates` exactly, in
+every status.
+
+### Native screens
+
+Under contract 2 the stock native screens (SwiftUI in `InthConsentUI`, Compose
+in `inth-consent-ui`) render the session's envelope, and the session in
+JavaScript stays the only place that records acts. The provider connects them
+when it presents (`autoPresent`, a binary with the stock screens) and the
+module has the three methods below; a binary without them shows no native
+screen under contract 2. While they are connected, `presentPreferences()`
+opens the session's settings on them and answers
+`{ status: presented, sessionId: session-screen, presentation: preferences }`
+without calling native's contract-1 preferences.
+
+    showSessionScreen(screen: string): Promise<void>            JavaScript to native
+    closeSessionScreen(): Promise<void>                         JavaScript to native
+    answerSessionIntent(id: string, result: string): Promise<void>   JavaScript to native
+    onSessionScreenIntent(intent: string)                       native to JavaScript (event)
+
+`showSessionScreen` presents the screens or updates the ones on screen. It
+rejects with `INTH_NATIVE_UI_EXCLUDED` in a build without the stock screens,
+`INTH_SESSION_SCREEN_REJECTED` for a payload it cannot read, and
+`INTH_PRESENTER_INVALID_URL` when the screen names no HTTPS privacy policy.
+`closeSessionScreen` takes them down and records nothing. JavaScript sends a
+new screen after every session change, draft edit and lift step while
+connected, and only when it differs from the last.
+
+The screen is `sessionScreen` in `bridge/payloads.json`, declared as
+`NativeSessionScreen` in `packages/react-native/src/protocol/snapshot.ts`:
+
+    v                 1
+    show              first-layer | settings
+    view              names what this screen shows: the session's capture()
+                      with the first layer drawn; a new name when either moves
+    viewRevision      the envelope's view revision
+    envelope          the session's Envelope, unchanged; its `container` is the
+                      site's choice from the project config ({ type: card,
+                      position } | { type: banner, edge } | { type: drawer,
+                      side }), `edgeStyle` its edge style, and `blocking`
+                      whether the first layer blocks the app (the site's
+                      `block` within the policy's `pageBlocking` duty); the
+                      Kotlin session sends `blocking` too
+    layer             the Envelope the first layer is drawn from: the session's
+                      while it owes one, a notice layer whose notice was
+                      delivered until the person acts on it or anything is
+                      recorded, or null (none owed, or Close put it away)
+    wording           { language, controls: { id: { label, description, missing,
+                      lines } }, strings: { slot: text } }
+                      every word as the JavaScript stock components show it,
+                      from the pack's wording alone, never package copy:
+                      `strings` holds every named slot the stock UI renders, by
+                      slot id (`firstLayer.title`, `control.save`,
+                      `dialog.title`, `link.privacy-policy`, `note.stale-view`,
+                      …); a slot the pack lacks is sent empty and JavaScript
+                      reports it; `description` is a purpose's description and
+                      the row's note one under the other; `missing`
+                      marks a locked control without the pack's wording; the
+                      settings link carrying a notice takes `settingsLink.label`
+                      as its label and the notice's other `settingsLink.*` words
+                      as `lines`
+    rights            { rightId: { title, icon, persistent, held } }
+    staged            { controlId: boolean }, the draft's edits
+    lifts             [{ requestId, control, right, expiresAt }], the session's
+                      two-step lifts waiting for confirm(requestId); a lift
+                      leaves the list when the session's window closes
+                      (`expiresAt`, session clock)
+    privacyPolicyUrl  `/init`'s privacy policy, else the provider's
+    presentation?     the provider's `presentation` (fullPage | card), applied
+                      as on `configureAutoPresent`; absent when it set none
+    appearance?       the resolved policy's `presentation.appearance`, unchanged:
+                      { light?, dark?: { border, button, surface, text,
+                      textMuted }, radius?, buttonRadius?, buttonStyle?:
+                      filled | outlined | ghost, emphasis?: equal | accept,
+                      footer?: divided | seamless };
+                      absent when the policy has none. A field native cannot
+                      read is dropped on its own and never costs the screen
+    branding?         `/init`'s `branding` (inth | c15t | consent | none);
+                      optional, Kotlin only. The Compose "Consent by" tag
+                      follows it alone; absent falls back to the core
+                      snapshot's, then Inth. The SwiftUI screens read the
+                      snapshot's `branding`.
+
+Native draws `appearance` as the web's `policy-appearance.ts` does, under the
+host theme: a theme field the app set in code wins, field by field, and every
+field left stock takes the policy's. The palette paints the surface, text,
+muted text and the accent (`button`, with black or white on it, whichever reads
+better); a palette for one colour scheme leaves the other stock. `radius` is
+the card corner and `buttonRadius` the button corner. `buttonStyle` dresses
+Accept all, Reject all and acknowledge; the settings link stays quiet
+(outlined, or ghost beside ghost buttons); `emphasis: accept` makes Reject all
+quiet too; a policy that sets only `emphasis` is drawn filled. `border` has no
+native token yet, and `footer` is web-only because native first layers draw no
+footer divider. Both native sessions fill `appearance` from the resolved
+policy; the SwiftUI and Compose screens read it. On Compose, the app's
+`radius.lg` rounds the card when the policy sets `radius` too, links drawn in
+the button colour fall back to a colour that reads at 4.5:1 on the surface, and
+the app's text colour stays on a policy surface only where it reads at 4.5:1.
+
+Native renders the controls by kind, laid out as the JavaScript components lay
+them out. On mobile the app chooses the presentation in code, never the policy's
+container, position or edge style: the full page by default, or a card at the
+bottom of the screen (`ConsentTheme.presentation`, `.card` in Swift and `Card`
+in Kotlin). The policy still decides blocking: a blocking first layer has no ×
+and dims the app behind the card; one that does not block gets the × and
+leaves the app usable around the card. The stock SwiftUI and Compose full page,
+whatever the container: brand, title, text and first-layer content scroll over
+a sticky footer with Customize (outlined) on its own row over Reject all beside
+Accept all. The "Consent by" tag is a pill of its own, floating 8pt (8dp) above
+that footer at the end side. The envelope's `blocking` decides the close
+button: `true` draws none, `false` draws one at the top end, and a host that
+predates the field keeps the site's Close alone. A close without the site's
+control records nothing and leaves the prompt owed; the presenter does not
+open it by itself again until the host asks for it. A notice is the same full
+page, with the notice's actions in the footer (Customize outlined, then
+acknowledge) and always a close button, since a notice never blocks.
+`layout.presentation` in `session/screens.json` is what the React Native
+JavaScript screens draw (a centred Card as the prompt, every other container
+the sheet); the native screens ignore it. A locked control with `missing`
+renders nothing pressable. With
+`show: first-layer` it shows `layer` (`notice` as the notice page, `choice`
+as the first layer), or, with none, the persistent links: `links:settings`,
+the notice-at-collection link and rights placed as persistent links. The
+SwiftUI screens draw no persistent links over the app; the app's
+`PrivacyChoicesLink` settings row opens settings, where they are. Settings
+open from the settings link, from a right link that has more than one right or
+is exercised, or from `show: settings`.
+
+Each intent is `sessionIntent`, declared as `NativeSessionIntent` in
+`packages/react-native/src/protocol/commit.ts`, and carries `viewRevision` and
+`view` of the screen it was made on. JavaScript keeps the last views it sent
+and maps `view` back to the capture it showed: a press carries it as its
+`view`, a staged switch keeps it and the save carries each switch's as
+`views`, so an expansion a later restriction overtook is refused as
+`stale-view`. A view it no longer holds is named by its revision alone, and
+its switches are not staged.
+
+    press         control, source (banner | dialog | widget), value?, right?, lift?
+                  session.press(control, { source, view, value, right, lift });
+                  a lift pressed again while its confirmation waits asks for
+                  the same request
+    set           control, value      stages into the draft; nothing is recorded
+    save          session.save({ draft, views }) through the draft, source dialog
+    dismiss       how (close | continue)
+                  session.dismiss(how, { source: 'banner' }); `continue` only
+                  from a Continue the host app wires, the stock screens have none
+    confirm-lift  requestId           session.confirm(requestId, { source: 'dialog' })
+    cancel-lift   requestId           session.cancel(requestId)
+    delivered     surface (first-layer | settings | persistent-links), control?
+    closed        settings closed without saving; the draft is dropped
+
+`press`, `save`, `dismiss` and `confirm-lift` are answered with
+`answerSessionIntent(id, json)`, a `sessionIntentResult`:
+`{ ok, reason?, confirmationRequired? }`. Native takes one answered intent at a
+time and disables the screen's controls until it is answered; a refusal for
+`reason: stale-view` (a choice changed since the screen was drawn) shows the
+pack's `note.stale-view`, the line the JavaScript components show then. The
+pack words no other refusal, so it shows no line. A decision or a save that succeeds in settings
+closes them. A decision on the first layer puts it away; acknowledging a kept
+notice layer the envelope no longer offers answers `ok` and puts it away too.
+
+The envelope carries a `close` control (first layer, group `primary`, not
+required) only when the site's presentation asks for one (`close: true` on the
+place's `presentation` entry); by default a first layer ends with its decision
+or acknowledgement alone. With the control, native draws an icon-only × in the
+top trailing corner of the first layer (the right in a left-to-right
+layout, the left in a right-to-left one), with the pack's `control.close` (`wording.controls.close.label`) as its
+accessibility label and no visible text, and sends `dismiss` with `how: close`;
+it is never a link or a row among the first layer's actions. Without the
+control there is no × on a sheet or prompt, and `dismiss` still serves a Close
+the host app wires. The SwiftUI full page differs: a first layer whose envelope
+has `blocking: true` draws no ×, even with the control; one with `blocking:
+false` draws the × with or without it, and without the control it closes the
+page locally and sends nothing, so nothing is recorded and the choice stays
+owed. The presenter reports that as dismissed and does not open the prompt by
+itself again until the host asks.
+What closing records is the pack's (`onClose`), never the site's. The `close`
+case in `session/screens.json` carries the control, and every case's
+`layout.firstLayer.close` names it (`null` without it): the stock React
+Native, SwiftUI and Compose screens draw the × for it. The React Native
+banner also steps aside after a recorded Close the host draws itself
+(`session.dismiss('close')`).
+
+A right link's title only exercises the right. Once exercised it shows the
+status line and a separate lift; while the right's lift is in `lifts`, native
+shows its confirmation under the right instead: Confirm sends `confirm-lift`
+and Dismiss `cancel-lift`, both naming that `requestId`. The device clock
+plays no part. A right a signal holds (`rights[id].held`) has no lift. An
+`alternativeGroup` with more than one right is one entry that opens the
+choice of its rights. A control or right with `icon: ca-privacy-options` shows
+the CPPA icon after its label.
+
+Delivery is per element. Native sends `delivered` for a surface's body (no
+`control`): the first layer's text and the settings list; and for each link
+and objection row (`control`) on the first layer, the persistent links and
+settings. Each is measured on its own: it counts once at least half of it is
+inside the window cut down to its nearest scroll container (Android: its
+bounds clipped by its parents), measured when the screen is presented and
+again after layout, scrolling and window size or rotation changes, a frame
+later; a measurement a newer one or another view overtook counts for nothing.
+Native sends each once per element and view. JavaScript then marks what the
+JavaScript surface marks for the same element of that view: the first layer's
+body its notices, so a fully visible first layer is delivered without a
+press; the settings body the notices it shows; an objection row its route; a
+link carrying a notice its notice, the settings link only with its
+`settingsLink.*` words. Nothing counts while a locked control on that surface
+lacks the pack's wording. Acknowledge is a press and delivers nothing by
+itself.
+
+`session/screens.json` holds screens from real sessions against the mocked v2
+backend, every control kind included, with the layout the JavaScript
+components draw for each (controls with `missing` left out, and each right
+showing its lift confirmation), generated by
+`packages/react-native/src/session/__tests__/native-screens.test.ts`. The Swift
+and Kotlin screen tests decode every case and must lay it out the same way.

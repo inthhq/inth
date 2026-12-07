@@ -4,7 +4,7 @@ import { resolveConsent } from "@inth/nextjs/server"
 
 import { ConsentBanner } from "@/components/inth/consent-banner"
 import { ConsentDialog } from "@/components/inth/consent-dialog"
-import { ConsentDialogTrigger } from "@/components/inth/consent-dialog-trigger"
+import { ConsentBannerTrigger } from "@/components/inth/consent-banner-trigger"
 
 export function ConsentManager({ children }: { children: ReactNode }) {
   return (
@@ -13,7 +13,7 @@ export function ConsentManager({ children }: { children: ReactNode }) {
       {children}
       <ConsentBanner />
       <ConsentDialog />
-      <ConsentDialogTrigger showWhen="after-consent" />
+      <ConsentBannerTrigger showWhen="after-consent" />
     </InthProvider>
   )
 }

@@ -12,7 +12,7 @@ enum class ConsentCategory(val wireName: String) {
 	NECESSARY("necessary"),
 	FUNCTIONALITY("functionality"),
 	EXPERIENCE("experience"),
-	MEASUREMENT("measurement"),
+	ANALYTICS("analytics"),
 	MARKETING("marketing"),
 	;
 
@@ -22,7 +22,7 @@ enum class ConsentCategory(val wireName: String) {
 
 	companion object {
 		/** Canonical (sorted) optional order used for hashing and wire maps. */
-		val OPTIONAL: List<ConsentCategory> = listOf(EXPERIENCE, FUNCTIONALITY, MARKETING, MEASUREMENT)
+		val OPTIONAL: List<ConsentCategory> = listOf(ANALYTICS, EXPERIENCE, FUNCTIONALITY, MARKETING)
 
 		/** Parse a wire category name, returning `null` for unknown values. */
 		fun fromWireName(value: String?): ConsentCategory? {
@@ -46,7 +46,7 @@ data class ConsentState(
 	val necessary: Boolean = true,
 	val functionality: Boolean = false,
 	val experience: Boolean = false,
-	val measurement: Boolean = false,
+	val analytics: Boolean = false,
 	val marketing: Boolean = false,
 ) {
 	/** Read the permission for [category]. */
@@ -54,7 +54,7 @@ data class ConsentState(
 		ConsentCategory.NECESSARY -> necessary
 		ConsentCategory.FUNCTIONALITY -> functionality
 		ConsentCategory.EXPERIENCE -> experience
-		ConsentCategory.MEASUREMENT -> measurement
+		ConsentCategory.ANALYTICS -> analytics
 		ConsentCategory.MARKETING -> marketing
 	}
 
@@ -66,7 +66,7 @@ data class ConsentState(
 		ConsentCategory.NECESSARY -> copy(necessary = value)
 		ConsentCategory.FUNCTIONALITY -> copy(functionality = value)
 		ConsentCategory.EXPERIENCE -> copy(experience = value)
-		ConsentCategory.MEASUREMENT -> copy(measurement = value)
+		ConsentCategory.ANALYTICS -> copy(analytics = value)
 		ConsentCategory.MARKETING -> copy(marketing = value)
 	}
 
@@ -80,7 +80,7 @@ data class ConsentState(
 			necessary = true,
 			functionality = false,
 			experience = false,
-			measurement = false,
+			analytics = false,
 			marketing = false,
 		)
 
@@ -89,7 +89,7 @@ data class ConsentState(
 			necessary = true,
 			functionality = true,
 			experience = true,
-			measurement = true,
+			analytics = true,
 			marketing = true,
 		)
 	}

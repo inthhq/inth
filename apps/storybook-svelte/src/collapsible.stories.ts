@@ -5,7 +5,7 @@ import {
 import { enTranslations } from '@inth/sdk/translations';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
 
-import CollapsibleDemo from './CollapsibleDemo.svelte';
+import CollapsibleDemo from './collapsible-demo.svelte';
 
 const { consentTypes } = enTranslations;
 
@@ -23,9 +23,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
 	args: {
-		description: consentTypes.measurement.description,
+		description: consentTypes.analytics.description,
 		open: true,
-		title: consentTypes.measurement.title,
+		title: consentTypes.analytics.title,
 	},
 	play: toggleOpenClose,
 };

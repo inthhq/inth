@@ -14,7 +14,7 @@ import { ConsentManager } from '@inth/angular';
 	template: `
 		@if (consent.hasPolicy()) {
 			<p>Analytics: {{ measurement() ? 'on' : 'off' }}</p>
-			@if (!consent.explicitChoice()) {
+			@if (consent.firstLayer() !== 'none') {
 				<p>You have not chosen yet.</p>
 			}
 			<button
@@ -31,7 +31,7 @@ export class ConsentStatus {
 
 	// `has()` reads a signal, so this recomputes when consent changes.
 	protected readonly measurement = computed(() =>
-		this.consent.has('measurement')
+		this.consent.has('analytics')
 	);
 
 	constructor() {

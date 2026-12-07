@@ -8,6 +8,7 @@ export { default as AccordionContent } from './accordion-content.vue';
 export { default as AccordionItem } from './accordion-item.vue';
 export { default as AccordionRoot } from './accordion-root.vue';
 export { AccordionHeader, AccordionTrigger } from './accordion-trigger';
+export { default as Control } from './control.vue';
 export { default as DialogContent } from './dialog-content.vue';
 export { default as DialogOverlay } from './dialog-overlay.vue';
 export { default as DialogPortal } from './dialog-portal.vue';

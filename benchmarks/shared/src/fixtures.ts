@@ -13,7 +13,7 @@ const SUPPORTED_CONSENT_CATEGORIES = [
 	'functionality',
 	'experience',
 	'marketing',
-	'measurement',
+	'analytics',
 ] as const;
 
 const createScripts = function createScripts(count: number): Script[] {
@@ -21,7 +21,7 @@ const createScripts = function createScripts(count: number): Script[] {
 		const category =
 			SUPPORTED_CONSENT_CATEGORIES[
 				index % SUPPORTED_CONSENT_CATEGORIES.length
-			] ?? 'measurement';
+			] ?? 'analytics';
 		return {
 			category,
 			id: `script-${index + 1}`,

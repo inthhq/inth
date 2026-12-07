@@ -11,7 +11,7 @@ import styles from './site-chrome.module.css';
  */
 export const PrivacySettingsLink = () => {
 	const { openDialog } = useHeadlessConsentUI();
-	const analytics = useConsent('measurement');
+	const analytics = useConsent('analytics');
 
 	return (
 		<span className={styles.privacy}>

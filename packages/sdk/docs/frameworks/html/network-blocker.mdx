@@ -27,13 +27,13 @@ Queue a `config` call with `networkBlocker` before `inth.js`:
   inth.push(['config', {
     networkBlocker: {
       rules: [
-        { id: 'collector', domain: 'collect.example.com', category: 'measurement' },
+        { id: 'collector', domain: 'collect.example.com', category: 'analytics' },
         {
           id: 'events',
           domain: 'example.com',
           pathIncludes: '/api/track',
           methods: ['POST'],
-          category: 'measurement',
+          category: 'analytics',
         },
       ],
       onRequestBlocked: ({ method, url, rule }) => {
@@ -45,7 +45,7 @@ Queue a `config` call with `networkBlocker` before `inth.js`:
 ```
 
 The first rule blocks every request to `collect.example.com` and its
-subdomains until `measurement` is allowed. The second blocks only `POST`
+subdomains until `analytics` is allowed. The second blocks only `POST`
 requests to `example.com` paths containing `/api/track`.
 
 ## Rule fields
@@ -53,7 +53,7 @@ requests to `example.com` paths containing `/api/track`.
 | Field | Required | What it does |
 | --- | --- | --- |
 | `domain` | Yes | Host to match, including subdomains (`example.com` covers `www.example.com`). |
-| `category` | Yes | Category or condition such as `{ and: ['measurement', 'marketing'] }`. |
+| `category` | Yes | Category or condition such as `{ and: ['analytics', 'marketing'] }`. |
 | `pathIncludes` | No | Matches URLs whose path contains this string. |
 | `methods` | No | Restricts matching to listed HTTP methods (all methods when omitted). |
 | `id` | No | Rule identifier shown in logs and `onRequestBlocked`. |
@@ -96,4 +96,4 @@ cannot intercept:
 1. Open the page in a private window with Console and Network open.
 2. Trigger the tracked request. Console logs the blocked rule and Network
    shows no outgoing request.
-3. Allow `measurement` and trigger it again. The request succeeds.
+3. Allow `analytics` and trigger it again. The request succeeds.

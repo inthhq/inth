@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Fix missing consent banners, scripts loading before consent, CORS errors, failed manifest builds, and missing projectUrl errors in Inth.
+description: Fix unclaimed sandbox build errors, removed options, missing banners, early scripts, CORS errors, and failed manifest builds in Inth.
 group: guides
 ---
 
@@ -9,10 +9,75 @@ Diagnose and fix common Inth setup, build, and runtime problems across web frame
 ## Start with three checks
 
 1. **Check the runtime.** Run `window.inth` in the browser console. It prints `{ version, pkg, mode, hosting }`. `undefined` means no Inth provider mounted; `window.c15tStore` means the page still loads v2. On script-tag pages, `window.inth` is the full browser API.
-2. **Inspect network requests.** Filter DevTools **Network** by your Inth project URL and inspect `/v1/consent/init` or `/v1/consent/manifest`. A CORS error means your origin is missing from trusted origins.
-3. **Inspect consent state.** Mount the Inth DevTools panel from your framework guide to view the active policy, prompt state, permissions, and managed scripts.
+2. **Inspect network requests.** Filter DevTools **Network** by your Inth project URL and check `/v1/consent/init`, `/v1/consent/manifest`, or `/v1/consent/commands`. A CORS error means your origin is missing from trusted origins.
+3. **Inspect consent state.** Mount the Inth DevTools panel from your framework guide to view the active policy, first layer, permissions, and managed scripts.
 
 Check your framework's troubleshooting page for adapter-specific errors such as Next.js prerendering or SvelteKit hydration.
+
+## `this Inth project is an unclaimed temporary sandbox`
+
+**Cause.** Your production build points to a 72-hour temporary sandbox created by `npx @inth/cli init` that has not been claimed into an Inth organization. Production builds fail closed with `UnclaimedSandboxBuildError` even when `onBuildError` is `'runtime'`.
+
+**Fix.** Claim the sandbox before deploying to production, or allow it explicitly for preview builds:
+
+```sh
+npx @inth/cli login
+# Or for non-production preview builds only:
+INTH_ALLOW_UNCLAIMED=1 npm run build
+```
+
+**Confirm.** Re-run your production build and verify it completes without `UnclaimedSandboxBuildError`.
+
+## `this temporary sandbox project has expired (HTTP 410)`
+
+**Cause.** The 72-hour temporary sandbox URL in your `.env.local` or CI environment expired before it was claimed, so the server returned HTTP 410 (`sandbox_expired`).
+
+**Fix.** Provision a fresh project and claim it before deploying:
+
+```sh
+npx @inth/cli init
+npx @inth/cli login
+```
+
+**Confirm.** Update your deployment environment variable with the new project URL and re-run the production build.
+
+## `could not verify whether this temporary sandbox project has been claimed`
+
+**Cause.** Your build detected a temporary sandbox hostname or `.inth/claim.json` breadcrumb, but the manifest claim probe failed because of a network error, timeout, or upstream error. Production builds fail closed rather than shipping an unverified sandbox.
+
+**Fix.** Restore outbound HTTPS access to your project URL and claim the project with `npx @inth/cli login`, or set `INTH_ALLOW_UNCLAIMED=1` for preview builds.
+
+**Confirm.** Re-run your production build with network access and confirm the probe succeeds.
+
+## `` `userConsent` has been removed ``
+
+**Cause.** You passed the legacy `userConsent` option (or called `syncUserConsent()`) on a browser provider or server helper. Schema-3 sessions no longer accept client-supplied `userConsent` promises.
+
+**Fix.** Pass `user: { externalId, identityToken }` on the client provider with `onIdentityTokenExpired` on `policies()`. For SSR first paint, fetch verified state on the server with `readVerifiedState()` from `@inth/sdk/session` and pass it in `firstPaintInput.state`. See [Cross-domain consent](/docs/guides/cross-domain-consent).
+
+**Confirm.** Run your typecheck and verify signed-in state loads from `POST /v1/consent/state` without startup errors.
+
+## `` `prefetch` has been removed ``
+
+**Cause.** You passed the legacy `prefetch` option to a provider or config. Schema-3 policies sessions read `/v1/consent/init` directly or take server first-paint state.
+
+**Fix.** Remove `prefetch`. For server first paint, use your framework's `resolveConsent()` helper, or call `resolveFirstPaint()` / `firstPaintForRequest()` from `@inth/sdk/session`.
+
+**Confirm.** Reload your app and confirm zero runtime errors on provider mount.
+
+## `` `routePrefix` can't be '/' ``
+
+**Cause.** You set `routePrefix: '/'` (or an empty string) on a server adapter. A consent catch-all route at the site root would intercept every page request.
+
+**Fix.** Use a dedicated path prefix such as `'/api/inth'`:
+
+{/* example: fragment */}
+
+```ts
+routePrefix: '/api/inth';
+```
+
+**Confirm.** Restart your dev server or rebuild and confirm app routes render normally while `/api/inth/*` serves consent endpoints.
 
 ## `Can't resolve '@inth/...'` or missing exports
 
@@ -22,16 +87,16 @@ Check your framework's troubleshooting page for adapter-specific errors such as 
 
 **Confirm.** Rebuild and confirm all imports resolve cleanly.
 
-## Why is there no banner?
+## Banner does not appear
 
 | What DevTools shows | Cause | Fix |
 | --- | --- | --- |
 | `/v1/consent/init` or `/v1/consent/manifest` failed or threw a CORS error | Wrong project URL or untrusted origin | Copy your exact Inth project URL and add your site origin (`https://www.example.com`, `http://localhost:3000`) to trusted origins. |
 | Requests go to `your-project.inth.app` | Guide placeholder left in code | Replace with your actual Inth project URL. |
-| No request to Inth | No provider mounted, `testing()` active, or bundled non-regional manifest | Check `window.inth`. `mode: 'manifest'` with no request is normal for non-regional policies; otherwise set your framework's project URL variable ([consent modes](/docs/concepts/modes#set-the-project-url)). |
-| Policy resolved with no prompt required | Region maps to a no-prompt rule | Expected. Test from an opt-in region via VPN or server `country` override (remove before deploying). |
+| No request to Inth | No provider mounted, `testing()` active, or bundled non-regional manifest | Check `window.inth`. `manifest()` with no browser request is normal for SSR or non-regional policies; otherwise set your framework's project URL variable ([consent modes](/docs/concepts/modes#set-the-project-url)). |
+| Policy resolved with `firstLayer: 'none'` | Region maps to a no-prompt rule, or only `necessary` categories are declared | Expected. Test an opt-in region via VPN or server `country` override (remove before deploying). |
 | Policy resolved with a stored choice | Returning visitor | Expected. Clear site data or use a private window. |
-| Banner is in the DOM but invisible or unstyled | `styles: false`, CSP blocking `<style>`, Tailwind v3 preflight, or missing `inthHandle` in SvelteKit | Load your framework's stylesheet; see [stylesheets and CSS layers](/docs/customization/stylesheets). |
+| `ConsentBanner` is in the DOM but invisible or unstyled | `styles: false`, CSP blocking `<style>`, Tailwind v3 preflight, or missing `inthHandle` in SvelteKit | Load your framework's stylesheet; see [stylesheets and CSS layers](/docs/customization/stylesheets). |
 
 Never bypass a missing banner by disabling Inth or granting all categories. Unresolved policies keep optional categories denied so scripts cannot fire early.
 
@@ -49,7 +114,7 @@ Never bypass a missing banner by disabling Inth or granting all categories. Unre
 
 **Fix.** Remove `persistence: false` in production and serve from one origin (or share cookies across subdomains). Never auto-save consent on load.
 
-**Confirm.** Save a choice, check DevTools **Application** for the `inth` cookie and localStorage entry, and reload. The banner stays closed.
+**Confirm.** Save a choice, check DevTools **Application** for the `inth` cookie and `localStorage` entry, and reload. `ConsentBanner` stays closed.
 
 ## Page reloads after saving preferences
 
@@ -67,9 +132,17 @@ Never bypass a missing banner by disabling Inth or granting all categories. Unre
 
 **Confirm.** Reload and verify zero console hydration warnings.
 
-## Why does the build fail to download the manifest?
+## `Server first paint resolved consent categories ...`
 
-By default (`onBuildError: 'runtime'`), a failed manifest download warns and falls back to runtime fetching. Builds stop when `onBuildError: 'fail'` or `INTH_ON_BUILD_ERROR=fail` is set, or when either setting has an invalid value. Every integration (`@inth/nextjs/build`, `@inth/sdk/build`, `@inth/tanstack-start/build`, `@inth/vue/vite`, `@inth/svelte/vite`, `@inth/nuxt`, `@inth/astro`) logs the same messages:
+**Cause.** In development, Inth logs `[inth] Server first paint resolved consent categories <server>, but the browser provider resolved <browser>.` when a category-only policy saw different `scripts`, `vendors`, `networkBlocker`, or `consentCategories` on the server than in the browser. Returning visitors after Reject All can see the banner flash, and new visitors can miss the server-rendered banner.
+
+**Fix.** Declare `scripts`, `vendors`, `networkBlocker`, and `consentCategories` once in `inth.config.ts` with `defineConsentConfig()` (Next.js, TanStack Start, SvelteKit), or pass the same declarations to `resolveFirstPaint()` / `firstPaintForRequest()` on hand-rolled SSR.
+
+**Confirm.** Reload in development and verify the warning disappears, new visits render `data-testid="consent-banner-root"` in server HTML, and returning visits after Reject All render without a banner flash.
+
+## Manifest download fails during build
+
+By default (`onBuildError: 'runtime'`), a failed manifest download warns and falls back to runtime fetching. Builds stop when `onBuildError: 'fail'` or `INTH_ON_BUILD_ERROR=fail` is set, or when either setting has an invalid value.
 
 | Message | Cause | Fix |
 | --- | --- | --- |
@@ -118,10 +191,28 @@ In Vite SPAs using `manifest({ manifestUrl })` or `manifest({ source: 'runtime' 
 
 **Confirm.** Reload with the blocker on and inspect **Network** to confirm chunks load.
 
+## A consent chunk fails to load
+
+**Cause.** The browser could not download one of Inth's chunks: `ConsentBanner`, its settings view, a confirmation view, or the deferred engine. A dropped connection, server error, or deploy that removed old files can cause this.
+
+After a failure the page stays as it is. Inth never reloads it, records nothing, and keeps every gate closed. The next tap, open, or snapshot retries the download.
+
+| How the chunk loads | Retry on the same page |
+| --- | --- |
+| Script tag (`inth.hosted.js`, `inth.session.js`) | Always sends a new request with `inth-retry=<n>`. |
+| webpack and rspack builds (including Next.js with webpack) | Always sends a new request; the bundler runtime forgets a failed chunk. |
+| Native `import()` in Firefox 155+, Chrome 156+, or Safari builds that support retrying failed module imports (such as Safari Technology Preview) | Sends a new request for the chunk. |
+| Native `import()` in earlier Chromium, Firefox, or Safari releases without module-retry support | Earlier Chromium and Firefox retry with `inth-retry=<n>` when nothing else imports the chunk by its plain URL; older Safari releases can keep the failed import until the next page load. |
+| A chunk whose own dependency failed, or a removed deploy file | Stays failed until the next page load. |
+
+**Fix.** Keep previous build chunks available until cached pages expire. If a server or CDN rejects unknown query parameters, allow `inth-retry`.
+
+**Confirm.** In DevTools **Network**, throttle to **Offline**, open `ConsentBanner` settings, go back online, and try again. A new chunk request confirms the retry reached the network.
+
 ## Theme tokens or custom styles have no effect
 
 **Cause.** Missing Inth stylesheet (`styles: false`), selector targeting the wrong element (`data-variant` sits on the root, not the card), or Tailwind / CSS layer order.
 
 **Fix.** Verify stylesheets load, inspect DOM attributes, and check layer order in [customization](/docs/customization/overview).
 
-**Confirm.** Inspect computed styles on the banner in DevTools **Elements**.
+**Confirm.** Inspect computed styles on `ConsentBanner` in DevTools **Elements**.

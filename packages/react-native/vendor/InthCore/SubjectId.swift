@@ -9,6 +9,7 @@ import Security
 /// device with a wrong clock still writes an id the backend accepts.
 ///
 /// The same generator makes each save's idempotency key.
+@usableFromInline
 enum SubjectId {
     /// Random bytes per id. The clock takes the other six.
     static let randomByteCount = 10
@@ -34,6 +35,7 @@ enum SubjectId {
     private static let lowerHex = Set("0123456789abcdef")
 
     /// A fresh id, from the wall clock and the system CSPRNG.
+    @usableFromInline
     static func generate() -> String {
         generate(now: Self.currentMillis, entropy: Self.systemRandomBytes)
     }
@@ -45,6 +47,8 @@ enum SubjectId {
     ///   CSPRNG that will not answer has no acceptable substitute, because every
     ///   fallback is either guessable or a persistent device identifier, and the point
     ///   of the id is that it is neither.
+    private static let hexDigits = Array("0123456789abcdef".unicodeScalars)
+
     static func generate(now: () -> Int64, entropy: () -> [UInt8]?) -> String {
         guard let random = entropy(), random.count == Self.randomByteCount else {
             preconditionFailure("a subject id needs \(Self.randomByteCount) CSPRNG bytes")
@@ -65,7 +69,8 @@ enum SubjectId {
         text.reserveCapacity(36)
         for (index, byte) in bytes.enumerated() {
             if [4, 6, 8, 10].contains(index) { text.append("-") }
-            text.append(String(format: "%02x", byte))
+            text.unicodeScalars.append(hexDigits[Int(byte >> 4)])
+            text.unicodeScalars.append(hexDigits[Int(byte & 0x0f)])
         }
         return text
     }

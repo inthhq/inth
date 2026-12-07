@@ -16,7 +16,6 @@ fun pantryConsentTheme(brandMark: Int): ConsentTheme = ConsentTheme.default.copy
     typography = ConsentTheme.Typography(fontSize = ConsentTheme.FontSize(base = 18.sp)),
     slots = mapOf(ConsentTheme.Slot.ButtonSecondary to ConsentTheme.SlotStyle(borderRadius = 26.dp)),
     brand = ConsentTheme.Brand(name = "Pantry", markResId = brandMark),
-    branding = ConsentTheme.Branding.Inth,
     copy = ConsentTheme.Copy(
         headline = "Before you shop.",
         introduction = "Choose how Pantry uses data beyond your shopping basket.",

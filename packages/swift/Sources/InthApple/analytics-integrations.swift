@@ -60,7 +60,7 @@ public final class FirebaseAnalyticsIntegration: @unchecked Sendable {
     ) {
         binding = ConsentStateBinding(
             core: core,
-            categories: [.measurement, .marketing],
+            categories: [.analytics, .marketing],
             read: { FirebaseAnalyticsConsent(GoogleConsentMode.consent($0)) }
         ) { _, _, current in
             // Consent is read when sent, so a call that returns late sends current state.
@@ -98,7 +98,7 @@ public final class PostHogIntegration: @unchecked Sendable {
     ///   - optOut: Calls the same client's opt-out API synchronously.
     public init(
         core: ConsentCore,
-        category: OptionalConsentCategory = .measurement,
+        category: OptionalConsentCategory = .analytics,
         optIn: @escaping @Sendable () -> Void,
         optOut: @escaping @Sendable () -> Void
     ) {
@@ -138,7 +138,7 @@ public final class MixpanelIntegration: @unchecked Sendable {
     ///   - optOutTracking: Submits the same instance's opt-out command.
     public init(
         core: ConsentCore,
-        category: OptionalConsentCategory = .measurement,
+        category: OptionalConsentCategory = .analytics,
         optInTracking: @escaping @Sendable () -> Void,
         optOutTracking: @escaping @Sendable () -> Void
     ) {
@@ -178,7 +178,7 @@ public final class SentryReplayIntegration: @unchecked Sendable {
     ///   - stop: Submits `SentrySDK.replay.stop()` from the same configured SDK.
     public init(
         core: ConsentCore,
-        category: OptionalConsentCategory = .measurement,
+        category: OptionalConsentCategory = .analytics,
         start: @escaping @Sendable () -> Void,
         stop: @escaping @Sendable () -> Void
     ) {
@@ -197,6 +197,9 @@ public final class SentryReplayIntegration: @unchecked Sendable {
 }
 
 /// Watches `categories` and applies vendor state whenever it changes.
+///
+/// The categories count as declared: they are registered with the core first, so a
+/// category-only policy's choice controls offer them.
 ///
 /// `read` derives the vendor's state from category decisions, through a reader that
 /// denies everything once cancelled. `apply` receives the state it last applied, the
@@ -234,6 +237,8 @@ final class ConsentStateBinding<State: Equatable>: @unchecked Sendable {
         self.core = core
         self.read = read
         self.apply = apply
+        // Declared before the first subscription, so the choice controls offer them.
+        core.registerConsentCategories(categories)
         for category in categories {
             let subscription = core.gate(category) { [weak self] (_: ConsentDecision) in
                 self?.refresh()

@@ -1,40 +1,47 @@
-export type { AllConsentNames } from '@inth/sdk/engine';
 export type {
+	AllConsentNames,
 	ConsentState,
+	HasCondition,
+	HasTarget,
 	KernelActiveUI,
 	KernelConfig,
-} from '@inth/sdk/engine';
-export {
-	resolveActionLabels,
-	resolveIABCopy,
-	resolvePreferenceControlLabels,
-	resolvePromptCopy,
-} from '@inth/sdk/engine';
-export type {
-	PreferenceControl,
+	OptOutResult,
 	PresentationAction,
-	PromptCopy,
-	ResolvedIABCopy,
 } from '@inth/sdk/engine';
+export { resolveIABCopy } from '@inth/sdk/engine';
+export type { ResolvedIABCopy } from '@inth/sdk/engine';
+export { policies } from '@inth/sdk/session';
+export type { PoliciesOptions } from '@inth/sdk/session';
 export { focusTrap } from './actions/focus-trap';
 export { portal } from './actions/portal';
 export { scrollLock } from './actions/scroll-lock';
 export { default as InlineLegalLinks } from './components/inline-legal-links.svelte';
+export type {
+	ConsentManagerState,
+	HeadlessConsentSurfaceState,
+	SvelteIABState,
+} from './consent-context.model';
 export {
 	getConsentKernel,
 	getConsentManager,
+	getConsentStore,
 	getHeadlessConsent,
 	getIAB,
 	getSnapshot,
-	type HeadlessConsentSurfaceState,
-	type SvelteIABState,
-} from './context.svelte';
+} from './get-headless-consent';
+export {
+	getConsentSession,
+	setConsentSession,
+	type ConsentSessionStore,
+	type SessionControl,
+	type SvelteConsentSession,
+} from './session.svelte';
 export {
 	getEventDispatcher,
 	type EventDispatcher,
 	type EventProperties,
 	type GetEventDispatcherOptions,
-} from './event-dispatcher';
+} from './get-event-dispatcher';
 export {
 	type HeadlessIABVendorId,
 	type ProcessedFeature,
@@ -46,4 +53,4 @@ export {
 	processGVLForDialog,
 	resolveIABBannerSummary,
 } from '@inth/sdk/iab/headless';
-export type { ConsentManagerOptions } from './types';
+export type { ConsentManagerOptions } from './manager-options.model';

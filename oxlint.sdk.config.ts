@@ -15,7 +15,6 @@ const nextAppDirectories = [
 	'benchmarks/script-lifecycle-bench',
 	'benchmarks/tw3-test',
 	'benchmarks/tw4-test',
-	'apps/playground',
 ] as const;
 
 const nextAppFiles = nextAppDirectories.map(
@@ -124,6 +123,10 @@ export default defineConfig({
 			'.repos/**',
 			'.tmp-bun/**',
 			'apps/shadcn-registry/vendor/**',
+			// CookieBench, copied from its own repository, keeps its own lint config.
+			'benchmarks/cookiebench/**',
+			// A copy of XState's compact FSM, kept as upstream wrote it.
+			'packages/sdk/core/src/vendor/**',
 			// Injected verbatim into WebView pages, where page script may have
 			// replaced built-ins first. They avoid iterators and destructuring on
 			// purpose; see "WebView consent" in packages/native-protocol/CONTRACT.md.
@@ -174,6 +177,16 @@ export default defineConfig({
 				files: nextAppFiles,
 				plugins: next.plugins,
 				rules: next.rules,
+			},
+			{
+				// Examples are synced into user-facing docs snippets, so they use
+				// standard React/Next.js function declarations rather than forced
+				// arrow expressions. Correctness rules still apply.
+				files: ['examples/**/*.{ts,tsx}'],
+				rules: {
+					'func-style': 'off',
+					'react/function-component-definition': 'off',
+				},
 			},
 			{
 				// shadcn copies these files into users' projects, so they follow
@@ -241,6 +254,26 @@ export default defineConfig({
 							],
 						},
 					],
+				},
+			},
+			{
+				// Vendor files must stay expressible as manifests the Inth server
+				// can send. See tools/oxlint/integrations.
+				excludeFiles: ['**/*.test.ts'],
+				files: [
+					'packages/sdk/integrations/src/vendors/**/*.ts',
+					'packages/sdk/integrations/src/remote.ts',
+				],
+				jsPlugins: [
+					{
+						name: 'integrations',
+						specifier: './tools/oxlint/integrations/index.ts',
+					},
+				],
+				rules: {
+					'integrations/fixed-script-host': 'error',
+					'integrations/no-url-options': 'error',
+					'integrations/no-vendor-callbacks': 'error',
 				},
 			},
 			{

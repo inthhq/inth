@@ -13,17 +13,27 @@ import { Text, View } from 'react-native';
 
 import { useSaveConsents } from '../hooks/use-consent-actions';
 import { useConsentSelector } from '../hooks/use-consent-selector';
-import { ConsentBrandingTag } from './internal/branding-tag';
 import {
-	isConsentCategoryRowsEqual,
-	selectConsentCategoryRows,
-	useCategorySelection,
-} from './internal/categories';
+	useActiveConsentSession,
+	useSessionText,
+} from '../hooks/use-consent-session';
+import { uiText } from '../session/session-text';
+import { ConsentSessionContent } from './consent-dialog';
+import { useConsentBrandingTag } from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
 } from './internal/consent-button';
 import { ConsentCategoryRow } from './internal/consent-category-row';
+import {
+	isConsentCategoryRowsEqual,
+	selectConsentCategoryRows,
+} from './internal/consent-category-rows.model';
+import {
+	isConsentCopyEqual,
+	selectConsentCopy,
+} from './internal/consent-copy.model';
+import type { ConsentCopy } from './internal/consent-copy.model';
 import {
 	ConsentSurface,
 	ConsentSurfaceBody,
@@ -32,23 +42,14 @@ import {
 	ConsentSurfaceTitle,
 	useConsentSurfaceFrame,
 } from './internal/consent-surface';
-import { isConsentCopyEqual, selectConsentCopy } from './internal/copy';
-import type { ConsentCopy } from './internal/copy';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
+import { useCategorySelection } from './internal/use-category-selection';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
 import { useConsentStyles } from './theme/use-consent-styles';
 
 /** Props for {@link ConsentPreferences}. */
 export interface ConsentPreferencesProps {
-	/**
-	 * Hide the "Secured by c15t" tab.
-	 *
-	 * Off by default, which is what the web surfaces do: the tab is what tells a
-	 * subject who is holding their consent, and a plan that has already paid for
-	 * removing it is the only reason to.
-	 */
-	readonly hideBranding?: boolean;
 	/**
 	 * Request closing after dismissal or a successful local save.
 	 * Keep this callback idempotent: a pending save may finish after dismissal.
@@ -270,7 +271,6 @@ const ConsentPreferencesContent = ({
  * @returns The centre while it is open or animating out.
  */
 export const ConsentPreferences = ({
-	hideBranding = false,
 	onRequestClose,
 	open,
 	presentation = 'dialog',
@@ -279,31 +279,35 @@ export const ConsentPreferences = ({
 }: ConsentPreferencesProps): ReactNode => {
 	const copy = useConsentSelector(selectConsentCopy, isConsentCopyEqual);
 	const surface = useConsentStyles({ presentation, styles, theme });
+	const session = useActiveConsentSession();
+	const text = useSessionText();
 
-	const branding = hideBranding ? undefined : (
-		<ConsentBrandingTag
-			label={copy.securedBy}
-			parts={surface.parts}
-			presentation={presentation}
-			radius={surface.theme.radius.lg}
-		/>
-	);
+	const branding = useConsentBrandingTag(copy.securedBy, presentation, surface);
 
 	return (
 		<ConsentSurface
 			branding={branding}
-			dismissLabel={copy.dismiss}
+			dismissLabel={
+				session === null ? copy.dismiss : uiText(text, 'dialog.close')
+			}
 			dismissTestID="inth.prefs.cancel"
-			label={copy.preferences}
+			label={session === null ? copy.preferences : uiText(text, 'dialog.title')}
 			onRequestClose={onRequestClose}
 			open={open}
 			presentation={presentation}
 			styles={surface}
 		>
-			<ConsentPreferencesContent
-				copy={copy}
-				onRequestClose={onRequestClose}
-			/>
+			{session === null ? (
+				<ConsentPreferencesContent
+					copy={copy}
+					onRequestClose={onRequestClose}
+				/>
+			) : (
+				<ConsentSessionContent
+					onRequestClose={onRequestClose}
+					session={session}
+				/>
+			)}
 		</ConsentSurface>
 	);
 };

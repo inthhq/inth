@@ -7,35 +7,34 @@
  * these shapes directly; `@inth/sdk/consent-record` re-exports them.
  *
  * An integration that wants only the category vocabulary, and no part of the
- * kernel behind it, imports `@inth/sdk/consent-categories`. This file has no
- * imports of its own, so that subpath is the whole cost.
+ * kernel behind it, imports `@inth/sdk/consent-categories`. This file imports
+ * only the dependency-free stored-record vocabulary in `session/legacy-read/types`.
  */
 
-/** Every category the runtime knows about, in stable display order. */
-export const CONSENT_CATEGORIES = [
-	'necessary',
-	'functionality',
-	'experience',
-	'measurement',
-	'marketing',
-] as const;
+import {
+	LEGACY_OPT_OUT_CATEGORIES,
+	OPTIONAL_CONSENT_CATEGORIES,
+} from '../session/legacy-read/types';
+import type {
+	ConsentCategory,
+	OptionalConsentCategory,
+} from '../session/legacy-read/types';
 
-/** One of {@link CONSENT_CATEGORIES}. */
-export type CONSENT_CATEGORY = (typeof CONSENT_CATEGORIES)[number];
-
-/** Every category the runtime knows about, including `necessary`. */
-export type ConsentCategory = CONSENT_CATEGORY;
-
-/** Categories a subject can decide on. `necessary` is never a choice. */
-export type OptionalConsentCategory = Exclude<ConsentCategory, 'necessary'>;
-
-/** Ordered list of optional categories. Order is stable for hashing. */
-export const OPTIONAL_CONSENT_CATEGORIES = [
-	'functionality',
-	'experience',
-	'measurement',
-	'marketing',
-] as const satisfies readonly OptionalConsentCategory[];
+export {
+	CONSENT_CATEGORIES,
+	LEGACY_OPT_OUT_CATEGORIES,
+	OPTIONAL_CONSENT_CATEGORIES,
+} from '../session/legacy-read/types';
+export type {
+	CONSENT_CATEGORY,
+	CategoryDecision,
+	ChoiceBasis,
+	ConsentCategory,
+	ConsentSubject,
+	ExplicitChoice,
+	NoticeDismissal,
+	OptionalConsentCategory,
+} from '../session/legacy-read/types';
 
 /**
  * Permission model the policy enforces. Notice is a prompt, not a model.
@@ -57,57 +56,6 @@ export type PromptRequirement =
 	| { kind: 'choice'; reason: PromptReason }
 	| { kind: 'notice'; reason: PromptReason }
 	| { kind: 'none' };
-
-/**
- * Which policy contract a decision was confirmed against.
- *
- * - `choice-v1` binds to the versioned choice prompt fingerprint.
- * - `legacy-v2` comes from a v2 browser record. Its optional material
- *   fingerprint lives in the legacy hash domain and is only ever compared
- *   to a legacy material fingerprint, never to a choice prompt fingerprint.
- */
-export type ChoiceBasis =
-	| { kind: 'choice-v1'; fingerprint: string }
-	| { kind: 'legacy-v2'; materialFingerprint?: string };
-
-/** Latest decision for one optional category. */
-export interface CategoryDecision {
-	/** Raw explicit value. `false` is a denial and never ages. */
-	value: boolean;
-	/** Epoch milliseconds when this category was confirmed. */
-	confirmedAt: number;
-	/** Policy contract the confirmation was made under. */
-	basis: ChoiceBasis;
-}
-
-/**
- * Explicit category choices. Absent keys are undecided; the evaluator
- * fills them from the policy default without writing them back.
- */
-export interface ExplicitChoice {
-	version: 3;
-	categories: Partial<Record<OptionalConsentCategory, CategoryDecision>>;
-}
-
-/**
- * Local record that the current notice was explicitly dismissed. The same
- * record acknowledges a choice prompt that had no category to decide; it
- * then carries the choice fingerprint instead of the notice fingerprint.
- */
-export interface NoticeDismissal {
-	version: 1;
-	/** Epoch milliseconds of the dismissal. */
-	dismissedAt: number;
-	/** Prompt fingerprint the dismissal was made against. */
-	fingerprint: string;
-}
-
-/** Subject identifiers carried at the record's enclosing boundary. */
-export interface ConsentSubject {
-	subjectId?: string;
-	externalId?: string;
-	identityProvider?: string;
-}
 
 /**
  * Semantic validity of a record kind. `maxAgeMs: null` is an explicit
@@ -144,12 +92,20 @@ export interface EvaluationPolicy {
 	 * no comparison is possible and legacy decisions are grandfathered.
 	 */
 	legacyMaterialFingerprint: string | null;
-	/** Categories an active GPC signal denies. Empty means GPC is not honored. */
+	/**
+	 * Categories an active GPC signal denies, and the categories a new
+	 * opt-out withholds (see `policyOptOutCategories`). Empty means GPC is
+	 * ignored.
+	 */
 	gpcDenyCategories: readonly OptionalConsentCategory[];
 }
 
 /** Why a category is restricted regardless of grants or defaults. */
-export type RestrictionReason = 'explicit-denial' | 'strict-scope' | 'gpc';
+export type RestrictionReason =
+	| 'explicit-denial'
+	| 'strict-scope'
+	| 'gpc'
+	| 'opt-out';
 
 /** Authority status of a stored positive or negative decision. */
 export type DecisionAuthority =
@@ -189,3 +145,41 @@ export interface ConsentEvaluation {
 	nextDeadline: number | null;
 	categories: Readonly<Record<OptionalConsentCategory, CategoryEvaluation>>;
 }
+
+/**
+ * Optional categories a new opt-out withholds under `policy`, filtered to
+ * `policy.scope`: the rule's GPC mapping (GPC is a sale and sharing opt-out,
+ * and so is the visitor's own), or {@link LEGACY_OPT_OUT_CATEGORIES} when
+ * the rule maps none. A browser records this list on the opt-out it makes.
+ *
+ * Returned in decision order, the reverse of the category order: the first
+ * one is the category whose grant lifts the opt-out (`marketing`, then
+ * `measurement`, ...).
+ *
+ * It lives beside the category vocabulary because a framework root's first
+ * load already holds this file: a module of its own would be one more file
+ * to fetch. Keep it small for the same reason.
+ */
+export const policyOptOutCategories = function policyOptOutCategories(
+	policy: Pick<EvaluationPolicy, 'gpcDenyCategories' | 'scope'>
+): OptionalConsentCategory[] {
+	const mapped: readonly OptionalConsentCategory[] =
+		policy.gpcDenyCategories.length > 0
+			? policy.gpcDenyCategories
+			: LEGACY_OPT_OUT_CATEGORIES;
+	return OPTIONAL_CONSENT_CATEGORIES.filter(
+		(category) => mapped.includes(category) && policy.scope.includes(category)
+	).reverse();
+};
+
+/**
+ * The category that decides an opt-out under `policy`: the first of
+ * {@link policyOptOutCategories} (`marketing` for every stock mapping), or
+ * `null` when the policy withholds nothing in scope. Granting it lifts the
+ * opt-out; denying it keeps the opt-out.
+ */
+export const optOutDecidingCategory = function optOutDecidingCategory(
+	policy: Pick<EvaluationPolicy, 'gpcDenyCategories' | 'scope'>
+): OptionalConsentCategory | null {
+	return policyOptOutCategories(policy)[0] ?? null;
+};

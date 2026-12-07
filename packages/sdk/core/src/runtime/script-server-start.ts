@@ -15,6 +15,14 @@
  */
 import { writePolicyResolutionWire } from '@inth/sdk-schema/types';
 
+import type {
+	ConsentSnapshot,
+	FirstPaintPayload,
+} from '../consent-kernel.model';
+import { allConsentNames } from '../consent/consent-types';
+import { accountOrderingTime } from '../kernel/account-layer';
+import type { AccountConsentLayer } from '../kernel/account-layer';
+import type { StorageConfig } from '../libs/cookie/cookie.model';
 import {
 	ENDED_RENDERS_KEY,
 	LOADER_RAN_KEY,
@@ -24,42 +32,68 @@ import {
 	SERVER_START_FAILED_EVENT,
 	STARTED_KEY,
 } from '../libs/page-globals';
-import type { Script } from '../libs/script-loader/types';
+import type { Script } from '../libs/script-loader/script.model';
 import { storageFor } from '../libs/storage-for';
 import {
+	OPT_OUT_CONFIRMATION_STORAGE_KEY,
 	resolveStorageKeys,
 	STORED_NAMES_CHECK,
 	storageKeyFamilies,
+	TEST_RECORD_V4_KEY,
+	v3RecordNames,
 } from '../libs/storage-keys';
 import { vendorAxisActive } from '../libs/vendors';
+import { inlineStepsStart } from '../manifest-runtime/inline-start';
+import { MANIFEST_RUNTIME_LEVEL } from '../manifest-runtime/level';
+import { parseResolvedManifest } from '../manifest-runtime/parse';
+import { createManifestScriptFactory } from '../manifest-runtime/runtime';
+import {
+	firstPaintGateView,
+	firstPaintScriptGate,
+	isFirstPaintScriptOpen,
+} from '../modules/first-paint-gate';
 import {
 	deniedVendorIds,
 	evaluateConsent,
 	getEffectiveGateState,
 } from '../modules/has';
+import { accountStorageKeysFor } from '../modules/persistence/account-keys';
 import {
 	CATEGORY_CODES,
 	SUBJECT_CODES,
-} from '../modules/persistence/writer/encode';
-import { isCallbackOnly } from '../modules/script-loader/callback-only';
-import { readScriptRegistry } from '../modules/script-loader/registry';
-import { createRegistryVerifier } from '../modules/script-loader/signature';
-import { createScriptSourceResolver } from '../modules/script-loader/sources';
+} from '../modules/persistence/writer/record-encode.model';
+import { isCallbackOnly } from '../modules/script-loader/is-callback-only';
+import {
+	codeScriptKey,
+	readRemoteEntries,
+} from '../modules/script-loader/remote';
+import {
+	readScriptRegistry,
+	registryUnavailable,
+} from '../modules/script-loader/script-registry.model';
+import { createRegistryVerifier } from '../modules/script-loader/script-signature.model';
+import { createScriptSourceResolver } from '../modules/script-loader/script-sources.model';
+import type { ScriptRegistryState } from '../modules/script-loader/script-sources.model';
 import {
 	portableDeclaration,
 	rootNeedsEngine,
 	scriptsNeedEngine,
 } from '../surface-actions/plain-scripts';
-import type { ConsentSnapshot } from '../types';
-import { createRuntimeKernel } from './runtime-kernel';
+import type {
+	ConsentRuntimeOptions,
+	RuntimePrefetch,
+} from './consent-runtime.model';
+import { createRuntimeKernel } from './create-runtime-kernel';
 import { scriptRegistrySignatures } from './script-registry';
-import type { ConsentRuntimeOptions, RuntimePrefetch } from './types';
+import { isUserConsentPromise } from './user-consent-sync';
 
 type ServerScriptOptions = ConsentRuntimeOptions & {
 	prefetch?: RuntimePrefetch;
 };
 
 interface ServerRunnable {
+	/** Server account layer when active on SSR. */
+	accountLayer: AccountConsentLayer | null;
 	/** Each script the loader would run, and whether it has consent. */
 	scripts: { hasConsent: boolean; script: Script }[];
 	snapshot?: ConsentSnapshot;
@@ -89,7 +123,7 @@ const serverRunnableScripts = function serverRunnableScripts(
 		!prefetch?.initialPolicyResolution ||
 		prefetch.now === undefined
 	) {
-		return { scripts: [] };
+		return { accountLayer: null, scripts: [] };
 	}
 	let kernel: ReturnType<typeof createRuntimeKernel> | undefined;
 	try {
@@ -107,9 +141,21 @@ const serverRunnableScripts = function serverRunnableScripts(
 			})
 		);
 		const snapshot = kernel.getSnapshot();
+		const accountLayer = kernel.getAccountLayer();
 		const now = Date.now();
 		return {
+			accountLayer,
 			scripts: scripts.flatMap((script) => {
+				// S4: browser vendor declared list lives in localStorage only, so
+				// on SSR with an active account layer the browser-vs-account
+				// vendor outcome is unknown and vendor-gated scripts wait for client.
+				if (
+					accountLayer !== null &&
+					script.vendor !== undefined &&
+					script.alwaysLoad !== true
+				) {
+					return [];
+				}
 				const hasConsent = evaluateConsent(script, snapshot, now);
 				return script.alwaysLoad === true || hasConsent
 					? [{ hasConsent, script }]
@@ -118,7 +164,7 @@ const serverRunnableScripts = function serverRunnableScripts(
 			snapshot,
 		};
 	} catch {
-		return { scripts: [] };
+		return { accountLayer: null, scripts: [] };
 	} finally {
 		kernel?.dispose();
 	}
@@ -190,21 +236,42 @@ const AFTER_FIRST_PAINT =
  * decision as `[value, confirmedAt]`, the vendor choice's time and denied
  * vendors, and the earliest of those times.
  */
-const seedOf = function seedOf(snapshot: ConsentSnapshot): {
-	categories: Record<string, [boolean, number]>;
+const seedOf = function seedOf(
+	snapshot: ConsentSnapshot,
+	accountLayer: AccountConsentLayer | null
+): {
+	categories: Record<string, [boolean, number] | [boolean, number, number]>;
 	earliest: number | null;
+	optOutAt: number;
 	vendorsAt: number;
 	vendorsDenied: readonly string[];
 } {
-	const categories: Record<string, [boolean, number]> = {};
+	const categories: Record<
+		string,
+		[boolean, number] | [boolean, number, number]
+	> = {};
 	const times: number[] = [];
 	for (const [category, decision] of Object.entries(
 		snapshot.explicitChoice?.categories ?? {}
 	)) {
 		if (decision) {
-			categories[category] = [decision.value, decision.confirmedAt];
+			const accountEntry =
+				accountLayer?.choices[category as keyof typeof accountLayer.choices];
+			const fromAccount =
+				accountLayer !== null &&
+				accountEntry !== undefined &&
+				accountEntry.value === decision.value &&
+				accountOrderingTime(accountEntry.rawConfirmedAt, accountLayer) ===
+					decision.confirmedAt;
+			categories[category] = fromAccount
+				? [decision.value, decision.confirmedAt, accountEntry.rawConfirmedAt]
+				: [decision.value, decision.confirmedAt];
 			times.push(decision.confirmedAt);
 		}
+	}
+	const optOutAt = snapshot.optOut?.recordedAt ?? -1;
+	if (snapshot.optOut) {
+		times.push(optOutAt);
 	}
 	const vendorsAt = snapshot.vendorChoice?.confirmedAt ?? -1;
 	if (snapshot.vendorChoice) {
@@ -213,6 +280,7 @@ const seedOf = function seedOf(snapshot: ConsentSnapshot): {
 	return {
 		categories,
 		earliest: times.length > 0 ? Math.min(...times) : null,
+		optOutAt,
 		vendorsAt,
 		vendorsDenied: snapshot.vendorChoice?.denied ?? [],
 	};
@@ -252,49 +320,72 @@ const newerStoredDecision = function newerStoredDecision(
 	 * deferred root's check fails on any newer decision, so the engine
 	 * loads and applies it.
 	 */
-	anyNewer = false
+	anyNewer = false,
+	accountLayer: AccountConsentLayer | null = null,
+	hasVendorScript = false
 ): string {
-	const seed = seedOf(snapshot);
+	const seed = seedOf(snapshot, accountLayer);
 	const { gpc } = snapshot.privacySignals;
 	// The client honors a browser signal the server didn't see.
 	const gpcCheck =
 		gpc.override === undefined && !gpc.active
 			? 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}'
 			: '';
-	const names = Object.fromEntries(
-		CATEGORY_CODES.map(([category, code]) => [code, category])
-	);
+	const names = {
+		...Object.fromEntries(
+			CATEGORY_CODES.map(([category, code]) => [code, category])
+		),
+		me: 'analytics',
+	};
 	const subject = SUBJECT_CODES.map(([, code]) => code);
 	const fields = {
 		c: subject,
 		v: [...subject, 'd'],
 	};
-	// `z()` is true when the stored state differs. Without a configured
-	// cookie or local copy, `A` is the first legacy family's name (c15t's),
-	// which the client reads next, so a c15t record the server read can
-	// still pass. `L` notes that the client reads a legacy record (or, for
-	// the consent record, none at all), and only then do the legacy
-	// families' clear epochs count: a c15t clear never voids an Inth record. `c(name)` reads a
-	// cookie, unwrapping one URI-encoding layer as the client does; `l(key)`
-	// reads localStorage, `H(names)` whether any of them holds a record.
-	// `d` tests one decision against the seed, `p` the
-	// fields of a compact record, `o` a parsed JSON one. `p` is also true
-	// for a field the client's decoder rejects: a field without a value,
-	// a repeated one, a malformed decision, or one outside `F`, the other
-	// fields each record may hold. For the consent cookie it also holds
-	// the decoder's other rules, since a cookie the client rejects sends it
-	// to the legacy record: a basis list of `c<fingerprint>` and `l` entries
-	// (`B` counts them), a decision naming one of them (`I` is the highest
-	// it names) and confirmed no later than now, and a subject id that
-	// decodes to text (`x` is true when one does not). IAB fields are not
-	// checked, so they fail it. The vendor cookie holds the same decoder's
-	// rules too: a time (`T` notes one) of digits no later than now, vendor
-	// ids that decode to the slug shape once each, and subject ids that
-	// decode. A local vendor copy from the server's vendor time (`V`) fails
-	// it when it denies a vendor the server's list (`Y`) allows: the client
-	// adds those denials to the cookie's (`readStoredVendorChoice`). `D` is
-	// the time the server's decisions can next change.
-	return `var D=${inlineJSON(snapshot.nextDeadline)},S=${inlineJSON(seed.categories)},V=${seed.vendorsAt},Y=${inlineJSON(seed.vendorsDenied)},M=${inlineJSON(seed.earliest)},N=${inlineJSON(names)},F=${inlineJSON(fields)},K=${inlineJSON({ consent: keys.consent, epochs: storageKeyFamilies(keys).map((family) => family.epoch), legacy: keys.legacy.map((family) => family.consent), legacyVendors: keys.legacy.map((family) => family.vendors), vendors: keys.vendors })},H=${STORED_NAMES_CHECK},z=function(){${gpcCheck}if(D!==null&&!(Date.now()<D))return true;var c=function(n){try{for(var a=document.cookie.split(/;\\s*/),j=0;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===n){var v=a[j].slice(m+1);if(v.indexOf('v=')&&v.indexOf('%')>=0)try{v=decodeURIComponent(v)}catch(x){}return v}}}catch(x){}return null},l=function(n){try{return localStorage.getItem(n)}catch(x){return null}},d=function(n,v,t){var s=S[n],o=!s||!(t<=s[1]);return v!==true?o||t===s[1]&&s[0]:${anyNewer}&&o},e=function(t){return M!==null&&!(+t<M)},o=function(v,f){try{v=JSON.parse(v)}catch(x){return true}return!v||typeof v!=='object'||f(v)},p=function(v,h,f){if(v===null||v==='')return false;v=v.split('&');if(v[0]!==h)return true;for(var u=[],j=1;j<v.length;j++){var m=v[j].indexOf('='),k=v[j].slice(0,m);if(m<1||u.indexOf(k)>=0||f(k,v[j].slice(m+1)))return true;u.push(k)}return false},r=function(v,f){return v!==null&&v!==''&&o(v,f)},x=function(v){try{return!decodeURIComponent(v)}catch(y){return true}},A=c(K.consent)===null&&l(K.consent)===null&&K.legacy.length?K.legacy[0]:K.consent,L=A!==K.consent,a=c(A),b=l(A),B=0,I=-1,T,g;if(p(a,'v=3',function(k,v){if(k==='e')return e(v);if(k==='b'){B=v.split('|').length;return!/^(c[^|]+|l[^|]*)(\\|(c[^|]+|l[^|]*))*$/.test(v)||x(v)}if(N.hasOwnProperty(k)){if(!/^[01]\\.\\d+\\.\\d+$/.test(v))return true;v=v.split('.');if(+v[2]>I)I=+v[2];return!(+v[1]<=Date.now())||d(N[k],v[0]==='1',+v[1])}return F.c.indexOf(k)<0||x(v)})||I>=B||r(b,function(v){if(v.version!==3||v.epoch&&e(v.epoch))return true;for(g in v.categories||{})if(v.categories[g]&&d(g,v.categories[g].value,+v.categories[g].confirmedAt))return true})||!(a&&M!==null)&&H(K.legacy))return true;if((A=c(K.vendors)===null&&l(K.vendors)===null&&K.legacyVendors.length?K.legacyVendors[0]:K.vendors,a=c(A),L=L||A!==K.vendors&&(a!==null||l(A)!==null),T=0,p(a,'v=1',function(k,v){if(k==='t'){T=1;return!/^\\d+$/.test(v)||!(+v<=V)||!(+v<=Date.now())}if(k==='d'){if(v==='')return false;for(var u=v.split('|'),j=0,h=[],y;j<u.length;j++){try{y=decodeURIComponent(u[j])}catch(e){return true}if(!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(y)||h.indexOf(y)>=0)return true;h.push(y)}return false}return F.v.indexOf(k)<0||x(v)})||a!==null&&a!==''&&!T)||r(l(A),function(v){if(v.version!==1||!(+v.confirmedAt<=V))return true;if(+v.confirmedAt===V){if(!Array.isArray(v.denied))return true;for(g=0;g<v.denied.length;g++)if(Y.indexOf(v.denied[g])<0)return true}})||!a&&H(K.legacyVendors))return true;for(g=0;g<(L?K.epochs.length:1);g++)if((a=c(K.epochs[g]))&&e(a)||(a=l(K.epochs[g]))&&e(a))return true;return false};if(z())return;`;
+	// `z()` is true when the stored state differs from what the server rendered
+	// with. Without a configured cookie or local copy, `A` is the first legacy
+	// family's name (c15t's), which the client reads next, so a c15t record the
+	// server read can still pass. `L` notes that the client reads a legacy
+	// record (or, for the consent record, none at all), and only then do the
+	// legacy families' clear epochs count: a c15t clear never voids an Inth
+	// record. `c(name)` reads a cookie, unwrapping one URI-encoding layer as
+	// the client does; `l(key)` reads localStorage, `H(names)` whether any of
+	// them holds a record. `st(s)` converts an account-sourced seed timestamp
+	// into the browser's ordering time (`min(raw - skew, appliedAt)`) using the
+	// server account metadata (`AC`, `AS`, `AA`) and `Date.now()`, so a fast
+	// server clock cannot outrank a newer local denial. `d` tests one decision
+	// against the seed, `p` the fields of a compact record, `o` a parsed JSON
+	// one. `p` is also true for a field the client's decoder rejects: a field
+	// without a value, a repeated one, a malformed decision, or one outside `F`,
+	// the other fields each record may hold. For the consent cookie it also
+	// holds the decoder's other rules, since a cookie the client rejects sends
+	// it to the legacy record: a basis list of `c<fingerprint>` and `l` entries
+	// (`B` counts them), a decision naming one of them (`I` is the highest it
+	// names) and confirmed no later than now, and a subject id that decodes to
+	// text (`x` is true when one does not). IAB fields are not checked, so they
+	// fail it. The vendor cookie holds the same decoder's rules too: a time
+	// (`T` notes one) of digits no later than now, vendor ids that decode to
+	// the slug shape once each, and subject ids that decode. A local vendor
+	// copy from the server's vendor time (`V`) fails it when it denies a vendor
+	// the server's list (`Y`) allows: the client adds those denials to the
+	// cookie's (`readStoredVendorChoice`). For a signed-in user (`U`), `ak`
+	// (localStorage) and `ac`/`av`/`ao` (account cookies) also abort when a
+	// newer account document exists, when vendor cookie overflow (`ov=1`) or
+	// malformed vendor encoding is present, or when a vendor-gated script is
+	// being server-started (`HV`) while an account layer exists in localStorage
+	// or cookies. `D` is the time the server's decisions can next change.
+	const accountCheckedAt = accountLayer?.checkedAt ?? -1;
+	const accountSkew = accountLayer?.skew ?? 0;
+	const accountAppliedAt = accountLayer?.appliedAt ?? 0;
+	const accountExternalId = snapshot.user?.externalId ?? null;
+	const encodedAccountEid =
+		accountExternalId === null ? null : encodeURIComponent(accountExternalId);
+	const accountCheck =
+		accountExternalId === null
+			? ''
+			: `var U=${inlineJSON(accountExternalId)},UE=${inlineJSON(encodedAccountEid)},AH=${Boolean(snapshot.hasAccountLayer)},HV=${hasVendorScript},ak=l(K.acctState),ac=c(K.acctChoices),av=c(K.acctVendors),ao=c(K.acctOptOut),am=function(x){return x!==null&&x!==''&&('&'+x+'&').indexOf('&eid='+UE+'&')>=0},af=function(x,k){var m=('&'+x+'&').indexOf('&'+k+'=');if(m<0)return null;var r=x.slice(m+k.length+1),q=r.indexOf('&');return q<0?r:r.slice(0,q)},ah=function(x){var sk=+(af(x,'s')||0),ap=+(af(x,'a')||0),t=+(af(x,'c')||-1);return{ap:ap,ot:function(v){return Math.max(0,Math.min(+v-sk,ap))},sk:sk,t:t}};if(HV&&(am(ac)||am(av)||am(ao)))return true;if(ak!==null&&ak!==''&&o(ak,function(v){if(v.version!==1)return false;if(v.externalId!==U)return false;if(HV)return true;if(AC>=0&&+v.checkedAt>AC)return true;if(${anyNewer}&&!AH)return true;var sk=+v.skew||0,ap=+v.appliedAt||0,ot=function(t){return Math.max(0,Math.min(+t-sk,ap))};for(g in v.choices||{})if(v.choices[g]&&d(g,v.choices[g].value,ot(v.choices[g].rawConfirmedAt)))return true;for(g in v.vendors||{})if(v.vendors[g]&&v.vendors[g].value===false&&Y.indexOf(g)<0)return true;if(v.optOut&&Array.isArray(v.optOut.rights)&&v.optOut.rights.length>0&&(O<0||ot(v.optOut.rawRecordedAt)>O))return true;return false}))return true;if(am(ac)){var ch=ah(ac);if(AC>=0&&ch.t>AC)return true;if(p(ac,'v=1',function(k,v){if(N.hasOwnProperty(k)){var q=v.split('.');if(q.length<3)return true;return d(N[k],q[0]==='1',ch.ot(+q[1]))}return false}))return true}if(am(av)){var vh=ah(av);if(AC>=0&&vh.t>AC)return true;if(p(av,'v=1',function(k,v){if(k==='ov')return true;if(k==='d'&&v!==''){for(var u=v.split('|'),j=0;j<u.length;j++){var q=u[j].lastIndexOf('.'),id='';if(q>0){try{id=decodeURIComponent(u[j].slice(0,q))}catch(y){return true}}if(id&&Y.indexOf(id)<0)return true}}return false}))return true}if(am(ao)){var oh=ah(ao),ov=af(ao,'o');if(AC>=0&&oh.t>AC)return true;if(ov!==null&&ov!==''){var oq=ov.split('.');if(oq.length<3||O<0||oh.ot(+oq[2])>O)return true}}if(${anyNewer}&&AH&&!(am(ac)||am(av)||am(ao)||ak!==null&&ak!==''))return true;`;
+	const accountKeys = accountStorageKeysFor(keys.consent);
+	return `var D=${inlineJSON(snapshot.nextDeadline)},S=${inlineJSON(seed.categories)},AC=${inlineJSON(accountCheckedAt)},AS=${inlineJSON(accountSkew)},AA=${inlineJSON(accountAppliedAt)},O=${seed.optOutAt},V=${seed.vendorsAt},Y=${inlineJSON(seed.vendorsDenied)},M=${inlineJSON(seed.earliest)},N=${inlineJSON(names)},F=${inlineJSON(fields)},K=${inlineJSON({ acctChoices: accountKeys.accountChoices, acctOptOut: accountKeys.accountOptOut, acctState: accountKeys.accountState, acctVendors: accountKeys.accountVendors, consent: keys.consent, epochs: storageKeyFamilies(keys).map((family) => family.epoch), legacy: keys.legacy.map((family) => family.consent), legacyOptOut: keys.legacy.map((family) => family.optOut), legacyVendors: keys.legacy.map((family) => family.vendors), optOut: keys.optOut, vendors: keys.vendors })},H=${STORED_NAMES_CHECK},z=function(){${gpcCheck}if(D!==null&&!(Date.now()<D))return true;var c=function(n){try{for(var a=document.cookie.split(/;\\s*/),j=0;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===n){var v=a[j].slice(m+1);if(v.indexOf('v=')&&v.indexOf('%')>=0)try{v=decodeURIComponent(v)}catch(x){}return v}}}catch(x){}return null},l=function(n){try{return localStorage.getItem(n)}catch(x){return null}},st=function(s){if(s.length>2&&AC>=0){var n=Date.now(),sk=Math.max(AS,Math.max(0,AC-n)),ap=Math.min(AA,n);return Math.max(0,Math.min(s[2]-sk,ap))}return s[1]},d=function(n,v,t){var s=S[n],u=s?st(s):-1,o=!s||!(t<=u);return v!==true?o||t===u&&s[0]:${anyNewer}&&o},e=function(t){return M!==null&&!(+t<M)},o=function(v,f){try{v=JSON.parse(v)}catch(x){return true}return!v||typeof v!=='object'||f(v)},p=function(v,h,f){if(v===null||v==='')return false;v=v.split('&');if(v[0]!==h)return true;for(var u=[],j=1;j<v.length;j++){var m=v[j].indexOf('='),k=v[j].slice(0,m);if(m<1||u.indexOf(k)>=0||f(k,v[j].slice(m+1)))return true;u.push(k)}return false},r=function(v,f){return v!==null&&v!==''&&o(v,f)},x=function(v){try{return!decodeURIComponent(v)}catch(y){return true}},A=c(K.consent)===null&&l(K.consent)===null&&K.legacy.length?K.legacy[0]:K.consent,L=A!==K.consent,a=c(A),b=l(A),B=0,I=-1,T,g;if(p(a,'v=3',function(k,v){if(k==='e')return e(v);if(k==='b'){B=v.split('|').length;return!/^(c[^|]+|l[^|]*)(\\|(c[^|]+|l[^|]*))*$/.test(v)||x(v)}if(N.hasOwnProperty(k)){if(!/^[01]\\.\\d+\\.\\d+$/.test(v))return true;v=v.split('.');if(+v[2]>I)I=+v[2];return!(+v[1]<=Date.now())||d(N[k],v[0]==='1',+v[1])}return F.c.indexOf(k)<0||x(v)})||I>=B||r(b,function(v){if(v.version!==3||v.epoch&&e(v.epoch))return true;for(g in v.categories||{})if(v.categories[g]&&d(g,v.categories[g].value,+v.categories[g].confirmedAt))return true})||!(a&&M!==null)&&H(K.legacy))return true;if((A=c(K.vendors)===null&&l(K.vendors)===null&&K.legacyVendors.length?K.legacyVendors[0]:K.vendors,a=c(A),L=L||A!==K.vendors&&(a!==null||l(A)!==null),T=0,p(a,'v=1',function(k,v){if(k==='t'){T=1;return!/^\\d+$/.test(v)||!(+v<=V)||!(+v<=Date.now())}if(k==='d'){if(v==='')return false;for(var u=v.split('|'),j=0,h=[],y;j<u.length;j++){try{y=decodeURIComponent(u[j])}catch(e){return true}if(!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(y)||h.indexOf(y)>=0)return true;h.push(y)}return false}return F.v.indexOf(k)<0||x(v)})||a!==null&&a!==''&&!T)||r(l(A),function(v){if(v.version!==1||!(+v.confirmedAt<=V))return true;if(+v.confirmedAt===V){if(!Array.isArray(v.denied))return true;for(g=0;g<v.denied.length;g++)if(Y.indexOf(v.denied[g])<0)return true}})||!a&&H(K.legacyVendors))return true;var oa=c(K.optOut),ob=l(K.optOut);if(O<0?(oa!==null&&oa!==''||ob!==null&&ob!==''||H(K.legacyOptOut)):(oa===null&&ob===null?${anyNewer}:(oa!==null&&oa!==''&&p(oa,'v=1',function(k,v){if(k==='t')return!/^\\d+$/.test(v)||!(+v<=O);return k!=='r'&&k!=='m'&&k!=='h'&&F.c.indexOf(k)<0||x(v)})||r(ob,function(v){return v.version!==1||!(+v.recordedAt<=O)}))))return true;${accountCheck}for(g=0;g<(L?K.epochs.length:1);g++)if((a=c(K.epochs[g]))&&e(a)||(a=l(K.epochs[g]))&&e(a))return true;return false};if(z())return;`;
 };
 
 /** The loader's element identity for `script`. */
@@ -322,9 +413,78 @@ const sharedResources = function sharedResources(
 	return shared;
 };
 
+/** The registry's list as the prefetched init carries it. */
+const prefetchedRegistry = (
+	prefetch: RuntimePrefetch | undefined
+): ScriptRegistryState => {
+	const firstPaint = prefetch?.initialFirstPaint;
+	return readScriptRegistry({
+		policyPending: firstPaint
+			? false
+			: (prefetch?.initialPolicyPending ?? !prefetch?.initialPolicyResolution),
+		resolution: prefetch?.initialPolicyResolution,
+		scriptRegistry:
+			firstPaint?.scriptRegistry ?? prefetch?.initialScriptRegistry ?? null,
+	});
+};
+
+const defersIntegrationsForRegistry = (
+	signatures: ReturnType<typeof scriptRegistrySignatures>,
+	registry: ScriptRegistryState | undefined,
+	prefetch: RuntimePrefetch | undefined
+): boolean => {
+	const pinsFiles =
+		registry?.status === 'listed' &&
+		Object.keys(registry.files ?? {}).length > 0;
+	const unavailable =
+		Boolean(signatures) &&
+		registryUnavailable(
+			prefetch?.initialFirstPaint?.scriptRegistry ??
+				prefetch?.initialScriptRegistry
+		);
+	return pinsFiles || unavailable;
+};
+
+/** Builds a remote script whose `serverStart` inlines its setup steps. */
+const serverManifestScript = createManifestScriptFactory(inlineStepsStart);
+
+/**
+ * The scripts the Inth server lists for the page (`scriptRegistry.load`),
+ * built as the loader builds them, with a `serverStart` that runs each
+ * one's setup steps from the HTML. None unless `remoteScripts` is on. An
+ * entry the loader would refuse, or one a script in code already loads
+ * (code wins, as in the loader), is left out.
+ */
+const remoteServerScripts = function remoteServerScripts(
+	options: ServerScriptOptions
+): Script[] {
+	if (options.remoteScripts !== true) {
+		return [];
+	}
+	const { prefetch } = options;
+	const registry =
+		prefetch?.initialFirstPaint?.scriptRegistry ??
+		prefetch?.initialScriptRegistry;
+	const { entries } = readRemoteEntries(registry?.load, MANIFEST_RUNTIME_LEVEL);
+	const claimed = new Set(
+		(options.scripts ?? []).flatMap((script) => [
+			codeScriptKey(script),
+			script.id,
+		])
+	);
+	return entries.flatMap((entry) => {
+		if (claimed.has(entry.id)) {
+			return [];
+		}
+		const parsed = parseResolvedManifest(entry.manifest);
+		return parsed.ok ? [serverManifestScript(parsed.manifest)] : [];
+	});
+};
+
 /**
  * The scripts a server start considers: every element script when one of
- * them can start from the HTML, and none when the app turns it off.
+ * them can start from the HTML, and none when the app turns it off. The
+ * page's own `scripts` come first, then the ones the Inth server lists.
  */
 const serverStartCandidates = function serverStartCandidates(
 	options: ServerScriptOptions,
@@ -336,8 +496,8 @@ const serverStartCandidates = function serverStartCandidates(
 	// A render cannot wait for a signature check, so a script whose entry
 	// has not been verified in this process is left to the loader, which
 	// checks it; the check started here lets a later render start it.
-	// Without required signatures, an unsigned entry starts here, before
-	// the browser's loader reports it to `onDebug`.
+	// With `requireSignatures: false`, an unsigned entry starts here,
+	// before the browser's loader reports it to `onDebug`.
 	const { prefetch } = options;
 	const signatures = scriptRegistrySignatures(
 		options.experimentalScriptRegistry
@@ -348,27 +508,37 @@ const serverStartCandidates = function serverStartCandidates(
 				requireSignatures: signatures.requireSignatures ?? true,
 			})
 		: undefined;
+	const registry = signatures ? prefetchedRegistry(prefetch) : undefined;
+	const remote = new Set(remoteServerScripts(options));
 	const { scripts } = createScriptSourceResolver(
 		options.scriptLoader?.sources,
-		signatures
-			? () =>
-					readScriptRegistry({
-						policyPending:
-							prefetch?.initialPolicyPending ??
-							!prefetch?.initialPolicyResolution,
-						resolution: prefetch?.initialPolicyResolution,
-						scriptRegistry: prefetch?.initialScriptRegistry ?? null,
-					})
-			: undefined,
-		verifier && ((script, entry) => verifier(script.src ?? '', entry))
-	)(options.scripts ?? []);
+		registry ? () => registry : undefined,
+		verifier &&
+			((script, entry, registryKeys, now) =>
+				verifier(script.src ?? '', entry, registryKeys, now)),
+		// As in the loader: a registry entry pins a remote script only when
+		// its `upstreamUrl` is the URL the script loads.
+		(script) => remote.has(script)
+	)([...(options.scripts ?? []), ...remote]);
 	if (
 		options.scriptLoader?.serverStart === false ||
+		isUserConsentPromise(options.userConsent) ||
 		!scripts.some((script) => script.serverStart && script.src)
 	) {
 		return [];
 	}
+	// An integration started from the HTML runs before the loader pins the
+	// files its loader downloads (`script-files.ts`) or reads the browser's
+	// remembered list after an unavailable prefetch: wait for the loader.
+	const deferIntegrations = defersIntegrationsForRegistry(
+		signatures,
+		registry,
+		prefetch
+	);
 	return scripts.filter((script) => {
+		if (deferIntegrations && script.integration) {
+			return false;
+		}
 		try {
 			return !isCallbackOnly(script);
 		} catch {
@@ -507,37 +677,17 @@ const startCode = function startCode({
 	return `${marks}(function(){var n=document.currentScript&&document.currentScript.nonce,R=${id},${fail},q=function(){var g=window.${PAGE_RENDER_KEY};return!g||g.id!==${id}},r=function(){if(window.${LOADER_RAN_KEY}||q())return;${check}var s=window.${STARTED_KEY}=window.${STARTED_KEY}||{},w=${AFTER_PRIORITY_IMAGES},a=${ARM_INSERT},i=${INSERT_SCRIPT};${prelude}${starts.join('')}};${AFTER_FIRST_PAINT}})()`;
 };
 
+type StartInfo = Parameters<NonNullable<Script['serverStart']>>[0];
+
 /**
- * {@link serverScriptStart} with the scripts it starts: the same marks the
- * page reads, for a server render that decides something from them, such
- * as whether the engine's preload can be left out.
- *
- * @param options - The runtime's options, with a resolved `prefetch`.
- * @returns The code and the keys it starts.
- * @internal
+ * The inline starts for `scripts`: each resource once, skipping those two
+ * scripts share and those whose `serverStart` returned nothing or threw.
  */
-export const serverScriptStartPlan = function serverScriptStartPlan(
-	options: ServerScriptOptions,
-	renderId: string = newRenderId()
-): ServerScriptStartPlan {
-	const failedPredicates = new Set<Script>();
-	const { scripts, snapshot } = serverRunnableScripts(
-		options,
-		serverStartCandidates(options, failedPredicates)
-	);
-	// A visitor the policy asks to choose sees the banner as the page
-	// hydrates, and a script's first run would hold the main thread while
-	// they tap it. The loader starts those scripts once it mounts instead.
-	if (
-		!snapshot ||
-		scripts.length === 0 ||
-		snapshot.promptRequirement.kind !== 'none'
-	) {
-		return nothingStarted(renderId);
-	}
-	const consents = getEffectiveGateState(snapshot).effectivePermissions;
-	const vendorsDecide = vendorAxisActive(snapshot);
-	const denied = vendorsDecide ? deniedVendorIds(snapshot) : null;
+const startsFor = function startsFor(
+	scripts: ServerRunnable['scripts'],
+	failedPredicates: ReadonlySet<Script>,
+	infoFor: (script: Script, hasConsent: boolean) => StartInfo
+): { preludes: string[]; starts: string[]; startedKeys: string[] } {
 	const preludes = new Set<string>();
 	const starts: string[] = [];
 	/** The resources the code below starts, which the page marks. */
@@ -555,18 +705,7 @@ export const serverScriptStartPlan = function serverScriptStartPlan(
 		}
 		let start: ReturnType<NonNullable<Script['serverStart']>>;
 		try {
-			start = script.serverStart?.(
-				{
-					consents,
-					hasConsent,
-					id: script.id,
-					vendor:
-						script.vendor && vendorsDecide
-							? { granted: !denied?.has(script.vendor), id: script.vendor }
-							: undefined,
-				},
-				script
-			);
+			start = script.serverStart?.(infoFor(script, hasConsent), script);
 		} catch {
 			continue;
 		}
@@ -593,15 +732,181 @@ export const serverScriptStartPlan = function serverScriptStartPlan(
 			`try{${replaceStale(`s[${inlineJSON(key)}]`, inlineJSON(declaration))}if(!s[${inlineJSON(key)}]){${start.code};i(${inlineJSON(key)},${inlineJSON(script.src)},${inlineJSON(insertOptions)})}else if(${earlyStarted(`s[${inlineJSON(key)}]`)})E(${inlineJSON(key)});else{s[${inlineJSON(key)}].__inthStartRender=R;${rearmTakenOver(`s[${inlineJSON(key)}]`, inlineJSON(insertOptions))}}}catch(x){E(${inlineJSON(key)})}`
 		);
 	}
+	return { preludes: [...preludes], startedKeys, starts };
+};
+
+/**
+ * Inline code setting `z()` true when the browser holds something the
+ * contract-2 render did not read: another record v4 cookie value, a GPC
+ * signal the request lacked, or an open gate past its change instant.
+ * When the render read no record v4 cookie, a localStorage record v4 or
+ * any v3 record (`Q`, none for a test session) sets it too: the session
+ * reads its restrictions after hydration. With `vendorRecords`, for a
+ * start that includes a script the Inth server lists, any stored v3
+ * vendor record sets it too: the vendors it refuses are read only in the
+ * browser, and a listed script's vendor gate may fall back to its
+ * category here. `K`, `P`, `G`, `D`, `Q`, `H` are taken.
+ */
+const contractTwoCheck = function contractTwoCheck(
+	paint: FirstPaintPayload,
+	storage: ReturnType<typeof storageFor>,
+	vendorRecords = false
+): string {
+	const deadline =
+		paint.nextChangeAt === null ? null : Date.parse(paint.nextChangeAt);
+	const gpc = paint.gpc
+		? ''
+		: 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}';
+	const test = paint.cookie.name === TEST_RECORD_V4_KEY;
+	const v3 = test ? [] : v3RecordNames(storage);
+	const vendorNames =
+		vendorRecords && !test
+			? storageKeyFamilies(resolveStorageKeys(storage)).map(
+					(family) => family.vendors
+				)
+			: [];
+	const vendors =
+		vendorNames.length > 0
+			? `if(H(${inlineJSON(vendorNames)}))return true;`
+			: '';
+	return `var K=${inlineJSON(paint.cookie.name)},P=${inlineJSON(paint.cookie.value)},D=${inlineJSON(deadline)},Q=${inlineJSON(v3)},H=${STORED_NAMES_CHECK},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;${vendors}try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}if(v!==P)return true}catch(x){return true}if(P!==null)return false;try{if(localStorage.getItem(K)!==null)return true}catch(x){}return H(Q)};if(z())return;`;
+};
+
+/**
+ * Contract 2: starts scripts with `alwaysLoad` or whose declaration's gate is
+ * open at first paint, matching the loader's rule while passing the real
+ * `hasConsent` state to `serverStart`. Nothing starts while the first layer
+ * asks for a choice (the banner needs the main thread then; the loader starts
+ * `alwaysLoad` scripts once it mounts).
+ */
+const contractTwoStartPlan = function contractTwoStartPlan(
+	options: ServerScriptOptions,
+	paint: FirstPaintPayload,
+	renderId: string
+): ServerScriptStartPlan {
+	if (
+		paint.firstLayer !== 'none' ||
+		options.consentSource ||
+		options.prefetch?.now === undefined
+	) {
+		return nothingStarted(renderId);
+	}
+	const failedPredicates = new Set<Script>();
+	const view = firstPaintGateView(paint);
+	const scripts = serverStartCandidates(options, failedPredicates).flatMap(
+		(script) => {
+			const hasConsent = firstPaintScriptGate(script, view).open;
+			return script.alwaysLoad === true || hasConsent
+				? [{ hasConsent, script }]
+				: [];
+		}
+	);
+	const consents = Object.fromEntries(
+		allConsentNames.map((name) => [
+			name,
+			paint.open.includes(`purpose:${name}`),
+		])
+	) as StartInfo['consents'];
+	const { preludes, startedKeys, starts } = startsFor(
+		scripts,
+		failedPredicates,
+		(script, hasConsent) => ({ consents, hasConsent, id: script.id })
+	);
 	if (starts.length === 0) {
 		return nothingStarted(renderId);
 	}
+	// A listed script's vendor refusal lives in the browser's v3 vendor
+	// record, which this render did not read.
+	const remoteKeys = new Set(
+		remoteServerScripts(options).map(
+			(script) => script.resourceKey ?? script.id
+		)
+	);
+	const code = startCode({
+		check: contractTwoCheck(
+			paint,
+			storageFor(options),
+			startedKeys.some((key) => remoteKeys.has(key))
+		),
+		preludes,
+		renderId,
+		startedKeys,
+		starts,
+	});
+	return { code, renderId, started: new Set(startedKeys) };
+};
+
+/**
+ * {@link serverScriptStart} with the scripts it starts: the same marks the
+ * page reads, for a server render that decides something from them, such
+ * as whether the engine's preload can be left out.
+ *
+ * @param options - The runtime's options, with a resolved `prefetch`.
+ * @returns The code and the keys it starts.
+ * @internal
+ */
+export const serverScriptStartPlan = function serverScriptStartPlan(
+	options: ServerScriptOptions,
+	renderId: string = newRenderId()
+): ServerScriptStartPlan {
+	const firstPaint = options.prefetch?.initialFirstPaint;
+	if (firstPaint) {
+		return contractTwoStartPlan(options, firstPaint, renderId);
+	}
+	// A contract-2 client reads scripts by their gates, which only a first
+	// paint carries; contract-1 rules (`alwaysLoad`, categories) never apply.
+	if (options.contract) {
+		return nothingStarted(renderId);
+	}
+	const failedPredicates = new Set<Script>();
+	const { accountLayer, scripts, snapshot } = serverRunnableScripts(
+		options,
+		serverStartCandidates(options, failedPredicates)
+	);
+	// A visitor the policy asks to choose sees the banner as the page
+	// hydrates, and a script's first run would hold the main thread while
+	// they tap it. The loader starts those scripts once it mounts instead.
+	if (
+		!snapshot ||
+		scripts.length === 0 ||
+		snapshot.promptRequirement.kind !== 'none'
+	) {
+		return nothingStarted(renderId);
+	}
+	const consents = getEffectiveGateState(snapshot).effectivePermissions;
+	const vendorsDecide = vendorAxisActive(snapshot);
+	const denied = vendorsDecide ? deniedVendorIds(snapshot) : null;
+	const { preludes, startedKeys, starts } = startsFor(
+		scripts,
+		failedPredicates,
+		(script, hasConsent) => ({
+			consents,
+			hasConsent,
+			id: script.id,
+			vendor:
+				script.vendor && vendorsDecide
+					? { granted: !denied?.has(script.vendor), id: script.vendor }
+					: undefined,
+		})
+	);
+	if (starts.length === 0) {
+		return nothingStarted(renderId);
+	}
+	const hasVendorScript = scripts.some(
+		({ script }) =>
+			startedKeys.includes(resourceOf(script)) &&
+			script.vendor !== undefined &&
+			script.alwaysLoad !== true
+	);
 	const code = startCode({
 		check: newerStoredDecision(
 			snapshot,
-			resolveStorageKeys(storageFor(options))
+			resolveStorageKeys(storageFor(options)),
+			false,
+			accountLayer,
+			hasVendorScript
 		),
-		preludes: [...preludes],
+		preludes,
 		renderId,
 		startedKeys,
 		starts,
@@ -679,9 +984,12 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 	plan?: ServerScriptStartPlan,
 	renderId: string = plan?.renderId ?? newRenderId()
 ): string | undefined {
-	const { snapshot } = serverRunnableScripts(options, [SNAPSHOT_PROBE]);
+	const { accountLayer, snapshot } = serverRunnableScripts(options, [
+		SNAPSHOT_PROBE,
+	]);
 	if (
 		!snapshot ||
+		options.contract ||
 		snapshot.promptRequirement.kind !== 'none' ||
 		rootNeedsEngine({
 			clearOnRevocation: options.clearOnRevocation,
@@ -696,8 +1004,11 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 	// can start itself (a plain script, with a commit path to read it
 	// from) needs the engine at once. Without the check, the browser
 	// starts the engine's download as the root's chunk runs.
+	// The scripts the Inth server lists count as the page's own: one the
+	// start below inserts can wait for the engine, any other needs it.
+	const scripts = [...(options.scripts ?? []), ...remoteServerScripts(options)];
 	const serverStart = Boolean(
-		options.scripts?.length && options.scriptLoader?.serverStart !== false
+		scripts.length && options.scriptLoader?.serverStart !== false
 	);
 	// The render's own plan when it has one, so each `serverStart` runs once
 	// and the check describes the script the page gets.
@@ -708,7 +1019,7 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 			: nothingStarted(renderId));
 	if (
 		scriptsNeedEngine(
-			options.scripts,
+			scripts,
 			snapshot,
 			serverStart,
 			options.persistence !== false && !options.consentSource,
@@ -719,6 +1030,213 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 	}
 	// Clears an earlier render's verifier first, such as after a remount: it
 	// checks another snapshot, and the test below may return before setting
-	// this one's.
-	return `(function(){${pageRenderFor(renderId)}${newerStoredDecision(snapshot, resolveStorageKeys(storageFor(options)), true)}g.current=function(){try{return!z()}catch(x){return false}}})()`;
+	// this one's. A pending post-reload opt-out confirmation also wakes the
+	// engine at once so the confirmation view opens without waiting.
+	return `(function(){${pageRenderFor(renderId)}${newerStoredDecision(snapshot, resolveStorageKeys(storageFor(options)), true, accountLayer)}var o=function(){try{return sessionStorage.getItem(${inlineJSON(OPT_OUT_CONFIRMATION_STORAGE_KEY)})!==null}catch(e){return false}};g.current=function(){try{return!z()&&!o()}catch(x){return false}}})()`;
+};
+
+const FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES = [
+	'inth',
+	'c15t',
+	'privacy-consent-storage',
+] as const;
+
+const FIRST_PAINT_LOADER_FIELDS: readonly (keyof Script)[] = [
+	'alwaysLoad',
+	'anonymizeId',
+	'callbackOnly',
+	'iabLegIntPurposes',
+	'iabPurposes',
+	'iabSpecialFeatures',
+	'integration',
+	'observeConsentBeforeLoad',
+	'onBeforeLoad',
+	'onConsentChange',
+	'onDispose',
+	'onError',
+	'onLoad',
+	'persistAfterConsentRevoked',
+	'persistAfterDispose',
+	'serverStart',
+	'textContent',
+	'validate',
+	'vendor',
+	'vendorDetails',
+	'vendorId',
+	'operation',
+	'purpose',
+	'service',
+];
+
+const FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS: readonly (keyof Script)[] = [
+	'onDispose',
+	'onError',
+	'onLoad',
+	'persistAfterDispose',
+];
+
+const isFirstPaintPlainScript = (script: Script): boolean =>
+	typeof script.src === 'string' &&
+	script.src !== '' &&
+	FIRST_PAINT_LOADER_FIELDS.every((field) => script[field] === undefined);
+
+const firstPaintObservesConsent = (script: Script): boolean =>
+	script.observeConsentBeforeLoad === true &&
+	typeof script.onConsentChange === 'function';
+
+const firstPaintV3NamesFor = (
+	storageConfig: StorageConfig | undefined
+): string[] => {
+	const custom = storageConfig?.storageKey;
+	if (
+		!custom ||
+		(FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES as readonly string[]).includes(custom)
+	) {
+		return [...FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES];
+	}
+	return [custom, ...FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES];
+};
+
+const hasFirstPaintEngineField = (script: Script): boolean =>
+	FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS.some(
+		(field) => script[field] !== undefined && script[field] !== false
+	);
+
+const firstPaintScriptsNeedEngine = (
+	scripts: readonly Script[] | undefined,
+	paint: FirstPaintPayload,
+	serverStart: boolean,
+	plainStart: boolean,
+	started: (script: Script) => boolean
+): boolean => {
+	if (!scripts?.length) {
+		return false;
+	}
+	const view = firstPaintGateView(paint);
+	const claimedView = paint.claimedOpen?.length
+		? firstPaintGateView({
+				...paint,
+				open: [...paint.open, ...paint.claimedOpen],
+			})
+		: null;
+	return scripts.some((script) => {
+		if (isFirstPaintScriptOpen(script, view)) {
+			return (
+				hasFirstPaintEngineField(script) ||
+				(!(
+					serverStart &&
+					script.serverStart &&
+					script.src &&
+					started(script)
+				) &&
+					!(plainStart && isFirstPaintPlainScript(script)))
+			);
+		}
+		// Unsigned cookies never open gates or server-start scripts, so scripts
+		// open only via `claimedOpen` are intentionally not in `started`. Only
+		// scripts that need the client loader (`observeConsentBeforeLoad` with
+		// `onConsentChange`, `onLoad`/`onError`/`onDispose`/`persistAfterDispose`,
+		// or non-plain scripts without `serverStart`) trigger an eager engine
+		// preload.
+		if (claimedView && isFirstPaintScriptOpen(script, claimedView)) {
+			return (
+				firstPaintObservesConsent(script) ||
+				hasFirstPaintEngineField(script) ||
+				(!(serverStart && script.serverStart && script.src) &&
+					!(plainStart && isFirstPaintPlainScript(script)))
+			);
+		}
+		return firstPaintObservesConsent(script);
+	});
+};
+
+/** @internal */
+export interface FirstPaintStoredChoiceCheckOptions {
+	clearOnRevocation?: unknown;
+	consentSource?: unknown;
+	enabled?: boolean;
+	experiment?: unknown;
+	firstPaint?: FirstPaintPayload;
+	networkBlocker?: { enabled?: boolean } | false;
+	now?: number;
+	persistence?:
+		| boolean
+		| { skipHydration?: boolean; storageConfig?: StorageConfig };
+	renderId: string;
+	scriptLoader?: { serverStart?: boolean };
+	scripts?: readonly Script[];
+	startedKeys?: ReadonlySet<string>;
+	storageConfig?: StorageConfig;
+}
+
+const canDeferFirstPaintRoot = (
+	options: FirstPaintStoredChoiceCheckOptions
+): boolean => {
+	const { firstPaint, now } = options;
+	if (
+		!firstPaint ||
+		now === undefined ||
+		firstPaint.firstLayer !== 'none' ||
+		options.consentSource ||
+		(typeof options.persistence === 'object' &&
+			options.persistence.skipHydration === false)
+	) {
+		return false;
+	}
+	return !(
+		options.clearOnRevocation ||
+		options.experiment ||
+		options.enabled === false ||
+		(options.networkBlocker && options.networkBlocker.enabled !== false)
+	);
+};
+
+/**
+ * Contract-2 stored-choice check inline script for a returning visitor whose
+ * engine can wait for the page's priority images. Returns `undefined` when
+ * the browser must load the engine at once.
+ *
+ * @internal
+ */
+export const firstPaintStoredChoiceCheck = function firstPaintStoredChoiceCheck(
+	options: FirstPaintStoredChoiceCheckOptions
+): string | undefined {
+	if (!canDeferFirstPaintRoot(options)) {
+		return undefined;
+	}
+	const { firstPaint, startedKeys } = options;
+	if (!firstPaint) {
+		return undefined;
+	}
+	const serverStart = Boolean(
+		options.scripts?.length && options.scriptLoader?.serverStart !== false
+	);
+	if (
+		firstPaintScriptsNeedEngine(
+			options.scripts,
+			firstPaint,
+			serverStart,
+			options.persistence !== false && !options.consentSource,
+			(script) => startedKeys?.has(script.resourceKey ?? script.id) === true
+		)
+	) {
+		return undefined;
+	}
+	const storageConfig =
+		(typeof options.persistence === 'object'
+			? options.persistence.storageConfig
+			: undefined) ?? options.storageConfig;
+	const deadline =
+		firstPaint.nextChangeAt === null
+			? null
+			: Date.parse(firstPaint.nextChangeAt);
+	const gpc = firstPaint.gpc
+		? ''
+		: 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}';
+	const v3 =
+		firstPaint.cookie.name === TEST_RECORD_V4_KEY
+			? []
+			: firstPaintV3NamesFor(storageConfig);
+	const check = `var K=${inlineJSON(firstPaint.cookie.name)},P=${inlineJSON(firstPaint.cookie.value)},D=${inlineJSON(deadline)},Q=${inlineJSON(v3)},H=${STORED_NAMES_CHECK},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}if(v!==P)return true}catch(x){return true}if(P===null){try{if(localStorage.getItem(K)!==null)return true}catch(x){}return H(Q)}try{var ls=localStorage.getItem(K);if(ls){var rec=JSON.parse(ls),rm=('&'+P+'&').match(/&r=([^&]*)/),tm=('&'+P+'&').match(/&t=([^&]*)/);if(rm&&rec&&typeof rec.revision==='string'&&encodeURIComponent(rec.revision)!==rm[1])return true;if(tm&&tm[1]&&rec&&rec.decisions){var ct=parseInt(tm[1],36);for(var dk in rec.decisions){var at=Date.parse(rec.decisions[dk]&&rec.decisions[dk].at);if(at>ct)return true}}}}catch(x){return true}return false};`;
+	return `(function(){${pageRenderFor(options.renderId)}${check}g.current=function(){try{return!z()}catch(x){return false}}})()`;
 };

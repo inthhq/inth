@@ -89,7 +89,7 @@ export const Default: Story = {
 					>
 						<div>
 							<div style={{ fontWeight: 600 }}>
-								{consentTypes.measurement.title}
+								{consentTypes.analytics.title}
 							</div>
 							<div
 								style={{
@@ -97,7 +97,7 @@ export const Default: Story = {
 									fontSize: '0.925rem',
 								}}
 							>
-								{consentTypes.measurement.description}
+								{consentTypes.analytics.description}
 							</div>
 						</div>
 						<Switch.Root

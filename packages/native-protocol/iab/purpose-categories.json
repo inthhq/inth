@@ -1,5 +1,5 @@
 {
-	"description": "The c15t categories an IAB TCF decision grants, as `iabPurposesToInthConsents(purposeConsents, basis)` in `packages/sdk/iab/src/tcf/purpose-mapping.ts` derives them. The basis is what `consentBasisPurposes` in `packages/sdk/iab/src/index.ts` passes: the purposes `vendors` (registered vendors, after publisher restrictions) and `customVendors` (custom, non-IAB vendors) ask consent for, plus 1, 3 and 4 when ad tech providers are listed. A category is granted when every purpose of it in the basis is consented, or all of its purposes when none is. `expected` came from the web function.",
+	"description": "The c15t categories an IAB TCF decision grants, as `iabPurposesToInthConsents(purposeConsents, basis)` in `packages/sdk/iab/src/tcf/purpose-mapping.model.ts` derives them. The basis is what `consentBasisPurposes` in `packages/sdk/iab/src/index.ts` passes: the purposes `vendors` (registered vendors, after publisher restrictions) and `customVendors` (custom, non-IAB vendors) ask consent for, plus 1, 3 and 4 when ad tech providers are listed. A category is granted when every purpose of it in the basis is consented, or all of its purposes when none is. `expected` came from the web function.",
 	"generatedBy": "iabPurposesToInthConsents in packages/sdk/iab",
 	"cases": [
 		{
@@ -12,7 +12,7 @@
 				"experience": false,
 				"functionality": false,
 				"marketing": false,
-				"measurement": true
+				"analytics": true
 			}
 		},
 		{
@@ -25,7 +25,7 @@
 				"experience": false,
 				"functionality": false,
 				"marketing": false,
-				"measurement": false
+				"analytics": false
 			}
 		},
 		{
@@ -38,7 +38,7 @@
 				"experience": false,
 				"functionality": true,
 				"marketing": false,
-				"measurement": false
+				"analytics": false
 			}
 		},
 		{
@@ -51,7 +51,7 @@
 				"experience": false,
 				"functionality": false,
 				"marketing": false,
-				"measurement": false
+				"analytics": false
 			}
 		},
 		{
@@ -64,7 +64,7 @@
 				"experience": true,
 				"functionality": false,
 				"marketing": true,
-				"measurement": false
+				"analytics": false
 			}
 		},
 		{
@@ -77,7 +77,7 @@
 				"experience": true,
 				"functionality": true,
 				"marketing": true,
-				"measurement": true
+				"analytics": true
 			}
 		},
 		{
@@ -90,7 +90,7 @@
 				"experience": false,
 				"functionality": false,
 				"marketing": false,
-				"measurement": false
+				"analytics": false
 			}
 		}
 	]

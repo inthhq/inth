@@ -42,12 +42,14 @@ Commands are asynchronous and are the only way to record choices:
 | Command | Returns | Effect |
 | --- | --- | --- |
 | `commands.init()` | `Promise<{ ok, error? }>` | Resolves the policy via transport (retries failures in background). |
-| `commands.save('all')` | `Promise<SaveResult>` | Grants every category in scope. |
+| `commands.save('all')` | `Promise<SaveResult>` | Grants every category in scope. Programmatic calls lift a held opt-out in one call when GPC is off; the stock UI asks for a second confirmation under an `opt-out` policy. |
 | `commands.save('none')` | `Promise<SaveResult>` | Denies every optional category in scope. |
-| `commands.save({ marketing: false })` | `Promise<SaveResult>` | Records named categories only. |
+| `commands.save({ marketing: false })` | `Promise<SaveResult>` | Records named categories only. While an opt-out is held, `{ analytics: true }` alone leaves `analytics` off unless `marketing` already holds an explicit refusal; save `{ marketing: false, analytics: true }` to keep the opt-out and allow `analytics`. Granting `marketing` programmatically lifts a held opt-out in one call when GPC is off; the stock UI asks for a second confirmation under an `opt-out` policy. |
 | `commands.save()` | `Promise<SaveResult>` | Records staged draft (falling back to current choice or policy defaults). |
 | `commands.dismissNotice()` | `Promise<NoticeDismissResult>` | Acknowledges a notice without granting consent. |
-| `commands.identify(user)` | `Promise<void>` | Links record to `{ externalId, identityProvider?, identityToken? }` (where `identityToken` verifies the link on the server) and loads that subject's server record. |
+| `commands.optOut(context?)` | `Promise<OptOutResult>` | Records a durable opt-out at once without touching `explicitChoice`, then sends it through the save queue when the transport supports opt-outs. Starts with `rights: []` until the backend returns the rights for the visitor's location, or with all three rights when the transport has no `optOut` method or the backend answers `404`. Switches off `marketing` and `analytics` in scope. Works under any `opt-out` policy and returns `{ ok: false, reason: 'not-available' }` under other models. |
+| `commands.optIn(context?)` | `Promise<OptInResult>` | Lifts an opt-out in one programmatic call when GPC is not active; the stock UI asks twice through a separate confirmation dialog under an `opt-out` policy (11 CCR §7028(a)). Clears a device-held opt-out at once and queues a lift request. For an account-held opt-out (`heldBy` is `'person'` or `'both'`), sends a lift with the current user's identity token and waits for the answer; clears the record when the backend returns `optOut: null`, and otherwise returns `{ ok: false, reason: 'held-by-account' }`. |
+| `commands.identify(user)` | `Promise<void>` | Links record to `{ externalId, identityProvider?, identityToken? }` (where `identityToken` verifies the link on the server), applies any effective opt-out returned in the link answer, and loads that subject's server record. |
 
 `save(input, context)` accepts `context.categories` to scope bulk actions and
 `context.vendors` for vendor-level switches. Saves commit locally and notify
@@ -90,6 +92,9 @@ hydrates storage and syncs tabs automatically.
 | `choice:recorded` | `snapshot`, `confirmed`, `actionAt` | Visitor recorded categories. |
 | `permissions:changed` | `snapshot`, `previous` | Effective permissions changed for any reason. |
 | `notice:dismissed` | `snapshot`, `dismissal` | Notice acknowledged. |
+| `opt-out:recorded` | `snapshot`, `optOut`, `actionAt`, `uiSource?` | Durable opt-out recorded from `commands.optOut()`, a detected GPC signal, or a save under an `opt-out` policy that refuses `marketing` (or `analytics` when `marketing` is not in scope). |
+| `opt-out:lifted` | `snapshot`, `actionAt`, `uiSource?` | Durable opt-out lifted from `commands.optIn()` or a save under any model that grants `marketing` (or `analytics` when `marketing` is not in scope). |
+| `opt-out:synced` | `snapshot`, `optOut` | Backend's effective opt-out replaced the local record after an opt-out, lift, save or `identify` answer, or a `404` filled an empty local `rights` list with all three rights. Emits no network request. |
 | `vendors:recorded` | `snapshot`, `actionAt` | Vendor denials changed. |
 | `vendors:set` | `snapshot` | Declared vendors changed. |
 | `overrides:set` | `snapshot` | Decision overrides changed. |
@@ -98,8 +103,8 @@ hydrates storage and syncs tabs automatically.
 | `iab:set` | `snapshot` | IAB state updated. |
 | `records:cleared` | none | Stored records cleared. |
 | `save:replayed` | `subjectId`, `ok`, `rejected?` | Queued save replayed. |
-| `command:init:started`, `command:save:started` | none | Command started. |
-| `command:init:completed`, `command:save:completed` | `result` | Command finished. |
+| `command:init:started`, `command:opt-out:started`, `command:save:started` | none | Command started. |
+| `command:init:completed`, `command:opt-out:completed`, `command:save:completed` | `result` | Command finished. |
 | `command:error` | `command`, `error` | Command failed. |
 
 Use `choice:recorded` for visitor decisions and `permissions:changed` to gate
@@ -129,14 +134,14 @@ Attach only the modules you need and dispose them before the kernel:
 | Network blocker | `@inth/sdk/modules/network-blocker` | [Network blocker](/docs/frameworks/javascript/modules/network-blocker) |
 | Iframe blocker | `@inth/sdk/modules/iframe-blocker` | [Iframe blocker](/docs/frameworks/javascript/modules/iframe-blocker) |
 | Clear on revocation | `@inth/sdk/modules/clear-on-revocation` | [Clear on revocation](/docs/frameworks/javascript/clear-on-revocation) |
-| Reload after withdrawal | `watchRevocationReload` from `@inth/sdk/engine` | Reloads page after withdrawal; returns disposer |
+| Reload after withdrawal | `watchRevocationReload` from `@inth/sdk/engine` | Reloads page after a save or `commands.optOut()` turns off an allowed category once in-flight requests finish (privacy signals and backend-synced opt-outs do not reload); returns disposer |
 
 `createConsentKernel(config)` takes a `transport` instance (such as
 `createHostedTransport({ projectUrl })` from `@inth/sdk/engine`) plus:
 
 | Field | What it does |
 | --- | --- |
-| `transport` | Implements `init`, `save`, `identify` and `loadSubjectRecord`. |
+| `transport` | Implements `init`, `save`, `optOut`, `liftOptOut`, `identify` and `loadSubjectRecord`. |
 | `consentCategories` | Categories offered within policy scope. |
 | `initialOverrides`, `initialUser` | Initial overrides and user identity. |
 | `initialRecords`, `initialPolicyResolution` | Pre-resolved records and policy from SSR. |

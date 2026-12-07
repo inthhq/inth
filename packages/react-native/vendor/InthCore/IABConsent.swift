@@ -211,7 +211,7 @@ enum IABAuthority {
         if let previous { try require(previous.consentVersion > 0 && previous.consentVersion < Int.max) }
         // `createdAt` keeps the first decision's time for the record. It never reaches the
         // string: TCF requires Created and LastUpdated to hold the same day, and the web build
-        // sets both to the confirmation day (`packages/sdk/iab/src/tcf/tc-string.ts`).
+        // sets both to the confirmation day (`packages/sdk/iab/src/tcf/tc-string.model.ts`).
         let createdAt = previous?.createdAt ?? actionAt
         try require(createdAt >= 0 && actionAt >= createdAt)
         let actionDay = Date(timeIntervalSince1970: Double(actionAt / 86_400_000 * 86_400))
@@ -344,9 +344,6 @@ extension IABCommittedConsent {
             disclosureID: disclosureID, addtlConsent: addtlConsent, adTechProvidersID: adTechProvidersID)
     }
 
-    func isCurrent(now: Int64, maxAge: Int64) -> Bool {
-        now >= 0 && actionAt >= 0 && actionAt - now <= 600_000 && max(0, now - actionAt) < maxAge
-    }
 }
 
 /// Compact list availability for native presenters. A cached list is usable only within its age limit.

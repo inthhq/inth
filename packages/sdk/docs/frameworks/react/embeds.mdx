@@ -21,9 +21,9 @@ Wrap the iframe in `ConsentGate` anywhere inside `InthProvider`:
 
 <include src="../../shared/examples/react/video-embed.mdx" />
 
-React keeps the iframe out of the DOM until the visitor allows `measurement`, rendering the `placeholder` with a [`ConsentDialogLink`](/docs/frameworks/react/components/consent-dialog-link) in its place. If the visitor withdraws `measurement`, React unmounts the iframe.
+React keeps the iframe out of the DOM until the visitor allows `analytics`, rendering the `placeholder` in its place. Its `ConsentGate.Button` reopens the banner in settings. If the visitor withdraws `analytics`, React unmounts the iframe.
 
-Choose the category that matches what the embed does. The example uses `measurement` for YouTube because its player tracks views; a map or chat widget usually belongs under `functionality` or `experience`. See [ConsentGate](/docs/frameworks/react/components/consent-gate) for the built-in placeholder and all props.
+Choose the category that matches what the embed does. The example uses `analytics` for YouTube because its player tracks views; a map or chat widget usually belongs under `functionality` or `experience`. See [ConsentGate](/docs/frameworks/react/components/consent-gate) for the built-in placeholder and all props.
 
 ## Gate an iframe with the iframe blocker
 

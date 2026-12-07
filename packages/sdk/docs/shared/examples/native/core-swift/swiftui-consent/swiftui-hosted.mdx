@@ -5,7 +5,7 @@ private func installHosted(backendURL: URL) throws -> ConsentCore {
     try InthApple.install(InthAppleConfiguration(
         backendURL: backendURL.absoluteString,
         storage: .keychain(service: "com.inth.examples.swiftui.hosted"),
-        consentCategories: [.necessary, .measurement]
+        consentCategories: [.necessary, .analytics]
     ))
 }
 ```

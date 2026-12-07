@@ -27,9 +27,18 @@ group: reference
   filtered by `consentCategories`. Necessary stays on. `DevTools` and
   `InthDevTools` are aliases for the same component.
 
+  ## Unclaimed sandbox claim strip
+
+  When your project URL points to an unclaimed temporary sandbox created by
+  `npx @inth/cli init`, the panel displays a claim strip with the remaining expiry
+  countdown (`Unclaimed sandbox · expires in ...`, or `Sandbox expired` once
+  it lapses) and a button that copies `npx inth login` (or `npx inth init`
+  after expiry; run `npx @inth/cli login` or `npx @inth/cli init` if
+  `@inth/cli` is not installed globally) to your clipboard.
+
   ## Open DevTools from the consent trigger
 
-  While `ConsentDialogTrigger` is visible, it becomes a two-button toolbar
+  While `ConsentBannerTrigger` is visible, it becomes a two-button toolbar
   with a DevTools button, and DevTools hides its own launcher so one control
   occupies the corner. The panel opens adjacent to the toolbar and follows it
   when dragged. When the trigger hides, such as while

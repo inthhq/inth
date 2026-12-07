@@ -6,14 +6,22 @@ group: frameworks
 
 Add a consent banner to a React Vite app. The browser resolves each visitor's policy from Inth, and analytics wait until consent allows them.
 
+## Set up with the CLI
+
+Run `npx @inth/cli init` at your app root (or `npx @inth/cli init copy` / `npx @inth/cli init prompt` on the first run to paste the prompt yourself). When signed out, it provisions a 72-hour temporary sandbox, writes your project URL to `.env.local`, and hands off to your coding agent; when signed in, it selects or creates a project and passes its URL to your agent or prompt. Claim sandboxes with `npx @inth/cli login` before production builds.
+
+```sh
+npx @inth/cli init
+```
+
 <Prompt title="Add Inth consent to this React app" description="Paste into Claude Code, Codex, Cursor, or another coding agent at the root of your app.">
   Add Inth consent management to this React Vite app.
 
   1. Check that the app is a React app built with Vite. If it uses Next.js or TanStack Start, stop and tell me.
   2. Install `@inth/react` and `@inth/integrations`. Read `node_modules/@inth/react/AGENTS.md`, then follow the React quickstart it links to, in order. Do not guess the API from memory.
-  3. Set `VITE_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
+  3. Set `VITE_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/react/build` to `vite.config.ts`. Add nothing to `.gitignore`.
-  5. Create `src/consent.tsx` with `InthProvider`, `ConsentBanner`, `ConsentDialog`, and a footer `ConsentDialogLink`. Move every analytics and marketing script into `options.scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
+  5. Create `src/consent.tsx` with `InthProvider`, `ConsentBanner`, and a footer `PrivacyChoicesLink`. Move every analytics and marketing script into `options.scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
   6. Wrap `<App />` in `<Consent>` in `src/main.tsx` and wrap third-party iframes in `ConsentGate`.
   7. Run `vite build` and `vite preview`. In a browser, check that no vendor request fires before consent, that rejecting survives a reload, and that granting analytics from the footer link loads PostHog.
 
@@ -23,7 +31,7 @@ Add a consent banner to a React Vite app. The browser resolves each visitor's po
 ## Prerequisites
 
 - A React single-page app built with Vite. For Next.js or TanStack Start, see the [framework list](/docs/frameworks). For React Router framework mode or Remix, see [rendering](/docs/frameworks/react/rendering#react-router-remix-and-other-server-rendered-apps).
-- An [Inth project](https://inth.com/dashboard/sign-up?framework=react) with your site's origin in its trusted origins. See [connect an Inth project](/docs/concepts/choose-your-setup#connect-an-inth-project).
+- An [Inth project](https://inth.com/dashboard/sign-up?framework=react) with your origin in trusted origins, or a temporary 72-hour sandbox from `npx @inth/cli init`. See [connect an Inth project](/docs/concepts/choose-your-setup#connect-an-inth-project).
 
 ## Install the SDK
 
@@ -33,13 +41,13 @@ Components render their own `<style>` elements, so no stylesheet import is neede
 
 ## Set the project URL
 
-Add your Inth project URL, including any path prefix, to `.env` and your host's build settings:
+Add your Inth project URL, including any path prefix, to `.env.local` (if you ran `npx @inth/cli init`, update `.env.local` rather than `.env` because Vite loads `.env.local` after `.env`; mode-specific files such as `.env.production` win over `.env.local` during `vite build`) and your host's build settings:
 
-```sh title=".env"
+```sh title=".env.local"
 VITE_INTH_PROJECT_URL=https://your-project.inth.app
 ```
 
-This URL is public. Vite inlines it at build time, so rebuild after changing it. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`, which is read as a fallback if unset.
+This URL is public. Rebuild after changing it; `VITE_INTH_PROJECT_URL` overrides legacy `VITE_C15T_BACKEND_URL`.
 
 ## Add the Vite plugin
 
@@ -47,7 +55,7 @@ Add `consentManifest()` from `@inth/react/build` to `vite.config.ts`:
 
 <include src="../../shared/examples/react/vite-config.mdx" />
 
-`consentManifest()` exposes your project URL on `import.meta.env.VITE_INTH_PROJECT_URL` and adds an inline script to `index.html` that starts `/v1/consent/init` while JavaScript downloads. See [send `/init` before the app loads](/docs/frameworks/react/rendering#send-init-before-the-app-loads).
+`consentManifest()` exposes your URL on `import.meta.env.VITE_INTH_PROJECT_URL` and prefetches `/v1/consent/init` from `index.html` ([early `/init`](/docs/frameworks/react/rendering#send-init-before-the-app-loads)).
 
 ## Mount the provider
 
@@ -55,17 +63,15 @@ Create `src/consent.tsx`:
 
 <include src="../../shared/examples/react/consent.mdx" />
 
-Inth resolves the visitor's policy from `/v1/consent/init`, so policy and translation edits apply without a rebuild.
+Inth resolves policies from `/v1/consent/init`, so edits apply without rebuilding. Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), add `region: 'us'` or `apiHost` if needed, keep `cookieless_mode: 'never'`, and remove old PostHog loaders.
 
-Replace `phc_your_project_key` with your PostHog key or pick another [integration](/docs/integrations/overview). PostHog defaults to its EU host; add `region: 'us'` for US projects or `apiHost` for a proxy. Keep `cookieless_mode: 'never'` and remove any existing PostHog loader so it loads once.
-
-Wrap your app in `src/main.tsx`, above any client-side router:
+Wrap your app in `src/main.tsx`, above any router:
 
 <include src="../../shared/examples/react/main.mdx" />
 
 ## Gate your own features
 
-Check a category inside the provider with `useConsent`:
+Check a category with `useConsent`:
 
 {/* example: fragment */}
 
@@ -85,10 +91,10 @@ Run `vite build` and `vite preview`, then open a private window with DevTools Ne
 
 1. Under an opt-in policy, one `/v1/consent/init` request fires, the banner appears, and no requests go to `posthog.com`.
 2. Click **Reject All**, then reload. The banner stays closed and PostHog stays blocked.
-3. Click **Privacy settings**, enable **Analytics**, and click **Save Settings**. PostHog loads.
-4. Open **Privacy settings**, turn **Analytics** off, and click **Save Settings**. The page reloads without PostHog.
+3. Click the footer privacy link (your active policy's right title and trailing opt-out icon, such as **Your Privacy Choices** or **Do Not Sell or Share My Personal Information**), enable **Analytics**, and save. PostHog loads and `POST /v1/consent/commands` succeeds.
+4. Reopen the footer link, turn **Analytics** off, and save. The page reloads without PostHog.
 
-Inspect requests in DevTools Network to confirm blocking; a visible banner alone proves nothing. In an opt-out region, pass `overrides: { country: 'DE' }` locally to test an EU policy, then remove it. See [Troubleshooting](/docs/frameworks/react/troubleshooting) and [Verify consent](/docs/guides/verify-consent).
+Test an EU policy locally with `overrides: { country: 'DE' }`, then remove it. See [Troubleshooting](/docs/frameworks/react/troubleshooting) and [Verify consent](/docs/guides/verify-consent).
 
 ## Next steps
 

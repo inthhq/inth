@@ -37,7 +37,7 @@ import { YouTubeEmbed } from './youtube-embed';
 					<li>
 						PostHog:
 						{{
-							consent.effectivePermissions().measurement
+							consent.effectivePermissions().analytics
 								? 'measurement allowed'
 								: 'waiting for measurement'
 						}}

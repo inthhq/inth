@@ -8,7 +8,7 @@ Diagnose and fix common Inth setup issues in Angular applications.
 
 ## Why is there no banner?
 
-**Check.** Inspect `consent.policyRule().prompt` and `consent.location()`
+**Check.** Inspect `consent.firstLayer()` and `consent.policy()`
 from an injected `ConsentManager`, or open [Dev tools](./components/dev-tools).
 Check the `/v1/consent/init` request in the Network panel.
 
@@ -105,3 +105,23 @@ already-running vendor code stops. This is expected behavior.
 
 **Fix.** Set `reloadOnConsentRevoked: false` in `provideInth()` only when
 every registered vendor stops itself via its own consent API.
+
+## The banner or dialog fails to load
+
+**Check.** Open the console. A warning or error from Inth that says the banner, the dialog or the engine failed to load means the browser could not download one of Inth's chunks, for example during a dropped connection or a deploy that removed old files.
+
+After a failure the page stays as it is: Inth never reloads it, because a reload would discard what the visitor typed into your page. Nothing is recorded, and the banner stays or shows again. The next tap, open or snapshot tries the download again. The Angular CLI loads chunks with native `import()`. Firefox 155 or later, Chrome 156 or later, and Safari send a new request for a chunk that failed. Earlier Chromium and Firefox keep the failure for the life of the page; there Inth loads the chunk again from its URL with `inth-retry=<n>` added, which works unless another chunk imports it by its plain URL. A chunk whose own dependency failed stays failed in every browser.
+
+**Fix.** Nothing on the page. The next page load downloads the chunk again. If the failures follow a deploy, keep the previous build's chunk files available until cached pages that link to them expire. See [a consent chunk fails to load](/docs/guides/troubleshooting#a-consent-chunk-fails-to-load) for which browsers and builds can retry on the same page.
+
+## Unclaimed or expired temporary sandbox (`UnclaimedSandboxBuildError`)
+
+**Check.** Temporary sandboxes created by `npx @inth/cli init` expire after 72
+hours (returning HTTP 410), and build-time manifest checks stop production
+builds with `UnclaimedSandboxBuildError` until the sandbox is claimed.
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization
+before deploying. If it already expired, run `npx @inth/cli init` to create a new
+project and `npx @inth/cli login` to claim it. For preview builds that check the
+manifest, set `INTH_ALLOW_UNCLAIMED=1`. See
+[troubleshoot consent](/docs/guides/troubleshooting).

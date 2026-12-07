@@ -1,6 +1,6 @@
 {
 	"name": "@inth/angular",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "Angular cookie consent banner for Inth, with a consent dialog and preference center. Standalone components, signals and zoneless change detection.",
 	"keywords": [
 		"angular",
@@ -42,12 +42,14 @@
 		"!dist/package.json",
 		"!dist/!(schematics)/package.json",
 		"!dist/README.md",
-		"!dist/**/__tests__/**",
-		"!dist/**/*.test.*",
-		"!dist/**/*.spec.*",
 		"docs",
 		"AGENTS.md",
-		"SKILL.md"
+		"SKILL.md",
+		"!**/__tests__/**",
+		"!**/__mocks__/**",
+		"!**/*.test.*",
+		"!**/*.spec.*",
+		"!**/*.stories.*"
 	],
 	"type": "module",
 	"sideEffects": [
@@ -89,13 +91,9 @@
 			"types": "./dist/types/inth-angular-testing.d.ts",
 			"default": "./dist/fesm2022/inth-angular-testing.mjs"
 		},
-		"./consent-dialog": {
-			"types": "./dist/types/inth-angular-consent-dialog.d.ts",
-			"default": "./dist/fesm2022/inth-angular-consent-dialog.mjs"
-		},
-		"./consent-dialog-trigger": {
-			"types": "./dist/types/inth-angular-consent-dialog-trigger.d.ts",
-			"default": "./dist/fesm2022/inth-angular-consent-dialog-trigger.mjs"
+		"./consent-banner-trigger": {
+			"types": "./dist/types/inth-angular-trigger.d.ts",
+			"default": "./dist/fesm2022/inth-angular-trigger.mjs"
 		},
 		"./consent-gate": {
 			"types": "./dist/types/inth-angular-consent-gate.d.ts",
@@ -123,8 +121,7 @@
 		}
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "ng-packagr -p ng-package.json -c tsconfig.lib.json && pnpm run build:schematics && node ../shared/write-translation-entries.mjs dist",

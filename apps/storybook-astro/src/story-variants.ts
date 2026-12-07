@@ -8,18 +8,31 @@
  * stay free of any `.astro`, Node or DOM import.
  */
 
-import { bottomBarOptions } from './docs-recipes/bottom-bar';
-
 /** The `.astro` components the Storybook renders. */
 export type AstroComponentName =
 	| 'consent-banner'
-	| 'consent-dialog'
-	| 'consent-dialog-trigger'
 	| 'iab-consent-banner'
-	| 'iab-consent-dialog';
+	| 'opt-out-confirmation'
+	| 'privacy-choices-link';
 
 /** Which framework renders the on-demand dialog island. */
 export type AstroUIAdapter = 'svelte' | 'react' | 'vue';
+
+/** The regimes the prompt and dialog stories show, as React's do. */
+export type StoryRegion = 'eu' | 'us-opt-in' | 'us-notice' | 'us-opt-out';
+
+/** A regime story: the prompt, or the dialog, over a demo page. */
+export interface PromptStory {
+	region: StoryRegion;
+	/** The prompt's `container`. */
+	container: Record<string, unknown>;
+	blockUntilChoice?: boolean;
+	edgeStyle?: 'inset' | 'flush';
+	/** A settings story: the page carries the settings link and vendors. */
+	dialog?: boolean;
+	/** A Global Privacy Control signal is on. */
+	gpc?: boolean;
+}
 
 /** A single prerendered variant. */
 export interface AstroStoryVariant {
@@ -27,6 +40,8 @@ export interface AstroStoryVariant {
 	id: string;
 	/** Which `.astro` component to render. */
 	component: AstroComponentName;
+	/** Policy presentation asks to block the page until a choice. */
+	policyBlock?: boolean;
 	/** Props handed to the component. */
 	props?: Record<string, unknown>;
 	/** Slot content, by slot name. */
@@ -41,42 +56,264 @@ export interface AstroStoryVariant {
 		consentCategories?: string[];
 		colorScheme?: 'light' | 'dark' | 'system';
 		/**
-		 * Turn IAB on. The prerender resolves an IAB policy pack and hands
+		 * Turn IAB on. The prerender resolves an IAB policy and hands
 		 * the integration the conformance vendor list, so the server render
 		 * has the GVL the banner needs and the island boots against a
 		 * runtime whose model is `iab`.
 		 */
 		iab?: boolean;
+		/** Use the opt-out policy instead of the default opt-in rule. */
+		policy?: 'default' | 'opt-out';
+		/** Prevent page reloads on opt-out revocation inside Storybook fixtures. */
+		reloadOnConsentRevoked?: boolean;
+		/** The host's legal link URLs; a contract-2 prompt labels them from the pack. */
+		legalLinks?: Record<string, { href: string }>;
 		/** Banner presentation, merged over the shared story presentation. */
-		presentation?: { prompt?: Record<string, unknown> };
+		presentation?: {
+			optOutLink?:
+				| 'do-not-sell'
+				| 'privacy-choices'
+				| 'california-privacy-choices';
+			prompt?: Record<string, unknown>;
+		};
 	};
 	/**
-	 * Which dialog adapter the story boots. Defaults to `svelte`, the
-	 * integration's own default.
+	 * Which dialog adapter the story boots. Defaults to `react`, whose
+	 * island renders React's own dialog, the parity baseline.
 	 */
 	ui?: AstroUIAdapter;
+	/** Render the prompt over a demo page, under one regime's rule. */
+	prompt?: PromptStory;
 	/** Put `inth-dark` on `<html>` while the story is mounted. */
 	dark?: boolean;
 	/**
-	 * Open a dialog once the runtime has booted. `<ConsentDialog />` only
-	 * renders a host element; the surface is an island mounted on demand,
-	 * so a story that wants the dialog visible has to ask for it.
+	 * Reopen the banner's preferences settings or open the IAB dialog once
+	 * the runtime has booted.
 	 */
 	openDialog?: 'preferences' | 'iab';
 	/**
-	 * Render the component as a docs design recipe: over the demo page, with
-	 * a "Privacy settings" `<ConsentDialogTrigger>` in its footer and a
-	 * `<ConsentDialog />`, the scene every framework's recipe stories share.
+	 * Open the opt-out confirmation view once the runtime has booted, either
+	 * after an interactive request or with a Global Privacy Control signal.
 	 */
-	recipePage?: boolean;
+	openOptOutConfirmation?: 'request' | 'signal';
+	/** Seeded opt-out record state applied on boot for opt-out dialog and receipt stories. */
+	optOutState?:
+		| 'request'
+		| 'request-confirmed'
+		| 'account-covered'
+		| 'gpc'
+		| 'signal'
+		| 'account-adopted';
+	/** Include a server-rendered `<ConsentBanner />` after the host. */
+	withConsentBanner?: boolean;
+	/**
+	 * Include a server-rendered `<PrivacyChoicesLink />` before the host.
+	 */
+	withPrivacyChoicesLink?: boolean;
 }
 
 const CATEGORIES = [
 	'necessary',
 	'functionality',
-	'measurement',
+	'analytics',
 	'experience',
 	'marketing',
+];
+
+/** A regime banner story's variant. */
+const bannerStory = function bannerStory(
+	id: string,
+	story: PromptStory
+): AstroStoryVariant {
+	return {
+		component: 'consent-banner',
+		id: `consent-banner--${id}`,
+		options: { colorScheme: 'light', consentCategories: CATEGORIES },
+		prompt: story,
+	};
+};
+
+/**
+ * A regime settings story's variant: the banner reopens its settings on
+ * boot, unless the story walks the full flow from the first layer.
+ */
+const settingsStory = function settingsStory(
+	id: string,
+	story: Omit<PromptStory, 'container' | 'dialog'> & {
+		container?: Record<string, unknown>;
+		flow?: boolean;
+	}
+): AstroStoryVariant {
+	const { flow, ...rest } = story;
+	return {
+		component: 'consent-banner',
+		id: `consent-banner-settings--${id}`,
+		openDialog: flow ? undefined : 'preferences',
+		options: { colorScheme: 'light', consentCategories: CATEGORIES },
+		prompt: {
+			container: { position: 'start', type: 'card' },
+			...rest,
+			dialog: true,
+		},
+	};
+};
+
+/** Every container and regime, under the names React's stories carry. */
+const regionVariants: readonly AstroStoryVariant[] = [
+	bannerStory('card-start-eu', {
+		container: { position: 'start', type: 'card' },
+		region: 'eu',
+	}),
+	bannerStory('card-start-us-opt-in', {
+		container: { position: 'start', type: 'card' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('card-start-us-notice', {
+		container: { position: 'start', type: 'card' },
+		region: 'us-notice',
+	}),
+	bannerStory('card-end-eu', {
+		container: { position: 'end', type: 'card' },
+		region: 'eu',
+	}),
+	bannerStory('card-end-us-opt-in', {
+		container: { position: 'end', type: 'card' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('card-end-us-notice', {
+		container: { position: 'end', type: 'card' },
+		region: 'us-notice',
+	}),
+	bannerStory('card-center-eu', {
+		container: { position: 'center', type: 'card' },
+		region: 'eu',
+	}),
+	bannerStory('card-center-us-opt-in', {
+		container: { position: 'center', type: 'card' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('card-center-us-notice', {
+		container: { position: 'center', type: 'card' },
+		region: 'us-notice',
+	}),
+	bannerStory('banner-bottom-eu', {
+		container: { edge: 'bottom', type: 'banner' },
+		region: 'eu',
+	}),
+	bannerStory('banner-bottom-us-opt-in', {
+		container: { edge: 'bottom', type: 'banner' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('banner-bottom-us-notice', {
+		container: { edge: 'bottom', type: 'banner' },
+		region: 'us-notice',
+	}),
+	bannerStory('banner-top-eu', {
+		container: { edge: 'top', type: 'banner' },
+		region: 'eu',
+	}),
+	bannerStory('banner-top-us-opt-in', {
+		container: { edge: 'top', type: 'banner' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('banner-top-us-notice', {
+		container: { edge: 'top', type: 'banner' },
+		region: 'us-notice',
+	}),
+	bannerStory('drawer-bottom-eu', {
+		container: { side: 'bottom', type: 'drawer' },
+		region: 'eu',
+	}),
+	bannerStory('drawer-bottom-us-opt-in', {
+		container: { side: 'bottom', type: 'drawer' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('drawer-bottom-us-notice', {
+		container: { side: 'bottom', type: 'drawer' },
+		region: 'us-notice',
+	}),
+	bannerStory('drawer-top-eu', {
+		container: { side: 'top', type: 'drawer' },
+		region: 'eu',
+	}),
+	bannerStory('drawer-top-us-opt-in', {
+		container: { side: 'top', type: 'drawer' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('drawer-top-us-notice', {
+		container: { side: 'top', type: 'drawer' },
+		region: 'us-notice',
+	}),
+	bannerStory('drawer-start-eu', {
+		container: { side: 'start', type: 'drawer' },
+		region: 'eu',
+	}),
+	bannerStory('drawer-start-us-opt-in', {
+		container: { side: 'start', type: 'drawer' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('drawer-start-us-notice', {
+		container: { side: 'start', type: 'drawer' },
+		region: 'us-notice',
+	}),
+	bannerStory('drawer-end-eu', {
+		container: { side: 'end', type: 'drawer' },
+		region: 'eu',
+	}),
+	bannerStory('drawer-end-us-opt-in', {
+		container: { side: 'end', type: 'drawer' },
+		region: 'us-opt-in',
+	}),
+	bannerStory('drawer-end-us-notice', {
+		container: { side: 'end', type: 'drawer' },
+		region: 'us-notice',
+	}),
+	bannerStory('blocking-card', {
+		blockUntilChoice: true,
+		container: { position: 'start', type: 'card' },
+		region: 'eu',
+	}),
+	bannerStory('blocking-banner', {
+		blockUntilChoice: true,
+		container: { edge: 'bottom', type: 'banner' },
+		region: 'eu',
+	}),
+	bannerStory('blocking-drawer-bottom', {
+		blockUntilChoice: true,
+		container: { side: 'bottom', type: 'drawer' },
+		region: 'eu',
+	}),
+	bannerStory('blocking-drawer-start', {
+		blockUntilChoice: true,
+		container: { side: 'start', type: 'drawer' },
+		region: 'eu',
+	}),
+	bannerStory('flush-banner-bottom', {
+		container: { edge: 'bottom', type: 'banner' },
+		edgeStyle: 'flush',
+		region: 'eu',
+	}),
+	bannerStory('flush-drawer-bottom', {
+		container: { side: 'bottom', type: 'drawer' },
+		edgeStyle: 'flush',
+		region: 'eu',
+	}),
+	settingsStory('us-opt-out', { region: 'us-opt-out' }),
+	settingsStory('us-with-gpc', { gpc: true, region: 'us-opt-out' }),
+	settingsStory('eu', { region: 'eu' }),
+	settingsStory('phone-us', { region: 'us-opt-out' }),
+	settingsStory('phone-eu', { region: 'eu' }),
+	settingsStory('phone-flush-bar', {
+		container: { edge: 'bottom', type: 'banner' },
+		edgeStyle: 'flush',
+		region: 'eu',
+	}),
+	settingsStory('full-flow-eu', { flow: true, region: 'eu' }),
+	settingsStory('full-flow-us', {
+		container: { edge: 'bottom', type: 'banner' },
+		flow: true,
+		region: 'us-notice',
+	}),
 ];
 
 /**
@@ -96,15 +333,15 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		props: { force: true },
 	},
 	{
+		// React's focus story blocks the page until a choice, as this does.
 		component: 'consent-banner',
-		id: 'consent-banner--docs-bottom-bar',
+		id: 'consent-banner--blocking',
 		options: {
 			colorScheme: 'light',
 			consentCategories: CATEGORIES,
-			...bottomBarOptions,
 		},
+		policyBlock: true,
 		props: { force: true },
-		recipePage: true,
 	},
 	{
 		component: 'consent-banner',
@@ -114,21 +351,103 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		props: { force: true },
 	},
 	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--default',
-		options: { colorScheme: 'light', consentCategories: CATEGORIES },
+		component: 'consent-banner',
+		id: 'consent-banner--opt-out-link',
+		options: {
+			colorScheme: 'light',
+			consentCategories: CATEGORIES,
+			policy: 'opt-out',
+			reloadOnConsentRevoked: false,
+		},
+		props: { disableAnimation: true, force: true },
 	},
 	{
-		component: 'consent-dialog',
-		id: 'consent-dialog--opened',
-		openDialog: 'preferences',
-		options: { colorScheme: 'light', consentCategories: CATEGORIES },
+		component: 'consent-banner',
+		id: 'consent-banner--privacy-choices-link',
+		options: {
+			colorScheme: 'light',
+			consentCategories: CATEGORIES,
+			policy: 'opt-out',
+			presentation: { optOutLink: 'privacy-choices' },
+			reloadOnConsentRevoked: false,
+		},
+		props: { disableAnimation: true, force: true },
 	},
 	{
-		component: 'consent-dialog-trigger',
-		id: 'consent-dialog-trigger--default',
+		component: 'opt-out-confirmation',
+		id: 'opt-out-confirmation--request-honored',
+		openOptOutConfirmation: 'request',
+		optOutState: 'request',
+		options: {
+			colorScheme: 'light',
+			consentCategories: CATEGORIES,
+			policy: 'opt-out',
+			presentation: { optOutLink: 'do-not-sell' },
+			reloadOnConsentRevoked: false,
+		},
+		props: { disableAnimation: true },
+	},
+	{
+		component: 'opt-out-confirmation',
+		id: 'opt-out-confirmation--request-confirmed',
+		openOptOutConfirmation: 'request',
+		optOutState: 'request-confirmed',
+		options: {
+			colorScheme: 'light',
+			consentCategories: CATEGORIES,
+			policy: 'opt-out',
+			presentation: { optOutLink: 'do-not-sell' },
+			reloadOnConsentRevoked: false,
+		},
+		props: { disableAnimation: true },
+	},
+	{
+		component: 'opt-out-confirmation',
+		id: 'opt-out-confirmation--account-covered',
+		openOptOutConfirmation: 'request',
+		optOutState: 'account-covered',
+		options: {
+			colorScheme: 'light',
+			consentCategories: CATEGORIES,
+			policy: 'opt-out',
+			presentation: { optOutLink: 'do-not-sell' },
+			reloadOnConsentRevoked: false,
+		},
+		props: { disableAnimation: true },
+	},
+	{
+		component: 'consent-banner',
+		id: 'opt-out-confirmation--signal-honored',
+		optOutState: 'signal',
+		options: {
+			colorScheme: 'light',
+			consentCategories: CATEGORIES,
+			policy: 'opt-out',
+			presentation: { optOutLink: 'do-not-sell' },
+			reloadOnConsentRevoked: false,
+		},
+		props: { disableAnimation: true },
+		withPrivacyChoicesLink: true,
+	},
+	{
+		component: 'opt-out-confirmation',
+		id: 'opt-out-confirmation--account-adopted',
+		openOptOutConfirmation: 'request',
+		optOutState: 'account-adopted',
+		options: {
+			colorScheme: 'light',
+			consentCategories: CATEGORIES,
+			policy: 'opt-out',
+			presentation: { optOutLink: 'do-not-sell' },
+			reloadOnConsentRevoked: false,
+		},
+		props: { disableAnimation: true },
+		withConsentBanner: true,
+	},
+	{
+		component: 'privacy-choices-link',
+		id: 'consent-banner-trigger--default',
 		options: { colorScheme: 'light', consentCategories: CATEGORIES },
-		slots: { default: 'Cookie preferences' },
 	},
 	{
 		component: 'iab-consent-banner',
@@ -137,25 +456,20 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		props: { force: true },
 	},
 	{
-		component: 'iab-consent-dialog',
-		id: 'iab-consent-dialog--overview',
-		openDialog: 'iab',
-		options: { colorScheme: 'light', iab: true },
-	},
-	{
-		component: 'iab-consent-dialog',
-		id: 'iab-consent-dialog--overview-react',
-		openDialog: 'iab',
-		options: { colorScheme: 'light', iab: true },
+		component: 'consent-banner',
+		id: 'consent-banner--session',
+		// The host's URLs; the pack labels them (`link.*`).
+		options: {
+			legalLinks: {
+				cookiePolicy: { href: '#cookies' },
+				privacyPolicy: { href: '#privacy' },
+			},
+		},
+		// Contract 2: the browser renders the banner from the story's session.
+		props: { envelope: null },
 		ui: 'react',
 	},
-	{
-		component: 'iab-consent-dialog',
-		id: 'iab-consent-dialog--overview-vue',
-		openDialog: 'iab',
-		options: { colorScheme: 'light', iab: true },
-		ui: 'vue',
-	},
+	...regionVariants,
 ];
 
 /**

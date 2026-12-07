@@ -1,3 +1,4 @@
+import '../../storybook-first-paint';
 import type { Preview } from '@storybook/react-vite';
 
 // The stylesheets ship the `defaultTheme` tokens themselves, so the canvas

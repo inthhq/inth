@@ -9,8 +9,8 @@ headless when you need markup the stock components cannot produce.
 | Goal | Approach |
 | --- | --- |
 | Keep the markup, drop Inth's styles | Set `noStyle` on the provider or on one component, and style the `data-*` attributes and slot classes. |
-| Your own banner, stock dialog | `getHeadlessConsent()` for the banner, `ConsentDialog` for preferences. This page's example. |
-| Your own dialog too | Add `getConsentManager()` for the category list and the draft. |
+| Your own banner, stock settings | `getHeadlessConsent()` for the banner, `<ConsentBanner showPrompt={false} />` for reopened settings. This page's example. |
+| Your own settings too | Add `getConsentStore()` for the category list and the draft. |
 
 The provider, scripts, `ConsentGate` and the stored choice work the same with
 any of them. You only replace the markup.
@@ -26,9 +26,9 @@ the policy asks, and hides itself when no banner is due:
 
 <include src="../examples/sveltekit/custom-banner.mdx" />
 
-Render it where the stock `ConsentBanner` would go. The stock dialog still
-handles Customize and the preferences link, so keep `ConsentDialog`. It adds
-its own rules when it opens:
+Render it where the stock `ConsentBanner` would go, and mount
+`<ConsentBanner showPrompt={false} />` so Customize and the preferences link
+reopen the stock settings:
 
 <include src="../examples/sveltekit/headless-layout.mdx" />
 
@@ -40,40 +40,28 @@ renders the provider.
 | `banner.isVisible`, `dialog.isVisible` | Whether that surface is due now. |
 | `banner.actionGroups`, `banner.orderedActions` | The allowed actions, grouped or flat, in the order the policy asks for. |
 | `banner.requiredActions`, `banner.primaryActions` | Actions you must show, and those to emphasize. |
-| `banner.variant`, `banner.position`, `banner.blocking` | The resolved shape, position and blocking behavior, if you want to follow them. |
+| `banner.container`, `banner.blocking` | The resolved container (`desktop` and `phone`, each with its type, placement, flow and edge style) and blocking behavior, if you want to follow them. |
 | `activeUI` | `'banner'`, `'dialog'` or `'none'`. |
 | `performAction(action)` | `accept`, `reject`, `dismiss`, `save` or `customize`. Customize opens the dialog. |
 | `openBanner()`, `openDialog()`, `closeUI()` | Show or hide a surface. |
-| `saveCustomPreferences()` | Record the dialog's draft. |
+| `optOut()` | Exercise the policy's opt-out right or open the preference dialog when no direct opt-out is available. |
+| `saveCustomPreferences()` | Commit the staged session preferences. |
 
-Render from `actionGroups` or `orderedActions` rather than a fixed list. A
-policy can require a reject button next to accept, or offer only a dismiss
+Render from `actionGroups` or `orderedActions` rather than a fixed list, or
+bind directly to envelope controls with `getConsentSession()` and `<Control>`.
+A policy can require a reject button next to accept, or offer only a dismiss
 button for a notice, and a hard-coded pair of buttons breaks those rules.
-
-The example takes its text from `resolvePromptCopy` and `resolveActionLabels`,
-which `@inth/svelte` exports. Pass them
-`getConsentManager().translations?.translations` and they return the banner's
-title, description and button labels in the active language, with English for
-any missing key. Under a notice, `resolvePromptCopy` reads the
-notice copy and `banner.primaryActions` contains `dismiss`.
-`resolvePreferenceControlLabels` labels an opt-out or preferences button.
 
 ## Build your own preferences
 
-For a custom dialog or settings page, read the category list and the unsaved
-draft from `getConsentManager()`:
+For a custom dialog or settings page, use `getConsentSession()` (or the
+`<Control>` primitive) to read the policy envelope's controls, labels, and
+staged switch states, and press them through the session.
 
-<include src="../examples/storybook-svelte/own-preferences.mdx" />
-
-`setConsent` changes the draft only. `saveConsents('custom')` records it. If
-the policy changes while the draft is open, `consent.draft.isStale` becomes
-`true` and saving throws, so the example disables Save and shows a message.
-Translated titles and descriptions are in `consent.translationConfig`.
-[Context getters](./getters#work-with-the-draft) covers the draft.
-
-`@inth/svelte` exports `Dialog`, `Switch`, `Accordion`, `PreferenceItem` and
-the `focusTrap`, `scrollLock` and `portal` actions if you want accessible
-building blocks for the dialog itself; see [primitives](./components/primitives).
+`@inth/svelte` exports `Control`, `Dialog`, `Switch`, `Accordion`,
+`PreferenceItem` and the `focusTrap`, `scrollLock` and `portal` actions if you
+want accessible building blocks for the dialog itself; see
+[primitives](./components/primitives).
 
 ## Verify a custom UI
 

@@ -86,7 +86,7 @@ import withInth, { type InthPluginProps } from '@inth/react-native/expo-plugin';
 import { connectPostHog, connectFirebaseAnalytics } from '@inth/react-native/integrations';
 
 function PrivacyStatus() {
-  const allowed = useConsent('measurement');
+  const allowed = useConsent('analytics');
   const saveConsents = useSaveConsents();
   return <View><Text onPress={() => { void saveConsents('none'); }}>{allowed ? 'Allowed' : 'Denied'}</Text></View>;
 }
@@ -94,11 +94,6 @@ export const App = () => <InthProvider privacyPolicyUrl="https://example.com/pri
 export const plugin: typeof withInth = withInth;
 export const configuration: InthPluginProps = {
 	projectUrl: 'https://your-project.inth.app',
-	policy: {
-		rules: [
-			{ id: 'fallback', match: { fallback: true }, model: 'opt-in', prompt: 'choice' },
-		],
-	},
 };
 export const posthog: typeof connectPostHog = connectPostHog;
 export const firebase: typeof connectFirebaseAnalytics = connectFirebaseAnalytics;
@@ -309,18 +304,7 @@ const main = function main(): void {
 							[
 								'@inth/react-native',
 								{
-									consentCategories: ['necessary', 'measurement'],
-									// The policy is in code, so the build needs no network.
-									policy: {
-										rules: [
-											{
-												id: 'fallback',
-												match: { fallback: true },
-												model: 'opt-in',
-												prompt: 'choice',
-											},
-										],
-									},
+									consentCategories: ['necessary', 'analytics'],
 									projectUrl: 'https://your-project.inth.app',
 								},
 							],

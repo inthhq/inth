@@ -22,7 +22,9 @@
  *   future opt-in).
  * - While consent is unknown (the policy is still pending and has not
  *   failed), a request that would be blocked waits instead, then is
- *   evaluated again. A failed policy load settles it as blocked.
+ *   evaluated again. A failed policy load settles it as blocked, and so
+ *   does a wait of {@link CONSENT_WAIT_LIMIT_MS}: until consent is known,
+ *   later requests are then answered at once.
  * - Takes over from `holdNetworkRequests()`: requests held before the
  *   blocker loaded are replayed through its patches.
  * - The blocker holds onto the last snapshot it saw so each fetch / XHR
@@ -30,16 +32,33 @@
  *   to the kernel. The snapshot reference is swapped on every kernel
  *   subscribe tick.
  */
-import type { ConsentSnapshot } from '../../types';
-import { installFetchPatch } from './patch-fetch';
-import { installXhrPatch } from './patch-xhr';
+import type { ConsentSnapshot } from '../../consent-kernel.model';
+import { installFetchPatch } from './install-fetch-patch';
+import { installXhrPatch } from './install-xhr-patch';
 import type {
 	BlockedRequestInfo,
 	NetworkBlockerHandle,
 	NetworkBlockerOptions,
 	NetworkBlockerRule,
 	NetworkBlockerTools,
-} from './types';
+} from './network-blocker.model';
+
+/**
+ * How long a request that would be blocked waits for consent to be known
+ * before it is answered as blocked: as long as a deferred root waits for
+ * the consent engine (`ENGINE_TIMEOUT_MS`), so a policy load that hangs
+ * cannot hold the page's requests for good.
+ */
+const CONSENT_WAIT_LIMIT_MS = 10_000;
+
+/**
+ * The wait for consent: none, requests waiting on `settled`, or given up
+ * after {@link CONSENT_WAIT_LIMIT_MS} until consent is known.
+ */
+type ConsentWait =
+	| { phase: 'idle' }
+	| { phase: 'waiting'; settled: Promise<void>; end: () => void }
+	| { phase: 'gaveUp' };
 
 /**
  * Create a network blocker from the tools it calls.
@@ -69,28 +88,44 @@ export const createNetworkBlockerWith = function createNetworkBlockerWith(
 	// Consent is unknown until the policy resolves: stored records may not be
 	// hydrated yet and the fallback policy denies everything optional.
 	// Requests that would be blocked wait for this instead of failing.
-	let settled: Promise<void> | null = null;
-	let settle: (() => void) | null = null;
+	let wait: ConsentWait = { phase: 'idle' };
 	const consentPending = (): boolean =>
 		!disposed &&
 		enabled &&
-		snapshot.policyPending &&
-		snapshot.resolution.status !== 'failed';
+		((snapshot.policyPending && snapshot.resolution.status !== 'failed') ||
+			snapshot.userConsentPending === true);
 	const whenSettled = (): Promise<void> | null => {
-		if (!consentPending()) {
+		if (wait.phase === 'gaveUp' || !consentPending()) {
 			return null;
 		}
-		settled ??= new Promise((resolve) => {
-			settle = resolve;
-		});
-		return settled;
+		if (wait.phase === 'idle') {
+			let settle: () => void = () => undefined;
+			const settled = new Promise<void>((resolve) => {
+				settle = resolve;
+			});
+			const timer = setTimeout(() => {
+				wait = { phase: 'gaveUp' };
+				settle();
+			}, CONSENT_WAIT_LIMIT_MS);
+			wait = {
+				end: () => {
+					clearTimeout(timer);
+					settle();
+				},
+				phase: 'waiting',
+				settled,
+			};
+		}
+		return wait.settled;
 	};
 	const releaseWaiting = (): void => {
-		if (settle && !consentPending()) {
-			settle();
-			settle = null;
-			settled = null;
+		if (consentPending()) {
+			return;
 		}
+		if (wait.phase === 'waiting') {
+			wait.end();
+		}
+		wait = { phase: 'idle' };
 	};
 
 	// Another source can sweep these rules' slugs out of the declared set: a
@@ -101,8 +136,18 @@ export const createNetworkBlockerWith = function createNetworkBlockerWith(
 	// Idempotent: nothing missing means no commit.
 	let lastVendors: unknown = snapshot.vendors;
 	const declareMissingVendors = (next: ConsentSnapshot): void => {
-		const declared = new Set(next.vendors?.declared.map((vendor) => vendor.id));
-		if (rules.some((rule) => rule.vendor && !declared.has(rule.vendor))) {
+		const declared = new Set(
+			next.contract === 2
+				? Object.keys(next.codeServices ?? {})
+				: (next.vendors?.declared.map((vendor) => vendor.id) ?? [])
+		);
+		if (
+			rules.some((rule) => {
+				const id =
+					next.contract === 2 ? (rule.service ?? rule.vendor) : rule.vendor;
+				return Boolean(id && !declared.has(id));
+			})
+		) {
 			declareOwners(kernel, rules, ownerSource);
 		}
 	};

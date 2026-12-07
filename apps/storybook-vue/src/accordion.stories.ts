@@ -49,13 +49,13 @@ export const Single: Story = {
 				isAccordionItemOpen('single', value.value, itemValue);
 
 			return {
+				analyticsTitle: consentTypes.analytics.title,
 				contentClass: variants.content(),
 				contentInnerClass: variants.contentInner(),
 				itemClass: variants.item(),
 				itemOpen,
 				itemState,
-				measurementDesc: consentTypes.measurement.description,
-				measurementTitle: consentTypes.measurement.title,
+				measurementDesc: consentTypes.analytics.description,
 				necessaryDesc: consentTypes.necessary.description,
 				necessaryTitle: consentTypes.necessary.title,
 				rootClass: variants.root(),
@@ -80,7 +80,7 @@ export const Single: Story = {
 					</div>
 					<div :class="itemClass" data-slot="accordion-item" :data-state="itemState('purpose-2')">
 						<button :class="triggerClass" type="button" @click="toggleItem('purpose-2')">
-							<span>{{ measurementTitle }}</span>
+							<span>{{ analyticsTitle }}</span>
 							<span aria-hidden="true">{{ itemOpen('purpose-2') ? '-' : '+' }}</span>
 						</button>
 						<div :class="contentClass" data-slot="accordion-content" :data-state="itemState('purpose-2')">
@@ -181,6 +181,7 @@ export const WithIntroduction: Story = {
 				isAccordionItemOpen('single', value.value, itemValue);
 
 			return {
+				analyticsTitle: consentTypes.analytics.title,
 				contentClass: variants.content(),
 				contentInnerClass: variants.contentInner(),
 				dialogDesc: consentManagerDialog.description,
@@ -188,8 +189,7 @@ export const WithIntroduction: Story = {
 				itemClass: variants.item(),
 				itemOpen,
 				itemState,
-				measurementDesc: consentTypes.measurement.description,
-				measurementTitle: consentTypes.measurement.title,
+				measurementDesc: consentTypes.analytics.description,
 				necessaryDesc: consentTypes.necessary.description,
 				necessaryTitle: consentTypes.necessary.title,
 				rootClass: variants.root(),
@@ -218,7 +218,7 @@ export const WithIntroduction: Story = {
 					</div>
 					<div :class="itemClass" data-slot="accordion-item" :data-state="itemState('purpose-2')">
 						<button :class="triggerClass" type="button" @click="toggleItem('purpose-2')">
-							<span>{{ measurementTitle }}</span>
+							<span>{{ analyticsTitle }}</span>
 							<span aria-hidden="true">{{ itemOpen('purpose-2') ? '-' : '+' }}</span>
 						</button>
 						<div :class="contentClass" data-slot="accordion-content" :data-state="itemState('purpose-2')">

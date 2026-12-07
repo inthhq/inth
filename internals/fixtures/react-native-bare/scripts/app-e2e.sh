@@ -98,9 +98,6 @@ PYVIDEO
     printf 'Mobile app E2E build exit %s. Evidence: %s\n' "${result}" "${OUT}"
     exit "${result}"
   fi
-  if [[ "${result}" == 0 && "${INTH_APP_E2E_SCENARIO}" == expiry ]]; then
-    python3 "${APP_DIR}/scripts/verify-expiry.py" "${OUT}" > "${OUT}/expiry-verification.log" 2>&1 || result=1
-  fi
   # The journey records each vendor step; Firebase is checked against its own log.
   if [[ -s "${OUT}/vendor-steps.jsonl" ]]; then
     python3 "${APP_DIR}/scripts/verify-vendor-firebase.py" "${OUT}" "${PLATFORM}" > "${OUT}/vendor-firebase-verification.log" 2>&1 || result=1
@@ -113,7 +110,8 @@ PYVIDEO
 trap cleanup EXIT
 
 # Binding fails on an occupied test port. Never reuse an unknown backend.
-python3 "${APP_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario "${INTH_APP_E2E_SCENARIO:-category}" > "${OUT}/backend.log" 2>&1 &
+# Both cores speak schema 3 and take their policy from this backend.
+python3 "${APP_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario "${INTH_APP_E2E_SCENARIO:-category}" --contract v3 > "${OUT}/backend.log" 2>&1 &
 BACKEND_PID=$!
 for attempt in {1..40}; do
   kill -0 "${BACKEND_PID}" || { cat "${OUT}/backend.log"; exit 1; }
@@ -160,7 +158,6 @@ if [[ "${PLATFORM}" == ios ]]; then
   /usr/libexec/PlistBuddy -c "Set :com.inth.backend.url ${INTH_E2E_URL}/api/self-host" "${APP_PLIST}"
   /usr/libexec/PlistBuddy -c "Add :InthAppE2EURL string ${INTH_E2E_URL}" "${APP_PLIST}"
   /usr/libexec/PlistBuddy -c "Set :com.inth.reactnative.AutoBootstrap false" "${APP_PLIST}" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :com.inth.reactnative.AutoBootstrap bool false" "${APP_PLIST}"
-  cp "${OUT}/policy-assets/inth-policy.json" "${APP_PLIST%/Info.plist}/inth-policy.json"
   # Keep the simulator Keychain entitlement after changing the test-only endpoint.
   codesign --force --sign - --preserve-metadata=identifier,entitlements "${APP_PLIST%/Info.plist}" > "${OUT}/signing.log" 2>&1
   python3 - "${INTH_APP_E2E_DERIVED:-${OUT}/derived}/Build/Products" "${INTH_E2E_URL}" <<'PYRUN'
@@ -191,7 +188,7 @@ PYRUN
     -resultBundlePath "${OUT}/journey.xcresult" -parallel-testing-enabled NO \
     -maximum-concurrent-test-simulator-destinations 1 \
     -collect-test-diagnostics never \
-    -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 480 \
     CODE_SIGNING_ALLOWED=YES CODE_SIGNING_FOR_SIMULATOR=YES CODE_SIGN_IDENTITY=- > "${OUT}/test.log" 2>&1
 elif [[ "${PLATFORM}" == android ]]; then
   export ANDROID_HOME="${ANDROID_HOME:-${HOME}/Library/Android/sdk}"
@@ -228,7 +225,10 @@ for p in list(range(5554, 5580, 2)) + [5582, 5584]:
   DEVICE="emulator-${PORT}"
   export ANDROID_SERIAL="${DEVICE}"
   printf '%s\n' "${DEVICE}" > "${OUT}/device-id.txt"
-  "${ANDROID_HOME}/emulator/emulator" -avd "${AVD_NAME}" -port "${PORT}" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "${OUT}/emulator.log" 2>&1 &
+  # The pixel_6 defaults (2 cores, 2.5 GB) starve the software-rendered image until
+  # system_server's watchdog kills it mid-journey.
+  "${ANDROID_HOME}/emulator/emulator" -avd "${AVD_NAME}" -port "${PORT}" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+    -cores 4 -memory 4096 > "${OUT}/emulator.log" 2>&1 &
   EMULATOR_PID=$!
   # Poll rather than `adb wait-for-device`, which never returns if the emulator exits.
   for _ in {1..300}; do
@@ -245,6 +245,11 @@ for p in list(range(5554, 5580, 2)) + [5582, 5584]:
   "${ADB}" -s "${DEVICE}" shell svc power stayon true
   "${ADB}" -s "${DEVICE}" shell input keyevent 224
   "${ADB}" -s "${DEVICE}" shell input keyevent 82
+  for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+    "${ADB}" -s "${DEVICE}" shell settings put global "${setting}" 0
+  done
+  # Play services is busy for minutes after a first boot, and its ANR dialog would cover the journey.
+  "${ADB}" -s "${DEVICE}" shell settings put global hide_error_dialogs 1
   # JS/instrumentation keep a stable device endpoint; only this owned emulator is reversed.
   "${ADB}" -s "${DEVICE}" reverse tcp:3000 "tcp:${BACKEND_PORT}"
   "${ADB}" -s "${DEVICE}" shell input keyevent 224

@@ -1,6 +1,6 @@
 {
 	"name": "@inth/astro",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "Astro cookie consent banner for Inth, with server-rendered markup, preference center islands and geo-aware middleware.",
 	"keywords": [
 		"astro",
@@ -48,7 +48,12 @@
 		"src/components",
 		"docs",
 		"AGENTS.md",
-		"SKILL.md"
+		"SKILL.md",
+		"!**/__tests__/**",
+		"!**/__mocks__/**",
+		"!**/*.test.*",
+		"!**/*.spec.*",
+		"!**/*.stories.*"
 	],
 	"type": "module",
 	"sideEffects": [
@@ -62,6 +67,11 @@
 			"types": "./dist-types/index.d.ts",
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
+		},
+		"./build": {
+			"types": "./dist-types/build.d.ts",
+			"import": "./dist/build.js",
+			"default": "./dist/build.js"
 		},
 		"./client": {
 			"types": "./dist-types/client.d.ts",
@@ -93,31 +103,12 @@
 			"import": "./dist/testing.js",
 			"default": "./dist/testing.js"
 		},
-		"./ui/svelte": {
-			"types": "./dist-types/ui/svelte.d.ts",
-			"import": "./dist/ui/svelte.js",
-			"default": "./dist/ui/svelte.js"
-		},
-		"./ui/react": {
-			"types": "./dist-types/ui/react.d.ts",
-			"import": "./dist/ui/react.js",
-			"default": "./dist/ui/react.js"
-		},
-		"./ui/vue": {
-			"types": "./dist-types/ui/vue.d.ts",
-			"import": "./dist/ui/vue.js",
-			"default": "./dist/ui/vue.js"
-		},
 		"./components": {
 			"types": "./src/components/index.ts",
 			"import": "./src/components/index.ts",
 			"default": "./src/components/index.ts"
 		},
 		"./components/*": "./src/components/*",
-		"./islands/*": {
-			"svelte": "./src/components/islands/*",
-			"default": "./src/components/islands/*"
-		},
 		"./styles.css": "./dist/styles.css",
 		"./iab/styles.css": "./dist/iab/styles.css",
 		"./dialog.css": "./dist/dialog.css",
@@ -138,23 +129,16 @@
 			"default": "./dist/translations/*.js"
 		},
 		"./package.json": "./package.json",
-		"./components/consent-script.astro": "./src/components/consent-script.astro",
+		"./components/consent-head.astro": "./src/components/consent-head.astro",
+		"./components/deferred-consent-banner.astro": "./src/components/prompt-deferred.astro",
 		"./components/consent-banner-deferred.astro": "./src/components/prompt-deferred.astro",
 		"./components/consent-banner.astro": "./src/components/prompt.astro",
-		"./components/consent-dialog-link.astro": "./src/components/panel-link.astro",
-		"./components/consent-dialog.astro": "./src/components/panel.astro",
 		"./components/iab-consent-banner.astro": "./src/components/iab-prompt.astro",
-		"./components/iab-consent-dialog.astro": "./src/components/iab-panel.astro",
-		"./components/islands/consent-dialog-surface.svelte": "./src/components/islands/panel-surface.svelte",
-		"./islands/consent-dialog-surface.svelte": "./src/components/islands/panel-surface.svelte",
-		"./components/islands/consent-dialog-surface.tsx": "./src/components/islands/panel-surface.tsx",
-		"./islands/consent-dialog-surface.tsx": "./src/components/islands/panel-surface.tsx",
-		"./components/islands/consent-dialog-surface.vue": "./src/components/islands/panel-surface.vue",
-		"./islands/consent-dialog-surface.vue": "./src/components/islands/panel-surface.vue"
+		"./components/opt-out-confirmation.astro": "./src/components/opt-out-confirmation.astro",
+		"./components/privacy-choices-link.astro": "./src/components/privacy-choices-link.astro"
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "rslib build && node ../../../scripts/normalize-dist-types.mjs && node ../shared/write-translation-entries.mjs dist dist-types",
@@ -168,8 +152,7 @@
 		"test:watch": "vp test"
 	},
 	"dependencies": {
-		"@inth/sdk": "workspace:*",
-		"@inth/svelte": "workspace:*"
+		"@inth/sdk": "workspace:*"
 	},
 	"devDependencies": {
 		"@astrojs/react": "^6.0.6",
@@ -186,6 +169,7 @@
 		"@vitest/coverage-istanbul": "catalog:",
 		"astro": "^7.3.0",
 		"jsdom": "^25.0.0",
+		"playwright": "catalog:",
 		"react": "^19.0.0",
 		"react-dom": "^19.0.0",
 		"svelte": "^5.0.0",
@@ -198,6 +182,7 @@
 	},
 	"peerDependencies": {
 		"@inth/react": "workspace:^",
+		"@inth/svelte": "workspace:^",
 		"@inth/vue": "workspace:^",
 		"astro": "^5.0.0 || ^6.0.0 || ^7.0.0",
 		"react": "^18.0.0 || ^19.0.0",
@@ -210,6 +195,9 @@
 			"optional": true
 		},
 		"@inth/react": {
+			"optional": true
+		},
+		"@inth/svelte": {
 			"optional": true
 		},
 		"@inth/vue": {

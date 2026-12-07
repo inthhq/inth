@@ -153,8 +153,8 @@ install_apk() {
   "${ADB}" -s "${DEVICE}" install -r "${APK}" > "${OUT}/install-apk.log" 2>&1
 }
 
-# On Depot CI the emulator's adb connection sometimes drops right after boot, about
-# one job in ten: adb still lists the device, but offline, and the install fails.
+# When these suites ran on Depot CI, the emulator's adb connection sometimes
+# dropped right after boot, about one job in ten: adb still lists the device, but offline, and the install fails.
 # The cause is unknown; memory, crashes, guest init and log streaming are ruled out.
 # `adb reconnect offline` brings the device back in about 2 s. Recover once, say so
 # as a CI warning and in adb-recovered.txt, and fail as before if that does not work.
@@ -191,7 +191,9 @@ cat "${OUT}/python.txt"
 
 # Binding fails on an occupied test port. Never reuse an unknown backend.
 STARTED="${SECONDS}"
-python3 "${BARE_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario category > "${OUT}/backend.log" 2>&1 &
+# Both cores speak schema 3 and get their policy only from the backend, so it starts
+# reachable. This journey asserts nothing else about the network.
+python3 "${BARE_DIR}/scripts/e2e-backend.py" --out "${OUT}" --port "${BACKEND_PORT}" --scenario category --contract v3 --online > "${OUT}/backend.log" 2>&1 &
 BACKEND_PID=$!
 for attempt in {1..240}; do
   kill -0 "${BACKEND_PID}" || { cat "${OUT}/backend.log"; exit 1; }
@@ -231,15 +233,11 @@ else
     APP_URL="http://localhost:${BACKEND_PORT}"
     MIXPANEL_URL="${APP_URL}"
   fi
-  mkdir -p "${OUT}/policy-assets"
-  INTH_E2E_BINDING="${APP_URL}" INTH_E2E_FETCH="http://localhost:${BACKEND_PORT}" \
-    bunx tsx scripts/export-mobile-e2e-policy.ts "${OUT}/policy-assets/inth-policy.json"
 
   export CI=1 EXPO_NO_TELEMETRY=1 SENTRY_DISABLE_AUTO_UPLOAD=true INTH_LOCAL_PODS=false
   export EXPO_PUBLIC_INTH_APP_E2E=1 EXPO_PUBLIC_INTH_FAKE_NATIVE=false
   export EXPO_PUBLIC_INTH_PROJECT_URL="${APP_URL}/api/self-host"
   export EXPO_PUBLIC_INTH_E2E_URL="${APP_URL}" EXPO_PUBLIC_INTH_E2E_MIXPANEL_URL="${MIXPANEL_URL}"
-  export INTH_E2E_POLICY="${OUT}/policy-assets/inth-policy.json"
 
   if [[ -n "${CELL}" ]]; then
     # A packed consumer at the cell's versions, outside the checkout.
@@ -373,12 +371,29 @@ else
     APK="${BUILD}/apk/app-release.apk"
   else
     ARCH="${INTH_ANDROID_ARCH:-arm64-v8a}"
-    export INTH_MAVEN_URL="file://${REPO_ROOT}/packages/android/build/maven-staging"
-    sh "${REPO_ROOT}/packages/android/gradlew" -p "${REPO_ROOT}/packages/android" --max-workers=4 \
-      :inth-core:publishAllPublicationsToStagingRepository :inth-android:publishAllPublicationsToStagingRepository :inth-consent-ui:publishAllPublicationsToStagingRepository > "${OUT}/native-artifacts.log" 2>&1
+    STAGING="${REPO_ROOT}/packages/android/build/maven-staging"
+    export INTH_MAVEN_URL="file://${STAGING}"
+    # CI stages the Android libraries once per run, puts them in ${STAGING} and sets
+    # INTH_ANDROID_STAGED=1. --no-daemon: a daemon left idle here would keep its heap
+    # through the app build below.
+    if [[ "${INTH_ANDROID_STAGED:-}" != 1 ]]; then
+      sh "${REPO_ROOT}/packages/android/gradlew" -p "${REPO_ROOT}/packages/android" --no-daemon --max-workers=4 \
+        :inth-core:publishAllPublicationsToStagingRepository :inth-android:publishAllPublicationsToStagingRepository :inth-consent-ui:publishAllPublicationsToStagingRepository > "${OUT}/native-artifacts.log" 2>&1
+    fi
+    compgen -G "${STAGING}/com/inth/inth-android/*/*.aar" > /dev/null || { echo "No staged Android libraries in ${STAGING}" >&2; exit 1; }
     (cd "${APP}" && bun x expo prebuild --platform android --clean --no-install) > "${OUT}/prebuild.log" 2>&1
-    sh "${APP}/android/gradlew" -p "${APP}/android" --refresh-dependencies :app:assembleRelease \
-      -PreactNativeArchitectures="${ARCH}" > "${OUT}/build.log" 2>&1
+    # A private repository's GitHub runner has 8 GB of memory. The build used to
+    # fill it: the prebuild's gradle.properties caps metaspace at 512 MiB, which the
+    # Release build runs out of, a separate Kotlin daemon held another 2 GiB heap,
+    # and the staging daemon above stayed alive, so the build swapped until the job
+    # timed out. Compiling Kotlin inside the Gradle process loads the compiler into
+    # its metaspace, hence 1.5 GiB. A -D property outranks gradle.properties. The
+    # staged libraries come from a file repository, which Gradle reads in place and
+    # never caches, so the build needs no --refresh-dependencies.
+    sh "${APP}/android/gradlew" -p "${APP}/android" --no-daemon \
+      "-Dorg.gradle.jvmargs=${INTH_ANDROID_GRADLE_JVMARGS:--Xmx2g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8}" \
+      -Pkotlin.compiler.execution.strategy=in-process \
+      :app:assembleRelease -PreactNativeArchitectures="${ARCH}" > "${OUT}/build.log" 2>&1
     # The journey must run on R8 output, as users' Release builds do. R8 writes this map.
     MAPPING="${APP}/android/app/build/outputs/mapping/release/mapping.txt"
     [[ -s "${MAPPING}" ]] || { echo "The Release build did not run R8: no ${MAPPING}" >&2; exit 1; }
@@ -401,8 +416,9 @@ for p in range(5560, 5586, 2):
   DEVICE="emulator-${PORT}"
   printf '%s\n' "${DEVICE}" > "${OUT}/device-id.txt"
   # The emulator writes the guest log itself, so it survives a lost adb connection.
+  # The pixel_6 defaults (2 cores, 2.5 GB) starve the software-rendered image into system ANRs.
   "${ANDROID_HOME}/emulator/emulator" -avd "${AVD_NAME}" -port "${PORT}" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
-    -logcat "*:v" -logcat-output "${OUT}/emulator-logcat.log" > "${OUT}/emulator.log" 2>&1 &
+    -cores 4 -memory 4096 -logcat "*:v" -logcat-output "${OUT}/emulator-logcat.log" > "${OUT}/emulator.log" 2>&1 &
   EMULATOR_PID=$!
   # Poll rather than `adb wait-for-device`, which never returns if the emulator exits.
   STARTED="${SECONDS}"
@@ -422,6 +438,8 @@ for p in range(5560, 5586, 2):
   for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
     "${ADB}" -s "${DEVICE}" shell settings put global "${setting}" 0
   done
+  # Play services is busy for minutes after a first boot, and its ANR dialog would cover the journey.
+  "${ADB}" -s "${DEVICE}" shell settings put global hide_error_dialogs 1
   "${ADB}" -s "${DEVICE}" reverse tcp:3000 "tcp:${BACKEND_PORT}"
   # Firebase cannot be redirected; its verbose log is the evidence for its consent state.
   "${ADB}" -s "${DEVICE}" shell setprop log.tag.FA VERBOSE

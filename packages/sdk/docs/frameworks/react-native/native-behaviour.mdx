@@ -22,8 +22,8 @@ Finish [Expo](/docs/frameworks/react-native/expo) or [bare setup](/docs/framewor
 
 | Platform | Boolean permission | Decision state |
 | --- | --- | --- |
-| Swift | `Inth.isAllowed(.measurement)` | `Inth.decision(for: .measurement)` |
-| Kotlin | `Inth.isAllowed(ConsentCategory.MEASUREMENT)` | `Inth.decision(ConsentCategory.MEASUREMENT)` |
+| Swift | `Inth.isAllowed(.analytics)` | `Inth.decision(for: .analytics)` |
+| Kotlin | `Inth.isAllowed(ConsentCategory.ANALYTICS)` | `Inth.decision(ConsentCategory.ANALYTICS)` |
 
 Both reads inspect in-memory native state with no disk or network I/O. `decision` distinguishes pending, denied, and granted; keep optional collection off for both pending and denied while allowing necessary app features to run. Because effective permission can reflect a regional policy default before any explicit save, read recorded choices separately when displaying user selections.
 

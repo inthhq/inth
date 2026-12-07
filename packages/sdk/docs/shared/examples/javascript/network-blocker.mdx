@@ -11,13 +11,9 @@ export const blockTracking = function blockTracking(kernel: ConsentKernel) {
 			console.info('Held back', method, url, rule?.id);
 		},
 		rules: [
+			{ category: 'analytics', domain: 'collect.example.com', id: 'collector' },
 			{
-				category: 'measurement',
-				domain: 'collect.example.com',
-				id: 'collector',
-			},
-			{
-				category: 'measurement',
+				category: 'analytics',
 				domain: 'example.com',
 				id: 'events',
 				methods: ['POST'],

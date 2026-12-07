@@ -130,27 +130,29 @@ export const runIabUiConformance = function runIabUiConformance(
 								disableAnimation: true,
 								presentation: {
 									preferences: { blocking },
-									prompt: { blocking },
+									prompt: { blockUntilChoice: blocking },
 								},
 								trapFocus: !blocking,
 							},
 						});
 						try {
 							const card = () =>
-								queryByTestId(document.body, `iab-consent-${surface}-card`);
+								queryByTestId(document.body, 'iab-consent-banner-card');
 							await waitForCondition(() => card() !== null);
+							const landmark = () => {
+								const el = card();
+								return el?.closest<HTMLElement>('[role="dialog"]') ?? el;
+							};
 							api
-								.expect(card()?.getAttribute('role'))
+								.expect(landmark()?.getAttribute('role'))
 								.toBe(surface === 'dialog' || blocking ? 'dialog' : 'region');
 							api
-								.expect(card()?.getAttribute('aria-modal'))
+								.expect(landmark()?.getAttribute('aria-modal'))
 								.toBe(blocking ? 'true' : null);
 							api
 								.expect(
-									queryByTestId(
-										document.body,
-										`iab-consent-${surface}-overlay`
-									) !== null
+									queryByTestId(document.body, 'iab-consent-banner-overlay') !==
+										null
 								)
 								.toBe(blocking);
 							api
@@ -230,14 +232,14 @@ export const runIabUiConformance = function runIabUiConformance(
 				try {
 					await waitForCondition(
 						() =>
-							queryByTestId(mounted.root, TEST_IDS.iabConsentDialog.root) !==
+							queryByTestId(mounted.root, TEST_IDS.iabConsentBanner.root) !==
 							null
 					);
 					api
 						.expect(
 							queryByTestId(
 								mounted.root,
-								TEST_IDS.iabConsentDialog.root
+								TEST_IDS.iabConsentBanner.root
 							)?.getAttribute(SURFACE_ROOT_ATTRIBUTE)
 						)
 						.toBe('dialog');

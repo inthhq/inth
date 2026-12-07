@@ -1,85 +1,183 @@
-import { resolveConsentPresentation } from '@inth/sdk/engine';
 import type {
 	PreferencesPresentation,
+	PresentationAction,
 	PromptPresentation,
 } from '@inth/sdk/engine';
-import { DEFAULT_BANNER_POSITION } from '@inth/sdk/schema/config';
-import { computed, toValue, watch } from 'vue';
-import type { MaybeRefOrGetter } from 'vue';
+import { resolveFocusBlocking } from '@inth/sdk/ui/utils/surface-parts';
+import type { FocusBlockingOptions } from '@inth/sdk/ui/utils/surface-parts';
+import { computed, toValue } from 'vue';
+import type { ComputedRef, MaybeRefOrGetter } from 'vue';
 
+import { useSessionSurface } from '../session-surface';
 import { useConsentConfig } from './config';
-import { useResolvedPresentation } from './experiment';
-import { useConsentSnapshot } from './kernel';
+import { useResolvedPresentation } from './use-experiment';
 
-/** Resolve the shared policy constraints and application presentation. */
+const DEFAULT_PROMPT_GROUPS: PresentationAction[][] = [
+	['customize'],
+	['reject', 'accept'],
+];
+const DEFAULT_PREFERENCES_GROUPS: PresentationAction[][] = [
+	['reject', 'accept'],
+	['save'],
+];
+
+const normalizeActionGroups = function normalizeActionGroups(
+	layout: (PresentationAction | PresentationAction[])[]
+): PresentationAction[][] {
+	return layout.map((item) => (Array.isArray(item) ? item : [item]));
+};
+
+const resolveActionGroups = (
+	surface: 'prompt' | 'preferences',
+	local: PromptPresentation | PreferencesPresentation | undefined,
+	sessionGroups: readonly (readonly PresentationAction[])[] | undefined
+): PresentationAction[][] => {
+	const localLayout = (
+		local as
+			| { layout?: (PresentationAction | PresentationAction[])[] }
+			| undefined
+	)?.layout;
+	if (localLayout) {
+		return normalizeActionGroups(localLayout);
+	}
+	if (sessionGroups) {
+		return sessionGroups as PresentationAction[][];
+	}
+	return surface === 'prompt'
+		? DEFAULT_PROMPT_GROUPS
+		: DEFAULT_PREFERENCES_GROUPS;
+};
+
+const resolveBlocking = (
+	surface: 'prompt' | 'preferences',
+	local: PromptPresentation | PreferencesPresentation | undefined,
+	hostPresentation:
+		| {
+				prompt?: { blockUntilChoice?: boolean };
+				preferences?: { blocking?: boolean };
+		  }
+		| undefined,
+	sessionBlocking: boolean | undefined
+): boolean => {
+	if (surface === 'prompt') {
+		return Boolean(
+			(local as PromptPresentation | undefined)?.blockUntilChoice ??
+			hostPresentation?.prompt?.blockUntilChoice ??
+			sessionBlocking
+		);
+	}
+	return Boolean(
+		(local as PreferencesPresentation | undefined)?.blocking ??
+		hostPresentation?.preferences?.blocking ??
+		true
+	);
+};
+
+const resolvePrimaryActions = (
+	surface: 'prompt' | 'preferences',
+	local: PromptPresentation | PreferencesPresentation | undefined,
+	sessionPrimary: readonly PresentationAction[] | undefined
+): PresentationAction[] => {
+	const localPrimary = (
+		local as { primaryActions?: PresentationAction[] } | undefined
+	)?.primaryActions;
+	if (localPrimary) {
+		return localPrimary;
+	}
+	if (sessionPrimary) {
+		return sessionPrimary as PresentationAction[];
+	}
+	return surface === 'prompt' ? ['customize'] : ['save'];
+};
+
+const resolveDirection = (
+	local: PromptPresentation | PreferencesPresentation | undefined,
+	configured: PromptPresentation | PreferencesPresentation | undefined
+): 'row' | 'column' =>
+	(local as { direction?: 'row' | 'column' } | undefined)?.direction ??
+	(configured as { direction?: 'row' | 'column' } | undefined)?.direction ??
+	'row';
+
+/**
+ * Resolve surface action layout and blocking for Vue components from the
+ * policies session envelope and host presentation options.
+ */
 export const useConsentPolicyActions = function useConsentPolicyActions(
 	surface: 'prompt' | 'preferences',
 	override?: MaybeRefOrGetter<
 		PromptPresentation | PreferencesPresentation | undefined
 	>
 ) {
-	const snapshot = useConsentSnapshot();
-	// Only the rule feeds the presentation. Reading it through its own
-	// computed keeps the presentation, and every component using it, from
-	// recomputing on kernel changes that leave the rule alone.
-	const policyRule = computed(() => snapshot.value.policyRule);
-	const config = useConsentConfig();
+	const session = useSessionSurface();
 	const hostPresentation = useResolvedPresentation();
-	/**
-	 * `bannerPosition` predates the presentation API and is merged in with
-	 * the schema defaults, so only a non-default value counts as a host
-	 * choice. It maps onto the prompt position so existing configs keep
-	 * their corner.
-	 */
-	const legacyPosition = computed(() => {
-		const value = config.value.bannerPosition;
-		return value === undefined || value === DEFAULT_BANNER_POSITION
-			? undefined
-			: value;
-	});
-	const presentation = computed(() =>
-		resolveConsentPresentation({
-			override: toValue(override),
-			policy: policyRule.value,
-			presentation: {
-				...hostPresentation.value,
-				preferences: {
-					trapFocus: config.value.trapFocus,
-					...hostPresentation.value?.preferences,
-				},
-				prompt: {
-					position: legacyPosition.value,
-					trapFocus: config.value.trapFocus,
-					...hostPresentation.value?.prompt,
-				},
-			},
+	const presentation = computed(() => {
+		const local = toValue(override);
+		const configured =
+			surface === 'prompt'
+				? hostPresentation.value?.prompt
+				: hostPresentation.value?.preferences;
+		const actions =
+			surface === 'prompt'
+				? (session.value?.banner?.footer ?? session.value?.first)
+				: session.value?.settings;
+		const actionGroups = resolveActionGroups(
 			surface,
-		})
-	);
-	watch(
-		presentation,
-		(value) => {
-			for (const diagnostic of value.diagnostics) {
-				console.warn(`[inth] ${diagnostic.code}: ${diagnostic.message}`);
-			}
-		},
-		{ immediate: true }
-	);
+			local,
+			actions?.actionGroups as
+				| readonly (readonly PresentationAction[])[]
+				| undefined
+		);
+		const primaryActions = resolvePrimaryActions(
+			surface,
+			local,
+			actions?.primaryActions as readonly PresentationAction[] | undefined
+		);
+		const direction = resolveDirection(local, configured);
+		const blocking = resolveBlocking(
+			surface,
+			local,
+			hostPresentation.value,
+			session.value?.blocking
+		);
+		return {
+			actionGroups,
+			blocking,
+			container: session.value?.layout ?? undefined,
+			direction,
+			primaryActions,
+			shouldFillActions: direction === 'column',
+		};
+	});
+
 	return {
 		actionGroups: computed(() => presentation.value.actionGroups),
-		/** Backdrop, scroll lock, focus trap and no outside dismissal as one value. */
 		blocking: computed(() => presentation.value.blocking),
 		direction: computed(() => presentation.value.direction),
-		/** Resolved position, valid for the resolved variant. */
-		position: computed(() => presentation.value.position),
-		/** Whether the host chose the position or the variant default applied. */
-		positionSource: computed(() => presentation.value.positionSource),
-		/** Additional preferences buttons recommended for the stock UI. */
-		preferenceControls: computed(() => presentation.value.preferenceControls),
 		presentation,
 		primaryActions: computed(() => presentation.value.primaryActions),
 		shouldFillActions: computed(() => presentation.value.shouldFillActions),
-		/** Surface shape: floating card, edge bar, compact widget or centered wall. */
-		variant: computed(() => presentation.value.variant),
 	};
+};
+
+/** The scroll and focus options a surface or the config can set. */
+export type FocusOptions = FocusBlockingOptions;
+
+/**
+ * The blocking the IAB banner and dialog ask for through their
+ * `scrollLock` and `trapFocus` props, or the config's.
+ *
+ * @internal
+ */
+export const useFocusBlocking = function useFocusBlocking(
+	surface: 'prompt' | 'preferences',
+	local: MaybeRefOrGetter<FocusOptions> = {}
+): ComputedRef<boolean | undefined> {
+	const config = useConsentConfig();
+	const hostPresentation = useResolvedPresentation();
+	return computed(() =>
+		resolveFocusBlocking(surface, hostPresentation.value, toValue(local), {
+			scrollLock: config.value.scrollLock,
+			trapFocus: config.value.trapFocus,
+		})
+	);
 };

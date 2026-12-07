@@ -20,6 +20,18 @@ A policy with `prompt: 'none'` shows no banner by design, as does a returning vi
 
 <include src="../../shared/vite-build-manifest-troubleshooting.mdx" />
 
+## `UnclaimedSandboxBuildError` during `vite build`
+
+**Cause.** `vite build` refuses an unclaimed, expired, or unreachable temporary sandbox created by `npx @inth/cli init` so a 72-hour sandbox never ships to production. You see one of these errors from `@inth/react/build`:
+
+- `this Inth project is an unclaimed temporary sandbox (expires <timestamp>). Run \`npx inth login\` to claim it into your organization before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+- `this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+- `could not verify whether this temporary sandbox project has been claimed (...). Claim it with \`npx inth login\` before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization (or run `npx @inth/cli init` then `npx @inth/cli login` if it expired), then rebuild. If the error says it could not verify claim status, restore network connectivity to Inth before rebuilding. For throwaway preview builds, set `INTH_ALLOW_UNCLAIMED=1`.
+
+**Confirm.** Re-run `vite build` and confirm `UnclaimedSandboxBuildError` clears.
+
 ## The page throws that no IABProvider is mounted
 
 <import src="../../shared/react/iab/overview.mdx#missing-provider" />
@@ -85,6 +97,14 @@ This component re-renders on every consent change, so remove it after debugging.
 **Check.** Your app uses React Router framework mode, Remix, or another SSR setup without a dedicated Inth server adapter. Inth resolves consent in the browser after hydration in those setups.
 
 **Fix.** No change is required for consent gating to work. See [Rendering](/docs/frameworks/react/rendering#react-router-remix-and-other-server-rendered-apps) for available options.
+
+## The banner or dialog fails to load
+
+**Check.** Open the console. A warning or error from Inth that says the banner, the dialog or the engine failed to load means the browser could not download one of Inth's chunks, for example during a dropped connection or a deploy that removed old files.
+
+After a failure the page stays as it is: Inth never reloads it, because a reload would discard what the visitor typed into your page. Nothing is recorded, and the banner stays or shows again. The next tap, open or snapshot tries the download again. How the retry reaches the network depends on your bundler: webpack and rspack forget a failed chunk, so every retry sends a new request. With Vite or another bundler that uses native `import()`, Firefox 155 or later, Chrome 156 or later, and Safari send a new request; earlier Chromium and Firefox keep the failure, and Inth loads the chunk again from its URL with `inth-retry=<n>` added, which works unless another chunk imports it by its plain URL.
+
+**Fix.** Nothing on the page. The next page load downloads the chunk again. If the failures follow a deploy, keep the previous build's chunk files available until cached pages that link to them expire. See [a consent chunk fails to load](/docs/guides/troubleshooting#a-consent-chunk-fails-to-load) for which browsers and builds can retry on the same page.
 
 ## More help
 

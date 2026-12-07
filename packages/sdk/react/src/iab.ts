@@ -9,14 +9,13 @@
  * @example
  * ```tsx
  * import { InthProvider, hosted } from '@inth/react';
- * import { IABProvider, IABConsentBanner, IABConsentDialog } from '@inth/react/iab';
+ * import { IABProvider, IABConsentBanner } from '@inth/react/iab';
  *
  * <InthProvider
  *   options={{ mode: hosted({ projectUrl: '/api/inth' }) }}
  * >
  *   <IABProvider cmpId={28}>
  *     <IABConsentBanner />
- *     <IABConsentDialog />
  *   </IABProvider>
  * </InthProvider>
  * ```
@@ -28,8 +27,6 @@ export {
 	IABConsentBanner,
 	type IABConsentBannerProps,
 } from './components/iab-prompt';
-export type { IABConsentDialogProps } from './components/iab-panel';
-export { IABConsentDialog } from './iab-dialog-deferred';
 export {
 	type HeadlessIABBannerAction,
 	type HeadlessIABBannerState,
@@ -40,5 +37,5 @@ export {
 	useHeadlessIABConsentUI,
 } from './hooks/use-headless-iab-consent-ui';
 
-export { IABProvider } from './iab-context';
-export type { IABProviderProps } from './iab-context';
+export { IABProvider } from './iab-provider';
+export type { IABProviderProps } from './iab-provider';

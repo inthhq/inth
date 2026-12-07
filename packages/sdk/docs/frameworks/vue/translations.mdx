@@ -51,15 +51,13 @@ nothing:
 The assignment alone fetches the new copy. The extra `kernel.commands.init()`
 call in the snippet repeats the request and is not required.
 
-## Text that does not come from translations
+## Placeholder and trigger text
 
-`ConsentDialogLink` and the `ConsentGate` placeholder read their defaults from
-translations (English until init finishes). One Vue option must be localized
-in code when your site supports multiple languages:
-
-| Text | Where | How to change it |
-| --- | --- | --- |
-| "Open privacy settings" | `ConsentDialogTrigger` label | Set `triggerAriaLabel` in `inth` options. |
+The `ConsentGate` placeholder reads its defaults from translations (English
+until init finishes). The `ConsentBannerTrigger` label ("Open privacy
+settings" in English) is the `trigger.label` translation, or the policy's
+`trigger.label` under a policies session. Change it in your Inth project, not
+in code.
 
 ## Verify
 

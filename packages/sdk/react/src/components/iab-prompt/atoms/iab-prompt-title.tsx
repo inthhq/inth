@@ -1,0 +1,31 @@
+'use client';
+
+import styles from '@inth/sdk/ui/styles/components/consent-surface';
+import { forwardRef as createForwardRef } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
+
+interface IABConsentBannerTitleProps extends HTMLAttributes<HTMLHeadingElement> {
+	children: ReactNode;
+}
+
+/**
+ * Title component for the IAB Consent Banner.
+ *
+ * @public
+ */
+const IABConsentBannerTitle = createForwardRef<
+	HTMLHeadingElement,
+	IABConsentBannerTitleProps
+>(({ children, className, ...props }, ref) => (
+	<h2
+		ref={ref}
+		className={className ? `${styles.title} ${className}` : styles.title}
+		{...props}
+	>
+		{children}
+	</h2>
+));
+
+IABConsentBannerTitle.displayName = 'IABConsentBannerTitle';
+
+export { IABConsentBannerTitle };

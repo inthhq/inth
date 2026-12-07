@@ -1,13 +1,29 @@
 <script lang="ts">
-	import type { AllConsentNames } from '@inth/sdk/engine';
+	import type { AllConsentNames, PresentationAction } from '@inth/sdk/engine';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
+	import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
-	import { getConsentContext, getThemeContext } from '../context.svelte';
-	import { holdIdleDialogWarming, warmDialog } from '../dialog-warming';
+	import { getConsentContext } from '../get-consent-context.svelte';
+	import { getThemeContext } from '../get-theme-context';
+	import {
+		getSessionSource,
+		getSessionSurface,
+		sessionControl,
+	} from '../session-binding';
+	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
+
+	/** The envelope action each button action presses on the policies session. */
+	const SESSION_ACTIONS: Partial<Record<string, PresentationAction>> = {
+		'accept-consent': 'accept',
+		'custom-consent': 'save',
+		'dismiss-notice': 'dismiss',
+		'open-consent-dialog': 'customize',
+		'reject-consent': 'reject',
+	};
 
 	let {
 		action,
@@ -23,6 +39,12 @@
 		category,
 		noStyle: localNoStyle,
 		class: className,
+		themeKey,
+		baseClassName,
+		performDefaultAction = true,
+		ref = $bindable(null),
+		onref,
+		envelopeControl,
 		...restProps
 	}: Omit<HTMLButtonAttributes, 'class'> & {
 		action:
@@ -41,15 +63,48 @@
 		category?: AllConsentNames;
 		noStyle?: boolean;
 		class?: string;
+		themeKey?: AllThemeKeys;
+		baseClassName?: string;
+		performDefaultAction?: boolean;
+		ref?: HTMLButtonElement | null;
+		onref?: (element: HTMLButtonElement | null) => void;
+		/**
+		 * The envelope control this button stands for, when a surface handles
+		 * the click itself. The button is bound to it for the render check.
+		 */
+		envelopeControl?: string;
 	} = $props();
+
+	$effect(() => {
+		if (!onref) {
+			return;
+		}
+		const element = ref;
+		onref(element);
+		return () => onref(null);
+	});
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
+	const surface = getSessionSurface();
+	const source = getSessionSource() ?? 'dialog';
+	const sessionAction = $derived(surface ? SESSION_ACTIONS[action] : undefined);
+	const control = $derived.by(() => {
+		if (surface && envelopeControl !== undefined) {
+			return envelopeControl;
+		}
+		if (!(surface && sessionAction) || !performDefaultAction) {
+			return undefined;
+		}
+		const { state } = surface;
+		const pressed = (
+			source === 'banner' ? state.banner?.footer : state.settings
+		)?.controls[sessionAction];
+		return pressed === 'save' ? undefined : pressed;
+	});
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 
-	// A button that opens the dialog loads the deferred dialog before the
-	// click: in idle time while it is mounted, and on hover or focus.
 	onMount(() =>
 		action === 'open-consent-dialog'
 			? holdIdleDialogWarming(theme.preloadDialog)
@@ -80,29 +135,46 @@
 			: ('buttonSecondary' as const)
 	);
 
-	const variantClasses = $derived(noStyle ? '' : buttonStyles.button);
+	const variantClasses = $derived(
+		noStyle
+			? ''
+			: [buttonStyles.button, baseClassName].filter(Boolean).join(' ')
+	);
 
 	const buttonStyle = $derived(
-		resolveStyles(defaultThemeKey, theme.theme, { className, noStyle }, noStyle)
+		resolveStyles(
+			themeKey ?? defaultThemeKey,
+			theme.theme,
+			{ className, noStyle },
+			noStyle
+		)
 	);
 
 	const handleClick = async function handleClick(
 		e: MouseEvent & { currentTarget: EventTarget & HTMLButtonElement }
 	) {
 		onclick?.(e);
-		if (e.defaultPrevented) {
+		if (e.defaultPrevented || !performDefaultAction) {
+			return;
+		}
+		if (action === 'open-consent-dialog') {
+			if (surface) {
+				surface.openSettings();
+			} else {
+				consent.state.setActiveUI('dialog');
+			}
+			return;
+		}
+		if (surface?.state.envelope && sessionAction) {
+			surface.actions(source).act(sessionAction, surface.host);
 			return;
 		}
 		const { state } = consent;
-		// The surface closes as soon as the choice is recorded locally. A
-		// failed request is reported through `onError` and stays queued for
-		// replay; a stale draft keeps the dialog open for review. Either way
-		// the click handler has nobody to rethrow the rejection to.
 		const save = async (type: 'all' | 'necessary' | 'custom') => {
 			try {
 				await state.saveConsents(type);
 			} catch {
-				// See above.
+				// Reported via command:error / onError.
 			}
 		};
 		switch (action) {
@@ -118,12 +190,9 @@
 			case 'dismiss-notice':
 				await state.dismissNotice();
 				break;
-			case 'open-consent-dialog':
-				state.setActiveUI('dialog');
-				return;
 			case 'set-consent':
-				if (category) {
-					state.setSelectedConsent(category, true);
+				if (category && surface) {
+					surface.actions(source).toggle(`purpose:${category}`, true);
 				}
 				return;
 			default:
@@ -136,13 +205,16 @@
 </script>
 
 <button
+	bind:this={ref}
 	type="button"
 	class={[variantClasses, buttonStyle.className].filter(Boolean).join(' ')}
 	data-variant={noStyle ? undefined : variant}
 	data-mode={noStyle ? undefined : mode}
 	data-size={noStyle ? undefined : size}
 	style={toStyleAttributeValue(buttonStyle.style)}
+	data-inth-control={control}
 	{...restProps}
+	use:sessionControl={{ control, surface }}
 	onclick={handleClick}
 	onfocus={handleFocus}
 	onpointerenter={handlePointerEnter}

@@ -1,101 +1,123 @@
 /**
- * Mount a prerendered `.astro` fragment the way a real Astro page would.
- *
- * An Astro page is server-rendered HTML plus one boot script. This does the
- * same two things: it inlines the config the server produced, drops the
- * markup into the document, and boots `@inth/astro/client` with the same
- * resolved options and the same Svelte dialog adapter the integration
- * registers. Nothing here is Storybook-specific behaviour — the point is
- * that the story exercises the shipped runtime, not a stand-in.
+ * Mount a prerendered `.astro` fragment on the policies session.
  */
 
 import type { InthClientOptionsExtension } from '@inth/astro';
 import {
 	boot,
 	getConsentClient,
-	registerDialogAdapter,
-	registerDialogSurface,
 	registerIAB,
 	registerTransport,
 } from '@inth/astro/client';
 import { createLazyIABFactory } from '@inth/sdk/runtime';
+import type { RuntimeContract } from '@inth/sdk/runtime';
 import { mountRuntimeIAB } from '@inth/sdk/runtime/on-demand';
+import { policies } from '@inth/sdk/session';
+import { createSessionTestingTransport } from '@inth/sdk/testing';
+import { waitFor } from 'storybook/test';
 import prerendered from 'virtual:inth-astro-prerendered';
 
 import {
-	storybookIABPolicy,
-	storybookMode,
-	storybookPolicy,
-} from '../../storybook-consent-policy';
+	createStorybookSessionFactory,
+	isAccountOptOutSeed,
+	seedStorybookSessionKernel,
+	STORYBOOK_ACCOUNT_USER,
+} from '../../storybook-session-policy';
+import type {
+	StorybookOptOutSeedKind,
+	StorybookSessionOptions,
+} from '../../storybook-session-policy';
 import { requireStoryVariant } from './story-variants';
-import type { AstroUIAdapter } from './story-variants';
+import type { AstroStoryVariant } from './story-variants';
 
-const DIALOG_HOST_ID = 'inth-dialog-host';
+const sessionFactory = createStorybookSessionFactory({
+	createSessionTestingTransport,
+	policies,
+});
 
-const registered = new Set<string>();
+let activeContract: RuntimeContract = sessionFactory.createContract({
+	place: 'DE',
+});
 
-// Every story resolves its policy in the browser when it inits again, such as
-// when its dialog opens: the IAB rule when the story turns IAB on, else the
-// default. A Storybook build is a production build, where testing() refuses
-// to run.
-const storyModes = {
-	default: storybookMode([storybookPolicy]),
-	iab: storybookMode([storybookIABPolicy]),
+registerTransport(() => activeContract);
+
+const mapOptOutState = (
+	state: AstroStoryVariant['optOutState']
+): StorybookOptOutSeedKind | undefined => {
+	if (state === 'request-confirmed') {
+		return 'confirmed';
+	}
+	return state;
 };
-registerTransport(() =>
-	Object.assign(
-		(context: Parameters<typeof storyModes.default>[0]) =>
-			(context.iabEnabled ? storyModes.iab : storyModes.default)(context),
-		{ kind: 'offline' as const }
-	)
-);
 
-/**
- * Register one dialog adapter and the island it mounts.
- *
- * The integration registers exactly the one a site's `ui` option names,
- * which is what keeps a Svelte-only build from resolving React and Vue.
- * The Storybook does the same, one story at a time, so each story
- * exercises the adapter it claims to.
- */
-const registerAdapters = function registerAdapters(ui: AstroUIAdapter): void {
-	if (registered.has(ui)) {
-		return;
+const promptPresentationOf = (
+	variant: AstroStoryVariant
+): StorybookSessionOptions['presentation'] => {
+	const promptPres = variant.options?.presentation?.prompt as
+		| {
+				blockUntilChoice?: boolean;
+				container?: NonNullable<
+					StorybookSessionOptions['presentation']
+				>['container'];
+				edgeStyle?: 'inset' | 'flush';
+		  }
+		| undefined;
+	const block =
+		variant.policyBlock === true || promptPres?.blockUntilChoice === true;
+	if (!block && !promptPres?.container) {
+		return undefined;
 	}
-	registered.add(ui);
+	return {
+		block,
+		close: false,
+		container: promptPres?.container ?? {
+			position: 'start',
+			type: 'card',
+		},
+		edgeStyle: promptPres?.edgeStyle ?? 'inset',
+	};
+};
 
-	if (ui === 'react') {
-		registerDialogAdapter(
-			'react',
-			async () => (await import('@inth/astro/ui/react')).reactDialogAdapter
-		);
-		registerDialogSurface(
-			'react',
-			() => import('@inth/astro/islands/panel-surface.tsx')
-		);
-		return;
+const sessionOptionsForVariant = (
+	variant: AstroStoryVariant
+): StorybookSessionOptions => {
+	if (variant.options?.iab) {
+		return { iab: true, territory: 'DE' };
 	}
-
-	if (ui === 'vue') {
-		registerDialogAdapter(
-			'vue',
-			async () => (await import('@inth/astro/ui/vue')).vueDialogAdapter
-		);
-		registerDialogSurface(
-			'vue',
-			() => import('@inth/astro/islands/panel-surface.vue')
-		);
-		return;
+	if (variant.prompt) {
+		return {
+			gpc: variant.prompt.gpc,
+			place: variant.prompt.region === 'eu' ? 'DE' : 'US-CA',
+			presentation: {
+				block: variant.prompt.blockUntilChoice ?? false,
+				close: false,
+				container: variant.prompt.container,
+				edgeStyle: variant.prompt.edgeStyle ?? 'inset',
+			},
+		};
 	}
-
-	registerDialogAdapter(
-		'svelte',
-		async () => (await import('@inth/astro/ui/svelte')).svelteDialogAdapter
-	);
-	registerDialogSurface(
-		'svelte',
-		() => import('@inth/astro/islands/panel-surface.svelte')
-	);
+	if (
+		variant.options?.policy === 'opt-out' ||
+		variant.openOptOutConfirmation ||
+		variant.optOutState
+	) {
+		const optOut =
+			mapOptOutState(variant.optOutState) ??
+			(variant.openOptOutConfirmation === 'signal' ? 'signal' : undefined);
+		const isGpc =
+			optOut === 'gpc' ||
+			optOut === 'signal' ||
+			variant.openOptOutConfirmation === 'signal';
+		return {
+			gpc: isGpc,
+			optOut,
+			place: 'US-CA',
+		};
+	}
+	return {
+		place: 'DE',
+		presentation: promptPresentationOf(variant),
+	};
 };
 
 const clearCookies = function clearCookies(): void {
@@ -107,16 +129,8 @@ const clearCookies = function clearCookies(): void {
 	}
 };
 
-/**
- * Tear the previous story's page down.
- *
- * The runtime is a page-level singleton on `window`, so without this the
- * second story in a session would silently reuse the first one's kernel,
- * its consent state and its mounted dialog.
- */
 const resetPage = function resetPage(): void {
 	getConsentClient()?.dispose();
-	document.getElementById(DIALOG_HOST_ID)?.remove();
 	for (const host of document.querySelectorAll('[data-inth-story-host]')) {
 		host.remove();
 	}
@@ -125,14 +139,6 @@ const resetPage = function resetPage(): void {
 	clearCookies();
 };
 
-/**
- * Render one catalogued Astro variant into the Storybook canvas.
- *
- * @param variantId - The id from the story catalogue.
- * @param extension - What a site's `clientEntrypoint` would default-export,
- * such as callbacks.
- * @returns The element Storybook should mount.
- */
 export const renderAstroStory = function renderAstroStory(
 	variantId: string,
 	extension?: InthClientOptionsExtension
@@ -144,7 +150,8 @@ export const renderAstroStory = function renderAstroStory(
 	}
 
 	resetPage();
-	registerAdapters(variant.ui ?? 'svelte');
+	const sessionOpts = sessionOptionsForVariant(variant);
+	activeContract = sessionFactory.createContract(sessionOpts);
 	if (variant.options?.iab) {
 		registerIAB({
 			...createLazyIABFactory(
@@ -158,24 +165,103 @@ export const renderAstroStory = function renderAstroStory(
 	host.setAttribute('data-inth-story-host', variantId);
 	host.innerHTML = entry.html;
 
-	// The banner reads its kernel config off `window` exactly as it does on
-	// a server-rendered page, so it must be there before `boot()` runs.
-	(window as unknown as Record<string, unknown>).__inthAstroConfig =
-		entry.config;
+	const baseConfig =
+		entry.config && typeof entry.config === 'object'
+			? (entry.config as Record<string, unknown>)
+			: {};
+	(window as unknown as Record<string, unknown>).__inthAstroConfig = {
+		...baseConfig,
+	};
 
 	if (variant.dark) {
 		document.documentElement.classList.add('inth-dark');
 	}
 
-	// Storybook mounts the returned element after the story function
-	// returns, but `boot()` has to see the markup to wire the banner. Queue
-	// the boot for the next task instead of guessing.
-	queueMicrotask(() => {
-		const client = boot(entry.options as Parameters<typeof boot>[0], extension);
-		if (variant.openDialog) {
-			void client.openDialog(variant.openDialog);
+	const isAccount = isAccountOptOutSeed(sessionOpts.optOut);
+	const gpc = Boolean(sessionOpts.gpc);
+	const bootOptions: Record<string, unknown> = {
+		...(entry.options as Record<string, unknown>),
+		reloadOnConsentRevoked: false,
+	};
+	if (gpc) {
+		bootOptions.overrides = { gpc: true };
+	}
+	const bootExtension: InthClientOptionsExtension | undefined = isAccount
+		? { ...extension, user: STORYBOOK_ACCOUNT_USER }
+		: extension;
+
+	setTimeout(() => {
+		if (!host.isConnected) {
+			return;
 		}
-	});
+		const client = boot(
+			bootOptions as Parameters<typeof boot>[0],
+			bootExtension
+		);
+		const { kernel } = client.runtime;
+		const afterInit = async () => {
+			if (kernel.getSnapshot().policyPending) {
+				await new Promise<void>((resolve) => {
+					const unsub = kernel.subscribe((snap) => {
+						if (!snap.policyPending) {
+							unsub();
+							resolve();
+						}
+					});
+					if (!kernel.getSnapshot().policyPending) {
+						unsub();
+						resolve();
+					}
+				});
+			}
+			// The receipt is the seeded one, recorded at a fixed time, as React's
+			// stories show it; opening the confirmation then records nothing new.
+			if (
+				sessionOpts.optOut === 'request' ||
+				sessionOpts.optOut === 'confirmed'
+			) {
+				await seedStorybookSessionKernel(kernel, {
+					optOut: sessionOpts.optOut,
+				});
+			}
+			if (variant.openDialog) {
+				await client.openDialog(variant.openDialog);
+			}
+			if (variant.openOptOutConfirmation) {
+				await client.optOut();
+			}
+		};
+		if (
+			sessionOpts.optOut === 'request' ||
+			sessionOpts.optOut === 'confirmed' ||
+			variant.openDialog ||
+			variant.openOptOutConfirmation
+		) {
+			void afterInit();
+		}
+		if (variant.prompt) {
+			host
+				.querySelector('[data-testid="consent-dialog-trigger"]')
+				?.addEventListener('click', () => {
+					void client.openDialog('preferences');
+				});
+		}
+	}, 0);
 
 	return host;
+};
+
+export const whenPromptReady = async function whenPromptReady(): Promise<void> {
+	await waitFor(
+		() => {
+			if (
+				!document.querySelector(
+					'[data-testid="consent-banner-announcement"][role="status"]'
+				)
+			) {
+				throw new Error('The consent prompt has not mounted yet.');
+			}
+		},
+		{ timeout: 5000 }
+	);
 };

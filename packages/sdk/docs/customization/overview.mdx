@@ -1,51 +1,53 @@
 ---
 title: Customize the interface
-description: Style Inth consent banners and dialogs with props, theme tokens, part classes, compound components, or headless hooks.
+description: Style Inth consent banners and reopened settings with props, theme tokens, part classes, or headless hooks.
 group: customization
 ---
 
-Customize Inth's consent banner and preference dialog from a single prop up to full custom markup while keeping policy enforcement intact.
+Customize Inth's folding `ConsentBanner` and `IABConsentBanner` from a single token up to full custom markup while keeping policy enforcement intact.
 
 ## Pick the smallest customization step
 
 Each step preserves what the step below it provides. Stop at the first one that fits:
 
-1. **Props and presentation.** Set banner shape, position, button order, or blocking. Inth keeps its markup, CSS, and policy behavior.
+1. **Policy layout in the Dashboard.** Set the banner container (Card, Banner, or Drawer), position, edge style, blocking, and copy per region or as the site default in your Inth Dashboard. Inth keeps its markup, CSS, and policy behavior.
 2. **Theme tokens.** Change colors, fonts, radius, spacing, shadows, and motion across all surfaces. Dark mode uses a second token set.
 3. **Parts and classes.** Add classes or inline styles to one part, such as the banner card. Tailwind CSS, CSS Modules, and CSS-in-JS fit here.
-4. **Compose.** Arrange Inth's parts in your own layout while Inth renders required policy actions.
+4. **Compose.** Arrange Inth's parts in your own layout while Inth renders required policy actions. Vue, Svelte, and Angular offer this step.
 5. **Headless.** Render your own markup from Inth's state and actions. You own layout, focus handling, and labels.
 
-Most brand work only needs theme tokens and a few part classes. See [banner designs](/docs/customization/recipes) for five tested banners across these steps.
+Most brand work only needs theme tokens and a few part classes. See [banner designs](/docs/customization/recipes) for tested banners across these steps.
 
 ## Where each step lives in your framework
 
-| Framework | Props and presentation | Tokens | Parts and classes | Compose | Headless |
-| --- | --- | --- | --- | --- | --- |
-| Next.js | `ConsentBanner`, `options.presentation` | `ConsentTheme` | `options.components`, `className` | [Compose](/docs/frameworks/next/compose) | [Headless](/docs/frameworks/next/headless) |
-| TanStack Start | `ConsentBanner`, `options.presentation` | `ConsentTheme` | `options.components`, `className` | [Compose](/docs/frameworks/tanstack-start/compose) | [Headless](/docs/frameworks/tanstack-start/headless) |
-| React | `ConsentBanner`, `presentation` | `ConsentTheme`, CSS vars | `components`, `className` | [Compose](/docs/frameworks/react/compose) | [Headless](/docs/frameworks/react/headless) |
-| Nuxt | `presentation` in `nuxt.config.ts` | `tokens` or `theme` | `components`, `class` | None | [Headless](/docs/frameworks/nuxt/headless) |
-| Vue | `presentation` in `inth` | `tokens` or `theme` | `components`, `class` | None | [Headless](/docs/frameworks/vue/headless) |
-| Astro | `presentation` in `inth()` | `theme` in `inth()` | `theme.slots`, `class` | None | None |
-| Svelte | `ConsentBanner`, `presentation` | CSS vars, `generateThemeCSS()` | `theme.slots`, `class` | [Primitives](/docs/frameworks/svelte/components/primitives) | [Headless](/docs/frameworks/svelte/headless) |
-| SvelteKit | `ConsentBanner`, `presentation` | `generateThemeCSS()` | `theme.slots`, `class` | [Primitives](/docs/frameworks/sveltekit/components/primitives) | [Headless](/docs/frameworks/sveltekit/headless) |
-| Angular | `<inth-consent-banner>`, `presentation` | CSS vars, `generateThemeCSS()` | `theme.slots`, `rootClass` | `ng-template` | [Headless](/docs/frameworks/angular/headless) |
-| HTML | `presentation.prompt` | `ui.theme` | `ui.theme.slots`, `::part()`, `ui.css` | None | [Headless](/docs/frameworks/html/headless) |
-| JavaScript | `presentation.prompt` in `init()` | `ui.theme` | `ui.theme.slots`, `::part()`, `ui.css` | None | [Headless](/docs/frameworks/javascript/headless) |
+| Framework | Tokens | Parts and classes | Compose | Headless |
+| --- | --- | --- | --- | --- |
+| Next.js | `ConsentTheme` | `options.components`, `className` | None | [Headless](/docs/frameworks/next/headless) |
+| TanStack Start | `ConsentTheme` | `options.components`, `className` | None | [Headless](/docs/frameworks/tanstack-start/headless) |
+| React | `ConsentTheme`, CSS vars | `components`, `className` | None | [Headless](/docs/frameworks/react/headless) |
+| Nuxt | `tokens` or `theme` | `components`, `class` | None | [Headless](/docs/frameworks/nuxt/headless) |
+| Vue | `tokens` or `theme` | `components`, `class` | None | [Headless](/docs/frameworks/vue/headless) |
+| Astro | `theme` in `inth()` | `theme.slots`, `class` | None | None |
+| Svelte | CSS vars, `generateThemeCSS()` | `theme.slots`, `class` | [Primitives](/docs/frameworks/svelte/components/primitives) | [Headless](/docs/frameworks/svelte/headless) |
+| SvelteKit | `generateThemeCSS()` | `theme.slots`, `class` | [Primitives](/docs/frameworks/sveltekit/components/primitives) | [Headless](/docs/frameworks/sveltekit/headless) |
+| Angular | CSS vars, `generateThemeCSS()` | `theme.slots` | [Primitives](/docs/frameworks/angular/components/primitives) | [Headless](/docs/frameworks/angular/headless) |
+| HTML | `ui.theme` | `ui.theme.slots`, `::part()`, `ui.css` | None | [Headless](/docs/frameworks/html/headless) |
+| JavaScript | `ui.theme` | `ui.theme.slots`, `::part()`, `ui.css` | None | [Headless](/docs/frameworks/javascript/headless) |
 
 Part keys vary by adapter. React uses `components.banner.card`, Vue adds `class`, and Svelte, Angular, Astro, and HTML use `theme.slots.consentBannerCard`. Check your framework's customize guide before porting config.
 
 ## Keep behavior and appearance separate
 
-Presentation controls shape, position, and blocking. Your Inth policy controls which actions and rights a visitor receives. Changing colors or button order never alters saved consent or policy scope.
+Your Inth policy controls the container, edge style, blocking, copy, and which actions and rights a visitor receives. Changing theme tokens, `consentActions`, or slot classes never alters saved consent or policy scope.
 
-A choice wall always blocks. A notice never blocks, so `variant: 'wall'` on a notice falls back to a floating card. The preference dialog stays centered regardless of banner position. If a composed layout omits a policy-required action, Inth inserts it.
+A centred Card always blocks. A notice never blocks, so a centred Card on a notice moves to the `start` corner. `ConsentBanner` and `IABConsentBanner` expand settings in place and reopen inside their own container rather than mounting a separate dialog component. If a composed layout omits a policy-required action, Inth inserts it.
+
+The server-controlled "Consent by" attribution tag has no slot or part class and keeps its own styles even when `noStyle` is set.
 
 ## Customization guides
 
-- [Banner designs](/docs/customization/recipes): Copy five tested banners built across each step.
-- [Theme tokens](/docs/customization/tokens): Set `--inth-*` variables, `defineTheme()`, sizing, z-index, and branding tag styles.
+- [Banner designs](/docs/customization/recipes): Copy tested banners built across each step.
+- [Theme tokens](/docs/customization/tokens): Set `--inth-*` variables, `defineTheme()`, sizing, and z-index.
 - [Dark mode](/docs/customization/dark-mode): Configure `colorScheme`, dark tokens, `.dark` tracking, and flash-free SSR.
 - [Motion and animation](/docs/customization/motion): Tune timing tokens, turn off animations, and follow reduced motion.
 - [Stylesheets and CSS layers](/docs/customization/stylesheets): Control CSS loading, cascade layers, or unstyled rendering.

@@ -19,7 +19,7 @@ const nuxtFiles = (options: BoilerplateOptions): Record<string, string> => {
 	<InthProvider />
 	<NuxtPage />
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 </template>
 `,
@@ -47,7 +47,7 @@ const vueFiles = (options: BoilerplateOptions): Record<string, string> => {
 	return {
 		...envFile(BACKEND_URL_ENV.vite, options),
 		'src/App.vue': `<script setup lang="ts">
-import { ConsentDialogLink, InthProvider } from '@inth/vue/vue-plugin';
+import { InthProvider, PrivacyChoicesLink } from '@inth/vue/vue-plugin';
 </script>
 
 <template>
@@ -57,7 +57,7 @@ import { ConsentDialogLink, InthProvider } from '@inth/vue/vue-plugin';
 		<p>${options.scripts.includes('posthog') ? 'PostHog loads after you allow measurement.' : 'Your app goes here.'}</p>
 	</main>
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 </template>
 `,
@@ -105,8 +105,8 @@ export const generateVueBoilerplate = (
 		files: nuxt ? nuxtFiles(options) : vueFiles(options),
 		instructions: [
 			nuxt
-				? 'The @inth/nuxt module registers InthProvider and ConsentDialogLink and adds a consent route at /api/inth. Keep any other modules when you merge nuxt.config.ts.'
-				: 'src/App.vue shows where InthProvider and ConsentDialogLink go. Move them into your own root component if you keep it.',
+				? 'The @inth/nuxt module registers InthProvider and PrivacyChoicesLink and adds a consent route at /api/inth. Keep any other modules when you merge nuxt.config.ts.'
+				: 'src/App.vue shows where InthProvider and PrivacyChoicesLink go. Move them into your own root component if you keep it.',
 			...vendorInstruction(options, nuxt ? 'app/app.config.ts' : 'src/main.ts'),
 			...offlineInstruction(options),
 		],

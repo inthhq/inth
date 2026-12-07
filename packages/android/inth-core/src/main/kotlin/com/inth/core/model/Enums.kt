@@ -39,8 +39,7 @@ enum class ConsentModel(val wireName: String) {
 	 * does the `model` of a save built from it. The resolution still names the
 	 * matched IAB policy, so nothing about which rule matched is hidden.
 	 *
-	 * A report, not a permission. Every category decision still reads the real rule on
-	 * [com.inth.core.policy.EvaluationPolicy.model].
+	 * A report, not a permission. Every decision is evaluated by the policies session.
 	 */
 	val runtimeModel: ConsentModel
 		get() = if (this == IAB) OPT_IN else this
@@ -68,6 +67,12 @@ enum class ActiveUI(val wireName: String) {
 		/** Parse a wire value, returning `null` for unknown values. */
 		fun fromWireName(value: String?): ActiveUI? = entries.firstOrNull { it.wireName == value }
 	}
+}
+
+/** A prompt surface whose first appearance the core timestamps. Web `PromptSurface`. */
+enum class PromptSurface(val wireName: String) {
+	BANNER("banner"),
+	DIALOG("dialog"),
 }
 
 /** The action a consent commit represents. */
@@ -130,5 +135,27 @@ enum class PromptPurpose(val wireName: String) {
 	companion object {
 		/** Parse a wire value, returning `null` for unknown values. */
 		fun fromWireName(value: String?): PromptPurpose? = entries.firstOrNull { it.wireName == value }
+	}
+}
+
+/** Why a category is restricted regardless of grants or defaults. */
+@Serializable
+enum class RestrictionReason(val wireName: String) {
+	@SerialName("explicit-denial")
+	EXPLICIT_DENIAL("explicit-denial"),
+
+	@SerialName("strict-scope")
+	STRICT_SCOPE("strict-scope"),
+
+	@SerialName("gpc")
+	GPC("gpc"),
+
+	@SerialName("opt-out")
+	OPT_OUT("opt-out"),
+	;
+
+	companion object {
+		/** Parse a wire value, returning `null` for unknown values. */
+		fun fromWireName(value: String?): RestrictionReason? = entries.firstOrNull { it.wireName == value }
 	}
 }

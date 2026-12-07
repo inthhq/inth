@@ -21,15 +21,16 @@
  *
  * | File | Holds | Loaded by |
  * | --- | --- | --- |
- * | `styles.css`, `styles.tw3.css` | default tokens, every `:root` variable and `@keyframes`, rules for the banner, dialog trigger, ConsentGate, dialog and preference widget | the app, once |
+ * | `styles.css`, `styles.tw3.css` | default tokens, every `:root` variable, `@property` and `@keyframes`, rules for the consent prompt in every container, the dialog trigger, ConsentGate, the options opened in place, the dialog, the preference widget and the confirmations | the app, once |
  * | `styles/primitives.css` | rules for the `@inth/sdk-ui/styles/primitives` class maps | Svelte's `styles.css` and hosts that render those class maps |
  * | `iab/styles.css`, `iab/styles.tw3.css` | IAB variables and rules only | the app, next to `styles.css` |
  * | `styles/dialog.css`, `styles/dialog.js` | nothing; kept so existing imports resolve | — |
- * | `styles/sheets/first-paint.js` | `styles.css` up to its dialog rules, as a string | Svelte surfaces, IAB banners and Astro, which render it as a `<style>` |
- * | `styles/sheets/tokens.js` | the default theme tokens, as a string | React surfaces, before their own sheet |
- * | `styles/sheets/{button,banner,trigger,consent-gate}.js` | one surface's rules and the component variables they read, as a string (see `SURFACE_SHEETS`) | React surfaces |
+ * | `styles/sheets/first-paint.js` | `styles.css` up to the later sheets' rules, as a string | surfaces that render it as one `<style>` |
+ * | `styles/sheets/tokens.js` | the default theme tokens, as a string | every surface, before its own sheets |
+ * | `styles/sheets/{button,parts,trigger,consent-gate,surface,card,banner,drawer}.js` | one surface's rules and the component variables they read, as a string (see `SURFACE_SHEETS`) | React surfaces |
+ * | `styles/sheets/{widget,expand,dialog}.js`, and the same as `.css` | rules that load after the first paint, and the variables they read (see `LATER_SHEETS`) | the widget and confirmations, the options opened in place, the dialog; Astro links the files |
  * | `styles/sheets/*-deferred.js` | the same `id` as the sheet it names, no text, and a `load()` for it | browser bundles of server-rendered apps (the Next.js adapter aliases them) |
- * | `styles/sheets/dialog.js`, `styles/sheets/dialog.css` | the dialog and preference-widget rules and the component variables they read, as a string and as a file | the dialog and widget, with their lazy code; Astro links the file when the dialog opens |
+ * | `styles/sheets/lazy/*.js` | the text of a sheet whose name content blockers match, under a neutral name, for its `load()` | the `-deferred` modules |
  * | `styles/sheets/primitives.js` | `styles/primitives.css`, as a string | the Svelte dialog |
  * | `styles/sheets/iab-first-paint.js` | IAB variables and banner rules, as a string | IAB banners and standalone dialogs |
  * | `styles/sheets/iab-dialog.js`, `styles/sheets/iab-dialog.css` | IAB dialog rules, as a string and file | IAB dialogs, with their lazy code; Astro links the file before opening |
@@ -57,21 +58,37 @@ import { dirname, join } from 'node:path';
 import { parse } from 'postcss';
 import type { AtRule, Rule } from 'postcss';
 
-import { defaultTheme, generateDefaultThemeCSS } from '../src/theme/utils';
+import { policyDefaultFallbackTokens } from '../src/theme/policy-appearance';
 import {
-	DIALOG_COMPONENTS,
+	defaultTheme,
+	defaultThemeReferences,
+	generateDefaultThemeCSS,
+	generatePrimaryTintSupportsCSS,
+} from '../src/theme/utils';
+import {
 	FIRST_PAINT_COMPONENTS,
 	IAB_DIALOG_COMPONENTS,
 	IAB_FIRST_PAINT_COMPONENTS,
 	IAB_PREFIX,
+	LATER_SHEETS,
 	LAYER_ORDER,
+	SHARED_PRIMITIVE_MODULES,
+	SOURCE_NAMES,
 	SURFACE_SHEETS,
 } from './stylesheet-parts';
 
+const SRC_DIR = join(import.meta.dirname, '..', 'src');
 const DIST_DIR = join(import.meta.dirname, '..', 'dist');
 const TYPES_DIR = join(import.meta.dirname, '..', 'dist-types');
 const PRIMITIVES_DIR = join(DIST_DIR, 'styles', 'primitives');
 const COMPONENTS_DIR = join(DIST_DIR, 'styles', 'components');
+
+const cssModuleDeclaration = join(TYPES_DIR, 'styles', 'css-module.d.ts');
+mkdirSync(dirname(cssModuleDeclaration), { recursive: true });
+writeFileSync(
+	cssModuleDeclaration,
+	readFileSync(join(SRC_DIR, 'styles', 'css-module.d.ts'), 'utf-8')
+);
 
 // Rename *_module.css → *.module.css and strip the bare
 // `import"./foo.module.css"` side-effect imports from the class maps:
@@ -101,7 +118,29 @@ for (const file of readdirSync(PRIMITIVES_DIR)) {
 			''
 		);
 		writeFileSync(filePath, content);
+	} else if (file.endsWith('.js')) {
+		// Primitive helpers that share a canonical `components/*.module.css`
+		// file compile to `../components/<name>.module.js`, which
+		// `generate-style-artifacts.ts` normalizes to `../components/<name>.js`.
+		const filePath = join(PRIMITIVES_DIR, file);
+		const content = readFileSync(filePath, 'utf-8');
+		const rewritten = content.replace(
+			/(?<target>\.\.\/components\/[a-z-]+)\.module\.js/gu,
+			'$<target>.js'
+		);
+		if (rewritten !== content) {
+			writeFileSync(filePath, rewritten);
+		}
 	}
+}
+
+// Keep `@inth/sdk-ui/styles/primitives/<name>.module.js` (and `.module.css`)
+// resolving for primitives that share their canonical `components/` sheet.
+for (const name of SHARED_PRIMITIVE_MODULES) {
+	writeFileSync(
+		join(PRIMITIVES_DIR, `${name}.module.js`),
+		`export { default } from '../components/${name}.js';\n`
+	);
 }
 
 const discoverPrimitiveNames = function discoverPrimitiveNames(): string[] {
@@ -156,18 +195,28 @@ if (NON_IAB_COMPONENTS.length === 0) {
 }
 
 const firstPaintNames = new Set<string>(FIRST_PAINT_COMPONENTS);
-const dialogNames = new Set<string>(DIALOG_COMPONENTS);
+const laterNames: string[] = Object.values(LATER_SHEETS).flat();
 const unassigned = NON_IAB_COMPONENTS.filter(
-	(c) => !(firstPaintNames.has(c) || dialogNames.has(c))
+	(c) => !(firstPaintNames.has(c) || laterNames.includes(c))
 );
 if (unassigned.length > 0) {
 	throw new Error(
 		`generate-css-entrypoints: add ${unassigned.join(
 			', '
-		)} to FIRST_PAINT_COMPONENTS or DIALOG_COMPONENTS in scripts/stylesheet-parts.ts`
+		)} to FIRST_PAINT_COMPONENTS or LATER_SHEETS in scripts/stylesheet-parts.ts`
 	);
 }
-const missing = [...firstPaintNames, ...dialogNames].filter(
+const listedTwice = [
+	...laterNames.filter(
+		(c, index) => laterNames.indexOf(c) !== index || firstPaintNames.has(c)
+	),
+];
+if (listedTwice.length > 0) {
+	throw new Error(
+		`generate-css-entrypoints: ${listedTwice.join(', ')} must sit in one list in scripts/stylesheet-parts.ts`
+	);
+}
+const missing = [...firstPaintNames, ...laterNames].filter(
 	(c) => !NON_IAB_COMPONENTS.includes(c)
 );
 if (missing.length > 0) {
@@ -371,19 +420,29 @@ const DEFAULT_THEME_BANNER =
 	'/* default theme tokens (generated from defaultTheme) */';
 const DEFAULT_THEME_CSS = [
 	DEFAULT_THEME_BANNER,
-	// Only the package defaults use a primary reference, so CSS-only themes
-	// can change the switch color by setting --inth-primary.
+	// Only the package defaults use references, so a CSS-only theme that sets
+	// --inth-primary, --inth-surface or the radius scale also moves the
+	// tokens derived from them, as `themeToVars` does for a JS theme, and
+	// policy appearance tokens act as fallbacks when code sets nothing.
 	generateDefaultThemeCSS({
 		...defaultTheme,
 		colors: {
 			...defaultTheme.colors,
-			switchTrackActive: 'var(--inth-primary)',
+			...policyDefaultFallbackTokens.colors,
+			...defaultThemeReferences.colors,
 		},
 		dark: {
 			...defaultTheme.dark,
-			switchTrackActive: 'var(--inth-primary)',
+			...defaultThemeReferences.dark,
+			...policyDefaultFallbackTokens.dark,
+		},
+		radius: {
+			...defaultTheme.radius,
+			...policyDefaultFallbackTokens.radius,
+			...defaultThemeReferences.radius,
 		},
 	}),
+	generatePrimaryTintSupportsCSS(),
 ].join('\n');
 
 /**
@@ -457,14 +516,25 @@ const yieldToAppRoot = function yieldToAppRoot(css: string): string {
  * Comments are dropped: the string ships in JavaScript and in every
  * server-rendered page, where nobody reads them.
  */
-const writeSheet = function writeSheet(name: string, css: string): string {
+const writeSheet = function writeSheet(
+	name: string,
+	css: string,
+	classes?: Readonly<Record<string, string>>
+): string {
 	const text = css
 		.replace(/\/\*[\s\S]*?\*\//gu, '')
 		.replace(/\n{2,}/gu, '\n')
 		.trim();
 	writeDist(
 		`styles/sheets/${name}.js`,
-		`export const id = ${JSON.stringify(`inth-${name}`)};\nexport const css = ${JSON.stringify(text)};\n`
+		[
+			`export const id = ${JSON.stringify(`inth-${name}`)};`,
+			`export const css = ${JSON.stringify(text)};`,
+			...(classes
+				? [`export const classes = ${JSON.stringify(classes)};`]
+				: []),
+			'',
+		].join('\n')
 	);
 	const declaration = join(TYPES_DIR, 'styles', 'sheets', `${name}.d.ts`);
 	mkdirSync(dirname(declaration), { recursive: true });
@@ -475,6 +545,14 @@ const writeSheet = function writeSheet(name: string, css: string): string {
 			'export declare const id: string;',
 			'/** The stylesheet text. */',
 			'export declare const css: string;',
+			...(classes
+				? [
+						'/** The class names its rules style. */',
+						`export declare const classes: { ${Object.keys(classes)
+							.map((key) => `readonly ${key}: string;`)
+							.join(' ')} };`,
+					]
+				: []),
 			'',
 		].join('\n')
 	);
@@ -485,6 +563,8 @@ const writeSheet = function writeSheet(name: string, css: string): string {
 };
 
 const seenUnlayered = new Set<string>();
+// Components in cascade order: the first paint, then each later sheet.
+const ORDERED_COMPONENTS = [...FIRST_PAINT_COMPONENTS, ...laterNames];
 const nonIab = collectCssParts(
 	[
 		...NON_IAB_PRIMITIVES.map((name) => ({
@@ -492,34 +572,34 @@ const nonIab = collectCssParts(
 			label: `primitives/${name}`,
 			path: join(PRIMITIVES_DIR, `${name}.module.css`),
 		})),
-		...NON_IAB_COMPONENTS.map((name) => ({
-			// First-paint rules are grouped per component, so each surface
-			// sheet can take its own.
-			group: dialogNames.has(name) ? 'dialog' : name,
-			label: `components/${name}`,
+		...ORDERED_COMPONENTS.map((name) => ({
+			// Rules are grouped per component, so each sheet takes its own.
+			group: name,
+			// The comment above a component's rules keeps its source name, so
+			// a flat name changes no byte of the stylesheets.
+			label: `components/${SOURCE_NAMES[name] ?? name}`,
 			path: join(COMPONENTS_DIR, `${name}.css`),
 		})),
 	],
 	seenUnlayered
 );
 const rootCss = nonIab.rootParts.join('\n\n');
-/** First-paint component rules, in the order `styles.css` holds them. */
-const firstPaintRulesOf = (components: readonly string[]): string[] =>
-	NON_IAB_COMPONENTS.filter((name) => components.includes(name)).flatMap(
+/** Every unlayered statement, which the per-surface sheets pick from. */
+const allRootCss = rootCss;
+/** Component rules, in the order `styles.css` holds them. */
+const rulesOf = (components: readonly string[]): string[] =>
+	ORDERED_COMPONENTS.filter((name) => components.includes(name)).flatMap(
 		(name) => nonIab.ruleParts.get(name) ?? []
 	);
-const firstPaintRules = firstPaintRulesOf([...firstPaintNames]);
+const firstPaintRules = rulesOf([...firstPaintNames]);
 if (firstPaintRules.length === 0) {
 	throw new Error(
 		'generate-css-entrypoints: no component rules collected for styles.css'
 	);
 }
-// The dialog's rules follow the first-paint rules, the order the cascade had
-// while they shipped in a stylesheet of their own that loaded later.
-const componentRules = [
-	...firstPaintRules,
-	...rulesFor(nonIab.ruleParts, 'dialog', 'styles.css'),
-];
+// The later sheets' rules follow the first-paint rules, the order the
+// cascade has when their sheets are inserted after the first paint.
+const componentRules = [...firstPaintRules, ...rulesOf(laterNames)];
 
 writeDist(
 	'styles.css',
@@ -532,9 +612,9 @@ writeDist(
 );
 
 // dist/styles/dialog.css and dist/styles/dialog.js (`@inth/sdk-ui/styles/dialog`)
-// once carried the dialog's rules separately, and React's dialog modules
-// imported them. styles.css holds those rules now. Both files stay empty so
-// existing imports keep resolving without loading a rule twice.
+// once carried the dialog's rules separately. styles.css holds those rules
+// now. Both files stay empty so existing imports keep resolving without
+// loading a rule twice.
 writeDist(
 	'styles/dialog.css',
 	'/* Deprecated and empty: @inth/sdk-ui/styles.css includes the dialog rules. */\n'
@@ -569,20 +649,20 @@ const readVariables = (css: string): Set<string> =>
 		)
 	);
 
-/** Each variable's declared values across `rootCss`, media overrides too. */
+/** Each variable's declared values across `allRootCss`, media overrides too. */
 const variableValues = new Map<string, string[]>();
-parse(rootCss).walkDecls(/^--/u, (declaration) => {
+parse(allRootCss).walkDecls(/^--/u, (declaration) => {
 	const values = variableValues.get(declaration.prop) ?? [];
 	values.push(declaration.value);
 	variableValues.set(declaration.prop, values);
 });
 
 /**
- * The part of `rootCss` a block of component rules needs: the variables the
- * rules read, the variables those read in turn, and the `@keyframes` any of
- * them name. Declarations keep their selectors, values and order, so the
- * result is a subset of `rootCss`. Theme tokens come from the `tokens`
- * sheet, not from here.
+ * The part of `allRootCss` a block of component rules needs: the variables
+ * the rules read, the variables those read in turn, the `@keyframes` any of
+ * them name, and the `@property` registrations of the variables. Declarations
+ * keep their selectors, values and order, so the result is a subset of
+ * `allRootCss`. Theme tokens come from the `tokens` sheet, not from here.
  */
 const variablesFor = function variablesFor(rules: string): string {
 	const needed = new Set<string>();
@@ -597,7 +677,7 @@ const variablesFor = function variablesFor(rules: string): string {
 			pending.push(...readVariables(value));
 		}
 	}
-	const root = parse(yieldToAppRoot(rootCss));
+	const root = parse(yieldToAppRoot(allRootCss));
 	const usedText = [
 		rules,
 		...[...needed].flatMap((name) => variableValues.get(name) ?? []),
@@ -611,6 +691,12 @@ const variablesFor = function variablesFor(rules: string): string {
 	root.walkDecls(/^--/u, (declaration) => {
 		if (!needed.has(declaration.prop)) {
 			declaration.remove();
+		}
+	});
+	// A registered property ships with the rules that read it.
+	root.walkAtRules('property', (atRule: AtRule) => {
+		if (!needed.has(atRule.params.trim())) {
+			atRule.remove();
 		}
 	});
 	root.walkRules((rule: Rule) => {
@@ -627,6 +713,41 @@ const variablesFor = function variablesFor(rules: string): string {
 };
 
 /**
+ * Words content blockers match in a file name. A bundler names the chunk a
+ * `load()` imports after the module it imports, so no such module may
+ * carry one.
+ */
+const BLOCKED_CHUNK_WORDS = /banner|consent|cookie|privacy|gdpr/iu;
+
+/** Neutral names for the sheets whose own name has a blocked word. */
+const NEUTRAL_SHEET_NAMES: Record<string, string> = {
+	banner: 'strip',
+	'consent-gate': 'gate',
+};
+
+/**
+ * The module a deferred sheet's `load()` imports: the sheet itself, or,
+ * when its name has a word content blockers match, a neutrally named
+ * module in `styles/sheets/lazy/` that re-exports its text.
+ */
+const deferredTarget = function deferredTarget(name: string): string {
+	if (!BLOCKED_CHUNK_WORDS.test(name)) {
+		return `./${name}.js`;
+	}
+	const neutral = NEUTRAL_SHEET_NAMES[name];
+	if (!neutral || BLOCKED_CHUNK_WORDS.test(neutral)) {
+		throw new Error(
+			`The deferred sheet "${name}" loads a chunk named after it, which content blockers drop. Add a neutral name to NEUTRAL_SHEET_NAMES.`
+		);
+	}
+	writeDist(
+		`styles/sheets/lazy/${neutral}.js`,
+		`export { css } from ${JSON.stringify(`../${name}.js`)};\n`
+	);
+	return `./lazy/${neutral}.js`;
+};
+
+/**
  * Write `dist/styles/sheets/<name>-deferred.js`: the same `id` as `<name>`
  * and no text, with a `load()` that imports it. The Next.js adapter aliases
  * `<name>` to it in browser bundles, where the server-rendered HTML already
@@ -638,7 +759,7 @@ const writeDeferredSheet = function writeDeferredSheet(name: string): void {
 		[
 			`export const id = ${JSON.stringify(`inth-${name}`)};`,
 			'export const css = "";',
-			`export const load = () => import(${JSON.stringify(`./${name}.js`)}).then((sheet) => sheet.css);`,
+			`export const load = () => import(${JSON.stringify(deferredTarget(name))}).then((sheet) => sheet.css);`,
 			'',
 		].join('\n')
 	);
@@ -663,13 +784,12 @@ const writeDeferredSheet = function writeDeferredSheet(name: string): void {
 // it downloads; a `<style>` in the server-rendered HTML, or one the banner's
 // code inserts, does not.
 //
-// `first-paint` holds what `styles.css` holds up to its dialog rules, so a
-// banner, trigger or ConsentGate needs nothing else. `dialog` holds the
-// dialog and preference-widget rules and the variables they read, and
-// `primitives` the primitive rules the Svelte dialog renders. Concatenated
-// in that order they apply exactly what `styles.css` and
-// `styles/primitives.css` apply; the variables `dialog` repeats from
-// `first-paint` are identical declarations.
+// `first-paint` holds what `styles.css` holds up to the later sheets' rules,
+// so a prompt in any container, a trigger or a ConsentGate needs nothing
+// else. Concatenated with the later sheets, in `LATER_SHEETS` order, and
+// `primitives`, they apply exactly what `styles.css` and
+// `styles/primitives.css` apply; the variables a sheet repeats are
+// identical declarations.
 writeSheet(
 	'first-paint',
 	[
@@ -681,25 +801,30 @@ writeSheet(
 );
 writeDeferredSheet('first-paint');
 
-// `tokens` and the surface sheets split `first-paint` for React: a page
-// carries the tokens and the sheets of the surfaces it renders, nothing
-// else. The server HTML of a fresh visit holds `tokens`, `button` and
-// `banner`, not the trigger's or the ConsentGate's rules, nor the variables
-// only the dialog reads. Each first-paint rule sits in one surface sheet,
-// and each sheet keeps the order `first-paint` gives its rules.
+// `tokens` and the surface sheets split `first-paint` for components that
+// render only what they show: a page carries the tokens and the sheets of
+// the surfaces it renders, nothing else. The server HTML of a fresh visit
+// that shows a Card holds `tokens`, `button`, `surface` and `card`, not the
+// other containers' rules, the trigger's or the ConsentGate's. Each
+// first-paint rule sits in one surface sheet, and each sheet keeps the
+// order `first-paint` gives its rules.
 writeSheet(
 	'tokens',
 	[LAYER_ORDER, yieldToAppRoot(DEFAULT_THEME_CSS)].join('\n')
 );
 writeDeferredSheet('tokens');
-for (const [name, components] of Object.entries(SURFACE_SHEETS)) {
-	const rules = firstPaintRulesOf(components);
+/** Write one sheet: the variables its rules read, then the rules. */
+const writeComponentSheet = function writeComponentSheet(
+	name: string,
+	components: readonly string[]
+): string {
+	const rules = rulesOf(components);
 	if (rules.length === 0) {
 		throw new Error(
 			`generate-css-entrypoints: no component rules collected for styles/sheets/${name}.js`
 		);
 	}
-	writeSheet(
+	const text = writeSheet(
 		name,
 		[
 			LAYER_ORDER,
@@ -710,22 +835,122 @@ for (const [name, components] of Object.entries(SURFACE_SHEETS)) {
 			.join('\n')
 	);
 	writeDeferredSheet(name);
+	return text;
+};
+for (const [name, components] of Object.entries(SURFACE_SHEETS)) {
+	writeComponentSheet(name, components);
 }
-const dialogRules = rulesFor(
-	nonIab.ruleParts,
-	'dialog',
-	'styles/sheets/dialog.js'
+
+const readClassMapNames = function readClassMapNames(
+	component: string,
+	keys: readonly string[]
+): string[] {
+	const source = readFileSync(join(COMPONENTS_DIR, `${component}.js`), 'utf8');
+	const names: string[] = [];
+	for (const key of keys) {
+		const match = new RegExp(
+			`\\b${key}\\s*:\\s*["'](?<name>[^"']+)["']`,
+			'u'
+		).exec(source);
+		if (!match?.groups?.name) {
+			throw new Error(
+				`generate-css-entrypoints: could not find class "${key}" in components/${component}.js`
+			);
+		}
+		names.push(match.groups.name);
+	}
+	return names;
+};
+
+const extractClassRules = function extractClassRules(
+	css: string,
+	classNames: readonly string[]
+): string {
+	const root = parse(css);
+	const patterns = classNames.map(
+		(name) => new RegExp(`\\.${name}(?![\\w-])`, 'u')
+	);
+	root.walkRules((rule) => {
+		const kept = rule.selectors.filter((selector) =>
+			patterns.some((pattern) => pattern.test(selector))
+		);
+		if (kept.length === 0) {
+			rule.remove();
+		} else if (kept.length !== rule.selectors.length) {
+			rule.selectors = kept;
+		}
+	});
+	root.walkAtRules((atRule: AtRule) => {
+		if (atRule.nodes && atRule.nodes.length === 0) {
+			atRule.remove();
+		}
+	});
+	return root.toString().trim();
+};
+
+// Small sheet for the persistent required links (`rightLink`) and the
+// visually hidden status region (`visuallyHidden`), so pages with no banner
+// and no dialog style both without carrying the full `surface` sheet.
+const linkRules = extractClassRules(
+	rulesOf(['consent-surface']).join('\n'),
+	readClassMapNames('consent-surface', ['rightLink', 'visuallyHidden'])
 );
-const dialogSheet = [
-	LAYER_ORDER,
-	variablesFor(dialogRules.join('\n')),
-	`@layer components{${dialogRules.join('\n')}}`,
-]
+if (!linkRules) {
+	throw new Error(
+		'generate-css-entrypoints: no rules collected for styles/sheets/links.js'
+	);
+}
+writeSheet(
+	'links',
+	[LAYER_ORDER, variablesFor(linkRules), `@layer components{${linkRules}}`]
+		.filter(Boolean)
+		.join('\n')
+);
+writeDeferredSheet('links');
+
+// Small sheet for the "Consent by" tag: the floating tag every surface
+// shows (`consent-surface`'s `.tag`) and where the widget places it
+// (`branding`). The widget renders no prompt shell, so it loads this sheet,
+// and surfaces rendered with `noStyle` drop every other stock rule while
+// keeping the tag styled.
+const TAG_CLASS_KEYS = ['tag', 'tagMark', 'visuallyHidden'] as const;
+const tagClassNames = readClassMapNames('consent-surface', TAG_CLASS_KEYS);
+const promptTagRules = extractClassRules(
+	rulesOf(['consent-surface']).join('\n'),
+	tagClassNames
+);
+const brandingTagRules = [rulesOf(['branding']).join('\n'), promptTagRules]
 	.filter(Boolean)
 	.join('\n');
-// The same rules as a file, for hosts that link the dialog's rules when it
-// opens instead of carrying them in its code (Astro).
-writeDist('styles/sheets/dialog.css', `${writeSheet('dialog', dialogSheet)}\n`);
+if (!brandingTagRules) {
+	throw new Error(
+		'generate-css-entrypoints: no rules collected for styles/sheets/branding.js'
+	);
+}
+writeSheet(
+	'branding',
+	[
+		LAYER_ORDER,
+		variablesFor(brandingTagRules),
+		`@layer components{${brandingTagRules}}`,
+	]
+		.filter(Boolean)
+		.join('\n'),
+	// The tag's class names travel with its rules, so code that must not
+	// reach the prompt's `consent-surface` class map can still draw it.
+	{
+		...Object.fromEntries(
+			TAG_CLASS_KEYS.map((key, index) => [key, tagClassNames[index] ?? ''])
+		),
+		widgetTag: readClassMapNames('branding', ['widgetTag'])[0] ?? '',
+	}
+);
+for (const [name, components] of Object.entries(LATER_SHEETS)) {
+	const text = writeComponentSheet(name, components);
+	// The same rules as a file, for hosts that link a later sheet when its
+	// surface opens instead of carrying it in their code (Astro).
+	writeDist(`styles/sheets/${name}.css`, `${text}\n`);
+}
 writeSheet(
 	'primitives',
 	`${LAYER_ORDER}\n@layer components{${primitiveRules.join('\n')}}`
@@ -779,11 +1004,18 @@ if (IAB_COMPONENTS.length > 0) {
 		'iab-first-paint',
 		[
 			LAYER_ORDER,
-			yieldToAppRoot(iabRoot),
+			iabRoot ? yieldToAppRoot(iabRoot) : '',
 			`@layer components{${IAB_FIRST_PAINT_COMPONENTS.flatMap((name) => rulesFor(iab.ruleParts, name, 'styles/sheets/iab-first-paint.js')).join('\n')}}`,
-		].join('\n')
+		]
+			.filter(Boolean)
+			.join('\n')
 	);
-	const iabDialogSheet = `${LAYER_ORDER}\n@layer components{${IAB_DIALOG_COMPONENTS.flatMap((name) => rulesFor(iab.ruleParts, name, 'styles/sheets/iab-dialog.js')).join('\n')}}`;
+	const iabDialogRules = IAB_DIALOG_COMPONENTS.flatMap((name) =>
+		rulesFor(iab.ruleParts, name, 'styles/sheets/iab-dialog.js')
+	).join('\n');
+	const iabDialogSheet = iabDialogRules
+		? `${LAYER_ORDER}\n@layer components{${iabDialogRules}}`
+		: LAYER_ORDER;
 	writeDist(
 		'styles/sheets/iab-dialog.css',
 		`${writeSheet('iab-dialog', iabDialogSheet)}\n`

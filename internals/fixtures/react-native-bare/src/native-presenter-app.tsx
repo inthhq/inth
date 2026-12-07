@@ -71,8 +71,6 @@ export const NativePresenterApp = () => {
 		closeSheets: () => {
 			// Native presenters own this operation.
 		},
-		openDialog: open,
-		openIabDrawer: open,
 		openPreferences: open,
 		promptOwed: status.promptRequirement.kind !== 'none',
 		requestTracking: () =>
@@ -120,16 +118,20 @@ export const NativePresenterApp = () => {
 	};
 	const blockJS = async () => {
 		const presentation = await presentPreferences(privacyPolicyUrl);
+		// Blocked JS can read nothing the journey could signal, so the block runs
+		// to a fixed end. The journeys' native steps take up to about two minutes
+		// on a slow emulator; they check `until` before saving and wait it out after.
+		const until = Date.now() + 180000;
 		await fetch(`${endpoint}/e2e/js-block`, {
 			body: JSON.stringify({
 				blocked: true,
 				outcomesBefore: outcomes.length,
 				presentation,
+				until,
 			}),
 			method: 'POST',
 		});
-		const end = Date.now() + 90000;
-		while (Date.now() < end) {
+		while (Date.now() < until) {
 			/* Deliberately occupy Hermes for the native acceptance journey. */
 		}
 		await fetch(`${endpoint}/e2e/js-block`, {

@@ -1,11 +1,16 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { listDataAttribute } from '../_shared/attributes';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl, trimToUndefined } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { listDataAttribute } from '../_shared/data-attribute.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { trimToUndefined, withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -23,34 +28,23 @@ declare global {
 	}
 }
 
-const DEFAULT_PIRSCH_SCRIPT_URL = 'https://api.pirsch.io/pa.js';
-const DEFAULT_PIRSCH_EXTENDED_SCRIPT_URL =
-	'https://api.pirsch.io/pirsch-extended.js';
-
-/**
- * Pirsch vendor manifest.
- *
- * Configures Pirsch through script attributes. Pirsch finds the script element
- * by a fixed element id, so the `id` attribute is part of the loader contract.
- */
 export const pirschManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	afterLoad: [{ global: 'pirschInit', type: 'callGlobal' }],
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
 				'data-code': '{{identificationCode}}',
 				'data-dev': '{{dev}}',
 				'data-disable-page-views': '{{disablePageViews}}',
-
 				'data-domain': '{{domain}}',
 				'data-event-endpoint': '{{eventEndpoint}}',
 				'data-hit-endpoint': '{{hitEndpoint}}',
 				id: '{{scriptElementId}}',
 			},
-
 			defer: true,
-			src: '{{scriptUrl}}',
+			src: 'https://api.pirsch.io/{{scriptFile}}',
 			type: 'loadScript',
 		},
 	],
@@ -64,131 +58,100 @@ export const pirschManifest = {
 } as const satisfies VendorManifest;
 
 export interface PirschOptions {
-	/**
-	 * Your Pirsch identification code.
-	 */
+	/** Your Pirsch identification code. */
 	identificationCode: string;
-
-	/**
-	 * Additional dashboard domains, optionally including per-domain codes.
-	 *
-	 * Arrays are serialized as Pirsch's comma-separated `data-domain` value.
-	 */
+	/** Additional dashboard domains, optionally including per-domain codes. */
 	domain?: string | string[];
-
-	/**
-	 * Enable localhost testing by rewriting the tracked hostname.
-	 */
+	/** Enable localhost testing by rewriting the tracked hostname. */
 	dev?: string;
-
-	/**
-	 * Custom pageview endpoint.
-	 */
+	/** Custom pageview endpoint. */
 	hitEndpoint?: string;
-
-	/**
-	 * Custom event endpoint.
-	 */
+	/** Custom event endpoint. */
 	eventEndpoint?: string;
-
-	/**
-	 * Disable automatic pageview tracking.
-	 */
+	/** Disable automatic pageview tracking. */
 	disablePageViews?: boolean;
-
-	/**
-	 * Load Pirsch's extended script variant.
-	 */
+	/** Load Pirsch's extended script variant. */
 	extended?: boolean;
-
-	/**
-	 * Custom loader URL.
-	 */
+	/** Custom loader URL. */
 	scriptUrl?: string;
 }
 
 const presenceDataAttribute = function presenceDataAttribute(
 	value: boolean | undefined
 ): string | undefined {
-	if (value === true) {
-		return '';
-	}
-
-	return undefined;
+	return value === true ? '' : undefined;
 };
 
-const getPirschScriptElementId = function getPirschScriptElementId(
-	options: PirschOptions
-): string {
-	if (options.extended === true) {
-		return 'pirschextendedjs';
-	}
-
-	return 'pianjs';
-};
-
-const getPirschScriptUrl = function getPirschScriptUrl(
-	options: PirschOptions
-): string {
-	const defaultScriptUrl =
-		options.extended === true
-			? DEFAULT_PIRSCH_EXTENDED_SCRIPT_URL
-			: DEFAULT_PIRSCH_SCRIPT_URL;
-
-	return resolveScriptUrl(options.scriptUrl, defaultScriptUrl);
-};
-
-/**
- * Creates a Pirsch Analytics script.
- *
- * @see https://docs.pirsch.io/get-started/frontend-integration
- *
- * @remarks When `identificationCode` is missing or blank, the helper logs
- *   `pirsch: missing or invalid identificationCode` with `console.error`
- *   and returns a script that never loads.
- *
- * @example
- * ```ts
- * import { pirsch } from '@inth/integrations/pirsch';
- *
- * pirsch({
- *   identificationCode: 'YOUR_IDENTIFICATION_CODE',
- *   domain: 'rollup.example.com:ROLLUP_CODE',
- * });
- * ```
- */
-export const pirsch = function pirsch(options: PirschOptions): Script {
-	const identificationCode = readId(options.identificationCode);
-	if (identificationCode === undefined) {
-		return skipMissingId('pirsch', 'identificationCode', {
-			category: 'measurement',
-			manifest: pirschManifest,
-		});
-	}
-
-	const resolved = resolveManifest(pirschManifest, {
+export const resolvePirschManifest = function resolvePirschManifest(
+	options: Omit<PirschOptions, 'scriptUrl'>
+): ResolvedManifest {
+	const extended = options.extended === true;
+	return getCompiledManifest(pirschManifest, {
 		dev: trimToUndefined(options.dev),
 		disablePageViews: presenceDataAttribute(options.disablePageViews),
 		domain: listDataAttribute(options.domain),
 		eventEndpoint: trimToUndefined(options.eventEndpoint),
 		hitEndpoint: trimToUndefined(options.hitEndpoint),
-		identificationCode,
-		scriptElementId: getPirschScriptElementId(options),
-		scriptUrl: getPirschScriptUrl(options),
+		identificationCode: options.identificationCode,
+		scriptElementId: extended ? 'pirschextendedjs' : 'pianjs',
+		scriptFile: extended ? 'pirsch-extended.js' : 'pa.js',
 	});
+};
 
-	// pa.js only runs pirschInit() from a DOMContentLoaded listener, but Inth
-	// usually injects the script after that event has already fired (consent
-	// granted post-load), so custom event bindings would never initialize.
-	// Call it ourselves exactly when the native listener can no longer fire.
-	const manifestOnLoad = resolved.onLoad;
-	resolved.onLoad = (info) => {
-		manifestOnLoad?.(info);
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'pirsch',
+		{
+			disablePageViews: {
+				default: false,
+				kind: 'boolean',
+				label: 'Disable automatic page views',
+			},
+			domain: {
+				example: 'rollup.example.com',
+				kind: 'idList',
+				label: 'Additional dashboard domains',
+				maxItems: 20,
+				pattern:
+					'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$',
+				required: false,
+			},
+			extended: {
+				default: false,
+				kind: 'boolean',
+				label: 'Load the extended script',
+			},
+			identificationCode: {
+				example: 'abcdefghijklmnopqrstuvwxyz012345',
+				kind: 'id',
+				label: 'Identification code',
+				pattern: '^[A-Za-z0-9_-]{1,64}$',
+				required: true,
+			},
+		},
+		resolvePirschManifest
+	);
 
-		if (document.readyState !== 'loading') {
-			window.pirschInit?.();
-		}
-	};
+/**
+ * Creates a Pirsch Analytics script gated on measurement consent.
+ *
+ * @example pirsch({ identificationCode: 'YOUR_IDENTIFICATION_CODE' });
+ * @see https://docs.pirsch.io/get-started/frontend-integration
+ */
+export const pirsch = function pirsch(options: PirschOptions): Script {
+	const identificationCode = readId(options.identificationCode);
+	if (identificationCode === undefined) {
+		return skipMissingId('pirsch', 'identificationCode', {
+			category: 'analytics',
+			manifest: pirschManifest,
+		});
+	}
 
-	return resolved;
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolvePirschManifest({ ...options, identificationCode })
+		),
+		options.scriptUrl
+	);
 };

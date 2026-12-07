@@ -46,11 +46,11 @@ export const Default: Story = {
 			style={rootStyle}
 		>
 			<Collapsible.Trigger style={triggerStyle}>
-				<span>{consentTypes.measurement.title}</span>
+				<span>{consentTypes.analytics.title}</span>
 				<span aria-hidden="true">+</span>
 			</Collapsible.Trigger>
 			<Collapsible.Content>
-				<p style={{ margin: 0 }}>{consentTypes.measurement.description}</p>
+				<p style={{ margin: 0 }}>{consentTypes.analytics.description}</p>
 			</Collapsible.Content>
 		</Collapsible.Root>
 	),

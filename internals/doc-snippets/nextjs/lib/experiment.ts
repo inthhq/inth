@@ -1,10 +1,17 @@
 import type { InthProviderCallbacks } from '@inth/nextjs';
 import { defineExperiment } from '@inth/nextjs/engine';
 
-/** `control` is the default banner; the `wall` arm blocks the page. */
+/** `control` uses your base theme; `bold` tests higher-contrast primary buttons and tighter corners. */
 export const bannerExperiment = defineExperiment({
-	arms: { wall: { prompt: { variant: 'wall' } } },
-	id: 'banner-shape',
+	arms: {
+		bold: {
+			theme: {
+				colors: { primary: '#0a0a0a', primaryHover: '#262626' },
+				radius: { lg: '4px' },
+			},
+		},
+	},
+	id: 'banner-theme',
 });
 
 const pushToDataLayer = (event: Record<string, unknown>) => {

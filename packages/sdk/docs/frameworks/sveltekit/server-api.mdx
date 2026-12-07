@@ -14,6 +14,7 @@ the browser bundle. Components import from `@inth/svelte`.
 
 | Export | From | Use it in | Page |
 | --- | --- | --- | --- |
+| `defineConsentConfig(config)` | `@inth/svelte` | `inth.config.ts` | [inth.config.ts](#defineconsentconfig) |
 | `inthHandle(options)` | `@inth/svelte/kit` | `hooks.server.ts` | [inthHandle](#inthhandle) |
 | `loadConsent` | `@inth/svelte/kit` | `+layout.server.ts`, as `load` | [loadConsent](#loadconsent) |
 | `createConsentRoute(options)` | `@inth/svelte/kit` | `+server.ts` | [createConsentRoute](#createconsentroute) |
@@ -23,6 +24,41 @@ the browser bundle. Components import from `@inth/svelte`.
 
 The modes from `@inth/svelte/kit` return plain data that reaches the browser
 through `loadConsent`.
+
+## defineConsentConfig
+
+`defineConsentConfig(config)` from `@inth/svelte` declares your app's consent
+setup once in `inth.config.ts` (or `.mts`, `.js`, `.mjs`) at the project root.
+`consentManifest()` shares that file with `inthHandle()`, `createConsentRoute()`,
+and SvelteKit's `<InthProvider>`:
+
+{/* example: fragment */}
+
+```ts title="inth.config.ts"
+import { posthog } from '@inth/integrations/posthog';
+import { defineConsentConfig } from '@inth/svelte';
+
+export default defineConsentConfig({
+	routePrefix: '/api/inth',
+	proxy: true,
+	scripts: [
+		posthog({
+			id: 'phc_your_project_key',
+			initOptions: { cookieless_mode: 'never' },
+			loadMode: 'after-consent',
+		}),
+	],
+});
+```
+
+- Keep secrets out of `inth.config.ts`: it ships to the browser as well as the
+  server.
+- `proxy: true` requires `routePrefix` (otherwise `defineConsentConfig` throws
+  ``@inth/svelte: `proxy: true` requires `routePrefix`.``) and preserves literal
+  `proxy: true` typing so `export const { GET, POST } = createConsentRoute({ config })`
+  types `POST` without repeating `proxy: true`.
+- Explicit options passed to `inthHandle()`, `createConsentRoute()`, or
+  `<InthProvider>` override matching keys from `inth.config.ts`.
 
 ## inthHandle
 
@@ -45,13 +81,15 @@ headers either: the page goes to every visitor.
 
 | Option | Type | Default | Behavior |
 | --- | --- | --- | --- |
+| `config` | `ConsentConfig` | discovered `inth.config.*` | Explicit `defineConsentConfig()` result to use instead of auto-discovered `inth.config.*`. Explicit options on `inthHandle` still win. |
 | `mode` | `ConsentMode` | `manifest()` | How `loadConsent` resolves the visitor. `manifest()`, `hosted()` or `testing()` from `@inth/svelte/kit`. A `custom()` transport throws; pass it to `InthProvider`'s `mode` prop instead. |
 | `routePrefix` | `string` | none | Where `createConsentRoute()` is mounted, such as `/api/inth`. The browser then resolves consent on pages the server did not, through that route. Without it, the browser asks the backend's `/v1/consent/init`. `'/'` throws ``@inth/svelte: `routePrefix` can't be '/': a consent route at the site root would catch every page. Use a path such as '/api/inth'.`` when the hook is created. |
 | `projectUrl` | `string` | the URL `consentManifest()` read | Your Inth project URL. Consent saves go here. |
 | `snapshot` | `ConsentManifest` | the manifest `consentManifest()` downloaded | A manifest to resolve with. `createConsentRoute()` reads it too. |
 | `cookieName` | `string` | `inth` | The consent cookie. Match the provider's `storageConfig.storageKey`. |
-| `storage`, `trustForwardedHeaders`, `subjectCookie` | | | Deprecated. They do nothing: Inth no longer sets a subject ID cookie. Removed in v4. |
+| `proxy` | `boolean` | `false` | Sends the browser's consent saves through the route at `routePrefix`, which needs `createConsentRoute({ proxy: true })`. Requires `routePrefix`. |
 | `country`, `region`, `language` | `string` | from headers | Forces the input for every request. |
+| `scripts`, `vendors`, `networkBlocker`, `consentCategories` | as on `InthProvider` | none | The declarations you give `InthProvider`. `loadConsent`'s banner offers their categories, as the browser's does. Without any of them the server does not know your categories: the browser narrows the banner after hydration and drops choices tapped before it. Only the category names are kept. |
 
 `event.locals.inth` has this shape, exported as `InthLocals`:
 
@@ -116,6 +154,7 @@ export const load = (event) => loadConsent(event, { timeoutMs: 1000 });
 | `country`, `region`, `language` | `string` | from the handle or headers | Forces one input for this call. |
 | `forwardHeaders` | `string[]` | none | Extra request headers to send to `/v1/consent/init`, only over `https`, to a loopback host, or in-process. `cookie`, `forwarded` and `x-forwarded-*` cannot be named. |
 | `trustForwardedHeaders` | `boolean` | `false` | Resolves a relative project URL against the request's forwarding headers instead of `event.url`, and sends the visitor IP to the backend as `x-forwarded-for`. |
+| `firstPaintInput` | `FirstPaintInput` | none | Per-request `age`, `property`, `registration`, verified `state` from `readVerifiedState()`, or declaration overrides (`consentCategories`, `scripts`, `vendors`, `networkBlocker`) for first paint. |
 | `fetch` | `typeof fetch` | global `fetch` | The fetch for a backend on another origin. A URL on the request's own origin always goes through `event.fetch`. A custom fetch keeps the vendor list inline. |
 
 `loadConsent` resolves a relative project URL against `event.url`. Any URL
@@ -169,7 +208,8 @@ With `proxy` on, it also returns `POST`, `PATCH`, `PUT`, `DELETE` and
 
 | Option | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `projectUrl` | `string` | the handle's: a `hosted()` mode's `projectUrl`, then `inthHandle({ projectUrl })`, then the URL `consentManifest()` read from `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL`) | Your Inth project URL, absolute or `/`-relative. The manifest is at `<projectUrl>/v1/consent/manifest` when there is no snapshot. A handle `projectUrl` that points at this route, as in the proxy setup, is skipped. |
+| `config` | `ConsentConfig` | discovered `inth.config.*` | Explicit `defineConsentConfig()` result to use instead of auto-discovered `inth.config.*`. When `config` sets `proxy: true`, `createConsentRoute({ config })` returns and types `POST` and other write handlers automatically. |
+| `projectUrl` | `string` | `inthHandle()`, then `inth.config.ts`, then `mode.projectUrl`, then `consentManifest()` (`PUBLIC_INTH_PROJECT_URL` / `PUBLIC_C15T_BACKEND_URL`) | Your Inth project URL, absolute or `/`-relative. The manifest is at `<projectUrl>/v1/consent/manifest` when there is no snapshot. A handle, config, or generated `projectUrl` pointing at this route is skipped. |
 | `manifestUrl` | `string` | the handle's `manifest({ manifestUrl })` | A manifest URL of its own, such as a CDN. Wins over `projectUrl`. Absolute or `/`-relative. |
 | `snapshot` | `ConsentManifest` | the handle's: the mode's `snapshot`, then `inthHandle({ snapshot })`, then the manifest `consentManifest()` downloaded | A manifest to resolve with. |
 | `proxy` | `true` or `{ paths?, cookieNames? }` | off | Forwards consent writes to `projectUrl`. See [save consent through your own origin](./rendering#save-consent-through-your-own-origin). |
@@ -197,12 +237,9 @@ looks like a language tag; the visitor's other parameters never reach the
 backend. When the manifest cannot be read and `projectUrl` is set, `init` asks
 the backend's own `/v1/consent/init`, which covers backends without `/v1/consent/manifest`.
 
-These handlers are built on the consent route handler in `@inth/sdk/server`,
-shared with the Next.js, TanStack Start, Astro and Nuxt adapters. `init`
-answers with `x-inth-policy-contract: 1`. A browser that declares another
-policy contract gets a failed `unsupported-contract` resolution, and a
-resolution that did not match carries no snapshot token, vendor list, CMP ID
-or custom vendors.
+The route serves schema-3 `/v1/consent/manifest`, `/v1/consent/wording`, and
+`/v1/consent/init`, and with `proxy: true` forwards `/v1/consent/state`,
+`/v1/consent/commands`, and `/v1/consent/impressions` to your backend.
 
 ### Trace consent requests
 
@@ -253,7 +290,7 @@ In your collector, check these requests:
 | --- | --- | --- | --- |
 | `GET /api/inth/v1/consent/init` | `init` | `200` | Unchanged |
 | `GET /api/inth/v1/consent/manifest` | `manifest` | `200`, or `304` for a cached copy | Unchanged |
-| `POST /api/inth/v1/consent/records` | `proxy` | The backend's status | Error for `500` or higher |
+| `POST /api/inth/v1/consent/commands` | `proxy` | The backend's status | Error for `500` or higher |
 | A proxy request with an unreachable backend | `proxy` | `502` | Error |
 | A proxy request that times out | `proxy` | `504` | Error |
 

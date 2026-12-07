@@ -1,11 +1,6 @@
 'use client';
 
-import {
-	ConsentBanner,
-	ConsentDialog,
-	InthProvider,
-	useSetLanguage,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, useSetLanguage } from '@inth/nextjs';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
@@ -44,7 +39,7 @@ export const Consent = ({
 		config={config}
 		state={{}}
 		options={{
-			consentCategories: ['necessary', 'measurement', 'marketing'],
+			consentCategories: ['necessary', 'analytics', 'marketing'],
 			i18n: { locale, messages },
 			overrides: { language: locale },
 			theme: brandTheme,
@@ -53,6 +48,5 @@ export const Consent = ({
 		<FollowLocale locale={locale} />
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );

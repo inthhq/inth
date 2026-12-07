@@ -5,9 +5,7 @@
 			<ul>
 				<li><NuxtLink to="/privacy">Privacy policy</NuxtLink></li>
 				<li>
-					<ConsentDialogLink class="footer-link">
-						Privacy settings
-					</ConsentDialogLink>
+					<PrivacyChoicesLink class="footer-link" />
 				</li>
 			</ul>
 		</div>

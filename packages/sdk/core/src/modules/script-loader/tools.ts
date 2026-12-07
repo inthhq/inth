@@ -10,6 +10,7 @@
  * @internal
  */
 import { extractConsentNamesFromCondition } from '../../libs/has';
+import { contractTwoGates } from '../../libs/page-globals';
 import { dispatchScriptDebugEvent } from '../../libs/script-loader/debug';
 import {
 	declareOwnedVendors,
@@ -24,7 +25,11 @@ import {
 	getEffectiveGateState,
 	has,
 } from '../has';
-import type { ScriptLoaderTools } from './types';
+import type { ScriptLoaderTools } from './script-loader.model';
+
+const contractTwoTools: Pick<ScriptLoaderTools, 'contractTwo'> = {
+	contractTwo: contractTwoGates,
+};
 
 /** @internal */
 export const scriptLoaderTools: ScriptLoaderTools = {
@@ -39,4 +44,5 @@ export const scriptLoaderTools: ScriptLoaderTools = {
 	isVendorId: isValidVendorId,
 	vendorAxisActive,
 	withoutOwners: withoutOwnedVendors,
+	...contractTwoTools,
 };

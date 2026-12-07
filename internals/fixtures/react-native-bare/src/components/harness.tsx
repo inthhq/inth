@@ -41,10 +41,8 @@ const EXTERNAL_ID = 'runner-42';
 
 /** The calls a subject's consent can be moved by, one button each. */
 export const ActionsCard = ({
-	onOpenDialog,
 	onOpenPreferences,
 }: {
-	readonly onOpenDialog: () => void;
 	readonly onOpenPreferences: () => void;
 }) => {
 	const actions = useConsentActions();
@@ -157,11 +155,6 @@ export const ActionsCard = ({
 					variant="secondary"
 				/>
 				<Button
-					label="open ConsentDialog"
-					onPress={onOpenDialog}
-					variant="secondary"
-				/>
-				<Button
 					label="open ConsentPreferences"
 					onPress={onOpenPreferences}
 					variant="secondary"
@@ -212,7 +205,7 @@ const SamplerCard = ({
 					label={`${time(sample.at)} rev ${String(sample.revision)}`}
 					value={
 						<Mono>
-							{`f:${Number(sample.allowed.functionality)} e:${Number(sample.allowed.experience)} m:${Number(sample.allowed.measurement)} k:${Number(sample.allowed.marketing)}`}
+							{`f:${Number(sample.allowed.functionality)} e:${Number(sample.allowed.experience)} m:${Number(sample.allowed.analytics)} k:${Number(sample.allowed.marketing)}`}
 						</Mono>
 					}
 				/>

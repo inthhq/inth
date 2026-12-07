@@ -11,7 +11,7 @@ Use the [web integration](#web) for browser error monitoring, user data, and Ses
 
 ## Web
 
-With `dsn` and the default `loadMode: 'always'`, `sentry` loads the Sentry CDN bundle before consent under `necessary`. While `measurement` is denied, events omit user data, cookies, headers, and inferred IP, and Replay stays off. With `loadMode: 'after-consent'`, Sentry runs only while `measurement` is allowed.
+With `dsn` and the default `loadMode: 'always'`, `sentry` loads the Sentry CDN bundle before consent under `necessary`. While `analytics` is denied, events omit user data, cookies, headers, and inferred IP, and Replay stays off. With `loadMode: 'after-consent'`, Sentry runs only while `analytics` is allowed.
 
 ### Configure Sentry
 
@@ -105,9 +105,9 @@ Check Inth permission in `beforeSend` to restore event users after consent.
 | `setUser` | None | Called with `null` when user data is denied. Required with `pii.user`. |
 | `init` | None | Called once when `loadMode` allows. Required for SDK `'after-consent'`. |
 | `replay.load` | None | Returns a new `replayIntegration()` on first grant. |
-| `loadMode` | `'always'` | `'always'` runs errors pre-consent; `'after-consent'` gates everything on `measurement`. |
-| `replay.category` | `'measurement'` | Consent condition for Replay; requires `pii.category` too. |
-| `pii.category` | `'measurement'` | Condition for `dataCollection` and user data; `'necessary'` allows it while vendor `sentry` is enabled. |
+| `loadMode` | `'always'` | `'always'` runs errors pre-consent; `'after-consent'` gates everything on `analytics`. |
+| `replay.category` | `'analytics'` | Consent condition for Replay; requires `pii.category` too. |
+| `pii.category` | `'analytics'` | Condition for `dataCollection` and user data; `'necessary'` allows it while vendor `sentry` is enabled. |
 | `pii.user` | None | Returns the user object for `setUser` once allowed. |
 | `onError` | Active client | Receives CDN and Replay lifecycle errors. |
 
@@ -126,14 +126,14 @@ Allow `worker-src blob:`, your ingest URL in `connect-src`, and `https://browser
 In a private window with an opt-in policy and `replaysSessionSampleRate: 1`, filter Network by `sentry`:
 
 1. Load the page. `bundle.min.js` loads and errors omit `user`, with no Replay requests. In `'after-consent'` mode, nothing loads.
-2. Allow `measurement`. Replay loads without a reload and sends `replay_recording` requests.
-3. Withdraw `measurement`. Inth reloads the page and no replay requests follow.
+2. Allow `analytics`. Replay loads without a reload and sends `replay_recording` requests.
+3. Withdraw `analytics`. Inth reloads the page and no replay requests follow.
 
 See [verify consent](/docs/guides/verify-consent).
 
 ## Mobile
 
-The bundled Sentry Replay helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` starts manual Session Replay when its category, `measurement` by default, is allowed and stops it when pending or denied. Your app installs Sentry and owns crash reporting, profiling, and user data.
+The bundled Sentry Replay helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` starts manual Session Replay when its category, `analytics` by default, is allowed and stops it when pending or denied. Your app installs Sentry and owns crash reporting, profiling, and user data.
 
 Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and add your replay category to your native config and Inth policy. See mobile availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), or [React Native](/docs/frameworks/react-native/availability). Checked versions are Sentry Cocoa `9.32.0`, Android `8.62.0`, and React Native `8.33.0`. Android Replay requires API 26+, while Inth supports API 24+. Set session and error replay sample rates to `0` before initializing Sentry, including native init before JavaScript, and keep default masking until tested.
 

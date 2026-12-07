@@ -14,16 +14,17 @@ import type {
 	ProcessedStack,
 } from '@inth/sdk/iab/headless';
 import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
-import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
-import { ChevronRightIcon } from './iab-icons';
+import { ChevronRightIcon } from './chevron-right-icon';
 import { IABPurposeItem, PREFERENCE_ITEM, SWITCH } from './iab-purpose-item';
 import type {
 	IABPurposeChoice,
 	IABPurposeRow,
 	IABVendorChoice,
 } from './iab-purpose-item';
+import type { IABAdTechProviderChoice } from './iab-vendor-list';
 
 /** A stack, or a display-model row whose purposes carry `hasConsentBasis`. */
 export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
@@ -46,60 +47,53 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 			inthPreferenceItem
 			[(open)]="isExpanded"
 			[noStyle]="true"
-			[class]="cls(styles.stackItem)"
+			[class]="cls(iabStyles.row)"
 			[attr.data-testid]="'stack-item-' + stack().id"
 		>
-			<div [class]="cls(styles.stackHeader)">
+			<div [class]="cls(iabStyles.rowMain)">
 				<button
 					inthPreferenceItemTrigger
-					[class]="cls(styles.stackTrigger)"
+					[class]="cls(iabStyles.rowTrigger)"
 				>
 					<span inthPreferenceItemLeading>
 						<svg
 							inth-chevron-right-icon
-							[class]="cls(styles.purposeArrow)"
+							[class]="cls(iabStyles.chevron)"
 							[expanded]="isExpanded()"
 						></svg>
 					</span>
-					<div
+					<span
 						inthPreferenceItemHeader
-						[class]="cls(styles.stackInfo)"
+						[class]="cls(iabStyles.rowMeta)"
 					>
-						<h3
+						<span
 							inthPreferenceItemTitle
-							[class]="cls(styles.stackName)"
+							[class]="cls(iabStyles.rowTitle)"
 						>
 							{{ stack().name }}
-						</h3>
-						<p
+						</span>
+						<span
 							inthPreferenceItemMeta
-							[class]="cls(styles.stackMeta)"
+							[class]="cls(iabStyles.rowSub)"
 						>
-							{{ totalVendors() }}
+							{{ stack().purposes.length }} purposes · {{ totalVendors() }}
 							{{
 								totalVendors() === 1
 									? iabT().preferenceCenter.vendorList.partnerSingular
 									: iabT().preferenceCenter.vendorList.partnerPlural
 							}}
-						</p>
-					</div>
+						</span>
+					</span>
 				</button>
-				<div
-					inthPreferenceItemControl
-					[class]="cls(styles.stackControls)"
-				>
-					@if (someEnabled()) {
-						<span [class]="cls(styles.srOnly)">Partially enabled</span>
-						<div [class]="cls(styles.partialIndicator)"></div>
-					}
-					@if (consentPurposes().length > 0) {
+				@if (consentPurposes().length > 0) {
+					<div inthPreferenceItemControl>
 						<button
 							inthSwitch
 							[attr.aria-label]="stack().name"
 							[checked]="allEnabled()"
 							(checkedChange)="setStackConsent($event)"
 							[class]="cls(switchStyles.root)"
-							data-size="medium"
+							data-size="small"
 						>
 							<span
 								inthSwitchControl
@@ -111,24 +105,28 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 								></span>
 							</span>
 						</button>
-					}
-				</div>
+					</div>
+				}
 			</div>
 
 			<div
 				inth-preference-item-content
+				[innerClassName]="cls(iabStyles.detailsBody)"
 				[noStyle]="resolvedNoStyle()"
 			>
 				<ng-template inthPreferenceItemBody>
-					<div [class]="cls(styles.stackDescription)">
-						<p>{{ stack().description }}</p>
-					</div>
-					<div [class]="cls(styles.stackContent)">
+					@if (stack().description) {
+						<p [class]="cls(iabStyles.detailsCopy)">
+							{{ stack().description }}
+						</p>
+					}
+					<div [class]="cls(iabStyles.nestedList)">
 						@for (purpose of stack().purposes; track purpose.id) {
 							<inth-iab-purpose-item
 								[purpose]="purpose"
 								[isEnabled]="consents()[purpose.id] ?? false"
 								[vendorConsents]="vendorConsents()"
+								[adTechProviderConsents]="adTechProviderConsents()"
 								[legitimateInterests]="legitimateInterests()"
 								[purposeObjection]="purposeObjection()"
 								[vendorObjection]="vendorObjection()"
@@ -145,6 +143,7 @@ export type IABStackRow = Omit<ProcessedStack, 'purposes'> & {
 								(purposeLegitimateInterestToggle)="
 									purposeLegitimateInterestToggle.emit($event)
 								"
+								(adTechProviderToggle)="adTechProviderToggle.emit($event)"
 							/>
 						}
 					</div>
@@ -159,6 +158,10 @@ export class IABStackItem {
 	readonly consents = input<Readonly<Record<number, boolean>>>({});
 	/** Consent per vendor, keyed by vendor id. */
 	readonly vendorConsents = input<Readonly<Record<string, boolean>>>({});
+	/** Consent per Google Ad Tech Provider, keyed by provider id. */
+	readonly adTechProviderConsents = input<Readonly<Record<number, boolean>>>(
+		{}
+	);
 	/** Draft and vendor list the legitimate interest controls read. */
 	readonly legitimateInterests = input<IABLegitimateInterestState | null>(null);
 	/**
@@ -185,9 +188,11 @@ export class IABStackItem {
 	readonly vendorLegitimateInterestToggle = output<IABVendorChoice>();
 	/** A purpose's objection changed. */
 	readonly purposeLegitimateInterestToggle = output<IABPurposeChoice>();
+	/** A Google Ad Tech Provider's consent switch changed. */
+	readonly adTechProviderToggle = output<IABAdTechProviderChoice>();
 
 	/** @internal */
-	protected readonly styles = styles as Record<string, string | undefined>;
+	protected readonly iabStyles = iabStyles;
 	/** @internal */
 	protected readonly switchStyles = switchStyles as Record<
 		string,
@@ -211,12 +216,6 @@ export class IABStackItem {
 	/** @internal */
 	protected readonly allEnabled = computed(() =>
 		this.consentPurposes().every((p) => this.consents()[p.id] ?? false)
-	);
-	/** @internal */
-	protected readonly someEnabled = computed(
-		() =>
-			this.consentPurposes().some((p) => this.consents()[p.id] ?? false) &&
-			!this.allEnabled()
 	);
 	/** @internal */
 	protected readonly totalVendors = computed(() =>

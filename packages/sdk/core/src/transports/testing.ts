@@ -1,9 +1,9 @@
 /**
  * The transport behind `testing()`: it resolves the recommended
- * policy pack locally and sends nothing.
+ * policy locally and sends nothing.
  *
  * Only testing entries import this module, such as `@inth/sdk/testing`
- * and `@inth/react/testing`, so the policy pack and the resolver stay out
+ * and `@inth/react/testing`, so the policy and the resolver stay out
  * of every app that sets `projectUrl`.
  *
  * @packageDocumentation
@@ -16,8 +16,8 @@ import {
 } from '@inth/sdk-schema/types';
 import type { PolicyRule } from '@inth/sdk-schema/types';
 
+import type { InitContext, KernelTransport } from '../consent-kernel.model';
 import type { TestingModeOptions, TestingMode } from '../modes';
-import type { InitContext, KernelTransport } from '../types';
 import type { ProviderTransportFactory } from './mode';
 import { createOfflineTranslationSelector } from './offline';
 

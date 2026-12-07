@@ -11,9 +11,17 @@
 				"uiSource": "banner",
 				"answer": {
 					"categories": {
+						"analytics": {
+							"basis": {
+								"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+								"kind": "choice-v1"
+							},
+							"confirmedAt": 1770000000000,
+							"value": true
+						},
 						"experience": {
 							"basis": {
-								"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+								"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 								"kind": "choice-v1"
 							},
 							"confirmedAt": 1770000000000,
@@ -21,7 +29,7 @@
 						},
 						"functionality": {
 							"basis": {
-								"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+								"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 								"kind": "choice-v1"
 							},
 							"confirmedAt": 1770000000000,
@@ -29,15 +37,7 @@
 						},
 						"marketing": {
 							"basis": {
-								"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
-								"kind": "choice-v1"
-							},
-							"confirmedAt": 1770000000000,
-							"value": true
-						},
-						"measurement": {
-							"basis": {
-								"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+								"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 								"kind": "choice-v1"
 							},
 							"confirmedAt": 1770000000000,
@@ -45,12 +45,7 @@
 						}
 					}
 				},
-				"confirmed": [
-					"functionality",
-					"experience",
-					"measurement",
-					"marketing"
-				],
+				"confirmed": ["functionality", "experience", "analytics", "marketing"],
 				"idempotencyKey": "019c1c38-a400-7100-8000-000000000101",
 				"property": "com.example.app"
 			},
@@ -61,9 +56,17 @@
 		"savePayload": {
 			"choice": {
 				"categories": {
+					"analytics": {
+						"basis": {
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": true
+					},
 					"experience": {
 						"basis": {
-							"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
@@ -71,7 +74,7 @@
 					},
 					"functionality": {
 						"basis": {
-							"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
@@ -79,15 +82,7 @@
 					},
 					"marketing": {
 						"basis": {
-							"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
-							"kind": "choice-v1"
-						},
-						"confirmedAt": 1770000000000,
-						"value": true
-					},
-					"measurement": {
-						"basis": {
-							"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
@@ -99,10 +94,10 @@
 			"confirmed": {
 				"actionAt": 1770000000000,
 				"categories": {
+					"analytics": true,
 					"experience": true,
 					"functionality": true,
-					"marketing": true,
-					"measurement": true
+					"marketing": true
 				}
 			},
 			"consentAction": "all",
@@ -110,18 +105,19 @@
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": true,
+				"analytics": true,
 				"marketing": true
 			},
 			"decisionInputs": {
 				"country": "DE",
-				"fingerprint": "8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969",
+				"fingerprint": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
 				"gpc": false,
 				"language": "en",
-				"policyId": "europe_opt_in",
+				"policyId": "eea_uk_opt_in",
 				"region": null
 			},
 			"givenAt": 1770000000000,
+			"idempotencyKey": "019c1c38-a400-7100-8000-000000000101",
 			"model": "opt-in",
 			"overrides": {
 				"language": "en",
@@ -134,32 +130,39 @@
 			"subjectId": "019c1c38-a400-7100-8000-000000000002",
 			"tcString": null,
 			"uiSource": "banner",
-			"user": null,
-			"idempotencyKey": "019c1c38-a400-7100-8000-000000000101"
+			"user": null
 		},
 		"snapshotAfter": {
 			"activeUI": "none",
 			"consentCategories": [
 				"necessary",
+				"analytics",
 				"experience",
 				"functionality",
-				"marketing",
-				"measurement"
+				"marketing"
 			],
 			"effectivePermissions": {
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": true,
+				"analytics": true,
 				"marketing": true
 			},
 			"error": null,
 			"evaluatedAt": 1770000000000,
 			"explicitChoice": {
 				"categories": {
+					"analytics": {
+						"basis": {
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": true
+					},
 					"experience": {
 						"basis": {
-							"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
@@ -167,7 +170,7 @@
 					},
 					"functionality": {
 						"basis": {
-							"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
@@ -175,15 +178,7 @@
 					},
 					"marketing": {
 						"basis": {
-							"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
-							"kind": "choice-v1"
-						},
-						"confirmedAt": 1770000000000,
-						"value": true
-					},
-					"measurement": {
-						"basis": {
-							"fingerprint": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
+							"fingerprint": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
@@ -200,6 +195,7 @@
 			},
 			"model": "opt-in",
 			"nextDeadline": 1801536000000,
+			"optOut": null,
 			"overrides": {
 				"country": "DE",
 				"gpc": null,
@@ -220,8 +216,8 @@
 			},
 			"ready": true,
 			"resolution": {
-				"fingerprint": "8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969",
-				"policyId": "europe_opt_in",
+				"fingerprint": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
+				"policyId": "eea_uk_opt_in",
 				"status": "matched"
 			},
 			"restrictions": {},
@@ -249,16 +245,16 @@
 			"activeUI": "banner",
 			"consentCategories": [
 				"necessary",
+				"analytics",
 				"experience",
 				"functionality",
-				"marketing",
-				"measurement"
+				"marketing"
 			],
 			"effectivePermissions": {
 				"necessary": true,
 				"functionality": false,
 				"experience": false,
-				"measurement": false,
+				"analytics": false,
 				"marketing": false
 			},
 			"error": null,
@@ -272,6 +268,7 @@
 			},
 			"model": "opt-in",
 			"nextDeadline": null,
+			"optOut": null,
 			"overrides": {
 				"country": "DE",
 				"gpc": null,
@@ -293,8 +290,8 @@
 			},
 			"ready": true,
 			"resolution": {
-				"fingerprint": "8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969",
-				"policyId": "europe_opt_in",
+				"fingerprint": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
+				"policyId": "eea_uk_opt_in",
 				"status": "matched"
 			},
 			"restrictions": {},
@@ -338,6 +335,7 @@
 		"storedRecords": {
 			"choice": null,
 			"noticeDismissal": null,
+			"optOut": null,
 			"subject": {
 				"subjectId": "019c1c38-a400-7100-8000-000000000002"
 			}
@@ -351,9 +349,9 @@
 				},
 				"policyResolution": {
 					"fingerprints": {
-						"choice": "a35ac43b3d435b98441c5c39ccb3879d59d813fd9185d5fa9e3cfc08385412a9",
-						"notice": "7f05073243a60d3d057f8945113f5282024b4f5bcd13933e35952534ad1cf423",
-						"policy": "8aca68633714c54fb0a96eaee313aa415ae0a3137e56764cf629a20793b2f969",
+						"choice": "837f0095036af1542af5afccf9a07a9c3f59808bb5e1f3df318c64987062eb02",
+						"notice": "0fe28bb32c9d6de681664069225c14e054e82484f2fc095f0d11004de5ac028d",
+						"policy": "ff90ea3d646e3f7b15a8f006b93bab0f94cefde8f014495bb5fb33dc988749d7",
 						"legacyMaterial": "7d6f3c71d9c6c6dae0730bd6cfec93f79dbdee423f854ae0efd43e974b657230"
 					},
 					"matchedBy": "country",
@@ -364,7 +362,7 @@
 							"required": ["accept", "reject"]
 						},
 						"copyRevision": null,
-						"id": "europe_opt_in",
+						"id": "eea_uk_opt_in",
 						"model": "opt-in",
 						"preselectedCategories": [],
 						"privacySignals": {
@@ -379,19 +377,14 @@
 							"storeUserAgent": true
 						},
 						"rights": ["disclosure", "preferences"],
-						"scope": [
-							"experience",
-							"functionality",
-							"marketing",
-							"measurement"
-						],
+						"scope": ["analytics", "experience", "functionality", "marketing"],
 						"scopeMode": "permissive",
 						"validity": {
 							"choiceMs": 31536000000,
 							"noticeMs": 31536000000
 						}
 					},
-					"policyId": "europe_opt_in",
+					"policyId": "eea_uk_opt_in",
 					"status": "matched",
 					"version": 1
 				},
@@ -433,7 +426,7 @@
 		"input.overrides and input.privacySignals are what the device reports. expected.overrides and expected.privacySignals are what the kernel settled: init.location sets country and region, init.translations sets language, and privacySignals.gpc.active is the override when set, otherwise the detection.",
 		"there is no test override and no msa signal. Overrides are country, region, language, and gpc; gpc is a detected / override / active triple. See \"Corrections to this contract\" in packages/native-protocol/CONTRACT.md.",
 		"revision is a monotonic counter that starts at 0 and bumps once per committed mutation. It is not a count of the steps a runner took. Compare it as a number, and read the pinned value rather than deriving it.",
-		"GPC is a live signal only. Nothing records it: the gpc restriction applies while privacySignals.gpc.active is true and lifts when it is not, and no snapshot carries a stored directive for it.",
+		"The gpc restriction applies while privacySignals.gpc.active is true and the matched rule maps GPC. The first time a live kernel sees an active GPC signal under a matched rule that maps GPC, it records a durable opt-out on snapshot.optOut with method gpc, and marketing and measurement in scope carry the opt-out restriction even after the signal stops. No snapshot carries the retired optOutDirectives field.",
 		"evaluatedAt equals input.now. Both it and ready are native lifecycle facts, not kernel output: ready is latched by a hydrate() that found a stored envelope and by the first /init that lands a definitive answer, which on /v1 is any 200 body. Nothing stored plus a resolved init is therefore ready true, and only an init that failed or never arrived leaves it false.",
 		"error is null in every fixture: no fixture exercises a transport failure or an unreadable wire.",
 		"Any field this file does not mention must not be invented. Unknown wire values fail closed.",

@@ -7,7 +7,7 @@ icon: hightouch
 group: integrations
 ---
 
-The `hightouch` helper keeps `window.htevents` undefined and `events.min.js` off the page until visitors grant `measurement` consent, then removes the loader and reloads the page on withdrawal.
+The `hightouch` helper keeps `window.htevents` undefined and `events.min.js` off the page until visitors grant `analytics` consent, then removes the loader and reloads the page on withdrawal.
 
 ## Configure Hightouch
 
@@ -36,7 +36,7 @@ export const scripts = [hightouch({ writeKey: 'YOUR_WRITE_KEY' })];
 
 ## Loading and revocation
 
-`hightouch` gates on `measurement`. On grant, Inth creates the `window.htevents` queue with the snippet's methods, stores the write key and load options, queues `load` and optional `page`, and loads `events.min.js` to replay the queue.
+`hightouch` gates on `analytics`. On grant, Inth creates the `window.htevents` queue with the snippet's methods, stores the write key and load options, queues `load` and optional `page`, and loads `events.min.js` to replay the queue.
 
 On withdrawal, Inth removes the script element without calling a Hightouch API and reloads the page by default. Because an Event Source can forward events to downstream destinations, verify each destination's consent purpose in Hightouch too.
 
@@ -44,8 +44,8 @@ On withdrawal, Inth removes the script element without calling a Hightouch API a
 
 Filter DevTools Network by `hightouch`:
 
-1. Allow `measurement` and confirm `events.min.js` loads and a page event reaches your API host.
+1. Allow `analytics` and confirm `events.min.js` loads and a page event reaches your API host.
 2. Navigate between routes and confirm each route change sends one page event, not two.
-3. Because `window.htevents` remains defined after revocation before reload, guard your own `htevents.track` calls on current `measurement` permission.
+3. Because `window.htevents` remains defined after revocation before reload, guard your own `htevents.track` calls on current `analytics` permission.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

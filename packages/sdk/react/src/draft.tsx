@@ -27,6 +27,15 @@ import {
 	useKernelGuard,
 } from './draft-context';
 import { useResolvedPresentation } from './hooks/use-resolved-presentation';
+import { createSessionPreferenceDraft } from './session-draft.model';
+
+const buildDraft = (
+	kernel: ConsentKernel,
+	defaults: Partial<ConsentState> | undefined
+): PreferenceDraft =>
+	kernel.getSnapshot().contract === 2
+		? createSessionPreferenceDraft(kernel, { defaults })
+		: createPreferenceDraft(kernel, { defaults });
 
 /** A local, unmasked selection, committed only by an explicit save. */
 export interface ConsentDraftHandle {
@@ -68,7 +77,7 @@ const useKernelDraft = function useKernelDraft(
 	defaults: Partial<ConsentState> | undefined
 ): DraftStore {
 	const [entry, setEntry] = useState(() => ({
-		draft: createPreferenceDraft(kernel, { defaults }),
+		draft: buildDraft(kernel, defaults),
 		kernel,
 	}));
 	useEffect(() => {
@@ -79,7 +88,7 @@ const useKernelDraft = function useKernelDraft(
 	}
 	// Adjusting state during render: React re-renders this component before
 	// committing, so no child ever sees the draft of the previous kernel.
-	const next = { draft: createPreferenceDraft(kernel, { defaults }), kernel };
+	const next = { draft: buildDraft(kernel, defaults), kernel };
 	setEntry(next);
 	return next.draft;
 };

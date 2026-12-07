@@ -1,30 +1,24 @@
 <script lang="ts">
-	import styles from '@inth/sdk/ui/styles/components/branding';
-	import {
-		resolveBrandingTag,
-		resolveStyles,
-		toStyleAttributeValue,
-	} from '@inth/sdk/ui/utils';
-	import type { BrandingSurface } from '@inth/sdk/ui/utils';
+	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+	import { resolveBrandingTag } from '@inth/sdk/ui/utils';
 	import { onMount } from 'svelte';
 
-	import { getConsentContext, getThemeContext } from '../context.svelte';
+	import { getConsentContext } from '../get-consent-context.svelte';
 	import BrandMark from './icons/brand-mark.svelte';
 
+	/**
+	 * The floating "Consent by [INTH]" tag, with the prompt's markup and
+	 * classes. Only the Inth backend hides it, with `branding: 'none'`: no
+	 * prop, theme slot or `noStyle` reaches it.
+	 */
 	let {
-		surface,
-		hideBranding = false,
-		noStyle: localNoStyle,
+		class: className,
 	}: {
-		surface: BrandingSurface;
-		hideBranding?: boolean;
-		noStyle?: boolean;
+		/** The surface's own class, which places the tag. */
+		class?: string;
 	} = $props();
 
 	const consent = getConsentContext();
-	const theme = getThemeContext();
-
-	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 	const translations = $derived(consent.state.copy);
 
 	let hostname = $state('');
@@ -32,61 +26,27 @@
 		({ hostname } = window.location);
 	});
 	const tag = $derived(
-		hideBranding
-			? null
-			: resolveBrandingTag({
-					branding: consent.state.branding,
-					hostname,
-					noStyle,
-					styles,
-					surface,
-				})
-	);
-	const rootStyle = $derived(
-		tag
-			? resolveStyles(
-					tag.slot,
-					theme.theme,
-					{ baseClassName: tag.classes.root },
-					noStyle
-				)
-			: undefined
+		resolveBrandingTag({
+			branding: consent.state.branding,
+			hostname,
+		})
 	);
 </script>
 
 {#if tag}
-	<!-- No `dir` here: the copy follows the page direction and only the
-	     wordmark below is pinned to LTR. -->
 	<a
-		class={rootStyle?.className || undefined}
-		style={toStyleAttributeValue(rootStyle?.style)}
+		class={[surfaceStyles.tag, className].filter(Boolean).join(' ')}
 		href={tag.href}
-		data-branding={tag.brand}
-		data-variant={tag.variant}
-		data-testid={tag.testId}
+		target="_blank"
+		rel="noreferrer"
 	>
-		<span
-			class={tag.classes.content || undefined}
-			data-slot="tag-content"
-		>
-			<span class={tag.classes.copy || undefined}>
-				<span class={tag.classes.text || undefined}
-					>{translations.common.securedBy}</span
-				>
-			</span>
-			<span
-				dir="ltr"
-				class={tag.classes.wordmark || undefined}
-			>
-				{#if tag.brand === 'inth'}
-					<BrandMark mark="inth" />
-				{:else}
-					<span class={tag.classes.mark || undefined}>
-						<BrandMark mark="c15t" />
-					</span>
-					<span class={tag.classes.label || undefined}>c15t</span>
-				{/if}
-			</span>
+		<span>{translations.common.securedBy}</span>
+		<BrandMark
+			mark={tag.brand}
+			class={surfaceStyles.tagMark}
+		/>
+		<span class={surfaceStyles.visuallyHidden}>
+			{tag.brand === 'inth' ? 'Inth' : 'c15t'}
 		</span>
 	</a>
 {/if}

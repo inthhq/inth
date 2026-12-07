@@ -64,11 +64,26 @@ def fetch_json(path: str, body: dict | None = None) -> dict:
 # MARK: UI
 
 def hierarchy() -> ET.Element:
-    for _ in range(5):
+    # UiAutomation times out connecting while system_server is busy after a first boot.
+    deadline = time.monotonic() + 60
+    while True:
         dumped = device('exec-out', 'uiautomator', 'dump', '/dev/tty')
         start, end = dumped.find('<?xml'), dumped.rfind('</hierarchy>')
         if start != -1 and end != -1:
-            return ET.fromstring(dumped[start:end + len('</hierarchy>')])
+            root = ET.fromstring(dumped[start:end + len('</hierarchy>')])
+            # A system app's "isn't responding" dialog can outlive hide_error_dialogs when the
+            # ANR came first (Pixel Launcher's, from the boot's unlock keys), and a dump then
+            # holds only the dialog. Wait is what a user would press; it leaves the app alone.
+            wait = find(root, 'android:id/aerr_wait')
+            if wait is None or time.monotonic() > deadline:
+                return root
+            note(f"Dismissed a system ANR dialog: {next((n.get('text') for n in root.iter('node') if n.get('resource-id') == 'android:id/alertTitle'), '?')}")
+            x1, y1, x2, y2 = bounds(wait)
+            device('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+            time.sleep(0.5)
+            continue
+        if time.monotonic() > deadline:
+            break
         time.sleep(0.5)
     raise JourneyFailure(f'UIAutomator returned no hierarchy: {dumped[-400:]}')
 
@@ -105,8 +120,8 @@ def reveal(resource_id: str) -> ET.Element:
     for _ in range(12):
         root = hierarchy()
         node = find(root, resource_id)
-        # Reject All is always in the footer. Save can sit in the top app bar, so it is no floor.
-        pinned = [find(root, 'inth.prefs.reject-all')]
+        # The settings footer (Save, and Reject all when the policy offers it) is pinned below the list.
+        pinned = [find(root, 'inth.footer'), find(root, 'inth.prefs.reject-all')]
         floor = min((bounds(item)[1] for item in pinned if item is not None), default=10**6)
         if node is not None and bounds(node)[3] < floor - 8:
             return node
@@ -119,8 +134,70 @@ def reveal(resource_id: str) -> ET.Element:
     raise JourneyFailure(f'Not reachable: {resource_id}')
 
 
+def press(resource_id: str, label: str, value: str) -> None:
+    """Tap a first-layer action and wait for the fixture label it sets.
+
+    While SystemUI restarts after a first-boot ANR, InputDispatcher drops a touch with
+    "no touchable window" though the prompt stays on screen. Tap once more only if the
+    action is still shown and the label never changed, so the prompt cannot answer twice."""
+    tap(resource_id)
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        root = hierarchy()
+        node = find(root, label)
+        if node is not None and node.get('text') == value:
+            return
+        if find(root, resource_id) is None:
+            break
+        time.sleep(0.3)
+    else:
+        note(f'{resource_id}: the prompt stayed after the tap; tapped again')
+        tap(resource_id)
+    await_label(label, value)
+
+
 def await_label(resource_id: str, value: str) -> None:
     await_node(resource_id, matches=lambda node: node.get('text') == value)
+
+
+def note(text: str) -> None:
+    """A journey event worth reading in the summary that did not fail the run."""
+    print(text)
+    with (out / 'journey-notes.txt').open('a') as notes:
+        notes.write(text + '\n')
+
+
+def commit_preferences(button: str, label: str, value: str, redo=lambda: None) -> None:
+    """Tap a preferences action and wait for the fixture label it sets.
+
+    The sheet saves against the revision it opened on. A background change to the
+    record while it is open (a queued delivery retrying against the offline backend
+    does it) makes the save return concurrent-change, and the sheet shows its stale
+    callout instead of closing. Reload and redo the edit once, as a user would, and
+    note it; a second refusal fails the journey."""
+    for attempt in (1, 2):
+        tap(button)
+        deadline = time.monotonic() + 60
+        while True:
+            root = hierarchy()
+            node = find(root, label)
+            if node is not None and node.get('text') == value:
+                return
+            if find(root, 'inth.prefs.stale') is not None:
+                break
+            if time.monotonic() > deadline:
+                (out / 'failure-hierarchy.xml').write_text(ET.tostring(root, encoding='unicode'))
+                raise JourneyFailure(f'Timed out waiting for {label}; last {None if node is None else node.attrib}')
+            time.sleep(0.3)
+        check(attempt == 1, f'The preferences sheet refused {button} as stale twice')
+        capture(f'stale-{button.rsplit(".", 1)[-1]}')
+        note(f'{button}: the sheet reported its settings changed while open; reloaded and saved again')
+        tap('inth.prefs.stale.reload')
+        deadline = time.monotonic() + 30
+        while find(hierarchy(), 'inth.prefs.stale') is not None:
+            check(time.monotonic() < deadline, 'The stale callout stayed after Load current settings')
+            time.sleep(0.3)
+        redo()
 
 
 def capture(name: str) -> None:
@@ -153,7 +230,7 @@ def counts(rows: list[dict]) -> dict[str, int]:
     return {vendor: sum(1 for row in rows if row['vendor'] == vendor) for vendor in TRAFFIC_VENDORS}
 
 
-def await_vendor_probe(after: int, reason: str, measurement: bool) -> dict:
+def await_vendor_probe(after: int, reason: str, analytics: bool) -> dict:
     """Wait for the probe the app reports after `after` earlier ones. Each SDK must accept the calls."""
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
@@ -167,9 +244,18 @@ def await_vendor_probe(after: int, reason: str, measurement: bool) -> dict:
     raise JourneyFailure(f'No {reason} vendor probe after {after}')
 
 
-def send_vendor_probe(measurement: bool) -> dict:
+def send_vendor_probe(analytics: bool) -> dict:
+    """Tap the probe button, and once more if the app reported no probe for 10 seconds:
+    a touch the emulator drops while SystemUI restarts never reaches the app."""
     count = len(vendor_probes())
     tap('fixture.vendor-probe')
+    deadline = time.monotonic() + 10
+    while not any(row.get('reason') == 'button' for row in vendor_probes()[count:]):
+        if time.monotonic() > deadline:
+            note('fixture.vendor-probe: no probe came of the tap; tapped again')
+            tap('fixture.vendor-probe')
+            break
+        time.sleep(0.25)
     return await_vendor_probe(count, 'button', measurement)
 
 
@@ -206,7 +292,48 @@ def assert_vendors_capture(step: str, since: int, probe: dict) -> None:
         _, rows = governed_capture(since)
     record_vendor_step(step, probe, True, since, rows)
     for vendor in TRAFFIC_VENDORS:
-        check(sent(rows, vendor), f"{step}: {vendor} sent no {'replay' if vendor == 'sentry' else name} after granting measurement: {rows}")
+        check(sent(rows, vendor), f"{step}: {vendor} sent no {'replay' if vendor == 'sentry' else name} after granting analytics: {rows}")
+
+
+def await_firebase_event(name: str, timeout: float = 90) -> None:
+    """Give Firebase time to log a granted probe before the journey withdraws.
+
+    The app hands events to Google Play services' measurement service, which logs
+    them once it has bound; on a cold emulator that bind can take tens of seconds.
+    A withdrawal before then would leave the event queued under a refusal. This only
+    waits: verify-vendor-firebase.py still fails the run if the event never shows."""
+    log = out / 'firebase.log'
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        text = log.read_text(errors='replace') if log.exists() else ''
+        if any(name in line and re.search(r'Logging event|Event logged', line) for line in text.splitlines()):
+            return
+        time.sleep(1)
+    print(f'Firebase logged no {name} within {timeout:.0f} s; verify-vendor-firebase.py will report it')
+
+
+def firebase_mark() -> int:
+    log = out / 'firebase.log'
+    return log.stat().st_size if log.exists() else 0
+
+
+def firebase_connects(mark: int, timeout: float) -> bool:
+    """Whether the app's Firebase reached Google Play services' measurement service after mark.
+
+    Firebase queues events in the app until it has bound to that service. While Play
+    services is ANR-ing after a first boot, the bind can hang for the life of the process
+    ('Connection attempt already in progress' on every call, then 'Tasks have been queued
+    for a long time'), and a granted probe is never logged; a new process binds at once."""
+    log = out / 'firebase.log'
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if log.exists():
+            with log.open('rb') as file:
+                file.seek(mark)
+                if b'Connected to remote service' in file.read():
+                    return True
+        time.sleep(1)
+    return False
 
 
 def vendor_traffic_settles(after: int) -> tuple[int, list[dict]]:
@@ -227,6 +354,9 @@ def vendor_traffic_settles(after: int) -> tuple[int, list[dict]]:
 
 # MARK: Journey
 
+# The settings screen names each purpose switch after the policy's control.
+MEASUREMENT_SWITCH = 'inth.prefs.control.purpose:analytics.switch'
+
 def journey() -> None:
     # The runner installs into a new AVD, so the app has no stored subject.
     launch()
@@ -235,31 +365,55 @@ def journey() -> None:
     await_node('inth.first-layer.reject-all', timeout=60)
     capture('01-fresh-prompt')
 
-    tap('inth.first-layer.reject-all')
-    await_label('fixture.prompt', 'prompt:none')
+    press('inth.first-layer.reject-all', 'fixture.prompt', 'prompt:none')
     capture('02-rejected')
     # Vendor step 2: a refusal keeps every vendor silent.
     reject_seq = governed_capture(0)[0]
     assert_vendors_silent('vendor-2-reject-all', reject_seq, send_vendor_probe(False))
 
     tap('fixture.open-preferences')
-    switch = reveal('inth.prefs.category.measurement.switch')
-    check(switch.get('checked') == 'false', f'Measurement started on: {switch.attrib}')
-    tap('inth.prefs.category.measurement.switch')
-    await_node('inth.prefs.category.measurement.switch', matches=lambda node: node.get('checked') == 'true')
+
+    def switch_measurement(on: bool) -> None:
+        switch = reveal(MEASUREMENT_SWITCH)
+        check(switch.get('checked') == str(not on).lower(), f'Measurement already {"on" if on else "off"}: {switch.attrib}')
+        tap(MEASUREMENT_SWITCH)
+        await_node(MEASUREMENT_SWITCH, matches=lambda node: node.get('checked') == str(on).lower())
+
+    def switch_measurement_on() -> None:
+        switch_measurement(True)
+
+    def switch_measurement_off() -> None:
+        switch_measurement(False)
+
+    switch_measurement_on()
     capture('03-measurement-switched-on')
-    tap('inth.prefs.save')
-    await_label('fixture.measurement', 'measurement:granted')
+    granting = firebase_mark()
+    commit_preferences('inth.prefs.save', 'fixture.analytics', 'analytics:granted', switch_measurement_on)
     capture('04-measurement-granted')
+    # The grant queues Firebase work, so a healthy process binds within seconds. The probe
+    # goes out only once it has; the step still needs Firebase to log that very probe.
+    if not firebase_connects(granting, 60):
+        note('Firebase did not reach Google Play services within 60 s of the grant; relaunched the app')
+        relaunching = firebase_mark()
+        launch()
+        await_label('fixture.analytics', 'analytics:granted')
+        check(firebase_connects(relaunching, 90), 'Firebase did not reach Google Play services after a relaunch either')
     # Vendor step 3: measurement is the category every helper defaults to.
     grant_seq = governed_capture(0)[0]
-    assert_vendors_capture('vendor-3-grant-measurement', grant_seq, send_vendor_probe(True))
+    grant_probe = send_vendor_probe(True)
+    assert_vendors_capture('vendor-3-grant-measurement', grant_seq, grant_probe)
+    await_firebase_event(grant_probe['name'])
 
     tap('fixture.open-preferences')
-    await_node('inth.prefs.reject-all')
+    # The settings list is lazy: scroll the switch into view before reading it.
+    await_node('inth.footer')
+    reveal(MEASUREMENT_SWITCH)
+    await_node(MEASUREMENT_SWITCH, matches=lambda node: node.get('checked') == 'true')
     capture('05-preferences-before-withdrawal')
-    tap('inth.prefs.reject-all')
-    await_label('fixture.measurement', 'measurement:denied')
+    # The fixture policy's settings surface offers Save and no Reject all, so withdraw
+    # the way a visitor would there: switch measurement off and save.
+    switch_measurement_off()
+    commit_preferences('inth.prefs.save', 'fixture.analytics', 'analytics:denied', switch_measurement_off)
     capture('06-withdrawn')
     # Vendor step 4: after in-flight uploads settle, a withdrawal stops every vendor.
     withdraw_seq, in_flight = vendor_traffic_settles(governed_capture(0)[0])
@@ -270,7 +424,7 @@ def journey() -> None:
     # Vendor step 5: the saved refusal holds across a relaunch.
     assert_vendors_silent('vendor-5-relaunch-refused', withdraw_seq, await_vendor_probe(probes_before_relaunch, 'startup', False))
     await_label('fixture.prompt', 'prompt:none')
-    await_label('fixture.measurement', 'measurement:denied')
+    await_label('fixture.analytics', 'analytics:denied')
     capture('07-relaunched-refused')
 
 

@@ -63,7 +63,9 @@ detect_platform() {
       printf 'darwin-arm64'
       ;;
     Linux)
-      if ls /lib/ld-musl-* >/dev/null 2>&1; then
+      # A glibc distribution can have the musl loader installed too (Ubuntu's
+      # musl package, or a CI image), so only a host without glibc is musl.
+      if ! getconf GNU_LIBC_VERSION >/dev/null 2>&1 && ls /lib/ld-musl-* >/dev/null 2>&1; then
         fail "musl-based Linux distributions such as Alpine are not supported. Use a distribution with glibc 2.36 or newer, such as Debian 12 or Ubuntu 24.04."
       fi
       check_glibc

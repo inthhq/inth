@@ -1,0 +1,26 @@
+{/* Generated from internals/doc-snippets/expo/src/consent-events.tsx (docs:rn-consent-events) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="consent-events.tsx"
+import { useConsentEvents } from '@inth/react-native';
+
+import { ads, analytics } from './analytics';
+
+export const ConsentAnalytics = (): null => {
+	useConsentEvents({
+		onChoiceRecorded: ({ consentAction, confirmed, timeToDecisionMs }) =>
+			analytics.track('consent_choice', {
+				confirmed,
+				consentAction,
+				timeToDecisionMs,
+			}),
+		onPermissionsChanged: ({ previous, snapshot }) => {
+			if (previous.marketing && !snapshot.effectivePermissions.marketing) {
+				ads.stop();
+			}
+		},
+		onSurfaceShown: ({ surface }) =>
+			analytics.track('consent_prompt_shown', { surface }),
+	});
+	return null;
+};
+```

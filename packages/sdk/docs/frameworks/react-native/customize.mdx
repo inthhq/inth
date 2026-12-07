@@ -13,7 +13,7 @@ The default React Native setup presents native SwiftUI and Compose consent scree
 | Colors, radii, spacing, and typography | Share one theme object across the Expo plugin `theme` option and `createConsentTheme`, or write bare native metadata. |
 | Single screen part (such as decision buttons) | Set `slots` on the theme object. |
 | App name and logo | Configure native `brand` settings. |
-| Provider attribution (`inth`, `c15t`, or custom) | Configure native `branding` settings. |
+| Full page or card | Set `presentation` on the Expo theme, `InthProvider` or `ConsentBanner`. |
 | First-layer headline and introduction | Set native copy metadata. |
 | Fully custom React UI | Follow [Build your own UI](/docs/frameworks/react-native/headless). |
 
@@ -49,7 +49,7 @@ Pass the object to the Expo config plugin `theme` option so prebuild writes `Inf
 
 <include src="../../shared/examples/expo-dev/expo-theme.mdx" />
 
-Pass the same object to `createConsentTheme` for `ConsentBanner`, `ConsentDialog`, `ConsentPreferences`, and `ConsentIabDrawer`:
+Pass the same object to `createConsentTheme` for `ConsentBanner` and `ConsentPreferences`:
 
 <include src="../../shared/examples/expo-dev/expo-theme-components.mdx" />
 
@@ -126,23 +126,24 @@ Set `brandName` and `brandMark` on iOS (`BRAND_NAME` and `BRAND_MARK` on Android
 
 Privacy Settings keeps Reject All and Accept All together at the bottom with Save in the top bar by default. Set `savePlacement: 'bottom'` in the Expo theme (or `com.inth.consent.savePlacement` / `com.inth.consent.SAVE_PLACEMENT` to `bottom`) for a full-width Save Settings button below them. Accessibility text sizes always place Save at the bottom.
 
-## Choose a first-layer layout
+## Choose the presentation
 
-Set `firstLayer` in the Expo theme (or `com.inth.consent.firstLayer` / `com.inth.consent.FIRST_LAYER`):
+The native presenter draws the first layer and the notice as a full page by default. Set `presentation: 'card'` in the Expo theme (or `com.inth.consent.presentation` / `com.inth.consent.PRESENTATION` to `card`) to draw them as a card at the bottom of the screen instead. `<InthProvider presentation="card">` does the same for the native screens the provider opens, when the Expo theme sets none. `<ConsentBanner presentation="card">` draws the React component the same way:
 
-| Layout | Behavior |
+| Presentation | Behavior |
 | --- | --- |
-| `page` | Full-screen page (default). |
-| `sheet` | Floating bottom sheet over a dimmed app background. |
-| `prompt` | Centered alert-style card (translucent glass on iOS, near-opaque surface on Android) over a dimmed app. |
+| `fullPage` | A full page (default). |
+| `card` | A card at the bottom of the screen, over the app. |
 
-Every container renders the same copy, partner link, and equal Accept all and Reject all buttons. Customize always opens full screen, accessibility text sizes switch every layout to `page`, and IAB TCF expands `sheet` and `prompt` to `page` on tablets and wide windows.
+A policy's layout settings don't apply on mobile, but its blocking rule does. A policy that blocks dims the app behind the card and has no close button. One that doesn't block leaves the app usable and gets a close button that records no choice. A notice never blocks. Customize opens Privacy Settings full screen. The retired `firstLayer` setting is read only when `presentation` is unset: `page` as the full page, `sheet` and `prompt` as the card.
+
+A policy rule's `surface` (container, edge style and blocking) does not choose the native layout. The native cores read it and publish it on the snapshot as `resolution.surface`, with the phone layout it resolves to as `resolution.layout` (including whether the prompt should block the app). Every native first layer is a modal screen, so a rule that forbids blocking still gets one. Read `resolution.layout` if you present your own UI.
 
 `appearance` selects the base palette: `system` (default) uses platform backgrounds, text colors, your app accent (`AccentColor` on iOS, `colorPrimary` on Android), centered layout, and app name/icon fallbacks, darkening your accent until white text hits 5:1 contrast. `c15t` uses the warm paper and ink palette. `sheet` and `prompt` always use system colors and tinted surface buttons rather than `buttonPrimary` fills. Explicit colors always override stock palettes.
 
 ## Choose provider attribution
 
-Attribution displays the Inth wordmark by default. Set `brandingProvider` / `BRANDING_PROVIDER` to `c15t`, or supply `brandingName` and optional `brandingMark` (`BRANDING_NAME`, `BRANDING_MARK`) for custom attribution. Set `branding` / `BRANDING` to `false` to hide it. On supported iOS 27.1+ layouts with side-column space, compact attribution aligns beside Customize and falls back inline when space is limited or accessibility text is active.
+The Inth backend's branding setting decides whether the "Consent by" tag shows: `none` hides it, and every other value, `c15t` included, shows the Inth mark. The mobile SDKs draw no c15t mark. The native screens and the React components (`ConsentBanner`, `ConsentPreferences`) all follow it, and none has a prop or key to change it. The Expo plugin refuses the removed `theme.branding` option and clears the `branding`, `brandingProvider`, `brandingName` and `brandingMark` keys (Android `BRANDING`, `BRANDING_PROVIDER`, `BRANDING_NAME`, `BRANDING_MARK`) an older plugin wrote. To show your app's name and mark, use `theme.brand`, or `brand` on `ConsentBanner`. The tag is a pill of its own, at the end side: 8 above the full page's footer, above the card's top edge, above a bottom sheet or a centred dialog, and near the bottom of a full-page drawer. On supported iOS 27.1+ layouts with side-column space, compact attribution aligns beside Customize and falls back inline when space is limited or accessibility text is active.
 
 ## Native setting reference
 
@@ -162,12 +163,9 @@ All iOS and Android keys share the `com.inth.consent.` prefix:
 | App name and mark | `brandName`, `brandMark` | `BRAND_NAME`, `BRAND_MARK` | `brand.name`, `brand.mark` |
 | Show app identity | `brand` | `BRAND` | `brand.hidden` (inverted) |
 | First-layer copy | `headline`, `introduction` | `HEADLINE`, `INTRODUCTION` | None |
-| First-layer layout | `firstLayer` | `FIRST_LAYER` | `firstLayer` |
+| Full page or card | `presentation` (retired: `firstLayer`) | `PRESENTATION` (retired: `FIRST_LAYER`) | `presentation` |
 | Stock palette | `appearance` | `APPEARANCE` | `appearance` |
 | Save placement | `savePlacement` | `SAVE_PLACEMENT` | `savePlacement` |
-| Show attribution | `branding` | `BRANDING` | `branding.hidden` (inverted) |
-| Built-in provider | `brandingProvider` | `BRANDING_PROVIDER` | `branding.provider` |
-| Custom provider | `brandingName`, `brandingMark` | `BRANDING_NAME`, `BRANDING_MARK` | `branding.name`, `branding.mark` |
 
 ### Renamed prerelease tokens
 
@@ -188,6 +186,14 @@ Native screens load labels from `@inth/sdk/translations` in the policy's served 
 
 ## React-rendered components
 
-`@inth/react-native` also exports `ConsentBanner`, `ConsentDialog`, `ConsentPreferences`, `ConsentIabDrawer`, and `createConsentTheme`. Pass the returned theme (`colors` and `dark` palettes following device appearance) to `theme` and per-part overrides to `styles`. Updated component tokens include `textOnPrimary`, `switchTrackActive`, `surfaceHover`, `xs` to `xl` spacing, `sm`/`md`/`lg`/`full` radii, `defaultConsentTheme`, and `resolveConsentTypeRoles`.
+`@inth/react-native` also exports `ConsentBanner`, `ConsentPreferences`, `PrivacyChoicesLink`, `OptOutConfirmation` and `createConsentTheme`. `ConsentBanner` is the one prompt component. It draws as the native screens do: a full page by default, with your logo (or the Inth mark) and a large title centred over a footer with Customize, then Reject all beside Accept all; or, with `presentation="card"`, a card at the bottom of the screen over your app. Customize unfolds the settings in the same page or card, and under an IAB TCF policy it unfolds the IAB preference centre, Google's ad tech providers included. Pass `brand={{ mark, name }}` to show your logo above the title. `ConsentPreferences` opens standing preferences from your app's own settings. Pass the returned theme (`colors` and `dark` palettes following device appearance) to `theme` and per-part overrides to `styles`. Updated component tokens include `textOnPrimary`, `switchTrackActive`, `switchTrackOff`, `surfaceHover`, `xs` to `xl` spacing, `sm`/`md`/`lg`/`full` radii, `defaultConsentTheme`, and `resolveConsentTypeRoles`.
+
+When the policy sets an appearance in the policy editor (palette, corners, button style, emphasis), the components draw it, as the web banner does. A theme value you set in code wins over the policy's, one field at a time: a theme that changes only `colors.primary` keeps your accent and still takes the policy's surface, text and corners. Accept, Reject and a notice's acknowledgement take the policy's button style; Customize stays the quiet outlined button.
+
+`PrivacyChoicesLink` is a row for your app's settings list, with the California privacy options icon after its title. Put it with your other settings rows, not in a bar floating over your screens. The policy decides whether it shows and what it says: it renders nothing without a policy session or when the settings hold no choice. Pass `onPress` to open your own `ConsentPreferences`; without it the row opens the native Privacy settings, which the provider connects only while `autoPresent` is on. With `autoPresent={false}`, pass `onPress`.
+
+<include src="../../shared/examples/expo/rn-privacy-choices-link.mdx" />
+
+`useOptOut()` opens the opt-out confirmation once the opt-out is honored: the status, the receipt sentence, when it was recorded and its reference, then Done and Manage preferences. `ConsentBanner` draws it, so an app with the banner needs nothing more. An app without the banner mounts `OptOutConfirmation`. When both are mounted, the one mounted last draws it.
 
 Prefer the stock native screens for standard mobile flows; when using React components, inspect every [commit result](/docs/frameworks/react-native/usage#inspect-every-local-commit) and keep native SDK gates active.

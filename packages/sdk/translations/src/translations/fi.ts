@@ -1,4 +1,4 @@
-import type { CompleteTranslations } from '../types';
+import type { CompleteTranslations } from '../translations.model';
 
 export const translations: CompleteTranslations = {
 	common: {
@@ -9,7 +9,7 @@ export const translations: CompleteTranslations = {
 		dismiss: 'Sulje',
 		rejectAll: 'Hylkää kaikki',
 		save: 'Tallenna asetukset',
-		securedBy: 'Suojauksen tarjoaa',
+		securedBy: 'Suostumuksen tarjoaa',
 	},
 	consentGate: {
 		actionButton: 'Ota {category} käyttöön',
@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Nämä evästeet auttavat meitä ymmärtämään, miten kävijät ovat vuorovaikutuksessa verkkosivuston kanssa, ja parantamaan sen suorituskykyä.',
+			title: 'Analytiikka',
+		},
 		experience: {
 			description:
 				'Nämä evästeet auttavat meitä tarjoamaan paremman käyttökokemuksen ja testaamaan uusia ominaisuuksia.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Näitä evästeitä käytetään relevanttien mainosten lähettämiseen ja niiden tehokkuuden seurantaan.',
 			title: 'Markkinointi',
-		},
-		measurement: {
-			description:
-				'Nämä evästeet auttavat meitä ymmärtämään, miten kävijät ovat vuorovaikutuksessa verkkosivuston kanssa, ja parantamaan sen suorituskykyä.',
-			title: 'Analytiikka',
 		},
 		necessary: {
 			description:
@@ -169,9 +169,178 @@ export const translations: CompleteTranslations = {
 		privacyPolicy: 'Tietosuojakäytäntö',
 		termsOfService: 'Käyttöehdot',
 	},
+	optOut: {
+		action: 'Kieltäydy',
+		done: 'Valmis',
+		headingAll: 'Henkilötietojesi myynti, jakaminen ja kohdennettu mainonta',
+		headingSaleAndShare: 'Henkilötietojesi myynti ja jakaminen',
+		headingSaleAndTargetedAds:
+			'Henkilötietojesi myynti ja kohdennettu mainonta',
+		lockedByAccount:
+			'Tilisi on kieltäytynyt, ja voit muuttaa tätä kirjauduttuasi sisään.',
+		lockedByGpc:
+			'Selaimesi Global Privacy Control -signaali on päällä, joten tämä pysyy poissa käytöstä.',
+		notOptedOut: 'Et ole kieltäytynyt tässä selaimessa.',
+		optInCancel: 'Pysy kieltäytyneenä',
+		optInConfirm: 'Salli uudelleen',
+		optInDescription: 'Vahvistaminen päättää kieltäytymisesi tässä selaimessa.',
+		optInDescriptionWithRights:
+			'Vahvistaminen päättää kieltäytymisesi kohteesta {rights} tässä selaimessa.',
+		optInLink: 'Salli uudelleen…',
+		optInTitle: 'Sallitaanko uudelleen?',
+		receiptAccount: 'Olet kieltäytynyt tässä selaimessa ja tililläsi.',
+		receiptAccountWithRights:
+			'Olet kieltäytynyt kohteesta {rights} tässä selaimessa ja tililläsi.',
+		receiptBrowser: 'Olet kieltäytynyt tässä selaimessa.',
+		receiptBrowserWithRights:
+			'Olet kieltäytynyt kohteesta {rights} tässä selaimessa.',
+		recordedLabel: 'Tallennettu',
+		referenceLabel: 'Viite',
+		rightsAll: 'myynti, jakaminen ja kohdennettu mainonta',
+		rightsSaleAndShare: 'myynti ja jakaminen',
+		rightsSaleAndTargetedAds: 'myynti ja kohdennettu mainonta',
+		statusRequest: 'Kieltäytymispyyntö huomioitu',
+		statusSignal: 'Kieltäytymissignaali huomioitu',
+	},
+	privacyChoices: {
+		acceptAll: 'Hyväksy kaikki',
+		advertisingFollowsSale: 'Mainonta noudattaa yllä tekemääsi valintaa.',
+		advertisingTitle: 'Mainonta',
+		allow: 'Salli',
+		alwaysOn: 'Aina päällä',
+		announceSaved: '{message} Tallennettu.',
+		askAll:
+			'myydä tai jakaa henkilötietojasi myös kohdennettua mainontaa varten',
+		askSaleAndShare: 'myydä tai jakaa henkilötietojasi',
+		askSaleAndTargetedAds:
+			'myydä henkilötietojasi tai käyttää niitä kohdennettuun mainontaan',
+		bannerAllowedRightsOff:
+			'Valinnaiset evästeet sallittu. {rights} pysyvät pois päältä. Voit muuttaa tätä kohdassa Tietosuojavalintasi.',
+		bannerAllowedRightsOffGpc:
+			'Valinnaiset evästeet sallittu. {rights} pysyvät pois päältä Global Privacy Control -signaalisi vuoksi. Voit muuttaa tätä kohdassa Tietosuojavalintasi.',
+		bannerRejected:
+			'Valinnaiset evästeet hylätty. Voit muuttaa tätä kohdassa Tietosuojavalintasi.',
+		barDescription:
+			'Käytämme evästeitä parantaaksemme kokemustasi ja analysoidaksemme liikennettä.',
+		businessFallback: 'tämä sivusto',
+		choiceRecorded: 'Valinta kirjattu.',
+		choicesSaved:
+			'Valinnat tallennettu. Voit muuttaa niitä kohdassa Tietosuojavalintasi.',
+		choose: 'Valitse',
+		chooseWhatToAllow: 'Valitse, mitä sallit',
+		close: 'Sulje',
+		confirmDescriptionOptIn:
+			'{business} saa {rights}. Voit muuttaa tätä milloin tahansa.',
+		confirmDescriptionOptOut:
+			'{business} saa {rights}. Voit kieltäytyä uudelleen milloin tahansa.',
+		confirmKeepOptedOut: 'Pysy kieltäytyneenä',
+		confirmTitleOptIn: 'Sallitaanko {rights}?',
+		confirmTitleOptOut: 'Sallitaanko {rights} uudelleen?',
+		copyFailed: 'Kopiointi ei onnistunut. Valitse ja kopioi viitteesi:',
+		copyFailedAnnouncement:
+			'Kopiointi ei onnistunut. Koko viitteesi näkyy kuitissa.',
+		copyReference: 'Kopioi viite',
+		dialogIntro: 'Valintasi tulevat voimaan heti.',
+		dialogTitle: 'Tietosuojavalintasi',
+		done: 'Valmis',
+		dontAllow: 'Älä salli',
+		euDialogIntro:
+			'Valitse, mitä valinnaisia evästeitä {business} saa käyttää. Valinnaiset evästeet pysyvät pois päältä, ellet ota niitä käyttöön.',
+		euDialogTitle: 'Tietosuoja-asetukset',
+		gpcNote:
+			'Selaimesi lähetti Global Privacy Control -signaalin, joten {business} {rights} {scope}. Salli-vaihtoehto ei ole käytettävissä, kun signaali on päällä.',
+		justNow: 'juuri nyt',
+		nestedSheetNote:
+			'Muutokset tulevat voimaan, kun tallennat Tietosuoja-asetuksissa.',
+		noticeBarDescription:
+			'Käytämme evästeitä sivuston toimintaan, liikenteen mittaamiseen ja mainosten yksilöimiseen. Voit kieltäytyä milloin tahansa.',
+		noticeBarDescriptionGpc:
+			'Käytämme evästeitä sivuston toimintaan ja liikenteen mittaamiseen. Global Privacy Control -signaaliasi noudatetaan.',
+		noticeGpcHonored:
+			'Selaimesi Global Privacy Control -signaalia noudatetaan.',
+		noticeRightsAction: 'Älä myy tai jaa tietojani',
+		nudge: 'Valitse ensin jompikumpi kahdesta painikkeesta.',
+		optInBarDescription:
+			'{business} kysyy luvan ennen valinnaisten evästeiden käyttöä tai {rights}.',
+		optInDescription:
+			'Luvallasi {business} käyttäisi valinnaisia evästeitä sivuston toimintoihin ja analytiikkaan ja saisi {rights}. Mitään ei oteta käyttöön, ellet salli sitä.',
+		optInTitle: 'Tietosuojavalintasi',
+		optOutOption: 'Kieltäydy',
+		panelExpanded: 'Lisää vaihtoehtoja näkyvissä.',
+		policyColumn: 'Tietosuojakäytäntö',
+		preferencesClose: 'Sulje asetukset',
+		preferencesOnCount: '{count} päällä',
+		preferencesSheetIntro: 'Muutokset tulevat voimaan heti.',
+		preferencesSummary: 'Sivuston toiminnot ja analytiikka',
+		preferencesTitle: 'Asetukset',
+		purposeColumn: 'Tarkoitus',
+		receiptAllowed: 'Sallittu: {rights}',
+		receiptDetails: 'Tiedot',
+		receiptFromGpc: 'Global Privacy Control -signaalisi perusteella',
+		receiptLive: 'Noudatetaan tämän selaimen Global Privacy Control -signaalia',
+		receiptLiveDetail: 'Luetaan selaimestasi jokaisella käynnillä.',
+		receiptOptedOut: 'Kieltäydytty: {rights}',
+		receiptRecorded: 'Kirjattu {date}',
+		receiptReference: 'Viite',
+		receiptSavedAccount: 'Tallennettu tilillesi · {date}',
+		receiptSavedBrowser: 'Tallennettu tälle selaimelle · {date}',
+		receiptScopeAccount:
+			'Koskee tätä selainta ja tiliäsi palvelussa {business}.',
+		receiptScopeAccountUnnamed: 'Koskee tätä selainta ja tiliäsi.',
+		receiptScopeBrowser:
+			'Koskee tätä selainta. Kirjaudu sisään, niin se koskee myös tiliäsi.',
+		receiptViaGpc: 'Global Privacy Control -signaali',
+		referenceCopied: 'Viite kopioitu.',
+		refuseAll:
+			'ei myy eikä jaa henkilötietojasi eikä käytä niitä kohdennettuun mainontaan',
+		refuseSaleAndShare: 'ei myy eikä jaa henkilötietojasi',
+		refuseSaleAndTargetedAds:
+			'ei myy henkilötietojasi eikä käytä niitä kohdennettuun mainontaan',
+		rejectAll: 'Hylkää kaikki',
+		rightsAllowed: '{rights}: sallittu.',
+		rightsNotAllowed: '{rights}: ei sallittu.',
+		rightsOptedOut: 'Kieltäydytty: {rights}.',
+		saleAllowed: '{business} saa {rights}.',
+		saleGroupOptIn: 'Salli {rights}',
+		saleGroupSaleAndTargetedAds:
+			'Kieltäydy henkilötietojeni myynnistä ja kohdennetusta mainonnasta',
+		saleOffByDefault:
+			'Oletuksena pois päältä. {business} {rights}, ellet salli sitä.',
+		saleRefused: '{business} {rights} {scope}.',
+		saveChoices: 'Tallenna valinnat',
+		saveInSettings: 'Tallenna valintasi Tietosuoja-asetuksissa',
+		savedAutomatically: 'Tallennetaan automaattisesti',
+		savedCue: 'Tallennettu',
+		scopeAccount: 'tässä selaimessa eikä tililläsi palvelussa {business}',
+		scopeAccountUnnamed: 'tässä selaimessa eikä tililläsi',
+		scopeBrowser: 'tässä selaimessa',
+		shortAll: 'tietojesi myyntiä tai jakamista mainontaa varten',
+		shortSaleAndShare: 'tietojesi myyntiä tai jakamista',
+		shortSaleAndTargetedAds: 'tietojesi myyntiä tai käyttöä mainontaan',
+		stateOff: 'Pois päältä',
+		stateOn: 'Päällä',
+		switchColumn: 'Päällä',
+		switchedOff: '{name} pois päältä.',
+		switchedOn: '{name} päällä.',
+		titleAll: 'Myynti, jakaminen ja kohdennettu mainonta',
+		titleSaleAndShare: 'Myynti ja jakaminen',
+		titleSaleAndTargetedAds: 'Myynti ja kohdennettu mainonta',
+		vendorColumn: 'Kumppani',
+		vendorPolicy: 'Tietosuojakäytäntö: {vendor}',
+		vendorsClose: 'Sulje kumppanit: {category}',
+		vendorsFor: 'luokalle {category}',
+		vendorsHide: 'Piilota {count} kumppania',
+		vendorsHideOne: 'Piilota 1 kumppani',
+		vendorsOnCount: '{count} päällä',
+		vendorsTable: 'Kumppanit: {category}',
+		vendorsView: 'Näytä {count} kumppania',
+		vendorsViewOne: 'Näytä 1 kumppani',
+	},
 	rights: {
+		californiaPrivacyChoices: 'Kalifornian tietosuojavalintasi',
 		optOut: 'Älä myy tai jaa tietojani',
 		preferences: 'Hallitse asetuksia',
+		privacyChoices: 'Tietosuojavalintasi',
 	},
 };
 export default translations;

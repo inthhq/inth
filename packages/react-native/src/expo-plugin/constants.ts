@@ -17,6 +17,8 @@
 
 /** Android `<meta-data>` names the plugin writes, in full. */
 export const ANDROID_META = {
+	/** `true` lets a release build start against an unclaimed sandbox project. */
+	allowUnclaimedSandbox: 'com.inth.ALLOW_UNCLAIMED_SANDBOX',
 	/** Present only when the host bootstraps the core itself. */
 	autoBootstrap: 'com.inth.reactnative.AUTO_BOOTSTRAP',
 	/** Inth project URL, the value the core calls `backendUrl`. */
@@ -43,9 +45,6 @@ export const ANDROID_META = {
 	iabConsentScreen: 'com.inth.IAB_CONSENT_SCREEN',
 	/** Two-letter publisher country code, required with the CMP ID. */
 	iabPublisherCountryCode: 'com.inth.IAB_PUBLISHER_COUNTRY_CODE',
-	policyResource: 'com.inth.POLICY_RESOURCE',
-	/** Asset path of the in-code policy. */
-	policyRules: 'com.inth.POLICY_RULES',
 	/** The `property` each consent record names, in place of the application ID. */
 	property: 'com.inth.BACKEND_PROPERTY',
 	/**
@@ -60,6 +59,8 @@ export const ANDROID_META = {
 
 /** iOS `Info.plist` keys, matching `InthBridgeConfiguration.InfoPlistKey`. */
 export const IOS_PLIST_KEY = {
+	/** `true` lets a release build start against an unclaimed sandbox project, as a real Boolean. */
+	allowUnclaimedSandbox: 'com.inth.allowUnclaimedSandbox',
 	/** Present only when the host bootstraps the core itself. */
 	autoBootstrap: 'com.inth.reactnative.AutoBootstrap',
 	/** Category id array the app offers, read by the iOS bridge. */
@@ -84,9 +85,6 @@ export const IOS_PLIST_KEY = {
 	iabConsentScreen: 'com.inth.iab.consentScreen',
 	/** Two-letter publisher country code. */
 	iabPublisherCountryCode: 'com.inth.iab.publisherCountryCode',
-	policyResource: 'com.inth.policy.resource',
-	/** Bundle filename of the in-code policy. */
-	policyRules: 'com.inth.policy.rules',
 	/** Inth project URL. */
 	projectUrl: 'com.inth.backend.url',
 	/** The `property` each consent record names, in place of the bundle identifier. */
@@ -108,6 +106,8 @@ export const RETIRED_ANDROID_META_KEYS: readonly string[] = [
 	'com.inth.MODE',
 	'com.inth.BACKEND_INIT_URL',
 	'com.inth.BACKEND_DOMAIN',
+	'com.inth.POLICY_RULES',
+	'com.inth.POLICY_RESOURCE',
 ];
 
 /** `Info.plist` keys earlier versions wrote, removed for the same reason. */
@@ -115,6 +115,8 @@ export const RETIRED_IOS_PLIST_KEYS: readonly string[] = [
 	'com.inth.backend.mode',
 	'com.inth.backend.initUrl',
 	'com.inth.backend.domain',
+	'com.inth.policy.rules',
+	'com.inth.policy.resource',
 ];
 
 /** androidx.startup provider the app manifest declares. */
@@ -172,7 +174,7 @@ export const CONSENT_CATEGORY_IDS = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 

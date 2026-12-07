@@ -12,8 +12,13 @@ import {
 } from '@angular/core';
 import type { Signal } from '@angular/core';
 import type { LegalLinks } from '@inth/sdk/engine';
-import { warnOnUnappliedThemeTokens } from '@inth/sdk/ui/theme';
-import type { Theme, UIOptions } from '@inth/sdk/ui/theme';
+import {
+	generatePolicyAppearanceCSS,
+	removePolicyAppearanceStyle,
+	syncPolicyAppearanceStyle,
+	warnOnUnappliedThemeTokens,
+} from '@inth/sdk/ui/theme';
+import type { PolicyAppearance, Theme, UIOptions } from '@inth/sdk/ui/theme';
 import {
 	prefersReducedMotion,
 	setupColorScheme,
@@ -21,7 +26,7 @@ import {
 } from '@inth/sdk/ui/utils';
 
 import { ConsentManager } from './consent-manager';
-import type { DialogPreload } from './dialog-warming';
+import type { DialogPreload } from './warm-dialog';
 
 /**
  * The provider's theme and UI options, as signals, for the stock surfaces
@@ -50,11 +55,22 @@ export class ConsentTheme {
 		() =>
 			this.#consent.options().disableAnimation ?? this.#prefersReducedMotion()
 	);
-	/** Lock page scrolling while a blocking surface is open. */
+	/**
+	 * Lock page scrolling while a modal surface other than the stock banner
+	 * and dialog is open: the IAB banner and dialog, and the opt-out and
+	 * opt-in confirmations. The stock banner blocks only with
+	 * `presentation.prompt.blockUntilChoice` (or a policy that requires it);
+	 * the stock dialog always blocks.
+	 */
 	readonly scrollLock: Signal<boolean | undefined> = computed(
 		() => this.#consent.options().scrollLock
 	);
-	/** Trap focus in an open surface. */
+	/**
+	 * Trap focus in a modal surface other than the stock banner and dialog:
+	 * the IAB banner and dialog, and the opt-out and opt-in confirmations.
+	 * The stock banner traps focus only when it blocks (`blockUntilChoice`);
+	 * the stock dialog always does.
+	 */
 	readonly trapFocus: Signal<boolean | undefined> = computed(
 		() => this.#consent.options().trapFocus
 	);
@@ -80,11 +96,29 @@ export class ConsentTheme {
 	);
 
 	constructor() {
-		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
-			return;
-		}
 		const document = inject(DOCUMENT);
 		const destroyRef = inject(DestroyRef);
+		const isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+		const syncAppearance = () => {
+			const appearance = this.#consent.policy?.()?.appearance as
+				| PolicyAppearance
+				| undefined;
+			const css = this.noStyle()
+				? ''
+				: generatePolicyAppearanceCSS(appearance, this.colorScheme());
+			syncPolicyAppearanceStyle(document, css, this.nonce());
+		};
+		// Apply synchronously for SSR first paint, then follow live policy updates.
+		syncAppearance();
+		effect(syncAppearance);
+
+		if (!isBrowser) {
+			return;
+		}
+		destroyRef.onDestroy(() => {
+			removePolicyAppearanceStyle(document);
+		});
 		this.#prefersReducedMotion.set(prefersReducedMotion());
 		destroyRef.onDestroy(
 			subscribeReducedMotion((reduced) =>

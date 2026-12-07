@@ -6,7 +6,7 @@ import { InthProvider, useConsent } from '@inth/react';
 import { useEffect, useState } from 'react';
 
 const MeasurementStatus = () => {
-	const allowed = useConsent('measurement');
+	const allowed = useConsent('analytics');
 	return (
 		<p>
 			<span data-testid="measurement-status">

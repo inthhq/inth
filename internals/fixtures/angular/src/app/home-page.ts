@@ -1,26 +1,19 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { ConsentBanner, ConsentDialogLink } from '@inth/angular';
-import { ConsentDialog } from '@inth/angular/consent-dialog';
+import { ConsentBanner, PrivacyChoicesLink } from '@inth/angular';
 
 import { ExamplePage } from './example-page';
 
-/** The page with the stock banner and preference dialog. */
+/** The page with the stock banner. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConsentBanner, ConsentDialog, ConsentDialogLink, ExamplePage],
+	imports: [ConsentBanner, ExamplePage, PrivacyChoicesLink],
 	selector: 'app-home-page',
 	template: `
 		<app-example-page />
 		<footer>
-			<button
-				type="button"
-				inthConsentDialogLink
-			>
-				Privacy settings
-			</button>
+			<inth-privacy-choices-link />
 		</footer>
 		<inth-consent-banner />
-		<inth-consent-dialog />
 	`,
 })
 export class HomePage {}

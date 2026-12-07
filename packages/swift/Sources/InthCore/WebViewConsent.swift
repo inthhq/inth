@@ -19,6 +19,9 @@ public struct WebViewConsentState: Sendable, Equatable {
     public let tcString: String?
     /// The GPP string, read through ``gppString(of:)``.
     public let gppString: String?
+    /// The app's CMP ID: the policy adapter's, else `CoreConfig.iab`'s. A page's `__tcfapi`
+    /// answers outside TCF with it when IAB stops applying before any TC string named one.
+    public let cmpId: Int?
 
     public init(
         ready: Bool,
@@ -26,7 +29,8 @@ public struct WebViewConsentState: Sendable, Equatable {
         model: String,
         permissions: ConsentState,
         tcString: String?,
-        gppString: String? = nil
+        gppString: String? = nil,
+        cmpId: Int? = nil
     ) {
         self.ready = ready
         self.revision = revision
@@ -34,17 +38,19 @@ public struct WebViewConsentState: Sendable, Equatable {
         self.permissions = permissions
         self.tcString = tcString
         self.gppString = gppString
+        self.cmpId = cmpId
     }
 
-    /// The state for `snapshot`, with the TC string the core committed for it.
-    public init(snapshot: ConsentSnapshot, tcString: String?) {
+    /// The state for `snapshot`, with the TC string the core committed for it and the app's `cmpId`.
+    public init(snapshot: ConsentSnapshot, tcString: String?, cmpId: Int? = nil) {
         self.init(
             ready: snapshot.ready && !snapshot.policyPending,
             revision: snapshot.revision,
             model: snapshot.model.rawValue,
             permissions: snapshot.effectivePermissions,
             tcString: tcString,
-            gppString: Self.gppString(of: snapshot)
+            gppString: Self.gppString(of: snapshot),
+            cmpId: cmpId
         )
     }
 
@@ -63,13 +69,15 @@ public struct WebViewConsentState: Sendable, Equatable {
             model: previous?.model ?? ConsentModel.optIn.rawValue,
             permissions: ConsentState(),
             tcString: nil,
-            gppString: nil
+            gppString: nil,
+            cmpId: previous?.cmpId
         )
     }
 
     /// The current state of `core`.
     public init(core: ConsentCore) {
-        self.init(snapshot: core.snapshot(), tcString: core.iabConsent()?.tcString)
+        let inputs = core.webViewStateInputs()
+        self.init(snapshot: inputs.snapshot, tcString: inputs.tcString, cmpId: inputs.cmpId)
     }
 
     private struct Wire: Encodable {
@@ -77,7 +85,7 @@ public struct WebViewConsentState: Sendable, Equatable {
             let necessary: Bool
             let functionality: Bool
             let experience: Bool
-            let measurement: Bool
+            let analytics: Bool
             let marketing: Bool
         }
 
@@ -88,9 +96,10 @@ public struct WebViewConsentState: Sendable, Equatable {
         let permissions: Permissions
         let tcString: String?
         let gppString: String?
+        let cmpId: Int?
 
         enum CodingKeys: String, CodingKey {
-            case version, ready, revision, model, permissions, tcString, gppString
+            case version, ready, revision, model, permissions, tcString, gppString, cmpId
         }
 
         func encode(to encoder: Encoder) throws {
@@ -104,6 +113,7 @@ public struct WebViewConsentState: Sendable, Equatable {
             // and every platform emits the same keys.
             if let tcString { try container.encode(tcString, forKey: .tcString) } else { try container.encodeNil(forKey: .tcString) }
             if let gppString { try container.encode(gppString, forKey: .gppString) } else { try container.encodeNil(forKey: .gppString) }
+            if let cmpId { try container.encode(cmpId, forKey: .cmpId) } else { try container.encodeNil(forKey: .cmpId) }
         }
     }
 
@@ -118,11 +128,12 @@ public struct WebViewConsentState: Sendable, Equatable {
                 necessary: true,
                 functionality: ready && permissions.functionality,
                 experience: ready && permissions.experience,
-                measurement: ready && permissions.measurement,
+                analytics: ready && permissions.analytics,
                 marketing: ready && permissions.marketing
             ),
             tcString: tcString,
-            gppString: gppString
+            gppString: gppString,
+            cmpId: cmpId
         )
         return WebViewConsentScript.encode(wire)
     }

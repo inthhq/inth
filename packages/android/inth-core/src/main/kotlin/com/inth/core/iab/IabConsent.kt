@@ -73,9 +73,34 @@ data class IabCommittedConsent(
 	val disclosureID: String? = null,
 	val addtlConsent: String? = null,
 	val adTechProvidersID: String? = null,
+	/**
+	 * [IabAuthority.listIdentity] of the vendor list this decision was made against. A session
+	 * core drops a decision whose list identity is missing or differs from the list it holds.
+	 * Off the wire and out of storage.
+	 */
+	@kotlinx.serialization.Transient
+	val listIdentity: String? = null,
 )
 
 internal object IabAuthority {
+	/**
+	 * What the person was shown: the vendor list without the fields that change with every
+	 * publication (`vendorListVersion`, `lastUpdated`). Two lists with the same identity
+	 * disclose the same purposes, features and vendors, so a decision made against one
+	 * stands against the other.
+	 */
+	fun listIdentity(gvl: GlobalVendorList): String {
+		fun canonical(v: JsonElement): JsonElement = when (v) {
+			is JsonObject -> JsonObject(v.toSortedMap().mapValues { canonical(it.value) })
+			is JsonArray -> JsonArray(v.map { canonical(it) })
+			else -> v
+		}
+		val disclosed = JsonObject(GlobalVendorListJson.toJsonElement(gvl) - setOf("vendorListVersion", "lastUpdated"))
+		return "gvl-disclosures-v1:" + MessageDigest.getInstance("SHA-256")
+			.digest(canonical(disclosed).toString().toByteArray(Charsets.UTF_8))
+			.joinToString("") { "%02x".format(it) }
+	}
+
 	fun disclosureID(gvl: GlobalVendorList): String {
 		fun canonical(v: JsonElement): JsonElement = when (v) {
 			is JsonObject -> JsonObject(v.toSortedMap().mapValues { canonical(it.value) })
@@ -174,7 +199,7 @@ internal object IabAuthority {
 		if (previous != null) require(previous.consentVersion in 1 until Int.MAX_VALUE)
 		// `createdAt` keeps the first decision's time for the record. It never reaches the string:
 		// TCF requires Created and LastUpdated to hold the same day, and the web build sets both to
-		// the confirmation day (`packages/sdk/iab/src/tcf/tc-string.ts`).
+		// the confirmation day (`packages/sdk/iab/src/tcf/tc-string.model.ts`).
 		val createdAt = previous?.createdAt ?: actionAt
 		require(createdAt >= 0 && actionAt >= createdAt)
 		val restrictions =
@@ -242,6 +267,7 @@ internal object IabAuthority {
 				string,
 				disclosureID(gvl),
 				ac, if (providers.isEmpty()) null else additionalConsentList?.disclosureID,
+				listIdentity(gvl),
 			)
 			.detached()
 	}
@@ -325,6 +351,66 @@ internal fun IabChoices.detached(): IabChoices =
 		customVendorConsents = customVendorConsents.toList(),
 		customVendorLegitimateInterests = customVendorLegitimateInterests.toList(),
 	)
+
+/**
+ * Whether [other] restricts the vendors [gvl] lists as this configuration does, in any order:
+ * the web's `sameListedRestrictions`.
+ */
+internal fun IabConfiguration.sameListedRestrictions(other: IabConfiguration, gvl: GlobalVendorList): Boolean {
+	fun listed(c: IabConfiguration) = c.publisherRestrictions
+		.flatMap { r -> r.vendorIds.filter { it in gvl.vendors }.map { Triple(r.purposeId, r.type, it) } }
+		.toSet()
+	return listed(this) == listed(other)
+}
+
+/**
+ * The same choices in a TC String encoded under [c], for CMP settings that changed while the
+ * vendor list did not. The decision keeps its time, version, Google ATP grants and custom
+ * vendors. `null` when the choices cannot be encoded under [c].
+ */
+internal fun IabCommittedConsent.encodedUnder(c: IabConfiguration, gvl: GlobalVendorList): IabCommittedConsent? {
+	val rebuilt = try {
+		IabAuthority.build(
+			c = c,
+			// ATP grants and custom vendors never reach the TC String: they are carried over below.
+			requested = choices.copy(adTechProviderConsents = null, customVendorConsents = emptyList(), customVendorLegitimateInterests = emptyList()),
+			gvl = gvl,
+			subjectId = subjectId,
+			externalId = externalId,
+			fingerprint = fingerprint,
+			actionAt = actionAt,
+			previous = null,
+		)
+	} catch (_: Exception) {
+		return null
+	}
+	return rebuilt.copy(
+		choices = rebuilt.choices.copy(
+			adTechProviderConsents = choices.adTechProviderConsents,
+			customVendorConsents = choices.customVendorConsents,
+			customVendorLegitimateInterests = choices.customVendorLegitimateInterests,
+		),
+		consentVersion = consentVersion,
+		createdAt = createdAt,
+		addtlConsent = addtlConsent,
+		adTechProvidersID = adTechProvidersID,
+	)
+}
+
+/**
+ * The same decision with its Google ATP grants and AC string kept only for [listed] providers,
+ * as the web prunes a stored AC string against the provider list it holds. With no provider
+ * listed, Additional Consent is off and the decision carries no AC string. The same instance
+ * when nothing is dropped.
+ */
+internal fun IabCommittedConsent.keepingAdTechProviders(listed: Set<Long>): IabCommittedConsent {
+	val grants = choices.adTechProviderConsents
+	val keptGrants = grants?.filter { it in listed }
+	val ac = addtlConsent
+	val keptAc = if (listed.isEmpty() || ac == null) null else AdditionalConsent.prune(ac, listed)
+	if (keptGrants == grants && keptAc == ac) return this
+	return copy(choices = choices.copy(adTechProviderConsents = keptGrants), addtlConsent = keptAc)
+}
 
 internal fun IabCommittedConsent.detached(): IabCommittedConsent =
 	copy(configuration = configuration.detached(), choices = choices.detached())

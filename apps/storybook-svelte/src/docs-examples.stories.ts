@@ -1,12 +1,12 @@
 import { ConsentBanner } from '@inth/svelte';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
+import type { PlayFunction } from 'storybook/internal/types';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
-import type { PlayFunction } from 'storybook/types';
 
+import DocsExampleStory from './docs-example-story.svelte';
 import ConsentActions from './docs-examples/consent-actions.svelte';
 import { callbacks } from './docs-examples/consent-callbacks';
 import ConsentEvents from './docs-examples/consent-events.svelte';
-import { i18n } from './docs-examples/consent-i18n';
 import ConsentStatus from './docs-examples/consent-status.svelte';
 import FloatingTrigger from './docs-examples/floating-trigger.svelte';
 import IABSurfaces from './docs-examples/iab-surfaces.svelte';
@@ -14,7 +14,6 @@ import { networkBlocker } from './docs-examples/network-blocker';
 import OwnPreferences from './docs-examples/own-preferences.svelte';
 import PrivacyControls from './docs-examples/privacy-controls.svelte';
 import PrivacySettingsPage from './docs-examples/privacy-settings-page.svelte';
-import DocsExampleStory from './DocsExampleStory.svelte';
 
 /**
  * The component and getter examples the Svelte and SvelteKit docs publish.
@@ -45,14 +44,13 @@ const acceptBanner: PlayFunction = async () => {
 	});
 };
 
-/** The trigger opens the preference dialog. */
+/** The trigger reopens the banner with its settings. */
 export const FloatingTriggerExample: Story = {
 	args: { example: FloatingTrigger },
 	play: async () => {
 		await userEvent.click(await body().findByTestId('consent-dialog-trigger'));
-		await expect(
-			await body().findByTestId('consent-dialog-root')
-		).toBeInTheDocument();
+		const root = await body().findByTestId('consent-banner-root');
+		await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
 	},
 };
 
@@ -102,12 +100,6 @@ export const PrivacyControlsExample: Story = {
 		await userEvent.click(
 			await body().findByRole('button', { name: 'Allow analytics' })
 		);
-		// `saveConsents('custom')` loads the preference draft on first use; wait
-		// for that save to commit before opening the dialog so its settle cannot
-		// close the newly opened dialog.
-		await waitFor(() => {
-			expect(localStorage.getItem('inth')).not.toBeNull();
-		});
 		await userEvent.click(
 			body().getByRole('button', { name: 'Privacy settings' })
 		);
@@ -155,13 +147,13 @@ export const ConsentEventsExample: Story = {
 		await acceptBanner(context);
 		await waitFor(() => {
 			expect(body().getByTestId('last-recorded')).toHaveTextContent(
-				'measurement allowed'
+				'analytics allowed'
 			);
 		});
 	},
 };
 
-/** onChoiceRecorded runs for an explicit accept. */
+/** onPermissionsChanged runs for an explicit accept. */
 export const CallbacksExample: Story = {
 	args: { example: ConsentBanner, options: { callbacks } },
 	play: async (context) => {
@@ -170,27 +162,15 @@ export const CallbacksExample: Story = {
 			await acceptBanner(context);
 			await waitFor(() => {
 				expect(info).toHaveBeenCalledWith(
-					'Visitor chose',
+					'Permissions',
 					expect.anything(),
+					'->',
 					expect.anything()
 				);
 			});
 		} finally {
 			info.mockRestore();
 		}
-	},
-};
-
-/** i18n messages replace the bundled copy in offline mode. */
-export const TranslationsExample: Story = {
-	args: { example: ConsentBanner, options: { i18n } },
-	play: async () => {
-		await expect(
-			await body().findByText('Your privacy on this site')
-		).toBeInTheDocument();
-		expect(
-			body().getByRole('button', { name: 'Reject optional' })
-		).toBeInTheDocument();
 	},
 };
 

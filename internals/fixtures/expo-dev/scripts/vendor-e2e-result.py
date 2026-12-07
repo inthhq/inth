@@ -74,8 +74,10 @@ missing = [name for name in required if not (out / name).is_file() or not (out /
 if not code and (not native_passed or problems or missing):
     code = 1
 cell = (out / 'cell.txt').read_text().strip() if (out / 'cell.txt').exists() else 'fixture'
+# Journey events that did not fail the run, such as a stale preferences sheet it reloaded.
+notes = (out / 'journey-notes.txt').read_text().splitlines() if (out / 'journey-notes.txt').exists() else []
 result = {'cell': cell, 'platform': platform, 'configuration': 'Release', 'exitCode': code,
-          'nativeJourneyPassed': native_passed, 'steps': table, 'problems': problems,
+          'nativeJourneyPassed': native_passed, 'steps': table, 'problems': problems, 'notes': notes,
           'missingArtifacts': missing, 'versions': read_json('versions.json', {})}
 (out / 'result.json').write_text(json.dumps(result, indent=2))
 
@@ -88,6 +90,8 @@ for row in table:
                  + f" | {row['firebase']} |")
 lines += ['', 'Counts are capture requests carrying user data; Sentry counts replay uploads only.', '']
 lines += [f'- {name}: {version}' for name, version in result['versions'].items()]
+if notes:
+    lines += ['', 'Notes:', *[f'- {line}' for line in notes]]
 if problems or missing:
     lines += ['', 'Problems:', *[f'- {problem}' for problem in problems + [f'missing {name}' for name in missing]]]
 (out / 'summary.md').write_text('\n'.join(lines) + '\n')

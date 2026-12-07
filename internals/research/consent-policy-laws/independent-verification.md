@@ -59,7 +59,7 @@ set; explain what the cookies will do; and obtain consent from individuals to
 store a cookie on their device", with only the communication and strictly
 necessary exemptions. The `GI` code also falls to the world default.
 
-**Location.** `packages/sdk/schema/src/shared/policy-runtime.ts` (`EU_COUNTRY_CODES`,
+**Location.** `packages/sdk/schema/src/shared/policy/policy-runtime.model.ts` (`EU_COUNTRY_CODES`,
 `EEA_COUNTRY_CODES`, `UK_COUNTRY_CODES`); `docs/frameworks/*/concepts/policy-presets.mdx`
 "No banner and unknown locations".
 
@@ -100,7 +100,7 @@ banners" goal, and it is not a legal requirement anywhere in the US. Country
 rules are bypassed entirely on the missing-region path, so an author cannot
 write a `US` country rule meaning "any US state I have not listed".
 
-**Location.** `packages/sdk/schema/src/shared/policy-resolution.ts` (`matchPolicyRules`,
+**Location.** `packages/sdk/schema/src/shared/policy/policy-resolution.model.ts` (`matchPolicyRules`,
 `safeFallbackPolicyRule`); guide section "No banner and unknown locations".
 
 **Correction.** Two options, both simpler than a per-law model. (a) Let a
@@ -577,7 +577,7 @@ opt-in to the pack.
   s.6-1-1306(1)(a)(IV)(C) and Rule 5.09, not s.6-1-1308. Nevada's sale opt-out
   is NRS 603A.345, not .340. Section cites for Minnesota, Delaware and Oregon
   are corrected in the US section. Virginia's GPC claim is settled: not
-  required. New Hampshire and New Jersey GPC duties could not be read from
+  required. New Hampshire and New Jersey GPC settings could not be read from
   primary text in this review. State that the opt-in presets re-prompt on
   policy change.
 - `asia-pacific.md`: UAE Executive Regulations are Art. 28 (Art. 29 is the
@@ -693,7 +693,7 @@ second consideration in the Senate; Maine LD 1822 died; Massachusetts bills
 are in committee. Enacted but future: Louisiana and Oklahoma (1 January 2027),
 Alabama (1 May 2027), Vermont (1 January 2028).
 
-**Universal opt-out signal (GPC) duties.** Statutory cite, status and source
+**Universal opt-out signal (GPC) settings.** Statutory cite, status and source
 quality:
 
 | State | Required to honor a signal? | Cite | Source quality |
@@ -785,7 +785,7 @@ separately, to share consumer health data beyond what the consumer requested;
 19.373.070 requires a separate signed "valid authorization" for any sale;
 19.373.010(23) applies to any entity that conducts business in Washington or
 targets Washington consumers, with no revenue threshold. Both are correctly
-described in `americas.md` as duties outside the 20-state group that a cookie
+described in `americas.md` as settings outside the 20-state group that a cookie
 category cannot implement.
 
 **Florida.** s.501.702(9) verified: over $1 billion global revenue plus one of

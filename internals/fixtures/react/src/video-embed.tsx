@@ -1,13 +1,15 @@
 /* oxlint-disable react/iframe-missing-sandbox -- The fixed cross-origin YouTube player needs scripts and its own origin for playback. */
-import { ConsentDialogLink, ConsentGate } from '@inth/react';
+import { ConsentGate } from '@inth/react';
 
 export const VideoEmbed = () => (
 	<ConsentGate
-		category="measurement"
+		category="analytics"
 		placeholder={
 			<div className="placeholder">
 				<p>Allow measurement to load this YouTube video.</p>
-				<ConsentDialogLink>Choose video permissions</ConsentDialogLink>
+				<ConsentGate.Button category="analytics">
+					Choose video permissions
+				</ConsentGate.Button>
 			</div>
 		}
 	>

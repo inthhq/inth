@@ -1,21 +1,27 @@
-import type { WithProjectUrl } from '@inth/sdk-core/runtime';
-/** Optional browser entry with the CMP, TC codec, and IAB preference UI. */
-import { createIAB, initializeIABStub, destroyIABStub } from '@inth/sdk-iab';
+/** Optional browser entry with the IAB TCF session CMP and preference UI. */
+import {
+	createSessionIAB,
+	destroyIABStub,
+	initializeIABStub,
+} from '@inth/sdk-iab';
 
 import { createConsentClient as createClient } from './client';
-import { mountIABConsentUI } from './iab/mount';
-import type { ConsentClient, ConsentClientOptions } from './types';
+import type {
+	ConsentClient,
+	ConsentClientOptionsWithBackend,
+} from './consent-client.model';
+import { mountSessionIABUI } from './iab/mount-session-iab-ui';
 
 /**
  * Create an IAB-capable browser client without starting it.
- * @returns The client, with one runtime shared by ordinary and IAB UI.
+ * @returns The client, with one policies runtime shared by ordinary and IAB UI.
  */
 export const createConsentClient = (
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient =>
 	createClient(options, {
-		createIAB,
-		mountUI: mountIABConsentUI,
+		createIAB: createSessionIAB,
+		mountUI: mountSessionIABUI,
 		onStart: () => {
 			if (options.iab !== false && options.iab?.enabled !== false) {
 				initializeIABStub();
@@ -30,7 +36,7 @@ export const createConsentClient = (
  * @returns The started client. CMP controls are on `client.runtime.iab`.
  */
 export const init = (
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient => {
 	const client = createConsentClient(options);
 	client.start();
@@ -38,12 +44,14 @@ export const init = (
 };
 
 export { hosted } from '@inth/sdk-core/modes';
+export { policies } from '@inth/sdk-core/session';
+export type { PoliciesOptions } from '@inth/sdk-core/session';
 export { manifest } from './transports/manifest';
-export { mountIABConsentUI } from './iab/mount';
+export { mountSessionIABUI as mountIABConsentUI } from './iab/mount-session-iab-ui';
 export type {
 	ConsentClient,
 	ConsentClientOptions,
 	ConsentUIOptions,
-} from './types';
+} from './consent-client.model';
 export { iab } from '@inth/sdk-iab';
 export { version } from './version';

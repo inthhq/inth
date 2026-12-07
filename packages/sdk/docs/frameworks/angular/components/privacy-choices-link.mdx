@@ -1,0 +1,90 @@
+---
+title: PrivacyChoicesLink
+description: Add the Your Privacy Choices footer link in Angular with inth-privacy-choices-link so visitors can reopen the consent dialog.
+group: frameworks
+---
+
+Give visitors a lasting way back to their consent choices with
+`<inth-privacy-choices-link>`, a footer link that reopens
+`<inth-consent-banner>` in settings.
+
+## Add the link to your footer
+
+The banner closes once a visitor chooses. This link is how visitors change
+their minds later. Import `PrivacyChoicesLink` from `@inth/angular`, add it to
+your component's `imports`, and place it in the footer of the component that
+renders `<inth-consent-banner>`:
+
+{/* example: fragment */}
+
+```html
+<footer>
+	<nav aria-label="Legal">
+		<a href="/privacy">Privacy policy</a>
+		<a href="/terms">Terms</a>
+		<inth-privacy-choices-link rootClass="footer-link" />
+	</nav>
+</footer>
+```
+
+The link's label and icon come from the resolved policy in the Inth Dashboard.
+
+## Inputs
+
+| Input | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `rootClass` | `string` | none | A class for the rendered `<button>`. |
+
+The button carries no `inth` classes, so your footer CSS controls how it
+looks.
+
+## What it shows
+
+Under an `opt-out` policy that grants the `opt-out` right, the link shows the
+right's title from the policy, such as "Do Not Sell or Share My Personal
+Information".
+
+Under an `opt-in` policy, in the US or the EU, it reads "Your Privacy
+Choices", because no opt-out right is offered. It is still the way back into
+the dialog.
+
+The link shows the California Privacy Protection Agency opt-out icon only when
+a right in the policy asks for it, as California's does.
+
+Clicking it always reopens `<inth-consent-banner>` in settings. It never
+records an opt-out on its own, so the visitor sees the choice before making it.
+A click handler that runs first and calls `event.preventDefault()` keeps the
+settings closed.
+
+Under an IAB policy it reads "Your Privacy Choices" and reopens
+`<inth-iab-consent-banner>` expanded to its preferences.
+
+It renders nothing when no policy has resolved yet, or when an external
+consent source owns consent.
+
+<include src="../../../shared/privacy-choices-link.mdx" />
+
+## Behavior
+
+- The button carries `data-testid="privacy-choices-link"` and
+  `data-inth-rights` with the rights the policy grants.
+- It warms the deferred dialog chunk during idle time and on hover or focus,
+  so the dialog opens without a wait.
+- After a choice in the banner, focus moves to this link. When the dialog
+  closes and the control that opened it is gone, focus returns here.
+
+## Accessibility
+
+The link renders a native `<button type="button">` and activates with Enter
+and Space. The opt-out icon is decorative, so screen readers announce the
+visible label once.
+
+## Verify it
+
+Open the page under a US opt-out policy and check the footer. Confirm the
+link shows the right's title, with the opt-out icon when the right sets
+`icon: 'ca-privacy-options'`, as California's stock policy does. Click it and
+confirm
+`<inth-consent-banner>` reopens in settings without recording an opt-out.
+Switch to an EU opt-in region and confirm the link reads "Your Privacy
+Choices", shows no icon unless a right asks for it, and reopens settings.

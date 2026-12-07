@@ -35,23 +35,30 @@
  */
 import { compareCanonical } from '@inth/sdk-schema/canonical-order';
 
-import {
-	DENIED_CONSENTS,
-	displayedCategories as listDisplayed,
-	policyDefault,
-} from '../consent/consent-types';
-import type { AllConsentNames } from '../consent/consent-types';
-import { listedVendors } from '../libs/vendor-listing';
-import { vendorAxisActive } from '../libs/vendors';
-import { deniedVendorIds, toggleableVendorIds } from '../modules/vendor-denial';
 import type {
+	ConsentActor,
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,
 	SaveResult,
 	SaveUISource,
 	Unsubscribe,
-} from '../types';
+} from '../consent-kernel.model';
+import { saveWouldLiftOptOut } from '../consent-record/opt-out-rules.model';
+import {
+	DENIED_CONSENTS,
+	displayedCategories as listDisplayed,
+	policyDefault,
+} from '../consent/consent-types';
+import type { AllConsentNames } from '../consent/consent-types';
+import { has } from '../libs/has';
+import { resolveCategoryOptOutLock } from '../libs/opt-out-state.model';
+import { listedVendors } from '../libs/vendor-listing';
+import { vendorAxisActive } from '../libs/vendors';
+import { deniedVendorIds, toggleableVendorIds } from '../modules/vendor-denial';
+import { openOptInConfirmation } from '../surface-actions/opt-in';
+import { saveConsentSurface } from '../surface-actions/save-consent-surface';
+import { readSurfaceHandoff } from '../surface-session/handoff-slot';
 
 /** Granted flag per vendor id. */
 type Grants = Record<string, boolean>;
@@ -78,6 +85,14 @@ export interface PreferenceDraftState {
 	readonly vendors: Readonly<Grants>;
 	/** Whether any staged value differs from the record. */
 	readonly isDirty: boolean;
+	/**
+	 * Whether what would actually run differs from the record: a category
+	 * that changed, or a vendor whose grant changed while its category is
+	 * on. A vendor edit under a category that is off changes nothing that
+	 * runs, so it does not count. An EU "Save choices" button enables on
+	 * this, not on {@link isDirty}.
+	 */
+	readonly hasEffectiveChanges: boolean;
 	/** Whether the policy or the vendor rows changed under a staged edit. */
 	readonly isStale: boolean;
 }
@@ -93,6 +108,8 @@ export interface PreferenceDraftSaveOptions {
 	categories?: readonly AllConsentNames[];
 	/** Surface to attribute the save to. */
 	uiSource?: SaveUISource;
+	/** Software prepared this draft and the visitor pressed Save. */
+	preparedBy?: ConsentActor;
 }
 
 /** The categories and moved vendors a save of the draft records. */
@@ -213,9 +230,25 @@ const vendorSurface = function vendorSurface(
 };
 
 /**
- * What a category shows before the visitor moves it: the recorded choice,
- * else the presentation default, else the policy default. `necessary` is
- * always on and a category outside the choice scope is off.
+ * Optional categories locked off by an active GPC signal.
+ */
+const gpcLockedCategories = function gpcLockedCategories(
+	snapshot: ConsentSnapshot
+): ReadonlySet<AllConsentNames> {
+	const locked = new Set<AllConsentNames>();
+	for (const category of snapshot.evaluationPolicy.choiceScope) {
+		if (resolveCategoryOptOutLock(snapshot, category) === 'gpc-active') {
+			locked.add(category);
+		}
+	}
+	return locked;
+};
+
+/**
+ * What a category shows before the visitor moves it: `false` when an active
+ * opt-out or GPC restriction denies it, else the recorded choice, else the
+ * presentation default, else the policy default. `necessary` is always on and
+ * a category outside the choice scope is off.
  */
 const recordedValues = function recordedValues(
 	snapshot: ConsentSnapshot,
@@ -227,10 +260,15 @@ const recordedValues = function recordedValues(
 	const values: ConsentState = { ...DENIED_CONSENTS };
 	for (const category of scope) {
 		if (category !== 'necessary') {
-			values[category] =
-				recorded?.[category]?.value ??
-				defaults?.[category] ??
-				policyDefault(rule, category);
+			const reasons = snapshot.restrictions[category];
+			if (reasons?.includes('opt-out') || reasons?.includes('gpc')) {
+				values[category] = false;
+			} else {
+				values[category] =
+					recorded?.[category]?.value ??
+					defaults?.[category] ??
+					policyDefault(rule, category);
+			}
 		}
 	}
 	return values;
@@ -254,6 +292,39 @@ const recordedVendors = function recordedVendors(
 		setOwn(grants, vendor.id, !denied?.has(vendor.id));
 	}
 	return [grants, toggleableVendorIds(snapshot)];
+};
+
+/**
+ * Whether `values` and `vendors` would run anything different from
+ * `savedValues` and `savedVendors`. A vendor counts only while its category
+ * is on, on either side, so toggling one under an off category is not a
+ * change.
+ */
+const effectiveChange = function effectiveChange(
+	snapshot: ConsentSnapshot,
+	displayed: readonly AllConsentNames[],
+	current: { values: ConsentState; vendors: Grants },
+	saved: { values: ConsentState; vendors: Grants },
+	toggleable: ReadonlySet<string>
+): boolean {
+	if (
+		displayed.some(
+			(category) => current.values[category] !== saved.values[category]
+		)
+	) {
+		return true;
+	}
+	// A vendor's category is a consent condition, as the gate reads it.
+	const runs = (
+		side: { values: ConsentState; vendors: Grants },
+		vendor: { category: Parameters<typeof has>[0]; id: string }
+	) =>
+		side.vendors[vendor.id] === true &&
+		has(vendor.category, { ...side.values, necessary: true });
+	return (snapshot.vendors?.declared ?? []).some(
+		(vendor) =>
+			toggleable.has(vendor.id) && runs(current, vendor) !== runs(saved, vendor)
+	);
 };
 
 /** `value` over `base` for every staged key `include` accepts. */
@@ -322,6 +393,7 @@ export const createPreferenceDraft = function createPreferenceDraft(
 	let seen = '';
 	let derivedFrom: ConsentSnapshot | null = null;
 	let baseline = {} as ConsentState;
+	let locked: ReadonlySet<AllConsentNames> = new Set();
 	let seeded: Grants = {};
 	let toggleable: ReadonlySet<string> = new Set();
 	const listeners = new Set<() => void>();
@@ -338,8 +410,12 @@ export const createPreferenceDraft = function createPreferenceDraft(
 		if (isClean()) {
 			shownDefaults = defaults;
 		}
+		locked = gpcLockedCategories(snapshot);
 		baseline = recordedValues(snapshot, scope, shownDefaults);
 		[seeded, toggleable] = recordedVendors(snapshot);
+		for (const category of locked) {
+			staged.delete(category);
+		}
 		// A staged value the record now holds is no longer an edit.
 		prune(staged, baseline);
 		prune(stagedVendors, seeded);
@@ -361,14 +437,31 @@ export const createPreferenceDraft = function createPreferenceDraft(
 		);
 		const vendors = overlay(seeded, stagedVendors, (id) => toggleable.has(id));
 		const isStale = isDirty && seen !== review;
+		const hasEffectiveChanges =
+			isDirty &&
+			effectiveChange(
+				snapshot,
+				displayedCategories,
+				{ values, vendors },
+				{ values: baseline, vendors: seeded },
+				toggleable
+			);
 		if (!previous) {
-			return { displayedCategories, isDirty, isStale, values, vendors };
+			return {
+				displayedCategories,
+				hasEffectiveChanges,
+				isDirty,
+				isStale,
+				values,
+				vendors,
+			};
 		}
 		return keep(previous, {
 			displayedCategories: keep(
 				previous.displayedCategories,
 				displayedCategories
 			),
+			hasEffectiveChanges,
 			isDirty,
 			isStale,
 			values: keep(previous.values, values),
@@ -423,7 +516,11 @@ export const createPreferenceDraft = function createPreferenceDraft(
 		let any = false;
 		for (const category of displayedCategories) {
 			const value = patch[category];
-			if (category !== 'necessary' && typeof value === 'boolean') {
+			if (
+				category !== 'necessary' &&
+				!locked.has(category) &&
+				typeof value === 'boolean'
+			) {
 				any = stage(staged, category, value, baseline[category]) || any;
 			}
 		}
@@ -502,8 +599,43 @@ export const createPreferenceDraft = function createPreferenceDraft(
 		reset,
 		save(saveOptions = {}) {
 			const { categories, input, uiSource } = saveOptions;
-			const context = { categories, uiSource };
+			// A Save on a dialog showing a prepared choice records that
+			// software prepared it; the press is still the visitor's own.
+			// Accept all and Reject all are the visitor's own choice, not
+			// the one prepared for them.
+			const preparedBy =
+				saveOptions.preparedBy ??
+				(input === undefined && readSurfaceHandoff(kernel)
+					? ('agent' as const)
+					: undefined);
+			const context = { categories, preparedBy, uiSource };
 			if (input === 'all' || input === 'none') {
+				const { displayedCategories } = current();
+				if (input === 'all' && locked.size > 0) {
+					const unlocked: PreferenceDraftSaveInput = {};
+					for (const category of displayedCategories) {
+						if (
+							category !== 'necessary' &&
+							!locked.has(category) &&
+							(categories === undefined || categories.includes(category))
+						) {
+							unlocked[category] = true;
+						}
+					}
+					const pending = kernel.commands.save(unlocked, context);
+					reset();
+					return pending;
+				}
+				if (saveWouldLiftOptOut(kernel.getSnapshot(), input, categories)) {
+					openOptInConfirmation(kernel, () =>
+						saveConsentSurface(kernel, () => {
+							const pending = kernel.commands.save(input, context);
+							reset();
+							return pending;
+						})
+					);
+					return Promise.resolve({ ok: false });
+				}
 				const pending = kernel.commands.save(input, context);
 				// The bulk choice supersedes every staged edit.
 				reset();
@@ -511,6 +643,20 @@ export const createPreferenceDraft = function createPreferenceDraft(
 			}
 			const draftInput = toSaveInput(categories);
 			if (!draftInput) {
+				return Promise.resolve({ ok: false });
+			}
+			if (saveWouldLiftOptOut(kernel.getSnapshot(), draftInput, categories)) {
+				openOptInConfirmation(kernel, () =>
+					saveConsentSurface(
+						kernel,
+						() => {
+							const pending = kernel.commands.save(draftInput, context);
+							refresh();
+							return pending;
+						},
+						() => !current().isDirty
+					)
+				);
 				return Promise.resolve({ ok: false });
 			}
 			const pending = kernel.commands.save(draftInput, context);

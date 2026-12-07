@@ -1,0 +1,301 @@
+import type {
+	AllConsentNames,
+	ConsentPresentation,
+	KernelOverrides,
+	LegalLinks,
+	OptOutLinkVariant,
+} from '@inth/sdk-core';
+
+import type {
+	ConsentContractName,
+	ConsentDialogOptions,
+	ConsentModeName,
+	ConsentUIOptions,
+	ScriptTagClientOptions,
+} from './consent-client.model';
+
+/** Attribute that turns auto-init off so the page calls `inth.init()`. */
+export const MANUAL_ATTRIBUTE = 'data-manual';
+
+const CONTRACTS: ReadonlySet<string> = new Set<ConsentContractName>([
+	'policies',
+]);
+const WARNED_CONTRACT = Symbol.for('@inth/sdk/warned-contract');
+/** Marks `ui.dialog.legalLinks` copied from script-tag `data-*-url` attributes. @internal */
+export const SCRIPT_DIALOG_LEGAL_LINKS = Symbol.for(
+	'@inth/sdk/script-tag-dialog-legal-links'
+);
+const markNonEnumerable = (
+	target: Element | ConsentDialogOptions,
+	key: symbol
+): void => {
+	Object.defineProperty(target, key, {
+		configurable: true,
+		enumerable: false,
+		value: true,
+	});
+};
+const hasMarker = (
+	target: Element | ConsentDialogOptions | undefined,
+	key: symbol
+): boolean =>
+	target !== undefined && (target as Record<symbol, unknown>)[key] === true;
+const MODES: ReadonlySet<string> = new Set<ConsentModeName>([
+	'hosted',
+	'manifest',
+]);
+const OPT_OUT_LINKS: ReadonlySet<string> = new Set<OptOutLinkVariant>([
+	'do-not-sell',
+	'privacy-choices',
+	'california-privacy-choices',
+]);
+const SCHEMES: ReadonlySet<string> = new Set(['light', 'dark', 'system']);
+
+export const readList = function readList(
+	value: string | null
+): string[] | undefined {
+	if (!value) {
+		return undefined;
+	}
+	const items = value
+		.split(',')
+		.map((item) => item.trim())
+		.filter(Boolean);
+	return items.length > 0 ? items : undefined;
+};
+
+const readFlag = function readFlag(element: Element, name: string): boolean {
+	const value = element.getAttribute(name);
+	return value !== null && value !== 'false';
+};
+
+const readLegalLinks = function readLegalLinks(
+	element: Element
+): LegalLinks | undefined {
+	const links: LegalLinks = {};
+	const privacy = element.getAttribute('data-privacy-policy-url');
+	const cookie = element.getAttribute('data-cookie-policy-url');
+	const terms = element.getAttribute('data-terms-url');
+	if (privacy) {
+		links.privacyPolicy = { href: privacy };
+	}
+	if (cookie) {
+		links.cookiePolicy = { href: cookie };
+	}
+	if (terms) {
+		links.termsOfService = { href: terms };
+	}
+	return Object.keys(links).length > 0 ? links : undefined;
+};
+
+const readOverrides = function readOverrides(
+	element: Element
+): KernelOverrides | undefined {
+	const overrides: KernelOverrides = {};
+	const country = element.getAttribute('data-country');
+	const region = element.getAttribute('data-region');
+	const language = element.getAttribute('data-language');
+	if (country) {
+		overrides.country = country;
+	}
+	if (region) {
+		overrides.region = region;
+	}
+	if (language) {
+		overrides.language = language;
+	}
+	return Object.keys(overrides).length > 0 ? overrides : undefined;
+};
+
+/**
+ * The CSP nonce the tag names: `data-nonce`, else the tag's own nonce.
+ * Browsers hide a connected element's `nonce` content attribute, so the
+ * property is read, not the attribute.
+ *
+ * @internal
+ */
+export const readNonce = function readNonce(
+	element: Element
+): string | undefined {
+	const explicit = element.getAttribute('data-nonce');
+	if (explicit) {
+		return explicit;
+	}
+	const own = (element as Partial<HTMLOrSVGElement>).nonce;
+	return typeof own === 'string' && own !== '' ? own : undefined;
+};
+
+/**
+ * Read client options from a `<script>` tag's `data-*` attributes.
+ *
+ * ```html
+ * <script src="https://cdn.jsdelivr.net/npm/@inth/sdk/lib/browser/dist/inth.js"
+ *   data-project-url="https://your-project.inth.app"
+ *   data-color-scheme="dark"
+ *   data-privacy-policy-url="/privacy"
+ *   defer></script>
+ * ```
+ */
+// oxlint-disable-next-line complexity -- One attribute per branch.
+export const readScriptOptions = function readScriptOptions(
+	element: Element | null
+): ScriptTagClientOptions {
+	if (!element) {
+		return {};
+	}
+	const options: ScriptTagClientOptions = {};
+	const projectUrl =
+		element.getAttribute('data-project-url') ??
+		element.getAttribute('data-backend');
+	if (projectUrl) {
+		options.projectUrl = projectUrl;
+	}
+	const mode = element.getAttribute('data-mode');
+	if (mode && MODES.has(mode)) {
+		options.mode = mode as ConsentModeName;
+	}
+	const contract = element.getAttribute('data-contract');
+	if (contract !== null) {
+		if (CONTRACTS.has(contract)) {
+			options.contract = contract as ConsentContractName;
+		} else if (!hasMarker(element, WARNED_CONTRACT)) {
+			markNonEnumerable(element, WARNED_CONTRACT);
+			// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
+			console.warn(
+				`@inth/sdk: unknown data-contract=${JSON.stringify(contract)}; expected "policies". Running the policies session.`
+			);
+		}
+	}
+	const categories = readList(element.getAttribute('data-categories'));
+	if (categories) {
+		options.consentCategories = categories as AllConsentNames[];
+	}
+	const overrides = readOverrides(element);
+	if (overrides) {
+		options.overrides = overrides;
+	}
+	const legalLinks = readLegalLinks(element);
+	if (legalLinks) {
+		options.legalLinks = legalLinks;
+	}
+	const nonce = readNonce(element);
+	if (nonce) {
+		options.nonce = nonce;
+	}
+	// The consent tools for agents are on by default; `data-webmcp="false"`
+	// turns them off.
+	if (element.getAttribute('data-webmcp') === 'false') {
+		options.webMCP = false;
+	}
+	const optOutLink = element.getAttribute('data-opt-out-link');
+	if (optOutLink && OPT_OUT_LINKS.has(optOutLink)) {
+		options.presentation = { optOutLink: optOutLink as OptOutLinkVariant };
+	}
+	// On by default for a tag (see `createGlobalWith`); this turns it off.
+	if (element.getAttribute('data-remote-scripts') === 'false') {
+		options.remoteScripts = false;
+	}
+	if (readFlag(element, 'data-no-ui')) {
+		options.ui = false;
+		return options;
+	}
+	const ui: ConsentUIOptions = {};
+	const surfaceOptions: ConsentDialogOptions = {};
+	if (legalLinks) {
+		surfaceOptions.legalLinks = Object.keys(legalLinks) as (keyof LegalLinks)[];
+	}
+	const scheme = element.getAttribute('data-color-scheme');
+	if (scheme === 'none') {
+		ui.colorScheme = null;
+	} else if (scheme && SCHEMES.has(scheme)) {
+		ui.colorScheme = scheme as ConsentUIOptions['colorScheme'];
+	}
+	if (element.getAttribute('data-shadow') === 'false') {
+		ui.shadow = false;
+	}
+	if (readFlag(element, 'data-disable-animation')) {
+		ui.disableAnimation = true;
+	}
+	if (Object.keys(surfaceOptions).length > 0) {
+		ui.banner = { ...surfaceOptions };
+	}
+	if (Object.keys(ui).length > 0) {
+		options.ui = ui;
+	}
+	return options;
+};
+
+const mergeUI = function mergeUI(
+	base: ScriptTagClientOptions['ui'],
+	override: ScriptTagClientOptions['ui']
+): ScriptTagClientOptions['ui'] {
+	if (override === false || base === false) {
+		return override ?? base;
+	}
+	if (!(base && override)) {
+		return override ?? base;
+	}
+	const merged = { ...base, ...override };
+	if (typeof base.banner === 'object' && typeof override.banner === 'object') {
+		merged.banner = { ...base.banner, ...override.banner };
+	}
+	if (typeof base.dialog === 'object' && typeof override.dialog === 'object') {
+		const dialog: ConsentDialogOptions = { ...base.dialog, ...override.dialog };
+		if (
+			override.dialog.legalLinks === undefined &&
+			hasMarker(base.dialog, SCRIPT_DIALOG_LEGAL_LINKS)
+		) {
+			markNonEnumerable(dialog, SCRIPT_DIALOG_LEGAL_LINKS);
+		}
+		merged.dialog = dialog;
+	}
+	return merged;
+};
+
+const mergePresentation = function mergePresentation(
+	base: ConsentPresentation | undefined,
+	override: ConsentPresentation | undefined
+): ConsentPresentation | undefined {
+	if (!(base && override)) {
+		return override ?? base;
+	}
+	const merged: ConsentPresentation = { ...base, ...override };
+	if (base.prompt && override.prompt) {
+		merged.prompt = { ...base.prompt, ...override.prompt };
+	}
+	if (base.preferences && override.preferences) {
+		merged.preferences = { ...base.preferences, ...override.preferences };
+	}
+	return merged;
+};
+
+export const mergeClientOptions = function mergeClientOptions(
+	base: ScriptTagClientOptions,
+	override: ScriptTagClientOptions
+): ScriptTagClientOptions {
+	const merged: ScriptTagClientOptions = {
+		...base,
+		...override,
+		presentation: mergePresentation(base.presentation, override.presentation),
+		ui: mergeUI(base.ui, override.ui),
+	};
+	if (merged.presentation === undefined) {
+		delete merged.presentation;
+	}
+	if (merged.ui === undefined) {
+		delete merged.ui;
+	}
+	return merged;
+};
+
+export const readPageOptions = function readPageOptions(
+	script: Element | null,
+	configs: ScriptTagClientOptions[] = []
+): { options: ScriptTagClientOptions; manual: boolean } {
+	const options = configs.reduce(
+		(merged, config) => mergeClientOptions(merged, config),
+		readScriptOptions(script)
+	);
+	const manual = script !== null && readFlag(script, MANUAL_ATTRIBUTE);
+	return { manual, options };
+};

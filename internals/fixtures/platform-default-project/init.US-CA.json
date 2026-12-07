@@ -1,0 +1,717 @@
+{
+	"ageBounds": [],
+	"artifact": {
+		"config": "config:d3c49ff181f4a9d02fe7c4da813e325e9ee041a1cbc1641440f9a7a10e0b6d46",
+		"digest": "artifact:258b1820360d484997d414156f3c563e80088f562c0e8a3f09fda619f528b19e",
+		"engine": "0.0.0+e1",
+		"registration": null,
+		"release": "release:d446029ff6db9767bc5f560e547c0ad28548ad39c91f45ad02403dab7c18569e"
+	},
+	"envelopeInputs": {
+		"adapters": [],
+		"agentOptOutRequiresSignedPermission": false,
+		"legalLinks": {},
+		"services": []
+	},
+	"policy": {
+		"adapters": [
+			{
+				"kind": "iab-gpp",
+				"version": "1"
+			}
+		],
+		"constraints": [
+			{
+				"activity": "sale",
+				"grantBy": "person",
+				"operation": "purpose:analytics",
+				"pack": "california-opt-out",
+				"purpose": "analytics",
+				"requirement": "opt-out",
+				"separate": false,
+				"sources": [
+					"c15t:california_opt_out",
+					"us-ca-ccpa",
+					"w3c-gpc-2026"
+				]
+			},
+			{
+				"activity": "share",
+				"grantBy": "person",
+				"operation": "purpose:analytics",
+				"pack": "california-opt-out",
+				"purpose": "analytics",
+				"requirement": "opt-out",
+				"separate": false,
+				"sources": [
+					"c15t:california_opt_out",
+					"us-ca-ccpa",
+					"w3c-gpc-2026"
+				]
+			},
+			{
+				"activity": "sale",
+				"grantBy": "person",
+				"operation": "purpose:marketing",
+				"pack": "california-opt-out",
+				"purpose": "marketing",
+				"requirement": "opt-out",
+				"separate": false,
+				"sources": [
+					"c15t:california_opt_out",
+					"us-ca-ccpa",
+					"w3c-gpc-2026"
+				]
+			},
+			{
+				"activity": "share",
+				"grantBy": "person",
+				"operation": "purpose:marketing",
+				"pack": "california-opt-out",
+				"purpose": "marketing",
+				"requirement": "opt-out",
+				"separate": false,
+				"sources": [
+					"c15t:california_opt_out",
+					"us-ca-ccpa",
+					"w3c-gpc-2026"
+				]
+			}
+		],
+		"coverage": {
+			"status": "active",
+			"territory": "US-CA",
+			"entry": {
+				"from": "2026-01-01T00:00:00Z"
+			}
+		},
+		"settings": {
+			"gpc": [
+				{
+					"activity": "sale",
+					"handling": "required"
+				},
+				{
+					"activity": "share",
+					"handling": "required"
+				}
+			],
+			"noticeAtCollection": true,
+			"preselected": "forbidden",
+			"signalStatus": true
+		},
+		"hash": "policy:247e30b3ca6b5ecfd2d9066caa16c2c011972c4b0459bc5885cf32cd6cf2faee",
+		"notices": [
+			{
+				"id": "california-opt-out:preset-settings",
+				"operations": [
+					"purpose:analytics",
+					"purpose:experience",
+					"purpose:functionality",
+					"purpose:marketing",
+					"purpose:necessary"
+				],
+				"placement": "persistent-link",
+				"scope": "device",
+				"version": "notice:5661081d6d0c93399fdacee4066cd1ad66e3cbba74f7884dfefc5b6ea710ac96"
+			},
+			{
+				"id": "california-opt-out:preset-settings",
+				"operations": [
+					"purpose:analytics",
+					"purpose:experience",
+					"purpose:functionality",
+					"purpose:marketing",
+					"purpose:necessary"
+				],
+				"placement": "persistent-link",
+				"scope": "known-person",
+				"version": "notice:c63436dcce0d46cb6ed1311e4c61beffe68c239e828067591afa9b42e7e482c0"
+			}
+		],
+		"operations": [
+			{
+				"alsoServes": [],
+				"id": "purpose:analytics",
+				"purpose": "analytics",
+				"service": null,
+				"synthetic": false,
+				"vendor": null,
+				"requires": [
+					"notice-at-collection",
+					"two-step-opt-back-in"
+				]
+			},
+			{
+				"alsoServes": [],
+				"id": "purpose:experience",
+				"purpose": "experience",
+				"service": null,
+				"synthetic": false,
+				"vendor": null,
+				"requires": [
+					"notice-at-collection"
+				]
+			},
+			{
+				"alsoServes": [],
+				"id": "purpose:functionality",
+				"purpose": "functionality",
+				"service": null,
+				"synthetic": false,
+				"vendor": null,
+				"requires": [
+					"notice-at-collection"
+				]
+			},
+			{
+				"alsoServes": [],
+				"id": "purpose:marketing",
+				"purpose": "marketing",
+				"service": null,
+				"synthetic": false,
+				"vendor": null,
+				"requires": [
+					"notice-at-collection",
+					"two-step-opt-back-in"
+				]
+			},
+			{
+				"alsoServes": [],
+				"id": "purpose:necessary",
+				"purpose": "necessary",
+				"service": null,
+				"synthetic": false,
+				"vendor": null,
+				"requires": [
+					"notice-at-collection"
+				]
+			}
+		],
+		"presentation": {
+			"block": false,
+			"close": false,
+			"container": {
+				"position": "start",
+				"type": "card"
+			},
+			"edgeStyle": "inset",
+			"preselected": []
+		},
+		"rights": [
+			{
+				"activities": [
+					"sale",
+					"share"
+				],
+				"id": "california-opt-out:opt-out-sale-share",
+				"pack": "california-opt-out",
+				"placement": [
+					"persistent-link",
+					"settings"
+				],
+				"scope": "both",
+				"targets": [
+					{
+						"activity": "sale",
+						"operation": "purpose:analytics",
+						"purpose": "analytics"
+					},
+					{
+						"activity": "share",
+						"operation": "purpose:analytics",
+						"purpose": "analytics"
+					},
+					{
+						"activity": "sale",
+						"operation": "purpose:marketing",
+						"purpose": "marketing"
+					},
+					{
+						"activity": "share",
+						"operation": "purpose:marketing",
+						"purpose": "marketing"
+					}
+				],
+				"titles": {
+					"en": "Do Not Sell or Share My Personal Information"
+				},
+				"agentPermissionMayBeRequired": true,
+				"icon": "ca-privacy-options",
+				"twoStepOptBackIn": true
+			}
+		],
+		"signals": [
+			{
+				"activity": "sale",
+				"handling": "required",
+				"right": "california-opt-out:opt-out-sale-share",
+				"signal": "gpc"
+			},
+			{
+				"activity": "share",
+				"handling": "required",
+				"right": "california-opt-out:opt-out-sale-share",
+				"signal": "gpc"
+			}
+		]
+	},
+	"resolution": {
+		"age": {
+			"input": "unknown",
+			"source": "none"
+		},
+		"at": "2026-06-01T00:00:00Z",
+		"packs": [
+			"california-opt-out"
+		],
+		"place": {
+			"source": "cdn",
+			"territory": "US-CA"
+		},
+		"registration": "none"
+	},
+	"schema": 3,
+	"serverTime": "2026-06-01T00:00:00Z",
+	"wording": {
+		"default": "en",
+		"language": "en",
+		"offer": [
+			"en"
+		],
+		"placeholders": {
+			"vendors.view": [
+				"count"
+			],
+			"vendors.hide": [
+				"count"
+			],
+			"vendors.for": [
+				"category"
+			],
+			"vendors.on-count": [
+				"count"
+			],
+			"vendors.table": [
+				"category"
+			],
+			"vendors.policy": [
+				"vendor"
+			],
+			"vendors.close": [
+				"category"
+			]
+		},
+		"slots": [
+			[
+				"firstLayer.title",
+				"Your privacy choices",
+				false,
+				"en"
+			],
+			[
+				"firstLayer.body",
+				"This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
+				false,
+				"en"
+			],
+			[
+				"noticeAtCollection.title",
+				"Notice at Collection",
+				true,
+				"en"
+			],
+			[
+				"settingsLink.label",
+				"Privacy settings",
+				false,
+				"en"
+			],
+			[
+				"control.accept-all",
+				"Accept all",
+				false,
+				"en"
+			],
+			[
+				"control.reject-all",
+				"Reject all",
+				false,
+				"en"
+			],
+			[
+				"control.settings-link",
+				"Customize",
+				false,
+				"en"
+			],
+			[
+				"control.acknowledge",
+				"OK",
+				false,
+				"en"
+			],
+			[
+				"control.close",
+				"Close",
+				false,
+				"en"
+			],
+			[
+				"control.save",
+				"Save choices",
+				false,
+				"en"
+			],
+			[
+				"control.signal-status",
+				"Opt-Out Request Honored",
+				true,
+				"en"
+			],
+			[
+				"status.exercised",
+				"Request honored",
+				false,
+				"en"
+			],
+			[
+				"control.opt-back-in",
+				"Opt back in",
+				false,
+				"en"
+			],
+			[
+				"confirm.opt-back-in",
+				"Confirm that you want to opt back in.",
+				false,
+				"en"
+			],
+			[
+				"confirm.opt-back-in.yes",
+				"Confirm",
+				false,
+				"en"
+			],
+			[
+				"control.cancel",
+				"Keep opted out",
+				false,
+				"en"
+			],
+			[
+				"note.needs-guardian",
+				"Needs a parent or guardian",
+				false,
+				"en"
+			],
+			[
+				"note.stale-view",
+				"A choice changed since you opened this. Review and save again.",
+				false,
+				"en"
+			],
+			[
+				"note.signal-active",
+				"Your browser's Global Privacy Control signal is on, so this stays off.",
+				false,
+				"en"
+			],
+			[
+				"note.right-exercised",
+				"Off because you opted out.",
+				false,
+				"en"
+			],
+			[
+				"note.prohibited",
+				"Not available where you are.",
+				false,
+				"en"
+			],
+			[
+				"links.label",
+				"Privacy links",
+				false,
+				"en"
+			],
+			[
+				"link.privacy-policy",
+				"Privacy Policy",
+				false,
+				"en"
+			],
+			[
+				"link.cookie-policy",
+				"Cookie Policy",
+				false,
+				"en"
+			],
+			[
+				"link.privacy-choices",
+				"Your Privacy Choices",
+				false,
+				"en"
+			],
+			[
+				"trigger.label",
+				"Open privacy settings",
+				false,
+				"en"
+			],
+			[
+				"dialog.title",
+				"Privacy settings",
+				false,
+				"en"
+			],
+			[
+				"dialog.intro",
+				"Customize your privacy settings here. You can choose which types of cookies and tracking technologies you allow.",
+				false,
+				"en"
+			],
+			[
+				"dialog.close",
+				"Close",
+				false,
+				"en"
+			],
+			[
+				"dialog.done",
+				"Done",
+				false,
+				"en"
+			],
+			[
+				"dialog.saved-cue",
+				"Saved",
+				false,
+				"en"
+			],
+			[
+				"dialog.heading.rights",
+				"Your rights",
+				false,
+				"en"
+			],
+			[
+				"dialog.heading.choices",
+				"Your choices",
+				false,
+				"en"
+			],
+			[
+				"announce.saved",
+				"Choices saved.",
+				false,
+				"en"
+			],
+			[
+				"announce.rejected",
+				"Optional uses turned off.",
+				false,
+				"en"
+			],
+			[
+				"announce.expanded",
+				"More options shown.",
+				false,
+				"en"
+			],
+			[
+				"necessary.title",
+				"Strictly Necessary",
+				false,
+				"en"
+			],
+			[
+				"necessary.description",
+				"These cookies are essential for the website to function properly and cannot be disabled.",
+				false,
+				"en"
+			],
+			[
+				"status.always-on",
+				"Always on",
+				false,
+				"en"
+			],
+			[
+				"right.option.protect",
+				"Opt out",
+				false,
+				"en"
+			],
+			[
+				"right.option.allow",
+				"Allow",
+				false,
+				"en"
+			],
+			[
+				"confirm.opt-back-in.description",
+				"Confirming ends your opt-out on this browser.",
+				false,
+				"en"
+			],
+			[
+				"vendors.view",
+				"View {count} vendors",
+				false,
+				"en"
+			],
+			[
+				"vendors.view-one",
+				"View 1 vendor",
+				false,
+				"en"
+			],
+			[
+				"vendors.hide",
+				"Hide {count} vendors",
+				false,
+				"en"
+			],
+			[
+				"vendors.hide-one",
+				"Hide 1 vendor",
+				false,
+				"en"
+			],
+			[
+				"vendors.for",
+				"for {category}",
+				false,
+				"en"
+			],
+			[
+				"vendors.on-count",
+				"{count} on",
+				false,
+				"en"
+			],
+			[
+				"vendors.table",
+				"{category} vendors",
+				false,
+				"en"
+			],
+			[
+				"vendors.column.vendor",
+				"Vendor",
+				false,
+				"en"
+			],
+			[
+				"vendors.column.purpose",
+				"Purpose",
+				false,
+				"en"
+			],
+			[
+				"vendors.column.policy",
+				"Privacy policy",
+				false,
+				"en"
+			],
+			[
+				"vendors.column.switch",
+				"On",
+				false,
+				"en"
+			],
+			[
+				"vendors.policy",
+				"{vendor} privacy policy",
+				false,
+				"en"
+			],
+			[
+				"vendors.close",
+				"Close {category} vendors",
+				false,
+				"en"
+			],
+			[
+				"vendors.sheet-intro",
+				"Changes apply when you save in Privacy settings.",
+				false,
+				"en"
+			],
+			[
+				"dialog.sheet-note",
+				"Save your choices in Privacy settings",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:analytics",
+				"Analytics",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:analytics.description",
+				"These cookies help us understand how visitors interact with the website and improve its performance.",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:experience",
+				"Experience",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:experience.description",
+				"These cookies help us provide a better user experience and test new features.",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:functionality",
+				"Functionality",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:functionality.description",
+				"These cookies enable enhanced functionality and personalization of the website.",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:marketing",
+				"Marketing",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:marketing.description",
+				"These cookies are used to deliver relevant advertisements and track their effectiveness.",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:necessary",
+				"Strictly Necessary",
+				false,
+				"en"
+			],
+			[
+				"control.purpose:necessary.description",
+				"These cookies are essential for the website to function properly and cannot be disabled.",
+				false,
+				"en"
+			],
+			[
+				"control.right:california-opt-out:opt-out-sale-share",
+				"Do Not Sell or Share My Personal Information",
+				true,
+				"en"
+			]
+		],
+		"templateSet": "template-set:74760edb61038b7f8f06f6cec9c40c3136fe6c63866230d6353c7ca1bdd99139"
+	}
+}

@@ -11,10 +11,8 @@
 	import { baseTranslations } from '@inth/sdk/translations/all';
 	import {
 		ConsentBanner,
-		ConsentDialog,
-		ConsentDialogTrigger,
+		ConsentBannerTrigger,
 		IABConsentBanner,
-		IABConsentDialog,
 		InthProvider as BrowserProvider,
 	} from '@inth/svelte';
 	import type { ConsentManagerOptions } from '@inth/svelte';
@@ -23,7 +21,7 @@
 
 	import { createDemoScripts } from '#lib/consent-manager/demo-scripts.js';
 	import { themePresetStore } from '#lib/consent-manager/theme-store.svelte.js';
-	import ThemeTokens from '#lib/consent-manager/ThemeTokens.svelte';
+	import ThemeTokens from '#lib/consent-manager/theme-tokens.svelte';
 
 	let { children, data } = $props();
 	const devTools = dev ? import('@inth/svelte/devtools') : null;
@@ -63,7 +61,7 @@
 	});
 
 	const options = $derived({
-		consentCategories: ['necessary', 'marketing', 'measurement'],
+		consentCategories: ['necessary', 'marketing', 'analytics'],
 		i18n: {
 			messages: {
 				de: { ...baseTranslations.de },
@@ -124,9 +122,7 @@
 	{@render children()}
 	<ConsentBanner />
 	<IABConsentBanner />
-	<IABConsentDialog />
-	<ConsentDialogTrigger />
-	<ConsentDialog />
+	<ConsentBannerTrigger />
 	{#if devTools}
 		{#await devTools then { ConsentDevTools }}
 			<ConsentDevTools position="bottom-right" />
@@ -141,20 +137,12 @@
 	<!-- The IAB playground resolves in the browser and keeps saves in memory. -->
 	<BrowserProvider
 		mode={testing({
-			policy: [
-				{
-					id: 'devtools-iab-playground',
-					match: { fallback: true, isDefault: true },
-					model: 'iab',
-					prompt: 'choice',
-					categories: ['marketing', 'measurement'],
-					scopeMode: 'permissive',
-				},
-			],
+			iab: true,
+			purposes: ['marketing', 'analytics'],
+			territory: 'DE',
 		})}
 		options={{
 			...options,
-			iab: { ...options.iab, persistence: false },
 			persistence: false,
 		}}
 	>

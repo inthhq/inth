@@ -3,25 +3,27 @@
 import { createElement, useEffect, useMemo, useState } from 'react';
 import type { ComponentProps, FC, ReactNode } from 'react';
 
-import { useTriggerLabels } from '~/component-hooks/use-trigger-labels';
-import { useDevToolsLauncherAvailable } from '~/devtools-launcher';
+import { useDevToolsLauncherAvailable } from '~/use-dev-tools-launcher';
 
-import { TriggerButton } from './atoms/button';
-import type { TriggerButtonProps } from './atoms/button';
-import { TriggerIcon } from './atoms/icon';
-import type { TriggerIconProps } from './atoms/icon';
-import { TriggerRoot, useTriggerContext } from './atoms/root';
-import type { TriggerRootProps } from './atoms/root';
-import { TriggerText } from './atoms/text';
-import type { TriggerTextProps } from './atoms/text';
-import { getTriggerToolbar, loadTriggerToolbar } from './toolbar-loader';
-import type { TriggerToolbarComponent } from './toolbar-loader';
+import { TriggerButton } from './atoms/trigger-button';
+import type { TriggerButtonProps } from './atoms/trigger-button';
+import { TriggerIcon } from './atoms/trigger-icon';
+import type { TriggerIconProps } from './atoms/trigger-icon';
+import { TriggerRoot, useTriggerContext } from './atoms/trigger-root';
+import type { TriggerRootProps } from './atoms/trigger-root';
+import { TriggerText } from './atoms/trigger-text';
+import type { TriggerTextProps } from './atoms/trigger-text';
 import type {
-	ConsentDialogTriggerProps,
-	ConsentDialogTriggerToolbarAction,
-} from './types';
+	ConsentBannerTriggerProps,
+	ConsentBannerTriggerToolbarAction,
+} from './panel-trigger.model';
+import {
+	getTriggerToolbar,
+	loadTriggerToolbar,
+} from './trigger-toolbar-loader.model';
+import type { TriggerToolbarComponent } from './trigger-toolbar-loader.model';
 
-const EMPTY_ACTIONS: readonly ConsentDialogTriggerToolbarAction[] = [];
+const EMPTY_ACTIONS: readonly ConsentBannerTriggerToolbarAction[] = [];
 
 type DevToolsToolbarProps = ComponentProps<TriggerToolbarComponent> & {
 	/** Rendered until the toolbar has loaded. */
@@ -73,13 +75,13 @@ const DevToolsToolbar = ({ fallback, ...props }: DevToolsToolbarProps) => {
  * @example
  * Simple usage:
  * ```tsx
- * <ConsentDialogTrigger />
+ * <ConsentBannerTrigger />
  * ```
  *
  * @example
  * With custom icon and position:
  * ```tsx
- * <ConsentDialogTrigger
+ * <ConsentBannerTrigger
  *   icon="fingerprint"
  *   defaultPosition="top-right"
  *   size="lg"
@@ -89,51 +91,44 @@ const DevToolsToolbar = ({ fallback, ...props }: DevToolsToolbarProps) => {
  * @example
  * Compound component usage with text:
  * ```tsx
- * <ConsentDialogTrigger.Root>
- *   <ConsentDialogTrigger.Button>
- *     <ConsentDialogTrigger.Icon />
- *     <ConsentDialogTrigger.Text>Privacy Settings</ConsentDialogTrigger.Text>
- *   </ConsentDialogTrigger.Button>
- * </ConsentDialogTrigger.Root>
+ * <ConsentBannerTrigger.Root>
+ *   <ConsentBannerTrigger.Button>
+ *     <ConsentBannerTrigger.Icon />
+ *     <ConsentBannerTrigger.Text>Privacy Settings</ConsentBannerTrigger.Text>
+ *   </ConsentBannerTrigger.Button>
+ * </ConsentBannerTrigger.Root>
  * ```
  *
  * @example
  * Compound component with custom content:
  * ```tsx
- * <ConsentDialogTrigger.Root defaultPosition="bottom-left">
- *   <ConsentDialogTrigger.Button size="lg" className="my-custom-class">
+ * <ConsentBannerTrigger.Root defaultPosition="bottom-left">
+ *   <ConsentBannerTrigger.Button size="lg" className="my-custom-class">
  *     <MyCustomIcon />
  *     <span>Manage Cookies</span>
- *   </ConsentDialogTrigger.Button>
- * </ConsentDialogTrigger.Root>
+ *   </ConsentBannerTrigger.Button>
+ * </ConsentBannerTrigger.Root>
  * ```
  */
-const ConsentDialogTriggerComponent = ({
+const ConsentBannerTriggerComponent = ({
 	icon = 'branding',
 	defaultPosition = 'bottom-right',
 	persistPosition = true,
-	ariaLabel,
 	showWhen = 'always',
 	size = 'md',
 	className,
 	noStyle,
 	onClick,
 	onPositionChange,
-}: ConsentDialogTriggerProps): ReactNode => {
+}: ConsentBannerTriggerProps): ReactNode => {
 	// With <ConsentDevTools> mounted, become a two-item toolbar that carries
 	// the DevTools launcher, so one control occupies the corner.
 	const hostsDevTools = useDevToolsLauncherAvailable();
-	const triggerLabels = useTriggerLabels();
-	const label = ariaLabel ?? triggerLabels.label;
-	const preferences = useMemo(
-		() => ({ className, icon, label }),
-		[className, icon, label]
-	);
+	const preferences = useMemo(() => ({ className, icon }), [className, icon]);
 
 	const button = (
 		<TriggerButton
 			size={size}
-			ariaLabel={label}
 			className={className}
 			noStyle={noStyle}
 		>
@@ -167,9 +162,9 @@ const ConsentDialogTriggerComponent = ({
 	);
 };
 
-ConsentDialogTriggerComponent.displayName = 'ConsentDialogTrigger';
+ConsentBannerTriggerComponent.displayName = 'ConsentBannerTrigger';
 
-export interface ConsentDialogTriggerCompound extends FC<ConsentDialogTriggerProps> {
+export interface ConsentBannerTriggerCompound extends FC<ConsentBannerTriggerProps> {
 	/** Root component - provides context and handles portal rendering */
 	Root: typeof TriggerRoot;
 	/** Button component - the clickable element */
@@ -181,36 +176,36 @@ export interface ConsentDialogTriggerCompound extends FC<ConsentDialogTriggerPro
 }
 
 /**
- * ConsentDialogTrigger with compound components attached.
+ * ConsentBannerTrigger with compound components attached.
  *
  * Can be used as a simple component or composed with sub-components:
  *
  * @example
  * Simple:
  * ```tsx
- * <ConsentDialogTrigger />
+ * <ConsentBannerTrigger />
  * ```
  *
  * @example
  * Compound:
  * ```tsx
- * <ConsentDialogTrigger.Root>
- *   <ConsentDialogTrigger.Button>
- *     <ConsentDialogTrigger.Icon />
- *     <ConsentDialogTrigger.Text>Privacy</ConsentDialogTrigger.Text>
- *   </ConsentDialogTrigger.Button>
- * </ConsentDialogTrigger.Root>
+ * <ConsentBannerTrigger.Root>
+ *   <ConsentBannerTrigger.Button>
+ *     <ConsentBannerTrigger.Icon />
+ *     <ConsentBannerTrigger.Text>Privacy</ConsentBannerTrigger.Text>
+ *   </ConsentBannerTrigger.Button>
+ * </ConsentBannerTrigger.Root>
  * ```
  */
-export const ConsentDialogTrigger = Object.assign(
-	ConsentDialogTriggerComponent,
+export const ConsentBannerTrigger = Object.assign(
+	ConsentBannerTriggerComponent,
 	{
 		Button: TriggerButton,
 		Icon: TriggerIcon,
 		Root: TriggerRoot,
 		Text: TriggerText,
 	}
-) as ConsentDialogTriggerCompound;
+) as ConsentBannerTriggerCompound;
 
 export type {
 	TriggerButtonProps,

@@ -18,14 +18,14 @@ A React app using Inth adds these elements and requests, each needing a matching
 | `<script>` elements created by the script loader for `scripts` entries | `script-src` with each vendor host, or a nonce |
 | Inline `<script>` added by `consentManifest()` to `index.html` for early `/v1/consent/init` | `script-src` with a nonce or hash |
 | Inline `<script>` rendered before SSR banner buttons to queue pre-hydration taps | `script-src` with a nonce or hash |
-| Browser requests to `/v1/consent/init` and `/v1/consent/records` on your Inth project | `connect-src` with your Inth project origin |
+| Browser requests to `/v1/consent/init`, `/v1/consent/manifest`, `/v1/consent/wording`, `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` on your Inth project | `connect-src` with your Inth project origin |
 | Iframes inside `ConsentGate`, plus frames, images, and requests loaded by vendors | `frame-src`, `img-src`, and `connect-src` per vendor |
 
 In client-rendered React apps, components apply inline styles via React DOM properties, which CSP does not block.
 
 ## Allow your Inth project
 
-In `hosted()` mode, the browser calls `GET {url}/v1/consent/init` on each page load and `POST {url}/v1/consent/records` when a visitor saves a choice. In `manifest()` mode, it calls `POST {url}/v1/consent/records`, and `GET {url}/v1/consent/init` only when the policy needs an unknown location. Add your Inth project origin to `connect-src`:
+In `hosted()` mode, the browser calls `GET {url}/v1/consent/init`, `POST {url}/v1/consent/state`, `POST {url}/v1/consent/commands`, and `POST {url}/v1/consent/impressions`. In `manifest()` mode, it also reads `GET {url}/v1/consent/manifest` and `GET {url}/v1/consent/wording`, falling back to `GET {url}/v1/consent/init` when a location or wording cannot be resolved locally. Add your Inth project origin to `connect-src`:
 
 ```txt title="Content-Security-Policy (partial)"
 connect-src 'self' https://<your-project-host>;
@@ -95,5 +95,5 @@ Build the app, serve it with the policy enforced rather than report-only, and op
 1. Confirm the banner renders with your theme colors and the console shows zero `Refused to` errors for Inth, your project URL, or vendors.
 2. Before a choice, confirm DevTools Network shows zero vendor requests.
 3. Click **Accept All**. Confirm vendor scripts load with `inth-` IDs. When using nonces, inspect each `<script>` element's `.nonce` property in the console because browsers blank `getAttribute('nonce')`.
-4. Confirm the `POST` to `/v1/consent/records` succeeds; a `connect-src` error means your Inth project origin is missing.
+4. Confirm the `POST` to `/v1/consent/commands` succeeds; a `connect-src` error means your Inth project origin is missing.
 5. Reload and confirm the banner stays closed while allowed vendors load cleanly.

@@ -53,7 +53,8 @@ export const VisitorPreview = ({ copy }: { copy: Dictionary['preview'] }) => {
 	if (!country) {
 		outcome = copy.outcome.unknown;
 	} else if (model) {
-		outcome = copy.outcome[model === 'iab' ? 'opt-in' : model];
+		outcome =
+			copy.outcome[model === 'iab' || model === 'policies' ? 'opt-in' : model];
 	}
 
 	return (

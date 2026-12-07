@@ -1,0 +1,153 @@
+{
+	"name": "@inth/nitro-ui",
+	"version": "3.0.0-alpha.2",
+	"private": true,
+	"description": "NitroUI consent management SDK with a native consent kernel for iOS and Android: native SwiftUI/Compose screens, NitroUI components, hooks, and consent-gated loading.",
+	"keywords": [
+		"android",
+		"ccpa",
+		"cmp",
+		"consent",
+		"consent-banner",
+		"consent-management",
+		"consent-management-platform",
+		"gdpr",
+		"headless",
+		"inth",
+		"ios",
+		"mobile",
+		"nitro",
+		"nitro-ui",
+		"privacy",
+		"typescript"
+	],
+	"homepage": "https://inth.com",
+	"bugs": {
+		"url": "https://github.com/inthhq/inth/issues"
+	},
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/inthhq/inth.git",
+		"directory": "packages/nitro-ui"
+	},
+	"files": [
+		"dist",
+		"dist-types",
+		"src/specs",
+		"!src/specs/__tests__",
+		"nitro.json",
+		"Package.swift",
+		"LICENSE.md",
+		"NOTICE",
+		"android/build.gradle",
+		"android/src/main",
+		"android/src/nativeUi",
+		"android/src/withoutNativeUi",
+		"ios/Bridge",
+		"ios/Nitro",
+		"ios/Resources",
+		"vendor/InthCore",
+		"vendor/InthApple",
+		"vendor/InthConsentUI",
+		"AGENTS.md",
+		"README.md"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"types": "./dist-types/index.d.ts",
+	"imports": {
+		"#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+	},
+	"exports": {
+		".": {
+			"types": "./dist-types/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./bridge-schema": {
+			"types": "./dist-types/protocol/bridge-schema.d.ts",
+			"import": "./dist/protocol/bridge-schema.js",
+			"default": "./dist/protocol/bridge-schema.js"
+		},
+		"./integrations": {
+			"types": "./dist-types/integrations/index.d.ts",
+			"import": "./dist/integrations/index.js",
+			"default": "./dist/integrations/index.js"
+		},
+		"./session": {
+			"types": "./dist-types/session/index.d.ts",
+			"import": "./dist/session/index.js",
+			"default": "./dist/session/index.js"
+		},
+		"./testing": {
+			"types": "./dist-types/testing/index.d.ts",
+			"import": "./dist/testing/index.js",
+			"default": "./dist/testing/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rslib build && node ../../scripts/normalize-dist-types.mjs",
+		"check-types": "tsrs --noEmit",
+		"dev": "sh -c 'rslib build --no-dts --no-clean && rslib build --watch --no-dts --no-clean'",
+		"fmt": "vp fmt -c ../../oxfmt.sdk.config.ts .",
+		"lint": "vp lint -c ../../oxlint.sdk.config.ts ./src",
+		"prepack": "bun -e \"await Bun.write('LICENSE.md', Bun.file('../../LICENSE')); await Bun.write('NOTICE', Bun.file('../../NOTICE'));\" && bun scripts/sync-vendored-swift.ts && bun ../../scripts/verify-package-artifacts.ts",
+		"sync:swift": "bun scripts/sync-vendored-swift.ts",
+		"test": "vp test run --passWithNoTests",
+		"test:swift": "swift test --package-path .",
+		"test:watch": "vp test"
+	},
+	"devDependencies": {
+		"@inth/policies": "workspace:*",
+		"@inth/sdk": "workspace:*",
+		"@inth/typescript-config": "workspace:*",
+		"@inth/vitest-config": "workspace:*",
+		"@rsbuild/plugin-react": "1.4.6",
+		"@rslib/core": "0.23.2",
+		"@types/bun": "1.3.9",
+		"@types/node": "25.5.0",
+		"@types/react": "19.2.17",
+		"@types/react-dom": "19.2.3",
+		"@vitest/coverage-istanbul": "catalog:",
+		"jsdom": "25.0.1",
+		"react": "19.2.7",
+		"react-dom": "19.2.7",
+		"tsrs": "catalog:",
+		"typescript": "7.0.2",
+		"vite": "catalog:",
+		"vite-plus": "catalog:",
+		"vitest": "catalog:"
+	},
+	"peerDependencies": {
+		"@inth/sdk": "workspace:^",
+		"nitro-core": ">=1.0.0-alpha.0",
+		"nitro-mmkv": ">=0.1.0",
+		"nitro-ui-renderer": ">=0.2.0",
+		"react": ">=19.2.0 <19.4.0"
+	},
+	"peerDependenciesMeta": {
+		"@inth/sdk": {
+			"optional": true
+		},
+		"nitro-mmkv": {
+			"optional": true
+		},
+		"nitro-ui-renderer": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		}
+	},
+	"nitroUI": {
+		"android": {
+			"activityInitializer": "com.inth.nitroui.InthNitroActivityInitializer"
+		}
+	}
+}

@@ -36,9 +36,14 @@ visitors then get no section until their state resolves.
 ## What the US sections report
 
 - `SaleOptOut`, `SharingOptOut` and `TargetedAdvertisingOptOut`: `1` (opted
-  out) when the `marketing` category is not permitted, otherwise `2`. A
-  refusal, a GPC signal the rule maps to `marketing` through
-  `privacySignals.gpc`, and an opt-in rule without a grant all count.
+  out) or `2`, each from the policy. An activity is reported as opted out
+  when the visitor used the opt-out right that covers it, when a GPC signal
+  the policy honours for it is on, or when the visitor has not permitted a
+  purpose the policy ties to it. California's policy ties sale and sharing
+  to `analytics` and `marketing`. Where the policy ties an activity to no
+  purpose, as an opt-in policy shown to a US visitor does, `analytics` and
+  `marketing` decide: a visitor who has not permitted both is reported as
+  opted out. No option overrides this.
 - The opt-out notices: `1` (given), since the rule offers an opt-out.
 - The sharing or processing notice: `1` when the rule has the `disclosure`
   right, otherwise `2`.
@@ -68,7 +73,6 @@ uses the defaults, as props on `ConsentGPP` in React, or to `mountGPP()` in
 | `usApproach` | `'state'` | `'state'` uses the visitor's state section. `'national'` reports `usnat` for every US visitor; the MSPA reserves it for signatories that chose the national approach. |
 | `usFallback` | `'usnat'` | Under the state approach, the section for a US visitor whose state is unknown or has no section: `'usnat'` or `'none'`. |
 | `mspaMode` | unset | `'opt-out-option'` or `'service-provider'`. Set it only if you signed the IAB Multi-State Privacy Agreement; the transaction is then reported as covered. In service provider mode the opt-outs are reported as not applicable. |
-| `optOutCategories` | `['marketing']` | Categories whose refusal reports an opt-out of sale, sharing and targeted advertising. |
 | `tcf` | `true` | Include the `tcfeuv2` section under an `iab` policy. It needs IAB TCF set up as well. |
 
 ## Check the signal
@@ -81,8 +85,9 @@ __gpp('ping', (data) => console.log(data));
 
 For a California visitor who has not opted out, the result includes
 `applicableSections: [8]`, `signalStatus: 'ready'` and
-`parsedSections.usca[0].SaleOptOut === 2`. After the visitor refuses
-`marketing`, `SaleOptOut` is `1`. `__gpp('getField', cb, 'usca.SaleOptOut')`
+`parsedSections.usca[0].SaleOptOut === 2`. After the visitor opts out or
+refuses `marketing` or `analytics`, `SaleOptOut` is `1`.
+`__gpp('getField', cb, 'usca.SaleOptOut')`
 returns the same value. Scripts in iframes reach the API through the
 `__gppLocator` frame and `postMessage`.
 

@@ -22,6 +22,9 @@ jobs:
     # CLI checks only. A failing SDK or mobile check must not block a CLI release.
     with:
       products: cli
+      # Also runs the checks Vercel CI covers and builds the Linux x64 package
+      # this workflow publishes; Vercel CI does not run for a workflow call.
+      release: true
     permissions:
       contents: read
 

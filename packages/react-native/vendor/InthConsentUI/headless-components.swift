@@ -164,8 +164,6 @@ private func installedCore() -> ConsentCore {
 /// ```
 @MainActor
 public struct ConsentGate<Content: View, Fallback: View>: View {
-    /// Publishes each revision, so the gate is evaluated again on every consent change.
-    @StateObject private var consent: PublishedConsent
     private let core: ConsentCore
     private let allowed: (ConsentCore) -> Bool
     private let content: () -> Content
@@ -182,9 +180,7 @@ public struct ConsentGate<Content: View, Fallback: View>: View {
         allowed: @escaping (ConsentCore) -> Bool, core: ConsentCore? = nil,
         @ViewBuilder content: @escaping () -> Content, @ViewBuilder fallback: @escaping () -> Fallback
     ) {
-        let core = core ?? installedCore()
-        _consent = StateObject(wrappedValue: PublishedConsent(core: core))
-        self.core = core
+        self.core = core ?? installedCore()
         self.allowed = allowed
         self.content = content
         self.fallback = fallback
@@ -223,7 +219,29 @@ public struct ConsentGate<Content: View, Fallback: View>: View {
     var isAllowed: Bool { allowed(core) }
 
     public var body: some View {
-        if isAllowed { content() } else { fallback() }
+        // A different core is a different gate: what follows the old core must not decide for the new.
+        ConsentGateBody(core: core, allowed: allowed, content: content, fallback: fallback).id(ObjectIdentifier(core))
+    }
+}
+
+/// Follows one core's revisions, so the gate is evaluated again on every consent change.
+@MainActor
+private struct ConsentGateBody<Content: View, Fallback: View>: View {
+    @StateObject private var consent: PublishedConsent
+    let allowed: (ConsentCore) -> Bool
+    let content: () -> Content
+    let fallback: () -> Fallback
+
+    init(core: ConsentCore, allowed: @escaping (ConsentCore) -> Bool, content: @escaping () -> Content,
+         fallback: @escaping () -> Fallback) {
+        _consent = StateObject(wrappedValue: PublishedConsent(core: core))
+        self.allowed = allowed
+        self.content = content
+        self.fallback = fallback
+    }
+
+    var body: some View {
+        if allowed(consent.core) { content() } else { fallback() }
     }
 }
 
@@ -464,10 +482,12 @@ private struct ConsentInitialFocus: ViewModifier {
     func body(content: Content) -> some View {
         content
             .accessibilityFocused($focused)
-            .onAppear {
-                focused = true
-                // A surface that animates in takes the cursor only once it has settled.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { focused = true }
+            .onAppear { focused = true }
+            // A surface that animates in takes the cursor only once it has settled, unless it has
+            // gone by then: the task ends with the view.
+            .task {
+                try? await Task.sleep(for: .milliseconds(450))
+                if !Task.isCancelled { focused = true }
             }
     }
 }

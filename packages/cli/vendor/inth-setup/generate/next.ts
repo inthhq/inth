@@ -41,9 +41,8 @@ export default defineConsentConfig(${body ? `{\n${body}}` : '{}'});
 
 const components = `import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 } from '@inth/nextjs';`;
 
 const appLayout = `${components}
@@ -59,9 +58,8 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
 			<InthProvider state={resolveConsent()}>
 				{children}
 				<ConsentBanner />
-				<ConsentDialog />
 				<footer>
-					<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+					<PrivacyChoicesLink />
 				</footer>
 			</InthProvider>
 		</body>
@@ -82,9 +80,8 @@ const App = ({ Component, pageProps }: AppProps<ConsentPageProps>) => (
 	<InthProvider state={pageProps.consent}>
 		<Component {...pageProps} />
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

@@ -15,14 +15,14 @@ export default defineConfig({
 			// Demo-only: the example suite's vendor scenario.
 			vendors: [
 				{
-					category: 'measurement',
+					category: 'analytics',
 					description: 'Product analytics and session insights.',
 					id: 'posthog',
 					name: 'PostHog',
 					privacyPolicyUrl: 'https://posthog.com/privacy',
 				},
 				{
-					category: 'measurement',
+					category: 'analytics',
 					description: 'Embedded videos.',
 					id: 'youtube',
 					name: 'YouTube',

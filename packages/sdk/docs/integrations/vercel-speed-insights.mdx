@@ -7,7 +7,7 @@ icon: vercel-analytics
 group: integrations
 ---
 
-The `vercelSpeedInsights` helper keeps the Vercel Speed Insights collector off the page until a visitor grants `measurement` consent. It registers a `beforeSend` callback that drops Web Vitals reports whenever `measurement` is denied, including after revocation while the collector stays in memory before reload.
+The `vercelSpeedInsights` helper keeps the Vercel Speed Insights collector off the page until a visitor grants `analytics` consent. It registers a `beforeSend` callback that drops Web Vitals reports whenever `analytics` is denied, including after revocation while the collector stays in memory before reload.
 
 ## Configure Vercel Speed Insights
 
@@ -35,13 +35,13 @@ export const scripts = [vercelSpeedInsights()];
 | `endpoint` | None | Custom vitals endpoint set as `data-endpoint`. |
 | `scriptUrl` | `https://va.vercel-scripts.com/v1/speed-insights/script.js` | Loader URL override, such as `/_vercel/speed-insights/script.js` on Vercel. Takes precedence over `mode` and `debug`. |
 | `sampleRate` | `1` | Share of page loads that report, from `0` to `1`, set as `data-sample-rate`. Out-of-range values throw a `TypeError`. |
-| `beforeSend` | None | Edits or drops reports while `measurement` is allowed. Return the modified event or `null` to drop it. |
+| `beforeSend` | None | Edits or drops reports while `analytics` is allowed. Return the modified event or `null` to drop it. |
 
 The helper sets `data-sdkn="inth"` on the script element. Without `dsn` or `endpoint`, the collector posts to `/_vercel/speed-insights/vitals` on your origin, which exists only on Vercel deployments with Speed Insights enabled.
 
 ## Loading and revocation
 
-`vercelSpeedInsights` gates on `measurement`. On grant, the helper defines `window.siq` and `window.si` if absent, registers its `beforeSend` guard, and loads the collector.
+`vercelSpeedInsights` gates on `analytics`. On grant, the helper defines `window.siq` and `window.si` if absent, registers its `beforeSend` guard, and loads the collector.
 
 Removing the script element does not stop the collector's listeners or queued `pagehide` reports. On revocation, Inth removes the script element and switches `beforeSend` to return `null`, blocking all reports including during reload. Regranting consent re-adds the script without starting a second collector and resumes reporting. Unmounting the owning consent provider also stops reports.
 
@@ -55,7 +55,7 @@ Reports cover page loads after consent only: the collector reads buffered paint 
 
 Filter DevTools Network by `speed-insights`:
 
-1. Allow `measurement` and confirm `script.js` loads from `va.vercel-scripts.com` with `data-sdkn="inth"`.
+1. Allow `analytics` and confirm `script.js` loads from `va.vercel-scripts.com` with `data-sdkn="inth"`.
 2. Change routes or switch tabs and confirm a `POST` request goes to `/_vercel/speed-insights/vitals`. Automated browsers with `navigator.webdriver` load the script without sending reports, and `debug: true` or `mode: 'development'` logs reports to the console instead.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

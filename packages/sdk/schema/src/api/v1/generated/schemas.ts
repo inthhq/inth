@@ -23,6 +23,138 @@ export const consentCheckResponseSchema = /* @__PURE__ */ jsonObject(
 				'Each consent category the person answered, and whether they grant it now. A category they never answered, or whose grant has run out, is left out: your policy’s default applies to it.'
 			)
 		),
+		optOut: v.pipe(
+			v.nullable(
+				/* @__PURE__ */ jsonObject(
+					v.object({
+						advertising: v.boolean(),
+						limitSensitive: v.boolean(),
+						recordedAt: v.pipe(
+							v.number(),
+							v.integer(),
+							v.minValue(0),
+							v.maxValue(8640000000000000)
+						),
+						rights: v.array(v.string()),
+						sale: v.boolean(),
+					})
+				)
+			),
+			v.description(
+				'Effective opt-out state across the person and their linked devices, or null when no opt-out is held.'
+			)
+		),
+		sync: v.pipe(
+			/* @__PURE__ */ jsonObject(
+				v.object({
+					checkedAt: v.pipe(
+						v.number(),
+						v.integer(),
+						v.minValue(0),
+						v.maxValue(8640000000000000),
+						v.description(
+							'Server clock when this snapshot was read, in epoch milliseconds.'
+						)
+					),
+					choices: /* @__PURE__ */ jsonRecord(
+						v.string(),
+						/* @__PURE__ */ jsonObject(
+							v.object({
+								basis: /* @__PURE__ */ jsonVariant(
+									v.variant('kind', [
+										v.object({
+											fingerprint: v.pipe(
+												v.string(),
+												v.check(
+													(value: string) => characters(value) >= 1,
+													'Invalid length: Expected >=1 characters'
+												)
+											),
+											kind: v.literal('choice-v1'),
+										}),
+										v.object({
+											kind: v.literal('legacy-v2'),
+											materialFingerprint: v.optional(
+												v.pipe(
+													v.string(),
+													v.check(
+														(value: string) => characters(value) >= 1,
+														'Invalid length: Expected >=1 characters'
+													)
+												)
+											),
+										}),
+									])
+								),
+								confirmedAt: v.pipe(
+									v.number(),
+									v.integer(),
+									v.minValue(0),
+									v.maxValue(8640000000000000)
+								),
+								expiresAt: v.optional(
+									v.pipe(
+										v.number(),
+										v.integer(),
+										v.minValue(0),
+										v.maxValue(8640000000000000)
+									)
+								),
+								value: v.boolean(),
+							})
+						)
+					),
+					externalId: v.string(),
+					optIn: v.optional(
+						v.pipe(
+							/* @__PURE__ */ jsonRecord(
+								v.string(),
+								v.pipe(
+									v.number(),
+									v.integer(),
+									v.minValue(0),
+									v.maxValue(8640000000000000)
+								)
+							),
+							v.description(
+								'The latest time this person opted back in to each opt-out right, in epoch milliseconds on the server clock. A right with no opt-in is left out.'
+							)
+						)
+					),
+					optOut: v.nullable(
+						/* @__PURE__ */ jsonObject(
+							v.object({
+								method: v.string(),
+								recordedAt: v.pipe(
+									v.number(),
+									v.integer(),
+									v.minValue(0),
+									v.maxValue(8640000000000000)
+								),
+								rights: v.array(v.string()),
+							})
+						)
+					),
+					vendors: /* @__PURE__ */ jsonRecord(
+						v.string(),
+						/* @__PURE__ */ jsonObject(
+							v.object({
+								confirmedAt: v.pipe(
+									v.number(),
+									v.integer(),
+									v.minValue(0),
+									v.maxValue(8640000000000000)
+								),
+								value: v.boolean(),
+							})
+						)
+					),
+				})
+			),
+			v.description(
+				'Cross-domain sync snapshot for the person, passed to the browser provider as userConsent.'
+			)
+		),
 	})
 );
 
@@ -34,7 +166,7 @@ export const vendorCategoryConditionSchema: v.GenericSchema<
 		'necessary',
 		'functionality',
 		'experience',
-		'measurement',
+		'analytics',
 		'marketing',
 	]),
 	/* @__PURE__ */ jsonObject(
@@ -468,6 +600,18 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 									'Invalid length: Expected >=1 characters'
 								)
 							),
+							presentation: v.optional(
+								v.pipe(
+									v.string(),
+									v.check(
+										(value: string) => characters(value) >= 1,
+										'Invalid length: Expected >=1 characters'
+									),
+									v.description(
+										"The rule's surface, hashed in the presentation domain. Present only when policy.surface is."
+									)
+								)
+							),
 						})
 					),
 					matchedBy: v.picklist(['region', 'country', 'default', 'fallback']),
@@ -510,7 +654,7 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 									'experience',
 									'functionality',
 									'marketing',
-									'measurement',
+									'analytics',
 								])
 							),
 							privacySignals: /* @__PURE__ */ jsonObject(
@@ -522,7 +666,7 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 													'experience',
 													'functionality',
 													'marketing',
-													'measurement',
+													'analytics',
 												])
 											),
 										})
@@ -545,10 +689,84 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 									'experience',
 									'functionality',
 									'marketing',
-									'measurement',
+									'analytics',
 								])
 							),
 							scopeMode: v.picklist(['strict', 'permissive']),
+							surface: v.optional(
+								v.pipe(
+									/* @__PURE__ */ jsonObject(
+										v.strictObject({
+											blocking: v.optional(
+												v.pipe(
+													v.picklist(['forbidden', 'allowed', 'required']),
+													v.description(
+														'Hard constraint on blocking the page until a choice. required needs a choice prompt outside the opt-out model.'
+													)
+												)
+											),
+											container: v.optional(
+												v.pipe(
+													/* @__PURE__ */ jsonVariant(
+														v.variant('type', [
+															v.strictObject({
+																position: v.optional(
+																	v.pipe(
+																		v.picklist(['start', 'end', 'center']),
+																		v.description(
+																			'Defaults to start. start and end follow the page’s writing direction: on a right-to-left page start is the bottom-right corner.'
+																		)
+																	)
+																),
+																type: v.literal('card'),
+															}),
+															v.strictObject({
+																edge: v.optional(
+																	v.pipe(
+																		v.picklist(['bottom', 'top']),
+																		v.description('Defaults to bottom.')
+																	)
+																),
+																type: v.literal('banner'),
+															}),
+															v.strictObject({
+																side: v.optional(
+																	v.pipe(
+																		v.picklist([
+																			'bottom',
+																			'top',
+																			'start',
+																			'end',
+																		]),
+																		v.description(
+																			'Defaults to bottom. start and end are the inline sides and follow the page’s writing direction.'
+																		)
+																	)
+																),
+																type: v.literal('drawer'),
+															}),
+														])
+													),
+													v.description(
+														"Container the prompt uses when the host's presentation picks none."
+													)
+												)
+											),
+											edgeStyle: v.optional(
+												v.pipe(
+													v.picklist(['inset', 'flush']),
+													v.description(
+														"Edge style when the host's presentation picks none."
+													)
+												)
+											),
+										})
+									),
+									v.description(
+										'Layout defaults and blocking constraint. Absent when the rule sets none. Never part of the policy, choice or notice fingerprints.'
+									)
+								)
+							),
 							validity: /* @__PURE__ */ jsonObject(
 								v.strictObject({
 									choiceMs: v.pipe(
@@ -646,7 +864,7 @@ export const consentInitResponseSchema = /* @__PURE__ */ jsonObject(
 										})
 									)
 								),
-								measurement: v.optional(
+								analytics: v.optional(
 									/* @__PURE__ */ jsonObject(
 										v.object({
 											description: v.optional(v.string()),
@@ -863,6 +1081,18 @@ export const consentManifestResponseSchema = v.pipe(
 											'Invalid length: Expected >=1 characters'
 										)
 									),
+									presentation: v.optional(
+										v.pipe(
+											v.string(),
+											v.check(
+												(value: string) => characters(value) >= 1,
+												'Invalid length: Expected >=1 characters'
+											),
+											v.description(
+												"The rule's surface, hashed in the presentation domain. Present only when policy.surface is."
+											)
+										)
+									),
 								})
 							),
 							match: /* @__PURE__ */ jsonObject(
@@ -931,7 +1161,7 @@ export const consentManifestResponseSchema = v.pipe(
 											'experience',
 											'functionality',
 											'marketing',
-											'measurement',
+											'analytics',
 										])
 									),
 									privacySignals: /* @__PURE__ */ jsonObject(
@@ -943,7 +1173,7 @@ export const consentManifestResponseSchema = v.pipe(
 															'experience',
 															'functionality',
 															'marketing',
-															'measurement',
+															'analytics',
 														])
 													),
 												})
@@ -966,10 +1196,84 @@ export const consentManifestResponseSchema = v.pipe(
 											'experience',
 											'functionality',
 											'marketing',
-											'measurement',
+											'analytics',
 										])
 									),
 									scopeMode: v.picklist(['strict', 'permissive']),
+									surface: v.optional(
+										v.pipe(
+											/* @__PURE__ */ jsonObject(
+												v.strictObject({
+													blocking: v.optional(
+														v.pipe(
+															v.picklist(['forbidden', 'allowed', 'required']),
+															v.description(
+																'Hard constraint on blocking the page until a choice. required needs a choice prompt outside the opt-out model.'
+															)
+														)
+													),
+													container: v.optional(
+														v.pipe(
+															/* @__PURE__ */ jsonVariant(
+																v.variant('type', [
+																	v.strictObject({
+																		position: v.optional(
+																			v.pipe(
+																				v.picklist(['start', 'end', 'center']),
+																				v.description(
+																					'Defaults to start. start and end follow the page’s writing direction: on a right-to-left page start is the bottom-right corner.'
+																				)
+																			)
+																		),
+																		type: v.literal('card'),
+																	}),
+																	v.strictObject({
+																		edge: v.optional(
+																			v.pipe(
+																				v.picklist(['bottom', 'top']),
+																				v.description('Defaults to bottom.')
+																			)
+																		),
+																		type: v.literal('banner'),
+																	}),
+																	v.strictObject({
+																		side: v.optional(
+																			v.pipe(
+																				v.picklist([
+																					'bottom',
+																					'top',
+																					'start',
+																					'end',
+																				]),
+																				v.description(
+																					'Defaults to bottom. start and end are the inline sides and follow the page’s writing direction.'
+																				)
+																			)
+																		),
+																		type: v.literal('drawer'),
+																	}),
+																])
+															),
+															v.description(
+																"Container the prompt uses when the host's presentation picks none."
+															)
+														)
+													),
+													edgeStyle: v.optional(
+														v.pipe(
+															v.picklist(['inset', 'flush']),
+															v.description(
+																"Edge style when the host's presentation picks none."
+															)
+														)
+													),
+												})
+											),
+											v.description(
+												'Layout defaults and blocking constraint. Absent when the rule sets none. Never part of the policy, choice or notice fingerprints.'
+											)
+										)
+									),
 									validity: /* @__PURE__ */ jsonObject(
 										v.strictObject({
 											choiceMs: v.pipe(
@@ -1266,7 +1570,7 @@ export const consentRecordRequestSchema = /* @__PURE__ */ jsonObject(
 								})
 							)
 						),
-						measurement: v.optional(
+						analytics: v.optional(
 							/* @__PURE__ */ jsonObject(
 								v.strictObject({
 									basis: /* @__PURE__ */ jsonVariant(
@@ -1324,7 +1628,7 @@ export const consentRecordRequestSchema = /* @__PURE__ */ jsonObject(
 				'experience',
 				'functionality',
 				'marketing',
-				'measurement',
+				'analytics',
 			])
 		),
 		consentAction: v.optional(

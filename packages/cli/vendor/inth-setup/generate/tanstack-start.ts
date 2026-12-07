@@ -15,6 +15,10 @@ import type { BoilerplateOptions, BoilerplateTemplate } from './types.ts';
 const root = (options: BoilerplateOptions): string => {
 	const offline = options.mode === 'offline';
 	const scripts = scriptsConstant(options.scripts);
+	const handlerOptions = [
+		...(offline ? ['mode: offline()'] : []),
+		...(scripts ? ['scripts'] : []),
+	];
 	return `${sortImports([
 		...scriptImports(options.scripts),
 		`import {
@@ -26,9 +30,8 @@ const root = (options: BoilerplateOptions): string => {
 		"import { createServerFn } from '@tanstack/react-start';",
 		`import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,${offline ? '\n\toffline,' : ''}
+	InthProvider,
+	PrivacyChoicesLink,${offline ? '\n\toffline,' : ''}
 } from '@inth/tanstack-start';`,
 		`import {
 	consentLoaderOptions,
@@ -36,11 +39,12 @@ const root = (options: BoilerplateOptions): string => {
 } from '@inth/tanstack-start/server';`,
 	])}
 
-// Start's compiler keeps the handler and the bundled policy on the server.
+${scripts ? `${scripts}\n` : ''}// Start's compiler keeps the handler and the bundled policy on the server.
+// It reads the scripts' categories, so its banner offers the browser's choices.
 const getConsentState = createServerFn({ method: 'GET' }).handler(
-	createConsentStateHandler(${offline ? '{ mode: offline() }' : ''})
+	createConsentStateHandler(${handlerOptions.length ? `{ ${handlerOptions.join(', ')} }` : ''})
 );
-${scripts ? `\n${scripts}` : ''}
+
 const RootComponent = () => {
 	const { consent } = Route.useLoaderData();
 	return (
@@ -52,9 +56,8 @@ const RootComponent = () => {
 				${openingTag('InthProvider', ['state={consent}', ...(scripts ? ['scripts={scripts}'] : [])], '\t\t\t\t')}
 					<Outlet />
 					<ConsentBanner />
-					<ConsentDialog />
 					<footer>
-						<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+						<PrivacyChoicesLink />
 					</footer>
 				</InthProvider>
 				<Scripts />

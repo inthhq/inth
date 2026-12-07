@@ -1,6 +1,6 @@
 {
 	"name": "@inth/tanstack-start",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "TanStack cookie consent banner for TanStack Start, built on Inth. Server-rendered banner, request middleware and a preference center.",
 	"keywords": [
 		"banner",
@@ -59,7 +59,12 @@
 		"src/iab/styles.tw3.css",
 		"docs",
 		"AGENTS.md",
-		"SKILL.md"
+		"SKILL.md",
+		"!**/__tests__/**",
+		"!**/__mocks__/**",
+		"!**/*.test.*",
+		"!**/*.spec.*",
+		"!**/*.stories.*"
 	],
 	"type": "module",
 	"sideEffects": [
@@ -102,11 +107,6 @@
 			"import": "./dist/headless.js",
 			"default": "./dist/headless.js"
 		},
-		"./components/consent-dialog-link": {
-			"types": "./dist-types/components/consent-dialog-link.d.ts",
-			"import": "./dist/components/consent-dialog-link.js",
-			"default": "./dist/components/consent-dialog-link.js"
-		},
 		".": {
 			"types": "./dist-types/index.d.ts",
 			"import": "./dist/index.js",
@@ -148,6 +148,11 @@
 			"import": "./dist/generated.js",
 			"default": "./dist/generated.js"
 		},
+		"./user-config": {
+			"types": "./dist-types/user-config.d.ts",
+			"import": "./dist/user-config.js",
+			"default": "./dist/user-config.js"
+		},
 		"./engine": {
 			"types": "./dist-types/engine.d.ts",
 			"import": "./dist/engine.js",
@@ -160,8 +165,7 @@
 		}
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "pnpm run prebuild && rslib build && node ../../../scripts/normalize-dist-types.mjs && bun ../shared/generate-distribution-css.ts && node ../shared/restore-client-directives.mjs src dist && node ../shared/write-translation-entries.mjs dist dist-types",

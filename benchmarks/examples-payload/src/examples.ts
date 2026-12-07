@@ -43,6 +43,7 @@ const RUNTIMES: Record<
 	// The page loads inth.js from the backend, so there is no client build.
 	html: { ...portEnv(4523), clientDirs: [] },
 	javascript: { ...vitePreview(4524), clientDirs: ['dist'] },
+	'javascript-policies': { ...vitePreview(4532), clientDirs: ['dist'] },
 	// `next start --port 3100` is fixed in the example's script.
 	nextjs: {
 		clientDirs: ['.next/static'],

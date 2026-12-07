@@ -37,11 +37,11 @@ export const Default: Story = {
 				contentClass: variants.content(),
 				contentInnerClass: variants.contentInner(),
 				contentViewportClass: variants.contentViewport(),
-				description: consentTypes.measurement.description,
+				description: consentTypes.analytics.description,
 				open,
 				openState,
 				rootClass: variants.root(),
-				title: consentTypes.measurement.title,
+				title: consentTypes.analytics.title,
 				toggle,
 				triggerClass: variants.trigger(),
 			};

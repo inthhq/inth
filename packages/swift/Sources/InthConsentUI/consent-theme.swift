@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(InthCore)
+import InthCore
+#endif
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
 import UIKit
@@ -144,19 +147,17 @@ public struct ConsentTheme: Equatable, Sendable {
             self.textOnDecision = textOnDecision
         }
 
-        /// Text of an On or Partly on status tag. The tag sits on a 14% tint of `primary`, and the
-        /// primary alone does not reach 4.5:1 on its own tint at caption size, so the label is the
-        /// primary pulled toward `text`. Derived, so a host theme gets the same floor for free.
-        var statusTagText: ConsentThemeColor { primary.blended(toward: text, fraction: 0.3) }
-
-        /// Warm paper, ink decisions, and the c15t blue for links and switches.
+        /// Warm paper, ink decisions, and the web's blue for links and switches. `primary` is the
+        /// web's `--inth-primary` (`#2563EB`) in light. In dark it is the web's dark
+        /// `--inth-primary-text` (`#8AB4FF`), not the dark `--inth-primary` fill (`#2F66DF`):
+        /// native draws links in `primary`, and the fill is only about 3.3:1 on the dark surface.
         public static let `default` = Colors(
             canvas: ConsentThemeColor(light: 0xF8F4EE, dark: 0x171411),
             surface: ConsentThemeColor(light: 0xFFFFFF, dark: 0x211D18),
             surfaceMuted: ConsentThemeColor(light: 0xEFE9DF, dark: 0x2B2620),
             text: ConsentThemeColor(light: 0x1E1B17, dark: 0xF3EEE6),
             textMuted: ConsentThemeColor(light: 0x6B655D, dark: 0xA49D93),
-            primary: ConsentThemeColor(light: 0x335CFF, dark: 0x8CA2FF),
+            primary: ConsentThemeColor(light: 0x2563EB, dark: 0x8AB4FF),
             textOnPrimary: ConsentThemeColor(light: 0xFFFFFF, dark: 0x0A1033),
             decision: ConsentThemeColor(light: 0x1E1B17, dark: 0xF3EEE6),
             textOnDecision: ConsentThemeColor(light: 0xF8F4EE, dark: 0x171411))
@@ -309,43 +310,47 @@ public struct ConsentTheme: Equatable, Sendable {
         public static let hidden = Brand(isHidden: true)
     }
 
-    /// Provider identity in the small provider tag, separate from the app's ``Brand``.
+    /// Who the provider tag names, separate from the app's ``Brand``. The Inth backend
+    /// picks it; see ``ConsentBranding``.
     public enum Branding: Equatable, Sendable {
-        /// The bundled c15t mark and name.
-        case c15t
-        /// The bundled Inth mark and name.
+        /// The bundled Inth mark and name. The mobile SDKs draw no other provider's mark.
         case inth
-        /// A provider's name and optional image from the app's asset catalogue.
-        case custom(name: String, markImageName: String? = nil)
 
         /// The provider name displayed and announced in the provider tag.
         public var name: String {
             switch self {
-            case .c15t: return "c15t"
             case .inth: return "Inth"
-            case .custom(let name, _): return name
             }
         }
 
-        static func provider(_ value: String) -> Branding? {
-            switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-            case "c15t": return .c15t
-            case "inth", "consent": return .inth
-            default: return nil
+        /// The site the Consent-by pill opens, as the web tag links it.
+        var site: URL {
+            switch self {
+            case .inth: return URL(string: "https://inth.com")!
             }
         }
     }
 
-    /// How the first choice is presented. Every layout shows the same text, the same partner link
-    /// and the same equal Accept all and Reject all; only the container changes. Settings opened
-    /// from it always take the full screen. At accessibility text sizes every layout is `page`.
-    public enum FirstLayer: String, CaseIterable, Sendable {
-        /// A full-screen page.
-        case page
-        /// A floating sheet at the bottom, with the app dimmed behind it.
-        case sheet
-        /// A centred card in the manner of a system permission alert, with the app dimmed behind it.
-        case prompt
+    /// How the first layer and the notice are drawn. The app chooses it; a policy's container,
+    /// position and edge style do not apply on mobile. The policy still decides whether the first
+    /// layer blocks the app, whichever presentation is chosen.
+    public enum Presentation: String, CaseIterable, Sendable {
+        /// A full page. The default. A policy that does not block gets a close button.
+        case fullPage
+        /// A card at the bottom of the screen, over the app. A policy that does not block leaves
+        /// the app usable behind it, with no scrim, and gets a close button; one that blocks dims
+        /// the app and closes only with a choice.
+        case card
+
+        /// A value from `Info.plist`: `fullPage` or `card`, any case. The retired `firstLayer`
+        /// values still read: `page` as the full page, `sheet` and `prompt` as the card.
+        init?(plist value: String) {
+            switch value.lowercased() {
+            case "fullpage", "page": self = .fullPage
+            case "card", "sheet", "prompt": self = .card
+            default: return nil
+            }
+        }
     }
 
     /// Where Save Settings sits in Privacy Settings. Reject All and Accept All stay together at the
@@ -358,8 +363,6 @@ public struct ConsentTheme: Equatable, Sendable {
     }
 
     /// Where the stock colours come from. A theme whose ``colors`` a host has set keeps them.
-    /// The ``FirstLayer/sheet`` and ``FirstLayer/prompt`` layouts sit over the app, so they
-    /// always take the `system` colours.
     public enum Appearance: String, CaseIterable, Sendable {
         /// Warm paper and ink.
         case paper
@@ -394,21 +397,38 @@ public struct ConsentTheme: Equatable, Sendable {
     public var slots: [Slot: SlotStyle]
     public var brand: Brand
     public var copy: Copy
-    /// Provider name and logo in the attribution tag. The app identity above the headline is ``brand``.
-    public var branding: Branding
-    /// Whether the small provider attribution appears under the first-layer actions.
-    public var showsBranding: Bool
-    /// Container of the first choice.
-    public var firstLayer: FirstLayer
+    /// The provider tag, as the Inth backend's `branding` names it. An app cannot hide or
+    /// rename it: the presenter sets it from the snapshot, as the web takes it from `/init` alone.
+    var tag: ConsentBranding = .default
+    /// The provider the tag and the stock identity mark draw: Inth, whatever the backend's
+    /// `branding` says, unless it hides the tag.
+    var branding: Branding { .inth }
+    /// Whether the tag shows.
+    var showsBranding: Bool { tag.showsTag }
+    /// The provider mark the identity above the title falls back to when the app sets no mark
+    /// and has no icon: the Inth mark, or none when the backend's branding hides the tag.
+    var identityMark: Branding? { showsBranding ? branding : nil }
+    /// How the first layer and the notice are drawn: a full page, the default, or a card. See
+    /// ``Presentation``.
+    public var presentation: Presentation
     /// Source of the stock colours.
     public var appearance: Appearance
     /// Position of Save Settings in Privacy Settings.
     public var savePlacement: SavePlacement
+    /// The button looks a policy's `appearance` asks for. Only ``applyingPolicy(_:host:)`` sets it.
+    var policyButtons: PolicyButtons?
+    /// The button corners a policy's `buttonRadius` asks for, which then replace the capsule on cards.
+    var policyButtonRadius: CGFloat?
+    /// The appearances in which a ``FirstLayer/prompt`` card draws `colors.surface` in place of the
+    /// system material: those a policy palette gave a surface, whose text colours are chosen for
+    /// it. Elsewhere the prompt stays translucent. The system page's footer follows the same
+    /// rule. Only ``applyingPolicy(_:host:)`` sets it.
+    var promptSurface = PromptCardSurface()
 
     public init(colors: Colors = .default, radius: Radius = Radius(), spacing: Spacing = Spacing(),
         typography: Typography = Typography(), slots: [Slot: SlotStyle] = [:],
-        brand: Brand = Brand(), copy: Copy = .default, showsBranding: Bool = true, branding: Branding = .inth,
-        firstLayer: FirstLayer = .page, appearance: Appearance = .system,
+        brand: Brand = Brand(), copy: Copy = .default,
+        presentation: Presentation = .fullPage, appearance: Appearance = .system,
         savePlacement: SavePlacement = .top) {
         self.colors = colors
         self.radius = radius
@@ -417,9 +437,7 @@ public struct ConsentTheme: Equatable, Sendable {
         self.slots = slots
         self.brand = brand
         self.copy = copy
-        self.showsBranding = showsBranding
-        self.branding = branding
-        self.firstLayer = firstLayer
+        self.presentation = presentation
         self.appearance = appearance
         self.savePlacement = savePlacement
     }
@@ -470,20 +488,15 @@ public struct ConsentTheme: Equatable, Sendable {
         public static let brandMark = "com.inth.consent.brandMark"
         public static let headline = "com.inth.consent.headline"
         public static let introduction = "com.inth.consent.introduction"
-        /// `page`, `sheet` or `prompt`.
+        /// `fullPage` or `card`.
+        public static let presentation = "com.inth.consent.presentation"
+        /// The retired key for ``presentation``, still read when that one is absent: `page`,
+        /// `sheet` or `prompt`.
         public static let firstLayer = "com.inth.consent.firstLayer"
         /// `c15t` or `system`.
         public static let appearance = "com.inth.consent.appearance"
         /// `bottom` or `top`.
         public static let savePlacement = "com.inth.consent.savePlacement"
-        /// A Boolean. `false` hides the provider tag.
-        public static let branding = "com.inth.consent.branding"
-        /// `c15t` or `inth`. `consent` is an alias for `inth`.
-        public static let brandingProvider = "com.inth.consent.brandingProvider"
-        /// Custom provider name, independent from the app's `brandName`.
-        public static let brandingName = "com.inth.consent.brandingName"
-        /// Custom provider asset-catalogue image name.
-        public static let brandingMark = "com.inth.consent.brandingMark"
     }
 
     /// Apply any ``InfoPlistKey`` values in `dictionary` over this theme.
@@ -530,16 +543,8 @@ public struct ConsentTheme: Equatable, Sendable {
         if let flag = flag(dictionary[InfoPlistKey.brand]) { theme.brand.isHidden = !flag }
         if let text = string(dictionary[InfoPlistKey.headline]) { theme.copy.headline = text }
         if let text = string(dictionary[InfoPlistKey.introduction]) { theme.copy.introduction = text }
-        if let text = string(dictionary[InfoPlistKey.brandingProvider]), let provider = Branding.provider(text) {
-            theme.branding = provider
-        }
-        if let name = string(dictionary[InfoPlistKey.brandingName]) {
-            theme.branding = .custom(name: name, markImageName: string(dictionary[InfoPlistKey.brandingMark]))
-        } else if let mark = string(dictionary[InfoPlistKey.brandingMark]), case .custom(let name, _) = theme.branding {
-            theme.branding = .custom(name: name, markImageName: mark)
-        }
-        if let flag = flag(dictionary[InfoPlistKey.branding]) { theme.showsBranding = flag }
-        if let layout = string(dictionary[InfoPlistKey.firstLayer]).flatMap({ FirstLayer(rawValue: $0.lowercased()) }) { theme.firstLayer = layout }
+        if let presentation = (string(dictionary[InfoPlistKey.presentation]) ?? string(dictionary[InfoPlistKey.firstLayer]))
+            .flatMap(Presentation.init(plist:)) { theme.presentation = presentation }
         if let appearance = string(dictionary[InfoPlistKey.appearance]).flatMap({ Appearance(rawValue: $0.lowercased()) }) { theme.appearance = appearance }
         if let placement = string(dictionary[InfoPlistKey.savePlacement]).flatMap({ SavePlacement(rawValue: $0.lowercased()) }) { theme.savePlacement = placement }
         return theme
@@ -618,7 +623,7 @@ public struct ConsentTheme: Equatable, Sendable {
     /// colours a host has set, is returned unchanged.
     /// - Parameter tint: The app's accent colour as light and dark sRGB values.
     func withSystemAppearance(tint: ConsentThemeColor) -> ConsentTheme {
-        guard appearance == .system || firstLayer != .page, colors == .default else { return self }
+        guard appearance == .system, colors == .default else { return self }
         var theme = self
         let decision = ConsentThemeColor(
             light: Self.adjusted(tint.light, against: 0xFFFFFF, ratio: minimumDecisionContrast, lighten: false),
@@ -650,39 +655,6 @@ public struct ConsentTheme: Equatable, Sendable {
             Self.contrastRatio(decisionLabel.dark, decisionFill.dark))
     }
 
-    /// The label of Reject all and Accept all on a sheet or a prompt. There the two are tonal: the
-    /// text colour on a tint of the surface. A host palette whose text colour falls under 5:1 on
-    /// that tint in an appearance gets black or white there, whichever reads better.
-    /// - Parameter prompt: The prompt tints with the text colour; the sheet tints with the accent.
-    func cardDecisionLabel(prompt: Bool) -> ConsentThemeColor {
-        let tint = cardTint(prompt: prompt)
-        return ConsentThemeColor(light: Self.cardDecision(text: colors.text.light, tint: tint.light).label,
-            dark: Self.cardDecision(text: colors.text.dark, tint: tint.dark).label)
-    }
-
-    /// The fill the card actions draw, as an opaque colour: the tint over the card's surface, moved
-    /// toward white or black where a mid-grey tint would leave neither black nor white at 5:1.
-    func cardDecisionFill(prompt: Bool) -> ConsentThemeColor {
-        let tint = cardTint(prompt: prompt)
-        return ConsentThemeColor(light: Self.cardDecision(text: colors.text.light, tint: tint.light).fill,
-            dark: Self.cardDecision(text: colors.text.dark, tint: tint.dark).fill)
-    }
-
-    private func cardTint(prompt: Bool) -> ConsentThemeColor {
-        if prompt { return colors.surface.blended(toward: colors.text, fraction: 0.1) }
-        return ConsentThemeColor(
-            light: colors.surface.blended(toward: colors.primary, fraction: 0.16).light,
-            dark: colors.surface.blended(toward: colors.primary, fraction: 0.28).dark)
-    }
-
-    /// A label and fill at 5:1 or more in one appearance.
-    private static func cardDecision(text: UInt32, tint: UInt32) -> (label: UInt32, fill: UInt32) {
-        if contrastRatio(text, tint) >= minimumDecisionContrast { return (text, tint) }
-        let black = contrastRatio(0x000000, tint) >= contrastRatio(0xFFFFFF, tint)
-        let label: UInt32 = black ? 0x000000 : 0xFFFFFF
-        return (label, adjusted(tint, against: label, ratio: minimumDecisionContrast, lighten: black))
-    }
-
     /// This theme, or this theme with the stock decision colours when the host's fall under 5:1
     /// in either appearance. Accept all and Reject all share these colours, so both stay readable.
     /// - Parameter report: Told once per process when a fallback happens.
@@ -696,6 +668,161 @@ public struct ConsentTheme: Equatable, Sendable {
         theme.slots[.buttonPrimary]?.backgroundColor = nil
         report(String(format: "Inth: decision colours reach %.2f:1, under the 5:1 IAB TCF minimum. Using the stock decision colours.", ratio))
         return theme
+    }
+}
+
+/// How one button is drawn, as the web's button `data-mode` and `data-variant`: filled, outlined
+/// or ghost, in the accent (`primary`) or the text colour (`neutral`).
+struct ButtonLook: Equatable, Sendable {
+    enum Mode: Equatable, Sendable { case filled, outlined, ghost }
+    enum Tone: Equatable, Sendable { case primary, neutral }
+    let mode: Mode
+    let tone: Tone
+}
+
+/// Whether a prompt card draws its surface, in light and in dark appearance.
+struct PromptCardSurface: Equatable, Sendable {
+    var light = false
+    var dark = false
+
+    func draws(dark isDark: Bool) -> Bool { isDark ? dark : light }
+}
+
+/// How the first-layer page is set: `system` centres it in the platform's own colours and type,
+/// `standard` sets it in the theme's.
+enum FirstLayerChrome: Equatable { case standard, system }
+
+/// What the first layer's pinned decisions are drawn on.
+enum FirstLayerFooterFill: Equatable {
+    case bar, canvas
+}
+
+extension ConsentTheme {
+    /// The page's footer is its canvas. The system page's footer is the bar material, except in an
+    /// appearance whose policy palette sets the surface: its label colours are for that surface,
+    /// which the page's canvas draws, so the footer draws it too.
+    func firstLayerFooterFill(_ chrome: FirstLayerChrome, dark: Bool) -> FirstLayerFooterFill {
+        switch chrome {
+        case .system: promptSurface.draws(dark: dark) ? .canvas : .bar
+        case .standard: .canvas
+        }
+    }
+}
+
+/// The looks a policy gives the first layer's buttons, as `policyConsentActions` on the web.
+/// Accept, Reject and a notice's acknowledge are the strong buttons and wear the policy's
+/// `buttonStyle`. Customize is the quiet one: outlined, or ghost beside ghost buttons.
+/// `emphasis: accept` makes Reject quiet too. A policy that sets only `emphasis` is drawn filled.
+struct PolicyButtons: Equatable, Sendable {
+    let accept: ButtonLook
+    let reject: ButtonLook
+    let customize: ButtonLook
+    let dismiss: ButtonLook
+
+    init?(_ appearance: ConsentEnvelopeScreen.Appearance) {
+        guard appearance.buttonStyle != nil || appearance.emphasis != nil else { return nil }
+        let style = appearance.buttonStyle ?? .filled
+        let strong = ButtonLook(mode: style == .filled ? .filled : style == .outlined ? .outlined : .ghost, tone: .primary)
+        let quiet = ButtonLook(mode: style == .ghost ? .ghost : .outlined, tone: .neutral)
+        accept = strong
+        dismiss = strong
+        customize = quiet
+        reject = appearance.emphasis == .accept ? quiet : strong
+    }
+}
+
+extension ConsentTheme {
+    /// This theme with the tag the backend's `branding` names. `nil` is no `/init` yet: Inth.
+    func withTag(_ branding: ConsentBranding?) -> ConsentTheme {
+        var theme = self
+        theme.tag = branding ?? .default
+        return theme
+    }
+
+    /// `colour` as `#rrggbb`, or `nil`.
+    private static func rgb(_ text: String) -> UInt32? {
+        guard let color = ConsentThemeColor(hex: text), !text.contains(",") else { return nil }
+        return color.light
+    }
+
+    /// Black or white, whichever reads better on `background`, as `getContrastColor` on the web.
+    static func contrastLabel(on background: UInt32) -> UInt32 {
+        contrastRatio(0x000000, background) >= contrastRatio(0xFFFFFF, background) ? 0x000000 : 0xFFFFFF
+    }
+
+    /// This theme with a policy's `appearance` under what the app set in code, field by field, as
+    /// `mergePolicyAppearanceTheme` and the policy fallback variables do on the web.
+    ///
+    /// `self` is the theme the screens would draw (stock colours already resolved). `host` is the
+    /// theme the app passed. A colour, radius or slot the app moved off its stock value wins; every
+    /// other field takes the policy's. A palette only for light leaves dark mode stock, and the
+    /// reverse. `border` has no native token yet and is not drawn.
+    func applyingPolicy(_ appearance: ConsentEnvelopeScreen.Appearance?, host: ConsentTheme) -> ConsentTheme {
+        guard let appearance else { return self }
+        var theme = self
+        let stock = Colors.default
+        func paint(_ path: WritableKeyPath<Colors, ConsentThemeColor>, _ value: (ConsentEnvelopeScreen.Appearance.Palette) -> UInt32?) {
+            guard host.colors[keyPath: path] == stock[keyPath: path] else { return }
+            if let light = appearance.light.flatMap(value) { theme.colors[keyPath: path].light = light }
+            if let dark = appearance.dark.flatMap(value) { theme.colors[keyPath: path].dark = dark }
+        }
+        paint(\.surface) { Self.rgb($0.surface) }
+        // A prompt draws the palette's surface where it set one: its text colours are for it.
+        if host.colors.surface == stock.surface {
+            theme.promptSurface.light = appearance.light.flatMap { Self.rgb($0.surface) } != nil
+            theme.promptSurface.dark = appearance.dark.flatMap { Self.rgb($0.surface) } != nil
+        }
+        // The page behind a full-screen first layer is the consent surface too.
+        paint(\.canvas) { Self.rgb($0.surface) }
+        paint(\.text) { Self.rgb($0.text) }
+        paint(\.textMuted) { Self.rgb($0.textMuted) }
+        paint(\.primary) { Self.rgb($0.button) }
+        paint(\.textOnPrimary) { Self.rgb($0.button).map(Self.contrastLabel(on:)) }
+        paint(\.decision) { Self.rgb($0.button) }
+        paint(\.textOnDecision) { Self.rgb($0.button).map(Self.contrastLabel(on:)) }
+        if let radius = appearance.radius, host.radius.lg == nil { theme.radius.lg = CGFloat(radius) }
+        if let radius = appearance.buttonRadius, host.radius.md == Radius().md {
+            theme.radius.md = CGFloat(radius)
+            theme.policyButtonRadius = CGFloat(radius)
+        }
+        theme.policyButtons = PolicyButtons(appearance)
+        return theme
+    }
+
+    /// The label of a button in a policy `look`, unless the app set one on its slot. A filled
+    /// button's label sits on its fill; an outlined or ghost one's sits on the surface.
+    /// `decision` is Accept and Reject, which keep the decision colours.
+    func policyLookLabel(_ look: ButtonLook, decision: Bool) -> ConsentThemeColor {
+        let fill = decision ? colors.decision : colors.primary
+        if look.mode == .filled { return look.tone == .primary ? (decision ? colors.textOnDecision : colors.textOnPrimary) : colors.surface }
+        // The fill colour as text straight on the surface: kept only where it reads there.
+        return look.tone == .primary ? readableOnSurface(fill) : colors.text
+    }
+
+    /// `color` where it reaches `floor` on the surface, else the text colour where that does,
+    /// else black or white, whichever reads better. Android's `readableOnSurface`.
+    func readableOnSurface(_ color: ConsentThemeColor, floor: Double = ConsentTheme.minimumDecisionContrast) -> ConsentThemeColor {
+        func pick(_ wanted: UInt32, _ text: UInt32, _ surface: UInt32) -> UInt32 {
+            if Self.contrastRatio(wanted, surface) >= floor { return wanted }
+            if Self.contrastRatio(text, surface) >= floor { return text }
+            return Self.contrastLabel(on: surface)
+        }
+        return ConsentThemeColor(
+            light: pick(color.light, colors.text.light, colors.surface.light),
+            dark: pick(color.dark, colors.text.dark, colors.surface.dark)
+        )
+    }
+
+    /// The look a first-layer button takes from the policy, or `nil` for the stock look.
+    func policyLook(for kind: String) -> ButtonLook? {
+        guard let buttons = policyButtons else { return nil }
+        switch kind {
+        case "accept-all": return buttons.accept
+        case "reject-all": return buttons.reject
+        case "settings-link": return buttons.customize
+        case "acknowledge": return buttons.dismiss
+        default: return nil
+        }
     }
 }
 
@@ -772,21 +899,6 @@ extension ConsentTheme {
         }
         guard let size else { return weight.map { Font.system(style).weight($0) } ?? .system(style) }
         return .system(size: style.scaled(size), weight: weight ?? .regular)
-    }
-
-    /// The UIKit font for one text role, for text UIKit lays out itself: the same family and size
-    /// ``font(_:weight:slot:)`` gives SwiftUI, scaled with Dynamic Type so a view with
-    /// `adjustsFontForContentSizeCategory` keeps following it.
-    func uiFont(_ style: Font.TextStyle, weight: UIFont.Weight = .regular) -> UIFont {
-        let size = style.size(in: typography.fontSize) ?? style.defaultSize
-        let base: UIFont
-        if let family = typography.fontFamily, let custom = UIFont(name: family, size: size) {
-            let traits: [UIFontDescriptor.TraitKey: Any] = [.weight: weight]
-            base = UIFont(descriptor: custom.fontDescriptor.addingAttributes([.traits: traits]), size: size)
-        } else {
-            base = .systemFont(ofSize: size, weight: weight)
-        }
-        return UIFontMetrics(forTextStyle: style.uiKit).scaledFont(for: base)
     }
 
     /// The first-layer headline in ``Typography/headlineFont``.

@@ -71,7 +71,7 @@ export const installBenchNativeModule = function installBenchNativeModule(
 						'necessary',
 						'functionality',
 						'experience',
-						'measurement',
+						'analytics',
 						'marketing',
 					],
 					ok: true,

@@ -1,10 +1,5 @@
 :root {
 	--preference-item-gap: 0.75rem;
-	--preference-item-leading-gap: var(--inth-space-sm);
-	--preference-item-content-color: var(--inth-text-muted);
-	--preference-item-duration: var(--inth-duration-normal);
-	--preference-item-ease: var(--inth-easing);
-	--preference-item-focus-ring: var(--inth-primary);
 }
 
 @layer components {
@@ -20,19 +15,22 @@
 	.trigger {
 		display: flex;
 		align-items: flex-start;
-		gap: var(--preference-item-leading-gap);
+		gap: var(--preference-item-leading-gap, var(--inth-space-sm));
 		min-width: 0;
 		width: 100%;
 		background: none;
 		border: 0;
 		padding: 0;
-		text-align: left;
+		/* A button does not inherit type styles, so without this the
+		   category titles render in the user agent's button font. */
+		font: inherit;
+		text-align: start;
 		color: var(--inth-text);
 		cursor: pointer;
 	}
 
 	.trigger:focus-visible {
-		outline: 2px solid var(--preference-item-focus-ring);
+		outline: 2px solid var(--preference-item-focus-ring, var(--inth-primary));
 		outline-offset: 2px;
 	}
 
@@ -83,8 +81,9 @@
 		display: grid;
 		grid-template-rows: 0fr;
 		overflow: hidden;
-		transition: grid-template-rows var(--preference-item-duration)
-			var(--preference-item-ease);
+		transition: grid-template-rows
+			var(--preference-item-duration, var(--inth-duration-normal))
+			var(--preference-item-ease, var(--inth-easing));
 	}
 
 	.content[data-state='open'] {
@@ -101,7 +100,7 @@
 	}
 
 	.contentInner {
-		color: var(--preference-item-content-color);
+		color: var(--preference-item-content-color, var(--inth-text-muted));
 	}
 
 	@media (prefers-reduced-motion: reduce) {

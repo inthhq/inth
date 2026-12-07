@@ -118,7 +118,7 @@ export const demoGvl = {
  * became required.
  */
 export const demoIabPolicy = {
-	categories: ['marketing', 'measurement'],
+	categories: ['marketing', 'analytics'],
 	id: 'demo-iab',
 	match: { fallback: true, isDefault: true },
 	model: 'iab',

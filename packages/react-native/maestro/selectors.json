@@ -1,5 +1,5 @@
 {
-	"$comment": "Stable selectors on the stock native consent screens: SwiftUI accessibilityIdentifier on iOS, Compose testTag exposed as resource-id on Android. scripts/native-consent-selectors.test.ts fails when one disappears from either platform, from docs/frameworks/react-native/e2e-testing.mdx, or when a flow here uses an id not listed. <name> segments are filled at runtime.",
+	"$comment": "Stable selectors on the stock native consent screens: SwiftUI accessibilityIdentifier on iOS, Compose testTag exposed as resource-id on Android. scripts/native-consent-selectors.test.ts fails when one disappears from a platform it lists (both when `platforms` is absent), from docs/frameworks/react-native/e2e-testing.mdx, or when a flow here uses an id not listed. <name> segments are filled at runtime.",
 	"selectors": [
 		{
 			"id": "inth.first-layer",
@@ -29,17 +29,20 @@
 		{
 			"id": "inth.first-layer.description",
 			"screen": "first-layer",
-			"description": "IAB only: the disclosure sentence with the partner count"
+			"description": "IAB only: the disclosure sentence with the partner count",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.first-layer.summary.item.<index>",
 			"screen": "first-layer",
-			"description": "IAB only: one purpose in the summary card, from 0"
+			"description": "IAB only: one purpose in the summary card, from 0",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.first-layer.partner-count",
 			"screen": "first-layer",
-			"description": "IAB only: opens the partner list"
+			"description": "IAB only: opens the partner list",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.notice",
@@ -69,12 +72,14 @@
 		{
 			"id": "inth.prefs.category.<category>.locked",
 			"screen": "preferences",
-			"description": "Status of the necessary category, which cannot be changed. Only necessary carries it on both platforms"
+			"description": "Status of the necessary category, which cannot be changed. Only necessary carries it on both platforms",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.prefs.category.<category>.restricted",
 			"screen": "preferences",
-			"description": "An optional category the policy or a privacy signal keeps off: the row on iOS, its note on Android"
+			"description": "An optional category the policy or a privacy signal keeps off: the row on iOS, its note on Android",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.prefs.accept-all",
@@ -99,67 +104,80 @@
 		{
 			"id": "inth.prefs.discard.confirm",
 			"screen": "preferences",
-			"description": "Discard unsaved changes"
+			"description": "Discard unsaved changes",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.prefs.discard.keep",
 			"screen": "preferences",
-			"description": "Keep editing"
+			"description": "Keep editing",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab",
 			"screen": "iab-preferences",
-			"description": "IAB preferences list"
+			"description": "IAB preferences list",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.accept-all",
 			"screen": "iab-preferences",
-			"description": "Accept all"
+			"description": "Accept all",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.reject-all",
 			"screen": "iab-preferences",
-			"description": "Reject all"
+			"description": "Reject all",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.save",
 			"screen": "iab-preferences",
-			"description": "Save choices"
+			"description": "Save choices",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.purpose.<purpose>.consent",
 			"screen": "iab-preferences",
-			"description": "Consent switch for an IAB purpose, by purpose ID"
+			"description": "Consent switch for an IAB purpose, by purpose ID",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.special-feature.<feature>.switch",
 			"screen": "iab-preferences",
-			"description": "Opt-in switch for a special feature"
+			"description": "Opt-in switch for a special feature",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.partners",
 			"screen": "iab-preferences",
-			"description": "Opens the IAB partner list"
+			"description": "Opens the IAB partner list",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.vendors",
 			"screen": "iab-partners",
-			"description": "The IAB partner list"
+			"description": "The IAB partner list",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.vendors.search",
 			"screen": "iab-partners",
-			"description": "Partner search field"
+			"description": "Partner search field",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.vendors.vendor.<vendor>",
 			"screen": "iab-partners",
-			"description": "One partner row, by GVL vendor ID"
+			"description": "One partner row, by GVL vendor ID",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.iab.vendors.back",
 			"screen": "iab-partners",
-			"description": "Back to IAB preferences"
+			"description": "Back to IAB preferences",
+			"platforms": ["android"]
 		},
 		{
 			"id": "inth.privacy-policy",

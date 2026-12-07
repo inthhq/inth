@@ -44,7 +44,7 @@ const consentCategories = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 
@@ -69,7 +69,7 @@ if (benchMode === 'manifest' || benchMode === 'scripts') {
 		options.networkBlocker = {
 			rules: [
 				{
-					category: 'measurement',
+					category: 'analytics',
 					domain: '127.0.0.1',
 					pathIncludes: '/bench-beacon.txt',
 				},
@@ -77,7 +77,7 @@ if (benchMode === 'manifest' || benchMode === 'scripts') {
 		};
 		options.scripts = [
 			{
-				category: 'measurement',
+				category: 'analytics',
 				id: 'bench-third-party',
 				src: '/bench-third-party.js',
 			},
@@ -90,7 +90,7 @@ if (benchMode === 'manifest' || benchMode === 'scripts') {
 			clientEntrypoint: fileURLToPath(
 				new URL('src/gate-client.ts', import.meta.url)
 			),
-			consentCategories: ['necessary', 'measurement', 'marketing'],
+			consentCategories: ['necessary', 'analytics', 'marketing'],
 			middleware: { skip: ['/api/bench-consent'] },
 			mode: manifest({
 				manifestUrl: `${projectUrl}/v1/consent/manifest`,

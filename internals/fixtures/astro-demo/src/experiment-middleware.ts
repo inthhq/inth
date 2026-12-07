@@ -7,9 +7,9 @@
  * provider would: `?experiment=1` runs the `control` arm (the default
  * banner), `&arm=wall` the `wall` arm. Without the param no experiment runs.
  */
-import { consentMiddleware } from '@inth/astro/middleware';
+import { inthMiddleware } from '@inth/astro/middleware';
 
-export const onRequest = consentMiddleware({
+export const onRequest = inthMiddleware({
 	experimentArm: ({ url }) => {
 		if (url.searchParams.get('experiment') !== '1') {
 			return undefined;

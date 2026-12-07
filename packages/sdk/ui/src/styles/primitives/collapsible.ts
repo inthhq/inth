@@ -1,4 +1,4 @@
-import styles from './collapsible.module.css';
+import styles from '../components/collapsible.module.css';
 
 export type CollapsibleVariantsProps = Record<never, never>;
 

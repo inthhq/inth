@@ -1,11 +1,9 @@
 /**
- * The "Secured by" tag and the brand marks, resolved once for every
+ * The "Consent by" tag and the brand marks, resolved once for every
  * adapter. Each adapter renders this model as its own markup.
  */
 
 import type { KernelBranding } from '@inth/sdk-core';
-
-import type { AllThemeKeys } from '../theme/types';
 
 /** Which mark a brand shows. `consent` is an older name for `inth`. */
 export type BrandMark = 'inth' | 'c15t';
@@ -79,7 +77,10 @@ export const brandMarkSvg = function brandMarkSvg(mark: BrandMark): string {
 	return `<svg aria-hidden="true" fill="none" viewBox="${glyph.viewBox}" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
 };
 
-/** The stock surface a tag sits on. */
+/**
+ * The stock surface a tag sits on. Every surface shows the same floating
+ * tag; the surface only says where its markup goes.
+ */
 export type BrandingSurface =
 	| 'banner'
 	| 'dialog'
@@ -87,105 +88,40 @@ export type BrandingSurface =
 	| 'iab-banner'
 	| 'iab-dialog';
 
-/**
- * What each surface's tag is called: its `data-variant`, its `theme.slots`
- * key, its `components.tag` key and its `data-testid`.
- */
-const SURFACE_TAGS = {
-	banner: {
-		componentKey: 'banner',
-		slot: 'consentBannerTag',
-		testId: 'consent-banner-branding',
-		variant: 'banner-tag',
-	},
-	dialog: {
-		componentKey: 'dialog',
-		slot: 'consentDialogTag',
-		testId: 'consent-dialog-branding',
-		variant: 'dialog-tag',
-	},
-	'iab-banner': {
-		componentKey: 'iab-banner',
-		slot: 'iabConsentBannerTag',
-		testId: 'iab-consent-banner-branding',
-		variant: 'banner-tag',
-	},
-	'iab-dialog': {
-		componentKey: 'iab-dialog',
-		slot: 'iabConsentDialogTag',
-		testId: 'iab-consent-dialog-branding',
-		variant: 'dialog-tag',
-	},
-	widget: {
-		componentKey: 'manager',
-		slot: 'consentWidgetTag',
-		testId: 'consent-widget-branding',
-		variant: 'dialog-tag',
-	},
-} as const satisfies Record<
-	BrandingSurface,
-	{
-		componentKey: string;
-		slot: AllThemeKeys;
-		testId: string;
-		variant: 'banner-tag' | 'dialog-tag';
-	}
->;
+/** Where attribution sits: on top of the banner, or inside the dialog. */
+export type BrandingVariant = 'banner' | 'dialog';
 
-/** The `branding` stylesheet's class names, as each adapter imports them. */
-export type BrandingClassNames = Readonly<Record<string, string | undefined>>;
-
+/** @deprecated Use {@link BrandingVariant}. */
+export type BrandingTagVariant = 'banner-tag' | 'dialog-tag';
 /** Input for {@link resolveBrandingTag}. */
 export interface BrandingTagInput {
-	/** The snapshot's `branding`. */
+	/**
+	 * The `branding` the Inth backend sent. Only the backend hides the tag,
+	 * with `'none'`; nothing a site passes to the SDK does.
+	 */
 	branding: KernelBranding | null | undefined;
-	/** The surface the tag sits on. */
-	surface: BrandingSurface;
 	/**
 	 * The page's hostname, sent as `?ref=`. Leave it out while server HTML
 	 * hydrates, so the client's `href` matches the server's.
 	 */
 	hostname?: string;
-	/** Drop every stock class. */
-	noStyle?: boolean;
-	/** The `branding` stylesheet's class names. */
-	styles: BrandingClassNames;
 }
-
-/** Everything the tag's markup needs. */
-export interface BrandingTag {
-	/** The mark and wordmark to show, also the `data-branding` value. */
-	brand: BrandMark;
-	/** Opens in the same tab, as a site's own links do. */
-	href: string;
-	/** The `data-variant` value. */
-	variant: 'banner-tag' | 'dialog-tag';
-	/** The `theme.slots` key that styles the tag. */
-	slot: AllThemeKeys;
-	/** The `components.tag` key that styles the tag. */
-	componentKey: 'banner' | 'dialog' | 'manager' | 'iab-banner' | 'iab-dialog';
-	testId: string;
-	/** Stock classes, empty under `noStyle`. */
-	classes: {
-		root: string;
-		content: string;
-		copy: string;
-		text: string;
-		wordmark: string;
-		/** The c15t mark's wrapper. */
-		mark: string;
-		/** The c15t wordmark's text. */
-		label: string;
-	};
-}
-
-const join = (...names: (string | undefined)[]): string =>
-	names.filter(Boolean).join(' ');
 
 /**
- * Resolve the "Secured by" tag for one surface.
+ * Everything the tag's markup needs. Each adapter draws it as the
+ * `consent-surface` `.tag`: the words, the mark (`.tagMark`) and the
+ * brand's name for screen readers (`.visuallyHidden`).
+ */
+export interface BrandingTag {
+	/** The mark to show. */
+	brand: BrandMark;
+	href: string;
+}
+
+/**
+ * Resolve the "Consent by" tag.
  *
- * @returns The tag, or `null` when the backend sent `branding: 'none'`.
+ * @returns The tag, or `null` when the Inth backend sent `branding: 'none'`.
  */
 export const resolveBrandingTag = function resolveBrandingTag(
 	input: BrandingTagInput
@@ -194,35 +130,9 @@ export const resolveBrandingTag = function resolveBrandingTag(
 		return null;
 	}
 	const brand = resolveBrandMark(input.branding);
-	const surface = SURFACE_TAGS[input.surface];
-	const { styles } = input;
-	const cls = (...names: (string | undefined)[]): string =>
-		input.noStyle ? '' : join(...names);
 	const ref = input.hostname ? `?ref=${input.hostname}` : '';
 	return {
 		brand,
-		classes: {
-			content: cls(styles.brandingContent),
-			copy: cls(styles.brandingCopy),
-			label: cls(styles.brandingWordmarkLabel),
-			mark: cls(styles.brandingC15TMark),
-			root: cls(
-				styles.branding,
-				styles.brandingTag,
-				surface.variant === 'banner-tag'
-					? styles.brandingTagBanner
-					: styles.brandingTagDialog
-			),
-			text: cls(styles.brandingText),
-			wordmark: cls(
-				styles.brandingWordmark,
-				brand === 'inth' ? styles.brandingInth : styles.brandingC15T
-			),
-		},
-		componentKey: surface.componentKey,
 		href: `https://${brand === 'inth' ? 'inth.com' : 'c15t.com'}${ref}`,
-		slot: surface.slot,
-		testId: surface.testId,
-		variant: surface.variant,
 	};
 };

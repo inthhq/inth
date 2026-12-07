@@ -8,7 +8,7 @@ group: frameworks
 
 **Check.** The error reads `manifest() resolves each visitor on the server and injects an on-demand route at /api/inth/[...path]`. `manifest()` is the default mode, and `astro build` stops when no adapter can serve its route.
 
-**Fix.** Add your host's adapter and set `output: 'server'`. For a static site, set `inth({ mode: hosted() })` or `inth({ mode: manifest({ resolve: 'browser' }) })`. See [Rendering and deployment](/docs/frameworks/astro/rendering).
+**Fix.** Add your host's adapter and set `output: 'server'`. For a static site, set `inth({ mode: hosted() })`. See [Rendering and deployment](/docs/frameworks/astro/rendering).
 
 ## The config fails with "is a function"
 
@@ -44,6 +44,18 @@ A relative or empty URL skips the fetch (or throws `build-time manifests require
 
 **Fix.** Set `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL`, or pass `projectUrl` on `inth()`) to your absolute Inth project URL and ensure the build machine can reach it. To deploy during an outage when `onBuildError: 'fail'` is set, build with `INTH_ON_BUILD_ERROR=runtime`. To always fetch at runtime, set `mode: manifest({ source: 'runtime' })`.
 
+## `UnclaimedSandboxBuildError` during `astro build`
+
+**Cause.** `astro build` refuses an unclaimed, expired, or unreachable temporary sandbox created by `npx @inth/cli init` so a 72-hour sandbox never ships to production. You see one of these errors from `@inth/astro`:
+
+- `this Inth project is an unclaimed temporary sandbox (expires <timestamp>). Run \`npx inth login\` to claim it into your organization before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+- `this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+- `could not verify whether this temporary sandbox project has been claimed (...). Claim it with \`npx inth login\` before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization (or run `npx @inth/cli init` then `npx @inth/cli login` if it expired), then rebuild. If the error says it could not verify claim status, restore outbound connectivity to Inth before rebuilding. For throwaway preview builds, set `INTH_ALLOW_UNCLAIMED=1`.
+
+**Confirm.** Re-run `astro build` and confirm `UnclaimedSandboxBuildError` clears.
+
 ## The build is slow during consent setup
 
 **Check.** On Astro 7.4 or later, run:
@@ -64,13 +76,13 @@ Find `@inth/astro` in the `Integrations` section and check `astro:config:setup`.
 
 ## Why is there no banner?
 
-**Check.** In DevTools Network, inspect `/v1/consent/init` (or `Astro.locals.inth.snapshot.policyRule`) to see which policy matched.
+**Check.** In DevTools Network, inspect `/v1/consent/init` (or `Astro.locals.inth.firstPaint`) to see which policy matched.
 
 **Fix.** Work through these causes in order:
 
 1. **The visitor already chose.** Open a fresh private window.
 2. **The policy asks for no banner.** Rules with `prompt: 'none'` show no banner; see [why the banner may be absent](/docs/concepts/policies#why-the-banner-may-be-absent).
-3. **The policy did not resolve.** If `/v1/consent/init` failed or was blocked, no banner or `ConsentDialogLink` appears and optional categories stay denied.
+3. **The policy did not resolve.** If `/v1/consent/init` failed or was blocked, no banner or `PrivacyChoicesLink` appears and optional categories stay denied.
 4. **The page shares its HTML.** On static or prerendered pages, the banner appears after `/v1/consent/init` returns, not in the first HTML.
 
 On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip-country`, and similar). Send `x-inth-country` locally to test a region, and strip incoming `x-inth-*` headers at your production edge.
@@ -89,7 +101,7 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 ## The config fails with "manifest() needs a backend URL"
 
-**Check.** The server reads `${projectUrl}/v1/consent/manifest` and the browser saves consent to `${projectUrl}/v1/consent/records`, so `astro.config` refuses to load without a URL. `hosted()` fails similarly with `hosted() needs a backend URL`.
+**Check.** The server reads `${projectUrl}/v1/consent/manifest` and the browser saves consent to `${projectUrl}/v1/consent/commands`, so `astro.config` refuses to load without a URL. `hosted()` fails similarly with `hosted() needs a backend URL`.
 
 **Fix.** Set `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset) in `.env`, or pass `projectUrl` to `inth()`. Even `manifest({ snapshot })` needs a project URL because the consent route answers `GET` only and saves go to Inth.
 
@@ -108,10 +120,10 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 | `endpoints: false` | `routePrefix: false` |
 | `buildManifest: false` | `manifest({ source: 'runtime' })` |
 | `buildManifest: true` | `onBuildError: 'fail'` |
-| `ConsentDialogTrigger` from `consent-dialog-trigger.astro` | `ConsentDialogLink` from `@inth/astro/components` |
+| `ConsentDialogTrigger` from `consent-dialog-trigger.astro` | `PrivacyChoicesLink` from `@inth/astro/components` |
 | `hosted({ domain })` | Top-level `projectUrl` |
 | `@inth/astro/api/init`, `@inth/astro/api/manifest`, `@inth/astro/api` | `routePrefix`, `createConsentRouteHandlers`, and manifest helpers from `@inth/astro/server` |
-| `resolveTransportFactory`, `custom`, `C15tModeDescriptor`, `C15tHostedDescriptor`, `C15tManifestDescriptor`, `C15tOfflineDescriptor`, `C15tEndpointOptions` | `ConsentMode` from `@inth/astro` |
+| `resolveTransportFactory`, `custom`, `C15tModeDescriptor`, `C15tHostedDescriptor`, `C15tManifestDescriptor`, `C15tOfflineDescriptor`, `C15tEndpointOptions` | `AstroConsentMode` from `@inth/astro` |
 | `/// <reference types="@inth/astro/middleware" />` in `src/env.d.ts` | Remove it; the integration adds `Astro.locals.inth` types automatically |
 
 ## A vendor loads before the visitor chooses
@@ -132,7 +144,7 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 **Check.** Open the console. Inth logs a warning and skips tags whose `data-inth-category` is not a valid category name.
 
-**Fix.** Set `data-inth-category` to a valid category, such as `measurement`.
+**Fix.** Set `data-inth-category` to a valid category, such as `analytics`.
 
 **Check.** Under a nonce-based CSP, Inth skips gated tags missing the page nonce, logs a warning, and marks them `data-inth-activated="untrusted"`.
 
@@ -142,7 +154,7 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 **Check.** Check for `styles: false` in `inth()`, or look in DevTools Network and Console for a blocked stylesheet or CSP error.
 
-**Fix.** When `styles: false`, import `@inth/astro/styles.css` (and `@inth/astro/primitives.css` for the Svelte dialog) from your global stylesheet. See [load the stylesheet yourself](/docs/frameworks/astro/customize#load-the-stylesheet-yourself).
+**Fix.** When `styles: false`, import `@inth/astro/styles.css` (and `@inth/astro/primitives.css` for the Svelte island's confirmations) from your global stylesheet. See [load the stylesheet yourself](/docs/frameworks/astro/customize#load-the-stylesheet-yourself).
 
 ## The banner loses its padding with Tailwind CSS
 
@@ -152,9 +164,9 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 ## The dark mode is wrong or flashes
 
-**Check.** Verify `ConsentScript` renders inside `<head>` so the color scheme applies before first paint.
+**Check.** Verify `ConsentHead` renders inside `<head>` so the color scheme applies before first paint.
 
-**Fix.** Keep `ConsentScript` in `<head>`. If your site manages its own theme switch, set `colorScheme: 'none'` and toggle `inth-dark` on `<html>` yourself, including after `ClientRouter` navigation. See [set light or dark mode](/docs/frameworks/astro/customize#set-light-or-dark-mode).
+**Fix.** Keep `ConsentHead` in `<head>`. If your site manages its own theme switch, set `colorScheme: 'none'` and toggle `inth-dark` on `<html>` yourself, including after `ClientRouter` navigation. See [set light or dark mode](/docs/frameworks/astro/customize#set-light-or-dark-mode).
 
 ## `getConsentClient()` returns `null`
 
@@ -164,9 +176,9 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 ## The banner shows no links to my policies
 
-**Check.** `ConsentBanner` and `ConsentDialog` render only keys listed in their `legalLinks` prop.
+**Check.** `ConsentBanner` renders only keys listed in its `legalLinks` prop.
 
-**Fix.** Define keys in `inth({ legalLinks })` and pass `legalLinks={['privacyPolicy', 'cookiePolicy']}` to each component. See [ConsentBanner legal links](/docs/frameworks/astro/components/consent-banner#legal-links).
+**Fix.** Define keys in `inth({ legalLinks })` and pass `legalLinks={['privacyPolicy', 'cookiePolicy']}` to `ConsentBanner`. See [ConsentBanner legal links](/docs/frameworks/astro/components/consent-banner#legal-links).
 
 ## An iframe loads before the visitor chooses
 
@@ -185,6 +197,14 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 **Check.** Inth renders inline scripts and `<style id="inth-theme">`. Check whether you use middleware nonces or Astro's `security.csp`.
 
 **Fix.** Under a nonce policy, set `Astro.locals.inth.nonce` in your middleware. Under `security.csp`, the integration registers hashes automatically. Note `ConsentBannerDeferred` does not work under a middleware nonce policy because Astro's server island loader has no nonce. See [Content Security Policy](/docs/frameworks/astro/content-security-policy).
+
+## The banner comes back after a tap, and the choice is not saved
+
+**Check.** Open the console. A warning that starts with `@inth/astro: the consent engine failed to load` means the browser could not download one of Inth's script chunks, for example during a dropped connection or a failed deploy.
+
+After a failed download, the banner stays open and the visitor can tap again once the connection recovers. Until the engine loads, the choice is not recorded, and every consent gate stays closed. Inth does not reload the page to recover, because a reload would discard anything the visitor typed into your page.
+
+**Fix.** None in the page. The next page load downloads the chunk again, and the visitor's choice is recorded when they choose on that page. If the warnings come from a deploy, keep the previous build's `/_astro/` files available until cached pages that link to them expire.
 
 ## More help
 

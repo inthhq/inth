@@ -61,6 +61,10 @@ export const benchConsentTranslations = {
 		title: 'Benchmark Preferences',
 	},
 	consentTypes: {
+		analytics: {
+			description: 'Analytics cookies.',
+			title: 'Measurement',
+		},
 		experience: {
 			description: 'Experience cookies.',
 			title: 'Experience',
@@ -72,10 +76,6 @@ export const benchConsentTranslations = {
 		marketing: {
 			description: 'Advertising cookies.',
 			title: 'Marketing',
-		},
-		measurement: {
-			description: 'Analytics cookies.',
-			title: 'Measurement',
 		},
 		necessary: {
 			description: 'Required cookies.',

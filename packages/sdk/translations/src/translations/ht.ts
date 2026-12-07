@@ -1,4 +1,4 @@
-import type { CompleteTranslations } from '../types';
+import type { CompleteTranslations } from '../translations.model';
 
 export const translations: CompleteTranslations = {
 	common: {
@@ -9,7 +9,7 @@ export const translations: CompleteTranslations = {
 		dismiss: 'Kache',
 		rejectAll: 'Refize tout',
 		save: 'Anrejistre paramèt yo',
-		securedBy: 'Pwoteje pa',
+		securedBy: 'Konsantman pa',
 	},
 	consentGate: {
 		actionButton: 'Aktive konsantman pou {category}',
@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Cookie sa yo ede nou konprann ki jan vizitè yo itilize sit entènèt la pou nou ka amelyore pèfòmans li.',
+			title: 'Analiz',
+		},
 		experience: {
 			description:
 				'Cookie sa yo ede nou ba ou yon pi bon eksperyans epi teste nouvo fonksyon.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Cookie sa yo sèvi pou montre ou piblisite ki enterese ou epi mezire si piblisite sa yo efikas.',
 			title: 'Maketing',
-		},
-		measurement: {
-			description:
-				'Cookie sa yo ede nou konprann ki jan vizitè yo itilize sit entènèt la pou nou ka amelyore pèfòmans li.',
-			title: 'Analiz',
 		},
 		necessary: {
 			description:
@@ -175,9 +175,175 @@ export const translations: CompleteTranslations = {
 		privacyPolicy: 'Politik konfidansyalite',
 		termsOfService: 'Kondisyon itilizasyon',
 	},
+	optOut: {
+		action: 'Refize',
+		done: 'Fini',
+		headingAll: 'Vant ak pataj enfòmasyon pèsonèl ou ak piblisite sible',
+		headingSaleAndShare: 'Vant ak pataj enfòmasyon pèsonèl ou',
+		headingSaleAndTargetedAds: 'Vant enfòmasyon pèsonèl ou ak piblisite sible',
+		lockedByAccount:
+			'Kont ou a te refize pataj la, epi ou ka chanje sa apre ou fin konekte.',
+		lockedByGpc:
+			'Siyal Global Privacy Control navigatè ou a aktive, kidonk sa a rete etenn.',
+		notOptedOut: 'Ou pa refize sou navigatè sa a.',
+		optInCancel: 'Rete refize',
+		optInConfirm: 'Aksepte ankò',
+		optInDescription: 'Konfime mete fen nan refi ou sou navigatè sa a.',
+		optInDescriptionWithRights:
+			'Konfime mete fen nan refi ou pou {rights} sou navigatè sa a.',
+		optInLink: 'Aksepte ankò…',
+		optInTitle: 'Aksepte ankò?',
+		receiptAccount: 'Ou dezabòne sou navigatè sa a ak sou kont ou.',
+		receiptAccountWithRights:
+			'Ou dezabòne pou {rights} sou navigatè sa a ak sou kont ou.',
+		receiptBrowser: 'Ou dezabòne sou navigatè sa a.',
+		receiptBrowserWithRights: 'Ou dezabòne pou {rights} sou navigatè sa a.',
+		recordedLabel: 'Anrejistre',
+		referenceLabel: 'Referans',
+		rightsAll: 'vant, pataj ak piblisite sible',
+		rightsSaleAndShare: 'vant ak pataj',
+		rightsSaleAndTargetedAds: 'vant ak piblisite sible',
+		statusRequest: 'Demann refi a respekte',
+		statusSignal: 'Siyal preferans refi a respekte',
+	},
+	privacyChoices: {
+		acceptAll: 'Aksepte tout',
+		advertisingFollowsSale: 'Piblisite swiv chwa ou fè anwo a.',
+		advertisingTitle: 'Piblisite',
+		allow: 'Pèmèt',
+		alwaysOn: 'Toujou aktive',
+		announceSaved: '{message} Anrejistre.',
+		askAll:
+			'vann oswa pataje enfòmasyon pèsonèl ou yo, menm pou piblisite sible',
+		askSaleAndShare: 'vann oswa pataje enfòmasyon pèsonèl ou yo',
+		askSaleAndTargetedAds:
+			'vann enfòmasyon pèsonèl ou yo oswa itilize yo pou piblisite sible',
+		bannerAllowedRightsOff:
+			'Cookie opsyonèl yo pèmèt. {rights} rete etenn. Ou ka chanje sa nan Chwa Konfidansyalite Ou.',
+		bannerAllowedRightsOffGpc:
+			'Cookie opsyonèl yo pèmèt. {rights} rete etenn akòz siyal Global Privacy Control ou a. Ou ka chanje sa nan Chwa Konfidansyalite Ou.',
+		bannerRejected:
+			'Cookie opsyonèl yo refize. Ou ka chanje sa nan Chwa Konfidansyalite Ou.',
+		barDescription:
+			'Nou itilize cookie pou amelyore eksperyans ou epi analize trafik.',
+		businessFallback: 'sit sa a',
+		choiceRecorded: 'Chwa a fèt.',
+		choicesSaved:
+			'Chwa yo anrejistre. Ou ka chanje yo nan Chwa Konfidansyalite Ou.',
+		choose: 'Chwazi',
+		chooseWhatToAllow: 'Chwazi sa ou vle pèmèt',
+		close: 'Fèmen',
+		confirmDescriptionOptIn:
+			'{business} ap ka {rights}. Ou ka chanje sa nenpòt ki lè.',
+		confirmDescriptionOptOut:
+			'{business} ap ka {rights}. Ou ka refize ankò nenpòt ki lè.',
+		confirmKeepOptedOut: 'Rete refize',
+		confirmTitleOptIn: 'Pèmèt {rights}?',
+		confirmTitleOptOut: 'Pèmèt {rights} ankò?',
+		copyFailed: 'Kopi a pa mache. Seleksyone epi kopye referans ou:',
+		copyFailedAnnouncement:
+			'Kopi a pa mache. Tout referans ou a parèt nan resi a.',
+		copyReference: 'Kopye referans',
+		dialogIntro: 'Chwa ou yo aplike touswit.',
+		dialogTitle: 'Chwa Konfidansyalite Ou',
+		done: 'Fini',
+		dontAllow: 'Pa pèmèt',
+		euDialogIntro:
+			'Chwazi ki cookie opsyonèl {business} ka itilize. Cookie opsyonèl yo rete etenn toutotan ou pa aktive yo.',
+		euDialogTitle: 'Paramèt konfidansyalite',
+		gpcNote:
+			'Navigatè ou a voye yon siyal Global Privacy Control, kidonk {business} {rights} {scope}. Ou pa ka chwazi Pèmèt toutotan siyal la aktive.',
+		justNow: 'kounye a la',
+		nestedSheetNote:
+			'Chanjman yo aplike lè ou anrejistre nan Paramèt konfidansyalite.',
+		noticeBarDescription:
+			'Nou itilize cookie pou fè sit sa a mache, mezire trafik epi pèsonalize piblisite. Ou ka refize nenpòt ki lè.',
+		noticeBarDescriptionGpc:
+			'Nou itilize cookie pou fè sit sa a mache epi mezire trafik. Nou respekte siyal Global Privacy Control ou a.',
+		noticeGpcHonored:
+			'Nou respekte siyal Global Privacy Control navigatè ou a.',
+		noticeRightsAction: 'Pa vann ni pataje done mwen yo',
+		nudge: 'Chwazi youn nan de bouton yo anvan.',
+		optInBarDescription:
+			'{business} mande pèmisyon ou anvan li itilize cookie opsyonèl oswa {rights}.',
+		optInDescription:
+			'Avèk pèmisyon ou, {business} ta itilize cookie opsyonèl pou fonksyon sit la ak analiz, epi li ta ka {rights}. Anyen pa aktive toutotan ou pa pèmèt li.',
+		optInTitle: 'Chwa konfidansyalite ou',
+		optOutOption: 'Refize',
+		panelExpanded: 'Plis opsyon parèt.',
+		policyColumn: 'Politik konfidansyalite',
+		preferencesClose: 'Fèmen preferans yo',
+		preferencesOnCount: '{count} aktive',
+		preferencesSheetIntro: 'Chanjman yo aplike touswit.',
+		preferencesSummary: 'Fonksyon sit la ak analiz',
+		preferencesTitle: 'Preferans',
+		purposeColumn: 'Objektif',
+		receiptAllowed: 'Ou pèmèt {rights}',
+		receiptDetails: 'Detay',
+		receiptFromGpc: 'apati siyal Global Privacy Control ou a',
+		receiptLive: 'Nou respekte Global Privacy Control navigatè sa a',
+		receiptLiveDetail: 'Nou li li nan navigatè ou a chak fwa ou vizite.',
+		receiptOptedOut: 'Ou refize {rights}',
+		receiptRecorded: 'Anrejistre {date}',
+		receiptReference: 'Referans',
+		receiptSavedAccount: 'Anrejistre nan kont ou · {date}',
+		receiptSavedBrowser: 'Anrejistre pou navigatè sa a · {date}',
+		receiptScopeAccount: 'Li aplike pou navigatè sa a ak kont {business} ou a.',
+		receiptScopeAccountUnnamed: 'Li aplike pou navigatè sa a ak kont ou a.',
+		receiptScopeBrowser:
+			'Li aplike pou navigatè sa a. Konekte pou li aplike pou kont ou a tou.',
+		receiptViaGpc: 'Siyal Global Privacy Control',
+		referenceCopied: 'Referans lan kopye.',
+		refuseAll:
+			'p ap vann ni pataje enfòmasyon pèsonèl ou yo, ni itilize yo pou piblisite sible',
+		refuseSaleAndShare: 'p ap vann ni pataje enfòmasyon pèsonèl ou yo',
+		refuseSaleAndTargetedAds:
+			'p ap vann enfòmasyon pèsonèl ou yo ni itilize yo pou piblisite sible',
+		rejectAll: 'Refize tout',
+		rightsAllowed: '{rights} pèmèt.',
+		rightsNotAllowed: '{rights} pa pèmèt.',
+		rightsOptedOut: 'Ou refize {rights}.',
+		saleAllowed: '{business} ka {rights}.',
+		saleGroupOptIn: 'Pèmèt {rights}',
+		saleGroupSaleAndTargetedAds:
+			'Refize vant done pèsonèl mwen yo ak piblisite sible',
+		saleOffByDefault:
+			'Etenn pa defo. {business} {rights} toutotan ou pa pèmèt li.',
+		saleRefused: '{business} {rights} {scope}.',
+		saveChoices: 'Anrejistre chwa yo',
+		saveInSettings: 'Anrejistre chwa ou yo nan Paramèt konfidansyalite',
+		savedAutomatically: 'Anrejistre otomatikman',
+		savedCue: 'Anrejistre',
+		scopeAccount: 'sou navigatè sa a ni pou kont {business} ou a',
+		scopeAccountUnnamed: 'sou navigatè sa a ni pou kont ou a',
+		scopeBrowser: 'sou navigatè sa a',
+		shortAll: 'vann oswa pataje done ou yo pou piblisite',
+		shortSaleAndShare: 'vann oswa pataje done ou yo',
+		shortSaleAndTargetedAds: 'vann done ou yo oswa itilize yo pou piblisite',
+		stateOff: 'Etenn',
+		stateOn: 'Aktive',
+		switchColumn: 'Aktive',
+		switchedOff: '{name} etenn.',
+		switchedOn: '{name} aktive.',
+		titleAll: 'Vant, pataj ak piblisite sible',
+		titleSaleAndShare: 'Vant ak pataj',
+		titleSaleAndTargetedAds: 'Vant ak piblisite sible',
+		vendorColumn: 'Founisè',
+		vendorPolicy: 'Politik konfidansyalite {vendor}',
+		vendorsClose: 'Fèmen founisè {category} yo',
+		vendorsFor: 'pou {category}',
+		vendorsHide: 'Kache {count} founisè',
+		vendorsHideOne: 'Kache 1 founisè',
+		vendorsOnCount: '{count} aktive',
+		vendorsTable: 'Founisè {category}',
+		vendorsView: 'Gade {count} founisè',
+		vendorsViewOne: 'Gade 1 founisè',
+	},
 	rights: {
+		californiaPrivacyChoices: 'Chwa Konfidansyalite Kalifòni Ou',
 		optOut: 'Pa vann ni pataje done mwen yo',
 		preferences: 'Jere preferans yo',
+		privacyChoices: 'Chwa Konfidansyalite Ou',
 	},
 };
 

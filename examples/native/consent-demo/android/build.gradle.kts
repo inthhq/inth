@@ -7,6 +7,8 @@ android {
     kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17); optIn.add("com.inth.core.InthInternalApi") } }
     buildFeatures { compose = true; buildConfig = true }
     sourceSets["main"].assets.srcDir("../fixtures")
+    // The official vendor list excerpt, for debug fixture runs with INTH_FIXTURE_VENDOR_LIST=official.
+    sourceSets["debug"].assets.srcDir("../../../../packages/native-protocol/iab")
 }
 dependencies {
     implementation(project(":inth-consent-ui")); implementation(project(":inth-android"))

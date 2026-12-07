@@ -28,7 +28,7 @@ yourself:
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `id` | required | A unique name. The loader uses it to add and remove the script once. |
-| `category` | required | The category or condition, such as `'measurement'` or `{ and: ['measurement', 'marketing'] }`, that must be allowed. |
+| `category` | required | The category or condition, such as `'analytics'` or `{ and: ['analytics', 'marketing'] }`, that must be allowed. |
 | `src` or `textContent` | none | The script's URL, or inline code. |
 | `callbackOnly` | `false` | `true` or a zero-argument predicate returning `true` adds no `<script>` element and only runs callbacks. Predicates run before new mounts, for diagnostics and for server startup; keep them free of side effects and safe on the server. |
 | `alwaysLoad` | `false` | Loads at once, whatever the consent state. Only for scripts that apply consent themselves, such as a tag manager with Consent Mode. |

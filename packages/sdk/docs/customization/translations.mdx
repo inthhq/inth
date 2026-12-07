@@ -1,10 +1,10 @@
 ---
 title: Copy and translations
-description: Translate Inth consent banners and dialogs across built-in languages, override copy in code, configure language detection, and support RTL layouts.
+description: Translate Inth consent banners and reopened settings across built-in languages, override copy in code, configure language detection, and support RTL layouts.
 group: customization
 ---
 
-Edit consent banner and dialog copy in your Inth project or override strings in code, with 53 built-in languages and automatic right-to-left layout support.
+Edit consent banner and settings copy in your Inth project or override strings in code, with 53 built-in languages and automatic right-to-left layout support.
 
 ## Override copy in your Inth project or in code
 
@@ -31,7 +31,8 @@ i18n: {
 
 Inth merges `i18n.messages` key by key onto project copy for the active language, checking exact tags like `de-AT` before primary tags like `de`. A code key overrides project copy only when its text differs from Inth's built-in wording for that language, so passing stock bundles never hides edits from your Inth project.
 
-- Use component props like `dismissButtonText` only for one-off banner overrides.
+- Banner copy comes from your policy in the Inth Dashboard.
+- `PrivacyChoicesLink` renders only when the active policy has settings or rights to show and Inth owns consent (not an external CMP). It then shows the title of the right that asks for the California opt-out icon, or of the policy's only persistent right when none asks for it. With no such right, it shows "Your Privacy Choices". The icon follows the label only when a right asks for it. Change the wording in your project's policy.
 - Astro serializes integration options, so match Astro's `i18n` shape rather than a React object.
 - Vue and Nuxt have no `i18n` option and read copy from your Inth project.
 
@@ -84,10 +85,10 @@ Legacy `frame` keys still fall back to `consentGate` with a one-time development
 
 Inth sets `dir="rtl"` for Arabic, Hebrew, Yiddish, Persian, Urdu, Pashto, Sindhi, Central Kurdish `ckb`, Uyghur, Dhivehi, Syriac, and N'Ko, including regional tags like `ar-EG` and legacy codes `iw` and `ji`. Script subtags take precedence: `ku-Arab` and `pa-Arab` are RTL, while `sd-Deva` and plain `ku` are LTR. Built-in RTL translations ship for `ar`, `he`, `ur`, and `yi`.
 
-- Banner, dialog, and widget text and buttons flow right to left.
-- Banner and `ConsentDialogTrigger` corners stay pinned so `bottom-left` does not jump when language changes.
+- `ConsentBanner` (initial prompt and reopened settings) and `ConsentWidget` text and buttons flow right to left.
+- Banner and `ConsentBannerTrigger` corners stay pinned so `bottom-left` does not jump when language changes.
 - The script tag, `@inth/sdk`, and Astro's banner set both `dir` and `lang`; React, Vue, and Svelte set `dir` only, so set `lang` on `<html>`.
-- The IAB TCF dialog still left-aligns several internal labels, indents, and borders.
+- The folding `IABConsentBanner` still left-aligns several internal labels, indents, and borders when unfolded.
 
 ## Test more than English
 

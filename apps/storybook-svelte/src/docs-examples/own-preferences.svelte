@@ -1,24 +1,43 @@
 <!-- #region docs:own-preferences title="src/lib/cookie-preferences.svelte" -->
 <script lang="ts">
-	import { getConsentManager } from '@inth/svelte';
+	import type { AllConsentNames } from '@inth/svelte';
+	import { getConsentKernel, getConsentManager } from '@inth/svelte';
 
 	const consent = getConsentManager();
+	const kernel = getConsentKernel();
 	const copy = $derived(consent.copy);
+
+	let overrides = $state<Partial<Record<AllConsentNames, boolean>>>({});
+
+	const checkedFor = (name: AllConsentNames): boolean =>
+		overrides[name] ?? consent.has(name);
+
+	const save = async () => {
+		const payload: Partial<Record<AllConsentNames, boolean>> = {};
+		for (const category of consent.getDisplayedConsents()) {
+			if (category.name !== 'necessary') {
+				payload[category.name] = checkedFor(category.name);
+			}
+		}
+		await kernel.commands.save(payload);
+		overrides = {};
+	};
 </script>
 
-{#if consent.draft.isStale}
-	<p role="alert">The cookie policy changed. Review your choices.</p>
-{/if}
 <fieldset>
 	<legend>Cookie preferences</legend>
 	{#each consent.getDisplayedConsents() as category (category.name)}
 		<label>
 			<input
 				type="checkbox"
-				checked={consent.selectedConsents[category.name] ?? false}
+				checked={checkedFor(category.name)}
 				disabled={category.name === 'necessary'}
-				onchange={(event) =>
-					consent.setConsent(category.name, event.currentTarget.checked)}
+				onchange={(event) => {
+					overrides = {
+						...overrides,
+						[category.name]: event.currentTarget.checked,
+					};
+				}}
 			/>
 			{copy.consentTypes[category.name]?.title ?? category.name}
 		</label>
@@ -26,8 +45,7 @@
 </fieldset>
 <button
 	type="button"
-	disabled={consent.draft.isStale}
-	onclick={() => consent.saveConsents('custom')}
+	onclick={save}
 >
 	Save preferences
 </button>

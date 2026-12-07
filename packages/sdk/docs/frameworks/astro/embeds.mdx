@@ -26,9 +26,10 @@ measurement, and removes it when permission is withdrawn. It also keeps the
 iframe out while the visitor has switched YouTube off in
 [vendor consent](/docs/frameworks/astro/vendor-consent).
 
-The component reads `client.isVendorAllowed('youtube')`, so declare `youtube`
-in the `vendors` option of `inth()` with `category: 'measurement'`. An
-undeclared vendor reads as not allowed, and the video never loads:
+The component reads `client.isVendorAllowed('youtube')` (equivalent to
+`client.has({ service: 'youtube' })`), so declare `youtube` in your project's
+policy or register a script for it with a category. Without either, the service
+reads as not allowed and the video never loads:
 
 <include src="../../shared/examples/astro/consent-video.mdx" />
 

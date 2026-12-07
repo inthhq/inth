@@ -88,6 +88,8 @@ iOS stores consent in Keychain, which survives `clearState`, so pass both `clear
 
 Each selector maps to SwiftUI `accessibilityIdentifier` on iOS and Compose `testTag` (resource ID) on Android, readable by Maestro (`id:`), XCUITest (`identifier`), and UI Automator (`By.res()`). Escape literal dots when combining IDs with `|` in Maestro regexes.
 
+Rows marked Android exist only on Android. The iOS screens draw the policy's own controls: under an IAB TCF policy they show its categories and switches with no separate IAB pages, settings close without a discard prompt, and each category the policy lists is a `.switch` row with no `.locked` or `.restricted` marker.
+
 | Selector | Screen | Element |
 | --- | --- | --- |
 | `inth.first-layer` | First layer | Full-screen prompt |
@@ -95,33 +97,33 @@ Each selector maps to SwiftUI `accessibilityIdentifier` on iOS and Compose `test
 | `inth.first-layer.accept-all` | First layer | Accept all |
 | `inth.first-layer.reject-all` | First layer | Reject all |
 | `inth.first-layer.customize` | First layer | Opens preferences |
-| `inth.first-layer.description` | First layer (IAB) | Disclosure sentence with partner count |
-| `inth.first-layer.summary.item.<index>` | First layer (IAB) | Summary purpose item (0-indexed) |
-| `inth.first-layer.partner-count` | First layer (IAB) | Opens partner list |
+| `inth.first-layer.description` | First layer (IAB, Android) | Disclosure sentence with partner count |
+| `inth.first-layer.summary.item.<index>` | First layer (IAB, Android) | Summary purpose item (0-indexed) |
+| `inth.first-layer.partner-count` | First layer (IAB, Android) | Opens partner list |
 | `inth.notice` | Notice | Notice card |
 | `inth.notice.acknowledge` | Notice | Got it button |
 | `inth.notice.settings` | Notice | Opens preferences |
 | `inth.prefs` | Preferences | Category list |
 | `inth.prefs.category.<category>.switch` | Preferences | Optional category switch (such as `measurement`) |
-| `inth.prefs.category.<category>.locked` | Preferences | Locked status for `necessary` |
-| `inth.prefs.category.<category>.restricted` | Preferences | Restricted optional category indicator |
+| `inth.prefs.category.<category>.locked` | Preferences (Android) | Locked status for `necessary` |
+| `inth.prefs.category.<category>.restricted` | Preferences (Android) | Restricted optional category indicator |
 | `inth.prefs.accept-all` | Preferences | Accept all |
 | `inth.prefs.reject-all` | Preferences | Reject all |
 | `inth.prefs.save` | Preferences | Save |
 | `inth.prefs.cancel` | Preferences / IAB | Back, Cancel, or Close |
-| `inth.prefs.discard.confirm` | Preferences / IAB | Discard unsaved changes |
-| `inth.prefs.discard.keep` | Preferences / IAB | Keep editing |
-| `inth.iab` | IAB preferences | IAB purpose list |
-| `inth.iab.accept-all` | IAB preferences | Accept all |
-| `inth.iab.reject-all` | IAB preferences | Reject all |
-| `inth.iab.save` | IAB preferences | Save |
-| `inth.iab.purpose.<purpose>.consent` | IAB preferences | IAB purpose consent switch |
-| `inth.iab.special-feature.<feature>.switch` | IAB preferences | Special feature switch |
-| `inth.iab.partners` | IAB preferences | Opens partner list |
-| `inth.iab.vendors` | Partner list | Partner list container |
-| `inth.iab.vendors.search` | Partner list | Partner search field |
-| `inth.iab.vendors.vendor.<vendor>` | Partner list | Vendor row by GVL ID |
-| `inth.iab.vendors.back` | Partner list | Back to IAB preferences |
+| `inth.prefs.discard.confirm` | Preferences / IAB (Android) | Discard unsaved changes |
+| `inth.prefs.discard.keep` | Preferences / IAB (Android) | Keep editing |
+| `inth.iab` | IAB preferences (Android) | IAB purpose list |
+| `inth.iab.accept-all` | IAB preferences (Android) | Accept all |
+| `inth.iab.reject-all` | IAB preferences (Android) | Reject all |
+| `inth.iab.save` | IAB preferences (Android) | Save |
+| `inth.iab.purpose.<purpose>.consent` | IAB preferences (Android) | IAB purpose consent switch |
+| `inth.iab.special-feature.<feature>.switch` | IAB preferences (Android) | Special feature switch |
+| `inth.iab.partners` | IAB preferences (Android) | Opens partner list |
+| `inth.iab.vendors` | Partner list (Android) | Partner list container |
+| `inth.iab.vendors.search` | Partner list (Android) | Partner search field |
+| `inth.iab.vendors.vendor.<vendor>` | Partner list (Android) | Vendor row by GVL ID |
+| `inth.iab.vendors.back` | Partner list (Android) | Back to IAB preferences |
 | `inth.privacy-policy` | Any | Privacy policy link |
 
 Inth's test suite locks these selectors across both platforms (see `node_modules/@inth/react-native/maestro/selectors.json`). At accessibility text sizes, Reject All and Accept All move into the scrolling area; use `scrollUntilVisible` before `tapOn` in large-text tests.

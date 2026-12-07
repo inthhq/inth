@@ -6,13 +6,13 @@ seoDescription: Connect Firebase Analytics to Inth in Swift, Android, React Nati
 group: integrations
 ---
 
-The bundled Firebase Analytics helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` maps Inth permissions to Firebase's four Consent Mode v2 signals and collection switch. `measurement` drives `analytics_storage` and collection; `marketing` drives `ad_storage`, `ad_user_data`, and `ad_personalization`, matching the [web Google Tag mapping](/docs/integrations/google-tag#how-categories-map-to-google-consent-types). Pending permission denies every signal and keeps collection disabled.
+The bundled Firebase Analytics helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` maps Inth permissions to Firebase's four Consent Mode v2 signals and collection switch. `analytics` drives `analytics_storage` and collection; `marketing` drives `ad_storage`, `ad_user_data`, and `ad_personalization`, matching the [web Google Tag mapping](/docs/integrations/google-tag#how-categories-map-to-google-consent-types). Pending permission denies every signal and keeps collection disabled.
 
 Your app installs Firebase separately. For web apps, use [Google Tag](/docs/integrations/google-tag).
 
 ## Before you start
 
-Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and add `measurement`, plus `marketing` if you run Google ads, to your Inth policy and native config. See mobile availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), or [React Native](/docs/frameworks/react-native/availability).
+Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and add `analytics`, plus `marketing` if you run Google ads, to your Inth policy and native config. See mobile availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), or [React Native](/docs/frameworks/react-native/availability).
 
 Install Firebase using the [Apple](https://firebase.google.com/docs/ios/setup), [Android](https://firebase.google.com/docs/android/setup), or [React Native Firebase](https://rnfirebase.io/analytics/usage) setup guides first. This helper updates Firebase Consent Mode only, not IAB, Google Mobile Ads, or ATT; see mobile IAB and ads for [Swift](/docs/frameworks/swift/iab), [Android](/docs/frameworks/android/iab), or [React Native](/docs/frameworks/react-native/iab).
 
@@ -214,7 +214,7 @@ After resetting Firebase settings, reapply permission without creating a consent
 Test an opt-in policy with Firebase debug tools:
 
 1. Launch pending and after Reject all; confirm all four signals stay denied and collection stays off.
-2. Grant `measurement` only; confirm `analytics_storage` is granted, ad signals stay denied, and collection turns on.
+2. Grant `analytics` only; confirm `analytics_storage` is granted, ad signals stay denied, and collection turns on.
 3. Grant `marketing`; confirm all three ad signals become granted.
 4. Withdraw both; confirm collection turns off and all four signals return to denied.
 5. Relaunch after grant and refusal, verifying native startup before JavaScript.

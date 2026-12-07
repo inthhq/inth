@@ -7,7 +7,7 @@ icon: vercel-analytics
 group: integrations
 ---
 
-The `vercelAnalytics` helper keeps Vercel Web Analytics off the page and leaves `window.va` undefined until a visitor grants `measurement` consent. It sends no consent signal to Vercel. On revocation, Inth removes the script element and reloads the page by default.
+The `vercelAnalytics` helper keeps Vercel Web Analytics off the page and leaves `window.va` undefined until a visitor grants `analytics` consent. It sends no consent signal to Vercel. On revocation, Inth removes the script element and reloads the page by default.
 
 ## Configure Vercel Analytics
 
@@ -40,12 +40,12 @@ The helper also sets `data-sdkn="inth"` on the script element.
 
 ## Loading and revocation
 
-`vercelAnalytics` gates on `measurement`. On grant, the helper defines `window.vaq` and `window.va` if absent, then inserts the script. Calls queued in `window.vaq` before the script loads flush once it runs.
+`vercelAnalytics` gates on `analytics`. On grant, the helper defines `window.vaq` and `window.va` if absent, then inserts the script. Calls queued in `window.vaq` before the script loads flush once it runs.
 
-On revocation, Inth removes the script element without calling a Vercel API. Because `window.va` stays defined until reload, check `measurement` permission before sending custom events.
+On revocation, Inth removes the script element without calling a Vercel API. Because `window.va` stays defined until reload, check `analytics` permission before sending custom events.
 
 ## Verify Vercel Analytics
 
-Allow `measurement` and confirm `script.js` loads from `va.vercel-scripts.com` with `data-sdkn="inth"`, and each client-side navigation sends one page view. With `debug: true` or `mode: 'development'`, the helper loads `script.debug.js` instead, so verify your production configuration separately.
+Allow `analytics` and confirm `script.js` loads from `va.vercel-scripts.com` with `data-sdkn="inth"`, and each client-side navigation sends one page view. With `debug: true` or `mode: 'development'`, the helper loads `script.debug.js` instead, so verify your production configuration separately.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

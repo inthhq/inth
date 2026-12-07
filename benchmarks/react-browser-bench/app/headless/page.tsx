@@ -19,13 +19,13 @@ const consentCategories = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] satisfies NonNullable<InthProviderOptions['consentCategories']>;
 
 const HeadlessBenchmarkUI = () => {
 	const activeUI = useActiveUI();
-	const hasMeasurement = useConsent('measurement');
+	const hasMeasurement = useConsent('analytics');
 	const saveConsents = useSaveConsents();
 	const setActiveUI = useSetActiveUI();
 

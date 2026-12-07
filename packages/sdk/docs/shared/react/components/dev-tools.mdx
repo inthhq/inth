@@ -35,19 +35,23 @@ group: reference
 
   ## Open DevTools from the consent trigger
 
-  While `ConsentDialogTriggerToolbar` or the built-in `ConsentDialogTrigger` is visible, the trigger displays a DevTools button and DevTools hides its own floating launcher so only one control sits in the corner. The button appears at the end of the toolbar farthest from its corner. The panel opens just past the toolbar, aligned with its outer edge, and follows it when a visitor drags the toolbar to another corner. `position` applies again once no trigger is visible.
+  While `ConsentBannerTriggerToolbar` or the built-in `ConsentBannerTrigger` is visible, the trigger displays a DevTools button and DevTools hides its own floating launcher so only one control sits in the corner. The button appears at the end of the toolbar farthest from its corner. The panel opens just past the toolbar, aligned with its outer edge, and follows it when a visitor drags the toolbar to another corner. `position` applies again once no trigger is visible.
 
-  `ConsentDialogTrigger` renders as a two-button toolbar while DevTools is mounted. A trigger composed from `ConsentDialogTrigger.Root` keeps its own markup, and DevTools keeps its floating launcher beside it.
+  `ConsentBannerTrigger` renders as a two-button toolbar while DevTools is mounted. A trigger composed from `ConsentBannerTrigger.Root` keeps its own markup, and DevTools keeps its floating launcher beside it.
 
-  DevTools restores its launcher whenever no trigger is visible, such as while `showWhen="after-prompt"` waits for a choice. A production build that loads DevTools only in development shows no DevTools button in the trigger.
+  DevTools restores its launcher whenever no trigger is visible, such as while `showWhen="after-consent"` waits for a choice. A production build that loads DevTools only in development shows no DevTools button in the trigger.
 
   With the imperative engine, call `devTools.dock({ position, inline, block })` to hide the launcher and anchor the panel `inline` and `block` pixels from the viewport edges of `position`'s corner. Call `devTools.dock(null)` to restore the launcher.
+
+  ## Unclaimed sandbox banner
+
+  When your app points at a temporary 72-hour sandbox created by `npx @inth/cli init`, DevTools displays a notice strip under the panel header showing the remaining time (`Unclaimed sandbox · expires in <Xh>` or `<Xm>`) and a **Claim project** button that copies `npx inth login` to your clipboard (run `npx @inth/cli login` if `@inth/cli` is not installed globally). Once the sandbox expires, the strip shows `Sandbox expired` with a **Create new sandbox** button that copies `npx inth init` (or run `npx @inth/cli init`). If clipboard access is unavailable, DevTools shows the command in its feedback banner so you can run it in your terminal.
 
   ## Panels
 
   Accept and reject apply only to categories displayed by the provider, leaving hidden consent values unchanged. `necessary` stays enabled. The React adapter uses the current policy categories by default.
 
-  For an imperative integration with a narrower UI, pass `getConsentCategories: () => ['necessary', 'measurement']` to `createDevTools`. DevTools reads the getter again whenever an action runs. Headless UI actions can call `kernel.commands.save('all', { categories: displayed })` or `kernel.commands.save('none', { categories: displayed })`. Scoped bulk saves use a `custom` transport action when they cover only part of the policy, while actions covering the whole policy keep `all` or `necessary`. Without an explicit scope or policy categories, bulk saves cover all known categories.
+  For an imperative integration with a narrower UI, pass `getConsentCategories: () => ['necessary', 'analytics']` to `createDevTools`. DevTools reads the getter again whenever an action runs. Headless UI actions can call `kernel.commands.save('all', { categories: displayed })` or `kernel.commands.save('none', { categories: displayed })`. Scoped bulk saves use a `custom` transport action when they cover only part of the policy, while actions covering the whole policy keep `all` or `necessary`. Without an explicit scope or policy categories, bulk saves cover all known categories.
 
   | Panel | What it shows |
   | --- | --- |
@@ -81,7 +85,7 @@ group: reference
 
   Toggles update live IAB state and script gating immediately. Use Save IAB consent to generate a fresh TC string and run the configured save transport. The panel shows the last generated string and excludes unsaved edits. Copy TC string confirms success or reports clipboard failures. Raw IAB data stays available in an expandable section.
 
-  IAB saves normally write the TC string to its standard cookie and localStorage. For an in-memory playground, set `persistence: false` in the IAB module options alongside disabling the provider's core persistence. That option stops TC-string storage writes without disabling the save transport or deleting previously stored values.
+  IAB saves write the TC string to its standard cookie and localStorage.
 
   Save and refresh actions show pending, success, and failure feedback, disabling controls while a request is in flight. A failed save does not roll back live choices; retry to record them.
 

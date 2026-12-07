@@ -1,34 +1,13 @@
 ---
 /**
- * Server-rendered IAB TCF banner.
+ * Unified folding IAB TCF 2.4 banner for policies sessions with the `iab-tcf`
+ * adapter.
  *
- * The same deal as `<ConsentBanner />`: markup, copy and the purposes
- * summary are produced on the server with no framework JavaScript, and the
- * only client code is the delegated `data-inth-action` handler every banner
- * on the site already shares. `customize` opens the TCF preference centre
- * through `<IABConsentDialog />`'s island, so the TCF surface downloads
- * only when someone asks for it.
- *
- * The summary — which purposes, stacks and special features the banner
- * names, how many it leaves out, how many vendors there are — comes from
- * the shared model in `@inth/sdk/engine`, the same one the React, Svelte and Vue
- * banners read. Same DOM shape and the same `data-testid`s, so the
- * cross-framework parity gate compares like with like.
- *
- * The server renders it when it already has a policy and a vendor list.
- * Offline mode needs `iab.gvl` or `iab.gvlUrl` on the integration options.
- * Otherwise — a prerendered page in hosted or manifest mode, or a vendor
- * list that arrives later — it leaves a spot, and the browser renders the
- * banner there from the same model once it has both.
- *
- * ```astro
- * ---
- * import IABConsentBanner from '@inth/astro/components/iab-consent-banner.astro';
- * import IABConsentDialog from '@inth/astro/components/iab-consent-dialog.astro';
- * ---
- * <IABConsentBanner />
- * <IABConsentDialog />
- * ```
+ * Server-renders the collapsed Card, Banner or Drawer shell with zero extra
+ * JavaScript. Clicking Customize, clicking the partners link, or reopening
+ * preferences (`openDialog('iab')`) expands the banner in place and lazy-loads
+ * the native TCF 2.4 preference centre into the expand panel — no framework
+ * island required.
  */
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
@@ -42,6 +21,7 @@ import {
 	IAB_PROMPT_SLOT_ATTRIBUTE,
 	iabPromptClassNames,
 	markConfigEmitted,
+	mergePolicyAppearanceTheme,
 	resolveIABPromptModel,
 } from '@inth/astro/server';
 import type { IABPromptProps } from '@inth/astro/server';
@@ -66,42 +46,38 @@ if (!inth) {
 	);
 }
 
-const { snapshot } = inth;
-// An arm's theme overrides ride on the host theme: its tokens, its
-// `consentActions` and its `slots` all follow the assignment.
 const theme = applyExperimentTheme(
 	inth.options.theme,
 	inth.options.experiment,
-	snapshot.experiment
+	inth.experiment
 );
 const model = resolveIABPromptModel({
 	classNames: iabPromptClassNames,
 	disableAnimation: inth.options.disableAnimation,
-	// The arm is the host-resolved `variant`, already on the server snapshot.
+	iabState: inth.iabState,
+	isIabPolicy: inth.isIAB,
+	language: inth.firstPaint?.view?.wording?.language ?? inth.inputs.language,
 	presentation: applyExperimentAssignment(
 		inth.options.presentation,
 		inth.options.experiment,
-		snapshot.experiment
+		inth.experiment
 	),
 	props,
-	snapshot,
-	theme,
+	theme: mergePolicyAppearanceTheme(
+		theme,
+		inth.firstPaint?.view?.policy.appearance
+	),
 });
 const emitConfig = markConfigEmitted(Astro.locals);
 const colorSchemeScript = emitConfig
 	? buildColorSchemeScript(inth.options.colorScheme)
 	: '';
-const themeCSS = emitConfig
-	? buildThemeCSS(theme)
-	: '';
+const themeCSS = emitConfig ? buildThemeCSS(theme) : '';
 
-// No vendor list, no banner: every line of copy interpolates a count the
-// summary derives from it.
 const shouldRender =
-	inth.hasConsentUi && (force || inth.shouldShowBanner) && model.canRender;
-// A prerendered page is shared by every visitor, so it ships hidden and the
-// browser shows it after reading the visitor's own cookie.
+	inth.hasConsentUI && (force || inth.shouldShowBanner) && model.canRender;
 const hidden = inth.prerendered && !force;
+const allInOne = model.layout.flow === 'all-in-one';
 ---
 
 {
@@ -115,7 +91,7 @@ const hidden = inth.prerendered && !force;
 	)
 }
 
-<ComponentStyles />
+<ComponentStyles container={model.layout.type} force={shouldRender} />
 
 {
 	themeCSS && (
@@ -147,77 +123,85 @@ const hidden = inth.prerendered && !force;
 	)
 }
 
-{
-	/*
-	 * No policy or no vendor list yet, but the browser may still owe a
-	 * banner once its own init and the vendor list arrive. It renders it
-	 * into this spot from the same model, props and class names.
-	 */
-	!shouldRender && (!inth.hasPolicy || !model.vendorListReady) && (
-		<div
-			hidden
-			{...{
-				[IAB_PROMPT_SLOT_ATTRIBUTE]: JSON.stringify({
-					classNames: iabPromptClassNames,
-					props,
-				}),
-			}}
-		/>
-	)
-}
-
-{
-	shouldRender && model.blocking && (
-		<div
-			aria-hidden="true"
-			class={model.classes.overlay}
-			style={model.styles.overlay}
-			data-testid="iab-consent-banner-overlay"
-			hidden={hidden ? true : undefined}
-		/>
-	)
-}
+<div
+	hidden
+	{...{
+		[IAB_PROMPT_SLOT_ATTRIBUTE]: JSON.stringify({
+			classNames: iabPromptClassNames,
+			props,
+		}),
+	}}
+/>
 
 {
 	shouldRender && (
 		<div
 			class={model.classes.root}
 			style={model.styles.root}
-			data-inth-visible={hidden ? 'false' : 'true'}
+			data-animation={model.disableAnimation ? 'off' : undefined}
 			data-blocking={model.blocking ? 'true' : undefined}
-			data-position={model.position}
+			data-edge-style={model.layout.edgeStyle}
+			data-flow={model.layout.flow}
+			data-inth-visible={hidden ? 'false' : 'true'}
+			data-placement={model.layout.placement}
+			data-state="open"
 			data-testid="iab-consent-banner-root"
 			{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
-			data-variant={model.variant}
 			dir={model.textDirection}
 			hidden={hidden ? true : undefined}
 			lang={model.language}
 			tabindex="-1"
 		>
-			<div class={model.classes.cardShell}>
-				<Branding
-					branding={snapshot.branding}
-					hide={props.hideBranding}
-					hostname={Astro.url.hostname}
-					noStyle={props.noStyle}
-					securedBy={model.copy.securedBy}
-					surface="iab-banner"
-					theme={theme}
-				/>
-				<div
-					aria-label={model.copy.title}
-					aria-modal={model.blocking ? 'true' : undefined}
+			{
+				model.blocking && (
+					<div
+						aria-hidden="true"
+						class={model.classes.overlay}
+						style={model.styles.overlay}
+						data-testid="iab-consent-banner-overlay"
+						hidden={hidden ? true : undefined}
+					/>
+				)
+			}
+			<div
+				aria-labelledby={model.blocking ? 'iab-consent-banner-title' : undefined}
+				aria-modal={model.blocking ? 'true' : undefined}
+				class={model.classes.shell}
+				data-testid="iab-consent-banner-shell"
+				role={model.blocking ? 'dialog' : undefined}
+			>
+				{
+					!allInOne && (
+						<Branding
+							branding={inth.branding}
+							dir={model.textDirection}
+							hostname={Astro.url.hostname}
+							securedBy={model.copy.securedBy}
+							classes={model.classes}
+						/>
+					)
+				}
+				<section
+					aria-labelledby={model.blocking ? undefined : 'iab-consent-banner-title'}
 					class={model.classes.card}
 					style={model.styles.card}
 					data-testid="iab-consent-banner-card"
-					role={model.blocking ? 'dialog' : 'region'}
+					role={model.blocking ? undefined : 'region'}
+					tabindex="-1"
 				>
 					<div
 						class={model.classes.header}
 						style={model.styles.header}
 						data-testid="iab-consent-banner-header"
 					>
-						<h2 class={model.classes.title}>{model.copy.title}</h2>
+						<div class={model.classes.titleRow}>
+							<h2
+								class={model.classes.title}
+								id="iab-consent-banner-title"
+							>
+								{model.copy.title}
+							</h2>
+						</div>
 						<p class={model.classes.description}>
 							{model.copy.descriptionBefore}
 							<button
@@ -232,24 +216,114 @@ const hidden = inth.prerendered && !force;
 							</button>
 							{model.copy.descriptionAfter}
 						</p>
-						<ul class={model.classes.purposeList}>
-							{model.displayItems.map((name) => (
-								<li>{name}</li>
-							))}
-							{model.copy.andMore && (
-								<li class={model.classes.purposeMore}>{model.copy.andMore}</li>
-							)}
-						</ul>
-						<p class={model.classes.notice}>{model.copy.notice}</p>
+						<div class={model.classes.previewWrap} data-inth-iab-preview="">
+							<div class={model.classes.previewInner}>
+								<ul class={model.classes.purposeChips}>
+									{model.displayItems.map((name) => (
+										<li class={model.classes.purposeChip}>{name}</li>
+									))}
+									{model.copy.remainingCount > 0 && (
+										<li>
+											<button
+												class={model.classes.moreChip}
+												data-inth-action="customize"
+												data-inth-dialog="iab"
+												data-inth-tab="purposes"
+												type="button"
+											>
+												{`+${model.copy.remainingCount} more`}
+											</button>
+										</li>
+									)}
+								</ul>
+								<p class={model.classes.notice}>{model.copy.notice}</p>
+							</div>
+						</div>
+						<button
+							aria-label={model.copy.closeLabel}
+							class={model.classes.close}
+							data-inth-action="close"
+							data-testid="iab-consent-banner-close-button"
+							hidden
+							type="button"
+						>
+							<svg
+								aria-hidden="true"
+								fill="none"
+								height="16"
+								stroke="currentColor"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								viewBox="0 0 24 24"
+								width="16"
+							>
+								<path d="M18 6 6 18M6 6l12 12" />
+							</svg>
+						</button>
 					</div>
+					{
+						allInOne ? (
+							<div
+								class={model.classes.body}
+								data-testid="iab-consent-banner-expand-panel"
+								id="iab-consent-banner-panel"
+							>
+								<div
+									data-inth-iab-expand-inner=""
+									data-inth-iab-gutter={model.classes.gutter || undefined}
+								/>
+								<div class={model.classes.tagSlot}>
+									<Branding
+										branding={inth.branding}
+										dir={model.textDirection}
+										hostname={Astro.url.hostname}
+										securedBy={model.copy.securedBy}
+										classes={model.classes}
+									/>
+								</div>
+							</div>
+						) : (
+							<div
+								class={model.classes.expandPanel}
+								data-open="false"
+								data-testid="iab-consent-banner-expand-panel"
+								id="iab-consent-banner-panel"
+								tabindex="-1"
+								inert
+							>
+								<div
+									class={model.classes.expandInner}
+									data-inth-iab-expand-inner=""
+									data-inth-iab-gutter={model.classes.gutter || undefined}
+								/>
+							</div>
+						)
+					}
 					<div
 						class={model.classes.footer}
 						style={model.styles.footer}
-						data-direction="row"
-						data-split="true"
 						data-testid="iab-consent-banner-footer"
 					>
-						<div class={model.classes.actionGroup} data-direction="row">
+						<button
+							aria-controls="iab-consent-banner-panel"
+							aria-expanded="false"
+							class={model.customizeButton.className}
+							style={model.customizeButton.style}
+							data-action="customize"
+							data-inth-action="customize"
+							data-inth-dialog="iab"
+							data-inth-tab="purposes"
+							data-mode={model.customizeButton.mode}
+							data-size={props.noStyle ? undefined : 'small'}
+							data-testid="iab-consent-banner-customize-button"
+							data-variant={model.customizeButton.variant}
+							hidden={allInOne ? true : undefined}
+							type="button"
+						>
+							{model.customizeButton.label}
+						</button>
+						<div class={model.classes.actionGroup}>
 							{model.choiceButtons.map((button) => (
 								<button
 									class={button.className}
@@ -266,34 +340,29 @@ const hidden = inth.prerendered && !force;
 								</button>
 							))}
 						</div>
-						<div class={model.classes.actionGroup} data-direction="row">
-							<button
-								class={model.customizeButton.className}
-								style={model.customizeButton.style}
-								data-action="customize"
-								data-inth-action="customize"
-								data-inth-dialog="iab"
-								data-mode={model.customizeButton.mode}
-								data-size={props.noStyle ? undefined : 'small'}
-								data-testid="iab-consent-banner-customize-button"
-								data-variant={model.customizeButton.variant}
-								type="button"
-							>
-								{model.customizeButton.label}
-							</button>
-						</div>
+						<button
+							class={model.saveButton.className}
+							style={model.saveButton.style}
+							data-action="save"
+							data-inth-action="save"
+							data-inth-dialog="iab"
+							data-mode={model.saveButton.mode}
+							data-size={props.noStyle ? undefined : 'small'}
+							data-testid="iab-consent-dialog-save-button"
+							data-variant={model.saveButton.variant}
+							hidden={allInOne ? undefined : true}
+							type="button"
+						>
+							{model.saveButton.label}
+						</button>
 					</div>
-				</div>
+				</section>
 			</div>
 		</div>
 	)
 }
 
 {
-	/*
-	 * Right after the hidden banner, so a visitor with nothing stored sees it
-	 * in the first paint instead of after the module scripts load.
-	 */
 	shouldRender && hidden && (
 		<script
 			is:inline
@@ -308,8 +377,6 @@ const hidden = inth.prerendered && !force;
 }
 
 <script>
-	// One delegated listener, shared with `<ConsentBanner />` and every
-	// dialog trigger on the site. Astro bundles and dedupes it across pages.
 	import { attachBannerActions } from '@inth/astro/client';
 
 	attachBannerActions();

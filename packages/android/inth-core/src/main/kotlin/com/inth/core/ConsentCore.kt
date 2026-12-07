@@ -1,1200 +1,1725 @@
 package com.inth.core
 
-import com.inth.core.model.isWithdrawal
-import com.inth.core.model.ConsentState
-
+import com.inth.core.fsm.Scheduler
+import com.inth.core.fsm.StateMachine
 import com.inth.core.gpp.GppResolver
 import com.inth.core.gpp.GppStorageBusProjection
-import com.inth.core.iab.*
+import com.inth.core.iab.AdTechProvider
+import com.inth.core.iab.AdditionalConsent
+import com.inth.core.iab.AdditionalConsentList
+import com.inth.core.iab.IabAssetPhase
+import com.inth.core.iab.SessionIabGates
+import com.inth.core.iab.SessionIabRestore
+import com.inth.core.iab.SessionTcfAdapter
+import com.inth.core.iab.adTechProviderPurposeIds
+import com.inth.core.iab.IabAuthority
+import com.inth.core.iab.IabChoices
+import com.inth.core.iab.IabCommittedConsent
+import com.inth.core.iab.IabConfiguration
+import com.inth.core.iab.IabCustomVendor
+import com.inth.core.iab.IabDraft
+import com.inth.core.iab.IabLegalBasis
+import com.inth.core.iab.allows
+import com.inth.core.iab.IabLifecycleStatus
+import com.inth.core.iab.IabListAvailability
+import com.inth.core.iab.IabPresentation
+import com.inth.core.iab.IabPublisherRestriction
+import com.inth.core.iab.disclosure
+import com.inth.core.iab.isCurrent
+import com.inth.core.iab.encodedUnder
+import com.inth.core.iab.keepingAdTechProviders
+import com.inth.core.iab.sameListedRestrictions
 import com.inth.core.model.ActiveUI
-import com.inth.core.model.ConfirmedCoverage
 import com.inth.core.model.ConsentAction
 import com.inth.core.model.ConsentCategory
 import com.inth.core.model.ConsentDecision
+import com.inth.core.model.ConsentLocation
 import com.inth.core.model.ConsentModel
 import com.inth.core.model.ConsentSnapshot
+import com.inth.core.model.ConsentState
 import com.inth.core.model.ConsentSubject
-import com.inth.core.model.DecisionInputs
 import com.inth.core.model.ExplicitChoice
 import com.inth.core.model.GpcSignal
 import com.inth.core.model.KernelError
 import com.inth.core.model.KernelIabState
 import com.inth.core.model.KernelOverrides
 import com.inth.core.model.KernelUser
+import com.inth.core.model.OptOutHolder
+import com.inth.core.model.OptOutMethod
+import com.inth.core.model.OptOutRecord
+import com.inth.core.model.OptOutRight
+import com.inth.core.model.PolicyResolution
 import com.inth.core.model.PrivacySignals
-import com.inth.core.model.QueuedSave
-import com.inth.core.model.SavePayload
-import com.inth.core.policy.EvaluationPolicy
-import com.inth.core.policy.NoticeDismissal
-import com.inth.core.policy.PolicyEvaluator
-import com.inth.core.policy.PolicyPrompt
+import com.inth.core.model.PromptPurpose
+import com.inth.core.model.PromptReason
+import com.inth.core.model.PromptRequirement
+import com.inth.core.model.PromptSurface
+import com.inth.core.model.SurfaceShownAt
+import com.inth.core.model.Unclaimed
+import com.inth.core.policies.ActAdapterRecord
+import com.inth.core.policies.ActSource
+import com.inth.core.policies.Activity
+import com.inth.core.policies.AdapterKind
+import com.inth.core.policies.AgeInput
+import com.inth.core.policies.Control
+import com.inth.core.policies.Envelope
+import com.inth.core.policies.FirstLayer
+import com.inth.core.policies.GateReason
+import com.inth.core.policies.Purpose
+import com.inth.core.policies.Requirement
+import com.inth.core.policies.ResolvedPolicy
+import com.inth.core.policies.Scope
+import com.inth.core.policies.SignalKind
+import com.inth.core.policies.SwitchValue
+import com.inth.core.policies.earliestDeadline
+import com.inth.core.policy.OptOutLock
+import com.inth.core.policy.ResolvedOptOutState
+import com.inth.core.policy.RestrictionReasons
+import com.inth.core.policy.resolveCategoryOptOutLock
+import com.inth.core.policy.resolveOptOutState
+import com.inth.core.session.AcknowledgeOptions
+import com.inth.core.session.CommittedChoiceActs
+import com.inth.core.session.ConfirmOptions
+import com.inth.core.session.ConsentSession
+import com.inth.core.session.ConsentSessionConfig
+import com.inth.core.session.DismissOptions
+import com.inth.core.session.GateTarget
+import com.inth.core.session.PendingOptBackInRequest
+import com.inth.core.session.PolicyTransport
+import com.inth.core.session.PressFailure
+import com.inth.core.session.PressOptions
+import com.inth.core.session.PressResult
+import com.inth.core.session.SaveOptions
+import com.inth.core.session.SessionClock
+import com.inth.core.session.SessionGateReason
+import com.inth.core.session.SessionGateResult
+import com.inth.core.session.SessionSlotText
+import com.inth.core.session.SessionStatus
+import com.inth.core.session.formatIsoMillis
+import com.inth.core.session.parseIsoToEpochMs
 import com.inth.core.spi.Clock
 import com.inth.core.spi.TaskExecutor
+import com.inth.core.store.InthJson
 import com.inth.core.store.InthStore
-import com.inth.core.store.FailedAttempt
-import com.inth.core.store.PendingSaveQueue
 import com.inth.core.store.SnapshotEnvelope
-import com.inth.core.store.UnusableSubjectId
 import com.inth.core.tc.GlobalVendorList
 import com.inth.core.tc.GlobalVendorListJson
-import com.inth.core.tc.TcVendorList
 import com.inth.core.tc.narrowToVendorIds
-import com.inth.core.transport.InthTransport
 import com.inth.core.transport.InitContext
-import com.inth.core.transport.InitMapper
-import com.inth.core.transport.MappedInit
-import com.inth.core.transport.LinkOutcome
-import com.inth.core.transport.SaveOutcome
+import com.inth.core.transport.InthProtocol
+import com.inth.core.transport.InthTransport
 import com.inth.core.transport.TransportOutcome
-import java.lang.ref.WeakReference
-import java.util.UUID
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.contracts.ExperimentalContracts
+import kotlin.contracts.InvocationKind
+import kotlin.contracts.contract
 import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.ScheduledThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
-import kotlinx.serialization.json.*
 
 /**
- * The answer of one send of a queued body.
- *
- * [Reached] is the only case that lets a caller stop owing the body, and it is a claim
- * about storage rather than about the network: the entry is gone from disk. A `save()` that
- * has not been answered at all is a `null` in an atomic, not a case here -- see
- * [ConsentCore.save].
+ * The [ConsentCore] lifecycle. [Disposed] is final: a disposed core applies no late work,
+ * notifies no one and records nothing.
  */
-private sealed interface Delivery {
-	/** The backend accepted the body and the queue released the entry. */
-	data object Reached : Delivery
+internal sealed interface CoreLifecycle {
+	/** Constructed; [ConsentCore.bootstrap] has not run. */
+	data object Created : CoreLifecycle
 
-	/** No reachable sender. The entry keeps its place, and a pass should stop trying. */
-	data class Unreachable(val error: KernelError) : Delivery
+	/** Stored state is hydrated and the first policy fetch is queued or running. */
+	data object Starting : CoreLifecycle
 
-	/** The producer answered, and did not accept. */
-	data class Refused(val attempt: FailedAttempt, val error: KernelError) : Delivery
+	/** The first policy fetch finished, with a policy or without. */
+	data object Running : CoreLifecycle
+
+	/** [ConsentCore.bootstrap] threw before the fetch was queued; another call starts again. */
+	data class Failed(val reason: String) : CoreLifecycle
+
+	data object Disposed : CoreLifecycle
 }
-/**
- * What one delivery pass did, as [ConsentCore.requestDeliveryPass] hands it back.
- *
- * Private to the core: `FlushResult` is the shape a host sees, and this carries the one fact a
- * host has no use for -- whether the pass stopped because no sender could be reached at all,
- * which is what decides whether reading the queue again is worth anything.
- */
-private class PassReport(
-	val delivered: Int,
-	val error: KernelError?,
-	/** The pass stopped at an entry no sender could be reached for, not at the queue's end. */
-	val unreachable: Boolean,
-) {
-	companion object {
-		/** What a thread reports when a pass already holds the core and answered it instead. */
-		val Declined = PassReport(delivered = 0, error = null, unreachable = false)
 
-		/** What a save's own send reports when nobody owed a pass. */
-		val Quiet = PassReport(delivered = 0, error = null, unreachable = false)
-	}
+internal sealed interface CoreLifecycleEvent {
+	data object Bootstrap : CoreLifecycleEvent
+	data object Started : CoreLifecycleEvent
+	data class BootstrapFailed(val reason: String) : CoreLifecycleEvent
+	data object Dispose : CoreLifecycleEvent
+}
+
+/** The one transition function of [CoreLifecycle]. */
+internal fun CoreLifecycle.next(event: CoreLifecycleEvent): CoreLifecycle = when {
+	this == CoreLifecycle.Disposed -> this
+	event == CoreLifecycleEvent.Dispose -> CoreLifecycle.Disposed
+	event == CoreLifecycleEvent.Bootstrap -> if (this == CoreLifecycle.Created || this is CoreLifecycle.Failed) CoreLifecycle.Starting else this
+	event == CoreLifecycleEvent.Started -> if (this == CoreLifecycle.Starting) CoreLifecycle.Running else this
+	event is CoreLifecycleEvent.BootstrapFailed -> if (this == CoreLifecycle.Starting) CoreLifecycle.Failed(event.reason) else this
+	else -> this
 }
 
 /**
- * The consent engine.
+ * Process-wide consent core backed by [ConsentSession] (Inth's policy-packs v2 engine
+ * over `/v1/consent/init`, `/v1/consent/state`, and `/v1/consent/commands`).
  *
- * One immutable [ConsentSnapshot] is the whole state, held in an
- * [AtomicReference] and replaced on every mutation. That shape is the contract's
- * central performance rule: [snapshot], [isAllowed], [decision], and [isReady] are a
- * single volatile read with no lock, no disk, and no allocation, which is what lets an
- * ad SDK call them from the main thread while a save is in flight.
- *
- * Mutation paths own [commitGate] through preparation, durable writes and publication.
- * [mutationLock] guards only in-memory state. Network work and snapshot observers
- * run after releasing the gate; hot reads never acquire it.
- *
- * @param store Typed persistence over the host's storage.
- * @param transport Backend commands; [InthTransport.NONE] keeps the core local-only.
- * @param executor Where init and write delivery run. [TaskExecutor.DIRECT] runs
- * them inline, which is what the tests use to make ordering observable. It does not have to
- * be serial: a delivery pass is guarded by [requestDeliveryPass] rather than by the shape of
- * this executor, so a host that hands the core a pool of its own still gets the contract's
- * one-pass-in-flight rule.
- * @param logger Receives every [KernelError] the core emits.
+ * All synchronous read paths ([snapshot], [isAllowed], [decision], [isReady], [gate],
+ * [gateDecision], [gateOperation], [envelope]) read cached in-memory state and never
+ * block on disk or network, so vendor SDK initializers may call them before the first frame.
  */
-class ConsentCore @InthInternalApi constructor(
-	private val config: NativeConfig,
+class ConsentCore private constructor(
+	val config: NativeConfig,
 	private val store: InthStore,
-	private val clock: Clock = Clock.SYSTEM,
-	private val transport: InthTransport = InthTransport.NONE,
-	executor: TaskExecutor? = null,
-	subjectIdGenerator: (() -> String)? = null,
-	private val queueIdGenerator: () -> String = { UUID.randomUUID().toString() },
-	private val logger: (KernelError) -> Unit = {},
-	idempotencyKeyGenerator: (() -> String)? = null,
+	private val clock: Clock,
+	policyTransport: PolicyTransport?,
+	private val legacyTransport: InthTransport?,
+	executor: TaskExecutor?,
+	private val logger: (KernelError) -> Unit,
+	private val subjectIdGenerator: () -> String = { SubjectIdGenerator.generate() },
+	private val scheduler: Scheduler = Scheduler.default,
 ) {
-	private val background: TaskExecutor = executor
-		?: TaskExecutor { task -> backgroundPool.execute(task) }
-
 	/**
-	 * Mints the Inth-owned subject id, a lowercase UUIDv7.
-	 *
-	 * Separate from [queueIdGenerator] on purpose: a subject id travels and every `/v1`
-	 * route checks its layout, while a queue entry id is a local row id that never reaches
-	 * the wire. The default follows the injected [clock], so a test that pins time gets ids
-	 * it can predict.
+	 * Primary constructor backed by schema-3 [PolicyTransport].
 	 */
-	private val subjectIdGenerator: () -> String = subjectIdGenerator
-		?: SubjectIdGenerator(clock = clock)::generate
-
-	/**
-	 * Makes each save's idempotency key, once per action. The same UUIDv7 generator as the
-	 * subject id; a test injects one to pin the frozen body.
-	 */
-	private val idempotencyKeyGenerator: () -> String = idempotencyKeyGenerator
-		?: SubjectIdGenerator(clock = clock)::generate
-
-	private val state = AtomicReference(ConsentSnapshot.denyAll())
-	private data class ReadView(
-		val snapshot: ConsentSnapshot,
-		val authority: BundledPolicyAuthority? = null,
-		val denied: ConsentSnapshot = snapshot,
-		val requiresIab: Boolean = false,
-		val saved: IabCommittedConsent? = null,
-		val fetchedAt: Long? = null,
-		val additionalConsentFetchedAt: Long? = null,
-		val choiceMs: Long = 0,
-		val unusable: ConsentSnapshot = snapshot,
+	@InthInternalApi
+	constructor(
+		config: NativeConfig,
+		store: InthStore,
+		clock: Clock = Clock.SYSTEM,
+		policyTransport: PolicyTransport = PolicyTransport.NONE,
+		executor: TaskExecutor? = null,
+		logger: (KernelError) -> Unit = {},
+		subjectIdGenerator: () -> String = { SubjectIdGenerator.generate() },
+		scheduler: Scheduler = Scheduler.default,
+	) : this(
+		config = config,
+		store = store,
+		clock = clock,
+		policyTransport = policyTransport,
+		legacyTransport = null,
+		executor = executor,
+		logger = logger,
+		subjectIdGenerator = subjectIdGenerator,
+		scheduler = scheduler,
 	)
-	private val readView = AtomicReference(ReadView(state.get()))
-	private var deadlineTask: ScheduledFuture<*>? = null
-	private var deadlineGeneration = 0L
-	private var lastIabActionAt: Long? = null
-	private var bundledPolicyAuthority: BundledPolicyAuthority? = null
-	private var additionalConsentList: AdditionalConsentList? = null
-	/** `/init`'s `customVendors`, kept until a response serves another list, as on the web. */
-	private var customVendors: List<IabCustomVendor> = emptyList()
-	private var iabListFetchedAt: Long? = null
-	private var iabListFromCache = true
-	private var iabListOffline = false
-	private var committedIab: IabCommittedConsent? = null
-	private val iabConfiguration = config.iab?.detached()
-	/** Compact authority is read natively; full drafts do not cross the RN stock UI boundary. */
-	val iabConsent: IabCommittedConsent?
-		get() =
-			synchronized(mutationLock) {
-				committedIab
-					?.takeIf { saved ->
-						listIsUsable() && (saved.adTechProvidersID == null || currentAdditionalConsentList() != null) && saved.isCurrent(clock.nowMillis(), evaluationPolicy?.choiceMs ?: 0) &&
-							evaluationPolicy?.model == ConsentModel.IAB &&
-							!state.get().policyPending
-					}
-					?.detached()
-			}
 
-	/** Check a vendor and purpose together from native authority, before JS starts. */
-	fun isIabAllowed(vendorId: Int, purposeId: Int, basis: IabLegalBasis): Boolean =
-		synchronized(mutationLock) {
-			val saved = committedIab ?: return@synchronized false
-			val snapshot = state.get()
-			val gvl = snapshot.iab?.gvl ?: return@synchronized false
-			val policy = evaluationPolicy ?: return@synchronized false
-			listIsUsable() && (saved.adTechProvidersID == null || currentAdditionalConsentList() != null) && !snapshot.policyPending &&
-				policy.model == ConsentModel.IAB &&
-				saved.fingerprint == policy.choiceFingerprint &&
-				saved.isCurrent(clock.nowMillis(), policy.choiceMs) &&
-				saved.allows(vendorId, purposeId, basis, gvl)
+	/**
+	 * Compatibility constructor kept solely for the React Native Android bridge contract-1
+	 * unit tests (`packages/react-native/android`) until React Native removes contract 1.
+	 */
+	@Deprecated(
+		message = "Use ConsentCore(config, store, clock, policyTransport = ...) for schema-3 policies.",
+	)
+	@InthInternalApi
+	constructor(
+		config: NativeConfig,
+		store: InthStore,
+		clock: Clock = Clock.SYSTEM,
+		transport: InthTransport,
+		executor: TaskExecutor? = null,
+		logger: (KernelError) -> Unit = {},
+	) : this(
+		config = config,
+		store = store,
+		clock = clock,
+		policyTransport = null,
+		legacyTransport = transport,
+		executor = executor,
+		logger = logger,
+	)
+
+	private val mutationLock = Any()
+	private val revisionCounter = AtomicLong(0L)
+	private val hydratedStored = AtomicBoolean(false)
+
+	/** A snapshot or event queued under [mutationLock], delivered in order once it is released. */
+	private sealed interface Notification {
+		data class Snapshot(val snapshot: ConsentSnapshot) : Notification
+		data class Choice(val event: ChoiceRecordedEvent) : Notification
+		data class Shown(val event: SurfaceShownEvent) : Notification
+		data class Permissions(val event: PermissionsChangedEvent) : Notification
+	}
+
+	/**
+	 * Snapshots and events changed under [mutationLock], by the thread that changed them. Each
+	 * thread delivers its own, in order, once it releases the lock. See [flushNotifications].
+	 */
+	private val pendingNotifications = HashMap<Thread, ArrayDeque<Notification>>()
+	/** This thread is delivering queued notifications. See [flushNotifications]. */
+	private val delivering = ThreadLocal.withInitial { false }
+
+	/** Queue [notification] for the thread holding [mutationLock]. */
+	private fun queueLocked(notification: Notification) {
+		if (disposed) return
+		pendingNotifications.getOrPut(Thread.currentThread()) { ArrayDeque() }.addLast(notification)
+	}
+
+	/** Take this thread's next queued notification, if any. */
+	private fun nextNotification(): Notification? = synchronized(mutationLock) {
+		val thread = Thread.currentThread()
+		val queue = pendingNotifications[thread] ?: return@synchronized null
+		val next = queue.removeFirstOrNull()
+		if (queue.isEmpty()) pendingNotifications.remove(thread)
+		next
+	}
+
+	/**
+	 * Run [block] under [mutationLock], then tell observers what it changed with the lock
+	 * released, so an observer (a vendor SDK call, say) that waits on another thread needing
+	 * the lock cannot deadlock the core.
+	 */
+	@OptIn(ExperimentalContracts::class)
+	private inline fun <T> locked(block: () -> T): T {
+		contract { callsInPlace(block, InvocationKind.EXACTLY_ONCE) }
+		try {
+			return synchronized(mutationLock, block)
+		} finally {
+			flushNotifications()
 		}
+	}
 
-	private fun listIsUsable(): Boolean {
-		if (bundledPolicyAuthority?.isUsable(config.backendUrl, clock.nowMillis()) == false) return false
-		val fetched = iabListFetchedAt ?: return false
+	private fun flushNotifications() {
+		// A nested call delivers nothing: the outermost holder delivers once it lets go.
+		if (Thread.holdsLock(mutationLock)) return
+		// An observer that reads the core re-enters here on the delivering thread. It must not
+		// deliver the next notification while this one's observers are still running; the outer
+		// loop delivers it once they return. A thread delivers only what it queued: another
+		// thread's events wait for that thread's observers to finish with their snapshot, and
+		// a withdrawal is not held up by an observer blocked in a vendor call on another thread.
+		if (delivering.get()) return
+		delivering.set(true)
+		try {
+			while (true) {
+				val next = nextNotification() ?: return
+				when (next) {
+					is Notification.Snapshot -> notifySnapshotObservers(next.snapshot)
+					is Notification.Choice -> deliver(choiceRecordedObservers, next.event)
+					is Notification.Shown -> deliver(surfaceShownObservers, next.event)
+					is Notification.Permissions -> deliver(permissionsChangedObservers, next.event)
+				}
+			}
+		} finally {
+			delivering.set(false)
+		}
+	}
+
+	private val lifecycleLock = Any()
+
+	/** The lifecycle, run by the fsm runner. Entering [CoreLifecycle.Disposed] releases what the core holds. */
+	private val lifecycle = StateMachine<CoreLifecycle, CoreLifecycleEvent>(
+		CoreLifecycle.Created,
+		transition = { state, event -> state.next(event) },
+		scheduler = scheduler,
+		onEnter = { state, _ -> if (state == CoreLifecycle.Disposed) releaseOnDispose() },
+	)
+
+	private val disposed: Boolean
+		get() = lifecycle.state == CoreLifecycle.Disposed
+
+	/**
+	 * Bumped by [logout] and [reset]: an identify queued before either finds it moved and
+	 * does not sign the visitor back in.
+	 */
+	private val identityEpoch = AtomicLong(0L)
+
+	/** Bumped by each language or territory change: a queued one finds it moved when a later one ran first. */
+	private val languageEpoch = AtomicLong(0L)
+
+	/** The next time a gate, the vendor list or the IAB decision changes by itself, and its timer. */
+	private var deadlineAt: Long? = null
+	private var cancelDeadline: () -> Unit = {}
+
+	private var ownPool: java.util.concurrent.ExecutorService? = null
+	private val snapshotRef = AtomicReference(ConsentSnapshot.denyAll(now = clock.nowMillis()))
+
+	private val snapshotObservers = CopyOnWriteArrayList<(ConsentSnapshot) -> Unit>()
+	private val errorObservers = CopyOnWriteArrayList<(KernelError) -> Unit>()
+	private val choiceRecordedObservers = CopyOnWriteArrayList<(ChoiceRecordedEvent) -> Unit>()
+	private val surfaceShownObservers = CopyOnWriteArrayList<(SurfaceShownEvent) -> Unit>()
+	private val permissionsChangedObservers = CopyOnWriteArrayList<(PermissionsChangedEvent) -> Unit>()
+
+	/** First impressions this core's lifetime has seen, stamped onto every snapshot. Under [mutationLock]. */
+	private var surfaceShownAt = SurfaceShownAt()
+
+	private val effectiveExecutor: TaskExecutor = executor ?: run {
+		val pool = Executors.newSingleThreadExecutor { r ->
+			Thread(r, "inth-core").apply { isDaemon = true }
+		}
+		ownPool = pool
+		TaskExecutor { task -> pool.execute(task) }
+	}
+
+	@Volatile
+	private var overrides: KernelOverrides = config.overrides
+
+	@Volatile
+	private var externalId: String? = null
+
+	@Volatile
+	private var promptOwedSince: Long? = null
+
+	/**
+	 * The held TCF decision was dropped because it no longer stands, as web IAB's `askAgain`:
+	 * the session owes no first-layer choice, so the snapshot asks until a new decision is
+	 * held. Under [mutationLock].
+	 */
+	private var iabAskAgain = false
+
+	// Optional local choice used only in RN contract-1 compat mode when no policy is resolved yet
+	private var compatLocalChoice: ExplicitChoice? = null
+	private var compatGvl: GlobalVendorList? = null
+	private var compatAdditionalConsentList: AdditionalConsentList? = null
+	// The app's own on the policy session (`NativeConfig.customVendors`); the legacy body's on contract 1.
+	private var compatCustomVendors: List<IabCustomVendor> = config.customVendors
+	private var compatIabConsent: IabCommittedConsent? = null
+	private var compatIabMaxDays: Int? = null
+	@Volatile
+	private var compatIabModel: Boolean = false
+	private var compatIabListFetchedAt: Long? = null
+	private var compatIabListFromCache: Boolean = false
+	private var compatIabListOffline: Boolean = false
+
+	/** The committed IAB decision while it can stand: the list is usable and the decision has not expired. */
+	private fun activeIabLocked(): IabCommittedConsent? =
+		compatIabConsent?.takeIf { listIsUsableLocked() && it.isCurrent(clock.nowMillis(), iabConsentMaxAgeMs(it)) }
+
+	private fun listIsUsableLocked(): Boolean {
+		if (compatGvl == null) return false
+		val fetched = compatIabListFetchedAt ?: return false
 		val now = clock.nowMillis()
 		return fetched >= 0 && now >= fetched && now - fetched < config.iabListMaxAgeMs
 	}
 
-	fun iabStatus(): IabLifecycleStatus = synchronized(mutationLock) {
-		val gvl = state.get().iab?.gvl
-		val availability = when {
-			iabConfiguration == null -> IabListAvailability.UNAVAILABLE
-			gvl == null -> IabListAvailability.MISSING
-			!listIsUsable() -> IabListAvailability.STALE
-			iabListOffline -> IabListAvailability.OFFLINE
-			iabListFromCache -> IabListAvailability.CACHED
-			else -> IabListAvailability.FRESH
+	// Declared before [session], whose initializer reads them.
+	private val categoryLock = Any()
+	private val registeredConsentCategories = LinkedHashSet<ConsentCategory>()
+	private val undeclaredCategoryWarnings = HashSet<ConsentCategory>()
+	private val pendingRuntimeCategories = LinkedHashSet<ConsentCategory>()
+	/** [NativeConfig.codeVendors] with a usable id, the first declaration of each id kept, as web `resolveVendors`. */
+	private val codeVendors: List<CodeVendor> = config.codeVendors
+		.filter { vendor ->
+			CodeVendor.isValidId(vendor.id).also { valid ->
+				if (!valid) logger(KernelError("invalid-vendor-id", "Vendor id \"${vendor.id}\" is not a lowercase slug of up to 64 characters; it is ignored."))
+			}
 		}
-		IabLifecycleStatus(availability, committedIab?.isCurrent(clock.nowMillis(), evaluationPolicy?.choiceMs ?: 0) != true || !listIsUsable() || committedIab?.adTechProvidersID != null && currentAdditionalConsentList() == null,
-			state.get().revision, gvl?.vendorListVersion, gvl?.tcfPolicyVersion)
+		.distinctBy { it.id }
+
+	/** Vendors switched off on this device, sorted. Read by the session's gates without a lock; written under [mutationLock]. */
+	private val refusedServicesRef = AtomicReference<List<String>>(emptyList())
+	// -----------------------------------------------------------------------
+	// Session IAB lists: the vendor list and Google ATP list an `iab-tcf` policy needs,
+	// fetched and cached as `ConsentCore+Session.swift` does.
+
+	/** Fetches the lists; the session's own transport. */
+	private val listTransport: PolicyTransport? = policyTransport
+
+	/** The session's vendor list as fetched or cached, before the adapter's vendor scope. */
+	private var sessionBaseGvl: GlobalVendorList? = null
+	/** What [sessionBaseGvl] was fetched for. A list without one is not reused. */
+	private var sessionGvlSource: ListSource? = null
+	/** What the held Google ATP list was fetched for. A list without one is not reused. */
+	private var sessionAtpSource: ListSource? = null
+	private var sessionListsHydrated = false
+
+	/** What [compatGvl] was narrowed from, so an unchanged list is not narrowed and hashed again. */
+	private var narrowedFrom: Pair<GlobalVendorList, List<Int>?>? = null
+	/** [IabAuthority.listIdentity] of [compatGvl] on a session core. */
+	private var compatGvlIdentity: String? = null
+
+	private fun narrowSessionListLocked(vendors: List<Int>?) {
+		val base = sessionBaseGvl
+		if (base == null) {
+			compatGvl = null
+			compatGvlIdentity = null
+			narrowedFrom = null
+			return
+		}
+		val from = narrowedFrom
+		if (compatGvl != null && from != null && from.first === base && from.second == vendors) return
+		val narrowed = base.narrowToVendorIds(vendors)
+		compatGvl = narrowed
+		compatGvlIdentity = IabAuthority.listIdentity(narrowed)
+		narrowedFrom = base to vendors
 	}
 
-	private fun currentAdditionalConsentList() = additionalConsentList?.takeIf {
-		it.isCurrent(clock.nowMillis(), config.iabListMaxAgeMs)
-	}
-	/** Last readable copy, even when expired. It cannot authorize a new grant. */
-	fun adTechProviderDisclosures(): List<AdTechProvider>? = synchronized(mutationLock) { additionalConsentList?.providers?.toList() }
-	val bundledPolicyInfo: BundledPolicyAuthority? get() = readView.get().authority
-	fun adTechProviders(): List<AdTechProvider>? = synchronized(mutationLock) { currentAdditionalConsentList()?.providers?.toList() }
-	fun isAdTechProviderAllowed(id: Long): Boolean = iabConsent?.choices?.adTechProviderConsents?.contains(id) == true
-
-	/** The custom (non-IAB) vendors `/init` served, in the order served. Empty when none. */
-	fun iabCustomVendors(): List<IabCustomVendor> = synchronized(mutationLock) { customVendors.toList() }
-
-	/** Check committed custom vendor consent without a JS runtime. */
-	fun isCustomVendorAllowed(id: String): Boolean = iabConsent?.choices?.customVendorConsents?.contains(id) == true
+	/** The vendor list's and the ATP list's last failed fetch, kept across plans until it is retried. */
+	private var gvlRetry: ListRetry? = null
+	private var atpRetry: ListRetry? = null
 
 	/**
-	 * The Inth categories the committed TC String grants, by the web's derivation
-	 * ([IabPurposeCategories]), or null when no decision is current. Registered vendors after
-	 * publisher restrictions, custom vendors and listed ad tech providers decide which purposes count.
+	 * The scope ([ids]; `null` asks for the whole list) and [url] a list was fetched for,
+	 * stored beside it so a policy that changes either fetches again.
 	 */
-	fun iabPurposeCategories(): Map<ConsentCategory, Boolean>? {
-		val consent = iabConsent ?: return null
-		val presentation = iabPresentation() ?: return null
-		val basis = IabPurposeCategories.consentBasis(
-			presentation.vendors.values.map { it.consentPurposes },
-			presentation.customVendors,
-			presentation.adTechProviders?.isNotEmpty() == true,
+	private data class ListSource(val ids: List<Long>?, val url: String?) {
+		/** A vendor list fetched for this source serves [other]: the same URL, and a scope that holds [other]'s. */
+		fun servesVendors(other: ListSource): Boolean =
+			url == other.url && (ids == null || (other.ids != null && ids.toSet().containsAll(other.ids)))
+
+		fun toJson(): JsonObject = buildJsonObject {
+			put("ids", ids?.let { list -> JsonArray(list.map(::JsonPrimitive)) } ?: JsonNull)
+			put("url", url?.let(::JsonPrimitive) ?: JsonNull)
+		}
+
+		companion object {
+			/** `null` for a cache written before sources were stored: that cache is a miss. */
+			fun read(value: kotlinx.serialization.json.JsonElement?): ListSource? {
+				val obj = value as? JsonObject ?: return null
+				if ("ids" !in obj || "url" !in obj) return null
+				val ids = (obj["ids"] as? JsonArray)?.map { (it as JsonPrimitive).content.toLong() }
+				val url = (obj["url"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+				return ListSource(ids, url)
+			}
+		}
+	}
+
+	/** A list fetch for [source] failed on [attempt]; it is not asked for again before [retryAt]. */
+	private class ListRetry(val source: ListSource, val attempt: Int, val retryAt: Long)
+
+	private fun waitingLocked(retry: ListRetry?, source: ListSource): Boolean =
+		retry != null && retry.source == source && clock.nowMillis() < retry.retryAt
+
+	private fun nextRetryLocked(previous: ListRetry?, source: ListSource): ListRetry {
+		val attempt = if (previous?.source == source) previous.attempt + 1 else 1
+		return ListRetry(source, attempt, clock.nowMillis() + IabAssetPhase.delay(attempt))
+	}
+	/** The CMP settings of the current `iab-tcf` adapter, over `NativeConfig.iab`; `null` outside one. */
+	private var sessionIabConfig: IabConfiguration? = null
+
+	/** What the held IAB decision was last restored from, so an unchanged session does not redo it. */
+	private var sessionIabRestoreKey: String? = null
+
+	/** A save's IAB decision waits on the session: the stored record is not yet the one being saved. */
+	/** Saves that staged an IAB decision and have not finished; a sync waits for none. */
+	private var iabSavesInFlight = 0
+
+	/** The decision held before the first save in flight staged its own: what the bus carries meanwhile. */
+	private var iabPreSaveConsent: IabCommittedConsent? = null
+
+	/** A save that staged an IAB decision has finished, whether the session took it or not. */
+	private fun endIabSaveLocked() {
+		iabSavesInFlight -= 1
+		if (iabSavesInFlight == 0) iabPreSaveConsent = null
+	}
+
+	/** The held IAB decision changed outside a save: the next projection republishes the storage bus. */
+	private var iabBusDirty = false
+
+	/**
+	 * The CMP settings saves and the storage bus use: the policy adapter's on a session core,
+	 * as Swift and the web read them, and `NativeConfig.iab` on the RN contract-1 path.
+	 */
+	/** The app's CMP ID: the policy adapter's, else `NativeConfig.iab`'s. Read by the WebView state. */
+	internal val appCmpId: Int?
+		get() = locked { (iabConfigLocked() ?: config.iab)?.cmpId }
+
+	private fun iabConfigLocked(): IabConfiguration? =
+		if (legacyTransport != null) config.iab else sessionIabConfig
+
+	private val iabAssets: StateMachine<IabAssetPhase, IabAssetPhase.Event> by lazy {
+		StateMachine(
+			initial = IabAssetPhase.Idle,
+			transition = IabAssetPhase::transition,
+			scheduler = scheduler,
+			onEnter = { state, scope ->
+				// The timer opens the way for the next plan and fetches nothing.
+				if (state is IabAssetPhase.Failed) {
+					scope.schedule(state.delayMs) { iabAssets.send(IabAssetPhase.Event.RetryDue(state.key)) }
+				}
+			},
 		)
-		return IabPurposeCategories.categories(consent.choices.purposeConsents.toSet(), basis)
 	}
-	fun additionalConsentStatus(): IabListAvailability = synchronized(mutationLock) {
-		when {
-			iabConfiguration == null -> IabListAvailability.UNAVAILABLE
-			additionalConsentList == null -> IabListAvailability.MISSING
-			currentAdditionalConsentList() == null -> IabListAvailability.STALE
-			iabListOffline -> IabListAvailability.OFFLINE
-			iabListFromCache -> IabListAvailability.CACHED
-			else -> IabListAvailability.FRESH
+
+	private val gvlCacheKey: String
+		get() = if (config.testContext.isNullOrEmpty()) IAB_GVL_CACHE_KEY else TEST_IAB_GVL_CACHE_KEY
+
+	private val atpCacheKey: String
+		get() = if (config.testContext.isNullOrEmpty()) IAB_ATP_CACHE_KEY else TEST_IAB_ATP_CACHE_KEY
+
+	private class IabListPlan(
+		val key: String,
+		val transport: PolicyTransport,
+		val needGvl: Boolean,
+		val vendors: List<Int>?,
+		val gvlUrl: String?,
+		val needAtp: Boolean,
+		val atpProviders: List<Long>,
+		val atpUrl: String?,
+		val gvlSource: ListSource,
+		val atpSource: ListSource,
+	)
+
+	/** Restores the cached lists once, before the first plan. */
+	private fun hydrateSessionListsLocked() {
+		if (sessionListsHydrated) return
+		sessionListsHydrated = true
+		val kv = store.keyValueStore
+		val cachedGvl = runCatching {
+			val root = InthJson.storage.parseToJsonElement(kv.read(gvlCacheKey) ?: return@runCatching null) as JsonObject
+			val fetchedAt = (root["fetchedAt"] as JsonPrimitive).content.toLong()
+			val source = ListSource.read(root["source"]) ?: return@runCatching null
+			GlobalVendorListJson.read(root["gvl"])?.let { Triple(fetchedAt, it, source) }
+		}.getOrNull()
+		if (cachedGvl != null) {
+			sessionBaseGvl = cachedGvl.second
+			sessionGvlSource = cachedGvl.third
+			compatIabListFetchedAt = cachedGvl.first
+			compatIabListFromCache = true
+			iabAssets.send(IabAssetPhase.Event.Hydrated(fromCache = true))
+		}
+		if (compatAdditionalConsentList == null) {
+			runCatching {
+				val root = InthJson.storage.parseToJsonElement(kv.read(atpCacheKey) ?: return@runCatching) as JsonObject
+				val source = ListSource.read(root["source"]) ?: return@runCatching
+				compatAdditionalConsentList = InthJson.storage.decodeFromJsonElement(AdditionalConsentList.serializer(), root["list"]!!)
+				sessionAtpSource = source
+			}
 		}
 	}
 
-	fun openIabDraft(): IabDraft? = synchronized(mutationLock) {
-		if (iabConfiguration == null || evaluationPolicy?.model != ConsentModel.IAB ||
-			state.get().policyPending || state.get().iab?.gvl == null || !listIsUsable() ||
-			(bundledPolicyAuthority?.requiresAtp == true || additionalConsentList?.providers?.isNotEmpty() == true) && currentAdditionalConsentList() == null) null
-		else IabDraft(state.get().revision, committedIab?.choices?.detached() ?: IabChoices())
-	}
-
 	/**
-	 * What Accept all saves on the current disclosed list: every live partner's bases under the
-	 * publisher's disclosure and restrictions, exactly as [save] builds them for [CommitIntent.All].
-	 * `null` whenever [openIabDraft] is.
+	 * Narrows the held vendor list to the current `iab-tcf` adapter, and plans a fetch when
+	 * the list is missing or stale, or the adapter names Google ATPs and none are held.
+	 * `syncSessionIABLocked` in Swift.
 	 */
-	/**
-	 * The publisher restrictions this core was configured with, empty without IAB. A screen that
-	 * shows the served list as it is discloses the wrong legal bases while any are set; the core's
-	 * own projection is in [iabPresentation].
-	 */
-	val iabPublisherRestrictions: List<IabPublisherRestriction> get() = iabConfiguration?.publisherRestrictions.orEmpty()
-
-	fun iabAcceptAllChoices(): IabChoices? = synchronized(mutationLock) {
-		if (openIabDraft() == null) return@synchronized null
-		val gvl = state.get().iab?.gvl ?: return@synchronized null
-		val configuration = iabConfiguration ?: return@synchronized null
-		IabAuthority.accepting(gvl, configuration, currentAdditionalConsentList()?.providers?.map { it.id }, customVendors)
-	}
-
-    /** Capture retained disclosure and a draft atomically. Check canEdit before offering grants. */
-    fun iabPresentation(): IabPresentation? = synchronized(mutationLock) {
-        if (evaluationPolicy?.model != ConsentModel.IAB) return@synchronized null
-        val editable = openIabDraft()
-        val draft = editable ?: IabDraft(state.get().revision, committedIab?.choices?.detached() ?: IabChoices())
-        val list = state.get().iab?.gvl?.let { GlobalVendorListJson.read(GlobalVendorListJson.toJsonElement(it)) } ?: return@synchronized null
-        val configuration = iabConfiguration ?: return@synchronized null
-        IabPresentation(draft, list,
-            list.vendors.filterValues { it.deletedDate.isNullOrEmpty() }.mapValues { (id, vendor) -> configuration.disclosure(id, vendor) },
-            additionalConsentList?.providers?.toList(), editable != null,
-            // A saved decision stops counting, and leaves the storage bus, once the choice
-            // validity passes (`isCurrent`, the TC storage bus projection).
-            consentStorageMaxDays = IabPresentation.days(evaluationPolicy?.choiceMs),
-            // The language the TC String declares, so screen copy and signals agree.
-            language = configuration.consentLanguage,
-            customVendors = customVendors.toList())
-    }
-
-	fun saveIab(draft: IabDraft, categories: Map<ConsentCategory, Boolean>): CommitResult =
-		save(CommitIntent.Iab(draft.choices, categories), expectedRevision = draft.revision)
-
-	private val mutationLock = Any()
-	private val commitGate = java.util.concurrent.Semaphore(1)
-	private val mutationErrors = ThreadLocal<MutableList<KernelError>>()
-	private var needsGrantCleanup = false
-	/** Serialize every mutation through durable write and publication, never hot reads. */
-	private fun <Result> mutate(body: (MutationPermit) -> Result): Result {
-		commitGate.acquireUninterruptibly()
-		val permit = MutationPermit { commitGate.release() }
-		val previousErrors = mutationErrors.get()
-		val errors = mutableListOf<KernelError>()
-		mutationErrors.set(errors)
-		try {
-			return body(permit)
-		} finally {
-			if (previousErrors == null) mutationErrors.remove() else mutationErrors.set(previousErrors)
-			permit.release()
-			// Host loggers and error listeners may reenter a mutation. All state-lock
-			// scopes have unwound and the commit permit is free before they run.
-			for (error in errors) emitError(error)
+	private fun syncSessionListsLocked(): IabListPlan? {
+		if (legacyTransport != null || disposed) return null
+		val view = session.view ?: return null
+		if (session.status == SessionStatus.FAILED) return null
+		hydrateSessionListsLocked()
+		val lists = SessionTcfAdapter.find(view.adapters)
+		if (lists == null) {
+			compatGvl = null
+			// The bus still names the adapter's CMP: the next projection takes it off.
+			if (sessionIabConfig != null) iabConfigUnpublished = true
+			sessionIabConfig = null
+			if (iabSavesInFlight == 0) setRestoredIabLocked(null, key = null)
+			return null
 		}
+		val resolved = lists.resolveConfiguration(config.iab, view.wording.language)
+		// The bus carries the CMP settings: a change publishes it even when no list is fetched.
+		if (resolved != sessionIabConfig) iabConfigUnpublished = true
+		sessionIabConfig = resolved
+		// An empty scope names no scope, as `narrowToVendorIds` and the fetch read it: the whole list.
+		val vendors = (lists.vendors ?: config.vendors)?.takeIf { it.isNotEmpty() }
+		val gvlSource = ListSource(vendors?.map { it.toLong() }, lists.gvlUrl)
+		val atpSource = ListSource(lists.adTechProviders.distinct().sorted(), lists.adTechProvidersUrl)
+		// A list fetched for another scope or URL is not this policy's list.
+		if (sessionBaseGvl != null && sessionGvlSource?.servesVendors(gvlSource) != true) {
+			sessionBaseGvl = null
+			sessionGvlSource = null
+		}
+		if (compatAdditionalConsentList != null && sessionAtpSource != atpSource) {
+			compatAdditionalConsentList = null
+			sessionAtpSource = null
+		}
+		narrowSessionListLocked(vendors)
+		restoreSessionIabLocked(view.hashes.policy, view.policy)
+		// A decision made against other disclosures is not this list's: it is dropped and asked again.
+		val decision = compatIabConsent
+		val heldBefore = decision
+		if (decision != null && listIsUsableLocked() && decision.listIdentity != compatGvlIdentity) {
+			compatIabConsent = null
+			iabAskAgain = true
+			iabBusDirty = true
+		}
+		// A provider the policy or Google's list no longer discloses keeps no grant. Until the list
+		// for this policy lands, the policy's own provider IDs bound what stands.
+		compatIabConsent = compatIabConsent?.keepingAdTechProviders(
+			(compatAdditionalConsentList?.providers?.map { it.id } ?: lists.adTechProviders).toSet(),
+		)
+		// A decision saved under other CMP settings. Other publisher restrictions change what the
+		// person agreed to, so it is asked again, as the web resets on `restrictionsChanged`. Other
+		// settings carry the same choices into a TC String under the settings now in force.
+		val held = compatIabConsent
+		val gvl = compatGvl
+		if (held != null && resolved != null && gvl != null && held.listIdentity == compatGvlIdentity && held.configuration != resolved) {
+			// Choices the new settings cannot encode, such as a custom purpose no longer offered, are asked again too.
+			val carried = if (held.configuration.sameListedRestrictions(resolved, gvl)) held.encodedUnder(resolved, gvl) else null
+			if (carried != null) {
+				compatIabConsent = carried
+			} else {
+				compatIabConsent = null
+				iabAskAgain = true
+			}
+		}
+		// The storage bus still carries the decision as it was: the next projection republishes it,
+		// whether or not a list is fetched.
+		if (compatIabConsent != heldBefore) iabBusDirty = true
+		// A list whose last fetch failed waits out its own backoff, whatever the other list did.
+		val needGvl = !listIsUsableLocked() && !waitingLocked(gvlRetry, gvlSource)
+		// The ATP list ages out as the vendor list does.
+		val needAtp = lists.adTechProviders.isNotEmpty() &&
+			compatAdditionalConsentList?.isCurrent(clock.nowMillis(), config.iabListMaxAgeMs) != true &&
+			!waitingLocked(atpRetry, atpSource)
+		val transport = listTransport ?: return null
+		if (!needGvl && !needAtp) return null
+		val key = listOf(
+			if (needGvl) 1 else 0,
+			vendors?.joinToString(",").orEmpty(),
+			lists.gvlUrl.orEmpty(),
+			if (needAtp) 1 else 0,
+			lists.adTechProviders.joinToString(","),
+			lists.adTechProvidersUrl.orEmpty(),
+		).joinToString("|")
+		// One fetch per key, and none for a key still waiting out a failure's backoff.
+		val before = iabAssets.state
+		iabAssets.send(IabAssetPhase.Event.Plan(key))
+		val after = iabAssets.state
+		if (after == before || after !is IabAssetPhase.Loading) return null
+		return IabListPlan(key, transport, needGvl, vendors, lists.gvlUrl, needAtp, lists.adTechProviders, lists.adTechProvidersUrl, gvlSource, atpSource)
 	}
 
-	private class MutationPermit(private var unlock: (() -> Unit)?) {
-		fun release() {
-			val action = unlock
-			unlock = null
-			action?.invoke()
+	/**
+	 * Holds the decision the session's stored `iab-tcf` record carries, narrowed to the gates
+	 * open now, so a restart, a state fetch or a withdrawal is reflected in the TC String:
+	 * the restore in Swift's `syncSessionIABLocked`. Without a record there is no decision.
+	 */
+	private fun restoreSessionIabLocked(fingerprint: String, policy: ResolvedPolicy) {
+		if (iabSavesInFlight > 0) return
+		val record = session.state.adapters[Scope.DEVICE][AdapterKind.IAB_TCF]
+		val configuration = sessionIabConfig
+		val gvl = compatGvl
+		if (record == null || configuration == null || gvl == null) {
+			setRestoredIabLocked(null, key = null)
+			return
 		}
+		val gates = session.gates
+		val key = listOf(
+			record.output,
+			record.nativeInput.orEmpty(),
+			gates.entries.sortedBy { it.key }.joinToString("|") { "${it.key}:${if (it.value.open) 1 else 0}" },
+			configuration.toString(),
+			gvl.vendorListVersion.toString(),
+			gvl.vendors.keys.sorted().joinToString(","),
+			compatAdditionalConsentList?.disclosureID.orEmpty(),
+			compatCustomVendors.joinToString(",") { it.id },
+			session.subjectId,
+			externalId.orEmpty(),
+			fingerprint,
+		).joinToString("\u0000")
+		if (key == sessionIabRestoreKey) return
+		// The restored decision keeps the identity of the list it was made against, not the list held now.
+		val restored = SessionIabRestore.restore(
+			record = record,
+			configuration = configuration,
+			gvl = gvl,
+			gates = gates,
+			policy = policy,
+			subjectId = session.subjectId,
+			externalId = externalId,
+			fingerprint = fingerprint,
+			additionalConsentList = compatAdditionalConsentList,
+			customVendors = compatCustomVendors,
+			previous = compatIabConsent,
+		)?.copy(listIdentity = storedListIdentitiesLocked()[record.output])
+		// A stored decision that no longer stands, such as one confirmed under other publisher
+		// restrictions, is asked again, as on the web.
+		if (restored == null) iabAskAgain = true
+		setRestoredIabLocked(restored, key)
 	}
 
-	private val bootstrapped = AtomicBoolean(false)
+	private val listIdentitiesKey: String
+		get() = if (config.testContext.isNullOrEmpty()) IAB_LIST_IDENTITIES_KEY else TEST_IAB_LIST_IDENTITIES_KEY
 
-	/** Validated policy from the last init, guarded by [mutationLock]. */
-	private var evaluationPolicy: EvaluationPolicy? = null
+	/** The list identity of each recently saved TC String, so a restored decision keeps its own. */
+	private fun storedListIdentitiesLocked(): Map<String, String> = runCatching {
+		val root = InthJson.storage.parseToJsonElement(store.keyValueStore.read(listIdentitiesKey) ?: return emptyMap()) as JsonObject
+		root.mapValues { (it.value as JsonPrimitive).content }
+	}.getOrDefault(emptyMap())
 
-	/**
-	 * The overrides the host configured, as opposed to the ones the snapshot carries.
-	 *
-	 * They are not the same value once an init has landed: [runInit] folds the country
-	 * and region the backend matched on over whatever the app pinned, and the snapshot
-	 * has to carry both because that is what the backend recomputes a save against. So
-	 * the snapshot's copy claims a geography the app never asked for, and the only place
-	 * the host's own pin still exists on its own is here. [reset] needs that distinction:
-	 * a wipe deletes the policy resolution, and a location that came from it has to go
-	 * with it, while a country pinned for QA has to survive.
-	 */
-	@Volatile
-	private var configuredOverrides: KernelOverrides = config.overrides
-
-	/** Local notice dismissal, guarded by [mutationLock]. */
-	private var noticeDismissal: NoticeDismissal? = null
-
-	/**
-	 * The user [identify] last attached, so a record can name its identity provider and
-	 * properties as well as the external id the subject carries. Memory only, like the
-	 * token it never holds: after a relaunch records name the external id alone.
-	 */
-	@Volatile
-	private var identifiedUser: KernelUser? = null
-
-	@Volatile
-	private var storedSnapshotFound = false
-
-	/** Whether `subject-id-unusable` has been reported. One launch, one announcement. */
-	private val unusableSubjectAnnounced = AtomicBoolean(false)
-	private val identityRecoveryAnnouncements = mutableSetOf<String>()
-
-	/**
-	 * GPC as the device and the backend report it, with no override applied.
-	 *
-	 * Kept apart from the override on purpose: the evaluator honors the merged
-	 * value, while the write-time staleness check compares only what the app
-	 * pinned. `null` means no signal has been reported yet, which is not the same
-	 * answer as `false`.
-	 */
-	@Volatile
-	private var detectedGpc: Boolean? = null
-
-	/**
-	 * Every snapshot and error callback, held strongly until its [Subscription] is
-	 * closed. Nothing here is weak: a weakly held lambda can be collected while the
-	 * host still expects updates, and then they stop with no error. Each entry is a
-	 * [Registration], so registering the same lambda twice gives two handles that
-	 * close independently.
-	 */
-	private val snapshotObservers = CopyOnWriteArrayList<Registration<(ConsentSnapshot) -> Unit>>()
-	private val errorObservers = CopyOnWriteArrayList<Registration<(KernelError) -> Unit>>()
-	/**
-	 * A `policyStale` subscriber and the manifest it was last told about. Replay on
-	 * subscription and the announcement after a publication both deliver through it, so a
-	 * subscriber that arrives between the two hears the manifest once.
-	 */
-	private class StaleObserver(private val observer: (BundledPolicyAuthority) -> Unit) {
-		private val heard = AtomicReference<BundledPolicyAuthority?>(null)
-
-		fun deliver(authority: BundledPolicyAuthority) {
-			if (heard.getAndSet(authority) != authority) observer(authority)
-		}
+	/** Remembers [consent]'s list identity under its TC String, beside the last few saved. */
+	private fun rememberListIdentityLocked(consent: IabCommittedConsent) {
+		val identity = consent.listIdentity ?: return
+		val kept = (storedListIdentitiesLocked() - consent.tcString).entries.toList().takeLast(MAX_LIST_IDENTITIES - 1)
+		val next = JsonObject(kept.associate { it.key to JsonPrimitive(it.value) } + (consent.tcString to JsonPrimitive(identity)))
+		runCatching { store.keyValueStore.write(listIdentitiesKey, next.toString()) }
 	}
 
-	private val policyStaleObservers = CopyOnWriteArrayList<StaleObserver>()
-	/** The stale manifest already announced, so one manifest is announced once. */
-	private var staleAnnounced: BundledPolicyAuthority? = null
-	/** A stale manifest recorded under the lock and announced after it is released. */
-	private val pendingStale = AtomicReference<BundledPolicyAuthority?>(null)
+	private fun setRestoredIabLocked(consent: IabCommittedConsent?, key: String?) {
+		sessionIabRestoreKey = key
+		if (consent == compatIabConsent) return
+		compatIabConsent = consent
+		iabBusDirty = true
+	}
 
-	private val queue = PendingSaveQueue(store, config.maxPendingSaves, queueIdGenerator)
-
-	/**
-	 * Which delivery work, if any, holds this core. See [requestDeliveryPass] for the rule it
-	 * holds and for why it lives here rather than in the shape of [background].
-	 */
-	private val passInFlight = AtomicBoolean(false)
-
-	/** A pass was asked for while [passInFlight] was held, so the holder reads again on release. */
-	private val passRequested = AtomicBoolean(false)
-
-	/**
-	 * Load stored state, adopt the subject id, then kick a flush and an init.
-	 *
-	 * Idempotent and safe from any launch hook, including one that runs before the
-	 * first Activity exists. Everything after the synchronous hydration runs on
-	 * [background], so the caller's thread never waits on the network.
-	 */
-	fun bootstrap() = mutate { mutation ->
-		if (!bootstrapped.compareAndSet(false, true)) {
-			return@mutate
-		}
-		store.initializeTcStorageBus(iabConfiguration)
-		val now = clock.nowMillis()
-		val subject = resolveSubject()
-		val envelope = store.readEnvelope()?.takeIf { subject.owns(it.snapshot.subject?.id) }
-
-		storedSnapshotFound = envelope != null
-
-		detectedGpc = config.detectedGpc
-
-		if (envelope == null) {
-			// First launch, or a payload this build cannot read: deny-all until an
-			// init resolves, with ready false so a host can tell the two apart.
-			publishPure(
-				ConsentSnapshot.denyAll(subject, now)
-					.copy(
-						consentCategories = decidedCategories(null),
-					overrides = config.overrides,
-					privacySignals = signalsFor(config.overrides),
+	private fun runListPlan(plan: IabListPlan) {
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			var gvl: GlobalVendorList? = null
+			var atp: List<AdTechProvider>? = null
+			var failure: String? = null
+			if (plan.needGvl) {
+				try {
+					gvl = plan.transport.fetchGvl(plan.vendors, plan.gvlUrl)
+				} catch (error: Exception) {
+					failure = "The vendor list could not be fetched: ${error.message ?: error}"
+				}
+			}
+			if (plan.needAtp) {
+				try {
+					atp = plan.transport.fetchAdTechProviders(plan.atpProviders, plan.atpUrl)
+				} catch (error: Exception) {
+					failure = listOfNotNull(failure, "The Google ATP list could not be fetched: ${error.message ?: error}").joinToString(" ")
+				}
+			}
+			// A list asked for and not served is a failed fetch too: without one the next
+			// session change would ask again at once.
+			if (failure == null && plan.needGvl && gvl == null) {
+				failure = "The vendor list fetch answered with no list."
+			} else if (failure == null && plan.needAtp && atp == null) {
+				failure = "The Google ATP list fetch answered with no list."
+			}
+			locked {
+				if (disposed) return@locked
+				// A refresh that changed the lists' scope or source started a newer plan: this
+				// one's lists are for the old one, so none of them is installed or cached.
+				val active = iabAssets.state
+				if (active !is IabAssetPhase.Loading || active.key != plan.key) return@locked
+				iabAssets.send(
+					if (failure != null) IabAssetPhase.Event.FetchFailed(plan.key) else IabAssetPhase.Event.Fetched(plan.key, fromCache = false),
 				)
-			)
-			synchronized(mutationLock) {
-				evaluationPolicy = null
-				noticeDismissal = null
-			}
-			persist()
-		} else {
-			val restored = envelope.snapshot
-			synchronized(mutationLock) {
-				evaluationPolicy = envelope.evaluationPolicy
-				bundledPolicyAuthority = envelope.bundledPolicyAuthority
-				additionalConsentList = envelope.additionalConsentList
-				customVendors = envelope.customVendors.orEmpty()
-				iabListFetchedAt = envelope.iabListFetchedAt
-				committedIab = envelope.iabConsent
-				// A backward clock jump must not let a restart reuse an action time.
-				lastIabActionAt =
-					(envelope.lastIabActionAt ?: envelope.iabConsent?.actionAt)?.takeIf {
-						it >= 0
-					}
-				noticeDismissal = envelope.noticeDismissal
-			}
-			val hydratedOverrides = merge(restored.overrides, config.overrides)
-			val hydrated = restored.copy(
-				ready = true,
-				// The envelope key is where the list is durable -- one copy of the document in the
-				// blob, and the key a build before this one wrote too -- and `iab` is where the
-				// published snapshot carries it, because that is the key the bridge reads. The
-				// fallback reads the other shape, so a device whose bytes hold the list the way a
-				// later build stores it is not stranded without its disclosure either.
-				//
-				// The declared scope is applied to whichever shape the list arrived in, which is
-				// what makes this a read-path rule rather than a first-store rule. Stored bytes
-				// can predate the declaration: the host scoped the app in this release, or the
-				// envelope came from a build that never scoped anything, or a scope was widened and
-				// narrowed again on a device that has been offline since. Reading those bytes whole
-				// would serve the wider list to the first drawer that opens before `/init` lands,
-				// and on a device whose network never comes back that drawer is the answer for the
-				// life of the app. Applying it costs nothing when the list is already inside the
-				// scope -- [com.inth.core.tc.narrowToVendorIds] over an already-narrow list returns
-				// an equal one -- so this is the whole rule and not a race against the network.
-				// [persist] then writes the pruned document back, so the device stops storing the
-				// scope it no longer discloses.
-				//
-				// A `null` scope is a no-op on both branches, so a host that declared nothing keeps
-				// a served list byte for byte the same, which is what the retention tests around
-				// this line have always graded.
-				iab = (envelope.gvl ?: restored.iab?.gvl)
-					?.narrowToVendorIds(config.vendors)
-					?.let(::KernelIabState),
-				subject = restored.subject?.copy(id = subject.id, previousIds = subject.previousIds) ?: subject,
-				consentCategories = decidedCategories(envelope.evaluationPolicy),
-				overrides = hydratedOverrides,
-				// A stored `active` is never trusted: it would keep a category denied
-				// after the signal that caused it is gone.
-				privacySignals = signalsFor(hydratedOverrides),
-			)
-			synchronized(mutationLock) {
-				publishPure(
-					validateIab(
-						PolicyEvaluator.evaluate(
-						hydrated,
-						envelope.evaluationPolicy,
-						envelope.noticeDismissal,
-						now,
-						choiceScopeOf(envelope.evaluationPolicy),
-						)
+				val now = clock.nowMillis()
+				val kv = store.keyValueStore
+				if (plan.needGvl) gvlRetry = if (gvl == null) nextRetryLocked(gvlRetry, plan.gvlSource) else null
+				if (plan.needAtp) atpRetry = if (atp == null) nextRetryLocked(atpRetry, plan.atpSource) else null
+				if (gvl != null) {
+					sessionBaseGvl = gvl
+					sessionGvlSource = plan.gvlSource
+					compatIabListFetchedAt = now
+					compatIabListFromCache = false
+					compatIabListOffline = false
+					kv.write(
+						gvlCacheKey,
+						buildJsonObject {
+							put("fetchedAt", now)
+							put("source", plan.gvlSource.toJson())
+							put("gvl", GlobalVendorListJson.toJsonElement(gvl))
+						}.toString(),
 					)
-				)
+				}
+				if (atp != null) {
+					val list = AdditionalConsentList(providers = atp, fetchedAt = now)
+					compatAdditionalConsentList = list
+					sessionAtpSource = plan.atpSource
+					kv.write(
+						atpCacheKey,
+						buildJsonObject {
+							put("source", plan.atpSource.toJson())
+							put("list", InthJson.storage.encodeToJsonElement(AdditionalConsentList.serializer(), list))
+						}.toString(),
+					)
+				}
+				if (gvl != null || atp != null) {
+					publishBusLocked(publishProjectedSnapshotLocked())
+				}
 			}
-			persist()
+			failure?.let { emitError(KernelError("iab-assets-unavailable", it)) }
 		}
+	}
 
-		// Contract: retry on the next launch and on foreground, so a write that
-		// never left the device is on its way before the first prompt is drawn.
-		// Both go through the executor: with TaskExecutor.DIRECT they stay
-		// synchronous, which is what the tests rely on.
-		mutation.release()
-		// Precedence: a live `/init` response, then the last good cached one, then the
-		// manifest bundled at build time. A cached response from an earlier bundle gives way
-		// to this build's bundle when that one is newer, or when the cached one is stale.
-		config.bundledPolicy?.let { resource ->
-			BundledPolicy.resolve(resource, config.backendUrl, config.overrides, clock.nowMillis())?.let { selection ->
-				if (shouldAdoptBundle(selection.authority)) applyInit(selection.mapped, config.detectedGpc, false, selection)
+	/**
+	 * `false` while the stored refusals could not be read. Until they are, every switchable
+	 * declared vendor counts as refused, in memory only. Under [mutationLock].
+	 */
+	private var refusalsRead = false
+
+	/**
+	 * The save that last set each vendor's device switch, so a save whose session press fails
+	 * rolls back only the switches no later save or reset has set since. Under [mutationLock].
+	 */
+	private val deviceVendorOwners = HashMap<String, Any>()
+
+	/** The underlying schema-3 policy consent session. */
+	public val session: ConsentSession = ConsentSession(
+		ConsentSessionConfig(
+			transport = policyTransport,
+			property = config.resolvedProperty,
+			age = config.age,
+			language = config.overrides.language,
+			country = config.overrides.country,
+			region = config.overrides.region,
+			registration = config.registration,
+			storage = store.keyValueStore,
+			readGpc = { currentGpcSignal().active },
+			clock = SessionClock(clock),
+			uuid = subjectIdGenerator,
+			sdk = "@inth/${config.platform ?: InthProtocol.PLATFORM_ANDROID}@${config.sdkVersion}+e1",
+			autoFlush = true,
+			executor = effectiveExecutor,
+			dryRun = config.dryRun,
+			onDiagnostic = { code, detail -> handleSessionDiagnostic(code, detail) },
+			onIdentityTokenExpired = config.onIdentityTokenExpired,
+			experiment = config.experiment,
+			testContext = config.testContext,
+			// The declared categories; nothing declared offers `necessary` alone.
+			choicePurposes = declaredChoicePurposes(),
+			onActsCommitted = { committed -> choiceCommitted(committed) },
+			codeServices = codeVendors.associate { it.id to it.category.toPurpose() },
+			refusedServices = { refusedServicesRef.get() },
+		),
+	)
+
+	private val sessionSub: Subscription = session.subscribe {
+		publishProjectedSnapshot()
+		flushPendingRuntimeCategoryWarnings()
+	}
+
+	// -----------------------------------------------------------------------
+	// Declared consent categories
+	//
+	// On a category-only policy the choice controls offer the categories the app
+	// declares in [NativeConfig.consentCategories] plus the ones its integrations
+	// register, as `baseChoicePurposes` in `packages/sdk/core/src/kernel/session-kernel.ts`
+	// does on the web. Nothing declared or registered offers `necessary` alone. A
+	// category used at runtime that is neither gets a debug-build warning
+	// (`warnUndeclaredRuntimeCategories`).
+
+	/**
+	 * Where debug-build warnings go, or `null` for none. `InthAndroid` sets it to
+	 * `Log.w` in a debuggable app; tests capture it.
+	 */
+	@InthInternalApi
+	@Volatile
+	var developmentWarning: ((String) -> Unit)? = null
+
+	/**
+	 * Declare categories the app uses at runtime, so the choice controls offer them.
+	 *
+	 * The vendor integrations in `inth-android` call this for the categories they bind
+	 * before they subscribe, as the web counts a loaded script's category. Call it
+	 * yourself for an SDK you gate by hand, before the first prompt shows. A category
+	 * registered after the prompt is built updates the controls of the next prompt.
+	 * `necessary` is always offered and needs no declaration.
+	 */
+	fun registerConsentCategories(categories: List<ConsentCategory>) {
+		// One registration at a time from the union to the session, so an older list cannot
+		// land after a newer one. Not [categoryLock]: the session notifies observers that may
+		// read the declared categories on other threads.
+		synchronized(categoryRegistrationLock) {
+			val changed = synchronized(categoryLock) {
+				registeredConsentCategories.addAll(categories.filter { it.optional })
+			}
+			if (!changed) return
+			val purposes = declaredChoicePurposes()
+			choicePurposesWillApply?.invoke()
+			session.setChoicePurposes(purposes)
+		}
+	}
+
+	/** Held from a registration's union until the session has its category list. */
+	private val categoryRegistrationLock = Any()
+
+	/** Test seam: runs after a registration builds its category list, before the session receives it. */
+	@Volatile
+	internal var choicePurposesWillApply: (() -> Unit)? = null
+
+	private fun declaredCategories(): Set<ConsentCategory> = synchronized(categoryLock) {
+		buildSet {
+			add(ConsentCategory.NECESSARY)
+			addAll(config.consentCategories.orEmpty())
+			addAll(registeredConsentCategories)
+			// A declared vendor offers its category, as web `declaredVendorCategories`.
+			codeVendors.forEach { add(it.category) }
+		}
+	}
+
+	private fun declaredChoicePurposes(): List<Purpose> = declaredCategories().map { it.toPurpose() }
+
+	/**
+	 * Warn once, through [developmentWarning], when app code uses a category that is
+	 * not declared and the policy offers only declared categories. Before a policy
+	 * resolves, the category waits until one does.
+	 */
+	private fun noteRuntimeCategory(category: ConsentCategory) {
+		if (!category.optional || developmentWarning == null) return
+		val message = synchronized(categoryLock) {
+			if (category in undeclaredCategoryWarnings || category in declaredCategories()) return
+			val policy = session.policy
+			if (policy == null) {
+				pendingRuntimeCategories.add(category)
+				return
+			}
+			undeclaredCategoryWarningLocked(category, policy)
+		}
+		message?.let { developmentWarning?.invoke(it) }
+	}
+
+	private fun flushPendingRuntimeCategoryWarnings() {
+		val messages = synchronized(categoryLock) {
+			if (pendingRuntimeCategories.isEmpty()) return
+			val policy = session.policy ?: return
+			val declared = declaredCategories()
+			val queued = pendingRuntimeCategories.toList()
+			pendingRuntimeCategories.clear()
+			queued.filter { it !in declared && it !in undeclaredCategoryWarnings }
+				.mapNotNull { undeclaredCategoryWarningLocked(it, policy) }
+		}
+		val sink = developmentWarning ?: return
+		messages.forEach(sink)
+	}
+
+	/** The warning for [category], or `null` when [policy] does not narrow to declared categories. */
+	private fun undeclaredCategoryWarningLocked(category: ConsentCategory, policy: ResolvedPolicy): String? {
+		val categoryOnly = policy.operations.all { it.key.startsWith("purpose:") } &&
+			policy.adapters?.any { it.kind == AdapterKind.IAB_TCF } != true
+		if (!categoryOnly) return null
+		undeclaredCategoryWarnings.add(category)
+		return "[inth] \"${category.wireName}\" is used at runtime but not declared in consentCategories " +
+			"or by an integration; add it to consentCategories or call registerConsentCategories " +
+			"so visitors can grant consent."
+	}
+
+	// -----------------------------------------------------------------------
+	// Lifecycle
+
+	/** Hydrates stored state synchronously, then fetches policy and state on [executor]. */
+	fun bootstrap() {
+		synchronized(lifecycleLock) {
+			val state = lifecycle.state
+			if (state != CoreLifecycle.Created && state !is CoreLifecycle.Failed) return
+			lifecycle.send(CoreLifecycleEvent.Bootstrap)
+		}
+		try {
+			hydrateAndStart()
+		} catch (error: Throwable) {
+			lifecycle.send(CoreLifecycleEvent.BootstrapFailed(error.message ?: error.toString()))
+			throw error
+		}
+	}
+
+	private fun hydrateAndStart() {
+		locked {
+			loadRefusedServicesLocked()
+			store.initializeTcStorageBus(config.iab)
+			if (legacyTransport != null) {
+				// RN contract-1 compat path: check stored legacy envelope for retired-field refusal
+				val legacyEnv = store.readEnvelope()
+				if (legacyEnv != null) {
+					hydratedStored.set(true)
+					compatGvl = legacyEnv.gvl
+					compatAdditionalConsentList = legacyEnv.additionalConsentList
+					compatCustomVendors = legacyEnv.customVendors.orEmpty()
+					compatIabConsent = legacyEnv.iabConsent
+					compatIabListFetchedAt = legacyEnv.iabListFetchedAt
+					compatIabModel = legacyEnv.snapshot.model == ConsentModel.IAB
+					compatLocalChoice = legacyEnv.snapshot.explicitChoice
+					compatIabListFromCache = legacyEnv.gvl != null
+					compatIabListOffline = false
+				} else {
+					hydratedStored.set(session.hasStoredState)
+				}
+				val initial = publishProjectedSnapshotLocked()
+				if (legacyEnv == null) {
+					// RN bridge tests inspect com.inth.snapshot after first bootstrap
+					store.writeEnvelope(SnapshotEnvelope(snapshot = initial), publishBus = false)
+				} else {
+					publishBusLocked(initial)
+				}
+			} else {
+				hydratedStored.set(session.hasStoredState)
+				publishProjectedSnapshotLocked()
 			}
 		}
-		announcePolicyStale()
-		// An in-code policy answers before the first read, once.
-		if (inCodePolicy) runInit()
-		if (config.dryRun) logger(KernelError(DRY_RUN, "Inth: dryRun is on. Consent records and identity calls are dropped. Policy is still fetched from /init unless an in-code policy is set."))
-		background.execute { flushPending() }
-		if (!inCodePolicy) background.execute { runInit() }
-	}
 
-	/** Whether a bundled manifest may replace the policy in force after hydration. */
-	private fun shouldAdoptBundle(candidate: BundledPolicyAuthority): Boolean {
-		if (snapshot().policyPending) return true
-		val retained = synchronized(mutationLock) { bundledPolicyAuthority } ?: return false
-		val now = clock.nowMillis()
-		return !retained.isUsable(config.backendUrl, now) ||
-			candidate.issuedAt > retained.issuedAt ||
-			retained.isStale(now) && !candidate.isStale(now)
-	}
-
-	/** Restore the vendor mirror from current native authority without reading it as consent. */
-	fun rebuildTcStorageBus() = mutate { _ -> publishCurrentTcStorageBus() }
-
-	/** Capture current authority after durable I/O, then write the mirror off the state lock. */
-	private fun publishCurrentTcStorageBus(allowConsent: Boolean = true) {
-		val (envelope, gpp) = synchronized(mutationLock) {
-			val snapshot = state.get()
-			val validIab = iabConsent
-			// The GPP rows follow the view a reader gets, so they never name a TC String
-			// `snapshot()` would withhold, and the string matches `snapshot().gppString`.
-			val signal = GppResolver.resolve(snapshot(), evaluationPolicy, validIab?.tcString, config.gpp)
-			SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority, snapshot = snapshot.copy(iab = null, gppString = null),
-				evaluationPolicy = evaluationPolicy, gvl = snapshot.iab?.gvl, iabConsent = validIab) to
-				GppStorageBusProjection.values(signal, validIab)
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			if (legacyTransport != null) {
+				runLegacyCompatInit()
+			} else {
+				session.start()
+				if (disposed) return@execute
+				locked {
+					publishProjectedSnapshotLocked()
+				}
+			}
+			lifecycle.send(CoreLifecycleEvent.Started)
 		}
-		if (allowConsent || envelope.iabConsent == null) store.publishTcStorageBus(envelope, gpp)
 	}
 
-	/** `true` once [bootstrap] has run. */
+	/**
+	 * Stop for good: no queued or late work is applied, no observer is called again, and
+	 * every write is refused with `disposed`. Clears no stored state. [Inth.uninstall] calls it.
+	 */
+	fun dispose() {
+		lifecycle.send(CoreLifecycleEvent.Dispose)
+	}
+
+	/** Effects of entering [CoreLifecycle.Disposed]; runs once, under the lifecycle's lock. */
+	private fun releaseOnDispose() {
+		sessionSub.close()
+		session.dispose()
+		synchronized(mutationLock) {
+			cancelDeadline()
+			cancelDeadline = {}
+			deadlineAt = null
+			pendingNotifications.clear()
+		}
+		snapshotObservers.clear()
+		errorObservers.clear()
+		choiceRecordedObservers.clear()
+		surfaceShownObservers.clear()
+		permissionsChangedObservers.clear()
+		ownPool?.shutdown()
+	}
+
 	val isBootstrapped: Boolean
-		get() = bootstrapped.get()
+		get() = lifecycle.state.let { it == CoreLifecycle.Starting || it == CoreLifecycle.Running }
 
-	/**
-	 * Whether [bootstrap] found a stored envelope to hydrate from.
-	 *
-	 * Binding layers report this in their handshake so JavaScript can tell "the user
-	 * has never decided" apart from "we have a cached answer and no connectivity". It
-	 * is recorded during [bootstrap] rather than read on demand: the read has to be
-	 * synchronous and disk-free, and a getter that reopened storage would break that.
-	 */
 	val hasStoredSnapshot: Boolean
-		get() = storedSnapshotFound
+		get() = hydratedStored.get() || session.hasStoredState
 
-	/**
-	 * The current snapshot.
-	 *
-	 * Synchronous, allocation-free, and never touches disk or the network. Returns
-	 * the same instance until state changes or IAB authority crosses a time boundary,
-	 * so a caller can compare by identity to decide whether to do work.
-	 */
-	fun snapshot(): ConsentSnapshot {
-		val view = readView.get()
-		view.authority?.let { authority ->
-			if (!authority.isUsable(config.backendUrl, clock.nowMillis())) return view.unusable
+	// -----------------------------------------------------------------------
+	// Synchronous read API (before-first-frame safe)
+
+	private fun readableSnapshotLocked(snap: ConsentSnapshot = snapshotRef.get()): ConsentSnapshot {
+		if (compatIabModel && !listIsUsableLocked()) {
+			return snap.copy(effectivePermissions = ConsentState.DENY_ALL)
 		}
-		if (!view.requiresIab) return view.snapshot
-		val now = clock.nowMillis()
-		val fetched = view.fetchedAt
-		val additionalFetched = view.additionalConsentFetchedAt
-		return if (view.snapshot.iab?.gvl != null && fetched != null && fetched >= 0 &&
-			now >= fetched && now - fetched < config.iabListMaxAgeMs &&
-			(view.saved?.adTechProvidersID == null || additionalFetched != null && additionalFetched >= 0 &&
-				now >= additionalFetched && now - additionalFetched < config.iabListMaxAgeMs) &&
-			view.saved?.isCurrent(now, view.choiceMs) == true
-		) view.snapshot else view.denied
+		return snap
 	}
 
-	/**
-	 * The vendor list this device is reading its disclosure out of, or `null` while none has been
-	 * served and accepted.
-	 *
-	 * This is the seam a host app's own Kotlin code asks the question with. It is one read of
-	 * [snapshot] rather than a second copy of the answer, so a disclosure drawn natively and one
-	 * drawn through the bridge off `snapshot.iab.gvl` cannot end up naming different vendors --
-	 * which is also how `core-swift`'s `globalVendorList()` works. [vendorListBody] turns it back
-	 * into the document the web reads.
-	 *
-	 * Why the list latches. It is what a purpose id and a vendor id mean. A subject shown "cookie
-	 * analytics, advertising personalisation" above a named list of vendors was shown those words
-	 * out of this document, and the disclosure the dialog draws and the TC String written next to it
-	 * both repeat that claim on every later launch. If a refresh that happened to carry no `gvl` --
-	 * which is normal, because the backend embeds one only when the matched model is `iab` --
-	 * cleared it, a device would wake up one morning with a saved consent record pointing at ids it
-	 * can no longer name, and a surface that either goes blank or re-derives an empty disclosure.
-	 * The subject did nothing; the claim already made would have changed underneath them.
-	 *
-	 * Holding a stale list costs nothing that discarding one costs worse. Nothing here decides a
-	 * category from it -- the list is disclosure and encoding data, and permissions come from the
-	 * policy -- so the worst it can do is name a vendor the IAB has since withdrawn, a list-version
-	 * problem the next `/init` solves. Discarding is the sharper failure: a dialog that goes blank
-	 * on a device whose subject did nothing. `TcSemanticPreEncoder` handles the dangerous half of
-	 * that staleness directly, clearing a signal for a vendor the served list withdrew or never
-	 * carried before a bit is written, so the string stays valid at any age.
-	 *
-	 * [reset] is where it goes, with [evaluationPolicy] and [noticeDismissal], which is the matched
-	 * policy's own retention and the rule this latch stores under: a wiped device shows nobody a
-	 * disclosure, so there is no claim left to hold. An unreadable resolution is the opposite case
-	 * and takes nothing. There rule 5 takes back the rule, because the core can no longer represent
-	 * the permissions it served; a vendor list is not a permission, and dropping it mid-flight is
-	 * precisely what would change an answer the subject has already been given.
-	 *
-	 * One read of in-memory state, on the same terms as [snapshot] and [isAllowed]: no disk, no
-	 * network, no lock held across either, because an ad SDK calls the whole surface from
-	 * `Application.onCreate`.
-	 */
-	val vendorList: GlobalVendorList?
-		get() = state.get().iab?.gvl
+	/** Current projected [ConsentSnapshot]. Lock-free volatile read on the schema-3 path. */
+	fun snapshot(): ConsentSnapshot {
+		val snap = snapshotRef.get()
+		if (compatIabModel && locked { !listIsUsableLocked() }) {
+			return snap.copy(effectivePermissions = ConsentState.DENY_ALL)
+		}
+		return snap
+	}
 
-	/**
-	 * [vendorList] as the JSON body the web reads, or `null` when there is no list.
-	 *
-	 * The bytes are the served document: `globalVendorListSchema`'s key names, the numbered records as
-	 * objects keyed by id rather than as arrays, and no invented mobile-only field. A JavaScript reader
-	 * that already handles `iab.gvl` from `/init` handles this unchanged, which is the requirement this
-	 * accessor exists to satisfy -- see [GlobalVendorListJson.toJsonElement].
-	 *
-	 * Encoded per call rather than cached, because [vendorList] is the snapshot's own field and a
-	 * stored body could only fall behind it. It costs a serialisation on each call, and the callers
-	 * are a consent surface being opened and a bridge message being sent, not a per-frame read.
-	 */
-	fun vendorListBody(): String? = vendorList?.let { GlobalVendorListJson.toJson(it) }
+	/** Current UI [Envelope] from the policy session, or `null` before a policy resolves. */
+	fun envelope(): Envelope? = session.envelope
 
-	/** [vendorListBody] as a document, for a caller that is composing a larger payload. */
-	fun vendorListJson(): JsonObject? =
-		vendorList?.let { GlobalVendorListJson.toJsonElement(it) }
+	/** Full engine [SessionGateResult] for any operation or service key. */
+	fun gateOperation(operationKey: String): SessionGateResult = session.gate(GateTarget.ByKey(operationKey))
 
-	/**
-	 * Whether [category] may run right now.
-	 *
-	 * `necessary` is always true. Every optional category is false while the state
-	 * is not ready or the policy is still pending.
-	 */
-	fun isAllowed(category: ConsentCategory): Boolean = snapshot().isAllowed(category)
+	/** Full engine [SessionGateResult] for a [Purpose]. */
+	fun gatePurpose(purpose: Purpose): SessionGateResult {
+		ConsentCategory.fromWireName(purpose.wire)?.let(::noteRuntimeCategory)
+		return session.gate(purpose)
+	}
 
-	/**
-	 * Call [onChange] now with the current permission for [category], then again on
-	 * every published snapshot.
-	 *
-	 * This one fires per publication rather than per change, which is what
-	 * `packages/native-protocol/CONTRACT.md` leaves it: "the boolean `gate` predates this one and keeps
-	 * its per-snapshot fan-out; narrowing that is a separate decision from adding
-	 * this API." A host that acts on the transition keeps its own last value and
-	 * compares. A host that wants the dedupe uses [gateDecision].
-	 *
-	 * The core holds [onChange] until the returned handle is closed, like every
-	 * other observer.
-	 *
-	 * This is the boolean surface the React Native bridge forwards. A host that has to
-	 * tell a refusal apart from an unresolved policy wants [gateDecision] instead.
-	 */
+	/** Advisory activity check against exercised rights and active signals. */
+	fun allowsActivity(activity: Activity): Boolean = session.allows(activity)
+
+	/** Formatted server wording slot text, or `null` if absent. */
+	fun slotText(slot: String): SessionSlotText? = session.slotText(slot)
+
+	/** Pending two-step lifts awaiting [confirmOptBackIn]. */
+	fun pendingOptBackIns(): List<PendingOptBackInRequest> = session.pendingOptBackIns
+
+	/** Assigned experiment arm for this session, or `null` when no experiment is configured. */
+	fun experiment(): com.inth.core.session.ExperimentAssignment? = session.experiment
+
+	/** Theme overrides of the assigned experiment arm, or `null` for `control` or unset. */
+	fun experimentTheme(): Map<String, Any?>? = session.experimentTheme
+
+	/** Whether [category] may run right now; `false` for optional categories until ready. */
+	fun isAllowed(category: ConsentCategory): Boolean {
+		noteRuntimeCategory(category)
+		return snapshot().isAllowed(category)
+	}
+
+	/** Three-state permission (`GRANTED`, `DENIED`, `PENDING`) for [category]. */
+	fun decision(category: ConsentCategory): ConsentDecision = snapshot().decision(category)
+
+	/** Whether a resolved policy is active (including hydrated from cached init on relaunch). */
+	fun isReady(): Boolean = snapshotRef.get().isReady
+
+	/** Opt-out display state derived from the session's policy and mirror. */
+	fun optOutState(): ResolvedOptOutState =
+		resolveOptOutState(snapshotRef.get(), session.policy, session.state)
+
+	/** Opt-out or GPC lock reason for [category], or `null`. */
+	fun categoryOptOutLock(category: ConsentCategory): OptOutLock? =
+		resolveCategoryOptOutLock(snapshotRef.get(), optOutState(), category)
+
+	/** Observe [category]'s boolean permission; fires immediately on calling thread and on every snapshot update. */
 	fun gate(
 		category: ConsentCategory,
 		onChange: (Boolean) -> Unit,
 	): Subscription {
-		val subscription = observe(snapshotObservers) { onChange(it.isAllowed(category)) }
-		onChange(isAllowed(category))
-		return subscription
+		noteRuntimeCategory(category)
+		val sub = onChange { snap -> onChange(snap.isAllowed(category)) }
+		onChange(snapshot().isAllowed(category))
+		return sub
 	}
 
-	/**
-	 * Call [onDecision] now with the current [ConsentDecision] for [category], then
-	 * again whenever the decision for that category changes, with the returned handle
-	 * cancelling. This is the contract's decision-carrying `gate`.
-	 *
-	 * "Whenever the decision changes" is a dedupe, and it is the whole reason this gate
-	 * carries a decision instead of a boolean. A device that publishes five snapshots
-	 * while the answer stays `PENDING` delivers one `PENDING`, not five: a host acts on
-	 * the transition, so each repeat makes it wonder whether its `init` is idempotent,
-	 * and the core cannot know that it is. A decision that moves away and back fires
-	 * again, which is correct, and a host that must act exactly once still guards its
-	 * own action.
-	 *
-	 * The rest of the rules are the boolean [gate]'s, plus the one that matters to a
-	 * late starter: registering never produces silence. An analytics SDK that
-	 * initializes two seconds into the launch, long after the policy resolved, is told
-	 * at registration the decision it would otherwise have had to go and read. A
-	 * listener that saw [ConsentDecision.PENDING] keeps the handle open and hears the
-	 * answer land, in either direction.
-	 *
-	 * It carries a different name rather than being a second `gate` overload because
-	 * Kotlin erases both `(Boolean) -> Unit` and `(ConsentDecision) -> Unit` to
-	 * `Function1`, so two overloads are not two JVM methods: the declaration fails to
-	 * compile, and a Kotlin/Java host could not call either one. The name keeps the
-	 * contract's verb so the two surfaces still read as the same call with a richer
-	 * answer, and Swift keeps a single `gate`, where the closure types are part of the
-	 * signature and the overload does exist.
-	 */
+	/** Observe [category]'s three-state [ConsentDecision]; fires immediately on calling thread. */
 	fun gateDecision(
 		category: ConsentCategory,
 		onDecision: (ConsentDecision) -> Unit,
 	): Subscription {
-		// The last decision handed to [onDecision], which is the whole dedupe. One
-		// atomic slot per subscription, held across the comparison alone, so the seed
-		// below and a publication racing it cannot deliver out of order or twice over
-		// the same answer.
-		val lastDelivered = AtomicReference<ConsentDecision?>(null)
-		val observer: (ConsentSnapshot) -> Unit = { snapshot ->
-			val decision = snapshot.decision(category)
-			if (lastDelivered.getAndSet(decision) != decision) {
-				onDecision(decision)
-			}
+		noteRuntimeCategory(category)
+		val last = AtomicReference<ConsentDecision?>(null)
+		fun deliver(value: ConsentDecision) {
+			if (last.getAndSet(value) != value) onDecision(value)
 		}
-		// Register before the first read, in that order: a change that lands between
-		// the two is delivered by the observer, and the seed then stands down rather
-		// than putting an older decision on the end of the callback's sequence. Missing
-		// a change would leave an SDK switched off with nothing left listening, so the
-		// most this ordering can cost is one redundant delivery.
-		val subscription = observe(snapshotObservers, observer)
-		val current = decision(category)
-		if (lastDelivered.compareAndSet(null, current)) {
-			onDecision(current)
-		}
-		return subscription
+		val sub = onChange { snap -> deliver(snap.decision(category)) }
+		deliver(snapshot().decision(category))
+		return sub
+	}
+
+	fun onChange(observer: (ConsentSnapshot) -> Unit): Subscription {
+		snapshotObservers.add(observer)
+		return Subscription { snapshotObservers.remove(observer) }
+	}
+
+	fun onError(observer: (KernelError) -> Unit): Subscription {
+		errorObservers.add(observer)
+		return Subscription { errorObservers.remove(observer) }
+	}
+
+	/** Observe each recorded choice. Web `choice:recorded`; see [ChoiceRecordedEvent]. */
+	fun onChoiceRecorded(observer: (ChoiceRecordedEvent) -> Unit): Subscription {
+		choiceRecordedObservers.add(observer)
+		return Subscription { choiceRecordedObservers.remove(observer) }
+	}
+
+	/** Observe each prompt impression. Web `surface:shown`; see [SurfaceShownEvent]. */
+	fun onSurfaceShown(observer: (SurfaceShownEvent) -> Unit): Subscription {
+		surfaceShownObservers.add(observer)
+		return Subscription { surfaceShownObservers.remove(observer) }
 	}
 
 	/**
-	 * Why [category] is or is not allowed, in the three states a host SDK can act on.
-	 *
-	 * The same single-read rule as [snapshot] and [isAllowed]: one read of the
-	 * [AtomicReference], no disk, no network, and no lock that can be held across
-	 * either. Ad SDKs call this from the main thread inside `Application.onCreate`,
-	 * and blocking there is an ANR the store files against the host app.
+	 * Call [warn] once for each unclaimed sandbox `/init` reports, now and later, with what
+	 * to do about it. `inth-android` installs it on every core it starts. It changes nothing
+	 * about consent.
 	 */
-	fun decision(category: ConsentCategory): ConsentDecision = snapshot().decision(category)
-
-	/**
-	 * Whether a decision can be read as an answer: [bootstrap] hydrated a state and
-	 * the first init has resolved a policy the core can represent.
-	 *
-	 * `false` means [decision] answers `PENDING` for every optional category. Like
-	 * [decision] this is one read of memory, and the core adds no timeout to it: a
-	 * device that never reaches the network stays `false` for the life of the
-	 * process, and a number invented here would become an answer the policy never
-	 * gave.
-	 */
-	fun isReady(): Boolean = snapshot().isReady
-
-	/**
-	 * Observe every snapshot change.
-	 *
-	 * The core holds [observer] until the returned handle is closed, so an inline
-	 * lambda keeps firing with nothing else referencing it. Close the handle when the
-	 * owner goes away, or the lambda and everything it captures stay alive with the
-	 * core.
-	 */
-	fun onChange(observer: (ConsentSnapshot) -> Unit): Subscription = observe(snapshotObservers, observer)
-
-	/**
-	 * Observe errors the core emits, including an unsupported policy contract. Held
-	 * until the returned handle is closed, like [onChange].
-	 */
-	fun onError(observer: (KernelError) -> Unit): Subscription = observe(errorObservers, observer)
-
-	/** One callback slot. Compared by identity, so each registration closes alone. */
-	private class Registration<CallbackType>(val callback: CallbackType)
-
-	private fun <CallbackType> observe(
-		registry: CopyOnWriteArrayList<Registration<CallbackType>>,
-		callback: CallbackType,
-	): Subscription {
-		val registration = Registration(callback)
-		registry += registration
-		return Subscription { registry.remove(registration) }
+	@InthInternalApi
+	fun warnWhileUnclaimed(warn: (String) -> Unit): Subscription {
+		val warned = AtomicReference<String?>(null)
+		fun check(snapshot: ConsentSnapshot) {
+			val unclaimed = snapshot.unclaimed ?: return
+			if (warned.getAndSet(unclaimed.expiresAt) == unclaimed.expiresAt) return
+			warn(unclaimedSandboxWarning(unclaimed, clock.nowMillis()))
+		}
+		val sub = onChange(::check)
+		check(snapshot())
+		return sub
 	}
 
-	/**
-	 * Whether the policy in force comes from a bundled manifest past its `expiresAt`.
-	 *
-	 * The prompt still shows and choices still save. Optional categories stay denied until
-	 * the person chooses, and a live `/init` replaces the manifest when the device is online.
-	 */
+	/** Observe each change of [ConsentSnapshot.effectivePermissions]. Web `permissions:changed`. */
+	fun onPermissionsChanged(observer: (PermissionsChangedEvent) -> Unit): Subscription {
+		permissionsChangedObservers.add(observer)
+		return Subscription { permissionsChangedObservers.remove(observer) }
+	}
+
+	/** Always `false`: local bundled policy manifests are retired; the server resolves policies. */
 	val isPolicyStale: Boolean
-		get() = readView.get().authority?.let {
-			val now = clock.nowMillis()
-			it.isUsable(config.backendUrl, now) && it.isStale(now)
-		} == true
+		get() = false
 
-	/**
-	 * Observe the `policyStale` event: the bundled manifest in force has expired.
-	 *
-	 * Called once per stale manifest, and right away when one is already in force, so a
-	 * host that subscribes after bootstrap still hears it. Held until the returned handle
-	 * is closed, like [onError].
-	 */
-	fun onPolicyStale(observer: (BundledPolicyAuthority) -> Unit): Subscription {
-		val entry = StaleObserver(observer)
-		policyStaleObservers += entry
-		if (isPolicyStale) bundledPolicyInfo?.let(entry::deliver)
-		return Subscription { policyStaleObservers.remove(entry) }
+	// -----------------------------------------------------------------------
+	// New policy-session mutation API
+
+	/** Press a control in the current [Envelope] (`accept-all`, `reject-all`, right link, switch, etc.). */
+	fun press(control: String, options: PressOptions = PressOptions()): PressResult =
+		session.press(control, options)
+
+	/** Confirm step 2 of a two-step lift started by [press]. */
+	fun confirmOptBackIn(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult =
+		session.confirm(requestId, options)
+
+	/** Cancel a pending two-step lift. */
+	fun cancelOptBackIn(requestId: String) = session.cancel(requestId)
+
+	/** Record that a notice version or objection route was visibly delivered. */
+	fun markDelivered(target: String) = session.markDelivered(target)
+
+	/** Update the visitor's age input and re-fetch `/v1/consent/init`. */
+	fun setAge(age: AgeInput) {
+		if (disposed) return
+		// The session re-fetches /init, which blocks: never on the caller's thread.
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			session.setAge(age)
+			if (!disposed) publishProjectedSnapshot()
+		}
+	}
+
+	/** Update the visitor's preferred language tag and re-fetch `/v1/consent/init`. */
+	fun setLanguage(tag: String?) {
+		if (disposed) return
+		val epoch = locked {
+			overrides = overrides.copy(language = tag)
+			publishProjectedSnapshotLocked()
+			// A language queued before this one is older: it must not land after.
+			languageEpoch.incrementAndGet()
+		}
+		// The session re-fetches /init, which blocks: never on the caller's thread.
+		effectiveExecutor.execute { applyLatestInitInputs(epoch) }
 	}
 
 	/**
-	 * Record a consent decision.
-	 *
-	 * The snapshot and queued body land in one durable write before state moves, because
-	 * [CommitResult.ok] claims three device-side facts: the receipts are applied, the
-	 * snapshot is stored, and the queue holds the exact bytes that owe delivery. It never
-	 * claims the backend has them, which no synchronous call on this thread could know.
-	 *
-	 * A save that cannot take on the delivery obligation answers not-ok with the reason
-	 * and leaves the previous decision and queue intact, without a request or snapshot
-	 * callback. [commitGate] serializes preparation, storage and publication while
-	 * [mutationLock] guards only the in-memory swap. Synchronous reads continue serving
-	 * the previous authority until the durable write acknowledges the complete decision.
-	 *
-	 * Delivery is a later fact than any of this. It arrives as a drained queue, or as an
-	 * error event carrying `save-rejected`, `save-undeliverable`, or
-	 * `transport-unavailable`. See [CommitResult.delivered] for the one case where this
-	 * call can report it.
-	 *
-	 * @returns [CommitResult.ok] is true only for a committed decision; on a refusal
-	 * [CommitResult.failure] names which of `queue-write-failed` or `concurrent-change`
-	 * stopped it, and `not-bootstrapped` comes from the [Inth] facade in front of this
-	 * kernel.
+	 * Hands the session the latest language and territory and fetches `/init` once. Only the
+	 * newest queued change runs it, and it reads the overrides when it runs, so neither an older
+	 * change finishing late nor a language queued behind a territory change is lost.
 	 */
-	fun save(intent: CommitIntent, expectedRevision: Long? = null): CommitResult =
-		saveAt(intent, expectedRevision, clock.nowMillis())
+	private fun applyLatestInitInputs(epoch: Long) {
+		if (disposed || languageEpoch.get() != epoch) return
+		val latest = locked { overrides }
+		session.setTerritory(latest.country, latest.region, refresh = false)
+		session.setLanguage(latest.language)
+		if (!disposed) publishProjectedSnapshot()
+	}
 
-	private fun saveAt(intent: CommitIntent, expectedRevision: Long?, at: Long): CommitResult = mutate { mutation ->
-		// Capture the action before waiting for another durable mutation.
-		var actionAt = at
-		var published: ConsentSnapshot
-		var policy: EvaluationPolicy?
-		// The surface the subject acted on, read before the commit rewrites it.
-		// `uiSource` records where the decision was made, so a save that clears the
-		// prompt must not report "no surface": `buildSubjectPostBody` in `@inth/sdk-core`
-		// reads the pre-commit `activeUI` for the same reason.
-		var surfaceAtAction: ActiveUI? = null
-		var action: ConsentAction
-		var confirmed: Map<String, Boolean>
-		var acknowledgement: NoticeDismissal?
-		var nextIab: IabCommittedConsent? = null
+	// -----------------------------------------------------------------------
+	// Existing public mutation API (mapped onto ConsentSession)
 
-		synchronized(mutationLock) {
-			val current = state.get()
-			if (bundledPolicyAuthority?.isUsable(config.backendUrl, at) == false)
-				return@mutate refusedCommit(BUNDLED_POLICY_UNUSABLE, "Connect to refresh consent policy.")
-			if (bundledPolicyAuthority?.requiresAtp == true && intent !is CommitIntent.Necessary && currentAdditionalConsentList() == null)
-				return@mutate refusedCommit("additional-consent-list-stale", "Refresh the provider disclosures before saving.")
-			if (expectedRevision != null && expectedRevision != current.revision)
-				return@mutate refusedCommit(
-					"concurrent-change",
-					"The draft was based on an older consent snapshot",
+	/** Record a decision via [CommitIntent], preserving `expectedRevision` optimistic concurrency. */
+	fun save(intent: CommitIntent, expectedRevision: Long? = null): CommitResult {
+		if (disposed) return refusedAsDisposed()
+		var adapterRecords: List<ActAdapterRecord>? = null
+		var env: Envelope? = null
+		var useSession = false
+		var compatResult: CommitResult? = null
+		var previousIabConsent: IabCommittedConsent? = null
+		var stagedIabConsent = false
+		// What the session records: an IAB save's categories filled in from its TCF purposes.
+		var resolved = intent
+
+		locked {
+			val current = snapshotRef.get()
+			if (expectedRevision != null && expectedRevision != current.revision) {
+				val err = KernelError("concurrent-change", "Snapshot moved from revision $expectedRevision to ${current.revision}")
+				return CommitResult(
+					ok = false,
+					revision = current.revision,
+					confirmed = emptyMap(),
+					queued = false,
+					delivered = false,
+					error = err,
 				)
-			if (intent is CommitIntent.Iab && expectedRevision == null)
-				return@mutate refusedCommit("iab-draft-required", "Open a native IAB draft and save its disclosure revision")
-			surfaceAtAction = current.activeUI
-			policy = evaluationPolicy
-			if (policy?.model == ConsentModel.IAB) {
-				lastIabActionAt?.let { previous ->
-					if (previous == Long.MAX_VALUE)
-						return@mutate refusedCommit(
-							"invalid-action-time",
-							"The previous action time cannot be advanced",
-						)
-					actionAt = maxOf(actionAt, previous + 1)
-				}
-				if (at < 0 || actionAt < 0 || actionAt - at > 600_000)
-					return@mutate refusedCommit(
-						"invalid-action-time",
-						"The clock cannot represent a current, distinct IAB action time",
-					)
 			}
-			if (policy?.model == ConsentModel.IAB &&
-				(intent !is CommitIntent.Necessary || iabConfiguration != null && current.iab?.gvl != null && listIsUsable())) {
-				val configuration = iabConfiguration
-				val gvl = current.iab?.gvl
-				if (configuration == null || gvl == null)
-					return@mutate refusedCommit(
-						"iab-unavailable",
-						"IAB saves require CMP configuration and a disclosed vendor list",
-					)
-				if (!listIsUsable()) return@mutate refusedCommit("iab-list-stale", "Refresh the vendor list before saving")
-				val choices =
-					when (intent) {
-						is CommitIntent.All -> IabAuthority.accepting(
-							gvl, configuration, currentAdditionalConsentList()?.providers?.map { it.id }, customVendors)
-						is CommitIntent.Necessary -> IabChoices()
-						is CommitIntent.Iab -> intent.choices
-						is CommitIntent.Custom ->
-							return@mutate refusedCommit(
-								"iab-choices-required",
-								"Save the complete native IAB draft with category choices",
-							)
-					}
-				if (intent !is CommitIntent.Necessary && additionalConsentList?.providers?.isNotEmpty() == true && currentAdditionalConsentList() == null)
-					return@mutate refusedCommit("additional-consent-unavailable", "Refresh the Google ATP list before saving")
-				try {
-					nextIab =
-						IabAuthority.build(
-							configuration,
-							choices,
-							gvl,
-							current.subject!!.id,
-							current.subject.externalId,
-							policy!!.choiceFingerprint,
-							actionAt,
-							committedIab,
-							currentAdditionalConsentList(),
-							customVendors,
-						)
-				} catch (_: IllegalArgumentException) {
-					return@mutate refusedCommit(
-						"invalid-iab-choices",
-						"IAB configuration or choices do not match the disclosed list",
-					)
-				}
-			} else if (intent is CommitIntent.Iab) {
-				return@mutate refusedCommit("iab-unavailable", "The resolved policy does not use IAB")
+			// A custom IAB save records what the visitor was shown, so it must name the
+			// snapshot its draft was opened on. Swift refuses the same save.
+			if (intent is CommitIntent.Iab && expectedRevision == null) {
+				return CommitResult(
+					ok = false,
+					revision = current.revision,
+					confirmed = emptyMap(),
+					queued = false,
+					delivered = false,
+					error = KernelError("iab-draft-required", "Open a native IAB draft and save its disclosure revision"),
+				)
 			}
-			// A bulk action covers the categories the prompt asks about, which is what
-			// `resolveSaveSelection` in `@inth/sdk-core` narrows it to. Before a policy
-			// resolves that is the safe fallback rule's: every optional category,
-			// narrowed by the declaration.
-			val policyScope = policy?.scope ?: ConsentCategory.OPTIONAL
-			val choiceScope = choiceScopeOf(policy) ?: fallbackChoiceScope()
-			val intentConsents = when (intent) {
-				is CommitIntent.All -> choiceScope.associateWith { true }
-				is CommitIntent.Necessary -> choiceScope.associateWith { false }
-				is CommitIntent.Custom -> intent.consents
-					is CommitIntent.Iab -> intent.consents
-				}
-			// With nothing to decide, a bulk action still covers everything the subject
-			// was shown: strictly necessary alone.
-			action = if (
-				intent is CommitIntent.Custom || intent is CommitIntent.Iab ||
-				choiceScope.size == policyScope.size ||
-				choiceScope.isEmpty()
+
+			// A session policy without an `iab-tcf` adapter has no TC String to save, as in Swift.
+			if (intent is CommitIntent.Iab && legacyTransport == null && session.view != null &&
+				session.status != SessionStatus.FAILED && !sessionIabPolicyLocked()
 			) {
-				intent.action
+				return CommitResult(
+					ok = false,
+					revision = current.revision,
+					confirmed = emptyMap(),
+					queued = false,
+					delivered = false,
+					error = KernelError("iab-unavailable", "The resolved policy does not use IAB"),
+				)
+			}
+			val iabModel = iabModelLocked()
+			val iabIntent: CommitIntent.Iab? = when {
+				intent is CommitIntent.Iab -> {
+					if (!listIsUsableLocked()) {
+						return CommitResult(
+							ok = false,
+							revision = current.revision,
+							confirmed = emptyMap(),
+							queued = false,
+							delivered = false,
+							error = KernelError("iab-list-stale", "Global Vendor List is stale"),
+						)
+					}
+					withPurposeCategoriesLocked(intent).also { resolved = it }
+				}
+				iabModel && intent is CommitIntent.All -> {
+					if (!listIsUsableLocked()) {
+						return CommitResult(
+							ok = false,
+							revision = current.revision,
+							confirmed = emptyMap(),
+							queued = false,
+							delivered = false,
+							error = KernelError("iab-list-stale", "Global Vendor List is stale"),
+						)
+					}
+					val acceptAll = iabAcceptAllChoicesLocked()
+					if (acceptAll == null) {
+						return CommitResult(
+							ok = false,
+							revision = current.revision,
+							confirmed = emptyMap(),
+							queued = false,
+							delivered = false,
+							error = KernelError("iab-unavailable", "IAB configuration and Global Vendor List are required"),
+						)
+					}
+					CommitIntent.Iab(acceptAll, intent.consentsByCategory)
+				}
+				// Without a usable list, Reject all records the category refusals alone.
+				iabModel && intent is CommitIntent.Necessary && iabConfigLocked() != null && compatGvl != null && listIsUsableLocked() ->
+					CommitIntent.Iab(IabChoices(), intent.consentsByCategory)
+				else -> null
+			}
+
+			if (iabIntent != null) {
+				// The request is checked as given first: narrowing drops IDs with no category, so an
+				// unknown or repeated ID must be refused before it can disappear.
+				val requested = validateAndBuildIabConsentLocked(iabIntent, current, checkRestrictions = false)
+				val iabResult = if (requested.error != null) {
+					requested
+				} else {
+					validateAndBuildIabConsentLocked(narrowToPredictedGatesLocked(intent, iabIntent), current)
+				}
+				if (iabResult.error != null) {
+					return CommitResult(
+						ok = false,
+						revision = current.revision,
+						confirmed = emptyMap(),
+						queued = false,
+						delivered = false,
+						error = iabResult.error,
+					)
+				}
+				// Kept aside until the session accepts the save: a refused one must not reach the bus.
+				previousIabConsent = compatIabConsent
+				stagedIabConsent = true
+				compatIabConsent = iabResult.committed
+				iabResult.committed?.let(::rememberListIdentityLocked)
+				// A save of the decision the record already holds leaves the record, the gates and
+				// the day as they were: the next sync restores it anyway, so it is narrowed again.
+				if (iabResult.committed?.tcString == session.state.adapters[Scope.DEVICE][AdapterKind.IAB_TCF]?.output) {
+					sessionIabRestoreKey = null
+				}
+				adapterRecords = iabResult.committed?.let { c ->
+					listOf(
+						ActAdapterRecord(
+							kind = AdapterKind.IAB_TCF,
+							version = "1",
+							nativeInput = c.addtlConsent,
+							output = c.tcString,
+						),
+					)
+				}
+			} else if (compatIabModel && intent is CommitIntent.Necessary) {
+				compatIabConsent = null
+			}
+
+			env = session.envelope
+			if (env != null && session.policy != null) {
+				useSession = true
+				// Until the session stores the record, a sync must not restore the one before it.
+				if (stagedIabConsent) {
+					if (iabSavesInFlight == 0) iabPreSaveConsent = previousIabConsent
+					iabSavesInFlight += 1
+				}
+			} else if (legacyTransport != null) {
+				val consents = intent.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
+				val now = clock.nowMillis()
+				val choiceBefore = compatLocalChoice
+				compatLocalChoice = ExplicitChoice(
+					consents = consents,
+					action = intent.action,
+					actionAt = now,
+					fingerprint = current.resolution.fingerprint,
+				)
+				val (next, changed) = computeAndStoreSnapshotLocked()
+				val envelope = SnapshotEnvelope(
+					snapshot = next,
+					lastIabActionAt = if (intent is CommitIntent.Iab) now else null,
+					additionalConsentList = compatAdditionalConsentList,
+					customVendors = compatCustomVendors.takeIf { it.isNotEmpty() },
+					iabListFetchedAt = compatIabListFetchedAt,
+					iabConsent = compatIabConsent,
+					gvl = compatGvl,
+				)
+				if (!store.writeEnvelope(envelope, publishBus = false)) {
+					// Nothing was recorded, so nothing changes: the choice, the TC string, the
+					// published snapshot and the IABTCF_* rows all stay as they were.
+					compatLocalChoice = choiceBefore
+					if (stagedIabConsent) compatIabConsent = previousIabConsent
+					snapshotRef.set(current)
+					val err = KernelError("queue-write-failed", "The consent save could not be stored")
+					emitError(err)
+					return CommitResult(
+						ok = false,
+						revision = current.revision,
+						confirmed = emptyMap(),
+						queued = false,
+						delivered = false,
+						error = err,
+					)
+				}
+				if (changed) queuePublishedLocked(next)
+				scheduleDeadlineLocked(next)
+				publishBusLocked(next)
+				compatResult = CommitResult(
+					ok = true,
+					revision = next.revision,
+					confirmed = consents,
+					queued = !config.dryRun,
+					delivered = false,
+				)
 			} else {
-				ConsentAction.CUSTOM
+				if (stagedIabConsent) compatIabConsent = previousIabConsent
+				val err = KernelError("policy-pending", "No resolved policy is available yet")
+				emitError(err)
+				return CommitResult(
+					ok = false,
+					revision = current.revision,
+					confirmed = emptyMap(),
+					queued = false,
+					delivered = false,
+					error = err,
+				)
 			}
-			val prior = stillValid(current.explicitChoice, policy, actionAt)
-			val consents = LinkedHashMap(prior)
-			for ((category, value) in intentConsents) {
-				consents[category.wireName] = value
+		}
+
+		if (compatResult != null) {
+			return compatResult!!
+		}
+
+		val vendors = planVendorSave(intent, env!!)
+		if (vendors.deviceOnly) {
+			// Only code-declared vendors changed: web keeps those on the device and sends nothing.
+			val stored = locked { commitDeviceVendorsLocked(vendors) }
+			val next = publishProjectedSnapshot()
+			if (stored != null) {
+				return CommitResult(ok = true, revision = next.revision, confirmed = emptyMap(), queued = false, delivered = false)
 			}
-			confirmed = LinkedHashMap<String, Boolean>(intentConsents.size).apply {
-				for ((category, value) in intentConsents) {
-					put(category.wireName, value)
+			val err = KernelError("queue-write-failed", "The vendor choice could not be stored")
+			emitError(err)
+			return CommitResult(ok = false, revision = next.revision, confirmed = emptyMap(), queued = false, delivered = false, error = err)
+		}
+
+		// The device's vendor refusals are stored before the session save, so no snapshot the save
+		// publishes opens a vendor this save refuses. A store that refuses the write fails the save.
+		val vendorSave = Any()
+		val previousRefused = locked { commitDeviceVendorsLocked(vendors, vendorSave) }
+		if (previousRefused == null) {
+			if (stagedIabConsent) {
+				locked {
+					compatIabConsent = previousIabConsent
+					endIabSaveLocked()
 				}
 			}
-
-			// Any action on a choice prompt with nothing to decide acknowledges it. One
-			// that confirmed no category leaves the stored choice as it was, the way the
-			// kernel only patches a choice it changed.
-			acknowledgement = choiceAcknowledgement(policy, choiceScope, actionAt)
-			val choice = if (acknowledgement != null && confirmed.isEmpty()) {
-				current.explicitChoice
-			} else {
-				ExplicitChoice(
-					consents = consents,
-					action = action,
-					actionAt = actionAt,
-					fingerprint = policy?.choiceFingerprint,
-					// A kept value keeps its time only under the basis it was confirmed
-					// under. A choice made before the policy resolved has none, so its
-					// values are confirmed again by this action.
-					confirmedAt = current.explicitChoice
-						?.takeIf { it.fingerprint == policy?.choiceFingerprint }
-						?.let { earlier -> prior.keys.filterNot { it in confirmed }.associateWith(earlier::confirmedAtOf) }
-						.orEmpty(),
-				)
+			val next = publishProjectedSnapshot()
+			val err = KernelError("queue-write-failed", "The vendor choice could not be stored")
+			emitError(err)
+			return CommitResult(ok = false, revision = next.revision, confirmed = emptyMap(), queued = false, delivered = false, error = err)
+		}
+		// Execute session press/save OUTSIDE mutationLock so observer callbacks can preempt/re-enter safely!
+		val res = try {
+			applyIntentToSessionLocked(resolved, env!!, adapterRecords, vendors.policyDraft)
+		} finally {
+			if (stagedIabConsent) locked { endIabSaveLocked() }
+		}
+		if (res !is PressResult.Ok) {
+			locked {
+				if (stagedIabConsent) compatIabConsent = previousIabConsent
+				// The save was refused: its device switches go too, except those a later save or reset set.
+				rollBackDeviceVendorsLocked(vendorSave, previousRefused)
 			}
-			published = PolicyEvaluator.evaluate(
-				snapshot = current.copy(
-					explicitChoice = choice,
-					revision = current.revision + 1,
-					error = null,
-				),
-				policy = policy,
-				noticeDismissal = acknowledgement ?: noticeDismissal,
-				now = actionAt,
-				choiceScope = choiceScope,
-			)
+		} else if (stagedIabConsent) {
+			locked { iabAskAgain = false }
 		}
-
-		if (nextIab != null) published = published.copy(model = ConsentModel.IAB)
-		else if (policy?.model == ConsentModel.IAB) published = published.copy(effectivePermissions = ConsentState.DENY_ALL)
-
-		// Built from the snapshot computed above, which is a value: the frozen body is the
-		// one that revision describes, and building it here keeps the subject resolution and
-		// its storage write off the lock, as the class requires.
-		val payload =
-			buildSavePayload(published, policy, action, confirmed, actionAt, surfaceAtAction)
-				.copy(
-					tcString = nextIab?.tcString,
-					addtlConsent = nextIab?.addtlConsent,
-					// Made once for this action and frozen into the body below, so every
-					// replay sends the same key.
-					idempotencyKey = idempotencyKeyGenerator(),
-				)
-
-		val isIab = policy?.model == ConsentModel.IAB
-		val frozen = com.inth.core.transport.SaveBodyBuilder.build(payload, config.resolvedProperty).toString()
-		val entry = QueuedSave(
-			if (isIab) UUID.randomUUID().toString() else queueIdGenerator(),
-			actionAt, payload, body = frozen,
-		)
-		val envelope = synchronized(mutationLock) {
-			SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority,
-				snapshot = published.copy(iab = null),
-				evaluationPolicy = policy,
-				noticeDismissal = acknowledgement ?: noticeDismissal,
-				gvl = published.iab?.gvl,
-				iabConsent = if (isIab) nextIab else committedIab,
-				lastIabActionAt = if (isIab) actionAt else lastIabActionAt,
-				iabListFetchedAt = iabListFetchedAt,
-				additionalConsentList = additionalConsentList,
-				customVendors = customVendors,
-			)
+		val next = publishProjectedSnapshot()
+		locked {
+			if (iabModelLocked() || compatIabConsent != null) publishBusLocked(next)
 		}
-		// dryRun stores the decision and drops the record. The same write empties a queue an
-		// earlier run left, so an old grant cannot be sent after this newer choice.
-		val stored = if (config.dryRun) store.writeEnvelope(envelope, publishBus = false, dropPending = true)
-			else store.commit(envelope, entry, config.maxPendingSaves, supersedeGrants = isIab, publishBus = false)
-		if (!stored) {
-			publishCurrentTcStorageBus(allowConsent = false)
-			return@mutate refusedCommit(
-				"queue-write-failed",
-				"The atomic consent decision write failed; nothing was sent",
-			)
-		}
-
-		// The mutation gate owns this revision through the durable write and swap.
-		synchronized(mutationLock) {
-			if (isIab) {
-				committedIab = nextIab
-				lastIabActionAt = actionAt
-			}
-			installSnapshot(published)
-			acknowledgement?.let { noticeDismissal = it }
-		}
-		publishCurrentTcStorageBus()
-
-		mutation.release()
-
-		if (config.dryRun) {
-			notifySnapshot()
-			return@mutate CommitResult(
+		val confirmedMap = resolved.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
+		return if (res is PressResult.Ok) {
+			CommitResult(
 				ok = true,
-				revision = published.revision,
-				confirmed = payload.confirmed.categories,
+				revision = next.revision,
+				confirmed = confirmedMap,
+				queued = !config.dryRun,
+				delivered = !config.dryRun && session.outbox.open().isEmpty(),
+			)
+		} else {
+			val failure = (res as PressResult.Failed).reason
+			val code = commitRefusalCode(failure)
+			val err = KernelError(code, "Consent save refused: ${failure.wire}")
+			emitError(err)
+			CommitResult(
+				ok = false,
+				revision = next.revision,
+				confirmed = emptyMap(),
 				queued = false,
 				delivered = false,
+				error = err,
+			)
+		}
+	}
+
+	private fun refusedAsDisposed(): CommitResult = CommitResult(
+		ok = false,
+		revision = snapshotRef.get().revision,
+		confirmed = emptyMap(),
+		queued = false,
+		delivered = false,
+		error = KernelError("disposed", "This core was disposed"),
+	)
+
+	private fun commitRefusalCode(failure: PressFailure): String =
+		when (failure) {
+			PressFailure.POLICY_PENDING -> "policy-pending"
+			PressFailure.STALE_VIEW, PressFailure.STEP_EXPIRED -> "concurrent-change"
+			PressFailure.LOCKED,
+			PressFailure.NOT_IN_ENVELOPE,
+			PressFailure.NEEDS_PERSON,
+			PressFailure.NEEDS_GUARDIAN,
+			PressFailure.NEEDS_SELF,
+			-> "invalid-intent"
+		}
+
+	/** Dismiss or acknowledge the current first-layer notice. Returns `true` when accepted. */
+	fun dismissNotice(): Boolean {
+		if (disposed) return false
+		// The session may send inline: it is called with the core's lock free, so readers
+		// never wait on a request.
+		run {
+			val env = session.envelope ?: return false
+			val hasAck = env.controls.any { it is Control.Acknowledge }
+			val res = if (hasAck) {
+				session.acknowledge(AcknowledgeOptions(source = ActSource.BANNER))
+			} else {
+				session.dismiss("close", DismissOptions(source = ActSource.BANNER))
+			}
+			publishProjectedSnapshot()
+			return res.ok
+		}
+	}
+
+	/**
+	 * Exercise every opt-out right the envelope's right links offer and the person has not
+	 * exercised yet, with the core's lock free. Web `optOut()` under contract 2: a right
+	 * whose press is refused is skipped, and [OptOutResult.changed] says whether any act
+	 * was queued. [uiSource] is the surface the acts are attributed to; by default the
+	 * snapshot's `activeUI`, else `custom-ui`.
+	 */
+	fun optOut(uiSource: ActSource? = null): OptOutResult =
+		run {
+			if (disposed) {
+				return@run OptOutResult(ok = false, revision = snapshotRef.get().revision, reason = OptOutRefusalReason.NOT_AVAILABLE,
+					error = KernelError("disposed", "This core was disposed"))
+			}
+			val rightLinks = session.envelope?.controls?.filterIsInstance<Control.RightLink>().orEmpty()
+			if (rightLinks.isEmpty()) {
+				return@run OptOutResult(
+					ok = false,
+					revision = snapshotRef.get().revision,
+					reason = OptOutRefusalReason.NOT_AVAILABLE,
+				)
+			}
+			val options = PressOptions(source = sourceOf(uiSource))
+			var changed = false
+			for (link in rightLinks) {
+				for (rightId in link.rights) {
+					if (rightId in link.exercised) continue
+					val res = session.press(link.id, options.copy(right = rightId))
+					changed = changed || (res is PressResult.Ok && res.acts.isNotEmpty())
+				}
+			}
+			val next = publishProjectedSnapshot()
+			OptOutResult(
+				ok = true,
+				revision = next.revision,
+				optOut = next.optOut,
+				changed = changed,
 			)
 		}
 
-		// The first send is not joined. What this thread may claim about it is whatever the
-		// atomic holds at this instant and nothing more: `null` behind a pool, and the
-		// settled answer only where the host's executor ran the send before returning.
-		val firstSend = AtomicReference<Delivery>()
-		// Published before the first send, so the response to it -- which can name a canonical
-		// subject id and so commit an identity change of its own -- is the later publication.
-		// An observer that throws still fails this call, but the durable entry is sent.
-		try {
-			notifySnapshot()
-		} finally {
-			background.execute { requestDeliveryPass { deliverIfOwed(entry)?.let(firstSend::set) } }
+	/**
+	 * Lift every exercised opt-out right, confirming a two-step lift's second step, with the
+	 * core's lock free. Web `optIn()` under contract 2: lifts all or none, so a right Global
+	 * Privacy Control holds right now refuses the whole call with `gpc-active`, and a right
+	 * still exercised afterwards answers `held-by-account`. [uiSource] as in [optOut].
+	 */
+	fun optIn(uiSource: ActSource? = null): OptInResult =
+		run {
+			if (disposed) {
+				return@run OptInResult(ok = false, revision = snapshotRef.get().revision, reason = OptInRefusalReason.STORAGE_FAILED,
+					error = KernelError("disposed", "This core was disposed"))
+			}
+			val held = heldRightLinks()
+			if (held.isEmpty()) {
+				return@run OptInResult(
+					ok = false,
+					revision = snapshotRef.get().revision,
+					reason = OptInRefusalReason.NOT_OPTED_OUT,
+				)
+			}
+			if (held.any { link -> link.exercised.any(::liftRefusedBySignal) }) {
+				return@run OptInResult(
+					ok = false,
+					revision = snapshotRef.get().revision,
+					reason = OptInRefusalReason.GPC_ACTIVE,
+				)
+			}
+			val options = PressOptions(source = sourceOf(uiSource))
+			for (link in held) {
+				for (rightId in link.exercised) {
+					for (attempt in 0 until 2) {
+						val current = heldRightLinks().firstOrNull { it.id == link.id }
+						if (current == null || rightId !in current.exercised) break
+						val step1 = session.press(link.id, options.copy(right = rightId, lift = true))
+						if (step1 !is PressResult.Ok) break
+						val conf = step1.confirmationRequired ?: continue
+						if (!session.confirm(conf.requestId, ConfirmOptions(source = options.source)).ok) break
+					}
+				}
+			}
+			val next = publishProjectedSnapshot()
+			if (heldRightLinks().isNotEmpty()) {
+				OptInResult(ok = false, revision = next.revision, reason = OptInRefusalReason.HELD_BY_ACCOUNT)
+			} else {
+				OptInResult(ok = true, revision = next.revision)
+			}
 		}
-		val delivered = firstSend.get() === Delivery.Reached
 
-		CommitResult(
-			ok = true,
-			revision = published.revision,
-			confirmed = payload.confirmed.categories,
-			queued = true,
-			delivered = delivered,
-		)
+	private fun heldRightLinks(): List<Control.RightLink> =
+		session.envelope?.controls?.filterIsInstance<Control.RightLink>().orEmpty().filter { it.exercised.isNotEmpty() }
+
+	/** Web `optBackInRefusalOf`: GPC, read live, holds [right] when the policy binds the signal to it. */
+	private fun liftRefusedBySignal(right: String): Boolean =
+		currentGpcSignal().active &&
+			session.policy?.signals.orEmpty().any { it.signal == SignalKind.GPC && it.right == right }
+
+	/** Web `sourceOf(uiSource ?? snapshot.activeUI)`: a surface keeps its name, anything else is `custom-ui`. */
+	private fun sourceOf(uiSource: ActSource?): ActSource {
+		val source = uiSource ?: when (snapshotRef.get().activeUI) {
+			ActiveUI.BANNER -> ActSource.BANNER
+			ActiveUI.DIALOG -> ActSource.DIALOG
+			else -> null
+		}
+		return when (source) {
+			ActSource.BANNER, ActSource.DIALOG, ActSource.WIDGET -> source
+			else -> ActSource.CUSTOM_UI
+		}
 	}
 
-	/**
-	 * A save that changed nothing, announced and then refused.
-	 *
-	 * Refusals are emitted rather than only returned: a host that renders a banner and
-	 * never reads the return value has no other way to learn that the subject's tap was
-	 * dropped. The snapshot observers deliberately get nothing, because the snapshot did
-	 * not move.
-	 */
-	private fun refusedCommit(
-		code: String,
-		message: String,
-	): CommitResult {
-		val error = KernelError(code = code, message = message)
-		emitError(error)
-		val current = state.get()
-		return CommitResult(
-			ok = false,
-			revision = current.revision,
-			confirmed = emptyMap(),
-			queued = false,
-			delivered = false,
-			error = error,
-		)
-	}
+	fun refresh() = refresh {}
 
-	/** Persist notice acknowledgement without recording a choice. Returns false on storage refusal. */
-    fun dismissNotice(): Boolean = mutate { mutation ->
-        val now = clock.nowMillis()
-        val plan = synchronized(mutationLock) {
-            val policy = evaluationPolicy ?: return@mutate false
-            if (policy.prompt != PolicyPrompt.NOTICE) return@mutate false
-            val dismissal = NoticeDismissal(dismissedAt = now, fingerprint = policy.noticeFingerprint)
-            val next = PolicyEvaluator.evaluate(snapshot = state.get().copy(revision = state.get().revision + 1),
-                policy = policy, noticeDismissal = dismissal, now = now, choiceScope = choiceScopeOf(policy))
-            val envelope = SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority,
-                snapshot = next.copy(iab = null), evaluationPolicy = policy,
-                noticeDismissal = dismissal, gvl = state.get().iab?.gvl, iabConsent = committedIab,
-                additionalConsentList = additionalConsentList,
-				customVendors = customVendors, iabListFetchedAt = iabListFetchedAt, lastIabActionAt = lastIabActionAt)
-            Triple(next, dismissal, envelope)
-        }
-        if (!store.writeEnvelope(plan.third, publishBus = false)) {
-            emitError(KernelError("queue-write-failed", "The notice acknowledgement could not be stored."))
-            return@mutate false
-        }
-        synchronized(mutationLock) { noticeDismissal = plan.second; installSnapshot(plan.first) }
-        mutation.release()
-        notifySnapshot()
-        true
-    }
-
-	/** Re-run init: policy, geo and translations. */
-	fun refresh() {
-		background.execute { runInit() }
-	}
-
-	/**
-	 * [refresh], then call [onComplete] once the init has landed.
-	 *
-	 * "Landed" means the response was folded and, when it changed state, every snapshot
-	 * observer has already heard about it, so a reader in [onComplete] sees the refreshed
-	 * snapshot. A failed init still completes; its error goes to [onError] as usual.
-	 * [onComplete] runs on the core's executor thread.
-	 *
-	 * This is what `awaitRefresh` in `inth-android` suspends on.
-	 */
 	fun refresh(onComplete: () -> Unit) {
-		background.execute {
+		if (disposed) return onComplete()
+		effectiveExecutor.execute {
 			try {
-				runInit()
+				if (disposed) return@execute
+				if (legacyTransport != null) {
+					runLegacyCompatInit()
+				} else {
+					session.refresh()
+					if (!disposed) locked { publishProjectedSnapshotLocked() }
+				}
 			} finally {
 				onComplete()
 			}
@@ -1202,1399 +1727,1241 @@ class ConsentCore @InthInternalApi constructor(
 	}
 
 	/**
-	 * Attach an external identity to the subject, then refresh.
-	 *
-	 * The external id is local state: the snapshot, the envelope and every later save body
-	 * carry it. With an [identityToken] the core also sends `POST /v1/subjects/{id}/link`
-	 * once, after the local change. The token is held for that request only and never
-	 * stored. Without one, or under `dryRun`, nothing is sent. A failed link emits an error
-	 * with the backend's code, keeps the local identity and is not retried: call `identify`
-	 * again with a fresh token. A successful one adopts the canonical subject id it names.
+	 * Attach [user] and, when [identityToken] is provided, identify the session in
+	 * `known-person` scope (sending [identityToken] on `/v1/consent/state` and batches).
 	 */
-	fun identify(user: KernelUser, identityToken: String? = null) = mutate { mutation ->
-		val transition = transitionIab(user.externalId, false)
-		if (transition != null) {
-			mutation.release()
-			if (!transition)
-				emitError(
-					KernelError(
-						"identity-write-failed",
-						"Identity consent reset could not be persisted",
-					)
-				)
-			else {
-				identifiedUser = user
-				val snapshot = state.get()
-				notifySnapshot()
-				background.execute {
-					link(snapshot.subject!!, user, identityToken)
-					runInit()
-				}
+	fun identify(user: KernelUser, identityToken: String? = null) {
+		if (disposed) return
+		val epoch = locked {
+			if (!switchIabUserLocked(user.externalId)) {
+				emitError(KernelError("identity-write-failed", "Identity was not changed because its consent reset could not be persisted"))
+				return
 			}
-			return@mutate
+			externalId = user.externalId
+			publishProjectedSnapshotLocked()
+			identityEpoch.get()
 		}
-		var published: ConsentSnapshot
-		var subject: ConsentSubject
-		synchronized(mutationLock) {
-			val current = state.get()
-			subject = (current.subject ?: ConsentSubject(subjectIdGenerator())).let {
-				it.copy(externalId = user.externalId)
+		if (!identityToken.isNullOrBlank() && !config.dryRun) {
+			effectiveExecutor.execute {
+				// A logout or reset since this call ran inline and comes later: skip the sign-in.
+				if (disposed || identityEpoch.get() != epoch) return@execute
+				session.identify(identityToken, user.externalId, user.identityProvider)
+				// One that landed while the identify was out still has the last word.
+				if (identityEpoch.get() != epoch) session.signOut()
+				if (!disposed) locked { publishProjectedSnapshotLocked() }
 			}
-			published = current.copy(subject = subject,
-				revision = current.revision + 1)
-			if (
-				iabConfiguration != null &&
-					evaluationPolicy?.model == ConsentModel.IAB &&
-					!published.policyPending
-			)
-				published = published.copy(model = ConsentModel.IAB)
-			installSnapshot(published)
-			identifiedUser = user
-		}
-		persist()
-		mutation.release()
-		notifySnapshot()
-		background.execute {
-			link(subject, user, identityToken)
-			runInit()
 		}
 	}
 
 	/**
-	 * Send the link request for [identify], when there is a token and records are sent.
+	 * On the IAB compat path, a different user does not inherit the previous user's TC
+	 * string or choice: both are dropped, durably, before the identity changes, and the
+	 * IABTCF_* rows follow. Swift's `transitionIAB` does the same.
 	 *
-	 * Runs off the mutation gate, like every network call. A refusal names the backend's
-	 * code, status and request id; a success adopts the canonical subject id.
+	 * @return `false` only when the reset could not be stored; nothing changed then.
 	 */
-	private fun link(subject: ConsentSubject, user: KernelUser, identityToken: String?) {
-		if (identityToken == null || config.dryRun) return
-		val outcome = try {
-			transport.link(subject, user, identityToken)
-		} catch (error: Exception) {
-			LinkOutcome.Unavailable("Inth transport: ${error.message ?: error.javaClass.simpleName}")
-		}
-		when (outcome) {
-			is LinkOutcome.Linked -> adoptCanonicalSubject(subject.id, outcome.subjectId, linkedUser = user)
-			is LinkOutcome.Rejected -> emitError(
-				KernelError(
-					code = outcome.failure.code ?: IDENTITY_LINK_FAILED,
-					message = "Inth: the backend refused to link ${user.externalId} to subject ${subject.id} " +
-						"(${outcome.failure.describe()}). The identity stays on this device; call identify " +
-						"again with a fresh identity token.",
-				),
-			)
-			is LinkOutcome.Unavailable -> emitError(
-				KernelError(
-					code = IDENTITY_LINK_FAILED,
-					message = "Inth: the link request for subject ${subject.id} did not reach the backend " +
-						"(${outcome.message}). The identity stays on this device; call identify again " +
-						"with a fresh identity token.",
-				),
-			)
-		}
-	}
-
-	/**
-	 * Replace the stored subject id with the canonical one a `/v1` response named.
-	 *
-	 * Only a UUIDv7 that differs from [sentId] is adopted, and only while the core still
-	 * holds [sentId]. The identity slot and the envelope change together, as one identity
-	 * change: one revision, one publication, the same decision. The identity slot is
-	 * written first, durably, and nothing changes when that write fails. So an app stopped
-	 * between the two writes relaunches with an envelope under a previous id, which
-	 * [ConsentSubject.owns] reads as the same subject, and never with an envelope under an
-	 * id the slot does not know.
-	 *
-	 * Queued bodies and the stored IAB record are never rewritten. [sentId] becomes one of
-	 * [ConsentSubject.previousIds], so they stay this subject's: replay still sends them,
-	 * and the backend maps the old id.
-	 *
-	 * A link names the canonical id of the person it linked, so with [linkedUser] the id is
-	 * adopted only while the subject still carries that external id and the identified user
-	 * names the same identity provider. An `identify` for another person while the link was
-	 * in flight keeps the local id.
-	 */
-	private fun adoptCanonicalSubject(sentId: String, canonical: String?, linkedUser: KernelUser? = null) {
-		if (canonical == null || canonical == sentId || !SubjectIdGenerator.isUuidV7(canonical)) return
-		mutate { mutation ->
-			val replaced = synchronized(mutationLock) {
-				state.get().subject
-					?.takeIf {
-						it.id == sentId &&
-							(linkedUser == null ||
-								(it.externalId == linkedUser.externalId &&
-									identifiedUser?.identityProvider == linkedUser.identityProvider))
-					}
-					?.replacingId(canonical)
-			} ?: return@mutate
-			if (!store.writeSubjectDurably(replaced)) return@mutate
-			synchronized(mutationLock) {
-				val current = state.get()
-				installSnapshot(current.copy(subject = replaced, revision = current.revision + 1))
-			}
-			persist()
-			mutation.release()
-			notifySnapshot()
-		}
-	}
-
-	/**
-	 * Detach the external identity, locally. Nothing is sent.
-	 *
-	 * The Inth subject id stays: it is the installation's identity, not the user's,
-	 * and the records already attached to it stay attributable.
-	 */
-	fun logout() = mutate { mutation ->
-		val transition = transitionIab(null, false)
-		if (transition != null) {
-			mutation.release()
-			if (transition) {
-				identifiedUser = null
-				notifySnapshot()
-			}
-			else
-				emitError(
-					KernelError(
-						"identity-write-failed",
-						"Logout consent reset could not be persisted",
-					)
-				)
-			return@mutate
-		}
-		var published: ConsentSnapshot
-		var subject: ConsentSubject
-		synchronized(mutationLock) {
-			val current = state.get()
-			subject = (current.subject ?: ConsentSubject(subjectIdGenerator())).copy(externalId = null)
-			published = current.copy(subject = subject, revision = current.revision + 1)
-			identifiedUser = null
-			if (
-				iabConfiguration != null &&
-					evaluationPolicy?.model == ConsentModel.IAB &&
-					!published.policyPending
-			)
-				published = published.copy(model = ConsentModel.IAB)
-			installSnapshot(published)
-		}
-		persist()
-		mutation.release()
-		notifySnapshot()
-	}
-
-	/**
-	 * Apply developer overrides and re-evaluate immediately.
-	 *
-	 * With [merge] only the members present in [overrides] change, so a caller can pin
-	 * a country without clearing its language. With [merge] false [overrides] is the
-	 * whole record, which is the only way to clear one: a null member means "unset" in
-	 * [KernelOverrides], so it cannot express "unset this" while also leaving the
-	 * others alone. A binding that receives explicit nulls from JavaScript uses the
-	 * replace form after computing the full desired record.
-	 */
-	fun setOverrides(overrides: KernelOverrides, merge: Boolean = true) = mutate { mutation ->
-		var published: ConsentSnapshot
-		synchronized(mutationLock) {
-			val current = state.get()
-			// Merged against the host's own pins rather than the snapshot's, which an
-			// earlier init may have widened with a matched country.
-			configuredOverrides = if (merge) merge(configuredOverrides, overrides) else overrides
-			published = PolicyEvaluator.evaluate(
-				snapshot = current.copy(
-					overrides = if (merge) merge(current.overrides, overrides) else overrides,
-					revision = current.revision + 1,
-				),
-				policy = evaluationPolicy,
-				noticeDismissal = noticeDismissal,
-				now = clock.nowMillis(),
-				choiceScope = choiceScopeOf(evaluationPolicy),
-			)
-			if (
-				iabConfiguration != null &&
-					evaluationPolicy?.model == ConsentModel.IAB &&
-					!published.policyPending
-			)
-				published = published.copy(model = ConsentModel.IAB)
-			published = validateIab(published)
-			installSnapshot(published)
-		}
-		persist()
-		mutation.release()
-		notifySnapshot()
-		refresh()
-	}
-
-	/**
-	 * Replay the offline queue, oldest first, each payload unchanged.
-	 *
-	 * Stops at the first entry the backend could not be reached for, since trying the rest on
-	 * a dead connection wastes battery. Entries this pass never sent keep the attempt count
-	 * they had: an attempt is spent by a send, not by a pass that skipped them.
-	 *
-	 * Each entry settles by the same rules as the first send of a save, including which
-	 * refusals are permanent and which releases get announced.
-	 *
-	 * Only one pass may be in flight per core. That is the rule `packages/native-protocol/CONTRACT.md` sets in
-	 * "The pending save queue", and [requestDeliveryPass] is where this core holds it, because a
-	 * flush is not a pass of its own and this method is a public synchronous entry point that
-	 * reaches it from several threads at once: bootstrap and a resolved init on [background], a
-	 * foreground transition on the lifecycle observer's worker, a reachability change on the
-	 * main thread, a React Native `refresh` on the module's thread, and any host that calls it
-	 * directly. A pass reads the queue once and then delivers entry by entry, so an entry stays
-	 * readable until its own send lands, and a flush that ran its own pass on any two of those
-	 * threads resends whatever was in flight. The single thread behind [backgroundPool] does not
-	 * cover this: it only ever orders the work handed to it.
-	 *
-	 * A flush that arrives while a pass is running is answered by that pass. It reports the depth
-	 * the queue owes with [FlushResult.delivered] at zero and no error -- nothing failed, another
-	 * thread is sending it -- and it asks the running pass to read the queue again on the way
-	 * out, which is what covers an entry queued after that pass had already read. Nothing about
-	 * `committed` softens as a result: an entry waiting on the running pass is still owed, still
-	 * counted in [FlushResult.remaining], and still announced by exactly one delivered event.
-	 *
-	 * The exclusivity is load-bearing rather than tidy, and it is tested: a scripted transport
-	 * holds a send open, a second flush is asked for from another thread mid-send, and the test
-	 * fails if any queued decision reaches the transport twice. Losing it does not need a bug,
-	 * only a host that hands this core an executor with two threads in it, which is why the rule
-	 * is guarded here instead of left to the shape of a queue.
-	 */
-	fun flushPending(): FlushResult {
-		if (queue.pending().isEmpty()) {
-			return FlushResult(delivered = 0, remaining = 0)
-		}
-		// dryRun sends nothing, including what an earlier run left queued.
-		if (config.dryRun) return FlushResult(delivered = 0, remaining = queue.pending().size)
-		val pass = requestDeliveryPass(ownSend = null)
-		return FlushResult(
-			delivered = pass.delivered,
-			remaining = queue.pending().size,
-			error = pass.error,
+	private fun switchIabUserLocked(nextExternalId: String?): Boolean {
+		if (legacyTransport == null || (compatIabConsent == null && !compatIabModel)) return true
+		if (externalId == nextExternalId) return true
+		val before = snapshotRef.get()
+		val iabBefore = compatIabConsent
+		val choiceBefore = compatLocalChoice
+		val externalIdBefore = externalId
+		compatIabConsent = null
+		compatLocalChoice = null
+		externalId = nextExternalId
+		val (next, changed) = computeAndStoreSnapshotLocked()
+		val envelope = SnapshotEnvelope(
+			snapshot = next,
+			additionalConsentList = compatAdditionalConsentList,
+			customVendors = compatCustomVendors.takeIf { it.isNotEmpty() },
+			iabListFetchedAt = compatIabListFetchedAt,
+			gvl = compatGvl,
 		)
-	}
-
-	/**
-	 * Ask for a delivery pass, and run it when no other pass holds the core.
-	 *
-	 * Contract: `packages/native-protocol/CONTRACT.md`, "The pending save queue" -- only one pass may be in flight
-	 * per core, and this is the only place that answers that question. Two threads running
-	 * [runDeliveryPass] at once is the defect the contract describes: each reads the whole queue,
-	 * so each sends what the other is still sending, and because the bytes are frozen and carry
-	 * the same consent id the backend dedupes, nothing in stored state moves, and the only trace
-	 * is a second POST for a decision the subject already saw delivered.
-	 *
-	 * A request that finds the core held neither waits nor starts a pass. It records itself and
-	 * returns at once: a flush arrives on the main thread from a reachability callback on
-	 * Android, so this must never sit behind someone else's network timeout, and the running pass
-	 * is what answers it. That pass reads the queue again before releasing, which is how an entry
-	 * queued after its first read still gets delivered without waiting for the next launch,
-	 * foreground, or network.
-	 *
-	 * @param ownSend the first send of the entry a save just queued, run before the queue is
-	 * read, or `null` for a pass over the whole queue. It takes the same guard a replay does, so a
-	 * save's own send and a replay can never hold the same entry at the same time; when the guard
-	 * is already held, the pass that holds it covers this entry on its re-read.
-	 */
-	private fun requestDeliveryPass(ownSend: (() -> Unit)?): PassReport {
-		val askedForAPass = ownSend == null
-		var pendingSend = ownSend
-		var report = PassReport.Declined
-		while (true) {
-			if (!passInFlight.compareAndSet(false, true)) {
-				passRequested.set(true)
-				return report
-			}
-			try {
-				val requestedBefore = passRequested.getAndSet(false)
-				pendingSend?.invoke()
-				// This thread has sent whatever its save queued, whatever the answer was.
-				pendingSend = null
-				// A save asked for one send, not for a pass over the queue. Reading the rest of the
-				// queue on every save would spend an attempt on each older entry every time a
-				// subject tapped a banner, and attempts end in released entries, so this thread
-				// takes that cost on only when somebody actually asked for a pass.
-				report = if (askedForAPass || requestedBefore) runDeliveryPass() else PassReport.Quiet
-				while (!report.unreachable && passRequested.get()) {
-					passRequested.set(false)
-					val again = runDeliveryPass()
-					report = PassReport(
-						delivered = report.delivered + again.delivered,
-						error = again.error,
-						unreachable = again.unreachable,
-					)
-				}
-			} finally {
-				passInFlight.set(false)
-			}
-			// A pass that gave up on a dead connection has no reason to read the queue again, and
-			// a request that arrived while this thread was handing the core back still has to be
-			// answered by someone who knows the pass is over. That someone is this thread.
-			if (report.unreachable || !passRequested.get()) {
-				return report
-			}
+		if (!store.writeEnvelope(envelope, publishBus = false)) {
+			compatIabConsent = iabBefore
+			compatLocalChoice = choiceBefore
+			externalId = externalIdBefore
+			snapshotRef.set(before)
+			return false
 		}
-	}
-
-	/**
-	 * One read of the queue and the sends it owed, oldest first.
-	 *
-	 * Only [requestDeliveryPass] may call this, which is what keeps a second copy of the loop
-	 * from reading the queue while a send from the first is still open.
-	 */
-	private fun runDeliveryPass(): PassReport {
-		val pending = queue.pending()
-		if (pending.isEmpty()) {
-			return PassReport(delivered = 0, error = null, unreachable = false)
-		}
-		var delivered = 0
-		var lastError: KernelError? = null
-		for (entry in pending) {
-			// Every entry goes through the same settle rules as a save's first send, so a replay
-			// cannot decide permanence, attempts, or announcements differently.
-			val delivery = deliverIfOwed(entry) ?: continue
-			when (delivery) {
-				Delivery.Reached -> delivered += 1
-
-				is Delivery.Unreachable -> return PassReport(
-					delivered = delivered,
-					// The entry that could not be reached spent its attempt; the ones this pass
-					// never sent did not, because nothing was sent for them.
-					error = lastError ?: delivery.error,
-					unreachable = true,
-				)
-
-				is Delivery.Refused -> lastError = delivery.error
-
-			}
-		}
-		return PassReport(delivered = delivered, error = lastError, unreachable = false)
-	}
-
-	/**
-	 * Return the device to the state a first launch is in, keeping the subject id.
-	 *
-	 * The baseline installed here is the cold-start snapshot, and the difference between
-	 * that and a recorded denial is the entire point of the method. A denial is an
-	 * [ExplicitChoice] that says the subject answered, so the evaluator finds a current
-	 * receipt, owes nothing, and no prompt ever returns. This installs no receipt at all,
-	 * so [PolicyEvaluator] sees `choice == null`, owes the choice again, and the banner
-	 * comes back once the init below lands. `packages/native-protocol/CONTRACT.md` states this under
-	 * "Wiping consent (reset)".
-	 *
-	 * Three things this has to do that "clear the store" does not cover:
-	 *
-	 * - Publish. It is a committed mutation, so it moves the revision by one and goes out
-	 *   through the observers like any other. Installing the baseline silently would leave
-	 *   every [gate] in the process holding a decision the device no longer remembers, and
-	 *   restarting the numbering at the cold-start revision would hand each subscriber a
-	 *   snapshot older than the one it holds.
-	 * - Remove grants durably. Category-only state without an owed withdrawal is
-	 *   deleted. IAB authority or owed withdrawals require an atomic empty decision
-	 *   envelope retaining the action-time watermark and frozen withdrawal bodies.
-	 *   [hasStoredSnapshot] reports that retained envelope, not a consent grant.
-	 * - Re-run init. A first launch does not sit at `policyPending` once the network
-	 *   answers, and a wipe that stopped at the baseline would leave the app there until
-	 *   the next launch, with the subject withdrawn from everything and nothing asking them
-	 *   to decide again. A caller must not have to remember to refresh after this.
-	 *
-	 * What survives is configuration rather than consent: the subject id, the overrides the
-	 * host pinned, and the configured category scope. A host that pinned a country for QA or switched GPC on
-	 * would otherwise get a different policy resolved than the one its app is configured to
-	 * evaluate.
-	 *
-	 * A save a delivery pass had already handed to the transport can still land after the
-	 * queued grants are dropped. Nothing here waits for it. Frozen withdrawals remain
-	 * owed under their original owner; reset creates no new consent decision.
-	 */
-	fun reset() = mutate { mutation ->
-		val transition = transitionIab(state.get().subject?.externalId, true)
-		if (transition != null) {
-			mutation.release()
-			if (transition) {
-				notifySnapshot()
-				background.execute { runInit() }
-			} else
-				emitError(KernelError("reset-write-failed", "Consent reset could not be persisted"))
-			return@mutate
-		}
-		val now = clock.nowMillis()
-		// Identity first, off the lock, because a missing subject is the one case that
-		// reaches storage. A subject this launch already answers with is reused untouched.
-		val resolved = state.get().subject ?: resolveSubject()
-		val published: ConsentSnapshot
-		synchronized(mutationLock) {
-			val current = state.get()
-			evaluationPolicy = null
-			bundledPolicyAuthority = null
-			additionalConsentList = null
-			customVendors = emptyList()
-			iabListFetchedAt = null
-			iabListFromCache = true
-			iabListOffline = false
-			committedIab = null
-			noticeDismissal = null
-			published = ConsentSnapshot.denyAll(current.subject ?: resolved, now)
-					.copy(
-				// The list goes with the policy. Not because a wipe has anything to hide -- the list
-				// is a public document -- but because a wipe is a device no longer showing anybody a
-				// disclosure, so the claim the latch exists to protect has been withdrawn with it.
-				// Written out here rather than trusted to `denyAll`'s default, the way `core-swift`
-				// wipes it, because a list kept on the snapshot past a wipe is written straight back
-				// into the next envelope this core persists.
-				iab = null,
-				revision = current.revision + 1,
-				consentCategories = decidedCategories(null),
-				// The host's pins, not the snapshot's. See [configuredOverrides]: the
-				// folded country came from the resolution this wipe is deleting, and
-				// keeping it would leave a first launch's answer one field off.
-				overrides = configuredOverrides,
-				privacySignals = signalsFor(configuredOverrides),
-			)
-			installSnapshot(published)
-		}
-		queue.clear()
-		store.clearConsentState()
-		storedSnapshotFound = false
-		mutation.release()
-		// The cleared baseline goes out first, at revision + 1, as on iOS. The bundled
-		// manifest or the in-code policy then publishes on top of it.
-		notifySnapshot()
-		config.bundledPolicy?.let { resource -> BundledPolicy.resolve(resource, config.backendUrl, configuredOverrides, clock.nowMillis())?.let { if (applyInit(it.mapped, config.detectedGpc, false, it).first) notifySnapshot() } }
-		if (inCodePolicy) runInit() else background.execute { runInit() }
-	}
-
-	// -- internals ------------------------------------------------------------
-
-	/**
-	 * The subject this launch answers with: the stored one, or a fresh one.
-	 *
-	 * A stored id that the producer will not accept is not an identity, so it is not
-	 * adopted -- see [InthStore.readSubject]. Replacing it is only honest together with the
-	 * records written under it, so this path clears them: keep the envelope and the fresh
-	 * id inherits a decision nobody made under it, which splits one subject across two ids
-	 * and re-prompts nobody, so nobody ever notices that it happened.
-	 *
-	 * The queue goes with the envelope. Its bodies are frozen and they carry the refused id,
-	 * so they are bytes the producer has already turned away on their own terms; replaying
-	 * them buys one more rejection of a decision this device has stopped remembering.
-	 */
-	private fun resolveSubject(): ConsentSubject {
-		store.readSubject()?.let { subject ->
-			val envelope = store.readEnvelope()
-			if (envelope != null && !subject.owns(envelope.snapshot.subject?.id)) {
-				discardOrphanedIdentityRecords("mismatch")
-			}
-			return subject
-		}
-		store.takeUnusableSubject()?.let(::discardRecordsOfUnusableSubject)
-		store.subjectReplacementReason?.let { reason ->
-			if (store.hasConsentRecords()) discardOrphanedIdentityRecords(reason)
-		}
-		// Owned by Inth and minted by SubjectIdGenerator. Never derived from a hardware
-		// identifier. An id this build wrote is adopted untouched, because minting a
-		// fresh one over an accepted stored id would orphan every record the backend holds
-		// against the id in storage.
-		val created = ConsentSubject(id = subjectIdGenerator())
-		store.writeSubject(created)
-		return created
-	}
-
-	private fun discardOrphanedIdentityRecords(reason: String) {
-		store.clearConsentState()
-		if (identityRecoveryAnnouncements.add(reason)) {
-			emitError(KernelError(
-				code = "subject-id-$reason",
-				message = "Inth: the stored subject identity is $reason. Stored consent and queued saves were discarded; the app asks for consent again.",
-			))
-		}
-	}
-
-	/**
-	 * Drop the consent state an unusable identity keyed, and say so once per launch.
-	 *
-	 * The message is written for a host that has to explain a re-prompt to a person: which
-	 * id was refused, which build could have written it, what the core gave up, and the
-	 * fact that the backend holds nothing to lose. `subject-id-unusable` is the code both
-	 * cores use, per `packages/native-protocol/CONTRACT.md`.
-	 */
-	private fun discardRecordsOfUnusableSubject(unusable: UnusableSubjectId) {
-		store.clearConsentState()
-		if (!unusableSubjectAnnounced.compareAndSet(false, true)) {
-			return
-		}
-		val origin = if (unusable.legacyUuidShape) {
-			"it has the UUIDv4 shape an early prerelease of this SDK wrote"
-		} else {
-			"it is a format this SDK never wrote"
-		}
-		emitError(
-			KernelError(
-				code = "subject-id-unusable",
-				message = "Inth: the stored subject id ${unusable.id} is unusable: $origin. The Inth backend " +
-					"takes a lowercase UUIDv7 or a c15t id matching ^sub_[1-9A-HJ-NP-Za-km-z]+$, so " +
-					"this build cannot use that identity. The consent saved under it was discarded " +
-					"with it. A new subject id was minted, so the app asks for consent again; " +
-					"nothing the subject chose was overwritten on the server.",
-			),
-		)
-	}
-
-	/** An in-code policy, usable or refused. Init never uses the transport. */
-	private val inCodePolicy = config.policy != null || config.policyError != null
-
-	private fun runInit() {
-		if (inCodePolicy) {
-			// A refused policy is reported like a refused /init, not as a quiet deny-all start.
-			val mapped = config.policy?.resolve(state.get().overrides) ?: config.policyError?.let { reason ->
-				// Fail closed: a policy this build refused cannot keep a cached one, or its
-				// grants, in force.
-				com.inth.core.transport.MappedInit(
-					resolution = com.inth.core.model.PolicyResolution.failed(com.inth.core.model.PolicyResolution.REASON_INVALID_CONFIGURATION),
-					evaluationPolicy = null,
-					policyPending = true,
-					policyUnreadable = true,
-					isFinal = true,
-					error = KernelError(POLICY_INVALID, "The in-code policy was refused: $reason"),
-				)
-			} ?: return
-			val (changed, emitted) = applyInit(mapped, detectedGpc, config.policy != null)
-			emitted?.let(::emitError)
-			if (changed) notifySnapshot()
-			return
-		}
-		var detected = detectedGpc
-		val current = state.get()
-		val outcome = try {
-			transport.init(
-				InitContext(
-					overrides = current.overrides,
-					subject = current.subject,
-					gpc =
-							GpcSignal.derive(
-									override = current.overrides.gpc, detected = detected == true,
-								)
-								.active,
-						vendors = config.vendors,
-				)
-			)
-		} catch (error: Exception) {
-				TransportOutcome.NetworkFailure(
-					"Inth transport: ${error.message ?: error.javaClass.simpleName}"
-				)
-			}
-		val mapped = InitMapper.map(outcome)
-		val (changed, emitted) = applyInit(mapped, detected, outcome is TransportOutcome.Success)
-		emitted?.let(::emitError)
-		if (changed) notifySnapshot()
-	}
-
-	private fun applyInit(mapped: com.inth.core.transport.MappedInit, detection: Boolean?, online: Boolean, bundle: BundledPolicy.Selection? = null): Pair<Boolean, KernelError?> = mutate { mutation ->
-		var detected = detection
-		var published: ConsentSnapshot
-		var emitted: KernelError?
-		synchronized(mutationLock) {
-			val base = state.get()
-			// The shortcut below compares the snapshot only. A bundle can change the custom vendor
-			// list and the grants kept with it while the snapshot stays equal, and those must reach
-			// the store.
-			val heldCustomVendors = customVendors
-			val heldIab = committedIab
-			if (online || bundle != null) bundledPolicyAuthority = bundle?.authority
-			// `/v1/consent/init` names no subject: only records and link answer with the
-			// canonical id, which [adoptCanonicalSubject] handles.
-			val subject = base.subject
-			// Rule 5 is the one exception to the latching below, and a different event
-			// from a failed init: the response carried a resolution this build cannot
-			// parse, so there is no answer left to serve. The rule the current
-			// permissions were computed from goes with it, the way `applyInit` in
-			// `core-swift` drops its resolved policy in the same branch -- permissions
-			// derived from a wire this build cannot re-read are permissions it can no
-			// longer justify.
-			evaluationPolicy = when {
-				mapped.policyUnreadable -> null
-				// A local answer is the last word: no `/init` is coming to correct it.
-				mapped.isFinal -> mapped.evaluationPolicy
-				// An explicit `no-match` or `unconfigured` answer puts the safe fallback in force,
-				// as `resolveEffectivePolicy` in `@inth/sdk-core` and core-swift's wire reader do. Only
-				// a failed init keeps the last policy.
-				mapped.resolution.status == com.inth.core.model.PolicyResolution.STATUS_NO_MATCH ||
-					mapped.resolution.status == com.inth.core.model.PolicyResolution.STATUS_UNCONFIGURED -> null
-				else -> mapped.evaluationPolicy ?: evaluationPolicy
-			}
-			// Latched, exactly like the policy two lines above, and for the reason on
-			// [vendorList]: once a purpose or vendor name has been drawn from a list, a `/init` that
-			// served none must not take the name back, because the disclosure it belonged to has
-			// already been shown. Only a better list displaces it -- `fromInitBody` answers null for
-			// absent and for refused alike, so the fold below cannot empty anything. Note the `gvl`
-			// stays outside the `policyUnreadable` branch above on purpose: an unreadable resolution
-			// costs the core its claim about permissions, which is rule 5, and costs it nothing about
-			// who vendor 755 is.
-			//
-			// The declared scope narrows what arrives, before the latch. Web does the same on both
-			// of its routes: `createIAB` in `packages/sdk/iab` asks the GVL endpoint for its scope and
-			// then prunes whatever comes back, in case the endpoint ignored the parameter. The prune
-			// is the part that carries the disclosure promise and the `x-inth-vendors` header is the
-			// bytes-saving optimisation in front of it, so a producer that embeds the whole list
-			// here is answered by this line and not by the request.
-			//
-			// Inside the latch rather than outside it, because the retained half already went
-			// through this line on the launch that served it, and on the read that hydrated it.
-			if (mapped.adTechProvidersInvalid) additionalConsentList = null
-			else mapped.adTechProviders?.let { additionalConsentList = AdditionalConsentList(it, if (bundle == null) clock.nowMillis() else bundle.atpFetchedAt ?: -1) }
-			// An unreadable list is none. An absent one keeps the list held, as `init-lifecycle.ts` does
-			// on the web, except in a live answer for a matched IAB policy: the backend sends the key
-			// whenever it declares custom vendors there, so leaving it out means it declares none. A
-			// bundle from an older CLI has no key and keeps the list. A grant for a vendor no longer
-			// listed goes with it.
-			val declaresNone = bundle == null && mapped.customVendors == null && mapped.resolution.matched &&
-				mapped.evaluationPolicy?.model == ConsentModel.IAB
-			if (mapped.customVendorsInvalid || declaresNone) customVendors = emptyList()
-			else mapped.customVendors?.let { customVendors = it }
-			committedIab = committedIab?.let { saved ->
-				val kept = saved.choices.keepingCustomVendors(customVendors)
-				if (kept == saved.choices) saved else saved.copy(choices = kept)
-			}
-			iabListOffline = !online
-			if (mapped.gvl != null) {
-				iabListFetchedAt = if (bundle == null) clock.nowMillis() else bundle.gvlFetchedAt
-				iabListFromCache = bundle != null
-			}
-			val latchedVendorList = mapped.gvl?.narrowToVendorIds(config.vendors) ?: base.iab?.gvl
-			mapped.resolvedGpcDetection?.let { detected = it }
-			emitted = mapped.error
-			detectedGpc = detected
-
-			// A failed init while a definitive policy is already in force is a
-			// connectivity event, not a policy change. Re-latching the pending flag
-			// there would drop a device that merely lost signal back to deny-all,
-			// which is the opposite of the contract's cached-snapshot rule. The flag
-			// therefore only ever clears, and the resolution the current permissions
-			// were computed from stays in place while error records the attempt.
-			//
-			// Rule 5 is the exception, and only there. When the resolution itself is
-			// unreadable the core cannot represent the answer any more, so the flag
-			// goes back up even though it had come down, and the evaluator's pending
-			// branch denies every optional category including one it had granted. That
-			// lands on PENDING rather than DENIED deliberately: DENIED reads as the
-			// subject's own refusal and invites a host to stop listening, which would
-			// make the category unrecoverable when the next resolution parses.
-			val superseded = mapped.policyPending && !base.policyPending && !mapped.isFinal
-			published = PolicyEvaluator.evaluate(
-				snapshot = base.copy(
-					// The latch lands on the snapshot's own field, which is the copy the bridge
-					// reads, so the list behind a JavaScript disclosure is the list a host's own
-					// Kotlin reads off [vendorList].
-					iab = latchedVendorList?.let(::KernelIabState),
-					resolution = if (superseded) base.resolution else mapped.resolution,
-					policyPending = mapped.policyPending &&
-						(base.policyPending || mapped.policyUnreadable || mapped.isFinal),
-					// A failed init leaves the local state unready: nothing resolved, so
-					// gates keep denying. Only a definitive answer makes it ready.
-					ready = if (mapped.policyPending) base.ready else true,
-					subject = subject,
-					location = mapped.location ?: base.location,
-					// The overrides the decision was actually made against, which is
-					// what the backend recomputes before it accepts a save.
-					// `mapResolvedOverrides` and the merge in `@inth/sdk-core` fold the served
-					// location and translation language over the app's own overrides, so a
-					// device that pinned nothing still reports the country and region it
-					// was matched on. `gpc` survives from the app because `/init` serves a
-					// detection, not an override.
-					overrides = resolvedOverrides(base.overrides, mapped),
-					privacySignals = signalsFor(resolvedOverrides(base.overrides, mapped), detected),
-					policySnapshotToken = mapped.policySnapshotToken ?: base.policySnapshotToken,
-					translations = mapped.translations ?: base.translations,
-					error = mapped.error,
-					revision = base.revision + 1,
-					consentCategories = decidedCategories(evaluationPolicy),
-				),
-				policy = evaluationPolicy,
-				noticeDismissal = noticeDismissal,
-				now = clock.nowMillis(),
-				choiceScope = choiceScopeOf(evaluationPolicy),
-			)
-			published = validateIab(published)
-			if (!online && !mapped.policyUnreadable && evaluationPolicy?.model == ConsentModel.IAB &&
-				base.iab?.gvl != null && listIsUsable() &&
-				customVendors == heldCustomVendors && committedIab == heldIab &&
-				published.copy(revision = base.revision, evaluatedAt = base.evaluatedAt,
-					error = base.error, nextDeadline = base.nextDeadline) == base
-			) return@mutate false to emitted
-			installSnapshot(published)
-		}
-
-		// A resolved subject belongs in protected storage as soon as it is known.
-		published.subject?.let { store.writeSubject(it) }
-		persist()
-		mutation.release()
-		true to emitted
-	}
-
-	/**
-	 * Send one queued body once, unless the queue no longer holds it.
-	 *
-	 * `null` says the body was not this sender's to send. Both senders hold [passInFlight] when
-	 * they reach here, so the only way an entry is already gone is that the pass or send which
-	 * held the guard before this one landed it -- after the read that brought this sender here.
-	 * Sending anyway is the second POST the contract names, so the queue gets asked last, and an
-	 * entry that is not owed spends no attempt and announces nothing.
-	 */
-	private fun deliverIfOwed(entry: QueuedSave): Delivery? {
-		if (entry.isWithdrawal()) {
-			if (!queue.isPending(entry.id)) return null
-			return deliver(entry)
-		}
-		if (state.get().subject?.owns(entry.payload.subjectId) != true) return null
-		val requiresIab =
-			synchronized(mutationLock) {
-				iabConfiguration != null && evaluationPolicy?.model == ConsentModel.IAB
-			}
-		if (
-			entry.payload.tcString != null || entry.payload.model == ConsentModel.IAB || requiresIab
-		) {
-			val saved = iabConsent ?: return null
-			val body =
-				entry.body?.let {
-					runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull()
-				} ?: return null
-			fun value(key: String) = body[key] as? JsonPrimitive
-			if (
-				entry.payload.tcString != saved.tcString ||
-					value("tcString")?.contentOrNull != saved.tcString ||
-					value("subjectId")?.contentOrNull != saved.subjectId ||
-					value("externalId")?.contentOrNull != saved.externalId ||
-					value("givenAt")?.longOrNull != saved.actionAt ||
-					value("model")?.contentOrNull != "iab" ||
-					value("addtlConsent")?.contentOrNull != saved.addtlConsent
-			)
-				return null
-		}
-		if (!queue.isPending(entry.id)) {
-			return null
-		}
-		return deliver(entry)
-	}
-
-	/**
-	 * Send one queued body once, and settle what the answer means for the queue.
-	 *
-	 * A delivered answer is a claim about storage rather than about the network: the entry is
-	 * gone from disk, which is the only thing that lets a caller stop owing this body.
-	 */
-	private fun deliver(entry: QueuedSave): Delivery {
-		return when (val outcome = transport.save(entry)) {
-			is SaveOutcome.Delivered -> {
-				if (queue.complete(entry.id)) {
-					adoptCanonicalSubject(entry.payload.subjectId, outcome.subjectId)
-					Delivery.Reached
-				} else {
-					// Accepted, and still on disk. Keep the obligation: the next replay sends
-					// the same frozen bytes and the backend dedupes on the receipts inside
-					// them, which beats forgetting a decision recorded nowhere else.
-					val error = KernelError(
-						code = "queue-write-failed",
-						message = "Inth: the backend accepted a queued consent save but the queue " +
-							"could not release it, so the same bytes will be sent again",
-					)
-					emitError(error)
-					Delivery.Refused(FailedAttempt.Retrying, error)
-				}
-			}
-
-			is SaveOutcome.Unavailable -> {
-				// Nothing about the body was refused, so nothing here is permanent. The entry
-				// keeps its place with one attempt spent, and the fact that an obligation
-				// currently has no reachable sender gets said out loud rather than left
-				// invisible -- `CommitResult` cannot see it from here.
-				val error = announceFailedAttempt(entry, outcome, "transport-unavailable")
-				Delivery.Unreachable(error)
-			}
-
-			else -> {
-				val permanent = outcome.isPermanentlyRejected && !entry.isWithdrawal()
-				val error = if (permanent) {
-					// The producer refused these bytes on their own terms, and frozen bytes
-					// earn the same answer every time, so the entry leaves and the reason is
-					// named rather than occupying a slot until it expires.
-					queue.complete(entry.id)
-					refusedSave(entry, outcome).also(::emitError)
-				} else {
-					// A status the producer answered with, and not a permanent one: the entry
-					// is still owed, so the announcement is about this attempt.
-					announceFailedAttempt(entry, outcome, "http-status")
-				}
-				Delivery.Refused(
-					attempt = if (permanent) FailedAttempt.AlreadyGone else FailedAttempt.Retrying,
-					error = error,
-				)
-			}
-		}
-	}
-
-	/**
-	 * Spend one attempt on a send that did not land, and announce the result.
-	 *
-	 * Every failed send spends an attempt, including the very first send of the save that
-	 * queued the body. Without that, the attempt ceiling is reachable only by replays, so a
-	 * body the transport refuses on the first try sits in the queue across every launch,
-	 * replaying bytes nobody will accept.
-	 *
-	 * @param notice the code to announce while the entry is still owed. A release is always
-	 * announced as `save-undeliverable` instead, because at that point the caller's question
-	 * is no longer "why did this try fail" but "why is this no longer being tried".
-	 * @returns the error that was announced, so a caller that also reports per pass does not
-	 * have to invent a second, different sentence for the same failure.
-	 */
-	private fun announceFailedAttempt(
-		entry: QueuedSave,
-		outcome: SaveOutcome,
-		notice: String,
-	): KernelError {
-		val attempt = queue.recordFailedAttempt(entry.id, clock.nowMillis())
-		val error = if (attempt.dropsEntry) {
-			undeliverableSave(entry, outcome, attempt)
-		} else {
-			KernelError(
-				code = notice,
-				message = "Inth: a queued consent save did not reach the backend (${describe(outcome)}), so " +
-					"it stays queued for a later attempt",
-			)
-		}
-		emitError(error)
-		return error
-	}
-
-	/** The announcement for a body the producer refused on terms the body itself causes. */
-	private fun refusedSave(
-		entry: QueuedSave,
-		outcome: SaveOutcome,
-	): KernelError {
-		return KernelError(
-			code = "save-rejected",
-			message = "Inth: the backend refused a queued consent save for " +
-				"${entry.payload.subjectId} (${describe(outcome)}), so it was dropped and will not be retried",
-		)
-	}
-
-	/** A save outcome for an error event: status, backend code and request id for a refusal. */
-	private fun describe(outcome: SaveOutcome): String = when (outcome) {
-		is SaveOutcome.Rejected -> outcome.failure.describe()
-		is SaveOutcome.Unavailable -> outcome.message
-		is SaveOutcome.Delivered -> "delivered"
-	}
-
-	/**
-	 * The announcement for an obligation the queue released with its body never accepted.
-	 *
-	 * Both roads reach it: a save whose very first send spent the last attempt, and a replay
-	 * that ran a body out. One message builder keeps the two from drifting apart, because
-	 * after this point nothing on the device remembers that the decision owed anyone
-	 * anything, and a host that is not told has no way to learn it.
-	 */
-	private fun undeliverableSave(
-		entry: QueuedSave,
-		outcome: SaveOutcome,
-		attempt: FailedAttempt,
-	): KernelError {
-		val reason = when (attempt) {
-			is FailedAttempt.DroppedAfterAttempts ->
-				"it was refused ${attempt.attempts} times, which is the ceiling of " +
-					"${PendingSaveQueue.MAX_ATTEMPTS} attempts"
-
-			is FailedAttempt.DroppedAsTooOld ->
-				"it waited longer than the queue's ${PendingSaveQueue.MAX_AGE_MS / 86_400_000L} " +
-					"day retention window"
-
-			FailedAttempt.Retrying,
-				FailedAttempt.AlreadyGone -> "it left the queue unaccepted"
-		}
-		return KernelError(
-			code = "save-undeliverable",
-			message = "Inth: a queued consent save for ${entry.payload.subjectId} was dropped " +
-				"because $reason. Last backend answer: ${describe(outcome)}",
-		)
-	}
-
-	private fun validateIab(snapshot: ConsentSnapshot): ConsentSnapshot {
-		if (evaluationPolicy?.model != com.inth.core.model.ConsentModel.IAB && committedIab == null)
-			return snapshot
-		val saved = committedIab
-		val c = iabConfiguration
-		val gvl = snapshot.iab?.gvl
-		val valid =
-			if (
-				saved != null &&
-					saved.isCurrent(clock.nowMillis(), evaluationPolicy?.choiceMs ?: 0) &&
-					evaluationPolicy?.model == ConsentModel.IAB &&
-					c != null &&
-					gvl != null &&
-					saved.configuration == c &&
-					snapshot.subject?.owns(saved.subjectId) == true &&
-					saved.externalId == snapshot.subject?.externalId &&
-					saved.fingerprint == evaluationPolicy?.choiceFingerprint &&
-					saved.vendorListVersion.toLong() == gvl.vendorListVersion &&
-					saved.policyVersion.toLong() == gvl.tcfPolicyVersion &&
-					saved.disclosureID == IabAuthority.disclosureID(gvl)
-			) {
-				try {
-					val rebuilt =
-						IabAuthority.build(
-							c,
-							saved.choices,
-							gvl,
-							saved.subjectId,
-							saved.externalId,
-							saved.fingerprint,
-							saved.actionAt,
-							saved,
-							currentAdditionalConsentList(),
-							customVendors,
-						)
-					rebuilt.tcString == saved.tcString && rebuilt.choices == saved.choices &&
-						rebuilt.addtlConsent == saved.addtlConsent && rebuilt.adTechProvidersID == saved.adTechProvidersID
-				} catch (_: IllegalArgumentException) {
-					false
-				}
-			} else false
-		// List age suspends a compatible choice; a matching refresh can resume it.
-		if (valid) return snapshot.copy(
-			model = ConsentModel.IAB,
-			effectivePermissions = if (listIsUsable()) snapshot.effectivePermissions else ConsentState.DENY_ALL,
-		)
-		committedIab = null
-		needsGrantCleanup = true
-		return PolicyEvaluator.evaluate(
-				snapshot.copy(explicitChoice = null),
-				evaluationPolicy,
-				noticeDismissal,
-				clock.nowMillis(),
-				choiceScopeOf(evaluationPolicy),
-			)
-			.let { evaluated ->
-				val it = if (evaluationPolicy?.model == ConsentModel.IAB) evaluated.copy(effectivePermissions = ConsentState.DENY_ALL) else evaluated
-				if (
-					iabConfiguration != null &&
-						evaluationPolicy?.model == ConsentModel.IAB &&
-						!it.policyPending
-				)
-					it.copy(model = ConsentModel.IAB)
-				else it
-			}
-	}
-
-	private fun transitionIab(externalId: String?, reset: Boolean): Boolean? {
-		val owed = reset && queue.pending().any { it.isWithdrawal() }
-		val prepared = synchronized(mutationLock) {
-			if (committedIab == null && evaluationPolicy?.model != ConsentModel.IAB && !owed)
-				return@synchronized null
-			val current = state.get()
-			if (!reset && current.subject?.externalId == externalId) return@synchronized null
-			val subject = current.subject?.copy(externalId = externalId)
-			val evaluated =
-				if (reset)
-					ConsentSnapshot.denyAll(subject!!, clock.nowMillis())
-						.copy(
-							revision = current.revision + 1,
-							overrides = configuredOverrides,
-							consentCategories = decidedCategories(null),
-						)
-				else
-					PolicyEvaluator.evaluate(
-						current.copy(
-							subject = subject,
-							explicitChoice = null,
-							revision = current.revision + 1,
-						),
-						evaluationPolicy,
-						null,
-						clock.nowMillis(),
-						choiceScopeOf(evaluationPolicy),
-					)
-			val next = if (evaluationPolicy?.model == ConsentModel.IAB)
-				evaluated.copy(effectivePermissions = ConsentState.DENY_ALL) else evaluated
-			val envelope =
-				SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority,
-					snapshot = next.copy(iab = null),
-					evaluationPolicy = if (reset) null else evaluationPolicy,
-					gvl = if (reset) null else next.iab?.gvl,
-					lastIabActionAt = lastIabActionAt,
-					iabListFetchedAt = if (reset) null else iabListFetchedAt,
-					additionalConsentList = if (reset) null else additionalConsentList,
-					customVendors = if (reset) null else customVendors,
-				)
-			envelope to next
-		} ?: return null
-		if (!store.replace(prepared.first)) return false
-		synchronized(mutationLock) {
-			committedIab = null
-			noticeDismissal = null
-			if (reset) {
-				additionalConsentList = null
-				customVendors = emptyList()
-				evaluationPolicy = null
-				iabListFetchedAt = null
-				iabListFromCache = true
-				iabListOffline = false
-			}
-			storedSnapshotFound = true
-			installSnapshot(prepared.second)
-		}
+		if (changed) queuePublishedLocked(next)
+		scheduleDeadlineLocked(next)
+		publishBusLocked(next)
 		return true
 	}
 
-
-	private fun buildSavePayload(
-		published: ConsentSnapshot,
-		policy: EvaluationPolicy?,
-		action: ConsentAction,
-		confirmed: Map<String, Boolean>,
-		actionAt: Long,
-		surfaceAtAction: ActiveUI?,
-	): SavePayload {
-	val subject = published.subject ?: resolveSubject()
-	// Derived rather than read off the snapshot, so the claim a write makes about
-	// its own decision inputs is the same value the evaluator honored.
-	val gpc = GpcSignal.derive(
-		override = published.overrides.gpc,
-		detected = detectedGpc == true,
-	).active
-		return SavePayload(
-			subjectId = subject.id,
-			subject = subject,
-			choice = published.explicitChoice,
-			confirmed = ConfirmedCoverage(categories = confirmed, actionAt = actionAt),
-			consents = published.effectivePermissions,
-			overrides = published.overrides,
-			// The subject carries the external id. The provider and properties come from the
-			// user identify attached, while that is still the subject's external id.
-			user = published.subject?.externalId?.let { externalId ->
-				identifiedUser?.takeIf { it.externalId == externalId } ?: KernelUser(externalId = externalId)
-			},
-			model = published.model,
-			uiSource = surfaceAtAction,
-			consentAction = action,
-			policySnapshotToken = published.policySnapshotToken,
-			decisionInputs = DecisionInputs(
-				policyId = published.resolution.policyId,
-				fingerprint = published.resolution.fingerprint ?: policy?.policyFingerprint,
-				country = published.overrides.country ?: published.location?.country,
-				region = published.overrides.region ?: published.location?.region,
-				language = published.overrides.language ?: published.location?.language ?: "",
-				gpc = gpc,
-			),
-			givenAt = actionAt,
-		)
+	/** Sign out locally, clearing known-person state and identity token. */
+	fun logout() {
+		if (disposed) return
+		locked {
+			identityEpoch.incrementAndGet()
+			externalId = null
+		}
+		session.signOut()
+		publishProjectedSnapshot()
 	}
 
 	/**
-	 * The categories the consent surfaces list right now.
-	 *
-	 * The same derivation the web dialog uses (`getDisplayedConsents` in
-	 * `use-manager.ts`): `necessary` first, then the choice scope, which is the
-	 * policy scope narrowed by the host's own declaration. A host that declares
-	 * nothing is asked about the whole scope of a strict rule and about none of a
-	 * permissive one, where it is offered `necessary` alone; a name the host declares
-	 * that the resolved policy does not govern is dropped, because a row the
-	 * evaluator will not honour is a row that cannot be honoured. Before any policy
-	 * resolves the evaluator runs the safe fallback rule, which is strict, over every
-	 * optional category, so the scope behind the list is the full optional set --
-	 * the same rows the web shows while it waits for init.
-	 *
-	 * The list is `necessary` plus the optional names in canonical (sorted) order;
-	 * the JavaScript layer restyles that into display order, and both native cores
-	 * emit this exact shape so the protocol fixtures can pin them together.
+	 * Register or replace the callback invoked when `/v1/consent/state` or
+	 * `/v1/consent/commands` rejects `identityToken` with HTTP 401 (`identity_token_invalid`).
+	 * Return a fresh token to retry once, or `null`/empty to drop signed-in state cleanly.
 	 */
-	private fun decidedCategories(policy: EvaluationPolicy?): List<String> {
-		val scope = (choiceScopeOf(policy) ?: fallbackChoiceScope()).toSet()
-		return buildList {
-			add(ConsentCategory.NECESSARY.wireName)
-			addAll(ConsentCategory.OPTIONAL.filter { it in scope }.map { it.wireName })
-		}
-	}
-
-	/** The categories the choice prompt asks about under [policy], or `null` with none. */
-	private fun choiceScopeOf(policy: EvaluationPolicy?): List<ConsentCategory>? =
-		policy?.choiceScope(config.consentCategories)
-
-	/**
-	 * The choice scope before any policy resolves: the safe fallback rule is strict
-	 * and governs every optional category, so the declaration narrows that.
-	 */
-	private fun fallbackChoiceScope(): List<ConsentCategory> {
-		val declared = config.consentCategories?.takeIf { it.isNotEmpty() }
-		return ConsentCategory.OPTIONAL.filter { declared == null || it in declared }
+	fun setOnIdentityTokenExpired(handler: (() -> String?)?) {
+		session.setOnIdentityTokenExpired(handler)
 	}
 
 	/**
-	 * The acknowledgement a save records when the choice prompt has no category to
-	 * decide, or `null` when it has one.
-	 *
-	 * `choiceAcknowledgement` in `packages/sdk/core/src/kernel/commands.ts`. It is a notice
-	 * dismissal bound to the choice fingerprint, so the envelope carries it the way it
-	 * carries a notice dismissal, and the evaluator never mistakes it for one. A stored
-	 * acknowledgement at least as new is kept. Called with [mutationLock] held, because
-	 * it reads [noticeDismissal].
+	 * Apply developer overrides (`country`, `region` and `language` update `/init`; `gpc`
+	 * triggers live GPC signal check).
 	 */
-	private fun choiceAcknowledgement(
-		policy: EvaluationPolicy?,
-		choiceScope: List<ConsentCategory>,
-		actionAt: Long,
-	): NoticeDismissal? {
-		if (policy == null || policy.prompt != PolicyPrompt.CHOICE || choiceScope.isNotEmpty()) {
-			return null
-		}
-		val current = noticeDismissal
-		if (current != null && current.fingerprint == policy.choiceFingerprint && current.dismissedAt >= actionAt) {
-			return current
-		}
-		return NoticeDismissal(dismissedAt = actionAt, fingerprint = policy.choiceFingerprint)
-	}
-
-	/** The receipts from before this action that the current policy still honours. */
-	private fun stillValid(
-		choice: ExplicitChoice?,
-		policy: EvaluationPolicy?,
-		now: Long,
-	): Map<String, Boolean> {
-		if (choice == null || policy == null) {
-			return emptyMap()
-		}
-		if (!choice.matchesFingerprint(policy.choiceFingerprint)) {
-			return emptyMap()
-		}
-		return if (now - choice.actionAt <= policy.choiceMs) choice.consents else emptyMap()
-	}
-
-	/**
-	 * When the prompt [next] owes became owed. The same requirement under the same policy keeps
-	 * the earlier revision; anything else that is owed starts at [next]'s revision. Called with
-	 * the installed state under [mutationLock], so it sees every state in order.
-	 */
-	private fun promptOwedSince(previous: ConsentSnapshot, next: ConsentSnapshot): Long? {
-		val owed = next.promptRequirement
-		if (!owed.notice && !owed.acknowledge) return null
-		val before = previous.promptRequirement
-		val same = (before.notice || before.acknowledge) && before.notice == owed.notice &&
-			before.acknowledge == owed.acknowledge && before.reason == owed.reason &&
-			previous.resolution.fingerprint == next.resolution.fingerprint
-		return if (same) previous.promptOwedSince ?: next.revision else next.revision
-	}
-
-	private fun publishPure(snapshot: ConsentSnapshot) {
-		installSnapshot(snapshot)
-	}
-
-	/** Cache time-dependent read answers when state changes, never on a hot read. */
-	private fun installSnapshot(candidate: ConsentSnapshot): Unit = synchronized(mutationLock) {
-		deadlineTask?.cancel(false)
-		deadlineTask = null
-		val generation = ++deadlineGeneration
-		val now = clock.nowMillis()
-		val requiresIab = evaluationPolicy?.model == ConsentModel.IAB
-		val iabDeadline = if (requiresIab) listOfNotNull(
-			iabListFetchedAt?.let { saturatingAdd(it, config.iabListMaxAgeMs) },
-			additionalConsentList?.takeIf { it.providers.isNotEmpty() }?.let { saturatingAdd(it.fetchedAt, config.iabListMaxAgeMs) },
-			committedIab?.let { saturatingAdd(it.actionAt, evaluationPolicy?.choiceMs ?: 0) },
-		).filter { it > now }.minOrNull() else null
-		val deadline = listOfNotNull(candidate.nextDeadline?.takeIf { it > now }, iabDeadline, bundledPolicyAuthority?.expiresAt?.takeIf { it > now }).minOrNull()
-		var snapshot = if (deadline == candidate.nextDeadline) candidate else candidate.copy(nextDeadline = deadline)
-		if (bundledPolicyAuthority?.isUsable(config.backendUrl, now) == false) snapshot = snapshot.copy(effectivePermissions = ConsentState.DENY_ALL, policyPending = true, activeUI = ActiveUI.NONE)
-		bundledPolicyAuthority?.takeIf { it.isStale(now) && it.isUsable(config.backendUrl, now) && it != staleAnnounced }?.let {
-			staleAnnounced = it
-			pendingStale.set(it)
-		}
-		if (bundledPolicyAuthority != null) {
-			var permissions = snapshot.effectivePermissions
-			for (category in ConsentCategory.OPTIONAL) if (snapshot.explicitChoice?.consents?.get(category.wireName) != true) permissions = permissions.with(category, false)
-			snapshot = snapshot.copy(effectivePermissions = permissions)
-		}
-		snapshot = snapshot.copy(promptOwedSince = promptOwedSince(state.get(), snapshot))
-		val deniedBase = if (bundledPolicyAuthority == null && !requiresIab || snapshot.effectivePermissions == ConsentState.DENY_ALL)
-			snapshot else snapshot.copy(effectivePermissions = ConsentState.DENY_ALL)
-		val unusableBase = if (bundledPolicyAuthority == null) snapshot else snapshot.copy(
-			effectivePermissions = ConsentState.DENY_ALL, policyPending = true, activeUI = ActiveUI.NONE,
-			error = KernelError(BUNDLED_POLICY_UNUSABLE, "Connect to refresh consent policy."))
-		// Each view reports the GPP string for what it says. Only the full view can carry
-		// the TC String: `snapshot()` hands it out only while the committed consent is valid.
-		val sameDenied = deniedBase === snapshot
-		val sameUnusable = unusableBase === snapshot
-		snapshot = withGpp(snapshot, committedIab?.tcString)
-		val denied = if (sameDenied) snapshot else withGpp(deniedBase, null)
-		val unusable = if (sameUnusable) snapshot else withGpp(unusableBase, null)
-		state.set(snapshot)
-		readView.set(ReadView(snapshot, bundledPolicyAuthority, denied, requiresIab, committedIab, iabListFetchedAt,
-			additionalConsentList?.fetchedAt, evaluationPolicy?.choiceMs ?: 0, unusable))
-		if ((requiresIab || bundledPolicyAuthority != null) && now >= 0 && deadline != null) {
-			val reference = WeakReference(this)
-			deadlineTask = deadlineScheduler.schedule(
-				{ reference.get()?.expireIabDeadline(generation, deadline) },
-				deadline - now,
-				TimeUnit.MILLISECONDS,
-			)
-		}
-	}
-
-	/** [view] carrying the GPP string [GppResolver] derives for it, or none when GPP is off. */
-	private fun withGpp(view: ConsentSnapshot, tcString: String?): ConsentSnapshot {
-		val gppString = GppResolver.resolve(view, evaluationPolicy, tcString, config.gpp)?.gppString
-		return if (gppString == view.gppString) view else view.copy(gppString = gppString)
-	}
-
-	private fun expireIabDeadline(generation: Long, deadline: Long): Unit = mutate { mutation ->
-		synchronized(mutationLock) {
-			if (generation != deadlineGeneration) return@synchronized null
-			val expected = state.get()
-			val now = clock.nowMillis()
-			if (now < deadline) {
-				installSnapshot(expected)
-				return@synchronized null
-			}
-			val evaluated = PolicyEvaluator.evaluate(
-				expected.copy(revision = expected.revision + 1), evaluationPolicy, noticeDismissal,
-				now, choiceScopeOf(evaluationPolicy),
-			)
-			validateIab(evaluated).also(::installSnapshot)
-		} ?: return@mutate
-		persist()
-		mutation.release()
-		notifySnapshot()
-	}
-
-	private fun saturatingAdd(left: Long, right: Long): Long =
-		if (left > Long.MAX_VALUE - right) Long.MAX_VALUE else left + right
-
-	/** Persist the published state. Always called with [mutationLock] released. */
-	private fun persist(): Boolean {
-		val cleanup = synchronized(mutationLock) {
-			needsGrantCleanup.also { needsGrantCleanup = false }
-		}
-		if (cleanup) queue.discardGrants()
-		val envelope = synchronized(mutationLock) {
-				val snapshot = state.get()
-				SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority,
-				// One copy of the document per write. The envelope's `gvl` key is where the list is
-				// durable -- it is that key a build from before this field existed read, and
-				// [bootstrap] reads it back onto the snapshot -- so the stored snapshot goes with
-				// `iab` nulled instead of carrying the largest thing either object holds a second
-				// time, on a write that happens for every committed mutation.
-				snapshot = snapshot.copy(iab = null, gppString = null),
-				evaluationPolicy = evaluationPolicy,
-				noticeDismissal = noticeDismissal,
-				gvl = snapshot.iab?.gvl,
-					iabConsent = committedIab,
-					additionalConsentList = additionalConsentList,
-				customVendors = customVendors,
-					iabListFetchedAt = iabListFetchedAt,
-					lastIabActionAt = lastIabActionAt,
+	fun setOverrides(overrides: KernelOverrides, merge: Boolean = true) {
+		if (disposed) return
+		val next: KernelOverrides
+		val languageChanged: Boolean
+		val territoryChanged: Boolean
+		val gpcChanged: Boolean
+		var epoch = 0L
+		locked {
+			val prev = this.overrides
+			next = if (merge) {
+				KernelOverrides(
+					country = overrides.country ?: prev.country,
+					region = overrides.region ?: prev.region,
+					language = overrides.language ?: prev.language,
+					gpc = overrides.gpc ?: prev.gpc,
 				)
+			} else {
+				overrides
+			}
+			this.overrides = next
+			languageChanged = next.language != prev.language
+			territoryChanged = next.country != prev.country || next.region != prev.region
+			gpcChanged = next.gpc != prev.gpc
+			if (languageChanged || territoryChanged) epoch = languageEpoch.incrementAndGet()
+			// A GPC change is published once the session has observed it, so the GPP string's
+			// Gpc bit and its opt-outs come from the same signal state.
+			if (!gpcChanged) publishProjectedSnapshotLocked()
 		}
-		val written = store.writeEnvelope(envelope, publishBus = false)
-		store.flush()
-		publishCurrentTcStorageBus(allowConsent = written)
-		return written
+		if (gpcChanged) {
+			session.observeSignals()
+			locked { publishProjectedSnapshotLocked() }
+		}
+		if (legacyTransport != null) return
+		// `/init` resolves the policy for the territory, so a new one needs a new `/init`,
+		// as a new language does.
+		if (languageChanged || territoryChanged) {
+			effectiveExecutor.execute { applyLatestInitInputs(epoch) }
+		}
 	}
 
-	private fun merge(
-		base: KernelOverrides,
-		patch: KernelOverrides?,
-	): KernelOverrides {
-		if (patch == null) {
-			return base
+	/** Replay all due batches in the session's durable outbox. */
+	fun flushPending(): FlushResult {
+		if (disposed) return FlushResult(delivered = 0, remaining = 0)
+		val before = session.outbox.open().size
+		session.flush()
+		val after = session.outbox.open().size
+		locked { publishProjectedSnapshotLocked() }
+		return FlushResult(delivered = maxOf(0, before - after), remaining = after)
+	}
+
+	/** Clear consent choices and outbox, rotating away from any used subject id, then re-fetch `/init`. */
+	fun reset() {
+		if (disposed) return
+		locked {
+			identityEpoch.incrementAndGet()
+			compatLocalChoice = null
+			compatIabConsent = null
+			iabAskAgain = false
+			sessionIabRestoreKey = null
+			compatGvl = null
+			compatIabListFetchedAt = null
+			compatIabListFromCache = false
+			compatIabListOffline = false
+			compatAdditionalConsentList = null
+			// The app's own outlive a reset; contract 1's /init sends its list again.
+			compatCustomVendors = config.customVendors
+			promptOwedSince = null
+			if (writeRefusedServices(emptyList())) {
+				refusedServicesRef.set(emptyList())
+				refusalsRead = true
+			}
+			deviceVendorOwners.clear()
+			runCatching { store.keyValueStore.write(listIdentitiesKey, null) }
 		}
-		return KernelOverrides(
-			country = patch.country ?: base.country,
-			region = patch.region ?: base.region,
-			language = patch.language ?: base.language,
-			gpc = patch.gpc ?: base.gpc,
-		)
+		session.clear()
+		locked {
+			store.publishTcStorageBus(null)
+			// That cleared the adapter's CMP settings too: the next projection puts them back.
+			iabConfigUnpublished = true
+		}
+		publishProjectedSnapshot()
+		if (legacyTransport == null) {
+			effectiveExecutor.execute {
+				if (disposed) return@execute
+				session.start()
+				if (!disposed) publishProjectedSnapshot()
+			}
+		}
+	}
+
+	fun rebuildTcStorageBus() {
+		locked {
+			publishBusLocked(readableSnapshotLocked())
+		}
+	}
+
+	// -----------------------------------------------------------------------
+	// IAB TCF accessors (preserved for TCF / React Native bridge compatibility)
+
+	val iabConsent: IabCommittedConsent?
+		get() = locked { activeIabLocked() }
+
+	val vendorList: GlobalVendorList?
+		get() = locked { compatGvl }
+
+	fun vendorListBody(): String? = vendorList?.let { GlobalVendorListJson.toJson(it) }
+
+	fun vendorListJson(): JsonObject? = vendorList?.let { GlobalVendorListJson.toJsonElement(it) }
+
+	val iabPublisherRestrictions: List<IabPublisherRestriction>
+		get() = locked { iabConfigLocked()?.publisherRestrictions.orEmpty() }
+
+	fun iabCustomVendors(): List<IabCustomVendor> = locked { compatCustomVendors.toList() }
+
+	fun isCustomVendorAllowed(id: String): Boolean =
+		iabConsent?.choices?.customVendorConsents?.contains(id) == true
+
+	fun adTechProviderDisclosures(): List<AdTechProvider>? =
+		locked { compatAdditionalConsentList?.providers?.toList() }
+
+	fun adTechProviders(): List<AdTechProvider>? = adTechProviderDisclosures()
+
+	/**
+	 * Whether ad tech provider [id] has consent. Under a policy session it also needs the
+	 * category gates of TCF purposes 1, 3 and 4 open, as Swift's narrowed decision does.
+	 */
+	fun isAdTechProviderAllowed(id: Long): Boolean = locked {
+		val consent = activeIabLocked() ?: return@locked false
+		if (consent.choices.adTechProviderConsents?.contains(id) != true) return@locked false
+		sessionGatesLocked()?.let { (gates, policy) ->
+			adTechProviderPurposeIds.all { SessionIabGates.isCategoryOpen(gates, it, policy) }
+		} ?: (legacyTransport != null)
 	}
 
 	/**
-	 * The overrides in force after an init, following `mapResolvedOverrides` and the
-	 * merge in `@inth/sdk-core`: the served location and translation language win over
-	 * what the app pinned, and `gpc` is the app's own because `/init` serves a
-	 * detection rather than an override.
+	 * Whether [vendorId] may use [purposeId] on [basis]. A vendor the current list no longer
+	 * carries, or carries as deleted, has no permission, and neither does a purpose the
+	 * publisher's restrictions take away from the vendor. Under a policy session, consent
+	 * also needs the purpose's Inth category gate open: `evaluateVendorAllowed` in Swift.
 	 */
-	private fun resolvedOverrides(base: KernelOverrides,
-		mapped: MappedInit): KernelOverrides = KernelOverrides(
-		country = mapped.resolvedOverrides?.country
-			?: mapped.location?.country
-			?: base.country,
-		region = mapped.resolvedOverrides?.region
-			?: mapped.location?.region
-			?: base.region,
-		language = mapped.resolvedOverrides?.language
-			?: mapped.translationsLanguage
-			?: base.language,
-		gpc = mapped.resolvedOverrides?.gpc ?: base.gpc,
+	fun isIabAllowed(vendorId: Int, purposeId: Int, basis: IabLegalBasis): Boolean = locked {
+		val consent = activeIabLocked() ?: return@locked false
+		val gvl = compatGvl ?: return@locked false
+		if (legacyTransport == null) {
+			val (gates, policy) = sessionGatesLocked() ?: return@locked false
+			if (basis == IabLegalBasis.CONSENT && !SessionIabGates.isCategoryOpen(gates, purposeId, policy)) {
+				return@locked false
+			}
+		}
+		consent.allows(vendorId, purposeId, basis, gvl)
+	}
+
+	/** Whether a resolved policy session carries an `iab-tcf` adapter. Swift's `isIABPolicy`. */
+	private fun sessionIabPolicyLocked(): Boolean {
+		if (legacyTransport != null) return false
+		val view = session.view ?: return false
+		if (session.status == SessionStatus.FAILED) return false
+		return SessionTcfAdapter.find(view.adapters) != null
+	}
+
+	/** The IAB model is in force: an `iab-tcf` policy session, or an RN contract-1 IAB policy. */
+	private fun iabModelLocked(): Boolean = compatIabModel || sessionIabPolicyLocked()
+
+	/**
+	 * The session's gates and policy while an `iab-tcf` policy is in force, else `null`:
+	 * no vendor gate opens before the policy resolves, after it fails, or without the adapter.
+	 */
+	private fun sessionGatesLocked(): Pair<Map<String, SessionGateResult>, ResolvedPolicy>? {
+		if (legacyTransport != null) return null
+		val view = session.view ?: return null
+		if (session.status == SessionStatus.FAILED) return null
+		if (SessionTcfAdapter.find(view.adapters) == null) return null
+		return session.gates to view.policy
+	}
+
+	fun iabStatus(): IabLifecycleStatus =
+		locked {
+			val avail = when {
+				iabConfigLocked() == null -> IabListAvailability.UNAVAILABLE
+				compatGvl == null -> IabListAvailability.MISSING
+				!listIsUsableLocked() -> IabListAvailability.STALE
+				compatIabListOffline -> IabListAvailability.OFFLINE
+				compatIabListFromCache -> IabListAvailability.CACHED
+				else -> IabListAvailability.FRESH
+			}
+			IabLifecycleStatus(
+				availability = avail,
+				requiresConsent = iabModelLocked() && activeIabLocked() == null,
+				revision = snapshotRef.get().revision,
+				vendorListVersion = compatGvl?.vendorListVersion,
+				policyVersion = compatGvl?.tcfPolicyVersion,
+			)
+		}
+
+	fun additionalConsentStatus(): IabListAvailability =
+		locked {
+			if (compatAdditionalConsentList != null) IabListAvailability.FRESH else IabListAvailability.UNAVAILABLE
+		}
+
+	fun iabPurposeCategories(): Map<ConsentCategory, Boolean>? = null
+
+	fun openIabDraft(): IabDraft? =
+		locked {
+			if (!iabModelLocked() || compatGvl == null || iabConfigLocked() == null || !listIsUsableLocked()) return@locked null
+			IabDraft(
+				revision = snapshotRef.get().revision,
+				choices = compatIabConsent?.choices ?: IabChoices(),
+			)
+		}
+
+	fun iabPresentation(): IabPresentation? =
+		locked {
+			val gvl = compatGvl ?: return@locked null
+			val iabCfg = iabConfigLocked() ?: return@locked null
+			if (!iabModelLocked()) return@locked null
+			val draft = IabDraft(
+				revision = snapshotRef.get().revision,
+				choices = compatIabConsent?.choices ?: IabChoices(),
+			)
+			val vendors = gvl.vendors
+				.filterValues { it.deletedDate.isNullOrEmpty() }
+				.toSortedMap()
+				.mapValues { (id, vendor) -> iabCfg.disclosure(id, vendor) }
+			IabPresentation(
+				draft = draft,
+				list = gvl,
+				vendors = vendors,
+				adTechProviders = compatAdditionalConsentList?.providers,
+				canEdit = listIsUsableLocked(),
+				language = iabCfg.consentLanguage,
+				consentStorageMaxDays = compatIabMaxDays ?: clock.nowMillis().let { now ->
+					consentMaxDeadlineLocked(now)?.let { IabPresentation.days(it - now) }
+				},
+				customVendors = compatCustomVendors,
+			)
+		}
+
+	private fun iabAcceptAllChoicesLocked(): IabChoices? {
+		val gvl = compatGvl ?: return null
+		val iabCfg = iabConfigLocked() ?: return null
+		if (!iabModelLocked() || !listIsUsableLocked()) return null
+		return IabAuthority.accepting(
+			gvl = gvl,
+			c = iabCfg,
+			adTechProviders = compatAdditionalConsentList?.providers?.map { it.id },
+			customVendors = compatCustomVendors,
+		)
+	}
+
+	fun iabAcceptAllChoices(): IabChoices? =
+		locked { iabAcceptAllChoicesLocked() }
+
+	fun saveIab(draft: IabDraft, categories: Map<ConsentCategory, Boolean>): CommitResult =
+		save(CommitIntent.Iab(draft.choices, categories), expectedRevision = draft.revision)
+
+	// -----------------------------------------------------------------------
+	// Internal projection & helpers
+
+	/**
+	 * How a save's vendor switches land, as web `planSave`: a vendor the policy holds through
+	 * an operation or objection switch goes in the session draft ([policyDraft]); a [CodeVendor] the
+	 * policy does not hold is switched on this device ([device]). Accept all and reject all
+	 * drop every device switch ([clearDevice]), as the web session kernel does.
+	 */
+	private class VendorSavePlan(
+		val policyDraft: Map<String, Boolean> = emptyMap(),
+		val device: Map<String, Boolean> = emptyMap(),
+		val clearDevice: Boolean = false,
+		val deviceOnly: Boolean = false,
 	)
 
-	/**
-	 * The signal view the snapshot carries, derived rather than stored. The app's
-	 * override outranks the device, which is what makes it an override.
-	 */
-	private fun signalsFor(
-		overrides: KernelOverrides,
-		detected: Boolean? = detectedGpc,
-	): PrivacySignals = PrivacySignals(
-		gpc = GpcSignal.derive(override = overrides.gpc, detected = detected == true)
-		)
-
-	private fun announcePolicyStale() {
-		val authority = pendingStale.getAndSet(null) ?: return
-		for (entry in policyStaleObservers) entry.deliver(authority)
+	private fun planVendorSave(intent: CommitIntent, env: Envelope): VendorSavePlan = when (intent) {
+		is CommitIntent.All, is CommitIntent.Necessary -> VendorSavePlan(clearDevice = true)
+		is CommitIntent.Custom -> {
+			val policyDraft = LinkedHashMap<String, Boolean>()
+			val device = LinkedHashMap<String, Boolean>()
+			val switchable = codeVendors.filter { it.switchable }.map { it.id }.toSet()
+			for ((id, allowed) in intent.vendors) {
+				// Web `resolveVendorControls`: enabled operation and objection switches, by vendor or operation key.
+				val switches = env.controls.filter { control ->
+					when (control) {
+						is Control.OperationSwitch -> !control.disabled && (control.vendor == id || control.operation == id)
+						is Control.ObjectionSwitch -> control.vendor == id || control.operation == id
+						else -> false
+					}
+				}
+				when {
+					switches.isNotEmpty() -> switches.forEach { policyDraft[it.id] = allowed }
+					id in switchable && !isPolicyOwned(id) -> device[id] = allowed
+				}
+			}
+			VendorSavePlan(
+				policyDraft = policyDraft,
+				device = device,
+				deviceOnly = intent.consents.isEmpty() && policyDraft.isEmpty() && device.isNotEmpty(),
+			)
+		}
+		is CommitIntent.Iab -> VendorSavePlan()
 	}
 
-	private fun notifySnapshot() {
-		announcePolicyStale()
-		val snapshot = snapshot()
-		for (registration in snapshotObservers) {
-			registration.callback(snapshot)
+	/** Web `isPolicyOwned`: the policy holds a gate under the name or one of its operations. */
+	private fun isPolicyOwned(id: String): Boolean =
+		session.gates.keys.any { it == id || it.startsWith("$id/") }
+
+	/**
+	 * Apply [plan]'s device switches and store them. Returns the refusals they replaced, or `null`
+	 * when the store refused the write or the stored refusals this change edits cannot be read.
+	 */
+	private fun commitDeviceVendorsLocked(plan: VendorSavePlan, owner: Any = Any()): List<String>? {
+		if (!refusalsRead && (plan.clearDevice || plan.device.isNotEmpty()) && !loadRefusedServicesLocked()) return null
+		val current = refusedServicesRef.get()
+		val next = if (plan.clearDevice) {
+			emptyList()
+		} else {
+			val set = current.toMutableSet()
+			for ((id, allowed) in plan.device) if (allowed) set -= id else set += id
+			set.sorted()
 		}
+		if (next != current) {
+			if (!writeRefusedServices(next)) return null
+			refusedServicesRef.set(next)
+		}
+		for (id in if (plan.clearDevice) current else plan.device.keys) deviceVendorOwners[id] = owner
+		return current
+	}
+
+	/** Undo the device switches [owner] set and still owns, back to their state in [previous]. */
+	private fun rollBackDeviceVendorsLocked(owner: Any, previous: List<String>) {
+		val owned = deviceVendorOwners.filterValues { it === owner }.keys
+		if (owned.isEmpty()) return
+		owned.forEach(deviceVendorOwners::remove)
+		val current = refusedServicesRef.get()
+		val set = current.toMutableSet()
+		for (id in owned) if (id in previous) set += id else set -= id
+		val next = set.sorted()
+		if (next != current && writeRefusedServices(next)) refusedServicesRef.set(next)
+	}
+
+	/**
+	 * Read the stored refusals. A store that throws is not "nothing refused", which would open a
+	 * refused vendor's gate: every switchable declared vendor stays refused until a later read.
+	 */
+	private fun loadRefusedServicesLocked(): Boolean {
+		val stored = try {
+			readRefusedServices()
+		} catch (_: Exception) {
+			null
+		}
+		refusedServicesRef.set(stored ?: codeVendors.filter { it.switchable }.map { it.id }.sorted())
+		refusalsRead = stored != null
+		return refusalsRead
+	}
+
+	/** The stored refusals; none when nothing is stored. Throws when the store does. */
+	private fun readRefusedServices(): List<String> {
+		val raw = store.keyValueStore.read(REFUSED_SERVICES_KEY) ?: return emptyList()
+		return runCatching {
+			val denied = Json.parseToJsonElement(raw).jsonObject["denied"]?.jsonArray.orEmpty()
+			denied.map { it.jsonPrimitive.content }.filter(CodeVendor::isValidId).distinct().sorted()
+		}.getOrDefault(emptyList())
+	}
+
+	/** Stored as web's `VendorChoice`: `{ version: 1, denied, confirmedAt }`. */
+	private fun writeRefusedServices(denied: List<String>): Boolean = runCatching {
+		val value = if (denied.isEmpty()) {
+			null
+		} else {
+			buildJsonObject {
+				put("version", 1)
+				put("denied", JsonArray(denied.map(::JsonPrimitive)))
+				put("confirmedAt", clock.nowMillis())
+			}.toString()
+		}
+		store.keyValueStore.writeDurably(REFUSED_SERVICES_KEY, value)
+	}.getOrDefault(false)
+
+	/** The vendors declared in [NativeConfig.codeVendors] that this core accepted. */
+	fun codeVendors(): List<CodeVendor> = codeVendors
+
+	private fun applyIntentToSessionLocked(
+		intent: CommitIntent,
+		env: Envelope,
+		adapters: List<ActAdapterRecord>?,
+		vendorDraft: Map<String, Boolean> = emptyMap(),
+	): PressResult {
+		return when (intent) {
+			is CommitIntent.All -> {
+				val accept = env.controls.filterIsInstance<Control.AcceptAll>().firstOrNull()
+				if (accept != null) {
+					session.press(accept.id, PressOptions(source = ActSource.CUSTOM_UI, adapters = adapters))
+				} else {
+					val draft = buildSwitchDraft(env) { true }
+					// Still an accept-all, so its choice event reports ALL.
+					session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters, controlKind = "accept-all"))
+				}
+			}
+			is CommitIntent.Necessary -> {
+				val reject = env.controls.filterIsInstance<Control.RejectAll>().firstOrNull()
+				if (reject != null) {
+					session.press(reject.id, PressOptions(source = ActSource.CUSTOM_UI, adapters = adapters))
+				} else {
+					val draft = buildSwitchDraft(env) { false }
+					// Still a reject-all, so its choice event reports NECESSARY.
+					session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters, controlKind = "reject-all"))
+				}
+			}
+			is CommitIntent.Custom, is CommitIntent.Iab -> {
+				val draft = LinkedHashMap(buildCategoryDraft(env, sessionCategories(intent)) + vendorDraft)
+				// A TCF save whose purposes map to no category repeats the answered switches as they
+				// stand, so the session still sends an act carrying the new adapter record.
+				if (draft.isEmpty() && intent is CommitIntent.Iab && !adapters.isNullOrEmpty()) {
+					for (ctrl in env.controls) {
+						val value = when (ctrl) {
+							is Control.PurposeSwitch -> ctrl.value
+							is Control.OperationSwitch -> if (ctrl.disabled) null else ctrl.value
+							else -> null
+						}
+						when (value) {
+							SwitchValue.On -> draft[ctrl.id] = true
+							SwitchValue.Off -> draft[ctrl.id] = false
+							else -> Unit
+						}
+					}
+				}
+				session.save(SaveOptions(source = ActSource.CUSTOM_UI, draft = draft, adapters = adapters))
+			}
+		}
+	}
+
+	/**
+	 * The category values a save records on the session. A TCF draft opens each category whose
+	 * TCF purposes it all consents, then its own category values win: Swift's `saveOnSession`
+	 * and the web's `buildSessionDraftFromPurposes`. A screen that shows no category switches
+	 * saves none, so stale category values never close the gates of purposes turned on.
+	 */
+	private fun sessionCategories(intent: CommitIntent): Map<ConsentCategory, Boolean> {
+		if (intent !is CommitIntent.Iab) return intent.consentsByCategory
+		val derived = SessionIabGates.categoriesFor(intent.choices.purposeConsents).mapKeys { it.key.toConsentCategory() }
+		return derived + intent.consents
+	}
+
+	/** The switch values a category save sends to the session for [consents]. */
+	private fun buildCategoryDraft(env: Envelope, consents: Map<ConsentCategory, Boolean>): Map<String, Boolean> {
+		val draft = LinkedHashMap<String, Boolean>()
+		for (ctrl in env.controls) {
+			when (ctrl) {
+				is Control.PurposeSwitch -> {
+					val q = ctrl.purposes.firstOrNull()?.toConsentCategory()
+					if (q != null && q in consents) draft[ctrl.id] = consents.getValue(q)
+				}
+				is Control.OperationSwitch -> {
+					if (!ctrl.disabled) {
+						val matched = ctrl.purposes.map { it.toConsentCategory() }.filter { it in consents }
+						if (matched.isNotEmpty()) {
+							draft[ctrl.id] = matched.all { consents.getValue(it) }
+						}
+					}
+				}
+				else -> Unit
+			}
+		}
+		return draft
+	}
+
+	/**
+	 * Under a policy session, [iab] with every optional category its TCF purposes grant, and its
+	 * own category choices over them: Swift's `saveOnSession` maps the purposes the same way, and
+	 * the web session builds its draft from them. Without this, a save that names no category
+	 * would leave every gate but necessary closed and narrow its TC String to purpose 1.
+	 */
+	private fun withPurposeCategoriesLocked(iab: CommitIntent.Iab): CommitIntent.Iab =
+		if (!sessionIabPolicyLocked()) iab
+		else iab.copy(consents = SessionIabGates.categories(iab.choices.purposeConsents) + iab.consents)
+
+	/**
+	 * Under a policy session, [iab] without the purposes whose category gate stays closed once
+	 * the session records [intent], so the saved TC String says no more than the gates allow:
+	 * the save path of Swift's `saveOnSession` and the web's `save`.
+	 */
+	private fun narrowToPredictedGatesLocked(intent: CommitIntent, iab: CommitIntent.Iab): CommitIntent.Iab {
+		if (!sessionIabPolicyLocked()) return iab
+		val env = session.envelope ?: return iab
+		val view = session.view ?: return iab
+		val blanket = when {
+			intent is CommitIntent.All && env.controls.any { it is Control.AcceptAll } -> SessionIabGates.Blanket.ACCEPT
+			intent is CommitIntent.Necessary && env.controls.any { it is Control.RejectAll } -> SessionIabGates.Blanket.REJECT
+			else -> null
+		}
+		val draft = when {
+			blanket != null -> emptyMap()
+			intent is CommitIntent.All -> buildSwitchDraft(env) { true }
+			intent is CommitIntent.Necessary -> buildSwitchDraft(env) { false }
+			else -> buildCategoryDraft(env, iab.consents)
+		}
+		val predicted = SessionIabGates.predictPostSaveGates(
+			session.gates, view.policy, env, blanket, draft,
+			state = session.state,
+			at = session.now(),
+		)
+		val (choices, narrowed) = SessionIabGates.narrowChoices(iab.choices, predicted, view.policy)
+		return if (narrowed) iab.copy(choices = choices) else iab
+	}
+
+	private fun buildSwitchDraft(env: Envelope, valueFor: (Control) -> Boolean): Map<String, Boolean> {
+		val out = LinkedHashMap<String, Boolean>()
+		for (ctrl in env.controls) {
+			when (ctrl) {
+				is Control.PurposeSwitch -> out[ctrl.id] = valueFor(ctrl)
+				is Control.OperationSwitch -> if (!ctrl.disabled) out[ctrl.id] = valueFor(ctrl)
+				else -> Unit
+			}
+		}
+		return out
+	}
+
+	private fun publishProjectedSnapshot(): ConsentSnapshot = locked { publishProjectedSnapshotLocked() }
+
+	private fun notifySnapshotObservers(snapshot: ConsentSnapshot) {
+		if (disposed) return
+		for (observer in snapshotObservers) {
+			observer(snapshot)
+		}
+	}
+
+	/** Store the projection and queue its notification for when [mutationLock] is released. */
+	private fun publishProjectedSnapshotLocked(): ConsentSnapshot {
+		syncSessionListsLocked()?.let(::runListPlan)
+		val (computed, changed) = computeAndStoreSnapshotLocked()
+		val next = if (changed) queuePublishedLocked(computed) else computed
+		scheduleDeadlineLocked(next)
+		// A restored decision, or CMP settings the bus has not carried yet, publish the bus.
+		// CMP detection needs only the resolved settings, so it is published with or without a list.
+		if (iabBusDirty || iabConfigUnpublished) {
+			iabBusDirty = false
+			iabConfigUnpublished = false
+			publishBusLocked(next)
+		}
+		return next
+	}
+
+	/** The resolved CMP settings changed since the bus last carried them. */
+	private var iabConfigUnpublished = false
+
+	/** The last snapshot queued for observers: what [PermissionsChangedEvent.previous] is measured against. */
+	private var lastQueued: ConsentSnapshot = snapshotRef.get()
+
+	/**
+	 * Queue a changed [next] for observers, followed by the events it carries, as the web
+	 * kernel's `commit()` does: `permissionsChanged` when the permissions moved, then
+	 * `surfaceShown` the first time the banner is owed once ready. The core does not track
+	 * the preferences screen, so it never reports a dialog impression. Returns the snapshot
+	 * as published, with the impression stamped on [ConsentSnapshot.surfaceShownAt].
+	 */
+	private fun queuePublishedLocked(next: ConsentSnapshot): ConsentSnapshot {
+		if (disposed) return next
+		val previous = lastQueued
+		var published = next
+		var shown: SurfaceShownEvent? = null
+		if (surfaceShownAt.banner == null && next.activeUI == ActiveUI.BANNER && next.isReady) {
+			val at = clock.nowMillis()
+			surfaceShownAt = surfaceShownAt.copy(banner = at)
+			published = next.copy(surfaceShownAt = surfaceShownAt)
+			snapshotRef.set(published)
+			shown = SurfaceShownEvent(PromptSurface.BANNER, at, published, session.experiment)
+		}
+		lastQueued = published
+		queueLocked(Notification.Snapshot(published))
+		if (previous.effectivePermissions != published.effectivePermissions) {
+			queueLocked(Notification.Permissions(PermissionsChangedEvent(published, previous.effectivePermissions)))
+		}
+		shown?.let { queueLocked(Notification.Shown(it)) }
+		return published
+	}
+
+	/** Turn a committed choice into [ChoiceRecordedEvent], as the web session kernel's `choiceRecordedEventOf`. */
+	private fun choiceCommitted(committed: CommittedChoiceActs) {
+		if (disposed) return
+		locked {
+			// Accept all and reject all drop the device's vendor switches, including a press
+			// from the stock screens, which goes to the session without passing through [save].
+			if (committed.controlKind == "accept-all" || committed.controlKind == "reject-all") {
+				commitDeviceVendorsLocked(VendorSavePlan(clearDevice = true))
+			}
+			val snapshot = publishProjectedSnapshotLocked()
+			val uiSource = when (committed.source) {
+				ActSource.CUSTOM_UI, ActSource.SIGNAL -> "none"
+				else -> committed.source.wire
+			}
+			val consentAction = when (committed.controlKind) {
+				"accept-all" -> ConsentAction.ALL
+				"reject-all", "close", "continue" -> ConsentAction.NECESSARY
+				else -> ConsentAction.CUSTOM
+			}
+			val shownAt = when (uiSource) {
+				"banner" -> surfaceShownAt.banner
+				"dialog" -> surfaceShownAt.dialog
+				else -> null
+			}
+			val event = ChoiceRecordedEvent(
+				snapshot = snapshot,
+				confirmed = committed.confirmed.map { it.toConsentCategory() },
+				actionAt = committed.actionAt,
+				uiSource = uiSource,
+				consentAction = consentAction,
+				timeToDecisionMs = shownAt?.takeIf { committed.actionAt >= it }?.let { committed.actionAt - it },
+				experiment = session.experiment?.takeIf { surfaceShownAt.banner != null },
+			)
+			queueLocked(Notification.Choice(event))
+		}
+	}
+
+	private fun <T> deliver(observers: List<(T) -> Unit>, event: T) {
+		if (disposed) return
+		for (observer in observers) {
+			observer(event)
+		}
+	}
+
+	/**
+	 * The next instant the projection changes with no event: a grant reaching its maximum age,
+	 * the vendor list going stale, or the IAB decision expiring.
+	 */
+	private fun nextDeadlineLocked(snapshot: ConsentSnapshot): Long? {
+		val candidates = ArrayList<Long>(3)
+		snapshot.nextDeadline?.let(candidates::add)
+		if (compatGvl != null) compatIabListFetchedAt?.let { candidates += it + config.iabListMaxAgeMs }
+		compatIabConsent?.let { candidates += it.actionAt + iabConsentMaxAgeMs(it) }
+		return candidates.minOrNull()
+	}
+
+	/** Keep one timer, for the earliest future deadline; it re-projects on the core's executor. */
+	private fun scheduleDeadlineLocked(snapshot: ConsentSnapshot) {
+		if (disposed) return
+		val now = clock.nowMillis()
+		val at = nextDeadlineLocked(snapshot)?.takeIf { it > now }
+		if (at == deadlineAt) return
+		cancelDeadline()
+		cancelDeadline = {}
+		deadlineAt = at
+		if (at == null) return
+		// Weak: a deadline a year out must not keep an abandoned core alive until then.
+		val core = java.lang.ref.WeakReference(this)
+		cancelDeadline = scheduler.schedule(at - now + 1) { core.get()?.deadlineReached(at) }
+	}
+
+	private fun deadlineReached(at: Long) {
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			locked { if (deadlineAt == at) deadlineAt = null }
+			// The session recomputes its gates against the clock, then the projection follows.
+			if (legacyTransport == null) session.observeSignals()
+			locked {
+				val next = publishProjectedSnapshotLocked()
+				if (compatIabModel || compatIabConsent != null) publishBusLocked(next)
+			}
+		}
+	}
+
+	/**
+	 * How long [consent] stays valid: until the session policy's `consentMax` deadline from its
+	 * action, else the contract-1 policy's storage days, else 13 months.
+	 */
+	private fun iabConsentMaxAgeMs(consent: IabCommittedConsent): Long =
+		consentMaxDeadlineLocked(consent.actionAt)?.let { it - consent.actionAt }
+			?: ((compatIabMaxDays?.takeIf { it > 0 } ?: DEFAULT_IAB_CONSENT_DAYS).toLong() * 86_400_000L)
+
+	/**
+	 * When a decision made at [at] reaches the session policy's `consentMax`, or null when the
+	 * policy sets none: the deadline its gates close at, which Swift's `SessionIAB.consentMaxDays`
+	 * also reads.
+	 */
+	private fun consentMaxDeadlineLocked(at: Long): Long? {
+		val periods = session.policy?.settings?.consentMax.orEmpty()
+		if (periods.isEmpty()) return null
+		return earliestDeadline(formatIsoMillis(at), periods)?.let(::parseIsoToEpochMs)
+	}
+
+	private fun computeAndStoreSnapshotLocked(): Pair<ConsentSnapshot, Boolean> {
+		val previous = snapshotRef.get()
+		val view = session.view
+		val policy = session.policy
+		val env = session.envelope
+		val st = session.state
+		val now = clock.nowMillis()
+		val gpc = currentGpcSignal()
+		val subject = ConsentSubject(id = session.subjectId, externalId = externalId)
+
+		val nextSnapshot = if (policy != null && view != null) {
+			val ready = session.status != SessionStatus.FAILED
+			val policyPending = session.status == SessionStatus.FAILED
+			val permissions = if (ready) {
+				ConsentState(
+					necessary = true,
+					functionality = session.has(Purpose.FUNCTIONALITY),
+					experience = session.has(Purpose.EXPERIENCE),
+					analytics = session.has(Purpose.ANALYTICS),
+					marketing = session.has(Purpose.MARKETING),
+				)
+			} else {
+				ConsentState.DENY_ALL
+			}
+
+			val firstLayer = session.firstLayer
+			val hasChoice = st.grants.isNotEmpty() || st.refusals.isNotEmpty()
+			val hasExpired = session.gates.values.any { g ->
+				g.reasons.any { it is SessionGateReason.Engine && it.reason is GateReason.GrantExpired }
+			}
+			val promptReq = when (firstLayer) {
+				FirstLayer.CHOICE -> PromptRequirement(
+					notice = true,
+					acknowledge = true,
+					purpose = if (hasChoice) PromptPurpose.UPDATE else PromptPurpose.INITIAL,
+					reason = when {
+						hasExpired -> PromptReason.EXPIRED
+						hasChoice -> PromptReason.POLICY_CHANGED
+						else -> PromptReason.MISSING
+					},
+				)
+				FirstLayer.NOTICE -> PromptRequirement(
+					notice = true,
+					acknowledge = false,
+					purpose = PromptPurpose.INITIAL,
+					reason = PromptReason.MISSING,
+				)
+				// A TCF decision that no longer stands is asked again, though the session owes nothing.
+				FirstLayer.NONE -> if (iabAskAgain && compatIabConsent == null) {
+					PromptRequirement(
+						notice = true,
+						acknowledge = true,
+						purpose = PromptPurpose.UPDATE,
+						reason = PromptReason.POLICY_CHANGED,
+					)
+				} else {
+					PromptRequirement.NONE
+				}
+			}
+			val isOwed = promptReq.notice || promptReq.acknowledge
+			val wasOwed = previous.promptRequirement.notice || previous.promptRequirement.acknowledge
+
+			val model = when {
+				policy.adapters?.any { it.kind == AdapterKind.IAB_TCF } == true -> ConsentModel.IAB
+				policy.rights.isNotEmpty() && policy.constraints.none { it.requirement == Requirement.CONSENT } -> ConsentModel.OPT_OUT
+				else -> ConsentModel.OPT_IN
+			}
+
+			val restrictions = LinkedHashMap<String, List<String>>()
+			for (cat in ConsentCategory.OPTIONAL) {
+				val res = session.gate(cat.toPurpose())
+				val tags = res.reasons.mapNotNull { r ->
+					when (r) {
+						is SessionGateReason.Engine -> when (r.reason) {
+							is GateReason.SignalActive -> RestrictionReasons.GPC
+							is GateReason.RightExercised -> RestrictionReasons.OPT_OUT
+							is GateReason.Prohibited -> RestrictionReasons.EXPLICIT_DENIAL
+							else -> null
+						}
+						SessionGateReason.PolicyPending, SessionGateReason.RefusedOnDevice -> null
+					}
+				}.distinct()
+				if (tags.isNotEmpty()) restrictions[cat.wireName] = tags
+			}
+
+			val territory = view.resolution.place.territory
+			val (country, region) = splitTerritory(territory)
+			val categories = if (env != null) {
+				val fromEnv = env.controls
+					.filterIsInstance<Control.PurposeSwitch>()
+					.flatMap { it.purposes }
+					.map { it.wire }
+					.toSet()
+				listOf(ConsentCategory.NECESSARY.wireName) +
+					ConsentCategory.OPTIONAL.map { it.wireName }.filter { it in fromEnv }
+			} else {
+				val declared = declaredCategories()
+				listOf(ConsentCategory.NECESSARY.wireName) +
+					ConsentCategory.OPTIONAL.filter { it in declared }.map { it.wireName }
+			}
+
+			val explicitChoice = buildExplicitChoiceFromMirror(st, env, policy.hash)
+			val optOut = buildOptOutRecordFromMirror(st, policy)
+			val nextDeadline = session.gates.values
+				.mapNotNull { it.nextChangeAt }
+				.mapNotNull { runCatching { parseIsoToEpochMs(it) }.getOrNull() }
+				.minOrNull()
+
+			val resolution = if (session.status == SessionStatus.FAILED) {
+				PolicyResolution.failed(PolicyResolution.REASON_TRANSPORT)
+			} else {
+				PolicyResolution(
+					status = PolicyResolution.STATUS_MATCHED,
+					policyId = view.hashes.policy,
+					fingerprint = view.hashes.policy,
+				)
+			}
+
+			val candidate = ConsentSnapshot(
+				revision = previous.revision,
+				policyPending = policyPending,
+				ready = ready,
+				model = model,
+				activeUI = if (isOwed) ActiveUI.BANNER else ActiveUI.NONE,
+				promptRequirement = promptReq,
+				effectivePermissions = permissions,
+				explicitChoice = explicitChoice,
+				consentCategories = categories,
+				restrictions = restrictions,
+				resolution = resolution,
+				subject = subject,
+				location = ConsentLocation(country = country, region = region, language = view.wording.language),
+				overrides = overrides,
+				privacySignals = PrivacySignals(gpc = gpc),
+				nextDeadline = nextDeadline,
+				evaluatedAt = now,
+				iab = compatGvl?.let { KernelIabState(it, compatAdditionalConsentList?.disclosureID) },
+				optOut = optOut,
+				surfaceShownAt = surfaceShownAt,
+				unclaimed = view.rawInit.unclaimed?.let { Unclaimed(it.expiresAt) },
+				refusedServices = refusedServicesRef.get().takeIf { it.isNotEmpty() },
+				branding = view.rawInit.branding ?: previous.branding,
+			)
+			val gpp = GppResolver.resolve(candidate, session, activeIabLocked()?.tcString, config.gpp)
+			val withGpp = candidate.copy(gppString = gpp?.gppString)
+			val forcedEpisode = isOwed && promptOwedSince == null
+			val changed = forcedEpisode || withGpp.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
+			val nextRev = if (changed) revisionCounter.incrementAndGet() else previous.revision
+			val owedSince = when {
+				!isOwed -> null
+				!wasOwed || promptOwedSince == null -> nextRev
+				else -> promptOwedSince
+			}
+			promptOwedSince = owedSince
+			withGpp.copy(revision = nextRev, promptOwedSince = owedSince)
+		} else {
+			// Policy pending / RN compat path
+			val ready = compatIabModel && compatGvl != null
+			val nextPermissions = if (ready && compatLocalChoice != null && (!compatIabModel || activeIabLocked() != null)) {
+				ConsentState(
+					necessary = true,
+					functionality = compatLocalChoice!!.consents["functionality"] == true,
+					experience = compatLocalChoice!!.consents["experience"] == true,
+					analytics = compatLocalChoice!!.consents["analytics"] == true,
+					marketing = compatLocalChoice!!.consents["marketing"] == true,
+				)
+			} else {
+				ConsentState.DENY_ALL
+			}
+			val candidate = ConsentSnapshot(
+				revision = previous.revision,
+				policyPending = !ready,
+				ready = ready,
+				model = if (compatIabModel) ConsentModel.IAB else ConsentModel.OPT_IN,
+				activeUI = if (ready && compatLocalChoice == null) ActiveUI.BANNER else ActiveUI.NONE,
+				promptRequirement = if (ready && compatLocalChoice == null) {
+					PromptRequirement(notice = true, acknowledge = true, purpose = PromptPurpose.INITIAL, reason = PromptReason.MISSING)
+				} else {
+					PromptRequirement.NONE
+				},
+				effectivePermissions = nextPermissions,
+				explicitChoice = compatLocalChoice,
+				consentCategories = (config.consentCategories ?: ConsentCategory.entries).map { it.wireName },
+				resolution = if (ready) {
+					PolicyResolution(status = PolicyResolution.STATUS_MATCHED, policyId = "compat-iab", fingerprint = "compat-iab")
+				} else if (session.status == SessionStatus.FAILED) {
+					PolicyResolution.failed(PolicyResolution.REASON_TRANSPORT)
+				} else {
+					PolicyResolution()
+				},
+				subject = subject,
+				overrides = overrides,
+				privacySignals = PrivacySignals(gpc = gpc),
+				evaluatedAt = now,
+				iab = compatGvl?.let { KernelIabState(it, compatAdditionalConsentList?.disclosureID) },
+				surfaceShownAt = surfaceShownAt,
+				refusedServices = refusedServicesRef.get().takeIf { it.isNotEmpty() },
+				branding = previous.branding,
+			)
+			val changed = candidate.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
+			val nextRev = if (changed) revisionCounter.incrementAndGet() else previous.revision
+			candidate.copy(revision = nextRev)
+		}
+
+		val prevRev = previous.revision
+		snapshotRef.set(nextSnapshot)
+		return nextSnapshot to (nextSnapshot.revision != prevRev)
+	}
+
+	private fun publishBusLocked(snapshot: ConsentSnapshot) {
+		val readable = readableSnapshotLocked(snapshot)
+		// A staged decision reaches the bus only once the session has taken its save.
+		val activeIab = if (iabSavesInFlight > 0) {
+			iabPreSaveConsent?.takeIf { listIsUsableLocked() && it.isCurrent(clock.nowMillis(), iabConsentMaxAgeMs(it)) }
+		} else {
+			activeIabLocked()
+		}
+		val gpp = GppResolver.resolve(readable, session, activeIab?.tcString, config.gpp)
+		val gppValues = GppStorageBusProjection.values(gpp, activeIab)
+		val env = SnapshotEnvelope(
+			snapshot = readable,
+			iabConsent = activeIab,
+			gvl = compatGvl,
+		)
+		store.publishTcStorageBus(env, gppValues, iabConfigLocked())
+	}
+
+	private fun buildExplicitChoiceFromMirror(
+		state: com.inth.core.policies.SessionState,
+		env: Envelope?,
+		fingerprint: String,
+	): ExplicitChoice? {
+		if (state.grants.isEmpty() && state.refusals.isEmpty()) return null
+		val consents = LinkedHashMap<String, Boolean>()
+		val confirmedAt = LinkedHashMap<String, Long>()
+		var latestAt = 0L
+		for (cat in ConsentCategory.OPTIONAL) {
+			val p = cat.toPurpose()
+			val sw = env?.controls?.filterIsInstance<Control.PurposeSwitch>()?.firstOrNull { p in it.purposes }
+			if (sw != null && sw.value != SwitchValue.Unanswered) {
+				consents[cat.wireName] = sw.value == SwitchValue.On
+			}
+			val target = "purpose:${p.wire}"
+			val latestGrant = state.grants.filter { it.target == target && it.activity == null }.maxByOrNull { it.seq }
+			val latestRefusal = state.refusals.filter { it.target == target && it.activity == null }.maxByOrNull { it.seq }
+			val winner = when {
+				latestGrant == null && latestRefusal == null -> null
+				latestGrant != null && (latestRefusal == null || latestGrant.seq >= latestRefusal.seq) -> true to latestGrant.at
+				else -> false to latestRefusal!!.at
+			}
+			if (winner != null) {
+				consents.putIfAbsent(cat.wireName, winner.first)
+				val ms = runCatching { parseIsoToEpochMs(winner.second) }.getOrDefault(0L)
+				confirmedAt[cat.wireName] = ms
+				if (ms > latestAt) latestAt = ms
+			}
+		}
+		if (consents.isEmpty()) return null
+		val action = when {
+			consents.values.all { it } -> ConsentAction.ALL
+			consents.values.all { !it } -> ConsentAction.NECESSARY
+			else -> ConsentAction.CUSTOM
+		}
+		return ExplicitChoice(
+			consents = consents,
+			action = action,
+			actionAt = latestAt,
+			fingerprint = fingerprint,
+			confirmedAt = confirmedAt,
+		)
+	}
+
+	private fun buildOptOutRecordFromMirror(
+		state: com.inth.core.policies.SessionState,
+		policy: com.inth.core.policies.ResolvedPolicy,
+	): OptOutRecord? {
+		val activeSignal = state.signals.firstOrNull { it.optedBackInAt == null }
+		val liveRightIds = policy.rights.map { it.id }.toHashSet()
+		val liveRights = state.rights.filter { it.right in liveRightIds }
+		val exercisedRight = liveRights.lastOrNull()
+		if (activeSignal == null && exercisedRight == null) return null
+		val heldBy = when {
+			liveRights.any { it.scope == Scope.KNOWN_PERSON } && liveRights.any { it.scope == Scope.DEVICE } -> OptOutHolder.BOTH
+			liveRights.any { it.scope == Scope.KNOWN_PERSON } -> OptOutHolder.PERSON
+			else -> OptOutHolder.DEVICE
+		}
+		val at = exercisedRight?.at ?: activeSignal!!.firstSeenAt
+		val recordedAt = runCatching { parseIsoToEpochMs(at) }.getOrDefault(clock.nowMillis())
+		val method = if (activeSignal != null && exercisedRight == null) OptOutMethod.GPC else OptOutMethod.BUTTON
+		return OptOutRecord(
+			rights = listOf(OptOutRight.SALE, OptOutRight.SHARE, OptOutRight.TARGETED_ADS),
+			recordedAt = recordedAt,
+			method = method,
+			heldBy = heldBy,
+		)
+	}
+
+	private fun currentGpcSignal(): GpcSignal =
+		GpcSignal.derive(override = overrides.gpc, detected = config.detectedGpc ?: false)
+
+	private fun splitTerritory(territory: String?): Pair<String?, String?> {
+		if (territory.isNullOrBlank()) return null to null
+		val dash = territory.indexOf('-')
+		return if (dash > 0) {
+			territory.substring(0, dash) to territory
+		} else {
+			territory to null
+		}
+	}
+
+	private fun handleSessionDiagnostic(code: String, detail: Any?) {
+		val errCode = when (code) {
+			"init-failed" -> "init-failed"
+			"policies-not-configured" -> "policies-not-configured"
+			"state-failed" -> "state-failed"
+			"act-rejected", "batch-rejected" -> "save-rejected"
+			"send-failed" -> "transport-unavailable"
+			"identity-token-invalid" -> "identity-token-invalid"
+			"identity-token-refresh-failed" -> "identity-token-refresh-failed"
+			"impression-rejected" -> "impression-rejected"
+			// The session's own failures, reported to the host under the session's names.
+			"state-unconfirmed", "storage-write-failed", "clear-write-failed", "listener-failed",
+			"act-move-refused", "send-wait-timeout", "start-wait-timeout",
+			-> code
+			else -> return
+		}
+		val err = KernelError(errCode, detail?.toString() ?: code)
+		emitError(err)
 	}
 
 	private fun emitError(error: KernelError) {
-		mutationErrors.get()?.let {
-			it.add(error)
-			return
-		}
 		logger(error)
-		for (registration in errorObservers) {
-			registration.callback(error)
+		for (observer in errorObservers) {
+			observer(error)
 		}
 	}
 
-	private companion object {
-		/** A retained manifest that belongs to another backend URL or was issued in the future. */
-		const val BUNDLED_POLICY_UNUSABLE = "bundled-policy-unusable"
+	// -----------------------------------------------------------------------
+	// React Native contract-1 IAB compat init (only when constructed via deprecated InthTransport)
 
-		/** The app declared an in-code policy and the core could not use it. */
-		const val POLICY_INVALID = "policy-invalid"
-
-		/** Code of the one log line that says dryRun is on. */
-		const val DRY_RUN = "dry-run"
-
-		/** A link request that failed without a backend `error.code` to report. */
-		const val IDENTITY_LINK_FAILED = "identity-link-failed"
-
-		val deadlineScheduler = ScheduledThreadPoolExecutor(1) { runnable ->
-			Thread(runnable, "inth-deadline").apply { isDaemon = true }
-		}.apply { removeOnCancelPolicy = true }
-
-		/**
-		 * Where init and delivery run for a host that brings no executor of its own.
-		 *
-		 * One thread, so the work handed to it cannot overlap. Useful, and not what keeps a
-		 * delivery pass exclusive. [flushPending] is a public synchronous method that the shipped
-		 * wiring calls from the main thread on a reachability change, from the lifecycle
-		 * observer's worker, and from the React Native module's thread, while [save] hands its
-		 * first send to this pool with any of those already running, so a second pass can always
-		 * arrive on a thread this pool never sees. `packages/native-protocol/CONTRACT.md` allows one pass per core
-		 * in flight, and [requestDeliveryPass] is what holds it: the guard is the guarantee, not
-		 * the thread count. Deliberately, because a host may hand this core a [TaskExecutor] with
-		 * two threads in it, and consent delivery must not begin resending bodies the moment
-		 * someone swaps this pool for a busier one.
-		 */
-		val backgroundPool = Executors.newSingleThreadExecutor { runnable ->
-			Thread(runnable, "inth-core").apply { isDaemon = true }
+	private fun handleLegacyCompatInitFailureLocked() {
+		if (compatGvl != null) compatIabListOffline = true
+		if (compatIabModel && !listIsUsableLocked()) {
+			val next = publishProjectedSnapshotLocked()
+			publishBusLocked(next)
 		}
+	}
+
+	private fun runLegacyCompatInit() {
+		val lt = legacyTransport ?: return
+		val outcome = try {
+			lt.init(InitContext(overrides = overrides, subject = snapshotRef.get().subject, gpc = currentGpcSignal().active, vendors = config.vendors))
+		} catch (e: Exception) {
+			locked {
+				handleLegacyCompatInitFailureLocked()
+			}
+			emitError(KernelError("transport-unavailable", e.message ?: "init failed"))
+			return
+		}
+		if (outcome !is TransportOutcome.Success) {
+			locked {
+				handleLegacyCompatInitFailureLocked()
+			}
+			return
+		}
+		val body = outcome.body as? JsonObject ?: return
+		locked {
+			val parsedGvl = GlobalVendorListJson.fromInitBody(body)
+			if (parsedGvl != null) {
+				compatGvl = parsedGvl.narrowToVendorIds(config.vendors)
+				compatIabListFetchedAt = clock.nowMillis()
+				compatIabListFromCache = false
+				compatIabListOffline = false
+			}
+			val providers = AdditionalConsent.providers(body["adTechProviders"])
+			if (providers != null) {
+				compatAdditionalConsentList = AdditionalConsentList(providers = providers, fetchedAt = clock.nowMillis())
+			}
+			IabCustomVendor.list(body["customVendors"])?.let { compatCustomVendors = it }
+			val policyRes = body["policyResolution"] as? JsonObject
+			val policyObj = policyRes?.get("policy") as? JsonObject
+			val modelStr = (policyObj?.get("model") as? JsonPrimitive)?.content
+			compatIabModel = modelStr == "iab"
+			compatIabMaxDays = (policyObj?.get("consentStorageMaxDays") as? JsonPrimitive)?.intOrNull
+				?: ((policyObj?.get("validity") as? JsonObject)?.get("choiceDays") as? JsonPrimitive)?.intOrNull
+				?: ((policyObj?.get("validity") as? JsonObject)?.get("choiceMs") as? JsonPrimitive)?.content?.toLongOrNull()
+					?.let { (it / 86_400_000L).toInt().takeIf { d -> d > 0 } }
+			val next = publishProjectedSnapshotLocked()
+			publishBusLocked(next)
+		}
+	}
+
+	private data class IabBuildResult(val committed: IabCommittedConsent?, val error: KernelError?)
+
+	private fun validateAndBuildIabConsentLocked(
+		intent: CommitIntent.Iab,
+		snapshot: ConsentSnapshot,
+		/** `false` checks the IDs only, for choices that narrowing can still change. */
+		checkRestrictions: Boolean = true,
+	): IabBuildResult {
+		val iabCfg = iabConfigLocked() ?: return IabBuildResult(null, KernelError("iab-unavailable", "IAB configuration is required"))
+		val gvl = compatGvl ?: return IabBuildResult(null, KernelError("iab-unavailable", "Global Vendor List not loaded"))
+		val presentation = iabPresentation()
+		if (checkRestrictions && presentation != null && presentation.restrictionConflicts(intent.choices).isNotEmpty()) {
+			return IabBuildResult(null, KernelError("invalid-iab-choices", "Choices contradict publisher restrictions"))
+		}
+		return try {
+			val committed = IabAuthority.build(
+				c = iabCfg,
+				requested = intent.choices,
+				gvl = gvl,
+				subjectId = session.subjectId,
+				externalId = externalId,
+				fingerprint = snapshot.resolution.fingerprint ?: "iab",
+				actionAt = clock.nowMillis(),
+				// A decision dated after this one cannot start its chain, as in Swift.
+				previous = compatIabConsent?.takeIf { clock.nowMillis() >= it.createdAt },
+				additionalConsentList = compatAdditionalConsentList,
+				customVendors = compatCustomVendors,
+			)
+			IabBuildResult(committed, null)
+		} catch (e: Exception) {
+			IabBuildResult(null, KernelError("invalid-iab-choices", e.message ?: "Invalid IAB choices"))
+		}
+	}
+}
+
+/** Where the device's code-vendor switches are kept: web's `<key>-vendors` record. */
+private const val REFUSED_SERVICES_KEY = "com.inth.vendors"
+/** Where a session core caches the vendor list and Google ATP list, as Swift's `SessionStorageKey`. */
+private const val IAB_GVL_CACHE_KEY = "com.inth.v4.iab.gvl"
+private const val TEST_IAB_GVL_CACHE_KEY = "com.inth.v4.test.iab.gvl"
+private const val IAB_ATP_CACHE_KEY = "com.inth.v4.iab.atp"
+private const val TEST_IAB_ATP_CACHE_KEY = "com.inth.v4.test.iab.atp"
+/** The list identity of each recently saved TC String; see [IabCommittedConsent.listIdentity]. */
+private const val IAB_LIST_IDENTITIES_KEY = "com.inth.v4.iab.lists"
+private const val TEST_IAB_LIST_IDENTITIES_KEY = "com.inth.v4.test.iab.lists"
+/** Saved TC Strings whose list identity is kept: the record's and the few saves that may still replace it. */
+private const val MAX_LIST_IDENTITIES = 4
+
+/** A TCF decision older than this asks again when the policy names no storage period. */
+private const val DEFAULT_IAB_CONSENT_DAYS = 390
+
+internal fun ConsentCategory.toPurpose(): Purpose =
+	when (this) {
+		ConsentCategory.NECESSARY -> Purpose.NECESSARY
+		ConsentCategory.FUNCTIONALITY -> Purpose.FUNCTIONALITY
+		ConsentCategory.EXPERIENCE -> Purpose.EXPERIENCE
+		ConsentCategory.ANALYTICS -> Purpose.ANALYTICS
+		ConsentCategory.MARKETING -> Purpose.MARKETING
+	}
+
+internal fun Purpose.toConsentCategory(): ConsentCategory =
+	when (this) {
+		Purpose.NECESSARY -> ConsentCategory.NECESSARY
+		Purpose.FUNCTIONALITY -> ConsentCategory.FUNCTIONALITY
+		Purpose.EXPERIENCE -> ConsentCategory.EXPERIENCE
+		Purpose.ANALYTICS -> ConsentCategory.ANALYTICS
+		Purpose.MARKETING -> ConsentCategory.MARKETING
+	}
+
+/** The web build guard's wording (`assertManifestClaimedForBuild`), for a native app at run time. */
+internal fun unclaimedSandboxWarning(unclaimed: Unclaimed, nowMs: Long): String {
+	val expiry = runCatching { parseIsoToEpochMs(unclaimed.expiresAt) }.getOrNull()
+	return if (expiry != null && expiry <= nowMs) {
+		"Inth: this temporary sandbox project has expired (${unclaimed.expiresAt}), so consent can no longer load " +
+			"its policy. Run `npx inth init` to create a new project and `npx inth login` to claim it, then use its URL."
+	} else {
+		"Inth: this project is an unclaimed temporary sandbox (expires ${unclaimed.expiresAt}). Consent works until " +
+			"then, and stops loading its policy after. Run `npx inth login` to claim it into your organization before " +
+			"you release this app."
 	}
 }

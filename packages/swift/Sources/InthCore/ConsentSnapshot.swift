@@ -87,17 +87,27 @@ public struct PolicyResolutionInfo: Sendable, Codable, Equatable {
     /// distinct from the client's `error`: a `failed` resolution is a valid wire
     /// the backend reported, while an unparseable wire never becomes a resolution.
     public let reason: String?
+    /// The matched rule's ``PolicySurface``, in canonical form. Absent when the rule has none,
+    /// so a snapshot under such a rule reads exactly as it did before `surface` existed.
+    public let surface: PolicySurface?
+    /// The `phone` layout ``surface`` resolves to with no host presentation. Present exactly when
+    /// ``surface`` is. The stock native presenters do not draw it yet; see ``PolicyLayout``.
+    public let layout: PolicyLayout?
 
     public init(
         status: Status,
         policyId: String?,
         fingerprint: String?,
-        reason: String? = nil
+        reason: String? = nil,
+        surface: PolicySurface? = nil,
+        layout: PolicyLayout? = nil
     ) {
         self.status = status
         self.policyId = policyId
         self.fingerprint = fingerprint
         self.reason = reason
+        self.surface = surface
+        self.layout = layout
     }
 
     /// The shape a snapshot carries before any policy has been read.
@@ -293,7 +303,7 @@ public struct SubjectSnapshot: Sendable, Codable, Equatable {
         self.externalId = externalId
     }
 
-    /// `ConsentSubject.subjectId` on the wire. The Swift property stays `id`
+    /// `subjectId` on the wire. The Swift property stays `id`
     /// because `subject.subjectId` reads as a stutter at the call site.
     enum CodingKeys: String, CodingKey {
         case id = "subjectId"
@@ -325,7 +335,7 @@ public struct CoreErrorInfo: Sendable, Codable, Equatable, Error {
 
 /// The IAB half of a snapshot: everything this build learned from `/init` about IAB.
 ///
-/// The key names are `KernelIABState`'s, from `packages/sdk/core/src/types.ts`, because
+/// The key names are `KernelIABState`'s, from `packages/sdk/core/src/consent-kernel.model.ts`, because
 /// the React Native boundary hands JavaScript a JSON string and a renamed key shows up
 /// as `undefined` on a device rather than as a type error. Only `gvl` is carried:
 /// `authority`, `tcString`, the per-vendor vectors and `cmpId` are IAB runtime state this
@@ -355,9 +365,9 @@ public struct KernelIABState: Sendable, Codable, Equatable {
 
     /// Decode, refusing any IAB state this build cannot give back.
     ///
-    /// `StoredEnvelope`'s rule is that a key it does not model makes the whole envelope
-    /// unreadable rather than partly readable, and a writer from a later phase that
-    /// stored a TC string here is exactly that key. The device then comes up like a
+    /// A key this build does not model makes the whole value unreadable rather than
+    /// partly readable, and a writer from a later phase that stored a TC string here is
+    /// exactly that key. The device then comes up like a
     /// fresh install, which is the direction the contract picks for bytes it cannot
     /// honour.
     public init(from decoder: any Decoder) throws {
@@ -449,11 +459,13 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
     public let iab: KernelIABState?
     /// The IAB GPP string for this state, or `nil` when GPP is off or no section applies.
     ///
-    /// Derived, never decided: ``ConsentCore`` fills it with ``GPPResolver`` from this
-    /// snapshot, the matched rule and the committed TC String each time it hands a
-    /// snapshot out. The stored envelope never carries it. Encoded as `null` when absent,
-    /// so the key is always on the wire.
+    /// Derived, never decided: ``ConsentCore`` fills it from the policy session, its
+    /// `iab-gpp` adapter and the committed TC String each time it projects a snapshot.
+    /// Encoded as `null` when absent, so the key is always on the wire.
     public let gppString: String?
+    /// Who the "Consent by" tag names, from the last `/init` that sent `branding`. `nil` until
+    /// one did, which the stock screens read as ``ConsentBranding/default``.
+    public let branding: ConsentBranding?
 
     /// The ``revision`` at which the prompt owed now became owed, or `nil` while nothing is owed.
     ///
@@ -463,6 +475,17 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
     /// state in order. It is not kernel state: ``encode(to:)`` leaves it out of the wire form and
     /// the stored envelope, and the React Native bridge adds it to its payload.
     public internal(set) var promptOwedSince: Int? = nil
+
+    /// When the banner and the dialog were first shown in this core's life. Web's
+    /// `surfaceShownAt`. Like ``promptOwedSince`` it is not kernel state: the core
+    /// carries it from state to state, and ``encode(to:)`` leaves it out of the wire
+    /// form and the stored envelope, because a stamp lasts for one run of the app.
+    public internal(set) var surfaceShownAt: SurfaceShownAt = .none
+
+    /// Code-declared vendors the person switched off on this device, sorted. Web's
+    /// `refusedServices`. Not kernel state: the session stores it, and
+    /// ``encode(to:)`` leaves it out of the wire form and the stored envelope.
+    public internal(set) var refusedServices: [String] = []
 
     /// When the prompt `next` owes became owed, given the state installed before it.
     ///
@@ -502,7 +525,8 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         evaluatedAt: Int64 = 0,
         error: CoreErrorInfo? = nil,
         iab: KernelIABState? = nil,
-        gppString: String? = nil
+        gppString: String? = nil,
+        branding: ConsentBranding? = nil
     ) {
         self.revision = revision
         self.policyPending = policyPending
@@ -526,106 +550,12 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         self.error = error
         self.iab = iab
         self.gppString = gppString
+        self.branding = branding
     }
 
     /// The first-launch snapshot: not ready, policy pending, nothing permitted
     /// beyond `necessary`, and no policy claim at all.
     public static let coldStart = ConsentSnapshot()
-
-    /// The permissions a policy the core could not read produces: every optional
-    /// category denied, nothing invented. `necessary` is on for the same reason it
-    /// is on in the cold-start snapshot: it is not something a policy grants.
-    static let failClosedPermissions = ConsentState.necessaryOnly
-
-    /// Produce the next value with `change` applied and the revision bumped.
-    /// Named rather than marked `mutating` because callers never edit a snapshot
-    /// in place: the whole point is that the previous value stays intact for
-    /// whoever is still holding it.
-    func byApplying(_ change: (inout Draft) -> Void) -> ConsentSnapshot {
-        var draft = Draft(current: self)
-        change(&draft)
-        return draft.build(revision: revision + 1)
-    }
-
-    /// Buildable view of a snapshot, so a mutation reads as a set of assignments
-    /// instead of a 23-argument initializer.
-    struct Draft {
-        var policyPending: Bool
-        var ready: Bool
-        var model: ConsentModel
-        var activeUI: ActiveUI
-        var promptRequirement: PromptRequirement
-        var effectivePermissions: ConsentState
-        var explicitChoice: ExplicitChoice?
-        var consentCategories: [ConsentCategory]?
-        var restrictions: [OptionalConsentCategory: [RestrictionReason]]
-        var resolution: PolicyResolutionInfo
-        var policySnapshotToken: String?
-        var subject: SubjectSnapshot?
-        var location: LocationContext?
-        var overrides: ConsentOverrides
-        var privacySignals: PrivacySignals
-        var translations: TranslationsBundle?
-        var nextDeadline: Int64?
-        var evaluatedAt: Int64
-        var error: CoreErrorInfo?
-        /// Carried from the snapshot rather than recomputed, because a draft that
-        /// dropped it would answer an init that served no list by forgetting the list
-        /// the dialog is already showing.
-        var iab: KernelIABState?
-        var gppString: String?
-
-        init(current: ConsentSnapshot) {
-            policyPending = current.policyPending
-            ready = current.ready
-            model = current.model
-            activeUI = current.activeUI
-            promptRequirement = current.promptRequirement
-            effectivePermissions = current.effectivePermissions
-            explicitChoice = current.explicitChoice
-            consentCategories = current.consentCategories
-            restrictions = current.restrictions
-            resolution = current.resolution
-            policySnapshotToken = current.policySnapshotToken
-            subject = current.subject
-            location = current.location
-            overrides = current.overrides
-            privacySignals = current.privacySignals
-            translations = current.translations
-            nextDeadline = current.nextDeadline
-            evaluatedAt = current.evaluatedAt
-            error = current.error
-            iab = current.iab
-            gppString = current.gppString
-        }
-
-        func build(revision: Int) -> ConsentSnapshot {
-            ConsentSnapshot(
-                revision: revision,
-                policyPending: policyPending,
-                ready: ready,
-                model: model,
-                activeUI: activeUI,
-                promptRequirement: promptRequirement,
-                effectivePermissions: effectivePermissions,
-                explicitChoice: explicitChoice,
-                consentCategories: consentCategories,
-                restrictions: restrictions,
-                resolution: resolution,
-                policySnapshotToken: policySnapshotToken,
-                subject: subject,
-                location: location,
-                overrides: overrides,
-                privacySignals: privacySignals,
-                translations: translations,
-                nextDeadline: nextDeadline,
-                evaluatedAt: evaluatedAt,
-                error: error,
-                iab: iab,
-                gppString: gppString
-            )
-        }
-    }
 
     // MARK: - Coding
 
@@ -652,6 +582,7 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         case error
         case iab
         case gppString
+        case branding
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -697,6 +628,7 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         // See the property comment.
         try container.encode(iab, forKey: .iab)
         try container.encode(gppString, forKey: .gppString)
+        try container.encodeIfPresent(branding, forKey: .branding)
     }
 
     public init(from decoder: any Decoder) throws {
@@ -784,5 +716,7 @@ public struct ConsentSnapshot: Sendable, Codable, Equatable {
         iab = try container.decodeIfPresent(KernelIABState.self, forKey: .iab)
         // Derived on the way out, so a stored copy is never trusted.
         gppString = nil
+        // A value this build does not know reads as none sent.
+        branding = (try? container.decodeIfPresent(ConsentBranding.self, forKey: .branding)) ?? nil
     }
 }

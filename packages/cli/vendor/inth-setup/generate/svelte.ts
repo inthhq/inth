@@ -70,9 +70,8 @@ const svelteFiles = (options: BoilerplateOptions): Record<string, string> => {
 			[
 				`import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 	${mode},
 } from '@inth/svelte';`,
 			],
@@ -85,10 +84,9 @@ ${openingTag('InthProvider', withScripts(options, [`mode={${mode}()}`]), '')}
 		<p>Your app goes here.</p>
 	</main>
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
-	<ConsentDialog />
 </InthProvider>
 `,
 		'vite.config.ts': viteConfig(options, false),
@@ -99,7 +97,19 @@ const svelteKitFiles = (
 	options: BoilerplateOptions
 ): Record<string, string> => {
 	const offline = options.mode === 'offline';
-	return {
+	const hasScripts = options.scripts.length > 0;
+	// The handle and the layout read one list: the handle gives its
+	// categories to loadConsent, so the server's banner matches the browser's.
+	const handleOptions = [
+		...(offline ? ['mode: offline()'] : []),
+		...(hasScripts ? ['scripts'] : []),
+	];
+	const noScripts: string[] = [];
+	const layoutOptions: BoilerplateOptions = { ...options, scripts: noScripts };
+	// Relative imports: SvelteKit 3 removed the `$lib` alias.
+	const scriptsImport = (path: string): string[] =>
+		hasScripts ? [`import { scripts } from '${path}';`] : [];
+	const files: Record<string, string> = {
 		...envFile(BACKEND_URL_ENV.sveltekit, options),
 		'src/app.d.ts': `${SVELTEKIT_LOCALS_REFERENCE}
 
@@ -117,21 +127,24 @@ declare global {
 
 export {};
 `,
-		'src/hooks.server.ts': `import { inthHandle${offline ? ', offline' : ''} } from '@inth/svelte/kit';
+		'src/hooks.server.ts': `${sortImports([
+			`import { inthHandle${offline ? ', offline' : ''} } from '@inth/svelte/kit';`,
+			...scriptsImport('./lib/scripts'),
+		])}
 
-export const handle = inthHandle(${offline ? '{ mode: offline() }' : ''});
+export const handle = inthHandle(${handleOptions.length ? `{ ${handleOptions.join(', ')} }` : ''});
 `,
 		'src/routes/+layout.server.ts':
 			"export { loadConsent as load } from '@inth/svelte/kit';\n",
 		'src/routes/+layout.svelte': `${scriptBlock(
-			options,
+			layoutOptions,
 			[
 				`import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
+	PrivacyChoicesLink,
 } from '@inth/svelte';
 import { InthProvider } from '@inth/svelte/kit';`,
+				...scriptsImport('../lib/scripts'),
 			],
 			'let { children, data } = $props();\n'
 		)}
@@ -139,14 +152,19 @@ import { InthProvider } from '@inth/svelte/kit';`,
 ${openingTag('InthProvider', withScripts(options, ['state={data.consent}']), '')}
 	{@render children()}
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<ConsentBanner />
-	<ConsentDialog />
 </InthProvider>
 `,
 		'vite.config.ts': viteConfig(options, true),
 	};
+	if (hasScripts) {
+		files['src/lib/scripts.ts'] = `${sortImports(scriptImports(options.scripts))}
+
+export ${scriptsConstant(options.scripts)}`;
+	}
+	return files;
 };
 
 /**
@@ -168,10 +186,7 @@ export const generateSvelteBoilerplate = (
 			kit
 				? 'The root layout renders InthProvider with the state loadConsent resolved on the server. Keep your own layout markup around {@render children()}.'
 				: 'src/App.svelte shows where InthProvider goes. Move your app inside it if you keep your own root component. It requires Svelte 5.',
-			...vendorInstruction(
-				options,
-				kit ? 'src/routes/+layout.svelte' : 'src/App.svelte'
-			),
+			...vendorInstruction(options, kit ? 'src/lib/scripts.ts' : 'src/App.svelte'),
 			...offlineInstruction(options),
 		],
 		merge: kit

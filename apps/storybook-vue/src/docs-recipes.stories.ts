@@ -3,15 +3,12 @@ import {
 	recipeRejects,
 	recipeRenders,
 } from '@inth/conformance/play/docs-recipes';
-import ConsentManager from '@inth/vue/runtime/components/consent-manager.vue';
+import ConsentBanner from '@inth/vue/runtime/components/consent-banner.vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import type { Component } from 'vue';
 
-import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt.vue';
 import RecipePage from './docs-recipe-page.vue';
-import BottomBar from './docs-recipes/bottom-bar.vue';
 import HeadlessBar from './docs-recipes/cookie-bar.vue';
-import { slimBar } from './docs-recipes/slim-bar';
 import { useStorybookConsent } from './storybook-consent-fixtures';
 
 /**
@@ -30,38 +27,22 @@ type Story = StoryObj<typeof meta>;
 const recipe =
 	(
 		banner: Component,
-		options?: Parameters<typeof useStorybookConsent>[1]
+		options?: Parameters<typeof useStorybookConsent>[1],
+		settingsBanner = false
 	): Story['render'] =>
 	() => ({
-		components: { Banner: banner, ConsentManager, RecipePage },
+		components: settingsBanner
+			? { Banner: banner, ConsentBanner, RecipePage }
+			: { Banner: banner, RecipePage },
 		setup() {
 			useStorybookConsent('banner', options);
 		},
-		template: '<RecipePage><Banner /><ConsentManager /></RecipePage>',
+		template: settingsBanner
+			? '<RecipePage><Banner /><ConsentBanner :show-prompt="false" /></RecipePage>'
+			: '<RecipePage><Banner /></RecipePage>',
 	});
 
-const bottomBar = recipe(BottomBar);
-const slim = recipe(ConsentBanner, slimBar);
-const headlessBar = recipe(HeadlessBar);
-
-/** Stock banner, `variant="bar"`. */
-export const BottomBarDesign: Story = {
-	play: recipeRenders,
-	render: bottomBar,
-};
-export const BottomBarAccept: Story = {
-	play: recipeAccepts,
-	render: bottomBar,
-};
-export const BottomBarReject: Story = {
-	play: recipeRejects,
-	render: bottomBar,
-};
-
-/** Stock banner on one row through `components` slot classes. */
-export const SlimBarDesign: Story = { play: recipeRenders, render: slim };
-export const SlimBarAccept: Story = { play: recipeAccepts, render: slim };
-export const SlimBarReject: Story = { play: recipeRejects, render: slim };
+const headlessBar = recipe(HeadlessBar, undefined, true);
 
 /** Own markup on the composables, stock dialog for preferences. */
 export const HeadlessBarDesign: Story = {

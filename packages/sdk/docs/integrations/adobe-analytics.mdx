@@ -7,7 +7,7 @@ icon: adobe-analytics
 group: integrations
 ---
 
-The `adobeAnalytics` helper blocks your Adobe Data Collection Tags property until the visitor grants `measurement` consent. It sends no consent signal to Adobe, so every extension in the property runs under `measurement`. On withdrawal, Inth removes the script element and reloads the page by default.
+The `adobeAnalytics` helper blocks your Adobe Data Collection Tags property until the visitor grants `analytics` consent. It sends no consent signal to Adobe, so every extension in the property runs under `analytics`. On withdrawal, Inth removes the script element and reloads the page by default.
 
 ## Configure Adobe Analytics
 
@@ -34,18 +34,19 @@ export const scripts = [
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `scriptUrl` | Required | Full `https:` embed URL for your Tags property environment. Custom-hosted embed URLs work. Trimmed automatically. Blank, invalid, or non-`https:` URLs log an error and skip loading. |
+| `scriptUrl` | Required unless the IDs are set | Full `https:` embed URL for your Tags property environment. Custom-hosted embed URLs work. Trimmed automatically. Blank, invalid, or non-`https:` URLs log an error and skip loading. Wins over the IDs. |
+| `companyId`, `propertyId`, `environmentId` | None | The parts of an Adobe-hosted embed URL, `https://assets.adobedtm.com/{companyId}/{propertyId}/launch-{environmentId}.min.js`. Set all three instead of `scriptUrl`; a remote integration uses these. |
 | `async` | `true` | Loads the Tags library asynchronously. Set `false` only for legacy synchronous deployments. |
 | `seedAdobeDataLayer` | `true` | Initializes `window.adobeDataLayer` to `[]` before loading when undefined. |
 
 ## Loading and revocation
 
-`adobeAnalytics` gates on `measurement` and loads your property embed only while allowed. On withdrawal, Inth removes the script element without calling any Adobe API.
+`adobeAnalytics` gates on `analytics` and loads your property embed only while allowed. On withdrawal, Inth removes the script element without calling any Adobe API.
 
-Because Inth controls only the embed loader, every extension enabled in the property, including Analytics and Web SDK, runs under `measurement`. If a rule loads an advertising or non-measurement tool, configure that rule in Adobe Tags to check your consent state too.
+Because Inth controls only the embed loader, every extension enabled in the property, including Analytics and Web SDK, runs under `analytics`. If a rule loads an advertising or non-measurement tool, configure that rule in Adobe Tags to check your consent state too.
 
 ## Verify Adobe Analytics
 
-Filter DevTools Network by your embed host, such as `assets.adobedtm.com`. Allow `measurement` and confirm your embed URL loads, `window._satellite` is defined, and extension requests fire only for measurement tools.
+Filter DevTools Network by your embed host, such as `assets.adobedtm.com`. Allow `analytics` and confirm your embed URL loads, `window._satellite` is defined, and extension requests fire only for measurement tools.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

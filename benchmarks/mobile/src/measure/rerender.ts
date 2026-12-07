@@ -66,14 +66,14 @@ const MarketingProbe = (): ReactNode =>
  */
 const categoryProbe = function categoryProbe(
 	name: string,
-	category: 'marketing' | 'measurement'
+	category: 'marketing' | 'analytics'
 ): () => ReactNode {
 	return () => probe(name, useConsent(category));
 };
 
 /** Two watchers of a category no scenario in here touches. */
-const MeasurementProbe = categoryProbe('measurement', 'measurement');
-const SecondMeasurementProbe = categoryProbe('measurement2', 'measurement');
+const MeasurementProbe = categoryProbe('analytics', 'analytics');
+const SecondMeasurementProbe = categoryProbe('measurement2', 'analytics');
 
 /** Watches the banner-shaped status slice the package's own hook builds. */
 const StatusProbe = (): ReactNode =>

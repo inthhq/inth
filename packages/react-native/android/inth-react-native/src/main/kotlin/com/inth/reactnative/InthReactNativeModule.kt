@@ -1,7 +1,9 @@
 package com.inth.reactnative
 
+import com.inth.core.CommitIntent
 import com.inth.core.Inth
 import com.inth.core.Subscription
+import com.inth.core.iab.IabLegalBasis
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.KernelError
 import com.inth.core.model.KernelUser
@@ -43,8 +45,20 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	private var errorSubscription: Subscription? = null
 
+	/** The three consent event subscriptions, closed with the others. */
+	private var consentEventSubscriptions: List<Subscription> = emptyList()
+
 	@Volatile
 	private var listenerCount = 0
+
+	/**
+	 * Set first thing in [invalidate]. Terminal: a call already on its way when React tore
+	 * the module down (a synchronous read during a reload, a presentation queued for the
+	 * UI thread) attaches, presents and sends nothing, so no observer of this module is
+	 * left on the process-wide core.
+	 */
+	@Volatile
+	private var invalidated = false
 
 	init {
 		subscribeToCore()
@@ -162,6 +176,124 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		}
 	}
 
+	/** The opt-out state and receipt, web's `OptOutState`. A volatile read and an encode. */
+	override fun getOptOutState(): String =
+		InthPayload.optOutState(if (ensureCore()) Inth.current?.optOutState() else null)
+
+	override fun optOut(
+		request: String,
+		promise: Promise,
+	) {
+		val core = if (ensureCore()) Inth.current else null
+		if (core == null) {
+			promise.resolve(InthPayload.optOutRefused(InthPayload.REASON_NOT_BOOTSTRAPPED))
+			return
+		}
+		try {
+			promise.resolve(InthPayload.optOutResult(core.optOut(InthPayload.parseOptOutSource(request))))
+		} catch (error: Exception) {
+			promise.reject(REJECT_OPT_OUT, error.message ?: "The opt-out could not be recorded.", error)
+		}
+	}
+
+	override fun optIn(
+		request: String,
+		promise: Promise,
+	) {
+		val core = if (ensureCore()) Inth.current else null
+		if (core == null) {
+			promise.resolve(InthPayload.optInResult(false, InthPayload.REASON_NOT_BOOTSTRAPPED))
+			return
+		}
+		try {
+			val result = core.optIn(InthPayload.parseOptOutSource(request))
+			promise.resolve(InthPayload.optInResult(result.ok, result.reason?.wireName))
+		} catch (error: Exception) {
+			promise.reject(REJECT_OPT_OUT, error.message ?: "The opt-in could not be recorded.", error)
+		}
+	}
+
+	/** A purpose, service or operation's gate, `{ allowed }`. Closed without a core. */
+	override fun has(target: String): String {
+		val core = if (ensureCore()) Inth.current else null
+		return InthPayload.gateAnswer(core != null && InthPayload.hasTarget(core, target))
+	}
+
+	/** The committed TC String's answer for an IAB vendor and purpose, `{ allowed }`. */
+	override fun isIABAllowed(
+		vendorId: Double,
+		purposeId: Double,
+		basis: String,
+	): String {
+		val core = if (ensureCore()) Inth.current else null
+		val legal = if (basis == "legitimateInterest") IabLegalBasis.LEGITIMATE_INTEREST else IabLegalBasis.CONSENT
+		return InthPayload.gateAnswer(core?.isIabAllowed(vendorId.toInt(), purposeId.toInt(), legal) == true)
+	}
+
+	/** The committed Additional Consent string's answer for a provider, `{ allowed }`. */
+	override fun isAdTechProviderAllowed(providerId: Double): String {
+		val core = if (ensureCore()) Inth.current else null
+		return InthPayload.gateAnswer(core?.isAdTechProviderAllowed(providerId.toLong()) == true)
+	}
+
+	override fun setAge(
+		age: String,
+		promise: Promise,
+	) {
+		val parsed = InthPayload.parseAgeInput(age)
+		if (parsed == null) {
+			promise.reject(REJECT_AGE, "The age could not be read: send {} for unknown, or atLeast and below in whole years. Nothing was changed.")
+			return
+		}
+		val core = if (ensureCore()) Inth.current else null
+		if (core == null) {
+			promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED)
+			return
+		}
+		// The core re-fetches /init for the new age on its own executor.
+		core.setAge(parsed)
+		promise.resolve(null)
+	}
+
+	/** The vendors the app declared in code whose switch is the device's: none the policy owns, as on iOS. */
+	override fun getCodeVendors(): String {
+		val core = if (ensureCore()) Inth.current else null
+		val vendors = core?.codeVendors().orEmpty()
+		val gates = core?.session?.gates?.keys.orEmpty()
+		return InthPayload.codeVendors(vendors.filterNot { InthPayload.isPolicyOwned(it.id, gates) })
+	}
+
+	override fun saveCodeVendors(
+		decisions: String,
+		promise: Promise,
+	) {
+		val parsed = InthPayload.parseCodeVendorDecisions(decisions)
+		val core = if (ensureCore()) Inth.current else null
+		if (parsed == null || core == null) {
+			promise.resolve(InthPayload.codeVendorsSaved(false))
+			return
+		}
+		// Only device-local switches: a vendor the policy owns is not this API's to change.
+		val local = InthPayload.deviceVendorDecisions(parsed, core.codeVendors(), core.session.gates.keys)
+		if (local.isEmpty()) {
+			promise.resolve(InthPayload.codeVendorsSaved(true))
+			return
+		}
+		try {
+			val result = core.save(CommitIntent.Custom(consents = emptyMap(), vendors = local))
+			promise.resolve(InthPayload.codeVendorsSaved(result.ok))
+		} catch (error: Exception) {
+			promise.resolve(InthPayload.codeVendorsSaved(false))
+		}
+	}
+
+	override fun registerConsentCategories(categories: String) {
+		val parsed = InthPayload.parseCategoryList(categories) ?: return
+		if (ensureCore()) {
+			Inth.current?.registerConsentCategories(parsed)
+		}
+	}
+
 	override fun refresh(promise: Promise) {
 		if (!ensureCore()) {
 			promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED)
@@ -247,7 +379,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		context.runOnUiQueueThread {
 			val activity = context.currentActivity
 			val core = Inth.current
-			if (activity == null || activity.isFinishing || core == null) {
+			if (invalidated || activity == null || activity.isFinishing || core == null) {
 				promise.reject("INTH_PRESENTER_UNAVAILABLE", "Native presenter needs an active Activity and installed core"); return@runOnUiQueueThread
 			}
 			try { promise.resolve(InthNativeUi.present(activity, core, preferences, privacyPolicyURL, owner = this) { publish(InthPayload.EVENT_PRESENTER_OUTCOME, it) }) }
@@ -278,9 +410,10 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		if (!ensureCore()) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return }
 		context.runOnUiQueueThread {
 			val core = Inth.current
-			if (core == null) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return@runOnUiQueueThread }
+			if (invalidated || core == null) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return@runOnUiQueueThread }
 			val application = context.applicationContext as android.app.Application
 			try {
+				InthNativeUi.usePresentation(parsed.presentation)
 				InthNativeUi.configure(application, context.currentActivity, core, parsed.autoPresent, parsed.privacyPolicyUrl, owner = this, emit = ::publish)
 				followed = core
 				promise.resolve(null)
@@ -288,6 +421,74 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 			// Refused before anything changed. Retrying the same URL cannot help.
 			catch (error: IllegalArgumentException) { promise.reject("INTH_PRESENTER_INVALID_URL", error.message, error) }
 		}
+	}
+
+	/**
+	 * Store the contract-2 session's gate state for the pre-JS gate. Needs no core: the
+	 * state is the JavaScript session's, and the core never reads it. A payload that does
+	 * not parse, or a write that fails, leaves nothing stored, so the gate reads closed.
+	 */
+	override fun setSessionGateState(state: String, promise: Promise) {
+		val store = gateStore
+		if (InthPolicyGateStore.parse(state) == null) {
+			store.clear()
+			promise.reject(REJECT_SESSION_GATE_STATE, "The session gate state could not be read, so the stored one was dropped and the pre-JS gate reads closed.")
+			return
+		}
+		if (!store.save(state)) {
+			store.clear()
+			promise.reject(REJECT_SESSION_GATE_STATE_NOT_STORED, "The session gate state could not be stored, so the pre-JS gate reads closed until the next write.")
+			return
+		}
+		promise.resolve(null)
+	}
+
+	/**
+	 * Remove the contract-2 session's gate state, so the pre-JS gate reads contract 1.
+	 * Resolves once nothing is stored, including when nothing was.
+	 */
+	override fun clearSessionGateState(promise: Promise) {
+		if (!gateStore.clear()) {
+			promise.reject(REJECT_SESSION_GATE_STATE_NOT_CLEARED, "The stored session gate state could not be removed, so the pre-JS gate may still read contract 2.")
+			return
+		}
+		promise.resolve(null)
+	}
+
+	private val gateStore by lazy { InthPolicyGateStore.create(context) }
+
+	/**
+	 * Show the stock screens for the contract-2 session, or update them. JavaScript's session
+	 * records every act; the screens send what the person did back as `onSessionScreenIntent`.
+	 */
+	override fun showSessionScreen(screen: String, promise: Promise) {
+		if (!InthNativeUi.AVAILABLE) {
+			promise.reject(InthPayload.REJECT_NATIVE_UI_EXCLUDED, InthPayload.MESSAGE_NATIVE_UI_EXCLUDED); return
+		}
+		if (!ensureCore()) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return }
+		context.runOnUiQueueThread {
+			val activity = context.currentActivity
+			val core = Inth.current
+			if (invalidated || activity == null || activity.isFinishing || core == null) {
+				promise.reject("INTH_PRESENTER_UNAVAILABLE", "Native presenter needs an active Activity and installed core"); return@runOnUiQueueThread
+			}
+			try {
+				if (InthNativeUi.showSession(activity, core, screen, ::publish)) promise.resolve(null)
+				else promise.reject(REJECT_SESSION_SCREEN, "The session screen could not be read.")
+			} catch (error: IllegalArgumentException) {
+				promise.reject("INTH_PRESENTER_INVALID_URL", error.message, error)
+			}
+		}
+	}
+
+	/** Take the contract-2 screens off screen. Records nothing. */
+	override fun closeSessionScreen(promise: Promise) {
+		context.runOnUiQueueThread { InthNativeUi.closeSession(); promise.resolve(null) }
+	}
+
+	/** Hand the contract-2 screens JavaScript's answer to one of their intents. */
+	override fun answerSessionIntent(id: String, result: String, promise: Promise) {
+		context.runOnUiQueueThread { InthNativeUi.answerSession(id, result); promise.resolve(null) }
 	}
 
 	override fun addListener(eventName: String) {
@@ -300,11 +501,14 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	/** Drop the core subscriptions when React tears this module down. */
 	override fun invalidate() {
+		invalidated = true
 		context.runOnUiQueueThread { InthNativeUi.detach(this) }
 		snapshotSubscription?.close()
 		errorSubscription?.close()
+		consentEventSubscriptions.forEach { it.close() }
 		snapshotSubscription = null
 		errorSubscription = null
+		consentEventSubscriptions = emptyList()
 		super.invalidate()
 	}
 
@@ -315,7 +519,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 	 */
 	private fun ensureCore(): Boolean {
 		val started = InthReactNativeBootstrap.ensure(context)
-		if (started) {
+		if (started && !invalidated) {
 			subscribeToCore()
 			followPrompt()
 		}
@@ -340,15 +544,20 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	/** Subscribe once the core exists, since a subscription before it would be inert. */
 	private fun subscribeToCore() {
-		if (Inth.current == null || snapshotSubscription != null) {
+		if (invalidated || Inth.current == null || snapshotSubscription != null) {
 			return
 		}
 		synchronized(this) {
-			if (snapshotSubscription != null) {
+			if (invalidated || snapshotSubscription != null) {
 				return
 			}
 			snapshotSubscription = Inth.onChange(snapshotObserver)
 			errorSubscription = Inth.onError(errorObserver)
+			consentEventSubscriptions = listOf(
+				Inth.onChoiceRecorded(pump::onChoiceRecorded),
+				Inth.onSurfaceShown(pump::onSurfaceShown),
+				Inth.onPermissionsChanged(pump::onPermissionsChanged),
+			)
 		}
 		// Anything the core published between launch and this subscription is not lost:
 		// JavaScript pulls the snapshot on mount.
@@ -359,7 +568,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		event: String,
 		payload: String,
 	) {
-		if (listenerCount == 0) {
+		if (invalidated || listenerCount == 0) {
 			// No subscriber, and a snapshot event is only ever a hint to go and read.
 			return
 		}
@@ -377,6 +586,8 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	private companion object {
 		const val REJECT_COMMIT = "INTH_COMMIT_FAILED"
+		const val REJECT_OPT_OUT = "INTH_OPT_OUT_FAILED"
+		const val REJECT_AGE = "INTH_AGE_REJECTED"
 
 		const val REJECT_OVERRIDES = InthPayload.REJECT_OVERRIDES
 		const val REJECT_REFRESH = "INTH_REFRESH_FAILED"
@@ -385,5 +596,9 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		const val REJECT_RESET = "INTH_RESET_FAILED"
 		const val REJECT_NOT_BOOTSTRAPPED = "INTH_NOT_BOOTSTRAPPED"
 		const val REJECT_SETTINGS = "INTH_INVALID_SETTINGS"
+		const val REJECT_SESSION_GATE_STATE = "INTH_SESSION_GATE_STATE_REJECTED"
+		const val REJECT_SESSION_GATE_STATE_NOT_STORED = "INTH_SESSION_GATE_STATE_NOT_STORED"
+		const val REJECT_SESSION_GATE_STATE_NOT_CLEARED = "INTH_SESSION_GATE_STATE_NOT_CLEARED"
+		const val REJECT_SESSION_SCREEN = "INTH_SESSION_SCREEN_REJECTED"
 	}
 }

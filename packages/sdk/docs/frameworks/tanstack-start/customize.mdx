@@ -12,7 +12,7 @@ Change the colors, typography, layout, button styles, and wording of the Inth ba
 | --- | --- |
 | Brand colors, fonts, radius, spacing | [Theme tokens](#change-colors-fonts-and-radius) |
 | Which button is filled or outlined | [`consentActions`](#style-the-action-buttons) |
-| Banner shape and position | [`ConsentBanner` props or `presentation`](#change-the-banner-shape) |
+| Banner shape, position, and blocking | Your policy in the Inth Dashboard ([details](#change-the-banner-shape)) |
 | One element of a component | [Component parts](#style-one-component-part) |
 | Light and dark colors, animation | [Dark mode and motion](#turn-on-dark-mode-and-change-motion) |
 | Labels and languages | [Copy and translations](#change-the-copy) |
@@ -22,7 +22,7 @@ Change the colors, typography, layout, button styles, and wording of the Inth ba
 
 ## Load the stylesheet yourself
 
-The [quickstart](/docs/frameworks/tanstack-start/quickstart) root route links no stylesheet: `ConsentBanner`, `ConsentDialog`, and other built-in components render their own `<style>` elements, putting banner CSS directly into the server HTML inside `@layer components` so Tailwind CSS 4 utilities override it cleanly.
+The [quickstart](/docs/frameworks/tanstack-start/quickstart) root route links no stylesheet: `ConsentBanner` and other built-in components render their own `<style>` elements, putting banner CSS directly into the server HTML inside `@layer components` so Tailwind CSS 4 utilities override it cleanly.
 
 Load the stylesheet yourself on Tailwind CSS 3 to place Inth's rules in a named cascade layer. Set `options={{ styles: false }}` on `InthProvider` and link the stylesheet in `head()`:
 
@@ -96,7 +96,7 @@ Colors, radii, shadows, typography, and motion come from `--inth-*` CSS variable
 
 ## Change the banner shape
 
-Pass `variant` (`floating`, `bar`, `widget`, or `wall`) and `position` to `ConsentBanner`, such as `<ConsentBanner variant="bar" position="bottom" />`, or set `options.presentation.prompt` on `InthProvider` for a global default. See [ConsentBanner](/docs/frameworks/tanstack-start/components/consent-banner#variants).
+Configure the banner's container, position, edge style, and blocking per region or as the site default in your policy in the Inth Dashboard. See [ConsentBanner](/docs/frameworks/tanstack-start/components/consent-banner#containers).
 
 ## Style one component part
 

@@ -38,7 +38,7 @@ Inth forwards `user` unchanged. Normalize and hash identifiers per OpenAI's [use
 
 ## Loading and revocation
 
-`openaiPixel` gates on the `marketing` category; `measurement` alone does not load it. On grant, the helper queues `oaiq('consent', false)`, `init`, and `oaiq('consent', true)` before loading `oaiq.min.js`, overriding the SDK's default consent of `true`.
+`openaiPixel` gates on the `marketing` category; `analytics` alone does not load it. On grant, the helper queues `oaiq('consent', false)`, `init`, and `oaiq('consent', true)` before loading `oaiq.min.js`, overriding the SDK's default consent of `true`.
 
 On withdrawal, the helper keeps the SDK mounted and calls `oaiq('consent', false)`. Re-allowing `marketing` before reload calls `oaiq('consent', true)` without reinitializing. OpenAI drops events sent while consent is denied and never replays them, though the SDK can still send diagnostic pings.
 

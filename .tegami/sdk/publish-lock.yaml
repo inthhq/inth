@@ -1,75 +1,114 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### First alpha of the Inth consent SDK\n\n`@inth/sdk` and the framework packages publish as `0.0.0-alpha.0` under the `alpha` dist-tag: `@inth/react`, `@inth/nextjs`, `@inth/tanstack-start`, `@inth/vue`, `@inth/nuxt`, `@inth/svelte`, `@inth/astro`, `@inth/angular` and `@inth/integrations`. Install the package for your framework with the tag, such as `npm install @inth/react@alpha`.\n"
-    filename: 2026-11-18-sdk-first-alpha.md
-    v: 0.0.0
-  - content: "---\npackages:\n  npm:@inth/node:\n    type: patch\n---\n\n### First alpha of the Inth server client\n\n`@inth/node` calls the Inth `/v1` API from your server: check what a user consents to, link a browser to your user, mint identity tokens, and publish, check and record acceptance of legal documents. It runs on Node.js 20.3 or later, Vercel Functions and Cloudflare Workers. Install it with the tag: `npm install @inth/node@alpha`.\n"
-    filename: 2026-11-21-node-first-alpha.md
+  - content: "---\npackages:\n  group:sdk:\n    type: major\n---\n\n### Inth consent SDK 1.0\n\nFirst stable release of `@inth/sdk`, `@inth/react`, `@inth/nextjs`, `@inth/tanstack-start`, `@inth/vue`, `@inth/nuxt`, `@inth/svelte`, `@inth/astro`, `@inth/angular`, `@inth/integrations`, and `@inth/node` on the `latest` npm dist-tag.\n\n- **Web SDKs and script tag:** shared consent engine, folding `ConsentBanner`, `PrivacyChoicesLink`, server-resolved first paint, inline manifest wording, IAB TCF 2.4, GPP, and policy-controlled surface appearance (including `appearance.footer`).\n- **Integrations and `remoteScripts`:** 70+ consent-gated vendor loaders with Google Consent Mode v2, early inline start for returning visitors, and deferred engine loading.\n- **Storage and WebMCP:** single steady-state `inth` cookie and `localStorage` entry (with lazy upgrade from v3 records) and built-in WebMCP consent tools (`webMCP: false` to disable).\n- **Server client (`@inth/node`):** consent checks, user linking, and identity tokens for Node.js 20.3+, Vercel Functions, and Cloudflare Workers.\n"
+    filename: 2026-12-07-v1-release.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
+      - 2026-12-07-v1-release.md
     id: npm:@inth/angular
     updated: true
   - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/sdk-core
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/sdk-browser
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
     id: npm:@inth/astro
     updated: true
   - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
-    id: npm:@inth/integrations
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/sdk-iab
     updated: true
   - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
-    id: npm:@inth/nextjs
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/sdk-dev-tools
     updated: true
   - changelogIds:
-      - 2026-11-21-node-first-alpha.md
-    id: npm:@inth/node
-    updated: true
-  - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
-    id: npm:@inth/nuxt
-    updated: true
-  - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
+      - 2026-12-07-v1-release.md
     id: npm:@inth/react
     updated: true
   - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/nextjs
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/node
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/integrations
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/nuxt
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
     id: npm:@inth/sdk
     updated: true
   - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
-    id: npm:@inth/svelte
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/sdk-translations
     updated: true
   - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/sdk-schema
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
     id: npm:@inth/tanstack-start
     updated: true
   - changelogIds:
-      - 2026-11-18-sdk-first-alpha.md
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/svelte
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
     id: npm:@inth/vue
+    updated: true
+  - changelogIds:
+      - 2026-12-07-v1-release.md
+    id: npm:@inth/sdk-ui
     updated: true
 npm:packages:
-  - distTag: alpha
+  - distTag: latest
     id: npm:@inth/angular
-  - distTag: alpha
+  - distTag: latest
+    id: npm:@inth/sdk-core
+  - distTag: latest
+    id: npm:@inth/sdk-browser
+  - distTag: latest
     id: npm:@inth/astro
-  - distTag: alpha
-    id: npm:@inth/integrations
-  - distTag: alpha
-    id: npm:@inth/nextjs
-  - distTag: alpha
-    id: npm:@inth/node
-  - distTag: alpha
-    id: npm:@inth/nuxt
-  - distTag: alpha
+  - distTag: latest
+    id: npm:@inth/sdk-iab
+  - distTag: latest
+    id: npm:@inth/sdk-dev-tools
+  - distTag: latest
     id: npm:@inth/react
-  - distTag: alpha
+  - distTag: latest
+    id: npm:@inth/nextjs
+  - distTag: latest
+    id: npm:@inth/node
+  - distTag: latest
+    id: npm:@inth/integrations
+  - distTag: latest
+    id: npm:@inth/nuxt
+  - distTag: latest
     id: npm:@inth/sdk
-  - distTag: alpha
-    id: npm:@inth/svelte
-  - distTag: alpha
+  - distTag: latest
+    id: npm:@inth/sdk-translations
+  - distTag: latest
+    id: npm:@inth/sdk-schema
+  - distTag: latest
     id: npm:@inth/tanstack-start
-  - distTag: alpha
+  - distTag: latest
+    id: npm:@inth/svelte
+  - distTag: latest
     id: npm:@inth/vue
+  - distTag: latest
+    id: npm:@inth/sdk-ui

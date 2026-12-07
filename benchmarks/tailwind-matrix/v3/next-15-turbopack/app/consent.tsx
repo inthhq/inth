@@ -1,12 +1,16 @@
 'use client';
 
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 const projectUrl = 'https://your-project.inth.app';
 export const Consent = ({ children }: { children: ReactNode }) => (
 	<InthProvider
-		config={{ projectUrl }}
+		// The banner offers the categories the site declares.
+		config={{
+			options: { consentCategories: ['analytics', 'marketing'] },
+			projectUrl,
+		}}
 		persistence={false}
 		state={{}}
 		// #region docs:slot
@@ -22,7 +26,7 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 		// #endregion docs:slot
 	>
 		{children}
+		<PrivacyChoicesLink />
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );

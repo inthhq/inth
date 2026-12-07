@@ -83,7 +83,7 @@ const server = createServer((request, response) => {
     response.end(html);
   } else if (pathname === "/measurement.js") {
     response.setHeader("Content-Type", "application/javascript");
-    response.end("window.measurementLoaded = true;");
+    response.end("window.analyticsLoaded = true;");
   } else if (assets.has(pathname)) {
     response.setHeader(
       "Content-Type",
@@ -161,7 +161,7 @@ try {
   await expect(accept).toBeHidden();
   await page.reload();
   await settled();
-  await expect(state).toContainText('"measurement":false');
+  await expect(state).toContainText('"analytics":false');
   await expect(accept).toBeHidden();
   assert.equal(measurementRequests, 0, "Measurement loaded after rejecting.");
 
@@ -176,7 +176,7 @@ try {
     "Accept did not reach the hosted backend."
   );
   await expect.poll(() => measurementRequests).toBe(1);
-  await expect(state).toContainText('"measurement":true');
+  await expect(state).toContainText('"analytics":true');
   await page.reload();
   await settled();
   await expect.poll(() => measurementRequests).toBe(2);
@@ -191,7 +191,7 @@ try {
     200,
     "Revocation did not reach the hosted backend."
   );
-  await expect(state).toContainText('"measurement":false');
+  await expect(state).toContainText('"analytics":false');
   await page.reload();
   await settled();
   assert.equal(
@@ -199,7 +199,7 @@ try {
     2,
     "Measurement loaded again after revocation."
   );
-  await expect(state).toContainText('"measurement":false');
+  await expect(state).toContainText('"analytics":false');
   assert.deepEqual(failures, []);
   assert.ok(
     backendResponses.some((response) => response.path.endsWith("/init"))

@@ -14,20 +14,19 @@ serialization, so they hold values, not functions.
 | --- | --- |
 | Brand colors, radius, type, spacing | `theme` tokens |
 | Which button looks primary | `theme.consentActions` |
-| Wording on every page | `i18n.messages` |
-| Wording on one banner | `ConsentBanner` props |
+| Wording and languages | Your policy in the Inth Dashboard, or `i18n.messages` |
 | Light or dark surfaces | `colorScheme` and `theme.dark` |
 | One part of a component | `theme.slots`, or `class` on `ConsentBanner` |
 | Animation | `disableAnimation` |
-| Banner position and blocking | `presentation` |
+| Prompt container, edge style, and blocking | Your policy in the Inth Dashboard |
 | Links to your policies | `legalLinks`, and the banner's `legalLinks` prop |
 | Your own CSS from scratch | `noStyle` on the banner, or `styles: false` |
 
 [Customization](/docs/customization/overview) explains how
 these choices relate across frameworks.
 
-See the [design gallery](/docs/customization/recipes) for five banner designs,
-from a bottom bar to a fully custom one, with tested code for this framework.
+See the [design gallery](/docs/customization/recipes) for banner designs with
+tested code.
 
 ## Set theme tokens
 
@@ -46,7 +45,7 @@ inth({
 });
 ```
 
-`ConsentScript` renders the tokens on the server as a
+`ConsentHead` renders the tokens on the server as a
 `<style id="inth-theme">` element, so the banner and the dialog share them from
 the first paint. Set hover and text colors together with a brand color, so each
 button state stays readable. [Theme tokens](/docs/customization/tokens)
@@ -106,23 +105,18 @@ the base, and your `i18n.messages` override it for the same language.
 [Copy and translations](/docs/customization/translations) covers the message
 groups.
 
-For one banner, pass the `title`, `description`, `acceptButtonText`,
-`rejectButtonText`, `customizeButtonText` or `dismissButtonText` props
-instead. [Translations](/docs/frameworks/astro/translations) covers languages
-and the message keys the banner reads.
+Banner copy comes from your policy in the Inth Dashboard.
+[Translations](/docs/frameworks/astro/translations) covers languages and
+message overrides for other surfaces.
 
-## Change the banner's shape and position
+## Change the prompt's container
 
-`presentation.prompt` sets the banner's shape and where it sits:
-
-```js title="astro.config.mjs (partial)"
-inth({ presentation: { prompt: { variant: 'bar', position: 'bottom' } } });
-```
-
-`variant` is `'floating'` (default), `'bar'`, `'widget'` or `'wall'`. The policy
-still decides which actions the banner must offer, and a notice never becomes a
-blocking wall. [Keep behavior and appearance separate](/docs/customization/overview#keep-behavior-and-appearance-separate)
-explains what presentation can and cannot change.
+Configure the prompt's container (Card, Banner, or Drawer), position, edge
+style, and blocking per region or as the site default in your policy in the
+Inth Dashboard. Host `presentation.prompt.container`, `edgeStyle`, and
+`blockUntilChoice` options are ignored by the policies session. See
+[Containers](/docs/frameworks/astro/components/consent-banner#containers) and
+[Keep behavior and appearance separate](/docs/customization/overview#keep-behavior-and-appearance-separate).
 
 ## Set light or dark mode
 
@@ -136,7 +130,7 @@ integration's `colorScheme` option decides who sets it:
 | `'light'` | Always removes the class |
 | `'none'` or `null` | Never adds or removes the class. Your site sets it |
 
-With the first three values, `ConsentScript` sets the class before first paint,
+With the first three values, `ConsentHead` sets the class before first paint,
 and Inth sets it again after each `ClientRouter` navigation. Set dark colors in
 `theme.dark`. [Dark mode](/docs/customization/dark-mode) explains why Astro
 follows the system setting by default.
@@ -159,8 +153,8 @@ inth({
 });
 ```
 
-`ConsentBanner` and `ConsentDialog` show only the ones you list in their
-`legalLinks` prop, such as `legalLinks={['privacyPolicy', 'cookiePolicy']}`.
+`ConsentBanner` shows only the ones you list in its `legalLinks` prop, such as
+`legalLinks={['privacyPolicy', 'cookiePolicy']}`.
 A link without a `label` reads as the translated name for its type, such as
 "Privacy Policy". See
 [ConsentBanner legal links](/docs/frameworks/astro/components/consent-banner#legal-links).
@@ -187,16 +181,15 @@ for Tailwind 4 and 3.
 
 ## Turn off animations
 
-`disableAnimation` in the integration options skips the banner's entry
-animation and the dialogs' enter and exit animations. The same prop on
-`ConsentBanner`, `ConsentDialog`, `IABConsentBanner` or `IABConsentDialog`
-overrides it for one surface. Inth's stylesheet already stops these
-animations for visitors who ask for reduced motion. [Motion and animation](/docs/customization/motion) covers the duration
+`disableAnimation` in the integration options skips banner entry and expand
+animations. The same prop on `ConsentBanner` or `IABConsentBanner` overrides
+it for one surface. Inth's stylesheet already stops these animations for
+visitors who ask for reduced motion. [Motion and animation](/docs/customization/motion) covers the duration
 and easing tokens.
 
 ## Load the stylesheet yourself
 
-`ConsentScript`, or the first consent component on a layout without it,
+`ConsentHead`, or the first consent component on a layout without it,
 inlines base and configured IAB banner rules once per page as `<style>`
 elements. No Inth stylesheet holds back the first paint. A page the server
 shows no banner, such as a returning visitor's, leaves the base rules out, and

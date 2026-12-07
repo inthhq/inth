@@ -8,21 +8,21 @@ Every Inth provider needs `projectUrl`, such as `https://your-project.inth.app`,
 
 | Mode | Policy resolution | First-visit requests to Inth | Default in |
 | --- | --- | --- | --- |
-| `manifest()` | Your server from a build snapshot. Browser in SPAs or with `resolve: 'browser'`. | Zero on the server. Saves post to `/v1/consent/records`. | Next.js, TanStack Start, Nuxt, SvelteKit, Astro, Angular SSR with `provideInthServer()` |
-| `hosted()` | Inth `/v1/consent/init` | One `/v1/consent/init` per page load. | React, Vue, Svelte, Angular in browser, `@inth/sdk`, script tag |
+| `manifest()` | Your server from a build snapshot or runtime manifest. Server-only. | Zero on the server. Choices post to `POST /v1/consent/commands`. | Next.js, TanStack Start, Nuxt, SvelteKit, Astro, Angular SSR with `provideInthServer()` |
+| `hosted()` | Inth `GET /v1/consent/init` | One `/v1/consent/init` per page load. Choices post to `POST /v1/consent/commands`. | React, Vue, Svelte, Angular in browser, `@inth/sdk`, script tag |
 | `testing()` | Browser from local rules | None. | Never. Import from `/testing` in tests only. |
 
-`projectUrl` is required unless `mode` is `testing()` or `enabled` is `false`. Server-rendered frameworks also read it from an environment variable. See [set the project URL](#set-the-project-url) and [data fetching](/docs/concepts/data-fetching).
+Both explicit `hosted()` and `manifest()` run on the schema-3 policies session. `projectUrl` is required unless `mode` is `testing()` or `enabled` is `false`. Server-rendered frameworks also read it from an environment variable. See [set the project URL](#set-the-project-url) and [data fetching](/docs/concepts/data-fetching).
 
 ## Import the factories from your framework package
 
 | Framework | `manifest()` and `hosted()` | `testing()` | Config location | Kind |
 | --- | --- | --- | --- | --- |
 | Next.js | `@inth/nextjs` | `@inth/nextjs/testing` | `mode` in `inth.config.ts` | Data |
-| TanStack Start | `@inth/tanstack-start` | `@inth/tanstack-start/testing` | `resolveConsent({ mode })` | Data |
+| TanStack Start | `@inth/tanstack-start` | `@inth/tanstack-start/testing` | `mode` in `inth.config.ts` or `resolveConsent({ mode })` | Data |
 | Nuxt | `@inth/nuxt` | `@inth/nuxt/testing` | `inth.mode` in `nuxt.config.ts` | Data |
 | Astro | `@inth/astro` | `@inth/astro/testing` | `inth({ mode })` in `astro.config.mjs` | Data |
-| SvelteKit | `@inth/svelte/kit` | `@inth/svelte/testing` | `inthHandle({ mode })` in `src/hooks.server.ts` | Data |
+| SvelteKit | `@inth/svelte/kit` | `@inth/svelte/testing` | `mode` in `inth.config.ts` or `inthHandle({ mode })` | Data |
 | React | `@inth/react` | `@inth/react/testing` | `InthProvider` `options.mode` | Transport |
 | Vue | `@inth/vue/vue-plugin` | `@inth/vue/testing` | `app.use(inth, { mode })` | Transport |
 | Svelte | `@inth/svelte` | `@inth/svelte/testing` | `<InthProvider mode={...}>` | Transport |
@@ -31,32 +31,27 @@ Every Inth provider needs `projectUrl`, such as `https://your-project.inth.app`,
 | Script tag | None | `inth.testing.js` | `data-mode="manifest"` on headless and IAB tags | Name |
 
 - **Data factories** return plain objects like `{ type: 'manifest' }` so SSR frameworks serialize config across server and browser and lazy-load non-default transports with `import()`. Shared code can import data factories from `@inth/sdk/modes`.
-- **Transport factories** return transport instances directly so SPA bundlers tree-shake unused modes. `hosted()` is a data factory everywhere because it takes no options and reads `projectUrl` from the provider.
+- **Transport factories** let SPA bundlers tree-shake unused modes. Root `hosted()` (from every framework package, `@inth/sdk`, `@inth/sdk/modes`, and `@inth/sdk/engine`) takes zero arguments and reads `projectUrl` from the provider. For low-level schema-3 transport options such as a separate `initUrl`, build a transport with `createV2Transport()` and pass it through `policies({ transport })` from `@inth/sdk/session` (see [same-origin proxy](/docs/concepts/data-fetching#same-origin-proxy)).
 
 ## manifest()
 
-`manifest()` resolves policies from your Inth project's public [consent manifest](/docs/concepts/data-fetching#what-is-a-consent-manifest) instead of calling `/v1/consent/init`.
+`manifest()` resolves policies on your server from your Inth project's schema-3 [consent manifest](/docs/concepts/data-fetching#what-is-a-consent-manifest), which includes deduplicated policies and normalized inline wording. When a valid local snapshot with inline wording has a matching table row, your server renders the banner with zero runtime requests to Inth; `source: 'runtime'` or a missing build snapshot fetches the manifest at runtime.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `source` | `'build'` | `'build'` reads the build snapshot and falls back to runtime fetch if missing. `'runtime'` always fetches at runtime so policy edits apply without rebuilding. |
 | `snapshot` | None | Supplies a manifest object directly. Cannot be combined with `source`. |
-| `resolve` | `'server'` | `'server'` resolves on your server and keeps the resolver out of browser bundles. `'browser'` resolves in the browser for static or cached pages. SSR frameworks only. |
-| `manifestUrl` | Derived | Custom manifest URL. Defaults to `${projectUrl}/v1/consent/manifest` on the server, and `${routePrefix}/v1/consent/manifest` or `${projectUrl}/v1/consent/manifest` in the browser. |
-| `geoUrl` | None | Same-origin endpoint returning `{ country, region }`. Browser resolution only. |
-| `inputs` | None | Known `{ country, region }` from an edge worker or host header. Browser resolution only. |
+| `manifestUrl` | Derived | Custom manifest URL read on your server. Defaults to `${projectUrl}/v1/consent/manifest`. |
 
-SPA transport `manifest()` factories in `@inth/react`, `@inth/vue/vue-plugin`, `@inth/svelte`, `@inth/angular`, and `@inth/sdk` always resolve in the browser, omit `resolve`, and accept `projectUrl`, `headers`, `credentials`, `domain`, `fetch`, and `initFallback`. With no arguments, they use the generated build snapshot and URL.
-
-When browser resolution needs a visitor's location for a regional policy, it calls `geoUrl` first, then falls back to `/v1/consent/init`. Set `initFallback: false` to resolve as an unknown location instead. The Vite `consentManifest()` plugins warn if an SPA bundles a regional policy without `inputs` or `geoUrl`.
+`manifest()` is server-only: the manifest stays on your server and is never shipped to browsers. Browser-only SPAs and static sites without a server use `hosted()`.
 
 ### Fallback behavior
 
-If a manifest cannot be read during build, on the server, or in the browser, Inth logs one warning per manifest URL and falls back to `/v1/consent/init`. Browser fetches retry the manifest on the next initialization. Invalid configuration, such as a malformed `manifestUrl`, still throws.
+If a manifest or wording fetch fails during build, on the server, or in the browser, Inth logs one warning per manifest URL and falls back to `GET /v1/consent/init`. Browser fetches retry the manifest on the next initialization. Invalid configuration, such as a malformed `manifestUrl`, still throws.
 
 ## hosted()
 
-`hosted()` calls `GET ${projectUrl}/v1/consent/init` to resolve each visitor's policy and posts choices to `POST ${projectUrl}/v1/consent/records`. It takes no options in data-factory packages. It is the default in React, Vue, Svelte, browser Angular, `@inth/sdk`, and the script tag. Pass `hosted()` in an SSR framework to resolve every request directly through Inth.
+`hosted()` resolves each visitor through `GET ${projectUrl}/v1/consent/init`, loads verified user state from `POST ${projectUrl}/v1/consent/state`, and posts all consent choices, notices, opt-outs, and lifts to `POST ${projectUrl}/v1/consent/commands`. Root `hosted()` takes zero arguments and reads `projectUrl` from your provider or config. It is the default in React, Vue, Svelte, browser Angular, `@inth/sdk`, and the script tag. Pass `mode: hosted()` in an SSR framework to resolve every request directly through Inth.
 
 ## testing()
 
@@ -93,28 +88,19 @@ Set `enabled: false` to bypass consent completely in app tests: every category i
 
 ## What each mode adds to first-load JavaScript
 
-Server-rendered frameworks send resolved state in the HTML and lazy-load mode code only when needed:
+Server-rendered frameworks send resolved state in the HTML and lazy-load mode code only when needed. The in-memory testing transport loads through a lazy `import()` wrapper (`lazyTransport()`), keeping roughly 230 KB of decoded testing, policy-compiler, and stock translation code out of production engine bundles.
 
 | Mode | First-load JavaScript | Lazy-loaded via `import()` |
 | --- | --- | --- |
-| `manifest()` | Save client and init request builder | Hosted `/v1/consent/init` path if the browser must re-init |
-| `manifest({ resolve: 'browser' })` | Save client | Browser resolver, English copy, and manifest fetch; other locales load per language |
-| `hosted()` | Save client | Hosted `/v1/consent/init` path |
-| `testing()` | Nothing mode-specific | Testing transport, rule pack, and copy |
+| `manifest()` | Deferred boot shell; full session runtime loads on demand | Session engine, policies, and `/v1/consent/init` fallback if the browser must re-init |
+| `hosted()` | Deferred boot shell | Session engine and `/v1/consent/init` transport |
+| `testing()` | Nothing mode-specific | Testing transport, policy compiler, and stock translations (~230 KB decoded) |
 
 Server-resolved `manifest()` keeps the snapshot, resolver, rule pack, and inactive languages out of browser bundles.
 
-Single-page apps bundle only the imported mode:
-
-| Mode | Included in bundle |
-| --- | --- |
-| `manifest()` | Build snapshot if downloaded, save client, and English copy. Resolver loads on run unless location needs `/v1/consent/init`; other locales load on demand. |
-| `hosted()` or omitted | Hosted transport |
-| `testing()` | Testing transport, recommended rule pack, and copy |
-
 ## Set the project URL
 
-Store your public Inth project URL in `.env` or your host's build settings. The URL is public configuration, not a secret.
+Store your public Inth project URL in `.env.local` or your host's build settings. The URL is public configuration, not a secret.
 
 | Framework | Primary variable | Legacy variable |
 | --- | --- | --- |
@@ -169,11 +155,15 @@ INTH_ON_BUILD_ERROR=fail npm run build
 
 Values other than `fail` or `runtime` stop the command. In Turborepo strict mode, add `INTH_ON_BUILD_ERROR` to `passThroughEnv`. In Astro and Nuxt, `manifest()` mode, including `manifest({ snapshot })`, still requires a project URL during dev so the browser can save choices.
 
+### Temporary sandbox build guard
+
+Production builds check whether `projectUrl` points to an unclaimed or expired (HTTP 410) temporary sandbox created by `npx @inth/cli init`. When the sandbox is unclaimed, expired, or unreachable for claim verification, the build throws `UnclaimedSandboxBuildError` and fails closed even when `onBuildError` is `'runtime'`. Claim the project with `npx @inth/cli login` before deploying to production, or set `INTH_ALLOW_UNCLAIMED=1` for preview builds.
+
 Downloads skip without error when no snapshot applies:
 
 - Relative project URLs like `/api/inth`, unless `onBuildError: 'fail'` is set.
 - Next.js `output: 'export'`.
-- Next.js, Nuxt, or Astro configured with `hosted()`, `testing()`, `manifest({ snapshot })`, or `manifest({ source: 'runtime' })`.
+- Next.js, Nuxt, or Astro configured with `hosted()`, `testing()`, `manifest({ snapshot })`, or `manifest({ source: 'runtime' })` (the unclaimed sandbox guard still runs on production builds, except in `testing()`).
 - Vite SPAs in React, Vue, Svelte, or JavaScript that do not import `manifest()`. SvelteKit and TanStack Start select mode at runtime, so their builds always fetch.
 
-Failed downloads never reuse an older snapshot. See [troubleshooting manifest downloads](/docs/guides/troubleshooting#why-does-the-build-fail-to-download-the-manifest).
+Failed downloads never reuse an older snapshot. See [troubleshooting manifest downloads](/docs/guides/troubleshooting#manifest-download-fails-during-build).

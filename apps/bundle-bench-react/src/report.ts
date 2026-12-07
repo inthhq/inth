@@ -332,7 +332,7 @@ const main = function main() {
 			'',
 			'Methodology:',
 			'- Both entries are bundled with `Bun.build` in browser mode with minification enabled.',
-			'- The current entry renders the public `ConsentBanner` and `ConsentDialog` components from the current branch.',
+			'- The current entry renders the public `ConsentBanner` component from the current branch.',
 			'- The baseline entry is built from a real `git worktree` checked out at `origin/2.0.0`.',
 			'- The report measures emitted JavaScript and CSS assets separately and as a combined total.',
 			'- This is a historical product-surface comparison, not an isolated primitive-only benchmark.',

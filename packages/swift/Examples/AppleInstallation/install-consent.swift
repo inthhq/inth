@@ -9,7 +9,7 @@ enum InstallConsent {
     static func install() throws -> ConsentCore {
         try InthApple.install(InthAppleConfiguration(
             backendURL: "https://your-project.inth.app",
-            consentCategories: [.necessary, .measurement, .marketing]
+            consentCategories: [.necessary, .analytics, .marketing]
         ))
     }
 }

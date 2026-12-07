@@ -7,10 +7,10 @@ import {
 	rememberConsentInputs,
 	renderedForVisitor,
 	servedByConsentRoute,
-} from './libs/request-inputs';
+} from './consent-request/consent-request-inputs.model';
 
-/** Options for {@link consentRequestMiddleware}. */
-export interface ConsentRequestMiddlewareOptions {
+/** Options for {@link inthMiddleware}. */
+export interface InthMiddlewareOptions {
 	/**
 	 * Override the detected country (ISO 3166-1 alpha-2). Useful for local
 	 * development, where no CDN geo header exists.
@@ -41,8 +41,8 @@ export interface ConsentRequestMiddlewareOptions {
 	normalizeHeaders?: boolean;
 }
 
-/** Request context contributed by {@link consentRequestMiddleware}. */
-export interface ConsentRequestContext {
+/** Request context contributed by {@link inthMiddleware}. */
+export interface InthMiddlewareContext {
 	/** Normalized geo, language, and GPC inputs for this request. */
 	consent: ConsentRequestInputs;
 }
@@ -188,10 +188,10 @@ const keepVisitorRenderPrivate = function keepVisitorRenderPrivate<
  * ```ts
  * // src/start.ts
  * import { createStart } from '@tanstack/react-start';
- * import { consentRequestMiddleware } from '@inth/tanstack-start/middleware';
+ * import { inthMiddleware } from '@inth/tanstack-start/middleware';
  *
  * export const startInstance = createStart(() => ({
- *   requestMiddleware: [consentRequestMiddleware()],
+ *   requestMiddleware: [inthMiddleware()],
  * }));
  * ```
  *
@@ -201,7 +201,7 @@ const keepVisitorRenderPrivate = function keepVisitorRenderPrivate<
  * ```ts
  * export const Route = createFileRoute('/api/inth/$')({
  *   server: {
- *     middleware: [consentRequestMiddleware()],
+ *     middleware: [inthMiddleware()],
  *     handlers: createConsentRoute(),
  *   },
  * });
@@ -214,14 +214,14 @@ const keepVisitorRenderPrivate = function keepVisitorRenderPrivate<
  * @example
  * ```ts
  * export const getConsentState = createServerFn({ method: 'GET' })
- *   .middleware([consentRequestMiddleware()])
+ *   .middleware([inthMiddleware()])
  *   .handler(createConsentStateHandler());
  * ```
  *
  * @returns A TanStack Start request middleware.
  */
-export const consentRequestMiddleware = function consentRequestMiddleware(
-	options: ConsentRequestMiddlewareOptions = {}
+export const inthMiddleware = function inthMiddleware(
+	options: InthMiddlewareOptions = {}
 ) {
 	return createMiddleware().server(async (input) => {
 		const { next, request } = input;
@@ -242,7 +242,7 @@ export const consentRequestMiddleware = function consentRequestMiddleware(
 		if (options.normalizeHeaders !== false) {
 			writeNormalizedHeaders(request.headers, inputs, options.language);
 		}
-		const context = { consent: inputs } satisfies ConsentRequestContext;
+		const context = { consent: inputs } satisfies InthMiddlewareContext;
 		if (!onRequest) {
 			return next({ context });
 		}

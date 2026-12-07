@@ -19,7 +19,11 @@
  * @internal
  */
 
-import { OPTIONAL_CONSENT_CATEGORIES } from '../consent-record/types';
+import type { ConsentSnapshot } from '../consent-kernel.model';
+import {
+	OPTIONAL_CONSENT_CATEGORIES,
+	optOutDecidingCategory,
+} from '../consent-record/types';
 import type {
 	CategoryDecision,
 	ConsentSubject,
@@ -28,20 +32,46 @@ import type {
 	OptionalConsentCategory,
 	RestrictionReason,
 } from '../consent-record/types';
-import { readCookieValueFromHeader } from '../libs/cookie/read-header';
+import type { AllConsentNames } from '../consent/consent-types';
+import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
+import { PENDING_TAP_KEY } from '../libs/page-globals';
 import { resolveStorageKeys } from '../libs/storage-keys';
-import { generateUuidV7 } from '../libs/subject-uuid';
-import type { StorageConfig } from '../modules/persistence/types';
-import type { ConsentSnapshot } from '../types';
+import { generateUuidV7 } from '../libs/subject-uuid.model';
+import type { StorageConfig } from '../modules/persistence/persistence.model';
 
-export { generateUuidV7 } from '../libs/subject-uuid';
+export { generateUuidV7 } from '../libs/subject-uuid.model';
+export {
+	canonicalChoicePurposes,
+	declaredConsentCategories,
+} from '../session/choice-purposes.model';
 
 /** Latest valid epoch milliseconds, as the record validator reads them. */
 const MAX_DATE_MS = 8_640_000_000_000_000;
 
 /**
- * Whether only the kernel can record a save from `snapshot`: no matched
- * policy or a pending one, an IAB or external CMP decision, an
+ * Whether a save that confirms categories with `confirmed` under `policy`
+ * records a new durable opt-out (given no record is already held).
+ *
+ * @internal
+ */
+export const saveRecordsOptOut = function saveRecordsOptOut(
+	policy: Pick<EvaluationPolicy, 'gpcDenyCategories' | 'model' | 'scope'>,
+	confirmed: (category: OptionalConsentCategory) => boolean | undefined,
+	hasOptOut = false
+): boolean {
+	const deciding = optOutDecidingCategory(policy);
+	return (
+		!hasOptOut &&
+		policy.model === 'opt-out' &&
+		deciding !== null &&
+		confirmed(deciding) === false
+	);
+};
+
+/**
+ * Whether only the kernel can record a save from `snapshot`: a policies
+ * session (contract 2), whose v4 records only its session writes, no
+ * matched policy or a pending one, an IAB or external CMP decision, an
  * experiment, or declared or denied vendors.
  *
  * @param snapshot - The snapshot the page renders from.
@@ -52,13 +82,17 @@ export const kernelOnly = function kernelOnly(
 	snapshot: ConsentSnapshot
 ): boolean {
 	return (
+		snapshot.contract === 2 ||
 		snapshot.resolution.status !== 'matched' ||
 		snapshot.policyPending ||
+		snapshot.userConsentPending === true ||
+		snapshot.hasAccountLayer === true ||
 		Boolean(snapshot.externalPermissions) ||
 		snapshot.model === 'iab' ||
 		snapshot.evaluationPolicy.model === 'none' ||
 		Boolean(snapshot.experiment) ||
 		snapshot.experimentPending ||
+		snapshot.optOut !== null ||
 		// A bulk action also decides vendors; the kernel records that.
 		(snapshot.vendors?.declared.length ?? 0) > 0 ||
 		(snapshot.vendorChoice?.denied.length ?? 0) > 0
@@ -335,6 +369,10 @@ export const planInstantCommit = function planInstantCommit(
 	if (!values || (expiresAt !== null && now >= expiresAt)) {
 		return null;
 	}
+	if (saveRecordsOptOut(policy, (c) => values.get(c))) {
+		// Refusing the deciding category records a durable opt-out in the kernel.
+		return null;
+	}
 
 	const categories: ExplicitChoice['categories'] = {};
 	for (const [category, value] of values) {
@@ -375,6 +413,242 @@ export const planInstantCommit = function planInstantCommit(
 		},
 		subjectId: subject.subjectId,
 	};
+};
+
+/**
+ * What a first-layer accept-all or reject-all leaves, for a policies
+ * session (contract 2), as the server computed it for the page
+ * (`instantOutcomes`): the operation keys whose gates are open after it,
+ * and the categories it decides.
+ *
+ * @internal
+ */
+export interface SessionTapOutcome {
+	/** Operation keys open after the tap, `purpose:<category>` included. */
+	readonly open: readonly string[];
+	/** The optional categories the control grants (`true`) or refuses (`false`). */
+	readonly decided: Readonly<Partial<Record<OptionalConsentCategory, boolean>>>;
+}
+
+/**
+ * The first layer's accept and reject outcomes a server render leaves for
+ * a policies session (`sessionTapsOf` in `@inth/sdk/session`). Only for a
+ * choice first layer; an outcome is absent when the envelope has no
+ * enabled control for it.
+ *
+ * @internal
+ */
+export interface SessionTaps {
+	/** The policy hash the outcomes were computed for. */
+	readonly policy: string;
+	/** Canonical consent-choice purposes the server resolved these outcomes for. */
+	readonly choicePurposes?: readonly AllConsentNames[];
+	readonly accept?: SessionTapOutcome;
+	readonly reject?: SessionTapOutcome;
+}
+
+/** The gate a session tap opens or closes. */
+const TAP_OPEN = Object.freeze({
+	nextChangeAt: null,
+	open: true,
+	reasons: Object.freeze([]),
+});
+const TAP_CLOSED = Object.freeze({
+	nextChangeAt: null,
+	open: false,
+	reasons: Object.freeze([]),
+});
+
+/**
+ * Whether `snapshot` is a policies session, owning its consent, whose
+ * visitor still owes the first layer's choice and has none stored, before
+ * the session is ready.
+ */
+const owesSessionChoice = (snapshot: ConsentSnapshot): boolean =>
+	snapshot.contract === 2 &&
+	snapshot.externalPermissions === undefined &&
+	snapshot.firstLayer === 'choice' &&
+	snapshot.explicitChoice === null &&
+	(snapshot.session?.status ?? 'pending') === 'pending';
+
+/**
+ * The snapshot a policies session's first-layer accept or reject leaves,
+ * before the engine loads: the gates the server's outcome opens, the
+ * permissions they give, the categories the control decides as the
+ * visitor's choice, and no surface. `null` when it does not apply: not a
+ * policies session, consent an external source owns, a first layer that is
+ * not a choice, a stored choice, or no outcome for the action.
+ *
+ * The engine's session records the same tap once it loads; until then this
+ * is what the page reads.
+ *
+ * @param before - The snapshot the page renders from.
+ * @param taps - The outcomes the server left with the page.
+ * @param action - `accept` or `reject`.
+ * @param actionAt - Epoch milliseconds of the tap.
+ * @param now - The clock now.
+ * @internal
+ */
+export const planSessionTap = function planSessionTap(
+	before: ConsentSnapshot,
+	taps: SessionTaps | undefined,
+	action: 'accept' | 'reject',
+	actionAt: number,
+	now = Date.now()
+): ConsentSnapshot | null {
+	const outcome = taps?.[action];
+	if (
+		!outcome ||
+		!owesSessionChoice(before) ||
+		!Number.isSafeInteger(actionAt) ||
+		actionAt < 0 ||
+		actionAt > now
+	) {
+		return null;
+	}
+	const open = new Set(outcome.open);
+	const gates = new Map<string, typeof TAP_OPEN | typeof TAP_CLOSED>();
+	for (const key of [...(before.gates?.keys() ?? []), ...open]) {
+		gates.set(key, open.has(key) ? TAP_OPEN : TAP_CLOSED);
+	}
+	const permissions: Record<string, boolean> = {};
+	for (const category of Object.keys(before.effectivePermissions)) {
+		permissions[category] =
+			category === 'necessary' || open.has(`purpose:${category}`);
+	}
+	const categories: ExplicitChoice['categories'] = {};
+	for (const [category, value] of Object.entries(outcome.decided)) {
+		categories[category as OptionalConsentCategory] = Object.freeze({
+			basis: Object.freeze({ fingerprint: taps.policy, kind: 'choice-v1' }),
+			confirmedAt: actionAt,
+			value: value === true,
+		}) satisfies CategoryDecision;
+	}
+	return Object.freeze({
+		...before,
+		activeUI: 'none',
+		effectivePermissions: sameFlags(permissions, before.effectivePermissions)
+			? before.effectivePermissions
+			: (Object.freeze(
+					permissions
+				) as unknown as ConsentSnapshot['effectivePermissions']),
+		evaluatedAt: now,
+		explicitChoice: Object.freeze({
+			categories: Object.freeze(categories),
+			version: 3,
+		}),
+		firstLayer: 'none',
+		gates,
+		nextDeadline: null,
+		promptRequirement: Object.freeze({ kind: 'none' }),
+		revision: before.revision + 1,
+	} satisfies ConsentSnapshot);
+};
+
+/**
+ * A session tap the page applied before its engine loaded, kept in
+ * localStorage ({@link PENDING_TAP_KEY}) until the engine's session
+ * records it.
+ *
+ * @internal
+ */
+export interface PendingSessionTap {
+	action: 'accept' | 'reject';
+	/** Epoch milliseconds of the tap. */
+	at: number;
+	/** The policy hash of the outcome it applied ({@link SessionTaps}). */
+	policy: string;
+	/** Canonical consent-choice purposes shown when the tap was made. */
+	choicePurposes?: readonly AllConsentNames[];
+}
+
+/**
+ * Keeps `tap` until the engine records it, so a reload before then still
+ * applies it. Returns `false` when storage refused it.
+ *
+ * @internal
+ */
+export const storePendingSessionTap = function storePendingSessionTap(
+	tap: PendingSessionTap
+): boolean {
+	try {
+		const payload: Record<string, unknown> = {
+			a: tap.action,
+			p: tap.policy,
+			t: tap.at,
+		};
+		if (tap.choicePurposes !== undefined) {
+			payload.c = [...tap.choicePurposes];
+		}
+		window.localStorage.setItem(PENDING_TAP_KEY, JSON.stringify(payload));
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+/**
+ * The session tap a page applied before its engine loaded: `undefined`
+ * when none is kept, `null` when what is kept cannot be read.
+ *
+ * @internal
+ */
+export const readPendingSessionTap = function readPendingSessionTap():
+	| PendingSessionTap
+	| null
+	| undefined {
+	let text: string | null;
+	try {
+		text = window.localStorage.getItem(PENDING_TAP_KEY);
+	} catch {
+		return undefined;
+	}
+	if (text === null) {
+		return undefined;
+	}
+	try {
+		const raw = JSON.parse(text) as {
+			a?: unknown;
+			c?: unknown;
+			p?: unknown;
+			t?: unknown;
+		} | null;
+		if (
+			!raw ||
+			(raw.a !== 'accept' && raw.a !== 'reject') ||
+			typeof raw.p !== 'string' ||
+			!Number.isSafeInteger(raw.t)
+		) {
+			return null;
+		}
+		if (
+			raw.c !== undefined &&
+			(!Array.isArray(raw.c) ||
+				!raw.c.every((item) => typeof item === 'string'))
+		) {
+			return null;
+		}
+		const tap: PendingSessionTap = {
+			action: raw.a,
+			at: raw.t as number,
+			policy: raw.p,
+		};
+		if (raw.c !== undefined) {
+			tap.choicePurposes = raw.c as readonly AllConsentNames[];
+		}
+		return tap;
+	} catch {
+		return null;
+	}
+};
+
+/** Drops the kept session tap. @internal */
+export const clearPendingSessionTap = function clearPendingSessionTap(): void {
+	try {
+		window.localStorage.removeItem(PENDING_TAP_KEY);
+	} catch {
+		// Blocked storage kept nothing.
+	}
 };
 
 /**

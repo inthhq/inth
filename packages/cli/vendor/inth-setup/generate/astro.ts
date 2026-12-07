@@ -14,9 +14,8 @@ const layout = `---
 import { ClientRouter } from 'astro:transitions';
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	ConsentScript,
+	ConsentHead,
+	PrivacyChoicesLink,
 } from '@inth/astro/components';
 
 interface Props {
@@ -31,16 +30,15 @@ const { title } = Astro.props;
 		<meta charset="utf-8" />
 		<meta content="width=device-width, initial-scale=1" name="viewport" />
 		<title>{title}</title>
-		<ConsentScript />
+		<ConsentHead />
 		<ClientRouter />
 	</head>
 	<body>
 		<slot />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 		<ConsentBanner />
-		<ConsentDialog />
 	</body>
 </html>
 `;
@@ -111,7 +109,7 @@ ${scriptsProperty(options.scripts, '\t')}} satisfies InthClientOptionsExtension;
 		],
 		files,
 		instructions: [
-			'Use src/layouts/base.astro as the layout of every page, or move ConsentScript into your own layout head and the banner, dialog and link into its body.',
+			'Use src/layouts/base.astro as the layout of every page, or move ConsentHead into your own layout head and the banner and link into its body.',
 			server
 				? 'Server output resolves each visitor on the server and adds a consent route at /api/inth. Keep your adapter if the project already has one.'
 				: 'Static output asks your backend for each visitor’s policy from the browser, so it needs no adapter.',

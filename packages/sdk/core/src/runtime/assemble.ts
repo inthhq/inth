@@ -13,60 +13,53 @@
  * props and stop and start the runtime around the same kernel. A host that
  * configures once never loads that code.
  */
+import type { HydrationRecords } from '../consent-kernel.model';
 import { displayedCategories } from '../consent/consent-types';
 import type { AllConsentNames } from '../consent/consent-types';
-import { clearKernelRecords } from '../kernel/clear-records';
+import { clearKernelRecords } from '../kernel/clear-records.model';
+import type { InternalKernel } from '../kernel/kernel-internals.model';
 import { hostExperiment, startExperiment } from '../libs/experiment';
 import { extractConsentNamesFromCondition } from '../libs/has';
-import { removeLegacySubjectId } from '../libs/legacy-subject-id';
+import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
-import { generateUuidV7 } from '../libs/subject-uuid';
-import type { IframeBlockerHandle } from '../modules/iframe-blocker/types';
+import { generateUuidV7 } from '../libs/subject-uuid.model';
+import type { IframeBlockerHandle } from '../modules/iframe-blocker/iframe-blocker.model';
 import { holdNetworkRequests, NOT_HELD } from '../modules/network-blocker/hold';
 import type { NetworkHold } from '../modules/network-blocker/hold';
-import type { PersistenceHandle } from '../modules/persistence/types';
-import type { ScriptLoaderHandle } from '../modules/script-loader/types';
+import type { PersistenceHandle } from '../modules/persistence/persistence.model';
+import type { ScriptLoaderHandle } from '../modules/script-loader/script-loader.model';
 import { resolveWindowDebugMode } from '../modules/window-debug';
-import type { HydrationRecords } from '../types';
-import { stringifyRuntimeError, wireRuntimeCallbacks } from './callbacks';
-import { mountRuntimeGPP } from './gpp-mount';
-import { createJourneyController, withJourney } from './journey';
-import { afterModuleLoaded } from './lazy-module';
-import {
-	createRuntimeKernel,
-	hasResolvedPrefetch,
-	normalizeKernelUser,
-	requireTransportFactory,
-} from './runtime-kernel';
-import { scriptRegistry } from './script-registry';
+import { watchPendingOptOutConfirmation } from '../surface-actions/opt-out-reload';
+import { buildSessionRuntime } from './build-session-runtime';
+import { withCachedScriptRegistry } from './cached-script-registry';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeIABHandle,
 	ConsentRuntimeModules,
 	ConsentRuntimeOptions,
-} from './types';
-
-/** What the provider runtime needs beyond the public interface. @internal */
-export interface AssembledRuntime {
-	/**
-	 * Send the requests held for a runtime parked before it ran: a disabled
-	 * provider grants every category, so nothing waits for its blocker.
-	 * `start()` holds again until its blocker takes over.
-	 */
-	releaseHold: () => void;
-	/**
-	 * Continue the consent journey a streamed prefetch started. See
-	 * `JourneyController.adopt`.
-	 */
-	adoptJourney: (id: string | null | undefined) => void;
-	runtime: ConsentRuntime;
-	/**
-	 * Unmount every module and `window.__inthDebug` and detach callbacks, keeping
-	 * the kernel and its records. `start()` mounts them again, then adopts
-	 * the prefetch at the current clock or runs `init()`.
-	 */
-	stop: () => void;
-}
+} from './consent-runtime.model';
+import {
+	createJourneyController,
+	withJourney,
+} from './create-journey-controller';
+import {
+	createRuntimeKernel,
+	hasResolvedPrefetch,
+	requireTransportFactory,
+} from './create-runtime-kernel';
+import { afterModuleLoaded } from './lazy-runtime-module';
+import { mountRuntimeGPP } from './mount-runtime-gpp';
+import { normalizeKernelUser } from './runtime-options.model';
+import {
+	rememberScriptRegistry,
+	remoteScripts,
+	scriptRegistry,
+} from './script-registry';
+import { createUserConsentSyncController } from './user-consent-sync';
+import {
+	stringifyRuntimeError,
+	wireRuntimeCallbacks,
+} from './wire-runtime-callbacks';
 
 /**
  * Whether a prefetch's records seed the kernel in place of storage.
@@ -87,18 +80,26 @@ const isRecordSeed = function isRecordSeed(
 /**
  * Build a runtime from options and module factories.
  *
- * @param options - The runtime configuration, read when used.
- * @returns The runtime and its `stop()`.
- * @throws {Error} When the options select no transport factory.
+ * When `options.contract` is supplied (policies session), delegates directly
+ * to {@link buildSessionRuntime} so there is only one policies runtime path.
+ *
+ * @param options - The runtime configuration.
+ * @returns The runtime.
+ * @throws {Error} When a legacy runtime selects no transport factory.
  * @internal
  */
 // oxlint-disable-next-line max-lines-per-function -- One cohesive lifecycle: construct, start, stop, dispose.
 export const assembleConsentRuntime = function assembleConsentRuntime(
 	options: ConsentRuntimeOptions,
 	modules: ConsentRuntimeModules
-): AssembledRuntime {
+): ConsentRuntime {
+	if (options.contract !== undefined) {
+		return buildSessionRuntime(options, modules, options.contract);
+	}
 	const { consentSource } = options;
 	const enabled = options.enabled ?? true;
+	const mountsPersistence = (): boolean =>
+		enabled && !consentSource && options.persistence !== false;
 	const experiment = hostExperiment(options.experiment, options.prefetch);
 	const journey = createJourneyController({
 		// A server state that says the page has no journey wins.
@@ -106,9 +107,19 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 		serverId: options.prefetch?.journey?.id,
 	});
 	const mode = requireTransportFactory(options, modules.hostedMode);
-	const kernel = createRuntimeKernel(
+	const readCached = modules.readCachedScriptRegistry;
+	const kernel: InternalKernel = createRuntimeKernel(
 		options,
-		(transport) => withJourney(transport, journey),
+		(transport) => {
+			const withJourneyId = withJourney(transport, journey);
+			// Read when an answer arrives, once `kernel` is set: a list the
+			// runtime already holds is the one to keep.
+			return readCached
+				? withCachedScriptRegistry(withJourneyId, () =>
+						kernel.getSnapshot().scriptRegistry ? undefined : readCached()
+					)
+				: withJourneyId;
+		},
 		mode
 	);
 	// `start()` installs the blocker, often after the host rendered its
@@ -148,7 +159,9 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 		modules.watchRevocationReload({
 			getOnBeforeReload: () =>
 				options.callbacks?.onBeforeConsentRevocationReload,
-			isEnabled: () => options.reloadOnConsentRevoked !== false,
+			isEnabled: () =>
+				options.reloadOnConsentRevoked !== false &&
+				(mountsPersistence() || Boolean(enabled && consentSource)),
 			kernel,
 		}),
 		// Vendors the backend declares arrive with init. Their categories
@@ -176,6 +189,46 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 		await kernel.commands.init();
 	};
 
+	let identityEpoch = 0;
+	const getIdentityEpoch = (): number => identityEpoch;
+	// Value of `userConsent` in force when `records:cleared`, imperative
+	// `syncUserConsent(null)`, or a `null`-resolving Promise ran: applies until
+	// the option value changes so `start()` and re-enable never reapply it.
+	let clearedOption: { readonly value: unknown } | null = null;
+	const currentOptionConsent = (): unknown =>
+		options.userConsent === undefined
+			? options.prefetch?.initialUserConsent
+			: options.userConsent;
+	const markClearedAndBumpRef: {
+		run?: (epochOptions?: { readonly preservePending?: boolean }) => void;
+	} = {};
+	const userConsentSync = createUserConsentSyncController(
+		kernel,
+		undefined,
+		getIdentityEpoch,
+		() => {
+			markClearedAndBumpRef.run?.({ preservePending: true });
+		}
+	);
+	const bumpIdentityEpoch = (epochOptions?: {
+		readonly preservePending?: boolean;
+	}): number => {
+		identityEpoch += 1;
+		userConsentSync.onIdentityEpochChanged(epochOptions);
+		return identityEpoch;
+	};
+	const markOptionClearedAndBump = (epochOptions?: {
+		readonly preservePending?: boolean;
+	}): void => {
+		clearedOption = { value: currentOptionConsent() };
+		bumpIdentityEpoch(epochOptions);
+	};
+	markClearedAndBumpRef.run = markOptionClearedAndBump;
+	const stopRecordsClearedWatch = kernel.events.on('records:cleared', () => {
+		markOptionClearedAndBump();
+	});
+	let hasStartedOnce = false;
+
 	const stop = function stop(): void {
 		started = false;
 		for (const dispose of disposers.reverse()) {
@@ -198,7 +251,10 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 		},
 		dispose() {
 			disposed = true;
+			stopRecordsClearedWatch();
 			stop();
+			bumpIdentityEpoch({ preservePending: true });
+			userConsentSync.dispose();
 			kernel.dispose();
 			// No blocker took the hold over, so nothing else ends it, and
 			// nothing checked consent for what it held: those requests fail
@@ -213,8 +269,23 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 		},
 		async identify(user) {
 			const nextUser = normalizeKernelUser(user);
+			const prevExternalId = kernel.getSnapshot().user?.externalId ?? null;
 			if (!nextUser) {
+				if (prevExternalId !== null) {
+					bumpIdentityEpoch({ preservePending: true });
+				}
+				// Signing out: no one is identified from here on, and an answer
+				// to a request the previous account started no longer applies.
+				kernel.clearIdentity();
+				if (prevExternalId !== null) {
+					// The hold ends only once the account layer has dropped.
+					kernel.setUserWithPending(null, { pending: false });
+				}
 				return;
+			}
+			if (prevExternalId !== nextUser.externalId) {
+				bumpIdentityEpoch({ preservePending: true });
+				kernel.setUserWithPending(nextUser, { pending: false });
 			}
 			try {
 				await kernel.commands.identify(nextUser);
@@ -263,7 +334,7 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			disposers.push(() => windowDebug.dispose());
 
 			const { persistence: persistenceOption } = options;
-			if (enabled && !consentSource && persistenceOption !== false) {
+			if (mountsPersistence()) {
 				const { now, skipHydration, sync } =
 					typeof persistenceOption === 'object' ? persistenceOption : {};
 				const seed = options.prefetch?.initialRecords;
@@ -291,6 +362,26 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 						: undefined) ?? options.storageConfig
 				);
 			}
+			// After hydrating both browser and stored account layers, sync the
+			// initial `userConsent` value or Promise (converting raw SSR docs
+			// with the client clock and persisting them), unless that exact value
+			// was cleared by `clearRecords()`, `syncUserConsent(null)`, or a
+			// `null`-resolving Promise. Only the first `start()` passes `initialStart`.
+			const isFirstStart = !hasStartedOnce;
+			hasStartedOnce = true;
+			if (enabled && !consentSource) {
+				const initialUserConsent =
+					options.userConsent === undefined
+						? options.prefetch?.initialUserConsent
+						: options.userConsent;
+				const isClearedValue =
+					clearedOption !== null && initialUserConsent === clearedOption.value;
+				if (initialUserConsent !== undefined && !isClearedValue) {
+					userConsentSync.apply(initialUserConsent, {
+						initialStart: isFirstStart,
+					});
+				}
+			}
 			// Persistence gives a browser runtime its subject ID at startup.
 			// Without it the ID lives in memory for the page.
 			const { externalPermissions, subject } = kernel.getSnapshot();
@@ -309,17 +400,28 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			// stored, and before init, which carries it.
 			if (enabled && !consentSource) {
 				disposers.push(journey.start(kernel));
+				disposers.push(watchPendingOptOutConfirmation(kernel));
 			}
 			if (enabled && consentSource) {
 				disposers.push(modules.connectConsentSource(kernel, consentSource));
-				kernel.events.emit({
-					snapshot: kernel.getSnapshot(),
-					type: 'init:applied',
-				});
+				if (options.contract?.contract === 2) {
+					void kernel.commands.init();
+				} else {
+					kernel.events.emit({
+						snapshot: kernel.getSnapshot(),
+						type: 'init:applied',
+					});
+				}
 			}
 			// After hydration, so a returning visitor's subject id seeds the
 			// arm. The controller loads as its own chunk; a held prompt waits.
-			if (enabled && experiment && !consentSource) {
+			// Contract 2 validates, assigns and reports experiments inside the session.
+			if (
+				enabled &&
+				experiment &&
+				!consentSource &&
+				options.contract?.contract !== 2
+			) {
 				disposers.push(
 					startExperiment({
 						experiment,
@@ -368,17 +470,22 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			// would silently drop every consent-gated integration on a site that
 			// turned consent management off.
 			let loader: ScriptLoaderHandle | undefined;
-			if (options.scripts && options.scripts.length > 0) {
+			const registry = scriptRegistry(options, enabled && !consentSource);
+			const remote = remoteScripts(options, modules);
+			if ((options.scripts && options.scripts.length > 0) || remote) {
 				loader = modules.createScriptLoader({
 					kernel,
 					nonce: options.nonce,
 					onDebug: options.scriptLoader?.onDebug,
-					registry: scriptRegistry(options, enabled && !consentSource),
-					scripts: options.scripts,
+					registry,
+					remote,
+					scripts: options.scripts ?? [],
 					sources: options.scriptLoader?.sources,
 				});
 				const mounted = loader;
 				disposers.push(() => mounted.dispose());
+			} else if (registry?.memory) {
+				disposers.push(rememberScriptRegistry(kernel, registry.memory));
 			}
 
 			if (enabled && options.networkBlocker) {
@@ -429,6 +536,11 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 					modules.mountIAB({ createIAB, iab, kernel, onHandle: emitIAB })
 				);
 			}
+			// The consent tools, on unless `webMCP: false`.
+			const { webMCP } = options;
+			if (enabled && webMCP !== false && modules.mountAgent) {
+				disposers.push(modules.mountAgent({ kernel }));
+			}
 			const { gpp, loadGPP } = options;
 			if (enabled && gpp && loadGPP && !consentSource) {
 				disposers.push(
@@ -475,11 +587,24 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 				iabListeners.delete(listener);
 			};
 		},
+		syncUserConsent(value) {
+			if (!enabled || consentSource) {
+				return;
+			}
+			if (value === null) {
+				markOptionClearedAndBump({ preservePending: true });
+				userConsentSync.apply(null);
+				return;
+			}
+			if (
+				clearedOption !== null &&
+				value !== undefined &&
+				value !== clearedOption.value
+			) {
+				clearedOption = null;
+			}
+			userConsentSync.apply(value);
+		},
 	};
-	const releaseHold = function releaseHold(): void {
-		const held = hold;
-		hold = null;
-		held?.release()();
-	};
-	return { adoptJourney: journey.adopt, releaseHold, runtime, stop };
+	return runtime;
 };

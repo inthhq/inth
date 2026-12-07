@@ -1,4 +1,4 @@
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/react';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -24,15 +24,22 @@ if (!root) {
 
 createRoot(root).render(
 	<StrictMode>
-		<InthProvider options={{ ...options, persistence: false }}>
+		<InthProvider
+			options={{
+				...options,
+				// The banner offers the categories the site declares.
+				consentCategories: ['analytics', 'marketing'],
+				persistence: false,
+			}}
+		>
 			<p
 				className="bg-emerald-600 text-white"
 				data-testid="tailwind-probe"
 			>
 				Tailwind utilities are active on this page.
 			</p>
+			<PrivacyChoicesLink />
 			<ConsentBanner />
-			<ConsentDialog />
 		</InthProvider>
 	</StrictMode>
 );

@@ -21,9 +21,11 @@ import {
 	PendingTasks,
 	PLATFORM_ID,
 } from '@angular/core';
-import * as banner from '@inth/sdk/ui/styles/sheets/banner-deferred';
+import * as brandingSheet from '@inth/sdk/ui/styles/sheets/branding';
 import * as button from '@inth/sdk/ui/styles/sheets/button-deferred';
 import * as consentGate from '@inth/sdk/ui/styles/sheets/consent-gate-deferred';
+import * as parts from '@inth/sdk/ui/styles/sheets/parts-deferred';
+import * as tokensDirect from '@inth/sdk/ui/styles/sheets/tokens';
 import * as tokens from '@inth/sdk/ui/styles/sheets/tokens-deferred';
 import * as trigger from '@inth/sdk/ui/styles/sheets/trigger-deferred';
 
@@ -40,13 +42,15 @@ export interface SurfaceStyleSheet {
 }
 
 /**
- * What the banner renders: the theme tokens, the button rules, and the
- * banner, branding, action and legal-link rules with the variables they read.
+ * What the IAB banner, the preference widget and the confirmations render
+ * first: the theme tokens, the button rules, and the branding, action and
+ * legal-link rules with the variables they read. The consent prompt and
+ * the dialog name their own sheets, in their own chunks.
  */
-export const BANNER_SHEETS: readonly SurfaceStyleSheet[] = [
+export const PARTS_SHEETS: readonly SurfaceStyleSheet[] = [
 	tokens,
 	button,
-	banner,
+	parts,
 ];
 
 /** What the dialog trigger renders. */
@@ -176,7 +180,7 @@ export const ensureSurfaceStyles = function ensureSurfaceStyles(
 		if (existing) {
 			// Still loading: it hides this surface too.
 			const scopes = pendingScopes.get(existing);
-			if (scopes && !scopes.has(scope)) {
+			if (scope && scopes && !scopes.has(scope)) {
 				scopes.add(scope);
 				existing.textContent = pendingCss(scopes);
 			}
@@ -220,13 +224,13 @@ export const ensureSurfaceStyles = function ensureSurfaceStyles(
  *
  * @example
  * ```ts
- * export class ConsentBanner {
+ * export class ConsentGate {
  *   readonly #styles = inject(ConsentStyles);
  *   ngOnInit() {
  *     this.#styles.ensure(
- *       BANNER_SHEETS,
+ *       CONSENT_GATE_SHEETS,
  *       this.resolvedNoStyle(),
- *       SURFACE_SCOPES.banner
+ *       SURFACE_SCOPES.gate
  *     );
  *   }
  * }
@@ -272,5 +276,81 @@ export class ConsentStyles {
 					},
 			this.#browser ? PENDING_REVEAL_MS : null
 		);
+	}
+
+	/**
+	 * Inserts the static "Consent by" tag sheets even when `noStyle` drops the
+	 * surface's own sheets (skipped only when `styles: false`).
+	 */
+	ensureBranding(): void {
+		if (this.#theme.styles() === false) {
+			return;
+		}
+		const nonce = this.#theme.nonce() ?? this.#cspNonce ?? undefined;
+		ensureSurfaceStyles(
+			this.#document,
+			[tokensDirect, brandingSheet],
+			nonce,
+			'',
+			undefined,
+			null
+		);
+	}
+
+	/**
+	 * Inserts `sheets` as {@link ensure} does, without hiding any surface
+	 * while one loads, and tells when all their rules are in the page:
+	 * `null` when they already are (or are not wanted), else a promise that
+	 * settles once they are, or once the reveal timeout gives up on them. A
+	 * part that renders only with its rules (the prompt's options) waits on
+	 * it, so it never shows unstyled, and the surface around it stays.
+	 */
+	whenReady(
+		sheets: readonly SurfaceStyleSheet[],
+		noStyle: boolean
+	): Promise<void> | null {
+		if (this.#theme.styles() === false || noStyle) {
+			return null;
+		}
+		// A scope that matches nothing: the surface keeps showing.
+		this.ensure(sheets, noStyle, ':not(*)');
+		const head = this.#document.head as HTMLHeadElement | null;
+		if (!(this.#browser && head)) {
+			// The server render waits for the text, so it is in the HTML.
+			return null;
+		}
+		const pendingOf = () =>
+			sheets.flatMap((sheet) => {
+				const element = head.querySelector(
+					`style[${STYLE_ATTRIBUTE}="${sheet.id}"]`
+				);
+				return element?.hasAttribute(PENDING_ATTRIBUTE) ? [element] : [];
+			});
+		if (pendingOf().length === 0) {
+			return null;
+		}
+		return new Promise((resolve) => {
+			const watch: {
+				observer?: MutationObserver;
+				timer?: ReturnType<typeof setTimeout>;
+			} = {};
+			const done = () => {
+				watch.observer?.disconnect();
+				clearTimeout(watch.timer);
+				resolve();
+			};
+			watch.observer = new MutationObserver(() => {
+				if (pendingOf().length === 0) {
+					done();
+				}
+			});
+			watch.observer.observe(head, {
+				attributeFilter: [PENDING_ATTRIBUTE],
+				attributes: true,
+				childList: true,
+				subtree: true,
+			});
+			watch.timer = setTimeout(done, PENDING_REVEAL_MS);
+		});
 	}
 }

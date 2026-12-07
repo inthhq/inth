@@ -13,10 +13,10 @@ const activeUI = useConsentActiveUI();
 		<button
 			v-if="route.meta.headlessConsent"
 			type="button"
-			@click="activeUI = 'manager'"
+			@click="activeUI = 'dialog'"
 		>
 			Privacy settings
 		</button>
-		<ConsentDialogLink v-else>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink v-else />
 	</footer>
 </template>

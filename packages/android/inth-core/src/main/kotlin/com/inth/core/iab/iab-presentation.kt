@@ -46,6 +46,13 @@ data class IabPresentation(
         (list.declaredPurposeIds(adTechProviders?.size ?: 0) + custom).toSortedSet().toList()
     }
 
+    /**
+     * The second layer's purposes, grouped as the web's IAB dialog groups them: purpose 1 alone,
+     * then the stacks that take two or more of the other [declaredPurposeIds], then the purposes no
+     * chosen stack takes. The first layer's [bannerSummary] names the same stacks.
+     */
+    val purposeGroups: IabPurposeGroups by lazy { list.groupPurposes(declaredPurposeIds) }
+
     /** Special features some active or custom vendor declares. Ascending. */
     val declaredSpecialFeatureIds: List<Int> by lazy { list.declaredSpecialFeatureIds(customVendors) }
 
@@ -154,28 +161,11 @@ data class IabBannerSummary(
             customVendorCount: Int = 0,
             maxItems: Int = MAX_DISPLAY_ITEMS,
         ): IabBannerSummary {
-            val purposeIds = list.declaredPurposeIds(adTechProviderCount)
-            val others = purposeIds.filter { it != 1 }
-            val otherSet = others.toSet()
-            // Highest coverage first; sortedByDescending is stable, so equal scores keep the
-            // list's stack order, as the web's stable sort does.
-            val ranked = list.stacks.orEmpty().toSortedMap().values.mapNotNull { stack ->
-                val covered = stack.purposes.orEmpty().map { it.toInt() }.filter { it in otherSet }
-                if (covered.size >= 2) (stack.name ?: "") to covered else null
-            }.sortedByDescending { it.second.size }
-            val stacks = mutableListOf<String>()
-            val assigned = mutableSetOf<Int>()
-            for ((name, covered) in ranked) {
-                val unassigned = covered.filter { it !in assigned }
-                if (unassigned.size >= 2) {
-                    stacks += name
-                    assigned += unassigned
-                }
-            }
+            val groups = list.groupPurposes(list.declaredPurposeIds(adTechProviderCount))
             val items = mutableListOf<String>()
-            if (1 in purposeIds) list.purposes[1]?.name?.let { items += it }
-            items += stacks
-            items += others.filter { it !in assigned }.mapNotNull { list.purposes[it]?.name }
+            if (1 in groups.standalonePurposeIds) list.purposes[1]?.name?.let { items += it }
+            items += groups.stacks.map { it.name }
+            items += groups.standalonePurposeIds.filter { it != 1 }.mapNotNull { list.purposes[it]?.name }
             items += list.declaredSpecialFeatureIds().mapNotNull { list.specialFeatures?.get(it)?.name }
             val cap = maxItems.coerceAtLeast(0)
             return IabBannerSummary(
@@ -185,6 +175,52 @@ data class IabBannerSummary(
             )
         }
     }
+}
+
+/**
+ * A vendor-list stack chosen to stand for several purposes.
+ *
+ * @property id The stack's id in the vendor list.
+ * @property name The list's name for it. Show it unchanged.
+ * @property description The list's description. Show it unchanged.
+ * @property purposeIds The purposes this stack takes, ascending. Only these are shown under it.
+ */
+data class IabPurposeStack(val id: Int, val name: String, val description: String, val purposeIds: List<Int>)
+
+/**
+ * Purposes grouped into stacks, as the web's `groupPurposesIntoStacks` and the first layer's
+ * summary group them.
+ *
+ * @property stacks The chosen stacks, the one covering the most purposes first.
+ * @property standalonePurposeIds Purpose 1, then the purposes no chosen stack takes, ascending.
+ */
+data class IabPurposeGroups(val stacks: List<IabPurposeStack>, val standalonePurposeIds: List<Int>)
+
+/**
+ * Group [purposeIds] into this list's stacks. Purpose 1 always stands alone. A stack counts when
+ * it covers two or more of the other purposes; the highest coverage goes first, equal coverage
+ * keeps the list's order, and each stack takes only purposes no earlier stack took, and only
+ * when that leaves it two or more. Same algorithm as the web's `groupPurposesIntoStacks`.
+ */
+fun GlobalVendorList.groupPurposes(purposeIds: List<Int>): IabPurposeGroups {
+    val others = purposeIds.filter { it != 1 }
+    val otherSet = others.toSet()
+    // sortedByDescending is stable, so equal scores keep the list's stack order, as the web's sort does.
+    val ranked = stacks.orEmpty().toSortedMap().mapNotNull { (id, stack) ->
+        val covered = stack.purposes.orEmpty().map { it.toInt() }.filter { it in otherSet }
+        if (covered.size >= 2) Triple(id, stack, covered) else null
+    }.sortedByDescending { it.third.size }
+    val chosen = mutableListOf<IabPurposeStack>()
+    val assigned = mutableSetOf<Int>()
+    for ((id, stack, covered) in ranked) {
+        val unassigned = covered.filter { it !in assigned }
+        if (unassigned.size >= 2) {
+            chosen += IabPurposeStack(id, stack.name.orEmpty(), stack.description.orEmpty(), others.filter { it in unassigned })
+            assigned += unassigned
+        }
+    }
+    val standalone = purposeIds.filter { it == 1 } + others.filter { it !in assigned }
+    return IabPurposeGroups(chosen, standalone)
 }
 
 /** `AD_TECH_PROVIDER_PURPOSES` in `@inth/sdk-schema`: Accept All grants these for providers. */

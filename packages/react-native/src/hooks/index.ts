@@ -16,20 +16,43 @@ export {
 	useSetOverrides,
 } from './use-consent-actions';
 export { useConsentDecision } from './use-consent-decision';
-export type { ConsentActions, SaveConsentsInput } from './use-consent-actions';
+export type {
+	ConsentActions,
+	SaveConsentsInput,
+	SaveConsentsOptions,
+} from './use-consent-actions';
+export {
+	useConsentSession,
+	useContinue,
+	useControl,
+	useEnvelope,
+	useHas,
+	useSessionText,
+} from './use-consent-session';
+export type { ConsentControl, ContinueOptions } from './use-consent-session';
 export { useConsentSelector } from './use-consent-selector';
 export { useConsentStatus } from './use-consent-status';
-export { useIsTrackingAllowed } from './use-is-tracking-allowed';
-export { useTrackingAuthorization } from './use-tracking-authorization';
-export { useTrackingRequest } from './use-tracking-request';
+export { useIsTrackingAllowed } from '../tracking/use-is-tracking-allowed';
+export { useTrackingAuthorization } from '../tracking/use-tracking-authorization';
+export { useTrackingRequest } from '../tracking/use-tracking-request';
 export type {
 	TrackingRequest,
 	TrackingRequestPreferences,
 	UseTrackingRequestOptions,
-} from './use-tracking-request';
+} from '../tracking/use-tracking-request';
 export { useConsentSafeArea } from './use-consent-safe-area';
 export type { ConsentSafeArea } from './use-consent-safe-area';
 export { useConsent } from './use-consent';
+export { useConsentEvents } from './use-consent-events';
+export { useOptIn, useOptOut, useOptOutState } from './use-opt-out';
+export {
+	useAdTechProviderAllowed,
+	useCodeVendors,
+	useIABVendorAllowed,
+	useSetAge,
+} from './use-gates';
+export type { CodeVendorsHandle } from './use-gates';
+export type { ConsentEventHandlers } from './use-consent-events';
 export {
 	useAdTechProviderConsent,
 	useIAB,

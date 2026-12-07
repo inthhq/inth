@@ -11,7 +11,7 @@ Inth gates YouTube videos by wrapping the iframe in your framework's `ConsentGat
 
 ## Configure the video
 
-Pick an embeddable video ID and the consent category that matches your policy. This example uses `marketing` because the YouTube player can set advertising identifiers; use `measurement` or another category if your policy requires it.
+Pick an embeddable video ID and the consent category that matches your policy. This example uses `marketing` because the YouTube player can set advertising identifiers; use `analytics` or another category if your policy requires it.
 
 ```ts title="src/embed-config.ts"
 export const embedCategory = 'marketing' as const;

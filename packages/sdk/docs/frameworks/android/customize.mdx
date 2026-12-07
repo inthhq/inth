@@ -17,8 +17,6 @@ Pass a `ConsentTheme` to `InthConsent` (or `attachConsent`) to match Inth's nati
 | Page gutters, section gaps, and padding | `spacing` |
 | Type sizes and font families | `typography` |
 | Per-part overrides (such as decision buttons) | `slots` |
-| Provider attribution name and mark | `branding` |
-| First-layer container (`page`, `sheet`, or `prompt`) | `firstLayer` |
 | Stock color palette (`system` or `c15t`) | `appearance` |
 | Save Settings button placement | `savePlacement` |
 | Fully app-owned controls | [Build your own UI](/docs/frameworks/android/headless) |
@@ -60,6 +58,12 @@ Token names match web tokens: `colors.primary` maps to `--inth-primary`, `radius
 
 `spacing` controls page gutters, section gaps, and footer/notice padding without shrinking touch targets. `radius.md` rounds buttons and cards (`radius.sm` and `radius.lg` inherit it until set). `slots` (`ConsentBannerTitle`, `ConsentBannerDescription`, `ButtonPrimary`, `ButtonSecondary`) override `color`, `backgroundColor`, `borderRadius`, and `fontSize` for one part.
 
+## Follow the policy's look
+
+A policy can carry an `appearance` from the policy editor: light and dark palettes, a button style (`filled`, `outlined` or `ghost`), an emphasis (`equal` or `accept`), and button and card radii. The screens draw it as the web does. The palette's `button` colors links, Accept and Reject; `surface`, `text` and `textMuted` color the screens. A link or outlined label whose color would not read on the surface falls back to the text color, or to black or white. On the first layer, Accept, Reject and a notice's acknowledgement wear the button style, and Customize stays quiet. `emphasis: accept` makes Reject quiet too.
+
+The policy fills only what your theme leaves at its stock value. Any color, radius or slot you set in code or in the manifest wins, field by field. Your text color stays only where it reads at 4.5:1 on both the card surface and the page canvas under it; otherwise the policy's text color is used if it reads on both, and your color stays if neither does. Your `radius.lg` rounds the card when the policy also sets a radius. A field set to exactly its stock value counts as unset and takes the policy's. A scheme the policy has no palette for keeps the stock colors.
+
 ## Place Save Settings
 
 ```kotlin
@@ -68,27 +72,35 @@ ConsentTheme.current = ConsentTheme(savePlacement = ConsentTheme.SavePlacement.B
 
 Privacy Settings pins Reject All and Accept All together at the bottom. Save sits in the top app bar by default to leave more room for the list. Set `Bottom` to render a full-width Save Settings button below them; large font scales always move Save to the bottom.
 
-## Choose a first-layer layout
+## Choose the full page or the card
+
+Your app chooses how the first layer and the notice show. The full page is the default; the card is the option:
 
 ```kotlin
-ConsentTheme.current = ConsentTheme(firstLayer = ConsentTheme.FirstLayer.Sheet)
+ConsentTheme.current = ConsentTheme(presentation = ConsentTheme.Presentation.Card)
 ```
 
-Every layout shows the same copy, partner link, and equal Accept all and Reject all actions:
+The policy's layout settings (its container, position and edge style) don't apply on mobile. Its blocking rule does, under both presentations: a policy that blocks the app waits for a choice, and one that doesn't gives a close button that records nothing.
 
-| Layout | Behavior |
-| --- | --- |
-| `page` | Full-screen page (default). |
-| `sheet` | Floating bottom sheet over a dimmed app background. |
-| `prompt` | Centered alert-style card over a dimmed app background. |
+### The full page
 
-Privacy Settings opened from Customize always fills the screen. At accessibility font sizes, every layout becomes `page` so decisions follow text in one scroll. Under an IAB TCF policy on wide windows such as tablets, `sheet` and `prompt` expand to `page`.
+Under every policy, the stock first layer is a full-screen page, centred as on iOS: your brand's mark, the title, the policy's text, its switches and links, then a pinned footer with **Customize** on its own row and **Reject all** beside **Accept all** at equal weight. Customize unfolds Privacy Settings in place under every policy, as the web banner does: the first layer's title stays at the top, the settings open under it, and Reject all and Accept all keep their first-layer look over **Save**.
 
-`appearance` picks the stock palette. `system` (default) uses platform backgrounds and text colors with your app theme's `colorPrimary` accent, centers the page, and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. `sheet` and `prompt` always use system colors and draw Accept all and Reject all as tinted surfaces rather than `ButtonPrimary` fills. Explicit colors always win.
+A notice is a full page too: its title and text, its switches and links, then **Customize** over the acknowledgement. A notice never blocks the app, so it always has a close button. Closing it records nothing; the notice stays owed but does not show again by itself until you call `presentPrompt()`.
+
+A policy that does not require blocking the app gives the page a close button at its top end. It closes the page without recording a choice. The prompt stays owed but does not open by itself again until the policy changes or you call `presentPrompt()`. Where the site's presentation offers Close, the button is that Close instead, and the policy decides what closing records. A policy that blocks the app has no close button, and system Back does not close it either.
+
+### The card
+
+`Presentation.Card` shows the first layer and the notice as a rounded card at the bottom of the screen: a header with your mark and name, the title, the policy's text, under an IAB TCF policy the TCF disclosure, the switches and links, the privacy policy link, then the same actions as the page. The "Consent by" pill floats just above the card's top edge at the end side. Under a policy that doesn't block, the app stays usable around the card, which has a close button at its top end. Under a policy that blocks, a scrim covers the app and the card waits for a choice: no close button, and Back does nothing. Customize opens Privacy Settings as a full page. A core without a policies session always gets the full page.
+
+A policy rule's `surface` reaches `inth-core` as `snapshot.resolution.surface`, with the phone layout it resolves to as `snapshot.resolution.layout`. Read `resolution.layout` if you present your own UI.
+
+`appearance` picks the stock palette. `system` (default) uses platform backgrounds and text colors with your app theme's `colorPrimary` accent. Every appearance centers the page and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. Explicit colors always win.
 
 ## Separate app identity from attribution
 
-`brand` identifies your app above the headline. `branding` identifies the consent provider beneath the actions: `ConsentTheme.Branding.Inth` (default), `ConsentTheme.Branding.C15t`, or `ConsentTheme.Branding.Custom(name, markResId)`. Set `showsBranding = false` to hide provider attribution.
+`brand` identifies your app above the headline. The "Consent by" tag, a small pill floating just above the actions at the end side, is not yours to change: your Inth backend decides it, as on the web. A project set to `branding: none` hides it, and the page then shows no logo above the headline unless you set a brand mark or your app has a launcher icon; any other setting shows the Inth mark. `ConsentTheme.branding`, `showsBranding` and the `BRANDING*` metadata keys are deprecated and have no effect.
 
 ## Configure via application metadata
 
@@ -109,12 +121,9 @@ An explicit `theme` argument takes priority over `ConsentTheme.current` and mani
 | `com.inth.consent.BRAND_NAME`, `BRAND_MARK` | App name and drawable resource |
 | `com.inth.consent.BRAND` | `false` hides app identity |
 | `com.inth.consent.HEADLINE`, `INTRODUCTION` | First-layer copy |
-| `com.inth.consent.FIRST_LAYER` | `page`, `sheet`, or `prompt` |
 | `com.inth.consent.APPEARANCE` | `system` or `c15t` |
 | `com.inth.consent.SAVE_PLACEMENT` | `top` or `bottom` |
-| `com.inth.consent.BRANDING_PROVIDER` | `inth` or `c15t` |
-| `com.inth.consent.BRANDING_NAME`, `BRANDING_MARK` | Custom provider name and drawable |
-| `com.inth.consent.BRANDING` | `false` hides provider attribution |
+| `com.inth.consent.PRESENTATION` | `fullPage` (default) or `card`. Without it, the older `FIRST_LAYER` key is read: `page` is the full page, `sheet` and `prompt` the card |
 
 ## Know where copy comes from
 

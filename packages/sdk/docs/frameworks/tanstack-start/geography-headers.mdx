@@ -12,7 +12,7 @@ The server helpers read request headers directly and never look up visitor IP ad
 
 ## Which headers are read
 
-`consentRequestMiddleware`, `createConsentStateHandler`, `resolveConsent`, and the `/api/inth/v1/consent/init` route check these headers in priority order, using the first value found:
+`inthMiddleware`, `createConsentStateHandler`, `resolveConsent`, and the `/api/inth/v1/consent/init` route check these headers in priority order, using the first value found:
 
 | Input | Headers, highest priority first | Set by |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Vercel adds country and region headers automatically. Cloudflare adds `cf-ipcoun
 
 ## Read the headers once per request
 
-`createConsentStateHandler` and `createConsentRoute` read these headers automatically, so the [quickstart](/docs/frameworks/tanstack-start/quickstart) needs no middleware. Register `consentRequestMiddleware` in `src/start.ts` when your own server code needs resolved location context, or to force a location globally:
+`createConsentStateHandler` and `createConsentRoute` read these headers automatically, so the [quickstart](/docs/frameworks/tanstack-start/quickstart) needs no middleware. Register `inthMiddleware` in `src/start.ts` when your own server code needs resolved location context, or to force a location globally:
 
 <include src="../../shared/examples/tanstack-start/start.mdx" />
 
@@ -48,7 +48,7 @@ The middleware sets no cookie. The visitor's subject ID (`sub_...`) lives inside
 
 If a subject ID contains an unpaired UTF-16 surrogate such as `'sub_\uD800'`, Start's server-to-client serialization replaces it with U+FFFD while valid Unicode passes through unchanged. When `localStorage` holds the browser copy, Inth uses the original ID; if cookies are the only copy, the browser adopts the serialized ID.
 
-Shared caches can store any response whose `Cache-Control` omits `private` and `no-store` (`private="Set-Cookie"` alone is not enough), and CDNs prioritize `CDN-Cache-Control`, `Vercel-CDN-Cache-Control`, `Cloudflare-CDN-Cache-Control`, and `Surrogate-Control`. Whenever `resolveConsent` reads visitor cookies for a page, `consentRequestMiddleware` sets `Cache-Control: private`, removes `public`, `s-maxage`, `proxy-revalidate`, and CDN cache headers, while preserving browser directives such as `max-age` and `no-cache`.
+Shared caches can store any response whose `Cache-Control` omits `private` and `no-store` (`private="Set-Cookie"` alone is not enough), and CDNs prioritize `CDN-Cache-Control`, `Vercel-CDN-Cache-Control`, `Cloudflare-CDN-Cache-Control`, and `Surrogate-Control`. Whenever `resolveConsent` reads visitor cookies for a page, `inthMiddleware` sets `Cache-Control: private`, removes `public`, `s-maxage`, `proxy-revalidate`, and CDN cache headers, while preserving browser directives such as `max-age` and `no-cache`.
 
 Responses from `createConsentRoute()` keep their own headers: `/v1/consent/manifest` is public and cacheable, while `/v1/consent/init` is private. To cache shared HTML for all visitors, pass `shared: true` to `resolveConsent`.
 
@@ -68,7 +68,7 @@ What happens next depends on your [rendering setup](/docs/frameworks/tanstack-st
 | --- | --- |
 | `createConsentStateHandler` and `resolveConsent` | Resolves policy on the Start server from the bundled or cached manifest. Manifest fetches to Inth send no visitor location, only headers listed in `forwardHeaders` |
 | `/api/inth/v1/consent/init` from `createConsentRoute` | Resolves policy on the Start server from request headers for browser init |
-| `createConsentRoute({ proxy: true })` | Forwards location headers, `accept-language`, `sec-gpc`, `user-agent`, `origin`, `sec-fetch-site`, and `referer` to Inth on proxied requests such as `POST /v1/consent/records` |
+| `createConsentRoute({ proxy: true })` | Forwards location headers, `accept-language`, `sec-gpc`, `user-agent`, `origin`, `sec-fetch-site`, and `referer` to Inth on proxied requests such as `POST /v1/consent/commands` |
 | State without `routePrefix` | Browser calls `/v1/consent/init` on your Inth project directly, and Inth reads its own edge headers |
 
 ## Forwarding headers are ignored by default
@@ -87,7 +87,7 @@ Generic headers (`x-country-code`, `x-country`, `x-region-code`) reflect client 
 
 Pass `country`, `region`, or `language` to override detected values:
 
-- `consentRequestMiddleware({ country: 'DE' })` applies to every request.
+- `inthMiddleware({ country: 'DE' })` applies to every request.
 - `createConsentStateHandler({ country: 'DE' })` applies to that server function (`country` and `language` only).
 - `InthProvider` accepts `options={{ overrides: { country, region, language } }}` for client-side overrides after hydration.
 
@@ -104,7 +104,7 @@ curl -s -H 'x-inth-country: DE' http://localhost:3000/ | grep -c consent-banner-
 curl -s -H 'x-inth-country: US' -H 'x-inth-region: CA' http://localhost:3000/ | grep -c consent-banner-root
 ```
 
-The first command outputs `1` under an EU opt-in policy; the second matches your California rule. With the consent route mounted, send the same headers to `/api/inth/v1/consent/init` to inspect the JSON `location` and `policyResolution`.
+The first command outputs `1` under an EU opt-in policy; the second matches your California rule. With the consent route mounted, send the same headers to `/api/inth/v1/consent/init` to inspect the resolved policy and location.
 
 ## Verify
 

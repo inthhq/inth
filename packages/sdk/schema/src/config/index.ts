@@ -1,18 +1,10 @@
-import type { PolicyRuleModel } from '../shared/policy-rule';
+import type { PolicyRuleModel } from '../shared/policy/policy-rule.model';
 
 export type ButtonVariant = 'primary' | 'neutral';
 
 export type ButtonMode = 'filled' | 'stroke' | 'lighter' | 'ghost';
 
-export type ConsentActiveUI = 'banner' | 'manager' | null;
-
-export type ConsentBannerPosition =
-	| 'top-left'
-	| 'top-right'
-	| 'bottom-left'
-	| 'bottom-right';
-
-export type ConsentManagerMode = 'dialog' | 'sidebar-left' | 'sidebar-right';
+export type ConsentActiveUI = 'banner' | 'dialog' | null;
 
 export type ConsentLegalLinkKey =
 	| 'privacyPolicy'
@@ -36,27 +28,27 @@ export type ConsentLegalLinks = Partial<
  */
 export type PolicyModel = PolicyRuleModel;
 
-export type ConsentDialogTriggerPosition =
+export type ConsentBannerTriggerPosition =
 	| 'top-left'
 	| 'top-right'
 	| 'bottom-left'
 	| 'bottom-right';
 
-export type ConsentDialogTriggerVisibility =
+export type ConsentBannerTriggerVisibility =
 	| 'always'
 	| 'after-consent'
 	| 'never';
 
-export type ConsentDialogTriggerSize = 'sm' | 'md' | 'lg';
+export type ConsentBannerTriggerSize = 'sm' | 'md' | 'lg';
 
-export type ConsentDialogTriggerIcon = 'fingerprint' | 'settings' | 'branding';
+export type ConsentBannerTriggerIcon = 'fingerprint' | 'settings' | 'branding';
 
 /** Standard consent category keys aligned with GDPR purpose groups. */
 export type ConsentCategory =
 	| 'necessary'
 	| 'functionality'
 	| 'experience'
-	| 'measurement'
+	| 'analytics'
 	| 'marketing';
 
 export interface ConsentComponentSlots<T = Record<string, unknown>> {
@@ -67,11 +59,17 @@ export interface ConsentComponentSlots<T = Record<string, unknown>> {
 		header?: T;
 		title?: T;
 		footer?: T;
-		actions?: T;
 		actionGroup?: T;
+		/** The rights links row in `ConsentWidget` (React and Vue). */
 		rights?: T;
 		rightLink?: T;
 		overlay?: T;
+		/** The options Customize opens in place, and a side Drawer's scroll area. */
+		expand?: T;
+		/** One statutory rights row and its segmented control. */
+		rightsRow?: T;
+		/** "Save choices" in an expanded panel or a side Drawer. */
+		saveButton?: T;
 	};
 	dialog?: {
 		root?: T;
@@ -81,12 +79,44 @@ export interface ConsentComponentSlots<T = Record<string, unknown>> {
 		title?: T;
 		content?: T;
 		overlay?: T;
+		/** The dialog's footer: Done, or Reject all, Accept all and Save choices. */
+		footer?: T;
+		/** One statutory rights row in the dialog. */
+		rightsRow?: T;
+		/** The receipt line under the rights rows. */
+		receipt?: T;
+		/** The Preferences row, an accordion on desktop and a sheet on phone. */
+		preferencesRow?: T;
+		/** The bordered group of cookie categories. */
+		categoryGroup?: T;
+		/** A category's vendor table. */
+		vendorTable?: T;
+		/** A nested phone sheet over the dialog. */
+		sheet?: T;
+		/** Done, in the dialog and its sheets. */
+		doneButton?: T;
+		/** Save choices in the EU dialog. */
+		saveButton?: T;
 	};
 	manager?: {
 		root?: T;
+		optOut?: T;
+		optOutStatus?: T;
 		footer?: T;
 		actions?: T;
 		actionGroup?: T;
+	};
+	'opt-out-confirmation'?: {
+		root?: T;
+		card?: T;
+		header?: T;
+		title?: T;
+		status?: T;
+		description?: T;
+		footer?: T;
+		doneButton?: T;
+		preferencesLink?: T;
+		overlay?: T;
 	};
 	/** The placeholder `ConsentGate` renders while its category is denied. */
 	'consent-gate'?: {
@@ -110,7 +140,7 @@ export interface ConsentComponentSlots<T = Record<string, unknown>> {
 		root?: T;
 		icon?: T;
 		text?: T;
-		/** Toolbar group rendered by `ConsentDialogTriggerToolbar`. */
+		/** Toolbar group rendered by `ConsentBannerTriggerToolbar`. */
 		toolbar?: T;
 		/** One action button inside the trigger toolbar. */
 		toolbarItem?: T;
@@ -147,15 +177,6 @@ export interface ConsentComponentSlots<T = Record<string, unknown>> {
 	description?: {
 		banner?: T;
 		dialog?: T;
-		manager?: T;
-	};
-	tag?: {
-		banner?: T;
-		dialog?: T;
-		manager?: T;
-		'iab-banner'?: T;
-		'iab-dialog'?: T;
-		content?: T;
 	};
 	link?: {
 		banner?: T;
@@ -260,15 +281,17 @@ export const CONSENT_COMPONENT_SLOT_KEY_MAP = {
 	},
 	banner: {
 		actionGroup: true,
-		actions: true,
 		card: true,
 		cardShell: true,
+		expand: true,
 		footer: true,
 		header: true,
 		overlay: true,
 		rightLink: true,
 		rights: true,
+		rightsRow: true,
 		root: true,
+		saveButton: true,
 		title: true,
 	},
 	button: {
@@ -283,16 +306,24 @@ export const CONSENT_COMPONENT_SLOT_KEY_MAP = {
 	description: {
 		banner: true,
 		dialog: true,
-		manager: true,
 	},
 	dialog: {
 		card: true,
+		categoryGroup: true,
 		container: true,
 		content: true,
+		doneButton: true,
+		footer: true,
 		header: true,
 		overlay: true,
+		preferencesRow: true,
+		receipt: true,
+		rightsRow: true,
 		root: true,
+		saveButton: true,
+		sheet: true,
 		title: true,
+		vendorTable: true,
 	},
 	'iab-banner': {
 		actionGroup: true,
@@ -369,20 +400,26 @@ export const CONSENT_COMPONENT_SLOT_KEY_MAP = {
 		actionGroup: true,
 		actions: true,
 		footer: true,
+		optOut: true,
+		optOutStatus: true,
 		root: true,
+	},
+	'opt-out-confirmation': {
+		card: true,
+		description: true,
+		doneButton: true,
+		footer: true,
+		header: true,
+		overlay: true,
+		preferencesLink: true,
+		root: true,
+		status: true,
+		title: true,
 	},
 	switch: {
 		root: true,
 		thumb: true,
 		track: true,
-	},
-	tag: {
-		banner: true,
-		content: true,
-		dialog: true,
-		'iab-banner': true,
-		'iab-dialog': true,
-		manager: true,
 	},
 	trigger: {
 		icon: true,
@@ -432,17 +469,32 @@ export interface ConsentConfig<T = Record<string, unknown>> {
 		regionCode?: string | null;
 	};
 	disableAnimation?: boolean;
+	/**
+	 * Traps focus in the IAB banner and dialog and in the opt-out and
+	 * opt-in confirmations. The stock banner traps focus only when it blocks
+	 * (`blockUntilChoice`); the stock dialog always does.
+	 */
 	trapFocus?: boolean;
+	/**
+	 * Locks page scroll while the IAB banner or dialog is open. With
+	 * `trapFocus`, it sets one blocking mode (backdrop, scroll lock and focus
+	 * trap), and `false` in either turns blocking off. A component's own
+	 * `scrollLock` or `trapFocus` prop wins over it, and an explicit
+	 * `presentation.prompt.blockUntilChoice` or
+	 * `presentation.preferences.blocking` wins over both. The stock banner
+	 * blocks only with `blockUntilChoice`; the stock dialog always does.
+	 */
+	scrollLock?: boolean;
 	/** Provider-level legal link URLs (labels come from init translations). */
 	legalLinks?: ConsentLegalLinks;
-	/** Which legal links render per surface (`undefined` = none). */
+	/**
+	 * Which legal links each surface renders. Unset shows the surface's
+	 * stock links, and a list shows only the links it names, so an empty
+	 * list shows none. `null` reads as unset, because the config's
+	 * defaults fill it.
+	 */
 	bannerLegalLinks?: ConsentLegalLinkKey[] | null;
 	dialogLegalLinks?: ConsentLegalLinkKey[] | null;
-	hideBranding?: boolean;
-	bannerHideBranding?: boolean;
-	dialogHideBranding?: boolean;
-	iabBannerHideBranding?: boolean;
-	iabDialogHideBranding?: boolean;
 	showTrigger?: boolean;
 	dialogShowTrigger?: boolean;
 	iabDialogShowTrigger?: boolean;
@@ -453,40 +505,32 @@ export interface ConsentConfig<T = Record<string, unknown>> {
 	iabDialogModels?: PolicyModel[];
 	bannerUiSource?: string;
 	dialogUiSource?: string;
-	/**
-	 * Viewport corner for the consent banner root.
-	 * @default 'bottom-left'
-	 */
-	bannerPosition?: ConsentBannerPosition;
-	/**
-	 * How the preference manager is presented when `activeUI` is `manager`.
-	 * @default 'dialog'
-	 */
-	managerMode?: ConsentManagerMode;
-	triggerDefaultPosition?: ConsentDialogTriggerPosition;
+	triggerDefaultPosition?: ConsentBannerTriggerPosition;
 	triggerPersistPosition?: boolean;
-	triggerShowWhen?: ConsentDialogTriggerVisibility;
-	/**
-	 * The trigger's accessible name. Defaults to the active language's
-	 * `trigger.label` translation.
-	 */
-	triggerAriaLabel?: string;
-	triggerSize?: ConsentDialogTriggerSize;
-	triggerIcon?: ConsentDialogTriggerIcon;
+	triggerShowWhen?: ConsentBannerTriggerVisibility;
+	triggerSize?: ConsentBannerTriggerSize;
+	triggerIcon?: ConsentBannerTriggerIcon;
 	/** CSS custom property values applied as `--{key}` on `:root`. */
 	tokens?: Partial<
 		Record<
 			| 'inth-primary'
 			| 'inth-primary-hover'
+			| 'inth-primary-text'
+			| 'inth-primary-tint'
+			| 'inth-danger'
 			| 'inth-surface'
 			| 'inth-surface-hover'
 			| 'inth-border'
 			| 'inth-border-hover'
+			| 'inth-border-strong'
 			| 'inth-text'
 			| 'inth-text-muted'
 			| 'inth-text-on-primary'
 			| 'inth-overlay'
+			| 'inth-overlay-block'
+			| 'inth-overlay-block-solid'
 			| 'inth-switch-track'
+			| 'inth-switch-track-off'
 			| 'inth-switch-track-active'
 			| 'inth-switch-thumb'
 			| 'inth-font-family'
@@ -508,6 +552,8 @@ export interface ConsentConfig<T = Record<string, unknown>> {
 			| 'inth-radius-md'
 			| 'inth-radius-lg'
 			| 'inth-radius-full'
+			| 'inth-radius-container'
+			| 'inth-radius-nested'
 			| 'inth-shadow-sm'
 			| 'inth-shadow-md'
 			| 'inth-shadow-lg'
@@ -516,6 +562,7 @@ export interface ConsentConfig<T = Record<string, unknown>> {
 			| 'inth-duration-slow'
 			| 'inth-easing'
 			| 'inth-easing-out'
+			| 'inth-easing-out-strong'
 			| 'inth-easing-in'
 			| 'inth-easing-in-out'
 			| 'inth-easing-spring',
@@ -526,4 +573,4 @@ export interface ConsentConfig<T = Record<string, unknown>> {
 	components?: ConsentComponentSlots<T>;
 }
 
-export { DEFAULT_BANNER_POSITION, defaultConsentConfig } from './defaults';
+export { defaultConsentConfig } from './defaults';

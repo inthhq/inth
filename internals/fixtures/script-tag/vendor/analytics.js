@@ -1,5 +1,5 @@
 // Stands in for an analytics SDK such as gtag.js. It only runs once the
-// `measurement` category is granted; the page's `scripts` entry says so.
+// `analytics` category is granted; the page's `scripts` entry says so.
 (() => {
 	window.exampleAnalytics = {
 		loadedAt: new Date().toISOString(),

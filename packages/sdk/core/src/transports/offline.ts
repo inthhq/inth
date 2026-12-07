@@ -27,7 +27,6 @@ import {
 	writePolicyResolutionWire,
 } from '@inth/sdk-schema/types';
 
-import { warnNoConsentRecordsInDevelopment } from '../libs/no-records-warning';
 import type {
 	InitContext,
 	KernelBranding,
@@ -35,10 +34,10 @@ import type {
 	KernelTransport,
 	SavePayload,
 	SaveResult,
-} from '../types';
-import { DEFAULT_BRANDING } from '../types';
+} from '../consent-kernel.model';
+import { DEFAULT_BRANDING } from '../consent-kernel.model';
+import { warnNoConsentRecordsInDevelopment } from '../libs/no-records-warning';
 import type { TransportInitResponse } from './init-output';
-import type { ProviderTransportFactory } from './mode';
 
 /** The offline transport's surface: every init carries `policyResolution`. */
 export interface OfflineKernelTransport extends KernelTransport {
@@ -85,11 +84,6 @@ export interface OfflineTransportOptions {
 	 * language; from then on it switches the copy like any other.
 	 */
 	detectedLanguage?: string;
-
-	/**
-	 * Brand identifier. Defaults to {@link DEFAULT_BRANDING}.
-	 */
-	branding?: KernelBranding;
 
 	/**
 	 * Whether IAB TCF is enabled. Affects whether matching policies
@@ -185,7 +179,8 @@ export const createOfflineTransport = function createOfflineTransport(
 	options: OfflineTransportOptions = {}
 ): OfflineKernelTransport {
 	const defaultLanguage = options.defaultLanguage ?? 'en';
-	const branding: KernelBranding = options.branding ?? DEFAULT_BRANDING;
+	// Only the Inth backend decides branding; offline there is none.
+	const branding: KernelBranding = DEFAULT_BRANDING;
 	const iabEnabled = options.iabEnabled === true;
 	const translations = normalizeTranslations(
 		options.translations,
@@ -236,41 +231,4 @@ export const createOfflineTransport = function createOfflineTransport(
 
 		// identify is a no-op in offline mode — no server to notify.
 	};
-};
-
-/**
- * Options for the deprecated {@link offline}.
- *
- * @deprecated See {@link offline}.
- */
-export interface OfflineModeOptions {
-	/** Rules to resolve; omitted, the recommended pack. */
-	policyRules?: PolicyRule[];
-	/** Hide the development warning that no consent records are kept. */
-	acknowledgeNoRecords?: boolean;
-}
-
-/**
- * A transport factory that resolves `policyRules` in the browser, kept on
- * `@inth/sdk/transports` only for `@inth/react-native`'s web tests.
- * Providers take `mode: testing()` from a `/testing` entry.
- *
- * @deprecated Remove once `@inth/react-native` no longer imports it.
- * @param options - The rules to resolve and `acknowledgeNoRecords`.
- * @returns A provider transport factory reporting `kind: 'offline'`.
- */
-export const offline = function offline(
-	options: OfflineModeOptions = {}
-): ProviderTransportFactory {
-	return Object.assign(
-		(context: Parameters<ProviderTransportFactory>[0]): KernelTransport =>
-			createOfflineTransport({
-				acknowledgeNoRecords: options.acknowledgeNoRecords,
-				iabEnabled: context.iabEnabled,
-				policyRules: options.policyRules,
-				translations: context.translations,
-				translationsFor: context.translationsFor,
-			}),
-		{ kind: 'offline' as const }
-	);
 };

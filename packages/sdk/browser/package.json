@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk-browser",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"private": true,
 	"description": "Script-tag build of Inth for Webflow, WordPress, Framer, Squarespace and plain HTML. One script tag, script blocking and an optional IAB TCF build.",
 	"keywords": [
@@ -53,15 +53,13 @@
 	"sideEffects": [
 		"./dist/inth.js",
 		"./dist/inth.hosted.js",
-		"./dist/inth.commit.js",
-		"./dist/inth.records.js",
-		"./dist/inth.dialog.js",
-		"./dist/inth.local.js",
-		"./dist/inth.offline.js",
+		"./dist/inth.manifests.js",
 		"./dist/inth.iab.js",
 		"./dist/inth.headless.js",
 		"./dist/inth.devtools.js",
 		"./dist/inth.gpp.js",
+		"./dist/inth.agent.js",
+		"./dist/inth.session.js",
 		"**/*.css"
 	],
 	"main": "./dist/index.js",
@@ -102,13 +100,13 @@
 		"./styles.css": "./dist/inth.css",
 		"./inth.js": "./dist/inth.js",
 		"./inth.hosted.js": "./dist/inth.hosted.js",
-		"./inth.commit.js": "./dist/inth.commit.js",
-		"./inth.records.js": "./dist/inth.records.js",
-		"./inth.dialog.js": "./dist/inth.dialog.js",
+		"./inth.manifests.js": "./dist/inth.manifests.js",
 		"./inth.testing.js": "./dist/inth.testing.js",
 		"./inth.headless.js": "./dist/inth.headless.js",
 		"./inth.devtools.js": "./dist/inth.devtools.js",
 		"./inth.gpp.js": "./dist/inth.gpp.js",
+		"./inth.agent.js": "./dist/inth.agent.js",
+		"./inth.session.js": "./dist/inth.session.js",
 		"./iab": {
 			"types": "./dist-types/iab.d.ts",
 			"import": "./dist/iab.js",
@@ -120,15 +118,10 @@
 			"types": "./dist-types/postcss-tailwind3.d.ts",
 			"import": "./dist/postcss-tailwind3.js",
 			"default": "./dist/postcss-tailwind3.js"
-		},
-		"./prefetch": {
-			"types": "./dist-types/prefetch.d.ts",
-			"import": "./dist/prefetch.js",
-			"default": "./dist/prefetch.js"
 		}
 	},
 	"scripts": {
-		"build": "pnpm run prebuild && rslib build && bun scripts/copy-styles.ts && node ../../../scripts/normalize-dist-types.mjs",
+		"build": "pnpm run prebuild && rslib build && bun scripts/copy-styles.ts && node ../../../scripts/normalize-dist-types.mjs && vpx scripts/verify-dist-chunks.ts dist",
 		"check-types": "pnpm run prebuild && tsrs --noEmit",
 		"dev": "sh -c 'pnpm run prebuild && rslib build --no-dts --no-clean && rslib build --watch --no-dts --no-clean'",
 		"fmt": "vp fmt -c ../../../oxfmt.sdk.config.ts .",

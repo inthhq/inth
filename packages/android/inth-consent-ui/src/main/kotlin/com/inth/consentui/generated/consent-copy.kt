@@ -36,8 +36,8 @@ data class ConsentCopy(
     val functionalityTitle: String,
     /** `consentTypes.experience.title` */
     val experienceTitle: String,
-    /** `consentTypes.measurement.title` */
-    val measurementTitle: String,
+    /** `consentTypes.analytics.title` */
+    val analyticsTitle: String,
     /** `consentTypes.marketing.title` */
     val marketingTitle: String,
     /** `native.introduction` */
@@ -60,8 +60,8 @@ data class ConsentCopy(
     val functionalityDescription: String,
     /** `native.experienceDescription` */
     val experienceDescription: String,
-    /** `native.measurementDescription` */
-    val measurementDescription: String,
+    /** `native.analyticsDescription` */
+    val analyticsDescription: String,
     /** `native.marketingDescription` */
     val marketingDescription: String,
     /** `native.restrictedByGpc` */
@@ -80,6 +80,34 @@ data class ConsentCopy(
     val dismissFailed: String,
     /** `native.actionTimeInvalid` */
     val actionTimeInvalid: String,
+    /** `rights.optOut` */
+    val optOutTitle: String,
+    /** `rights.preferences` */
+    val managePreferences: String,
+    /** `optOut.statusRequest` */
+    val optOutStatusRequest: String,
+    /** `optOut.statusSignal` */
+    val optOutStatusSignal: String,
+    /** `native.optOutReceiptDevice` */
+    val optOutReceiptDevice: String,
+    /** `native.optOutReceiptDeviceWithRights` */
+    val optOutReceiptDeviceWithRights: String,
+    /** `native.optOutReceiptAccount` */
+    val optOutReceiptAccount: String,
+    /** `native.optOutReceiptAccountWithRights` */
+    val optOutReceiptAccountWithRights: String,
+    /** `optOut.rightsAll` */
+    val optOutRightsAll: String,
+    /** `optOut.rightsSaleAndShare` */
+    val optOutRightsSaleAndShare: String,
+    /** `optOut.rightsSaleAndTargetedAds` */
+    val optOutRightsSaleAndTargetedAds: String,
+    /** `optOut.recordedLabel` */
+    val optOutRecorded: String,
+    /** `optOut.referenceLabel` */
+    val optOutReference: String,
+    /** `optOut.done` */
+    val optOutDone: String,
 ) {
     companion object {
         /** Every language code with generated copy, sorted. */
@@ -108,14 +136,14 @@ data class ConsentCopy(
             customize = "Customize",
             save = "Save Settings",
             acknowledge = "OK",
-            securedBy = "Secured by",
+            securedBy = "Consent by",
             headline = "We value your privacy",
             noticeTitle = "Privacy notice",
             privacySettings = "Privacy Settings",
             necessaryTitle = "Strictly Necessary",
             functionalityTitle = "Functionality",
             experienceTitle = "Experience",
-            measurementTitle = "Analytics",
+            analyticsTitle = "Analytics",
             marketingTitle = "Marketing",
             introduction = "We use data to improve your experience, measure how the app is used and show relevant advertising.",
             firstLayerDescription = "You decide which uses to allow, and you can change your mind at any time in Privacy Settings.",
@@ -127,7 +155,7 @@ data class ConsentCopy(
             necessaryDescription = "Required for the app to work.",
             functionalityDescription = "Remember your settings and choices.",
             experienceDescription = "Adapt the app to how you use it.",
-            measurementDescription = "Help us understand how the app is used.",
+            analyticsDescription = "Help us understand how the app is used.",
             marketingDescription = "Show advertising relevant to you.",
             restrictedByGpc = "Off because your device sends a Global Privacy Control signal.",
             notOffered = "Not offered where you are.",
@@ -137,6 +165,20 @@ data class ConsentCopy(
             saveFailed = "Couldn't save your choices. Nothing changed on this device.",
             dismissFailed = "Couldn't dismiss this notice. Nothing changed on this device.",
             actionTimeInvalid = "Couldn't save because this device's date and time look wrong. Fix them in Settings first.",
+            optOutTitle = "Do Not Sell or Share My Personal Information",
+            managePreferences = "Manage preferences",
+            optOutStatusRequest = "Opt-out request honored",
+            optOutStatusSignal = "Opt-out preference signal honored",
+            optOutReceiptDevice = "You're opted out on this device.",
+            optOutReceiptDeviceWithRights = "You're opted out of {rights} on this device.",
+            optOutReceiptAccount = "You're opted out on this device and your account.",
+            optOutReceiptAccountWithRights = "You're opted out of {rights} on this device and your account.",
+            optOutRightsAll = "sale, sharing and targeted advertising",
+            optOutRightsSaleAndShare = "sale and sharing",
+            optOutRightsSaleAndTargetedAds = "sale and targeted advertising",
+            optOutRecorded = "Recorded",
+            optOutReference = "Reference",
+            optOutDone = "Done",
         )
 
         /**
@@ -170,7 +212,7 @@ data class ConsentCopy(
                 necessaryTitle = text("necessaryTitle") ?: return null,
                 functionalityTitle = text("functionalityTitle") ?: return null,
                 experienceTitle = text("experienceTitle") ?: return null,
-                measurementTitle = text("measurementTitle") ?: return null,
+                analyticsTitle = text("analyticsTitle") ?: return null,
                 marketingTitle = text("marketingTitle") ?: return null,
                 introduction = text("introduction") ?: return null,
                 firstLayerDescription = text("firstLayerDescription") ?: return null,
@@ -182,7 +224,7 @@ data class ConsentCopy(
                 necessaryDescription = text("necessaryDescription") ?: return null,
                 functionalityDescription = text("functionalityDescription") ?: return null,
                 experienceDescription = text("experienceDescription") ?: return null,
-                measurementDescription = text("measurementDescription") ?: return null,
+                analyticsDescription = text("analyticsDescription") ?: return null,
                 marketingDescription = text("marketingDescription") ?: return null,
                 restrictedByGpc = text("restrictedByGpc") ?: return null,
                 notOffered = text("notOffered") ?: return null,
@@ -192,6 +234,20 @@ data class ConsentCopy(
                 saveFailed = text("saveFailed") ?: return null,
                 dismissFailed = text("dismissFailed") ?: return null,
                 actionTimeInvalid = text("actionTimeInvalid") ?: return null,
+                optOutTitle = text("optOutTitle") ?: return null,
+                managePreferences = text("managePreferences") ?: return null,
+                optOutStatusRequest = text("optOutStatusRequest") ?: return null,
+                optOutStatusSignal = text("optOutStatusSignal") ?: return null,
+                optOutReceiptDevice = text("optOutReceiptDevice") ?: return null,
+                optOutReceiptDeviceWithRights = text("optOutReceiptDeviceWithRights") ?: return null,
+                optOutReceiptAccount = text("optOutReceiptAccount") ?: return null,
+                optOutReceiptAccountWithRights = text("optOutReceiptAccountWithRights") ?: return null,
+                optOutRightsAll = text("optOutRightsAll") ?: return null,
+                optOutRightsSaleAndShare = text("optOutRightsSaleAndShare") ?: return null,
+                optOutRightsSaleAndTargetedAds = text("optOutRightsSaleAndTargetedAds") ?: return null,
+                optOutRecorded = text("optOutRecorded") ?: return null,
+                optOutReference = text("optOutReference") ?: return null,
+                optOutDone = text("optOutDone") ?: return null,
             )
         }
     }

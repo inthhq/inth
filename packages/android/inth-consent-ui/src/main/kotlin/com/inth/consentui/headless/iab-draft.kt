@@ -96,6 +96,29 @@ class IabPurposeRow internal constructor(
     val onLegitimateInterestChange: (Boolean) -> Unit,
 ) : IabDefinition(entry, id)
 
+/**
+ * A vendor-list stack standing for several purposes, as the web's IAB dialog draws it: its name
+ * and description, one switch for the consents of its purposes, and the purposes themselves, each
+ * with its own consent and legitimate-interest switches.
+ *
+ * @property purposes The purposes this stack takes, ascending.
+ * @property partnersNote How many partners use any of its purposes, as one translated line.
+ * @property consent On when every purpose in it that a partner asks consent for is on. `null`
+ *   when no partner asks consent for any of them.
+ * @property onConsentChange Sets the consent of each of those purposes. Vendors stay as they are.
+ */
+@Stable
+class IabStackRow internal constructor(
+    val id: Int,
+    val name: String,
+    val description: String,
+    val purposes: List<IabPurposeRow>,
+    val partnersNote: String,
+    val consent: Boolean?,
+    val enabled: Boolean,
+    val onConsentChange: (Boolean) -> Unit,
+)
+
 /** One special feature with its opt-in switch. */
 @Stable
 class IabSpecialFeatureRow internal constructor(
@@ -212,10 +235,12 @@ class IabDraftHandle internal constructor(
     /** The draft this selection belongs to. Its `iabCopy` holds every IAB label. */
     val draft: ConsentDraft,
     val disclosure: IabPresentation,
+    /** Show the rows without letting them change: a policies session saves only its own controls, not these. */
+    internal val readOnly: Boolean = false,
 ) {
     private val copy: IabCopy get() = draft.iabCopy
     private val list get() = disclosure.list
-    private val enabled get() = draft.isEditable
+    private val enabled get() = draft.isEditable && !readOnly
 
     /** The staged selection. */
     val choices: IabChoices get() = draft.choices
@@ -281,6 +306,43 @@ class IabDraftHandle internal constructor(
             onConsentChange = { setPurposeConsent(id, it) },
             onLegitimateInterestChange = { setPurposeLegitimateInterest(id, it) })
     } }
+
+    /**
+     * Purpose 1, then the purposes no stack in [purposeStacks] takes, as the web's IAB dialog lists
+     * them before its stacks.
+     */
+    val standalonePurposes: List<IabPurposeRow> get() {
+        val ids = disclosure.purposeGroups.standalonePurposeIds.toSet()
+        return purposes.filter { it.id in ids }
+    }
+
+    /**
+     * The stacks that stand for this app's other purposes, the one covering the most first. Each
+     * holds its purposes' rows. The first layer names the same stacks.
+     */
+    val purposeStacks: List<IabStackRow> get() {
+        val rows = purposes.associateBy { it.id }
+        val selected = choices.purposeConsents
+        return disclosure.purposeGroups.stacks.map { stack ->
+            val inStack = stack.purposeIds.mapNotNull(rows::get)
+            val consentIds = inStack.filter { it.consentPartnerCount > 0 }.map { it.id }
+            IabStackRow(stack.id, stack.name, stack.description, inStack,
+                partnersNote = copy.format(copy.preferenceCenterPurposeItemPartners, mapOf("count" to "${partnerCount(stack.purposeIds)}")),
+                consent = if (consentIds.isEmpty()) null else selected.containsAll(consentIds),
+                enabled = enabled,
+                onConsentChange = { value ->
+                    draft.edit { c -> c.copy(purposeConsents = consentIds.fold(c.purposeConsents) { ids, id -> ids.select(id, value) }) }
+                })
+        }
+    }
+
+    /** Partners that use any of [purposeIds] on either basis: registered, custom and Google's providers. */
+    private fun partnerCount(purposeIds: List<Int>): Int {
+        val registered = disclosure.vendors.values.count { v -> purposeIds.any { it in v.consentPurposes || it in v.legitimateInterestPurposes } }
+        val custom = disclosure.customVendors.count { v -> purposeIds.any { it in v.purposes || it in v.legIntPurposes } }
+        val providers = if (purposeIds.any { it in disclosure.adTechProviderPurposeIds }) disclosure.adTechProviders.orEmpty().size else 0
+        return registered + custom + providers
+    }
 
     /** The special features some partner declares, each with an opt-in. */
     val specialFeatures: List<IabSpecialFeatureRow> get() = enabled.let { enabled -> disclosure.declaredSpecialFeatureIds.mapNotNull { id ->

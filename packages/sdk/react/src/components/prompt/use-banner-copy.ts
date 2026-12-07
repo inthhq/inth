@@ -1,25 +1,15 @@
 'use client';
 
-import { resolvePromptCopy } from '@inth/sdk/engine';
 import { useMemo } from 'react';
 
-import { useTranslations } from '~/component-hooks/use-translations';
-import { usePolicyRule } from '~/hooks';
+import { useSessionSurface } from '~/context/session-surface-context';
+import { useFirstLayer } from '~/session/hooks';
 
 /**
- * Title and description for the banner under the active policy prompt.
+ * Title, description, and prompt kind for the banner under the active
+ * policies session's first layer.
  *
- * @remarks
- * A notice prompt reads the `noticeTitle` and `noticeDescription` copy so
- * it informs rather than asks. Languages that have not translated the notice
- * copy fall back to their own choice copy, then to English.
- *
- * @returns The copy the banner should render when no props override it.
- *
- * @example
- * ```tsx
- * const { title, description } = useBannerCopy();
- * ```
+ * @returns The copy the banner renders from the policy's wording.
  * @public
  */
 export const useBannerCopy = function useBannerCopy(): {
@@ -27,10 +17,15 @@ export const useBannerCopy = function useBannerCopy(): {
 	description: string;
 	prompt: 'choice' | 'notice' | 'none';
 } {
-	const translations = useTranslations();
-	const { prompt } = usePolicyRule();
+	const session = useSessionSurface();
+	const firstLayer = useFirstLayer();
+	const prompt =
+		(session?.banner?.view.envelope ?? session?.envelope)?.firstLayer ??
+		firstLayer;
+	const title = session?.banner?.title?.text ?? session?.title ?? '';
+	const description = session?.banner?.body?.text ?? session?.description ?? '';
 	return useMemo(
-		() => ({ ...resolvePromptCopy(translations, prompt), prompt }),
-		[translations, prompt]
+		() => ({ description, prompt, title }),
+		[description, prompt, title]
 	);
 };

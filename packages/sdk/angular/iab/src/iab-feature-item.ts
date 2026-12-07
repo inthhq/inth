@@ -7,9 +7,9 @@ import {
 import { ɵresolveNoStyle as resolveNoStyle } from '@inth/angular';
 import type { ProcessedFeature } from '@inth/sdk/iab/headless';
 import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
-import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 
-import { ChevronRightIcon } from './iab-icons';
+import { ChevronRightIcon } from './chevron-right-icon';
 import { PREFERENCE_ITEM } from './iab-purpose-item';
 
 /**
@@ -33,35 +33,34 @@ import { PREFERENCE_ITEM } from './iab-purpose-item';
 			inthPreferenceItem
 			[(open)]="isExpanded"
 			[noStyle]="true"
-			[class]="cls(styles.purposeItem)"
+			[class]="cls(iabStyles.row)"
 			[attr.data-testid]="testId() ?? 'feature-item-' + feature().id"
 		>
-			<div [class]="cls(styles.purposeHeader)">
+			<div [class]="cls(iabStyles.rowMain)">
 				<button
 					inthPreferenceItemTrigger
-					[class]="cls(styles.purposeTrigger)"
+					[class]="cls(iabStyles.rowTrigger)"
 				>
 					<span inthPreferenceItemLeading>
 						<svg
 							inth-chevron-right-icon
-							aria-hidden="true"
-							[class]="cls(styles.purposeArrow)"
+							[class]="cls(iabStyles.chevron)"
 							[expanded]="isExpanded()"
 						></svg>
 					</span>
-					<div
+					<span
 						inthPreferenceItemHeader
-						[class]="cls(styles.purposeInfo)"
+						[class]="cls(iabStyles.rowMeta)"
 					>
-						<h3
+						<span
 							inthPreferenceItemTitle
-							[class]="cls(styles.purposeName)"
+							[class]="cls(iabStyles.rowTitle)"
 						>
 							{{ feature().name }}
-						</h3>
-						<p
+						</span>
+						<span
 							inthPreferenceItemMeta
-							[class]="cls(styles.purposeMeta)"
+							[class]="cls(iabStyles.rowSub)"
 						>
 							{{
 								t.purposeItem.partners.replace(
@@ -69,18 +68,18 @@ import { PREFERENCE_ITEM } from './iab-purpose-item';
 									'' + feature().vendors.length
 								)
 							}}
-						</p>
-					</div>
+						</span>
+					</span>
 				</button>
 			</div>
 
 			<div
 				inth-preference-item-content
-				[innerClassName]="cls(styles.purposeContent)"
+				[innerClassName]="cls(iabStyles.detailsBody)"
 				[noStyle]="resolvedNoStyle()"
 			>
 				<ng-template inthPreferenceItemBody>
-					<p [class]="cls(styles.purposeDescription)">
+					<p [class]="cls(iabStyles.detailsCopy, iabStyles.featureDesc)">
 						{{ feature().description }}
 					</p>
 
@@ -93,23 +92,24 @@ import { PREFERENCE_ITEM } from './iab-purpose-item';
 							>
 								<button
 									inthPreferenceItemTrigger
-									[class]="cls(styles.examplesToggle)"
+									[class]="cls(iabStyles.rowTrigger)"
 								>
 									<svg
 										inth-chevron-right-icon
-										aria-hidden="true"
-										style="height: 0.75rem; width: 0.75rem"
+										[class]="cls(iabStyles.chevron)"
 										[expanded]="showExamples()"
 									></svg>
-									{{ t.purposeItem.examples }}
-									({{ feature().illustrations.length }})
+									<span [class]="cls(iabStyles.rowTitle)">
+										{{ t.purposeItem.examples }}
+										({{ feature().illustrations.length }})
+									</span>
 								</button>
 								<div
 									inth-preference-item-content
 									[noStyle]="resolvedNoStyle()"
 								>
 									<ng-template inthPreferenceItemBody>
-										<ul [class]="cls(styles.examplesList)">
+										<ul [class]="cls(iabStyles.purposeSubList)">
 											@for (
 												illustration of feature().illustrations;
 												track illustration
@@ -132,23 +132,24 @@ import { PREFERENCE_ITEM } from './iab-purpose-item';
 							>
 								<button
 									inthPreferenceItemTrigger
-									[class]="cls(styles.vendorsToggle)"
+									[class]="cls(iabStyles.rowTrigger)"
 								>
 									<svg
 										inth-chevron-right-icon
-										aria-hidden="true"
-										style="height: 0.75rem; width: 0.75rem"
+										[class]="cls(iabStyles.chevron)"
 										[expanded]="showVendors()"
 									></svg>
-									{{ t.vendorList.iabVendorsHeading }}
-									({{ feature().vendors.length }})
+									<span [class]="cls(iabStyles.rowTitle)">
+										{{ t.vendorList.iabVendorsHeading }}
+										({{ feature().vendors.length }})
+									</span>
 								</button>
 								<div
 									inth-preference-item-content
 									[noStyle]="resolvedNoStyle()"
 								>
 									<ng-template inthPreferenceItemBody>
-										<ul [class]="cls(styles.examplesList)">
+										<ul [class]="cls(iabStyles.purposeSubList)">
 											@for (vendor of feature().vendors; track vendor.id) {
 												<li>{{ vendor.name }}</li>
 											}
@@ -175,7 +176,7 @@ export class IABFeatureItem {
 	readonly iabT = input.required<ResolvedIABCopy>();
 
 	/** @internal */
-	protected readonly styles = styles as Record<string, string | undefined>;
+	protected readonly iabStyles = iabStyles;
 	/** @internal */
 	protected readonly isExpanded = signal(false);
 	/** @internal */
@@ -184,7 +185,9 @@ export class IABFeatureItem {
 	protected readonly showVendors = signal(false);
 
 	/** @internal */
-	protected cls(name: string | undefined): string {
-		return this.resolvedNoStyle() ? '' : name || '';
+	protected cls(...names: (string | undefined)[]): string {
+		return this.resolvedNoStyle()
+			? ''
+			: names.filter((name): name is string => Boolean(name)).join(' ');
 	}
 }

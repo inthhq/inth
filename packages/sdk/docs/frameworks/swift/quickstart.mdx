@@ -9,7 +9,7 @@ Add a native consent prompt and Privacy settings entry to a SwiftUI app with one
 ## Before you start
 
 - iOS 16.4+ and Xcode with Swift 5.9+.
-- An [Inth project](https://inth.com) with regional policies, `measurement` and `marketing` categories, and its HTTPS project URL (`https://your-project.inth.app`).
+- An [Inth project](https://inth.com) with regional policies, `analytics` and `marketing` categories, and its HTTPS project URL (`https://your-project.inth.app`).
 - Your app's HTTPS privacy policy URL.
 - Private prerelease source access; see [mobile availability](/docs/frameworks/swift/availability).
 
@@ -32,12 +32,16 @@ Pass your Inth project URL to `backendURL` (other hosts throw `invalidBackendURL
 ```swift
 var configuration = InthAppleConfiguration(
     backendURL: "https://your-project.inth.app",
-    consentCategories: [.necessary, .measurement, .marketing]
+    consentCategories: [.necessary, .analytics, .marketing]
 )
 #if DEBUG
 configuration.dryRun = true
 #endif
 ```
+
+On a category-only policy the prompt offers the categories in `consentCategories` plus the ones your integrations register. The `InthApple` integrations, such as `FirebaseAnalyticsIntegration`, register theirs when you create them. For an SDK you gate yourself, call `core.registerConsentCategories([.analytics])` before the first prompt shows. With nothing declared or registered, the prompt offers `necessary` only. A debug build logs a warning once when `gate`, `isAllowed` or `has` reads a category that was never declared.
+
+A project made by `npx inth init` without an account is a temporary sandbox, with a URL like `https://sandbox-a1b2c3-inth-sandbox.inth.app`. It stops answering when it expires. A debug build runs against it and logs when it expires. A release build throws `unclaimedSandboxInReleaseBuild` at install, as the web SDK fails a production build. Run `npx inth login` to claim the project, then use the project URL it prints. For a TestFlight build against the sandbox, set `configuration.allowUnclaimedSandbox = true`. `core.unclaimed` holds the expiry `/init` reports.
 
 Pass `autoPresent: false` to call `ConsentPrompt.current?.presentPrompt()` yourself. With `NSUserTrackingUsageDescription` in `Info.plist`, the modifier requests ATT after consent closes if marketing was granted.
 
@@ -47,9 +51,23 @@ Add a standing Privacy settings button in `ContentView.swift` or your app settin
 
 <include src="../../shared/examples/native/core-swift/AppleInstallation/swift-privacy-status.mdx" />
 
+## Add the Privacy Choices link
+
+Under a policy with opt-out rights, such as California's, add `PrivacyChoicesLink` as a row in your app's settings list, beside **Privacy settings**. The stock screens draw no Privacy Choices link over your app, so this row is where people find it:
+
+{/* example: fragment */}
+
+```swift
+Section { PrivacyChoicesLink() }
+```
+
+The policy decides its title. A right with the California privacy options icon names it; otherwise it reads "Your Privacy Choices". The link shows the CPPA opt-out icon in every region, as on the web, after the title (before it in a right-to-left language). A tap opens **Privacy settings**, where the rights are. It shows nothing when settings would hold nothing.
+
+To offer a one-tap opt-out from your own button, call `ConsentPrompt.current?.optOut()`. It records the opt-out and shows a confirmation with when it was recorded and its reference. Without a right to opt out of, it opens **Privacy settings** instead. The `.inth(...)` modifier draws the confirmation, so keep it on screen.
+
 ## Gate optional SDKs
 
-Disable vendor auto-start, install Inth in `App.init` with `try? InthApple.install(configuration)`, and start optional SDKs only when `decision(for: .measurement)` is `.granted`. Retain a gate subscription from [Build your own UI](/docs/frameworks/swift/headless) so withdrawals stop collection.
+Disable vendor auto-start, install Inth in `App.init` with `try? InthApple.install(configuration)`, and start optional SDKs only when `decision(for: .analytics)` is `.granted`. Retain a gate subscription from [Build your own UI](/docs/frameworks/swift/headless) so withdrawals stop collection.
 
 ## Check it works
 

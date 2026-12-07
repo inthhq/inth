@@ -36,14 +36,7 @@ island request. See
 
 | Prop | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `title` | `string` | Translation | Banner heading |
-| `description` | `string` | Translation | Banner body text |
-| `acceptButtonText` | `string` | `common.acceptAll` | Accept button label |
-| `rejectButtonText` | `string` | `common.rejectAll` | Reject button label |
-| `customizeButtonText` | `string` | `common.customize` | Customize button label |
-| `dismissButtonText` | `string` | `common.acknowledge` | Label of the button that acknowledges a notice |
 | `legalLinks` | `('privacyPolicy' \| 'cookiePolicy' \| 'termsOfService')[] \| null` | None | Which configured legal links to show |
-| `hideBranding` | `boolean` | `false` | Removes the "Secured by" tag |
 | `noStyle` | `boolean` | `false` | Renders the markup without Inth's class names |
 | `class` | `string` | None | Extra class on the banner root |
 | `force` | `boolean` | `false` | Renders the banner even when the server decided to hide it |
@@ -78,11 +71,11 @@ disappear for them.
 
 ## What stays the same
 
-- `ConsentScript` still goes in `<head>`. On a prerendered page it inlines a
+- `ConsentHead` still goes in `<head>`. On a prerendered page it inlines a
   payload with no visitor state, and the island brings the visitor's own
   decision.
-- `ConsentDialog` and `ConsentDialogLink` stay in the cached layout. They
-  do not depend on the visitor.
+- `PrivacyChoicesLink` stays in the cached layout. It does not depend on the
+  visitor.
 - Accessibility, attributes and styling match
   [ConsentBanner](/docs/frameworks/astro/components/consent-banner).
 

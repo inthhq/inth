@@ -25,8 +25,8 @@ The active policy determines the buttons:
 | Policy prompt | Buttons |
 | --- | --- |
 | Choice | Policy-allowed actions (by default Reject All and Accept All at equal size, plus Customize). |
-| Choice with opt-out right and no reject action | Allowed actions plus "Do not sell or share my data", opening the dialog. |
-| Notice | "OK" (acknowledgement) plus any other policy-allowed action. |
+| Choice with opt-out right and no reject action | Allowed actions plus "Do Not Sell or Share My Personal Information", which records an opt-out in one click and shows a confirmation view. |
+| Notice | "OK" (acknowledgement) plus any other policy-allowed action, including the opt-out link under an opt-out policy. |
 
 Accept and Reject record consent and close the banner immediately. Customize
 opens the [preference dialog](/docs/frameworks/html/components/dialog)
@@ -36,66 +36,69 @@ without saving. Dismissing a notice records acknowledgement, not consent; see
 `presentation.prompt` can reorder or group buttons, but Inth restores any
 policy-required button and preserves equal prominence rules.
 
-## Change the text
+## Choose the opt-out link title
 
-Queue a `config` call before `inth.js` with `ui.banner`:
+Under a policy that carries the `opt-out` right, a notice renders an opt-out
+link, "Do not sell or share my data". It opens the sale-and-sharing rights row
+inside the banner, where the visitor can opt out. It never records an opt-out
+on its own and does not open the dialog.
+
+`presentation.optOutLink` (or `data-opt-out-link` on the script tag) sets the
+title and action of the other opt-out controls, the
+`data-inth-action="opt-out"` elements. With the
+default `'do-not-sell'`, clicking one under an opt-out policy records a durable
+opt-out in one step and switches off `marketing` and `analytics` in scope.
+When that turns off a category that was running and `reloadOnConsentRevoked` is
+enabled, Inth waits for the opt-out request, reloads the page, and opens the
+focused confirmation view once on the new page. When no reload happens, the
+confirmation view opens immediately. It shows the link title, a status line
+(`role="status"`), a receipt naming the covered scope and backend-confirmed
+rights, the recorded time, a selectable local reference when this browser
+created the opt-out, a **Done** button and a **Manage preferences** link.
+Programmatic calls to `inth.optOut()` (`client.optOut()`) also opt out in one
+step. Under a non-opt-out policy, these links open the preference dialog.
+
+| `presentation.optOutLink` | Title | Icon | Click under opt-out policy |
+| --- | --- | --- | --- |
+| `'do-not-sell'` (default) | "Do Not Sell or Share My Personal Information" | None | Records opt-out in one step and opens confirmation |
+| `'privacy-choices'` | "Your Privacy Choices" | California Privacy Protection Agency opt-out icon | Opens the preference dialog and records nothing |
+| `'california-privacy-choices'` | "Your California Privacy Choices" | California Privacy Protection Agency opt-out icon | Opens the preference dialog and records nothing |
+
+Both "Your Privacy Choices" and "Your California Privacy Choices" always
+render with the official California Privacy Protection Agency opt-out icon in
+its fixed blue and white colors across light and dark themes. There is no
+option to show either title without the icon.
+
+<include src="../../../shared/privacy-choices-link.mdx" />
 
 {/* example: fragment */}
 
 ```html
-<script>
-  window.inth = window.inth || [];
-  inth.push(['config', {
-    ui: {
-      banner: {
-        title: 'Cookies on this site',
-        description: 'We use cookies to measure traffic. Choose what can run.',
-        rejectButtonText: 'Reject optional',
-      },
-    },
-  }]);
-</script>
+<script
+  src="https://your-project.inth.app/inth.js"
+  data-opt-out-link="privacy-choices"
+  defer
+></script>
 ```
 
-These strings override text in every language. For localized copy, see
-[translations](/docs/frameworks/html/translations).
+## Change the text
+
+Banner copy comes from your policy in the Inth Dashboard. Host `ui.banner` text
+fields (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
+`customizeButtonText`) apply to the [IAB banner](/docs/frameworks/html/iab)
+only; the policies banner ignores them. For languages and
+localized wording, see [translations](/docs/frameworks/html/translations).
 
 <import src="../../../shared/browser/client-options.mdx#banner" />
 
 ## Change the layout
 
-Configure shape, position and button layout under `presentation.prompt`:
+Configure the banner's container, edge style, blocking, and action layout per
+region or as the site default in your policy in the Inth Dashboard. Host
+`presentation.prompt.container`, `edgeStyle`, and `blockUntilChoice` options
+are ignored by the policies session.
 
-{/* example: fragment */}
-
-```html
-<script>
-  window.inth = window.inth || [];
-  inth.push(['config', {
-    presentation: {
-      prompt: { variant: 'bar', position: 'bottom', direction: 'row' },
-    },
-  }]);
-</script>
-```
-
-| `variant` | Positions |
-| --- | --- |
-| `floating` (default) | `bottom-left` (default), `bottom-right`, `top-left`, `top-right`, `bottom-center`, `top-center` |
-| `bar` | `bottom` (default), `top` |
-| `widget` | `bottom-right` (default), `bottom-left`, `top-left`, `top-right` |
-| `wall` | `center` |
-
-| `presentation.prompt` option | What it does |
-| --- | --- |
-| `layout` | Button order; nested arrays group buttons together. |
-| `primaryActions` | Actions rendered with primary button styling. |
-| `direction` | `'row'` (default) or `'column'`. |
-| `uiProfile` | `'compact'` (default) sizes to label width; `'balanced'` and `'strict'` stretch and stack groups. |
-| `blocking` | Dims the page, locks scroll and traps focus. |
-
-Notices never block and cannot use `wall`; `wall` always blocks. Invalid
-positions fall back to the variant default.
+<import src="../../../shared/browser/client-options.mdx#containers" />
 
 ## Show legal links
 
@@ -112,8 +115,9 @@ Add URL attributes to the script tag so both banner and dialog display them:
 ></script>
 ```
 
-To show different links per surface, define `legalLinks` in `config` and pass
-keys to `ui.banner.legalLinks` and `ui.dialog.legalLinks`.
+To pick which links the banner shows, define `legalLinks` in `config` and pass
+keys to `ui.banner.legalLinks`. `ui.dialog.legalLinks` applies to the IAB
+dialog only.
 
 ## Keyboard and screen readers
 
@@ -122,7 +126,8 @@ keys to `ui.banner.legalLinks` and `ui.dialog.legalLinks`.
 - Sets `lang` and `dir` from the resolved language.
 - Uses native `<button>` controls and has no close button so prompts cannot
   be dismissed without answering.
-- Respects `prefers-reduced-motion` (override with `ui.disableAnimation`).
+- Respects `prefers-reduced-motion`. `ui.disableAnimation` turns transitions
+  off in the IAB banner only.
 
 ## Style it
 
@@ -132,14 +137,14 @@ Use theme tokens for global styling (see
 
 | `data-testid` | Element |
 | --- | --- |
-| `consent-banner-root` | Positioned wrapper carrying `data-variant`, `data-position` and `data-blocking`. |
-| `consent-banner-card` | Card or bar container. |
+| `consent-banner-root` | Positioned wrapper carrying `data-placement` (such as `card-start` or `banner-bottom`), `data-flow`, `data-variant` (`choice`, `us-consent` or `notice`), `data-edge-style`, `data-blocking`, `data-expanded` and `data-state`. |
+| `consent-banner-card` | The Card, Banner or Drawer. |
 | `consent-banner-title`, `consent-banner-description` | Heading and body text. |
 | `consent-banner-legal-link-privacyPolicy` (and other link keys) | Legal links. |
 | `consent-banner-footer` | Button row. |
 | `consent-banner-accept-button`, `consent-banner-reject-button`, `consent-banner-customize-button`, `consent-banner-dismiss-button` | Action buttons. |
-| `consent-banner-branding` | "Secured by" tag. |
 | `consent-banner-overlay` | Backdrop for blocking banners. |
+| `consent-banner-body` | The choices Customize opens in place. |
 
 ## Turn the banner off
 

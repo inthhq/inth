@@ -12,11 +12,24 @@ and IAB TCF and Additional Consent modes on the setup screen. Release builds
 require hosted setup and exclude the fixture picker.
 
 Android Debug builds also read three string extras from the launch intent, in any
-mode: `INTH_DEMO_FIRST_LAYER` (`page`, `sheet` or `prompt`),
-`INTH_DEMO_APPEARANCE` (`c15t` or `system`) and
-`INTH_DEMO_SAVE_PLACEMENT` (`bottom` or `top`). For example, add
-`--es INTH_DEMO_FIRST_LAYER sheet --es INTH_DEMO_APPEARANCE system` to
-`adb shell am start`.
+mode: `INTH_DEMO_APPEARANCE` (`paper` or `system`),
+`INTH_DEMO_SAVE_PLACEMENT` (`bottom` or `top`) and `INTH_DEMO_PRESENTATION`
+(`fullPage` or `card`). For example, add
+`--es INTH_DEMO_APPEARANCE system` to `adb shell am start`.
+
+A fixture run (`--es INTH_FIXTURE_SCENARIO demo-category`, `demo-notice`,
+`demo-iab` or `demo-california`) also reads `INTH_FIXTURE_BRANDING` (`inth`, `c15t`, or `hidden` for
+the backend's `none`) and `INTH_FIXTURE_INIT_PATCH`, a JSON object merged over
+the fixture's `/init` answer. For example,
+`--es INTH_FIXTURE_INIT_PATCH '{"policy":{"presentation":{"block":true},"settings":{"pageBlocking":"allowed"}}}'`
+serves a policy that blocks the app. The IAB scenario serves the TCF adapter and
+the vendor list from `fixtures/iab-init.json`, as the iOS demo does. On Android,
+`--es INTH_FIXTURE_VENDOR_LIST official` serves the official vendor list excerpt
+(17 vendors and 45 stacks) with four Google ad tech providers instead. The
+California scenario serves `fixtures/v3-california-init.json`, a copy of
+`internals/fixtures/platform-default-project/init.US-CA.json`, whose opt-out
+right carries the California privacy options icon. The demo's home screen is an
+app settings list: Privacy settings, then the Privacy Choices row.
 
 Keep simulator code signing enabled. The project uses ad-hoc simulator signing
 without a developer account. Hosted setup checks Keychain access during
@@ -84,30 +97,17 @@ probe. The test checks PostHog's own opt-out state at each step, but it cannot
 see the traffic. It logs the run id, the expected outcome per step and the
 anonymous `distinct_id` under the `inth-vendor-evidence` logcat tag.
 
-Run it by dispatching the Depot CI workflow on `canary`:
+Run it by dispatching the GitHub Actions workflow on `main`:
 
 ```sh
-depot ci dispatch --org YOUR_DEPOT_ORG_ID --repo inthhq/c15t-private \
-  --workflow android-posthog-live.yml --ref canary
+gh workflow run android-posthog-live.yml --ref main
 ```
 
-The key is the Depot CI secret `POSTHOG_E2E_PROJECT_KEY`. Its variant applies
-only to this repository, the `canary` branch and this workflow file, so pull
-request branches never receive it, and Depot CI does not run pull requests
-from forks. The workflow has only a manual trigger, and its job refuses every
-`pull_request` event. The same name is a GitHub Actions secret, which GitHub
-withholds from fork pull requests.
-
-`depot ci run` from a working tree resolves only organization-wide and
-repository-wide variants, so it cannot read this key. To try changes before
-they reach `canary`, an organization owner can add a repository-wide variant,
-run the job, and remove the variant afterwards:
-
-```sh
-git add -A   # depot ci run uploads tracked files only
-depot ci run --workflow .depot/workflows/android-posthog-live.yml \
-  --job posthog-live --org YOUR_DEPOT_ORG_ID --follow
-```
+The key is the secret `POSTHOG_E2E_PROJECT_KEY` in the `posthog-live`
+environment. Limit that environment's deployment branches to `main`, so pull
+request branches never receive the key. Without the secret the job prints a
+notice and skips. The workflow has only a manual trigger, and its job runs
+only for a dispatch on `main`.
 
 The run id appears in the job log, the step summary and the
 `android-posthog-live-<run_id>` artifact. Its `evidence.json` lists each step,

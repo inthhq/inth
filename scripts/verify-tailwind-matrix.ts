@@ -6,8 +6,10 @@
  *
  * - Inth's component styles survive Tailwind's preflight: the banner card
  *   keeps its background and border, the header, footer and buttons keep
- *   their padding, and the lazily loaded dialog is styled too. On Tailwind 3
- *   this also proves the Inth rules were not purged.
+ *   their padding, and the lazily loaded expanded settings panel is styled
+ *   too: its card keeps its background and border, and its footer keeps its
+ *   top border and padding. On Tailwind 3 this also proves the Inth rules
+ *   were not purged.
  * - A utility passed to an Inth part wins over Inth's own rule for the same
  *   property: a bare utility on Tailwind 4, an important one (`!p-[7px]`)
  *   on Tailwind 3. The fixtures put padding on the banner root, which Inth
@@ -16,7 +18,10 @@
  *   utility and, where the fixture says Inth follows it, Inth's dark tokens.
  *   The script tag's shadow root follows its own `colorScheme` option.
  *   This is checked on the early frame below and again once settled.
- * - Opening the dialog loads its stylesheet, which is styled too.
+ * - Opening the dialog from the page's dialog link (`PrivacyChoicesLink`,
+ *   or the script tag's `#inth-preferences` link) loads its stylesheet,
+ *   which is styled too. The banner's Customize button expands the
+ *   choices in place and does not open the dialog.
  * - The banner the page paints before the consent engine loads passes the
  *   same checks. Every script is held from navigation on and released one
  *   at a time, in request order, only until the banner card is visible, so
@@ -51,11 +56,8 @@ import type {
 	TailwindMatrixFixture,
 	TailwindMatrixPage,
 } from '../benchmarks/tailwind-matrix/fixtures';
+import { handleFixtureRequest } from '../internals/next-compat/shared/src/fixture';
 import { startStaticServer } from '../internals/next-compat/shared/src/suite/static-server';
-import { resolvePolicyRules } from '../packages/sdk/schema/src/shared/policy-resolution';
-import { writePolicyResolutionWire } from '../packages/sdk/schema/src/shared/policy-resolution-wire';
-import type { InitOutput } from '../packages/sdk/schema/src/types';
-import { translations as enTranslations } from '../packages/sdk/translations/src/translations/en';
 
 const MATRIX_ROOT = resolve(
 	import.meta.dirname,
@@ -67,49 +69,63 @@ type Version = (typeof VERSIONS)[number];
 /** Padding the fixtures put on the banner root, light and dark. */
 const SLOT_PADDING = { dark: '11px', light: '7px' } as const;
 
-/**
- * `/init` for every fixture. Vue and Nuxt call `/api/inth` on their own
- * origin; the others name the placeholder project URL, which has no
- * backend, so the verifier answers for it. There is no manifest: manifest
- * mode falls back to `/init`.
- */
-const initResponse: InitOutput = {
-	branding: 'inth',
-	location: { countryCode: 'DE', regionCode: null },
-	policyResolution: writePolicyResolutionWire(
-		resolvePolicyRules({
-			countryCode: 'DE',
-			regionCode: null,
-			rules: [
-				{
-					id: 'tailwind-matrix',
-					match: { isDefault: true },
-					model: 'opt-in',
-					prompt: 'choice',
-				},
-			],
-		})
-	),
-	translations: { language: 'en', translations: enTranslations },
-};
-
 /** The project URL the fixtures name. Nothing serves it. */
 const PROJECT_URL = 'https://your-project.inth.app';
 
 /** Where the fixtures' consent requests go: their own origin, or the placeholder project. */
 const BACKEND_ROUTES = ['**/api/inth/**', `${PROJECT_URL}/**`];
 
+/**
+ * Answers every fixture's consent requests through the shared schema-3 fixture
+ * backend (`internals/next-compat/shared/src/fixture`). Vue and Nuxt call
+ * `/api/inth` on their own origin; the others call the placeholder project URL.
+ */
 const answerBackend = async function answerBackend(route: Route) {
-	const { pathname } = new URL(route.request().url());
-	if (pathname.endsWith('/init')) {
-		await route.fulfill({ json: initResponse });
+	const request = route.request();
+	const requestHeaders = request.headers();
+	const { origin } = requestHeaders;
+	const corsHeaders: Record<string, string> = origin
+		? {
+				'access-control-allow-credentials': 'true',
+				'access-control-allow-headers':
+					requestHeaders['access-control-request-headers'] ?? '*',
+				'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+				'access-control-allow-origin': origin,
+				vary: 'origin',
+			}
+		: {};
+	if (request.method() === 'OPTIONS') {
+		await route.fulfill({ headers: corsHeaders, status: 204 });
 		return;
 	}
-	if (pathname.endsWith('/manifest')) {
-		await route.fulfill({ status: 404 });
-		return;
+	const url = new URL(request.url());
+	const segments = url.pathname
+		.replace(/^\/api\/inth(?:\/|$)/u, '')
+		.split('/')
+		.filter(Boolean);
+	const headers = new Headers(requestHeaders);
+	if (!headers.has('x-inth-country') && !headers.has('cf-ipcountry')) {
+		headers.set('x-inth-country', 'DE');
 	}
-	await route.fulfill({ json: {} });
+	const bodyBuffer =
+		request.method() === 'GET' || request.method() === 'HEAD'
+			? null
+			: request.postDataBuffer();
+	const webRequest = new Request(url, {
+		body: bodyBuffer ? new Uint8Array(bodyBuffer) : undefined,
+		headers,
+		method: request.method(),
+	});
+	const response = await handleFixtureRequest(webRequest, segments);
+	const responseHeaders: Record<string, string> = { ...corsHeaders };
+	response.headers.forEach((value, key) => {
+		responseHeaders[key] = value;
+	});
+	await route.fulfill({
+		body: Buffer.from(await response.arrayBuffer()),
+		headers: responseHeaders,
+		status: response.status,
+	});
 };
 
 const pick = function pick(name: string): Set<string> | undefined {
@@ -124,6 +140,7 @@ interface Styles {
 	borderTopColor: string;
 	borderTopStyle: string;
 	borderTopWidth: string;
+	boxShadow: string;
 	color: string;
 	padding: string;
 }
@@ -136,6 +153,7 @@ const readStyles = function readStyles(locator: Locator): Promise<Styles> {
 			borderTopColor: styles.borderTopColor,
 			borderTopStyle: styles.borderTopStyle,
 			borderTopWidth: styles.borderTopWidth,
+			boxShadow: styles.boxShadow,
 			color: styles.color,
 			padding: styles.padding,
 		};
@@ -322,18 +340,42 @@ const checkPage = async function checkPage(
 
 	await checkDark(page, options, expect);
 
-	await byTestId(page, 'consent-banner-customize-button').click();
-	const dialogCard = byTestId(page, 'consent-dialog-card');
+	// All adapters reopen the banner with its lazily loaded settings panel
+	// expanded (`display: grid`) from `PrivacyChoicesLink`.
 	try {
-		await dialogCard.waitFor({ timeout: 15_000 });
-		const dialog = await readStyles(dialogCard);
-		expect(
-			!TRANSPARENT.has(dialog.backgroundColor),
-			`dialog card lost its background (${dialog.backgroundColor})`
+		await byTestId(page, 'privacy-choices-link').click({ timeout: 15_000 });
+		const panel = page
+			.locator('[data-testid="consent-banner-expand-panel"][data-open="true"]')
+			.first();
+		await panel.waitFor({ state: 'visible', timeout: 15_000 });
+		const panelDisplay = await panel.evaluate(
+			(element) => window.getComputedStyle(element).display
 		);
-		expect(hasBorder(dialog), 'dialog card lost its border');
+		expect(
+			panelDisplay === 'grid',
+			`expanded settings panel lost its grid layout (display ${panelDisplay})`
+		);
+		const [expandedCard, footer] = await Promise.all([
+			readStyles(byTestId(page, 'consent-banner-card')),
+			readStyles(byTestId(page, 'consent-banner-footer')),
+		]);
+		expect(
+			!TRANSPARENT.has(expandedCard.backgroundColor),
+			`expanded settings card lost its background (${expandedCard.backgroundColor})`
+		);
+		expect(
+			hasBorder(expandedCard),
+			`expanded settings card lost its border (${expandedCard.borderTopStyle} ${expandedCard.borderTopWidth} ${expandedCard.borderTopColor})`
+		);
+		expect(
+			hasBorder(footer),
+			`expanded settings footer lost its top border (${footer.borderTopStyle} ${footer.borderTopWidth} ${footer.borderTopColor})`
+		);
+		expect(hasPadding(footer), 'expanded settings footer lost its padding');
 	} catch (error) {
-		problems.push(`dialog did not open: ${String(error).split('\n')[0]}`);
+		problems.push(
+			`settings panel did not open: ${String(error).split('\n')[0]}`
+		);
 	}
 
 	return { note, problems };

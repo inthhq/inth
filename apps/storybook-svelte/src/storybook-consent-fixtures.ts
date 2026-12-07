@@ -1,16 +1,24 @@
+import { policies } from '@inth/sdk/session';
+import { createSessionTestingTransport } from '@inth/sdk/testing';
+
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
-import type { ConsentManagerOptions } from '../../../packages/sdk/svelte/src/lib/types';
+import type { ConsentManagerOptions } from '../../../packages/sdk/svelte/src/lib/manager-options.model';
 import { enTranslations } from '../../../packages/sdk/translations/src/index';
 import {
-	seedStorybookChoice,
-	storybookIABPolicy,
 	storybookIABPresentation,
-	storybookMode,
-	storybookPolicy,
 	storybookPresentation,
 } from '../../storybook-consent-policy';
+import { createStorybookSessionFactory } from '../../storybook-session-policy';
+import type { StorybookSessionOptions } from '../../storybook-session-policy';
 
 type ConsentRecord = Record<string, boolean>;
+
+const sessionFactory = createStorybookSessionFactory({
+	createSessionTestingTransport,
+	policies,
+});
+
+export const createStorybookSessionContract = sessionFactory.createContract;
 
 const clearCookies = function clearCookies() {
 	for (const cookie of document.cookie.split(';')) {
@@ -31,8 +39,6 @@ export const resetStorybookConsentState =
 		clearCookies();
 	};
 
-export const seedStoredConsent = seedStorybookChoice;
-
 export const seedTCString = function seedTCString(tcString: string | null) {
 	if (!tcString) {
 		window.localStorage.removeItem('euconsent-v2');
@@ -42,35 +48,49 @@ export const seedTCString = function seedTCString(tcString: string | null) {
 	window.localStorage.setItem('euconsent-v2', tcString);
 };
 
-export const defaultConsentOptions: ConsentManagerOptions = {
-	mode: storybookMode([storybookPolicy]),
+export const buildConsentOptions = (
+	sessionOptions: StorybookSessionOptions = {},
+	extra: Partial<ConsentManagerOptions> = {}
+): ConsentManagerOptions => ({
+	contract: createStorybookSessionContract(sessionOptions),
+	iframeBlocker: false,
+	persistence: false,
 	presentation: storybookPresentation,
+	reloadOnConsentRevoked: false,
 	translations: { language: 'en', translations: enTranslations },
-};
+	...extra,
+});
+
+export const defaultConsentOptions: ConsentManagerOptions =
+	buildConsentOptions();
 
 export const editableConsentOptions: Partial<ConsentManagerOptions> = {
 	consentCategories: [
 		'necessary',
 		'functionality',
-		'measurement',
+		'analytics',
 		'experience',
 		'marketing',
 	],
 };
 
 export const editableStoredConsent: ConsentRecord = {
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 };
 
-export const defaultIABOptions: ConsentManagerOptions = {
-	...defaultConsentOptions,
+export const buildIABOptions = (
+	extra: Partial<ConsentManagerOptions> = {}
+): ConsentManagerOptions => ({
+	...buildConsentOptions({ iab: true, territory: 'DE' }),
 	iab: { cmpId: 160, cmpVersion: 1, gvl: mockGVL },
-	mode: storybookMode([storybookIABPolicy]),
 	presentation: storybookIABPresentation,
-};
+	...extra,
+});
+
+export const defaultIABOptions: ConsentManagerOptions = buildIABOptions();
 
 export type { ConsentRecord };

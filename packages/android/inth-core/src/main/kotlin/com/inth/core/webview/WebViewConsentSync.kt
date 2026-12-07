@@ -68,10 +68,22 @@ class WebViewConsentSync private constructor(
 		val state = WebViewConsentState.from(core)
 		if (state == published) return
 		published = state
-		target.install(script.documentStart(state))
-		// The update script checks the page origin itself, so a page that
-		// navigated off the list gets nothing.
-		target.evaluate(script.update(state))
+		try {
+			target.install(script.documentStart(state))
+			// The update script checks the page origin itself, so a page that
+			// navigated off the list gets nothing.
+			target.evaluate(script.update(state))
+		} catch (_: IllegalStateException) {
+			// The WebView was destroyed without close(): it takes no more calls.
+			detach()
+		}
+	}
+
+	/** Stop following the core without touching the target, which can no longer be called. */
+	private fun detach() {
+		closed = true
+		subscription?.close()
+		subscription = null
 	}
 
 	/**
@@ -83,11 +95,13 @@ class WebViewConsentSync private constructor(
 	/** Close, revoking only [revoking]: the origins a replacement no longer lists. */
 	private fun close(revoking: Collection<String>) {
 		if (closed) return
-		closed = true
-		subscription?.close()
-		subscription = null
-		if (revoking.isNotEmpty()) target.evaluate(script.revoke(revoking, published))
-		target.uninstall()
+		detach()
+		try {
+			if (revoking.isNotEmpty()) target.evaluate(script.revoke(revoking, published))
+			target.uninstall()
+		} catch (_: IllegalStateException) {
+			// A destroyed WebView shows no page to revoke.
+		}
 	}
 
 	companion object {

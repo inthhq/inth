@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl, trimToUndefined } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { trimToUndefined, withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -17,7 +22,7 @@ declare global {
 /** Statable's attribute-based loader, gated on measurement consent. */
 export const statableAnalyticsManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			attributes: {
@@ -25,7 +30,7 @@ export const statableAnalyticsManifest = {
 				'data-tracking-api': '{{trackingApi}}',
 			},
 			defer: true,
-			src: '{{scriptUrl}}',
+			src: 'https://statable.com/js/{{siteId}}/s.js',
 			type: 'loadScript',
 		},
 	],
@@ -54,6 +59,42 @@ export interface StatableAnalyticsOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link statableAnalytics}. `siteId`
+ * must already be a positive safe integer. `trackingApi` stays npm-only.
+ */
+export const resolveStatableAnalyticsManifest =
+	function resolveStatableAnalyticsManifest({
+		siteId,
+		trackingApi,
+	}: Omit<StatableAnalyticsOptions, 'scriptUrl'>): ResolvedManifest {
+		return getCompiledManifest(statableAnalyticsManifest, {
+			siteId: String(siteId),
+			trackingApi: trimToUndefined(trackingApi),
+		});
+	};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'statableAnalytics',
+		{
+			siteId: {
+				example: '12345',
+				kind: 'id',
+				label: 'Site ID',
+				pattern: '^[1-9][0-9]{0,14}$',
+				required: true,
+			},
+		},
+		resolveStatableAnalyticsManifest
+	);
+
+/**
  * Creates a Statable loader that waits for measurement consent.
  *
  * Statable initializes its own `window.statable` event API. This helper leaves
@@ -78,19 +119,18 @@ export const statableAnalytics = function statableAnalytics(
 		!Number.isSafeInteger(Number(siteId))
 	) {
 		return skipMissingId('statableAnalytics', 'siteId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: statableAnalyticsManifest,
 		});
 	}
 
-	const scriptUrl = resolveScriptUrl(
-		options.scriptUrl,
-		'https://statable.com/js/{siteId}/s.js'
-	).replaceAll('{siteId}', siteId);
-
-	return resolveManifest(statableAnalyticsManifest, {
-		scriptUrl,
-		siteId,
-		trackingApi: trimToUndefined(options.trackingApi),
-	});
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveStatableAnalyticsManifest({
+				siteId,
+				trackingApi: options.trackingApi,
+			})
+		),
+		trimToUndefined(options.scriptUrl)?.replaceAll('{siteId}', siteId)
+	);
 };

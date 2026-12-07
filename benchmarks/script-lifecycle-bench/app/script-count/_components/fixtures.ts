@@ -26,7 +26,7 @@ declare global {
 }
 
 const categories = [
-	'measurement',
+	'analytics',
 	'marketing',
 	'functionality',
 	'experience',

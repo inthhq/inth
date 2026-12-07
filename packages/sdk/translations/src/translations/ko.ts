@@ -1,4 +1,4 @@
-import type { CompleteTranslations } from '../types';
+import type { CompleteTranslations } from '../translations.model';
 
 export const translations: CompleteTranslations = {
 	common: {
@@ -9,7 +9,7 @@ export const translations: CompleteTranslations = {
 		dismiss: '숨기기',
 		rejectAll: '모두 거부',
 		save: '설정 저장',
-		securedBy: '보안 제공:',
+		securedBy: '동의 관리:',
 	},
 	consentGate: {
 		actionButton: '{category}에 동의하기',
@@ -32,6 +32,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'이 쿠키는 방문자가 웹사이트를 이용하는 방식을 파악하고 웹사이트 성능을 개선하는 데 도움이 됩니다.',
+			title: '분석',
+		},
 		experience: {
 			description:
 				'이 쿠키는 더 나은 사용자 경험을 제공하고 새로운 기능을 테스트하는 데 사용됩니다.',
@@ -46,11 +51,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'이 쿠키는 관련성 높은 광고를 제공하고 광고 효과를 측정하는 데 사용됩니다.',
 			title: '마케팅',
-		},
-		measurement: {
-			description:
-				'이 쿠키는 방문자가 웹사이트를 이용하는 방식을 파악하고 웹사이트 성능을 개선하는 데 도움이 됩니다.',
-			title: '분석',
 		},
 		necessary: {
 			description:
@@ -176,9 +176,173 @@ export const translations: CompleteTranslations = {
 		privacyPolicy: '개인정보 처리방침',
 		termsOfService: '서비스 이용약관',
 	},
+	optOut: {
+		action: '거부',
+		done: '완료',
+		headingAll: '개인정보 판매 및 공유와 맞춤형 광고',
+		headingSaleAndShare: '개인정보 판매 및 공유',
+		headingSaleAndTargetedAds: '개인정보 판매 및 맞춤형 광고',
+		lockedByAccount:
+			'계정에서 거부로 설정되어 있으며, 로그인 후 변경할 수 있습니다.',
+		lockedByGpc:
+			'브라우저의 Global Privacy Control 신호가 켜져 있어 이 설정은 꺼진 상태로 유지됩니다.',
+		notOptedOut: '이 브라우저에서 거부하지 않았습니다.',
+		optInCancel: '옵트아웃 유지',
+		optInConfirm: '다시 옵트인',
+		optInDescription: '확인하면 이 브라우저에서의 옵트아웃이 종료됩니다.',
+		optInDescriptionWithRights:
+			'확인하면 이 브라우저에서의 {rights} 옵트아웃이 종료됩니다.',
+		optInLink: '다시 옵트인…',
+		optInTitle: '다시 옵트인하시겠습니까?',
+		receiptAccount: '이 브라우저와 계정에서 거부 설정이 적용되었습니다.',
+		receiptAccountWithRights:
+			'이 브라우저와 계정에서 {rights}에 대한 거부 설정이 적용되었습니다.',
+		receiptBrowser: '이 브라우저에서 거부 설정이 적용되었습니다.',
+		receiptBrowserWithRights:
+			'이 브라우저에서 {rights}에 대한 거부 설정이 적용되었습니다.',
+		recordedLabel: '기록 시각',
+		referenceLabel: '참조 번호',
+		rightsAll: '판매, 공유 및 맞춤형 광고',
+		rightsSaleAndShare: '판매 및 공유',
+		rightsSaleAndTargetedAds: '판매 및 맞춤형 광고',
+		statusRequest: '거부 요청이 반영되었습니다',
+		statusSignal: '거부 기본 설정 신호가 반영되었습니다',
+	},
+	privacyChoices: {
+		acceptAll: '모두 허용',
+		advertisingFollowsSale: '광고는 위에서 선택한 내용을 따릅니다.',
+		advertisingTitle: '광고',
+		allow: '허용',
+		alwaysOn: '항상 켜짐',
+		announceSaved: '{message} 저장되었습니다.',
+		askAll: '맞춤형 광고 목적을 포함하여 귀하의 개인정보를 판매하거나 공유할',
+		askSaleAndShare: '귀하의 개인정보를 판매하거나 공유할',
+		askSaleAndTargetedAds: '귀하의 개인정보를 판매하거나 맞춤형 광고에 사용할',
+		bannerAllowedRightsOff:
+			'선택적 쿠키가 허용되었습니다. {rights}는 꺼진 상태로 유지됩니다. 개인정보 보호 선택에서 변경할 수 있습니다.',
+		bannerAllowedRightsOffGpc:
+			'선택적 쿠키가 허용되었습니다. Global Privacy Control 신호에 따라 {rights}는 꺼진 상태로 유지됩니다. 개인정보 보호 선택에서 변경할 수 있습니다.',
+		bannerRejected:
+			'선택적 쿠키가 거부되었습니다. 개인정보 보호 선택에서 변경할 수 있습니다.',
+		barDescription:
+			'당사는 사용 환경을 개선하고 트래픽을 분석하기 위해 쿠키를 사용합니다.',
+		businessFallback: '이 사이트',
+		choiceRecorded: '선택 내용이 기록되었습니다.',
+		choicesSaved:
+			'선택 내용이 저장되었습니다. 개인정보 보호 선택에서 변경할 수 있습니다.',
+		choose: '선택',
+		chooseWhatToAllow: '허용할 항목 선택',
+		close: '닫기',
+		confirmDescriptionOptIn:
+			'{business}에서 {rights} 수 있게 됩니다. 이 설정은 언제든지 변경할 수 있습니다.',
+		confirmDescriptionOptOut:
+			'{business}에서 {rights} 수 있게 됩니다. 언제든지 다시 거부할 수 있습니다.',
+		confirmKeepOptedOut: '옵트아웃 유지',
+		confirmTitleOptIn: '{rights}를 허용하시겠습니까?',
+		confirmTitleOptOut: '{rights}를 다시 허용하시겠습니까?',
+		copyFailed: '복사하지 못했습니다. 참조 번호를 선택하여 복사해 주십시오:',
+		copyFailedAnnouncement:
+			'복사하지 못했습니다. 전체 참조 번호는 확인 내역에 표시되어 있습니다.',
+		copyReference: '참조 번호 복사',
+		dialogIntro: '선택 내용은 즉시 적용됩니다.',
+		dialogTitle: '개인정보 보호 선택',
+		done: '완료',
+		dontAllow: '허용 안 함',
+		euDialogIntro:
+			'{business}에서 사용할 수 있는 선택적 쿠키를 선택해 주십시오. 선택적 쿠키는 직접 켜기 전까지 꺼진 상태로 유지됩니다.',
+		euDialogTitle: '개인정보 보호 설정',
+		gpcNote:
+			'브라우저에서 Global Privacy Control 신호를 보냈으므로 {business}에서는 {scope} {rights}. 신호가 켜져 있는 동안에는 허용을 선택할 수 없습니다.',
+		justNow: '방금',
+		nestedSheetNote: '변경 사항은 개인정보 보호 설정에서 저장하면 적용됩니다.',
+		noticeBarDescription:
+			'당사는 이 사이트 운영, 트래픽 측정, 광고 맞춤화를 위해 쿠키를 사용합니다. 언제든지 거부할 수 있습니다.',
+		noticeBarDescriptionGpc:
+			'당사는 이 사이트 운영과 트래픽 측정을 위해 쿠키를 사용합니다. 귀하의 Global Privacy Control 신호가 반영되었습니다.',
+		noticeGpcHonored:
+			'브라우저의 Global Privacy Control 신호가 반영되고 있습니다.',
+		noticeRightsAction: '내 개인정보 판매 및 공유 거부',
+		nudge: '먼저 두 버튼 중 하나를 선택해 주십시오.',
+		optInBarDescription:
+			'{business}에서는 선택적 쿠키를 사용하거나 {rights} 전에 먼저 동의를 구합니다.',
+		optInDescription:
+			'귀하가 허용하는 경우 {business}에서 사이트 기능 및 분석을 위해 선택적 쿠키를 사용하고 {rights} 수 있습니다. 허용하지 않으면 아무것도 켜지지 않습니다.',
+		optInTitle: '개인정보 보호 선택',
+		optOutOption: '거부',
+		panelExpanded: '추가 옵션이 표시되었습니다.',
+		policyColumn: '개인정보 처리방침',
+		preferencesClose: '설정 닫기',
+		preferencesOnCount: '{count}개 켜짐',
+		preferencesSheetIntro: '변경 사항은 즉시 적용됩니다.',
+		preferencesSummary: '사이트 기능 및 분석',
+		preferencesTitle: '설정',
+		purposeColumn: '목적',
+		receiptAllowed: '{rights} 허용됨',
+		receiptDetails: '세부 정보',
+		receiptFromGpc: 'Global Privacy Control 신호에 따름',
+		receiptLive:
+			'이 브라우저의 Global Privacy Control 신호를 반영하고 있습니다',
+		receiptLiveDetail: '방문할 때마다 브라우저에서 읽어 옵니다.',
+		receiptOptedOut: '{rights} 거부됨',
+		receiptRecorded: '기록 시각: {date}',
+		receiptReference: '참조 번호',
+		receiptSavedAccount: '계정에 저장됨 · {date}',
+		receiptSavedBrowser: '이 브라우저에 저장됨 · {date}',
+		receiptScopeAccount: '이 브라우저와 귀하의 {business} 계정에 적용됩니다.',
+		receiptScopeAccountUnnamed: '이 브라우저와 귀하의 계정에 적용됩니다.',
+		receiptScopeBrowser:
+			'이 브라우저에 적용됩니다. 계정에도 적용하려면 로그인해 주십시오.',
+		receiptViaGpc: 'Global Privacy Control 신호',
+		referenceCopied: '참조 번호가 복사되었습니다.',
+		refuseAll:
+			'귀하의 개인정보를 판매하거나 공유하지 않으며 맞춤형 광고에도 사용하지 않습니다',
+		refuseSaleAndShare: '귀하의 개인정보를 판매하거나 공유하지 않습니다',
+		refuseSaleAndTargetedAds:
+			'귀하의 개인정보를 판매하지 않으며 맞춤형 광고에도 사용하지 않습니다',
+		rejectAll: '모두 거부',
+		rightsAllowed: '{rights}가 허용되었습니다.',
+		rightsNotAllowed: '{rights}가 허용되지 않았습니다.',
+		rightsOptedOut: '{rights}를 거부했습니다.',
+		saleAllowed: '{business}에서 {rights} 수 있습니다.',
+		saleGroupOptIn: '{rights} 허용',
+		saleGroupSaleAndTargetedAds: '내 개인정보 판매 및 맞춤형 광고 거부',
+		saleOffByDefault:
+			'기본적으로 꺼져 있습니다. 귀하가 허용하지 않는 한 {business}에서는 {rights}.',
+		saleRefused: '{business}에서는 {scope} {rights}.',
+		saveChoices: '선택 내용 저장',
+		saveInSettings: '개인정보 보호 설정에서 선택 내용을 저장해 주십시오',
+		savedAutomatically: '자동으로 저장됨',
+		savedCue: '저장됨',
+		scopeAccount: '이 브라우저와 귀하의 {business} 계정에 대해',
+		scopeAccountUnnamed: '이 브라우저와 귀하의 계정에 대해',
+		scopeBrowser: '이 브라우저에 대해',
+		shortAll: '광고를 위해 귀하의 데이터를 판매 또는 공유하기',
+		shortSaleAndShare: '귀하의 데이터를 판매 또는 공유하기',
+		shortSaleAndTargetedAds: '귀하의 데이터를 판매하거나 광고에 사용하기',
+		stateOff: '꺼짐',
+		stateOn: '켜짐',
+		switchColumn: '켜짐',
+		switchedOff: '{name} 꺼짐.',
+		switchedOn: '{name} 켜짐.',
+		titleAll: '판매, 공유 및 맞춤형 광고',
+		titleSaleAndShare: '판매 및 공유',
+		titleSaleAndTargetedAds: '판매 및 맞춤형 광고',
+		vendorColumn: '공급업체',
+		vendorPolicy: '{vendor} 개인정보 처리방침',
+		vendorsClose: '{category} 공급업체 닫기',
+		vendorsFor: '({category})',
+		vendorsHide: '공급업체 {count}개 숨기기',
+		vendorsHideOne: '공급업체 1개 숨기기',
+		vendorsOnCount: '{count}개 켜짐',
+		vendorsTable: '{category} 공급업체',
+		vendorsView: '공급업체 {count}개 보기',
+		vendorsViewOne: '공급업체 1개 보기',
+	},
 	rights: {
+		californiaPrivacyChoices: '캘리포니아 개인정보 보호 선택',
 		optOut: '내 개인정보 판매 및 공유 거부',
 		preferences: '설정 관리',
+		privacyChoices: '개인정보 보호 선택',
 	},
 };
 

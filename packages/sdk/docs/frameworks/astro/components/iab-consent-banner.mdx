@@ -4,10 +4,9 @@ description: Render the IAB TCF 2.4 banner as server HTML on an Astro site with 
 group: frameworks
 ---
 
-## Swap in the IAB banner and dialog
+## Swap in the folding IAB banner
 
-Under an IAB TCF policy, replace `ConsentBanner` and `ConsentDialog` with the
-IAB pair:
+Under an IAB TCF policy, replace `ConsentBanner` with `IABConsentBanner`:
 
 <include src="../../../shared/examples/astro/iab-layout.mdx" />
 
@@ -19,13 +18,17 @@ the CMP ID, the vendor list and publisher restrictions.
 `IABConsentBanner` renders on the server, with no framework JavaScript:
 
 - A title and description that name the number of partners. The partners
-  count is a button that opens `IABConsentDialog` on the vendors tab.
+  count is a button that expands the TCF preference center in place on the
+  vendors tab.
 - A list of the purposes, stacks and special features the vendor list covers,
   with "and N more" when it names only some.
 - A notice about legitimate interest, and whether the choice applies to this
   site only or to a group of sites.
-- Reject All and Accept All, plus a Customize button that opens the IAB
-  preference center.
+- Reject All and Accept All, plus a Customize button that expands the TCF
+  preference center in place on the purposes tab.
+- Reopening via `PrivacyChoicesLink` or `openDialog('iab')`
+  opens `IABConsentBanner` already expanded with a close button, without
+  requiring a UI framework island.
 
 The banner stays in the same place in every language. It does not read the
 `presentation.prompt` variant or position.
@@ -52,10 +55,8 @@ A visitor who has already chosen gets no banner markup.
 
 | Prop | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `primaryButton` | `'accept' \| 'reject' \| 'customize'` | `'customize'` | Which action gets the filled button |
-| `models` | `string[]` | `['iab']` | Consent models this banner responds to |
+| `primaryButton` | `'accept' \| 'reject' \| 'customize'` | `'customize'` | Which action gets the primary button style |
 | `scrollLock` | `boolean` | From `presentation` | Makes the banner blocking, with a backdrop, scroll lock and focus trap |
-| `hideBranding` | `boolean` | `false` | Removes the "Secured by" tag |
 | `noStyle` | `boolean` | `false` | Renders the markup without Inth's class names |
 | `class` | `string` | None | Extra class on the banner root |
 | `force` | `boolean` | `false` | Renders the banner even when the server decided to hide it |
@@ -89,6 +90,7 @@ not read `theme.consentActions`. Theme tokens still apply.
 
 ## Next steps
 
-- [IABConsentDialog](/docs/frameworks/astro/components/iab-consent-dialog)
-  is the preference center this banner opens.
 - [IAB TCF](/docs/frameworks/astro/iab) covers configuration and testing.
+- [Client API](/docs/frameworks/astro/client-api#open-and-close-dialogs)
+  shows how to reopen preferences with `openDialog('iab', 'vendors')` or
+  `openDialog('iab', 'purposes')`.

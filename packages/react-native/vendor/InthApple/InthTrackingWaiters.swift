@@ -1,3 +1,6 @@
+#if canImport(InthCore)
+@_spi(InthInternal) import InthCore
+#endif
 import Foundation
 
 /// The tracking requests waiting on the one Apple call in flight.
@@ -21,8 +24,61 @@ import Foundation
 /// `waiters` happens under it, and the array never leaves the critical section except as a
 /// local copy that this call then owns outright.
 public final class InthTrackingWaiters: @unchecked Sendable {
+    /// The flight, as a state: nobody is asking Apple, or flight `id` is.
+    enum Flight: Equatable, Sendable {
+        case idle(lastFlight: Int)
+        case asking(flight: Int)
+    }
+
+    enum Event: Sendable {
+        case begin
+        /// Flight `id` has its answer, from Apple or from the timeout.
+        case settle(Int)
+    }
+
+    static func transition(_ state: Flight, _ event: Event) -> Flight {
+        switch (state, event) {
+        case let (.idle(last), .begin): return .asking(flight: last + 1)
+        case let (.asking(flight), .settle(id)) where id == flight: return .idle(lastFlight: flight)
+        case (.asking, .begin), (.asking, .settle), (.idle, .settle): return state
+        }
+    }
+
+    /// How long a flight waits for Apple before every request in it is answered
+    /// ``InthTrackingError/unsupported``. Apple's sheet waits for a person, so this
+    /// is long; it exists so a completion Apple never calls cannot hold every later
+    /// request forever. An answer that arrives after it is dropped.
+    public static let defaultTimeoutMs: Int64 = 300_000
+
     private let lock = NSLock()
     private var waiters: [(Result<InthTrackingRequestResult, InthTrackingError>) -> Void] = []
+    private var machine: StateMachine<Flight, Event>!
+
+    public convenience init() {
+        self.init(timeoutMs: Self.defaultTimeoutMs, scheduler: TaskScheduler())
+    }
+
+    /// Internal API, so a test drives the timeout with a fake scheduler.
+    @_spi(InthInternal) public init(timeoutMs: Int64, scheduler: any StateMachineScheduler) {
+        machine = StateMachine(
+            initial: .idle(lastFlight: 0),
+            transition: Self.transition,
+            scheduler: scheduler,
+            onEnter: { [weak self] state, scope in
+                guard case let .asking(flight) = state else { return }
+                scope.schedule(after: timeoutMs) { [weak self] in
+                    self?.deliver(.failure(.unsupported), flight: flight)
+                }
+            })
+    }
+
+    /// The flight in the air, or `nil` while nobody is asking Apple.
+    var currentFlight: Int? {
+        lock.lock()
+        defer { lock.unlock() }
+        if case let .asking(flight) = machine.state { return flight }
+        return nil
+    }
 
     /// Add a request to the flight.
     ///
@@ -35,14 +91,28 @@ public final class InthTrackingWaiters: @unchecked Sendable {
     ) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        let startsFlight = waiters.isEmpty
         waiters.append(completion)
-        return startsFlight
+        guard case .idle = machine.state else { return false }
+        machine.send(.begin)
+        return true
     }
 
-    /// Give one answer to everyone waiting, then open the flight for the next request.
+    /// Give one answer to everyone waiting on the current flight, then open the flight
+    /// for the next request.
     public func deliver(_ result: Result<InthTrackingRequestResult, InthTrackingError>) {
+        guard let flight = currentFlight else { return }
+        deliver(result, flight: flight)
+    }
+
+    /// Answer flight `flight`. A late answer for a flight already settled, by its
+    /// timeout or by Apple, changes nothing.
+    func deliver(_ result: Result<InthTrackingRequestResult, InthTrackingError>, flight: Int) {
         lock.lock()
+        guard machine.state == .asking(flight: flight) else {
+            lock.unlock()
+            return
+        }
+        machine.send(.settle(flight))
         let pending = waiters
         waiters = []
         lock.unlock()

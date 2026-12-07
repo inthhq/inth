@@ -13,5 +13,8 @@ jobs:
   checks:
     if: github.repository == 'inthhq/inth'
     uses: ./.github/workflows/ci.yml
+    with:
+      # Also runs the checks Vercel CI covers; it does not run for a workflow call.
+      release: true
     permissions:
       contents: read

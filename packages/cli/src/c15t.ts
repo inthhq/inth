@@ -11,16 +11,48 @@ export interface CodingAgent {
   id: string;
   name: string;
   command: string;
+  // Additional binary names to check on PATH (e.g. legacy Cursor `agent`).
+  fallbackCommands?: string[];
+  // Hide from the interactive picker when this preferred agent ID is installed.
+  skipWhenInstalled?: string;
   // Arguments before the prompt.
   args: string[];
   // How to keep talking to the agent after a one-shot run.
   resume?: string;
 }
 export const CODING_AGENTS: CodingAgent[] = [
-  { args: [], command: "codex", id: "codex", name: "Codex" },
   { args: [], command: "claude", id: "claude", name: "Claude Code" },
-  { args: [], command: "cursor-agent", id: "cursor", name: "Cursor" },
-  { args: [], command: "grok", id: "grok", name: "Grok" },
+  { args: [], command: "codex", id: "codex", name: "Codex" },
+  { args: [], command: "grok", id: "grok", name: "Grok Build" },
+  {
+    args: [],
+    command: "cursor-agent",
+    fallbackCommands: ["agent"],
+    id: "cursor",
+    name: "Cursor (Grok Build legacy)",
+    skipWhenInstalled: "grok",
+  },
+  { args: [], command: "amp", id: "amp", name: "Amp" },
+  { args: ["--prompt"], command: "opencode", id: "opencode", name: "OpenCode" },
+  { args: [], command: "pi", id: "pi", name: "Pi" },
+  {
+    args: ["--prompt-interactive"],
+    command: "gemini",
+    id: "gemini",
+    name: "Gemini CLI",
+  },
+  {
+    args: ["--interactive"],
+    command: "copilot",
+    id: "copilot",
+    name: "GitHub Copilot",
+  },
+  {
+    args: ["--prompt-interactive"],
+    command: "agy",
+    id: "antigravity",
+    name: "Antigravity",
+  },
   // fx sessions take no initial prompt, so run one request and resume it.
   { args: ["ask"], command: "fx", id: "fx", name: "fx", resume: "fx -c" },
 ];
@@ -33,6 +65,7 @@ export interface SetupOptions {
   project?: string;
   name?: string;
   region?: string;
+  website?: string;
   framework?: BoilerplateFramework;
   skipInstall: boolean;
   dryRun: boolean;
@@ -65,8 +98,14 @@ export const SETUP_PRODUCTS: Record<SetupCommand, SetupProduct> = {
   },
 };
 
+const AGENT_FLAGS_SUMMARY = CODING_AGENTS.map((agent) => `--${agent.id}`).join(
+  "|"
+);
+
 const setupUsage = (command: SetupCommand): string =>
-  `Usage: inth ${command} [scaffold|prompt|--codex|--claude|--cursor|--grok|--fx] [--project <id|name>] [--name <name> --region <id>] [--framework <name>] [--organization <id>] [--yes] [--dry-run] [--skip-install] [--resume] [--json]`;
+  command === "init"
+    ? `Usage: inth init [prompt|copy|<domain>|${AGENT_FLAGS_SUMMARY}] [--project <id|name>] [--name <name>] [--website <domain>] [--region <id>] [--framework <name>] [--organization <id>] [--dry-run] [--json]`
+    : `Usage: inth ${command} [scaffold|prompt|copy|<domain>|${AGENT_FLAGS_SUMMARY}] [--project <id|name>] [--name <name>] [--website <domain>] [--region <id>] [--framework <name>] [--organization <id>] [--yes] [--dry-run] [--skip-install] [--resume] [--json]`;
 
 export const C15T_USAGE = setupUsage("c15t");
 export const INIT_USAGE = setupUsage("init");
@@ -77,35 +116,57 @@ const setupHelp = (
   extraActions: string[]
 ): string => {
   const { name } = SETUP_PRODUCTS[command];
-  return [
+  const isInit = command === "init";
+  const agentList = CODING_AGENTS.map((agent) => `--${agent.id}`).join(", ");
+  const lines = [
     summary,
     "",
     setupUsage(command),
     "",
-    `Recommended: use a coding agent to adapt ${name} to this app and verify consent in a browser.`,
-    "If your agent is not installed here, use prompt and paste the output into it.",
+    `Start an installed coding agent to adapt ${name} to this app and verify consent in a browser, or copy/print the setup prompt for any agent.`,
     "",
     "Actions:",
-    "  --codex, --claude, --cursor, --grok, --fx",
+    `  ${agentList}`,
     `            Start that coding agent here with the ${name} setup prompt`,
-    "  prompt    Print the setup prompt for any other agent",
-    `  scaffold  Write framework quickstart files and install ${command === "init" ? "the latest Inth" : "c15t v3"} packages`,
+    "  copy      Copy the setup prompt to your clipboard",
+    "  prompt    Print the setup prompt for any coding agent",
+  ];
+  if (!isInit) {
+    lines.push(
+      "  scaffold  Write framework quickstart files and install c15t v3 packages"
+    );
+  }
+  lines.push(
     ...extraActions,
     "",
     "Options:",
     "  --project <id|name>    Use an existing project (ID, name, or organization/name)",
     "  --name <name>          Create a project with this name",
+    "  --website <domain>     Website domain to add to the project (or pass <domain> directly)",
     "  --region <id>          Region for a new project (see inth region list)",
     `  --framework <name>     ${boilerplateFrameworks.join(", ")}`,
-    "  --organization <id>    Organization to list or create projects in",
-    "  --yes                  Write files without confirming",
-    "  --dry-run              Show the files scaffold would write",
-    "  --skip-install         Write files without installing packages",
-    "  --resume               Undo an interrupted scaffold, then write again",
+    "  --organization <id>    Organization to list or create projects in"
+  );
+  if (isInit) {
+    lines.push(
+      "  --dry-run              Preview the setup prompt without creating a project"
+    );
+  } else {
+    lines.push(
+      "  --yes                  Write files without confirming",
+      "  --dry-run              Show the files scaffold would write",
+      "  --skip-install         Write files without installing packages",
+      "  --resume               Undo an interrupted scaffold, then write again"
+    );
+  }
+  lines.push(
     "  --json                 Print the result as JSON",
     "",
-    "Without an action or project, inth asks in the terminal.",
-  ].join("\n");
+    command === "init"
+      ? "Without an action, inth detects installed coding agents in interactive terminals and prints the setup prompt when piped."
+      : "Without an action, inth detects installed coding agents or falls back to scaffold in interactive terminals."
+  );
+  return lines.join("\n");
 };
 
 export const c15tHelp = (): string =>
@@ -126,10 +187,42 @@ const VALUE_OPTIONS = new Set([
   "project",
   "name",
   "region",
+  "website",
   "framework",
   "organization",
   "token",
 ]);
+
+const WEBSITE_HOST_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/u;
+
+const normalizeWebsiteOption = (raw: string): string => {
+  const trimmed = raw.trim().toLowerCase();
+  const candidate =
+    trimmed.startsWith("http://") || trimmed.startsWith("https://")
+      ? trimmed
+      : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      parsed.username ||
+      parsed.password ||
+      !WEBSITE_HOST_PATTERN.test(parsed.hostname)
+    ) {
+      throw new Error("invalid");
+    }
+    return parsed.port ? `${parsed.hostname}:${parsed.port}` : parsed.hostname;
+  } catch {
+    throw new CliError(
+      "usage_error",
+      `Invalid website "${raw}". Pass a domain like myapp.com or https://myapp.com.`
+    );
+  }
+};
+
+const looksLikeWebsiteArgument = (arg: string): boolean =>
+  arg.startsWith("http://") || arg.startsWith("https://") || arg.includes(".");
 
 /** Whether `arg` is a setup option whose value is the next argument. */
 export const setupOptionTakesValue = (arg: string): boolean =>
@@ -146,6 +239,36 @@ const readFramework = (value: string): BoilerplateFramework => {
   return framework;
 };
 
+const hasSetupValue = (
+  result: CliArguments,
+  setup: SetupOptions,
+  option: string
+): boolean => {
+  switch (option) {
+    case "project": {
+      return setup.project !== undefined;
+    }
+    case "name": {
+      return setup.name !== undefined;
+    }
+    case "region": {
+      return setup.region !== undefined;
+    }
+    case "website": {
+      return setup.website !== undefined;
+    }
+    case "framework": {
+      return setup.framework !== undefined;
+    }
+    case "organization": {
+      return result.organization !== undefined;
+    }
+    default: {
+      return result.token !== undefined;
+    }
+  }
+};
+
 const setValue = (
   result: CliArguments,
   setup: SetupOptions,
@@ -155,14 +278,7 @@ const setValue = (
   if (!value || value.startsWith("--")) {
     throw new CliError("usage_error", `Provide a value for --${option}.`);
   }
-  const seen =
-    (option === "project" && setup.project !== undefined) ||
-    (option === "name" && setup.name !== undefined) ||
-    (option === "region" && setup.region !== undefined) ||
-    (option === "framework" && setup.framework !== undefined) ||
-    (option === "organization" && result.organization !== undefined) ||
-    (option === "token" && result.token !== undefined);
-  if (seen) {
+  if (hasSetupValue(result, setup, option)) {
     throw new CliError("usage_error", `Use --${option} only once.`);
   }
   if (option === "project") {
@@ -171,6 +287,8 @@ const setValue = (
     setup.name = value;
   } else if (option === "region") {
     setup.region = value;
+  } else if (option === "website") {
+    setup.website = normalizeWebsiteOption(value);
   } else if (option === "framework") {
     setup.framework = readFramework(value);
   } else if (option === "organization") {
@@ -180,20 +298,25 @@ const setValue = (
   }
 };
 
-const validate = (setup: SetupOptions): void => {
-  if (setup.project !== undefined && (setup.name || setup.region)) {
-    throw new CliError(
-      "usage_error",
-      "Use --project for an existing project, or --name and --region to create one."
-    );
+const validateScaffoldFlags = (
+  setup: SetupOptions,
+  command: SetupCommand
+): void => {
+  const hasScaffoldOnlyFlag = setup.skipInstall || setup.yes || setup.resume;
+  if (command === "init") {
+    if (setup.action === "scaffold" || hasScaffoldOnlyFlag) {
+      throw new CliError(
+        "usage_error",
+        "inth init uses coding agent setup (start an installed agent, copy, or prompt). Scaffolding is only available on inth c15t."
+      );
+    }
+    return;
   }
-  if (setup.region !== undefined && setup.name === undefined) {
-    throw new CliError("usage_error", "Use --region with --name.");
-  }
-  if (
-    (setup.action === "prompt" || setup.action === "agent") &&
-    (setup.dryRun || setup.skipInstall || setup.yes || setup.resume)
-  ) {
+  const isPromptOrAgent =
+    setup.action === "prompt" ||
+    setup.action === "copy" ||
+    setup.action === "agent";
+  if (isPromptOrAgent && (setup.dryRun || hasScaffoldOnlyFlag)) {
     throw new CliError(
       "usage_error",
       "--yes, --dry-run, --skip-install, and --resume apply to scaffold."
@@ -207,11 +330,39 @@ const validate = (setup: SetupOptions): void => {
   }
 };
 
-const setAction = (setup: SetupOptions, action: string, agent = ""): void => {
-  if (setup.action) {
+const validate = (setup: SetupOptions, command: SetupCommand): void => {
+  if (
+    setup.project !== undefined &&
+    (setup.name || setup.region || setup.website)
+  ) {
     throw new CliError(
       "usage_error",
-      "Choose one of scaffold, prompt, --codex, --claude, --cursor, --grok, or --fx."
+      "Use --project for an existing project, or --name, --website, and --region to create one."
+    );
+  }
+  if (
+    setup.region !== undefined &&
+    setup.name === undefined &&
+    setup.website === undefined &&
+    command !== "init"
+  ) {
+    throw new CliError("usage_error", "Use --region with --name.");
+  }
+  validateScaffoldFlags(setup, command);
+};
+
+const setAction = (
+  setup: SetupOptions,
+  command: SetupCommand,
+  action: string,
+  agent = ""
+): void => {
+  if (setup.action) {
+    const actions =
+      command === "init" ? "prompt, copy" : "scaffold, prompt, copy";
+    throw new CliError(
+      "usage_error",
+      `Choose one of ${actions}, or an agent flag (${AGENT_FLAGS_SUMMARY}).`
     );
   }
   setup.action = action;
@@ -236,13 +387,19 @@ const setScaffoldFlag = (setup: SetupOptions, arg: string): boolean => {
   return true;
 };
 
-// The scaffold-only flags choose scaffold, so a dry run never starts an
-// agent from the picker.
-const impliedScaffold = (setup: SetupOptions): void => {
-  if (
-    !setup.action &&
-    (setup.dryRun || setup.yes || setup.skipInstall || setup.resume)
-  ) {
+// The scaffold-only flags choose scaffold on `c15t`, so a dry run never starts
+// an agent from the picker. On `init`, `--dry-run` previews the prompt.
+const impliedAction = (setup: SetupOptions, command: SetupCommand): void => {
+  if (setup.action) {
+    return;
+  }
+  if (command === "init") {
+    if (setup.dryRun) {
+      setup.action = "prompt";
+    }
+    return;
+  }
+  if (setup.dryRun || setup.yes || setup.skipInstall || setup.resume) {
     setup.action = "scaffold";
   }
 };
@@ -272,7 +429,7 @@ export const parseSetupArguments = (
     } else if (setScaffoldFlag(setup, arg)) {
       continue;
     } else if (CODING_AGENTS.some((agent) => arg === `--${agent.id}`)) {
-      setAction(setup, "agent", arg.slice(2));
+      setAction(setup, command, "agent", arg.slice(2));
     } else if (arg.startsWith("--")) {
       const equals = arg.indexOf("=");
       const option = (equals === -1 ? arg : arg.slice(0, equals)).slice(2);
@@ -288,14 +445,16 @@ export const parseSetupArguments = (
       } else {
         setValue(result, setup, option, arg.slice(equals + 1));
       }
-    } else if (["scaffold", "prompt"].includes(arg)) {
-      setAction(setup, arg);
+    } else if (["scaffold", "prompt", "copy"].includes(arg)) {
+      setAction(setup, command, arg);
+    } else if (looksLikeWebsiteArgument(arg)) {
+      setValue(result, setup, "website", arg);
     } else {
       throw new CliError("usage_error", setupUsage(command));
     }
   }
-  impliedScaffold(setup);
-  validate(setup);
+  impliedAction(setup, command);
+  validate(setup, command);
   if (setup.action === "agent" && result.json) {
     throw new CliError(
       "usage_error",

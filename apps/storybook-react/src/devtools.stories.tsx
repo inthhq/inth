@@ -1,12 +1,22 @@
 import {
-	devToolsProviderOptions,
+	devToolsPresentation,
+	devToolsScripts,
+	devToolsSubjectId,
 	getDevToolsCategories,
 } from '@inth/conformance/fixtures/devtools';
 import { devToolsFlow, devToolsReady } from '@inth/conformance/play/devtools';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { DevTools } from '../../../packages/sdk/react/src/devtools';
-import { InthProvider } from '../../../packages/sdk/react/src/index';
+import { StorybookConsentProvider } from './storybook-consent-fixtures';
+
+const devToolsOptions = {
+	consentCategories: [...getDevToolsCategories()],
+	persistence: false,
+	presentation: devToolsPresentation,
+	reloadOnConsentRevoked: false,
+	scripts: devToolsScripts,
+};
 
 const meta = {
 	component: DevTools,
@@ -20,12 +30,15 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
 	play: devToolsReady,
 	render: () => (
-		<InthProvider options={devToolsProviderOptions}>
+		<StorybookConsentProvider
+			options={devToolsOptions}
+			sessionOptions={{ place: 'DE', subjectId: devToolsSubjectId }}
+		>
 			<DevTools
 				defaultOpen
 				getConsentCategories={getDevToolsCategories}
 			/>
-		</InthProvider>
+		</StorybookConsentProvider>
 	),
 };
 

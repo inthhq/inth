@@ -1,95 +1,95 @@
 /**
  * `loadConsent` — the `+layout.server.ts` half of the SvelteKit layer.
  *
- * Returns `{ consent }`: a plain, serializable state for `<InthProvider
- * state>`. With it the kernel resolves the policy on the server, so the
- * banner is in the first HTML instead of appearing a frame after
- * hydration. The resolution itself is `resolveRequestConsent` from
- * `@inth/sdk/server`; this module supplies what SvelteKit knows about the
- * request: `event.request`, `event.url`, `event.fetch`, the platform's
- * `waitUntil`, and the config and inputs `inthHandle` stored.
+ * Resolves the policies first paint on the server via `resolveFirstPaint()`
+ * so the banner renders in the first HTML for visitors who owe a choice and
+ * never flashes for returning visitors whose cookie already answers the first
+ * layer.
  */
 import { building } from '$app/env';
-import type { ServerExperiment } from '@inth/sdk/engine';
+import type { ConsentExperiment, KernelOverrides } from '@inth/sdk/engine';
 import {
 	projectUrl as builtProjectUrl,
 	snapshot as builtSnapshot,
 } from '@inth/sdk/generated';
+import type { ConsentRequestHeaderInputs } from '@inth/sdk/schema/types';
+import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
-	readWaitUntil,
-	resolveRequestConsent,
-	resolveServerMode,
+	DEFAULT_RESOLVE_TIMEOUT_MS,
+	readRequestConsent,
+	registrableRootDomainOf,
+	resolveRenderBudgetMs,
+	resolveRequestProjectUrl,
+	snapshotMatchesProjectUrl,
+	writeConsentInputHeaders,
 } from '@inth/sdk/server';
-import type { ServerMode } from '@inth/sdk/server';
+import type { FirstPaintInput } from '@inth/sdk/server';
+import {
+	acceptedSessionExperiment,
+	createManifestTransport,
+	createV2Transport,
+	firstPaintPayload,
+	resolveFirstPaint,
+	TEST_CONTEXT_HEADER,
+	territoryOf,
+} from '@inth/sdk/session';
+import type { FetchLike, V2Transport, VerifiedState } from '@inth/sdk/session';
 import type { RequestEvent } from '@sveltejs/kit';
 
-import type { InthProviderState } from '../types';
-import type { InthLocals, ConsentRequestOptions } from './types';
+import { serializeFirstPaint } from '../first-paint.model';
+import type { InthProviderState } from '../manager-options.model';
+import type { SvelteManifestMode } from '../transports/manifest';
+import type {
+	ConsentRequestOptions,
+	InthLocals,
+	KitMode,
+} from './kit-locals.model';
+
+/** Process-wide caches for schema-3 manifests and wording in manifest mode. */
+const serverManifestCache = new Map<string, V3Manifest>();
+const serverWordingCache = new Map<string, V3Wording>();
+
+/** Clears the server-side schema-3 manifest and wording caches. @internal */
+export const clearServerFirstPaintCache =
+	function clearServerFirstPaintCache(): void {
+		serverManifestCache.clear();
+		serverWordingCache.clear();
+	};
 
 /** Options for {@link loadConsent}, when you call it from your own `load`. */
 export interface LoadConsentOptions extends ConsentRequestOptions {
 	/**
-	 * Keeps session reports and unfinished init requests alive after the response.
-	 * Used when `event.platform.context.waitUntil` is unavailable. Pass the
-	 * platform's `waitUntil`, such as the one from `@vercel/functions`.
+	 * Visitor age, build registration digest, and optional authenticated
+	 * {@link VerifiedState} from `readVerifiedState()` for first paint.
 	 */
-	onBackgroundRevalidate?: (task: Promise<void>, event: RequestEvent) => void;
-
+	firstPaintInput?: FirstPaintInput;
 	/**
-	 * Extra request headers to forward upstream in hosted mode, such as a
-	 * token a private backend needs. Like the consent cookie (the only
-	 * cookie forwarded), they travel only over `https`, to a loopback host,
-	 * or in-process. `cookie` and `forwarded`/`x-forwarded-*` cannot be
-	 * named here.
+	 * Extra request headers to forward upstream, such as a token a private
+	 * backend needs. `cookie` and `forwarded`/`x-forwarded-*` are never
+	 * forwarded from here.
 	 */
 	forwardHeaders?: string[];
-
 	/**
-	 * Hosted mode: resolve a relative `projectUrl` against the request's
-	 * `forwarded`, `x-forwarded-host` and `x-forwarded-proto` headers instead
-	 * of `event.url`. Any client can send those headers, and `loadConsent`
-	 * forwards the consent cookie to the resolved backend, so set this
-	 * only behind a proxy that sets them and drops incoming ones. Prefer
-	 * setting the origin where SvelteKit builds `event.url`: `paths.origin`
-	 * in SvelteKit 3 (adapter-node's `ORIGIN` in SvelteKit 2, which
-	 * SvelteKit 3 ignores), or the adapter's `HOST_HEADER` and
-	 * `PROTOCOL_HEADER`. Also forwards the visitor IP to the backend as
-	 * `x-forwarded-for`, which is skipped otherwise.
+	 * Resolve a relative `projectUrl` against `forwarded` / `x-forwarded-*`
+	 * headers instead of `event.url`.
 	 *
 	 * @defaultValue false
 	 */
 	trustForwardedHeaders?: boolean;
-
 	/**
-	 * Fetch for a backend on another origin. Defaults to the global `fetch`;
-	 * a URL on this app's origin always goes through `event.fetch`,
-	 * in-process. A custom fetch keeps the vendor list inline, since the
-	 * browser cannot replay it.
+	 * Fetch for a backend on another origin. Defaults to `globalThis.fetch`;
+	 * a URL on this app's origin goes through `event.fetch`, in-process.
 	 */
 	fetch?: typeof globalThis.fetch;
-
 	/**
-	 * Longest `loadConsent` waits for the manifest or the backend `/v1/consent/init`,
-	 * in milliseconds. When it runs out, `loadConsent` returns the
-	 * cookie-only state, the same as when the call fails: the page renders
-	 * without consent UI in the server HTML, optional categories stay
-	 * denied, and the browser resolves the policy after hydration.
-	 *
-	 * `false` (or `Infinity`) waits for the upstream, however long it takes.
-	 * Any other value that is not a finite, non-negative number uses the
-	 * default.
+	 * Longest `loadConsent` waits for upstream first-paint resolution, in ms.
+	 * `false` (or `Infinity`) waits without a timeout.
 	 *
 	 * @default 500
 	 */
 	timeoutMs?: number | false;
-
-	/**
-	 * The banner experiment with the arm this request runs, from your
-	 * feature flag. While the visitor has no stored choice, the server's
-	 * `/v1/consent/init` carries the arm, or its session report does in manifest mode.
-	 * The state carries the experiment to `InthProvider`.
-	 */
-	experiment?: ServerExperiment;
+	/** Banner experiment to resolve on the server for first paint. */
+	experiment?: ConsentExperiment;
 }
 
 /** @internal */
@@ -99,124 +99,348 @@ export const readLocals = function readLocals(
 	return (event.locals as { inth?: InthLocals } | undefined)?.inth;
 };
 
-/**
- * The handle's mode, resolved for the render, the consent route and the
- * browser. The backend URL is the handle's, then the one the build read.
- *
- * @internal
- */
-export const readServerMode = function readServerMode(
-	locals: InthLocals | undefined
-): ServerMode {
-	return resolveServerMode({
+const browserModeOf = function browserModeOf(mode: KitMode): KitMode {
+	if (mode.type === 'manifest') {
+		const { fetch: _fetch, snapshot: _snapshot, ...rest } = mode;
+		return rest;
+	}
+	if (mode.type === 'testing') {
+		const { now: _now, sessionContract: _sc, ...rest } = mode;
+		return rest;
+	}
+	return mode;
+};
+
+const isV3Manifest = (value: unknown): value is V3Manifest =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { schema?: unknown }).schema === 3 &&
+	Array.isArray((value as { table?: unknown }).table);
+
+const resolveRequestInputs = function resolveRequestInputs(
+	event: RequestEvent,
+	locals: InthLocals | undefined,
+	options: LoadConsentOptions
+): ConsentRequestHeaderInputs {
+	const overridesPerCall =
+		options.country !== undefined ||
+		options.language !== undefined ||
+		options.region !== undefined;
+	if (locals && !overridesPerCall) {
+		return locals.inputs;
+	}
+	const cookieName = options.cookieName ?? locals?.cookieName;
+	return readRequestConsent({
 		adapter: '@inth/svelte',
-		buildSnapshot: locals?.snapshot ?? builtSnapshot,
-		mode: locals?.mode,
-		projectUrl: locals?.projectUrl ?? builtProjectUrl,
-		proxy: locals?.proxy,
-		routePrefix: locals?.routePrefix,
+		overrides: {
+			country: options.country,
+			language: options.language,
+			region: options.region,
+		},
+		request: { headers: event.request.headers, url: event.url },
+		shared: false,
+		storage: cookieName ? { storageKey: cookieName } : undefined,
+	}).inputs;
+};
+
+const overridesFromInputs = function overridesFromInputs(
+	inputs: ConsentRequestHeaderInputs
+): KernelOverrides {
+	const overrides: KernelOverrides = {};
+	if (inputs.country) {
+		overrides.country = inputs.country;
+	}
+	if (inputs.region) {
+		overrides.region = inputs.region;
+	}
+	if (inputs.language) {
+		overrides.language = inputs.language;
+	}
+	return overrides;
+};
+
+const buildUpstreamHeaders = function buildUpstreamHeaders(
+	event: RequestEvent,
+	inputs: ConsentRequestHeaderInputs,
+	options: LoadConsentOptions
+): Record<string, string> {
+	const headers: Record<string, string> = { accept: 'application/json' };
+	writeConsentInputHeaders(headers, { ...inputs, gpc: undefined });
+	const userAgent = event.request.headers.get('user-agent');
+	if (userAgent) {
+		headers['user-agent'] = userAgent;
+	}
+	if (!options.language) {
+		const acceptLanguage = event.request.headers.get('accept-language');
+		if (acceptLanguage) {
+			headers['accept-language'] = acceptLanguage;
+		}
+	}
+	for (const headerName of options.forwardHeaders ?? []) {
+		const lower = headerName.toLowerCase();
+		if (
+			lower === 'cookie' ||
+			lower === 'forwarded' ||
+			lower.startsWith('x-forwarded-')
+		) {
+			continue;
+		}
+		const value = event.request.headers.get(headerName);
+		if (value) {
+			headers[lower] = value;
+		}
+	}
+	return headers;
+};
+
+const buildRelayFetch = function buildRelayFetch(
+	event: RequestEvent,
+	rawProjectUrl: string,
+	resolvedBackendUrl: string,
+	options: LoadConsentOptions
+): FetchLike {
+	const isRelative = rawProjectUrl.startsWith('/');
+	const fetchBase: typeof globalThis.fetch = isRelative
+		? (input, init) => {
+				const urlStr = String(input);
+				const originPrefix = new URL(resolvedBackendUrl).origin;
+				const localUrl = urlStr.startsWith(originPrefix)
+					? urlStr.slice(originPrefix.length)
+					: urlStr;
+				return event.fetch(localUrl, init);
+			}
+		: (options.fetch ?? globalThis.fetch);
+
+	const budgetMs =
+		options.timeoutMs === undefined
+			? DEFAULT_RESOLVE_TIMEOUT_MS
+			: resolveRenderBudgetMs(options.timeoutMs);
+
+	return (input, init) => {
+		const fetchInit: RequestInit = { ...init, cache: 'no-store' };
+		if (budgetMs !== undefined && Number.isFinite(budgetMs)) {
+			fetchInit.signal = AbortSignal.timeout(budgetMs);
+		}
+		return fetchBase(input, fetchInit) as unknown as ReturnType<FetchLike>;
+	};
+};
+
+const buildServerTransport = function buildServerTransport(input: {
+	mode: KitMode;
+	locals: InthLocals | undefined;
+	rawProjectUrl: string;
+	resolvedBackendUrl: string;
+	relayFetch: FetchLike;
+	upstreamHeaders: Record<string, string>;
+	inputs: ConsentRequestHeaderInputs;
+	testContext: string | null;
+	now: number;
+}): V2Transport {
+	const {
+		inputs,
+		locals,
+		mode,
+		now,
+		rawProjectUrl,
+		relayFetch,
+		resolvedBackendUrl,
+		testContext,
+		upstreamHeaders,
+	} = input;
+	if (mode.type !== 'manifest') {
+		return createV2Transport({
+			backendURL: resolvedBackendUrl,
+			fetch: relayFetch,
+			headers: upstreamHeaders,
+			testContext,
+		});
+	}
+	const manifestMode = mode as SvelteManifestMode;
+	const matchesBuilt = snapshotMatchesProjectUrl(
+		rawProjectUrl,
+		builtProjectUrl,
+		locals?.routePrefix
+	);
+	const modeSnapshot =
+		manifestMode.snapshot === builtSnapshot && !matchesBuilt
+			? undefined
+			: manifestMode.snapshot;
+	const snapshot =
+		manifestMode.source === 'runtime'
+			? undefined
+			: (modeSnapshot ??
+				locals?.snapshot ??
+				(matchesBuilt && isV3Manifest(builtSnapshot)
+					? builtSnapshot
+					: undefined));
+	const territory =
+		manifestMode.territory === undefined
+			? territoryOf(inputs.country, inputs.region)
+			: manifestMode.territory;
+	return createManifestTransport({
+		backendURL: resolvedBackendUrl,
+		cache: testContext ? undefined : serverManifestCache,
+		fetch: relayFetch,
+		headers: upstreamHeaders,
+		now: () => now,
+		snapshot: testContext ? undefined : snapshot,
+		territory,
+		testContext,
+		wordingCache: testContext ? undefined : serverWordingCache,
 	});
 };
 
-const backgroundWorkFor = (
-	event: RequestEvent,
-	fallback: LoadConsentOptions['onBackgroundRevalidate']
-) => {
-	const platformHook = readWaitUntil(
-		(event.platform as { context?: unknown } | undefined)?.context
-	);
-	return (
-		platformHook ??
-		(fallback ? (task: Promise<void>) => fallback(task, event) : undefined)
-	);
+const resolveProjectUrls = function resolveProjectUrls(
+	locals: InthLocals | undefined,
+	mode: KitMode
+) {
+	const modeProjectUrl =
+		'projectUrl' in mode
+			? (mode as { projectUrl?: string }).projectUrl
+			: undefined;
+	const rawProjectUrl = locals?.projectUrl ?? modeProjectUrl ?? builtProjectUrl;
+	const browserProjectUrl =
+		locals?.proxy && locals.routePrefix ? locals.routePrefix : rawProjectUrl;
+	return { browserProjectUrl, rawProjectUrl };
 };
 
-const requestFrom = function requestFrom(
+const resolveBackendUrl = function resolveBackendUrl(
+	rawProjectUrl: string,
 	event: RequestEvent,
-	locals: InthLocals | undefined,
-	overridesPerCall: boolean
-) {
+	options: LoadConsentOptions
+): string | null {
+	return rawProjectUrl.startsWith('/')
+		? resolveRequestProjectUrl(rawProjectUrl, {
+				headers: event.request.headers,
+				requestUrl: event.url,
+				trustForwardedHeaders: options.trustForwardedHeaders,
+			})
+		: rawProjectUrl;
+};
+
+const firstPaintOptionsFor = function firstPaintOptionsFor(input: {
+	event: RequestEvent;
+	inputs: ConsentRequestHeaderInputs;
+	locals: InthLocals | undefined;
+	now: number;
+	options: LoadConsentOptions;
+	requestHeaders: Headers;
+	transport: V2Transport;
+}): Parameters<typeof resolveFirstPaint>[0] {
+	const { event, inputs, locals, now, options, requestHeaders, transport } =
+		input;
+	const { firstPaintInput } = options;
+	type ResolveOptions = Parameters<typeof resolveFirstPaint>[0];
 	return {
-		headers: event.request.headers,
-		inputs: locals && !overridesPerCall ? locals.inputs : undefined,
-		url: event.url,
+		age: firstPaintInput?.age as ResolveOptions['age'],
+		consentCategories:
+			locals?.consentCategories === undefined &&
+			firstPaintInput?.consentCategories === undefined
+				? undefined
+				: [
+						...(locals?.consentCategories ?? []),
+						...(firstPaintInput?.consentCategories ?? []),
+					],
+		// A refused experiment is left out, so the page keeps its first paint.
+		experiment: acceptedSessionExperiment(options.experiment, '@inth/svelte'),
+		headers: requestHeaders,
+		hostname: event.url.hostname,
+		language: options.language ?? inputs.language,
+		networkBlocker:
+			firstPaintInput?.networkBlocker as ResolveOptions['networkBlocker'],
+		now,
+		property: firstPaintInput?.property,
+		registration: firstPaintInput?.registration,
+		rootDomainOf: registrableRootDomainOf,
+		scripts: firstPaintInput?.scripts as ResolveOptions['scripts'],
+		state: firstPaintInput?.state as VerifiedState | undefined,
+		storageConfig: options.storageConfig ?? locals?.storageConfig,
+		transport,
+		vendors: firstPaintInput?.vendors as ResolveOptions['vendors'],
 	};
 };
 
 /**
- * Resolves the visitor's consent for `<InthProvider state>`. Export it as
- * the root layout's `load`:
- *
- * ```ts
- * // src/routes/+layout.server.ts
- * export { loadConsent as load } from '@inth/svelte/kit';
- * ```
- *
- * ```svelte
- * <!-- src/routes/+layout.svelte -->
- * <InthProvider state={data.consent}>
- * ```
- *
- * It resolves with the mode `inthHandle()` was given. With none, or with
- * `manifest()`, it resolves from the snapshot `consentManifest()`
- * downloaded, or fetches and caches the backend's manifest. With
- * `hosted()` it asks the backend's `/v1/consent/init`.
- *
- * Never throws: a failed upstream call degrades to the cookie-only state
- * rather than taking the page down with it. Neither does a slow one: after
- * `timeoutMs` (500 ms by default) the cookie-only state is returned. While
- * SvelteKit prerenders, the page carries no visitor's consent and makes no
- * upstream call; the browser resolves the visitor itself.
- *
- * @returns `{ consent }`, for `<InthProvider state={data.consent}>`.
+ * Resolves the visitor's policies first paint for `<InthProvider state>`.
  */
 export const loadConsent = async function loadConsent(
 	event: RequestEvent,
 	options: LoadConsentOptions = {}
 ): Promise<{ consent: InthProviderState }> {
 	const locals = readLocals(event);
-	const server = readServerMode(locals);
-	// Per-call inputs beat the handle's: a route that passes `country` is
-	// naming the country for that page. The handle's cookie name is part of
-	// the request context, so a per-call `country` keeps it.
-	const overridesPerCall =
-		options.country !== undefined ||
-		options.language !== undefined ||
-		options.region !== undefined;
-	const cookieName = options.cookieName ?? locals?.cookieName;
-	const shared = building || locals?.shared === true;
-	const state = await resolveRequestConsent({
-		...server.consent,
-		adapter: '@inth/svelte',
-		experiment: options.experiment,
-		fetch: options.fetch,
-		forwardHeaders: options.forwardHeaders,
-		// SvelteKit answers this app's own routes in-process, so the consent
-		// route never leaves the server and the request's host never picks
-		// where a relative backend goes.
-		localFetch: event.fetch,
-		overrides: {
-			country: options.country,
-			language: options.language,
-			region: options.region,
-		},
-		request: requestFrom(event, locals, overridesPerCall),
-		// A prerendered page is one HTML file for every visitor.
-		shared,
-		storage: cookieName ? { storageKey: cookieName } : undefined,
-		timeoutMs: options.timeoutMs,
-		trustForwardedHeaders: options.trustForwardedHeaders,
-		waitUntil: backgroundWorkFor(event, options.onBackgroundRevalidate),
-	});
-	const consent: InthProviderState = {
-		mode: server.browser.mode,
-		prefetch: state,
-	};
-	if (server.browser.projectUrl !== undefined) {
-		consent.projectUrl = server.browser.projectUrl;
+	const mode: KitMode = locals?.mode ?? { type: 'manifest' };
+	const { browserProjectUrl, rawProjectUrl } = resolveProjectUrls(locals, mode);
+
+	const consent: InthProviderState = { mode: browserModeOf(mode) };
+	if (browserProjectUrl !== undefined) {
+		consent.projectUrl = browserProjectUrl;
 	}
 	if (locals?.routePrefix !== undefined) {
 		consent.routePrefix = locals.routePrefix;
 	}
+
+	if (building || locals?.shared === true) {
+		return { consent };
+	}
+
+	const inputs = resolveRequestInputs(event, locals, options);
+	const overrides = overridesFromInputs(inputs);
+	const now = Date.now();
+	consent.now = now;
+	if (Object.keys(overrides).length > 0) {
+		consent.overrides = overrides;
+	}
+	if (inputs.gpc !== undefined) {
+		consent.initialPrivacySignals = { gpc: inputs.gpc };
+	}
+
+	if (mode.type === 'testing' || !rawProjectUrl) {
+		return { consent };
+	}
+
+	const resolvedBackendUrl = resolveBackendUrl(rawProjectUrl, event, options);
+	if (!resolvedBackendUrl) {
+		return { consent };
+	}
+
+	const requestHeaders = new Headers(event.request.headers);
+	writeConsentInputHeaders(requestHeaders, inputs);
+	const transport = buildServerTransport({
+		inputs,
+		locals,
+		mode,
+		now,
+		rawProjectUrl,
+		relayFetch: buildRelayFetch(
+			event,
+			rawProjectUrl,
+			resolvedBackendUrl,
+			options
+		),
+		resolvedBackendUrl,
+		testContext: event.request.headers.get(TEST_CONTEXT_HEADER),
+		upstreamHeaders: buildUpstreamHeaders(event, inputs, options),
+	});
+
+	try {
+		const paint = await resolveFirstPaint(
+			firstPaintOptionsFor({
+				event,
+				inputs,
+				locals,
+				now,
+				options,
+				requestHeaders,
+				transport,
+			})
+		);
+		consent.firstPaint = serializeFirstPaint(paint, firstPaintPayload(paint), {
+			now,
+			overrides: Object.keys(overrides).length > 0 ? overrides : undefined,
+		});
+	} catch {
+		// Degrade cleanly: browser resolves after hydration.
+	}
+
 	return { consent };
 };

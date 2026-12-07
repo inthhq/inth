@@ -51,10 +51,10 @@ const silentEvents = {
 export const STORED_SNAPSHOT = buildSnapshot({
 	activeUI: 'none',
 	effectivePermissions: {
+		analytics: true,
 		experience: true,
 		functionality: true,
 		marketing: true,
-		measurement: true,
 		necessary: true,
 	},
 	explicitChoice: buildExplicitChoice(1_769_500_000_000),

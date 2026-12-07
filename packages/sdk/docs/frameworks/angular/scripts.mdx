@@ -52,7 +52,7 @@ fields:
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `id` | required | Unique name. The loader uses it to add and remove the script once. |
-| `category` | required | Category or condition, such as `'measurement'` or `{ and: ['measurement', 'marketing'] }`, that must be allowed. |
+| `category` | required | Category or condition, such as `'analytics'` or `{ and: ['analytics', 'marketing'] }`, that must be allowed. |
 | `src` or `textContent` | none | Script URL or inline code. |
 | `callbackOnly` | `false` | `true` or a zero-argument predicate returning `true` adds no `<script>` element and runs callbacks only. Keep predicates side-effect-free and server-safe. |
 | `alwaysLoad` | `false` | Loads immediately regardless of consent. Use only for scripts that enforce consent themselves, such as a tag manager with Consent Mode. |

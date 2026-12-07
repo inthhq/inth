@@ -6,7 +6,7 @@ seoDescription: Drive Branch consumer protection attribution levels and Google D
 group: integrations
 ---
 
-The bundled Branch helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` maps `marketing` and `measurement` consent to Branch's [consumer protection attribution level](https://help.branch.io/developer-hub/honoring-opt-out-of-processing-requests) and sends Google DMA parameters through `setDMAParamsForEEA`. Even at `NONE`, Branch resolves deterministic deep links so your app keeps working without consent. Your app installs Branch separately. There is no web helper.
+The bundled Branch helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` maps `marketing` and `analytics` consent to Branch's [consumer protection attribution level](https://help.branch.io/developer-hub/honoring-opt-out-of-processing-requests) and sends Google DMA parameters through `setDMAParamsForEEA`. Even at `NONE`, Branch resolves deterministic deep links so your app keeps working without consent. Your app installs Branch separately. There is no web helper.
 
 ## What the helper changes
 
@@ -28,7 +28,7 @@ Supply `eeaRegion` from your own region logic because Inth's policy model contro
 
 ## Before you start
 
-Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and add `marketing` and `measurement` to your Inth policy and native config. Install Branch using its [iOS](https://help.branch.io/developer-hub/ios-full-reference), [Android](https://help.branch.io/developer-hub/android-full-reference), or [React Native](https://help.branch.io/developer-hub/react-native-full-reference) guide. React Native requires `react-native-branch` 6.5 or later.
+Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and add `marketing` and `analytics` to your Inth policy and native config. Install Branch using its [iOS](https://help.branch.io/developer-hub/ios-full-reference), [Android](https://help.branch.io/developer-hub/android-full-reference), or [React Native](https://help.branch.io/developer-hub/react-native-full-reference) guide. React Native requires `react-native-branch` 6.5 or later.
 
 Connect the helper before Branch initializes its session so the first request carries the attribution level.
 
@@ -135,7 +135,7 @@ When the level drops, Inth runs both calls even if one fails and reports the err
 ## Check the integration
 
 1. Launch with no saved choice. Confirm Branch requests carry no advertising or device identifiers and a deep link still opens.
-2. Grant `measurement` only. Confirm `MINIMAL`.
+2. Grant `analytics` only. Confirm `MINIMAL`.
 3. Grant `marketing`. Confirm `FULL` and DMA consent `true`.
 4. Withdraw both. Confirm `NONE`.
 

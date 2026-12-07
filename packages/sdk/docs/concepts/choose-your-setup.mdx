@@ -1,6 +1,6 @@
 ---
 title: Choose your setup
-description: Pick the Inth SDK setup for your web framework, rendering mode or native mobile platform.
+description: Pick the Inth SDK setup for your web framework, rendering mode, or native mobile platform.
 group: concepts
 ---
 
@@ -12,7 +12,7 @@ Pick the row that matches your framework and rendering mode, then follow its gui
 | --- | --- | --- |
 | Next.js App Router with a Next.js server | Server resolves consent from a build-time manifest and streams it to the page | [App Router](/docs/frameworks/next/quickstart) |
 | Next.js App Router, page must arrive with its banner | Await consent inside `Suspense` | [Stream or await](/docs/frameworks/next/rendering#stream-or-await-consent-in-the-app-router) |
-| Next.js with static, ISR, `'use cache'` or `ensureStatic = 'navigation'` pages | Browser resolves consent on those pages | [Static, ISR and cached pages](/docs/frameworks/next/rendering#render-static-isr-and-cached-pages) |
+| Next.js with static, ISR, `'use cache'`, or `ensureStatic = 'navigation'` pages | Browser resolves consent on those pages | [Static, ISR and cached pages](/docs/frameworks/next/rendering#render-static-isr-and-cached-pages) |
 | Next.js Pages Router | Resolve consent in `getServerSideProps` | [Pages Router](/docs/frameworks/next/rendering#pick-your-rendering-path) |
 | Next.js with `output: 'export'` | Browser resolves consent | [Static export](/docs/frameworks/next/static-export) |
 | TanStack Start with a server | Root loader resolves consent on the server | [TanStack Start](/docs/frameworks/tanstack-start/quickstart) |
@@ -21,23 +21,23 @@ Pick the row that matches your framework and rendering mode, then follow its gui
 | React with Vite, or another single-page app | Browser resolves consent | [React](/docs/frameworks/react/quickstart) |
 | React Router framework mode, Remix, or another server-rendered React app | Browser resolves consent after hydration | [React rendering](/docs/frameworks/react/rendering#react-router-remix-and-other-server-rendered-apps) |
 | Nuxt with a Nuxt server | Nuxt module resolves consent on the server from a build-time manifest | [Nuxt](/docs/frameworks/nuxt/quickstart) |
-| Nuxt with prerendered or cached routes | Nuxt server for most pages, browser on prerendered and cached routes | [Nuxt prerendered and cached routes](/docs/frameworks/nuxt/rendering#prerendered-and-cached-routes) |
+| Nuxt with prerendered or cached routes | Nuxt server for dynamic pages, browser on prerendered and cached routes | [Nuxt prerendered and cached routes](/docs/frameworks/nuxt/rendering#prerendered-and-cached-routes) |
 | Nuxt with `nuxt generate` on static hosting | Nuxt module, browser resolves consent from the manifest or `/v1/consent/init` | [Nuxt static hosting](/docs/frameworks/nuxt/rendering#deploy-to-static-hosting) |
 | Nuxt with `ssr: false` | Nuxt module, browser resolves consent from the manifest | [Nuxt single-page app](/docs/frameworks/nuxt/rendering#build-a-single-page-app-with-ssr-false) |
 | Vue with Vite | Vue plugin, browser resolves consent | [Vue](/docs/frameworks/vue/quickstart) |
-| Vue rendered on the server without Nuxt | Vue plugin; the banner mounts after hydration. Use Nuxt for the banner in server HTML. | [Vue rendering](/docs/frameworks/vue/rendering#server-rendering-without-nuxt) |
+| Vue rendered on the server without Nuxt | Vue plugin; the banner mounts after hydration. Use Nuxt for server HTML. | [Vue rendering](/docs/frameworks/vue/rendering#server-rendering-without-nuxt) |
 | Astro with static output | Browser resolves consent through Inth | [Astro static output](/docs/frameworks/astro/rendering#static-output-with-hosted) |
 | Astro with server output and an adapter | Middleware resolves consent from a build-time manifest | [Astro server output](/docs/frameworks/astro/rendering#server-output-with-manifest) |
 | Svelte with Vite | Svelte provider, browser resolves consent | [Svelte](/docs/frameworks/svelte/quickstart) |
 | SvelteKit with a server | Root layout load resolves consent on the server | [SvelteKit](/docs/frameworks/sveltekit/quickstart) |
-| SvelteKit with `adapter-static`, prerendered pages or SPA mode | Browser resolves consent | [SvelteKit rendering](/docs/frameworks/sveltekit/rendering#build-a-static-site) |
+| SvelteKit with `adapter-static`, prerendered pages, or SPA mode | Browser resolves consent | [SvelteKit rendering](/docs/frameworks/sveltekit/rendering#build-a-static-site) |
 | Angular without server rendering | `provideInth()`, browser resolves consent | [Angular](/docs/frameworks/angular/quickstart) |
 | Angular with `@angular/ssr` | `provideInthServer()` resolves consent on the server for each request | [Angular rendering](/docs/frameworks/angular/rendering) |
-| Plain HTML, a CMS, a page builder, or a static site generator such as Hugo or Eleventy | One script tag, stock banner included | [HTML](/docs/frameworks/html/quickstart) |
-| JavaScript with a bundler and no UI framework | `@inth/sdk` module, stock banner included | [JavaScript](/docs/frameworks/javascript/quickstart) |
+| Plain HTML, CMS, page builder, or static site generator | One script tag, stock `ConsentBanner` included | [HTML](/docs/frameworks/html/quickstart) |
+| JavaScript with a bundler and no UI framework | `@inth/sdk` module, stock `ConsentBanner` included | [JavaScript](/docs/frameworks/javascript/quickstart) |
 | Custom UI, or a framework without an adapter such as Solid | Headless runtime | [JavaScript headless](/docs/frameworks/javascript/headless) |
 
-Solid has no dedicated Inth adapter. Use the [headless runtime](/docs/frameworks/javascript/headless#use-inth-with-solid) and subscribe to it from your components.
+Solid has no dedicated adapter. Use the [headless runtime](/docs/frameworks/javascript/headless#use-inth-with-solid) and subscribe to it from your components.
 
 ## Native mobile apps
 
@@ -51,41 +51,25 @@ Mobile apps run the native Swift or Kotlin consent engine, including when React 
 | React Native | [React Native quickstart](/docs/frameworks/react-native/quickstart) |
 | Expo custom native build | [Expo setup](/docs/frameworks/react-native/expo) |
 
-The mobile SDKs are private prereleases. See mobile availability ([Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), [React Native](/docs/frameworks/react-native/availability)) for artifact access and release scope.
+Mobile SDKs are private prereleases. See mobile availability ([Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), [React Native](/docs/frameworks/react-native/availability)) for artifact access and release scope.
 
 ## Connect an Inth project
 
-Inth serves your policies and records consent choices. For automated tests, switch to `testing()` so no network requests leave the test runner.
+Inth serves your policies and records consent choices. Pick how you want to start:
 
 | Option | Use it when |
 | --- | --- |
-| [Inth project](https://inth.com/dashboard/sign-up) | Production, preview and local development. Every guide connects to an Inth project URL. |
+| Temporary 72-hour sandbox (`npx @inth/cli init`) | Local development without signing up. Writes a temporary project URL to `.env.local` and records a claim file in `.inth/claim.json`. Claim it with `npx @inth/cli login` before production builds, or set `INTH_ALLOW_UNCLAIMED=1` for preview builds. |
+| [Inth project](https://inth.com/dashboard/sign-up) | Production, preview, and team development. Add your site origin to trusted origins and copy your project URL. |
 | [`testing()`](/docs/concepts/modes#testing) | Automated tests. Resolves a policy locally with no network calls and throws in production builds. |
 
-Create a project in the [Inth dashboard](https://inth.com/dashboard/sign-up) or with `@inth/cli`, configure regional policy rules, add your site's origin to trusted origins, and copy the project URL. The guides use `https://your-project.inth.app` as a placeholder; replace it with your project URL, including any path prefix.
+Guides use `https://your-project.inth.app` as a placeholder. Replace it with your project URL, including any path prefix.
 
 ## Server rendering or browser rendering
 
-Where consent resolves controls what arrives in the first HTML response.
+Where consent resolves controls what arrives in the first HTML response:
 
-| Rendering | What the visitor gets |
-| --- | --- |
-| The server resolves consent for each request | The server reads the visitor's cookie and location headers, so the browser starts with the answer. The banner can arrive in server HTML. In Next.js, TanStack Start, Nuxt, SvelteKit and Angular, scripts the visitor already permitted start before hydration. |
-| The browser resolves consent | Every visitor receives the same HTML. After the page loads, the browser resolves the policy, then shows the banner or starts gated scripts. |
+- **Server-resolved SSR** (Next.js, TanStack Start, Nuxt, SvelteKit, Astro server, Angular SSR) defaults to `manifest()`. The build integration downloads your public policy snapshot once at build time so the server resolves each request locally from cookies and location headers without calling `/v1/consent/init`.
+- **Browser-resolved SPAs and static sites** (React, Vue, Svelte, HTML, JavaScript, static exports, and cached/ISR routes) default to `hosted()`. Every visitor gets the same HTML, and the browser resolves the policy after load. Never cache a response that carries one visitor's consent state.
 
-A static or prerendered page cannot embed one visitor's consent because every visitor shares the same HTML. Static sites connect directly to Inth from the browser; a same-origin proxy route only works where a server runs it.
-
-Cached routes shared across visitors, such as Next.js ISR or `'use cache'` pages, need browser resolution for the same reason. Cache the public policy manifest, never a response that carries one visitor's consent state.
-
-## How the server gets the policy
-
-Server-rendered frameworks default to `manifest()`. Their build integrations download your project's public policy snapshot once at build time so the server resolves each request locally without calling `/v1/consent/init`. Rebuild after you change policies, translations or vendors in Inth.
-
-Single-page apps in React, Vue and Svelte have no application server, so their quickstarts default to `hosted()`. The browser calls `/v1/consent/init`, and Inth reads the visitor's location from that request.
-
-If policy edits must reach a server-rendered deployment without a rebuild, switch to a runtime path:
-
-- **Cached runtime manifest**, `manifest({ source: 'runtime' })`. Your server downloads and caches the public policy file, then resolves each visitor locally.
-- **Direct `/v1/consent/init`**, `hosted()`. Every visit asks Inth to resolve the visitor directly.
-
-Read [performance](/docs/performance) for measured latency and bundle tradeoffs, [consent modes](/docs/concepts/modes) for every framework's build integration and environment variable, and [data fetching](/docs/concepts/data-fetching) for proxy and transport details.
+Read [consent modes](/docs/concepts/modes) for build integrations, `manifest({ source: 'runtime' })`, and environment variables; [data fetching](/docs/concepts/data-fetching) for manifests, transports, and same-origin proxies; and [performance](/docs/performance) for latency and bundle tradeoffs.

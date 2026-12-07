@@ -15,8 +15,8 @@
  *
  * - `GET /api/inth/manifest` passes the cached backend manifest through
  *   with its cache headers, so browsers and CDNs can cache it.
- * - `GET /api/inth/init` resolves init in-process from that manifest for
- *   the request's geo, language, and GPC signal. Pass
+ * - `GET /api/inth/init` resolves init in-process from the manifest for
+ *   the request's place, in the shape the policies session reads. Pass
  *   `routePrefix: '/api/inth'` to `createConsentStateHandler()` to use it;
  *   a client language switch re-hits it.
  *
@@ -35,10 +35,20 @@ import {
 import type { ConsentMode } from '@inth/sdk/modes';
 import type { ConsentManifest } from '@inth/sdk/schema/types';
 import {
+	cachedServerManifestAge,
+	consentTerritoryFromRequest,
 	createConsentRouteHandler,
 	createConsentRouteMethodHandlers,
+	createPoliciesConsentRoute,
+	isV3Manifest,
+	manifestCacheKey,
 	normalizeRoutePrefix,
+	readCachedServerManifestEntry,
+	resolveRequestProjectUrl,
 	resolveServerMode,
+	snapshotMatchesProjectUrl,
+	TEST_CONTEXT_HEADER,
+	trimPathSlashes,
 } from '@inth/sdk/server';
 import type {
 	ConsentProxyOptions,
@@ -47,17 +57,24 @@ import type {
 	ConsentRouteRequestContext,
 	ManifestCache,
 } from '@inth/sdk/server';
+import userConfig from '@inth/tanstack-start/user-config';
 
-import { handledRequestFor } from './libs/handled-request';
+import type { ConsentConfig } from './config';
 import {
 	readConsentInputs,
 	rememberConsentRouteRequest,
-} from './libs/request-inputs';
+} from './consent-request/consent-request-inputs.model';
+import { handledRequestFor } from './consent-request/handled-request-for';
 
 export type { ConsentProxyOptions } from '@inth/sdk/server';
 
 /** Options for {@link createConsentRoute}. */
 export interface ConsentRouteOptions {
+	/**
+	 * Shared consent config to use instead of `inth.config.ts` (found
+	 * automatically by `consentManifest()`).
+	 */
+	config?: ConsentConfig;
 	/**
 	 * The `mode` given to `createConsentStateHandler()`, so the route reads
 	 * the manifest where the render does: a `manifest()` mode's `snapshot`
@@ -188,13 +205,25 @@ export type ConsentRouteHandler = (
 	context: ConsentRouteHandlerContext
 ) => Promise<Response>;
 
+type EffectiveProxyOptionsFor<Options extends ConsentRouteOptions> =
+	Options extends { proxy: false }
+		? { proxy: false }
+		: Options extends { proxy: true | ConsentProxyOptions }
+			? { proxy: Options['proxy'] }
+			: Options extends { config: { proxy: true } }
+				? { proxy: true }
+				: Options;
+
 /**
  * Handlers returned by {@link createConsentRoute}: `GET`, plus `POST`,
  * `PATCH`, `PUT`, `DELETE` and `OPTIONS` when `proxy` is set to anything
- * truthy.
+ * truthy (directly or via shared `config.proxy: true`).
  */
 export type ConsentRouteHandlersFor<Options extends ConsentRouteOptions> =
-	ConsentRouteMethodHandlersFor<Options, ConsentRouteHandler>;
+	ConsentRouteMethodHandlersFor<
+		EffectiveProxyOptionsFor<Options>,
+		ConsentRouteHandler
+	>;
 
 /**
  * Creates the handlers for the same-origin consent route,
@@ -223,21 +252,66 @@ export type ConsentRouteHandlersFor<Options extends ConsentRouteOptions> =
  * });
  * ```
  */
+const isCredentialedProxy = (proxy: ConsentRouteOptions['proxy']): boolean =>
+	typeof proxy === 'object' &&
+	proxy !== null &&
+	((proxy.cookieNames?.length ?? 0) > 0 ||
+		(proxy.forwardHeaders?.length ?? 0) > 0);
+
+const resolveRouteSource = (
+	resolved: ConsentRouteOptions,
+	config: ConsentConfig | undefined
+) => {
+	const rawRoutePrefix = resolved.routePrefix ?? config?.routePrefix;
+	const routePrefix =
+		rawRoutePrefix === undefined
+			? undefined
+			: normalizeRoutePrefix('@inth/tanstack-start', rawRoutePrefix);
+	const mode = resolved.mode ?? (config?.mode as ConsentMode | undefined);
+	const modeProjectUrl =
+		mode && typeof mode === 'object' && 'projectUrl' in mode
+			? (mode as { projectUrl?: string }).projectUrl
+			: undefined;
+	const configProjectUrlIsRoute =
+		routePrefix !== undefined &&
+		config?.projectUrl?.replace(/\/+$/u, '') === routePrefix;
+	const safeConfigProjectUrl = configProjectUrlIsRoute
+		? undefined
+		: config?.projectUrl;
+	const explicitProjectUrl =
+		resolved.projectUrl ?? modeProjectUrl ?? safeConfigProjectUrl;
+	const projectUrl = explicitProjectUrl ?? generatedProjectUrl;
+	const fallbackSnapshot = snapshotMatchesProjectUrl(
+		explicitProjectUrl,
+		generatedProjectUrl,
+		routePrefix
+	)
+		? generatedSnapshot
+		: undefined;
+	return {
+		configProjectUrlIsRoute,
+		route: resolveServerMode({
+			adapter: '@inth/tanstack-start',
+			buildSnapshot:
+				'snapshot' in resolved ? resolved.snapshot : fallbackSnapshot,
+			mode,
+			projectUrl,
+			routePrefix,
+		}).route,
+	};
+};
+
 export const createConsentRoute = function createConsentRoute<
 	Options extends ConsentRouteOptions = ConsentRouteOptions,
 >(options?: Options): ConsentRouteHandlersFor<Options> {
 	const resolved: ConsentRouteOptions = options ?? {};
-	const source = resolveServerMode({
-		adapter: '@inth/tanstack-start',
-		buildSnapshot:
-			'snapshot' in resolved ? resolved.snapshot : generatedSnapshot,
-		mode: resolved.mode,
-		projectUrl: resolved.projectUrl ?? generatedProjectUrl,
-		routePrefix:
-			resolved.routePrefix === undefined
-				? undefined
-				: normalizeRoutePrefix('@inth/tanstack-start', resolved.routePrefix),
-	}).route;
+	const config = resolved.config ?? userConfig;
+	const { configProjectUrlIsRoute, route: source } = resolveRouteSource(
+		resolved,
+		config
+	);
+	const proxy =
+		resolved.proxy ?? config?.proxy ?? (configProjectUrlIsRoute || undefined);
 	const handle = createConsentRouteHandler({
 		...source,
 		adapter: '@inth/tanstack-start',
@@ -245,7 +319,7 @@ export const createConsentRoute = function createConsentRoute<
 		fetch: resolved.fetch,
 		fetchGvl: resolved.fetchGvl,
 		manifestUrl: resolved.manifestUrl ?? source.manifestUrl,
-		proxy: resolved.proxy,
+		proxy,
 		trustForwardedHeaders: resolved.trustForwardedHeaders,
 	});
 
@@ -271,9 +345,84 @@ export const createConsentRoute = function createConsentRoute<
 		};
 	};
 
-	return createConsentRouteMethodHandlers<Options, ConsentRouteHandler>(
-		resolved.proxy,
-		(route) => async (context) =>
-			handle(context.request, await contextFor(context, route))
-	);
+	const isManifestPath = (
+		request: Request,
+		path: string | undefined
+	): boolean => {
+		if (path !== undefined) {
+			const trimmed = trimPathSlashes(path);
+			return trimmed === 'v1/consent/manifest' || trimmed === 'manifest';
+		}
+		const pathname = trimPathSlashes(new URL(request.url).pathname);
+		return (
+			pathname === 'manifest' ||
+			pathname.endsWith('/manifest') ||
+			pathname.endsWith('/v1/consent/manifest')
+		);
+	};
+
+	const credentialedProxy = isCredentialedProxy(proxy);
+
+	// Init (and wording without proxy) are answered by the route every
+	// framework shares, reusing the schema-3 server cache. Forwarded proxy
+	// paths stay with `handle`.
+	const policies = createPoliciesConsentRoute({
+		paths: proxy ? ['init'] : ['init', 'wording'],
+		sharedCache: resolved.cache === undefined && !credentialedProxy,
+	});
+
+	return createConsentRouteMethodHandlers<
+		EffectiveProxyOptionsFor<Options>,
+		ConsentRouteHandler
+	>(proxy, (route) => async (context) => {
+		const routeContext = await contextFor(context, route);
+		if (route === undefined) {
+			const manifestUrl = resolved.manifestUrl ?? source.manifestUrl;
+			if (
+				(context.request.method === 'GET' ||
+					context.request.method === 'HEAD') &&
+				!credentialedProxy &&
+				resolved.cache === undefined &&
+				!context.request.headers.get(TEST_CONTEXT_HEADER) &&
+				!context.request.headers.get('if-none-match') &&
+				!manifestUrl &&
+				!source.manifest &&
+				source.projectUrl &&
+				isManifestPath(context.request, routeContext.path) &&
+				new URL(context.request.url).search === ''
+			) {
+				const backend = resolveRequestProjectUrl(source.projectUrl, {
+					headers: context.request.headers,
+					requestUrl: context.request.url,
+					trustForwardedHeaders: resolved.trustForwardedHeaders,
+				});
+				const cached = backend
+					? readCachedServerManifestEntry(manifestCacheKey(backend))
+					: undefined;
+				if (cached !== undefined) {
+					return Response.json(cached.manifest, {
+						headers: {
+							age: String(cachedServerManifestAge(cached.meta)),
+							'cache-control':
+								cached.meta?.cacheControl ?? 'public, max-age=60',
+						},
+					});
+				}
+			}
+			const answer = await policies.serve(context.request, routeContext.path, {
+				fetch: resolved.fetch,
+				manifestUrl,
+				projectUrl: source.projectUrl,
+				snapshot: isV3Manifest(source.manifest) ? source.manifest : undefined,
+				territory: consentTerritoryFromRequest(
+					context.request.headers,
+					routeContext.inputs
+				),
+			});
+			if (answer) {
+				return answer;
+			}
+		}
+		return handle(context.request, routeContext);
+	});
 };

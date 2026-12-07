@@ -1,18 +1,25 @@
-import { existsSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import type { ConfigPlugin, ExportedConfig } from 'expo/config-plugins';
 
-import { applyAndroidManifest } from './android';
-import { withAndroidSdkFloor } from './android-sdk-floor';
-import { fetchBundledManifest, manifestBuild } from './bundle-manifest';
+import { applyAndroidManifest } from './apply-android-manifest';
+import {
+	applyInfoPlist,
+	applyLocalizedMarkdownDescriptions,
+	buildPrivacyManifestDeclarations,
+	withIosDeploymentTargetFloor,
+} from './apply-info-plist';
+import { applyProjectBuildGradle } from './apply-project-build-gradle';
+import {
+	assertCustomNativeBuild,
+	assertNoManualAndroidRegistration,
+	assertNoManualGradleRegistration,
+	assertNoManualIosRegistration,
+} from './assert-custom-native-build';
+import type { WorkflowContext } from './assert-custom-native-build';
 import {
 	androidConfig,
 	iosConfig,
 	withAndroidManifest,
 	withAppBuildGradle,
-	withDangerousMod,
 	withInfoPlist,
 	withMainApplication,
 	withPodfile,
@@ -23,38 +30,16 @@ import { EXTRA_KEY } from './constants';
 import {
 	applyGoogleConsentDefaultsToApplication,
 	applyGoogleConsentDefaultsToInfoPlist,
-} from './google-consent-mode';
-import { applyProjectBuildGradle } from './gradle';
-import {
-	applyInfoPlist,
-	applyLocalizedMarkdownDescriptions,
-	buildPrivacyManifestDeclarations,
-	withIosDeploymentTargetFloor,
-} from './ios';
-import { resolveNativeUI, withInthNativeUI } from './native-ui';
+} from './google-consent-defaults.model';
 import { resolveParams } from './params';
 import type { InthPluginProps, ResolvedInthParams } from './params';
 import {
-	embedPolicyResource,
-	androidPolicyDestination,
-	androidPolicyRulesDestination,
-	POLICY_RESOURCE_NAME,
-	POLICY_RULES_NAME,
-	removeXcodeResource,
-	writePolicyRules,
-} from './policy-resource';
-import { resolveTheme, withInthTheme } from './theme';
-import {
 	assertUpdatesCannotOutrunTheBinary,
 	buildProtocolInfo,
-} from './updates';
-import {
-	assertCustomNativeBuild,
-	assertNoManualAndroidRegistration,
-	assertNoManualGradleRegistration,
-	assertNoManualIosRegistration,
-} from './workflow';
-import type { WorkflowContext } from './workflow';
+} from './protocol-info.model';
+import { withAndroidSdkFloor } from './with-android-sdk-floor';
+import { resolveNativeUI, withInthNativeUI } from './with-inth-native-ui';
+import { resolveTheme, withInthTheme } from './with-inth-theme';
 
 /** What the plugin publishes under `extra.inth`. */
 export interface InthExtraConfig {
@@ -240,119 +225,6 @@ export const applyParamsOnConfig = function applyParamsOnConfig(
 				}),
 			};
 		});
-	}
-
-	if (params.policyResource !== null) {
-		const source = params.policyResource;
-		const bundle = params.bundleManifest;
-		const build = manifestBuild(
-			context.argv ?? process.argv,
-			context.env ?? process.env
-		);
-		// With bundleManifest, fetch first. A debug build that could not reach the
-		// backend continues with no manifest, so an earlier build's embedded copy is
-		// removed rather than shipped: reusing an old copy is what
-		// allowStaleManifest is for, and then the fetch leaves that copy in place.
-		const ready = async (projectRoot: string): Promise<boolean> => {
-			if (bundle === null) {
-				return true;
-			}
-			await fetchBundledManifest(projectRoot, params.projectUrl, bundle, build);
-			return existsSync(join(projectRoot, source));
-		};
-		next = withXcodeProject(next, async (cfg) => {
-			if (cfg.modRequest.introspect) {
-				return cfg;
-			}
-			const name =
-				cfg.modRequest.projectName ??
-				iosConfig.XcodeUtils.getHackyProjectName(
-					cfg.modRequest.projectRoot,
-					cfg
-				);
-			if (!(await ready(cfg.modRequest.projectRoot))) {
-				await rm(
-					join(cfg.modRequest.platformProjectRoot, name, POLICY_RESOURCE_NAME),
-					{ force: true }
-				);
-				cfg.modResults = removeXcodeResource(
-					cfg.modResults,
-					`${name}/${POLICY_RESOURCE_NAME}`
-				);
-				return cfg;
-			}
-			await embedPolicyResource(
-				cfg.modRequest.projectRoot,
-				source,
-				params.projectUrl,
-				join(cfg.modRequest.platformProjectRoot, name, POLICY_RESOURCE_NAME)
-			);
-			if (!cfg.modResults.hasFile(`${name}/${POLICY_RESOURCE_NAME}`)) {
-				cfg.modResults = iosConfig.XcodeUtils.addResourceFileToGroup({
-					filepath: `${name}/${POLICY_RESOURCE_NAME}`,
-					groupName: name,
-					isBuildFile: true,
-					project: cfg.modResults,
-				});
-			}
-			return cfg;
-		});
-		next = withDangerousMod(next, [
-			'android',
-			async (cfg) => {
-				if (!(await ready(cfg.modRequest.projectRoot))) {
-					await rm(androidPolicyDestination(cfg.modRequest.projectRoot), {
-						force: true,
-					});
-					return cfg;
-				}
-				await embedPolicyResource(
-					cfg.modRequest.projectRoot,
-					source,
-					params.projectUrl,
-					androidPolicyDestination(cfg.modRequest.projectRoot)
-				);
-				return cfg;
-			},
-		]);
-	}
-
-	if (params.policyRules !== null) {
-		const rules = params.policyRules;
-		next = withXcodeProject(next, async (cfg) => {
-			if (cfg.modRequest.introspect) {
-				return cfg;
-			}
-			const name =
-				cfg.modRequest.projectName ??
-				iosConfig.XcodeUtils.getHackyProjectName(
-					cfg.modRequest.projectRoot,
-					cfg
-				);
-			await writePolicyRules(
-				join(cfg.modRequest.platformProjectRoot, name, POLICY_RULES_NAME),
-				rules
-			);
-			if (!cfg.modResults.hasFile(`${name}/${POLICY_RULES_NAME}`)) {
-				cfg.modResults = iosConfig.XcodeUtils.addResourceFileToGroup({
-					filepath: `${name}/${POLICY_RULES_NAME}`,
-					groupName: name,
-					isBuildFile: true,
-					project: cfg.modResults,
-				});
-			}
-			return cfg;
-		});
-		next = withDangerousMod(next, [
-			'android',
-			async (cfg) => {
-				await writePolicyRules(
-					androidPolicyRulesDestination(cfg.modRequest.projectRoot),
-					rules
-				);
-				return cfg;
-			},
-		]);
 	}
 
 	next = withAndroidManifest(next, (configWithManifest) => {

@@ -46,6 +46,15 @@ const envelope = z.object({
   ok: z.literal(true),
 });
 
+const dryRunPromptEnvelope = z.object({
+  data: z.object({
+    action: z.string(),
+    dryRun: z.boolean(),
+    prompt: z.string(),
+  }),
+  ok: z.literal(true),
+});
+
 const run = (
   binary: string,
   args: string[],
@@ -88,7 +97,11 @@ const verifyPublicCommand = (binary: string, cwd: string): void => {
     const help = run(binary, args, cwd, env);
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /c15t/u);
-    assert.doesNotMatch(help.stdout, /experimental/u);
+    if (args[0] === "c15t") {
+      assert.doesNotMatch(help.stdout, /experimental/u);
+    } else {
+      assert.doesNotMatch(help.stdout, /^\s*c15t\b.*experimental/mu);
+    }
   }
   const help = run(binary, ["c15t", "--help", "--json"], cwd, env);
   assert.equal(help.status, 0, help.stderr);
@@ -155,7 +168,7 @@ const verifyExistingProject = async (
   );
   assert.equal(preview.status, 0, preview.stderr);
   const previewData = envelope.parse(JSON.parse(preview.stdout)).data;
-  assert.deepEqual(previewData.plan?.dependencies, ["@inth/nextjs@3"]);
+  assert.deepEqual(previewData.plan?.dependencies, ["@inth/nextjs@latest"]);
   assert.deepEqual(await readdir(directory), [
     "app",
     "package.json",
@@ -250,7 +263,7 @@ const verifyScaffold = async (
     assert.deepEqual(installer.trim().split("\n"), [
       directory,
       "add",
-      "@inth/nextjs@3",
+      "@inth/nextjs@latest",
     ]);
   }
   // An interrupted apply leaves c15t's journal directory behind.
@@ -427,7 +440,10 @@ const verifyAgents = async (
     env
   );
   assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /Grok is not installed: grok is not on PATH/u);
+  assert.match(
+    missing.stderr,
+    /Grok Build is not installed: grok is not on PATH/u
+  );
   // Local checks run before any request that could create a project.
   assert.deepEqual(calls(missing.stderr), []);
 };
@@ -487,19 +503,24 @@ const verifyFrameworks = async (
     const { data } = envelope.parse(JSON.parse(result.stdout));
     assert.equal(data.framework, framework);
     const dependencies = {
-      astro: ["@inth/astro@3", "@astrojs/node", "@astrojs/svelte", "svelte"],
-      "astro-static": ["@inth/astro@3", "@astrojs/svelte", "svelte"],
+      astro: [
+        "@inth/astro@latest",
+        "@astrojs/node",
+        "@astrojs/svelte",
+        "svelte",
+      ],
+      "astro-static": ["@inth/astro@latest", "@astrojs/svelte", "svelte"],
       html: [],
-      javascript: ["@inth/sdk@3"],
-      "next-app": ["@inth/nextjs@3"],
-      "next-pages": ["@inth/nextjs@3"],
-      nuxt: ["@inth/nuxt@3"],
-      react: ["@inth/react@3"],
-      solid: ["@inth/sdk@3"],
-      svelte: ["@inth/svelte@3"],
-      sveltekit: ["@inth/svelte@3", "@sveltejs/adapter-auto"],
-      "tanstack-start": ["@inth/tanstack-start@3"],
-      vue: ["@inth/vue@3"],
+      javascript: ["@inth/sdk@latest"],
+      "next-app": ["@inth/nextjs@latest"],
+      "next-pages": ["@inth/nextjs@latest"],
+      nuxt: ["@inth/nuxt@latest"],
+      react: ["@inth/react@latest"],
+      solid: ["@inth/sdk@latest"],
+      svelte: ["@inth/svelte@latest"],
+      sveltekit: ["@inth/svelte@latest", "@sveltejs/adapter-auto"],
+      "tanstack-start": ["@inth/tanstack-start@latest"],
+      vue: ["@inth/vue@latest"],
     }[framework];
     assert.deepEqual(data.plan?.dependencies, dependencies, framework);
     assert.ok(data.created?.length);
@@ -1818,7 +1839,7 @@ const verifyExistingViteApp = async (
     "export default function App() { return null; }\n"
   );
   const args = [
-    "init",
+    "c15t",
     "scaffold",
     "--project",
     "Website",
@@ -1916,19 +1937,25 @@ const verifyInit = (
   );
   assert.equal(prompt.status, 0, prompt.stderr);
   const promptData = envelope.parse(JSON.parse(prompt.stdout)).data;
-  assert.equal(promptData.project.backendUrl, BACKEND);
+  assert.equal(promptData.project?.backendUrl, BACKEND);
   assert.match(promptData.prompt ?? "", /^Set up Inth consent management/u);
   assert.match(
     promptData.prompt ?? "",
     new RegExp(`"projectUrl": "${BACKEND}"`, "u")
   );
-  assert.match(
-    promptData.prompt ?? "",
-    /https:\/\/inth\.com\/docs\/frameworks/u
-  );
+  assert.match(promptData.prompt ?? "", /https:\/\/inth\.com\/docs\/sdk\//u);
   assert.doesNotMatch(promptData.prompt ?? "", /c15t\.com|backendURL/u);
 
-  // A dry run without an action previews the scaffold; it starts no agent.
+  // `inth init` is agent-first and rejects scaffold.
+  const scaffoldRejected = run(
+    test,
+    ["init", "scaffold", "--project", "Website", "--organization", "org_acme"],
+    react
+  );
+  assert.equal(scaffoldRejected.status, 1);
+  assert.match(scaffoldRejected.stderr, /uses coding agent setup/u);
+
+  // A dry run without an action previews the prompt; it starts no agent.
   const preview = run(
     test,
     [
@@ -1943,38 +1970,31 @@ const verifyInit = (
     react
   );
   assert.equal(preview.status, 0, preview.stderr);
-  assert.equal(
-    envelope.parse(JSON.parse(preview.stdout)).data.action,
-    "scaffold"
-  );
+  const previewData = dryRunPromptEnvelope.parse(
+    JSON.parse(preview.stdout)
+  ).data;
+  assert.equal(previewData.action, "prompt");
+  assert.equal(previewData.dryRun, true);
 
   const created = run(
     test,
     [
       "init",
-      "scaffold",
+      "prompt",
       "--name",
       "Created",
       "--region",
       "eu",
       "--organization",
       "org_acme",
-      "--yes",
-      "--skip-install",
       "--json",
     ],
     react
   );
   assert.equal(created.status, 0, created.stderr);
   const { data } = envelope.parse(JSON.parse(created.stdout));
-  assert.equal(data.framework, "react");
-  assert.deepEqual(data.plan?.dependencies, ["@inth/react@latest"]);
-  assert.ok(
-    data.plan?.instructions.includes(
-      "Install dependencies: @inth/react@latest."
-    ),
-    JSON.stringify(data.plan?.instructions)
-  );
+  assert.equal(data.action, "prompt");
+  assert.match(data.prompt ?? "", /^Set up Inth consent management/u);
   assert.deepEqual(calls(created.stderr), [
     'POST /v1/projects?organizationId=org_acme {"consent":{"branding":"inth"},"name":"Created","region":"eu"}',
     "GET /v1/projects/prj_created",

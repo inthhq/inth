@@ -330,15 +330,36 @@ const verifyDialog = async function verifyDialog(page, app) {
 		waitUntil: 'networkidle',
 	});
 
-	const dialog = page.locator('[data-testid="consent-dialog-card"]').first();
-	await dialog.waitFor();
+	const root = page
+		.locator('[data-testid="consent-banner-root"][data-reopened="true"]')
+		.first();
+	await root.waitFor();
 
-	const dialogStyles = await readStyles(dialog);
+	const card = root.locator('[data-testid="consent-banner-card"]').first();
+	await card.waitFor();
+
+	const cardStyles = await readStyles(card);
 	assertNotTransparent(
-		dialogStyles.backgroundColor,
-		`${app.label} v3 dialog card background`
+		cardStyles.backgroundColor,
+		`${app.label} v3 reopened settings card background`
 	);
-	assertBorderIntact(dialogStyles, `${app.label} v3 dialog card`);
+	assertBorderIntact(cardStyles, `${app.label} v3 reopened settings card`);
+
+	// The footer's top border and padding are real borders and padding,
+	// the properties preflight resets.
+	const footer = root.locator('[data-testid="consent-banner-footer"]').first();
+	await footer.waitFor();
+	const footerStyles = await readStyles(footer);
+	assertBorderIntact(footerStyles, `${app.label} v3 reopened settings footer`);
+	if (
+		!footerStyles.padding
+			.split(' ')
+			.some((value) => Number.parseFloat(value) > 0)
+	) {
+		throw new Error(
+			`${app.label} v3 reopened settings footer padding was stripped by preflight`
+		);
+	}
 };
 
 const verifyWidget = async function verifyWidget(page, app) {

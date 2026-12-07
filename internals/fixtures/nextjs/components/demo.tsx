@@ -1,6 +1,6 @@
 'use client';
 
-import { ConsentDialogTrigger, useConsent } from '@inth/nextjs';
+import { ConsentBannerTrigger, useConsent } from '@inth/nextjs';
 import { ConsentDevTools } from '@inth/nextjs/devtools';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -37,7 +37,7 @@ const IntegrationStatus = ({ allowed }: { allowed: boolean }) => (
  * the root layouts, `components/consent.tsx` and `pages/_app.tsx`.
  */
 export const Demo = ({ children }: { children: ReactNode }) => {
-	const measurementAllowed = useConsent('measurement');
+	const measurementAllowed = useConsent('analytics');
 	const marketingAllowed = useConsent('marketing');
 	const pathname = usePathname();
 	const [showTrigger, setShowTrigger] = useState(false);
@@ -158,7 +158,7 @@ export const Demo = ({ children }: { children: ReactNode }) => {
 					</section>
 				</div>
 			</main>
-			{showTrigger && <ConsentDialogTrigger />}
+			{showTrigger && <ConsentBannerTrigger />}
 			<ConsentDevTools position="bottom-right" />
 		</div>
 	);

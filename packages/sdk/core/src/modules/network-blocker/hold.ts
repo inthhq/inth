@@ -21,7 +21,9 @@
  * through. A held `fetch` returns a pending promise; a held XHR has not
  * called the native `send()` yet. A synchronous XHR cannot wait, so a
  * matching one throws a `NetworkError`, as a failed synchronous request
- * does.
+ * does. A held request the page aborts (its `fetch` signal, or the XHR's
+ * `abort()`) leaves the hold and is never sent; the `fetch` rejects with
+ * the signal's reason, as the native one does.
  *
  * A caller whose blocker failed to load calls {@link NetworkHold.fail}. Its
  * rules then fail closed without hanging: what they held, and every later
@@ -29,9 +31,9 @@
  * blocked request, until a blocker that does load takes the hold over.
  *
  * Ships in first-load JavaScript, so it imports nothing at runtime and
- * matches rules with a compact copy of the logic in `url.ts`.
+ * matches rules with a compact copy of the logic in `parse-url.ts`.
  */
-import type { NetworkBlockerRule } from './types';
+import type { NetworkBlockerRule } from './network-blocker.model';
 
 /**
  * Key under which a patched `XMLHttpRequest.prototype.open` stores the
@@ -145,6 +147,8 @@ interface Held {
 	input: RequestInfo | URL;
 	method: string | undefined;
 	replay: () => void;
+	/** The held XHR, for its `abort()` to find. */
+	xhr?: XMLHttpRequest;
 }
 
 interface Hold {
@@ -173,7 +177,20 @@ export const NOT_HELD: NetworkHold = {
 
 const replayAll = (queue: Held[]) => () => {
 	for (const held of queue) {
-		held.replay();
+		try {
+			held.replay();
+		} catch {
+			// The page's own request refused to go (a native `send()` that
+			// throws for the XHR's state). The rest still go out.
+		}
+	}
+};
+
+/** Take `held` out of the hold's queue, if it is still there. */
+const leave = function leave(hold: Hold, held: Held): void {
+	const index = hold.queue.indexOf(held);
+	if (index !== -1) {
+		hold.queue.splice(index, 1);
 	}
 };
 
@@ -341,7 +358,11 @@ export const holdNetworkRequests = function holdNetworkRequests(
 	}
 	const originalFetch = window.fetch;
 	const proto = XMLHttpRequest.prototype;
-	const { open: originalOpen, send: originalSend } = proto;
+	const {
+		abort: originalAbort,
+		open: originalOpen,
+		send: originalSend,
+	} = proto;
 
 	const heldFetch = function heldFetch(
 		input: RequestInfo | URL,
@@ -355,13 +376,38 @@ export const holdNetworkRequests = function holdNetworkRequests(
 			return Promise.resolve(blockedResponse());
 		}
 		if (hold && match) {
-			return new Promise((resolve) => {
-				hold.queue.push({
-					block: () => resolve(blockedResponse()),
+			const signal =
+				init?.signal ?? (input instanceof Request ? input.signal : undefined);
+			const abortReason = () =>
+				signal?.reason ??
+				new DOMException('This operation was aborted', 'AbortError');
+			if (signal?.aborted) {
+				return Promise.reject(abortReason());
+			}
+			return new Promise((resolve, reject) => {
+				let onAbort = sendNothing;
+				const held: Held = {
+					block: () => {
+						signal?.removeEventListener('abort', onAbort);
+						resolve(blockedResponse());
+					},
 					input,
 					method,
-					replay: () => resolve(window.fetch(input, init)),
-				});
+					replay: () => {
+						signal?.removeEventListener('abort', onAbort);
+						try {
+							resolve(window.fetch(input, init));
+						} catch (error) {
+							reject(error);
+						}
+					},
+				};
+				onAbort = () => {
+					leave(hold, held);
+					reject(abortReason());
+				};
+				signal?.addEventListener('abort', onAbort, { once: true });
+				hold.queue.push(held);
 			});
 		}
 		return originalFetch.call(window, input, init);
@@ -399,13 +445,26 @@ export const holdNetworkRequests = function holdNetworkRequests(
 				input: request.url,
 				method: request.method,
 				replay: () => XMLHttpRequest.prototype.send.call(this, body),
+				xhr: this,
 			});
 			return;
 		}
 		return originalSend.call(this, body as never);
 	} as typeof proto.send;
 
+	// Aborting an XHR whose native `send()` has not run fires nothing, so the
+	// hold learns of it here and drops the request.
+	const heldAbort = function heldAbort(this: XMLHttpRequest) {
+		const hold = active;
+		const held = hold?.queue.find((entry) => entry.xhr === this);
+		if (hold && held) {
+			leave(hold, held);
+		}
+		return originalAbort.call(this);
+	} as typeof proto.abort;
+
 	window.fetch = heldFetch as typeof window.fetch;
+	proto.abort = heldAbort;
 	proto.open = heldOpen;
 	proto.send = heldSend;
 
@@ -417,6 +476,9 @@ export const holdNetworkRequests = function holdNetworkRequests(
 		restore() {
 			if (window.fetch === heldFetch) {
 				window.fetch = originalFetch;
+			}
+			if (proto.abort === heldAbort) {
+				proto.abort = originalAbort;
 			}
 			if (proto.open === heldOpen) {
 				proto.open = originalOpen;

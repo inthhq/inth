@@ -1,4 +1,5 @@
-import { useKernelSelector } from '../kernel-selector';
+import { useSessionSurface } from '../context/session-surface-context';
+import { useKernelSelector } from '../use-kernel-selector';
 
 /**
  * `defaultTranslationConfig.defaultLanguage`, without importing the
@@ -7,14 +8,20 @@ import { useKernelSelector } from '../kernel-selector';
 const DEFAULT_LANGUAGE = 'en';
 
 /**
- * Language of the active translation bundle.
+ * Language of the active wording or translation bundle.
  *
- * @returns The bundle's language, or the default language before one loads.
+ * @returns The active language, or the default language before one loads.
  * @internal
  */
 export const useTranslationLanguage =
 	function useTranslationLanguage(): string {
-		return useKernelSelector(
-			(snap) => snap.translations?.language ?? DEFAULT_LANGUAGE
+		const sessionLang = useSessionSurface()?.text.language;
+		const kernelLang = useKernelSelector(
+			(snap) =>
+				(snap.wording as { language?: string } | null | undefined)?.language ??
+				snap.overrides.language ??
+				snap.translations?.language ??
+				DEFAULT_LANGUAGE
 		);
+		return sessionLang ?? kernelLang;
 	};

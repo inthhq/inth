@@ -1,6 +1,27 @@
 'use client';
 
-import { ConsentDialogLink } from '@inth/nextjs';
+import { useHeadlessConsentUI } from '@inth/nextjs/headless';
+import type { ReactNode } from 'react';
+
+/** Opens the visitor's privacy choices, under the site's own label. */
+const PrivacySettingsButton = ({
+	className,
+	children,
+}: {
+	className?: string;
+	children: ReactNode;
+}) => {
+	const { openDialog } = useHeadlessConsentUI();
+	return (
+		<button
+			type="button"
+			className={className}
+			onClick={openDialog}
+		>
+			{children}
+		</button>
+	);
+};
 
 export const SiteFooter = () => (
 	<footer className="site-footer">
@@ -8,9 +29,9 @@ export const SiteFooter = () => (
 			<p>Northwind Coffee. Small-batch roasters in Portland, Oregon.</p>
 			<ul className="footer-links">
 				<li>
-					<ConsentDialogLink className="footer-button">
+					<PrivacySettingsButton className="footer-button">
 						Privacy settings
-					</ConsentDialogLink>
+					</PrivacySettingsButton>
 				</li>
 			</ul>
 		</div>

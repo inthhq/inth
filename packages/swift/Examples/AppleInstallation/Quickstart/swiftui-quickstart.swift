@@ -11,7 +11,7 @@ struct MyApp: App {
                 .inth(
                     InthAppleConfiguration(
                         backendURL: "https://your-project.inth.app",
-                        consentCategories: [.necessary, .measurement, .marketing]
+                        consentCategories: [.necessary, .analytics, .marketing]
                     ),
                     privacyPolicyURL: URL(string: "https://example.com/privacy")!
                 )

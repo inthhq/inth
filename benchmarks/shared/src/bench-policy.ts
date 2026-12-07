@@ -1,36 +1,74 @@
 /**
- * A transport factory that resolves policy rules in the browser with no
- * backend, for benchmark pages.
+ * A testing mode that resolves policies in memory with no backend, for
+ * benchmark pages.
  *
- * Benchmarks build and run in production, where `testing()` from a
- * package's `/testing` entry refuses to run. This stands in for the backend
- * with the same local resolver, so a benchmark page measures the provider
- * and its surfaces, not the network.
+ * Benchmarks build and run in production, where `testing()` from a package's
+ * `/testing` entry refuses to run. This builds the same in-memory policies
+ * session transport (`createSessionTestingTransport`) without the production
+ * guard, so a benchmark page measures the provider and its surfaces, not the
+ * network.
  */
-import type { PolicyRule, ProviderTransportFactory } from '@inth/react';
+import type { ReactTestingMode } from '@inth/react';
+import { policies } from '@inth/sdk/session';
+import { createSessionTestingTransport, territoryOf } from '@inth/sdk/testing';
 
-// By path: the benchmarks package declares no dependency on `@inth/sdk/engine`.
-import { createOfflineTransport } from '../../../packages/sdk/core/src/transports/offline';
+export interface BenchPolicyRuleHint {
+	id?: string;
+	match?: {
+		countries?: readonly string[];
+		fallback?: boolean;
+		isDefault?: boolean;
+	};
+	model?: 'opt-in' | 'opt-out' | 'iab' | 'none' | string;
+	prompt?: string;
+	[key: string]: unknown;
+}
+
+const inferTerritoryAndIab = function inferTerritoryAndIab(
+	rules: readonly BenchPolicyRuleHint[] | undefined
+): { iab: boolean; territory: string } {
+	const first = rules?.[0];
+	if (first?.model === 'iab') {
+		return { iab: true, territory: 'DE' };
+	}
+	if (first?.model === 'opt-out') {
+		return { iab: false, territory: 'US-CA' };
+	}
+	if (first?.model === 'none') {
+		return { iab: false, territory: 'JP' };
+	}
+	return { iab: false, territory: 'DE' };
+};
 
 /**
  * The `mode` of a benchmark page.
  *
- * @param options - `policy`: the rules to resolve. Without it, the
- *   recommended pack.
- * @returns A transport factory for the provider's `mode`.
+ * @param options - Optional territory / `iab` / legacy `policy` hint.
+ * @returns A `ReactTestingMode` for the provider's `mode`.
  */
 export const benchPolicy = function benchPolicy(
-	options: { policy?: PolicyRule[] } = {}
-): ProviderTransportFactory {
-	return Object.assign(
-		(context: Parameters<ProviderTransportFactory>[0]) =>
-			createOfflineTransport({
-				acknowledgeNoRecords: true,
-				iabEnabled: context.iabEnabled,
-				policyRules: options.policy,
-				translations: context.translations,
-				translationsFor: context.translationsFor,
+	options: {
+		iab?: boolean;
+		policy?: readonly BenchPolicyRuleHint[];
+		territory?: string | null;
+	} = {}
+): ReactTestingMode {
+	const inferred = inferTerritoryAndIab(options.policy);
+	const iab = options.iab ?? inferred.iab;
+	const explicitTerritory =
+		options.territory === undefined ? inferred.territory : options.territory;
+	return {
+		iab,
+		sessionContract: (overrides) =>
+			policies({
+				transport: createSessionTestingTransport({
+					iab,
+					territory:
+						explicitTerritory ??
+						territoryOf(overrides?.country, overrides?.region),
+				}),
 			}),
-		{ kind: 'offline' as const }
-	);
+		territory: explicitTerritory,
+		type: 'testing',
+	};
 };

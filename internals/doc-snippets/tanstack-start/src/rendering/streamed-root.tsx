@@ -2,9 +2,8 @@
 // #region docs:streamed-root title="src/routes/__root.tsx"
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 } from '@inth/tanstack-start';
 import {
 	consentLoaderOptions,
@@ -23,7 +22,7 @@ import { scripts } from '../scripts';
 // Declare the server function in your own module. Start's compiler splits
 // the server code out of the browser bundle at this call site.
 const getConsentState = createServerFn({ method: 'GET' }).handler(
-	createConsentStateHandler()
+	createConsentStateHandler({ scripts })
 );
 
 const RootComponent = () => {
@@ -40,9 +39,8 @@ const RootComponent = () => {
 				>
 					<Outlet />
 					<ConsentBanner />
-					<ConsentDialog />
 					<footer>
-						<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+						<PrivacyChoicesLink />
 					</footer>
 				</InthProvider>
 				<Scripts />

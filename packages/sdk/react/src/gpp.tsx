@@ -9,43 +9,30 @@
  * @packageDocumentation
  */
 
-import type { AllConsentNames } from '@inth/sdk/engine';
-import { createGPP } from '@inth/sdk/iab/gpp';
-import type { RuntimeGPPOptions } from '@inth/sdk/runtime';
+import { createSessionGPP } from '@inth/sdk/iab/gpp';
+import type { CreateSessionGPPOptions } from '@inth/sdk/iab/gpp';
 import { useContext, useEffect } from 'react';
 
 import { KernelContext } from './context';
 
 /** Props for {@link ConsentGPP}: the GPP options, all optional. */
-export type ConsentGPPProps = RuntimeGPPOptions;
+export type ConsentGPPProps = Omit<
+	CreateSessionGPPOptions,
+	'kernel' | 'session'
+>;
 
 /**
  * Installs `window.__gpp`, the IAB GPP CMP API, on the surrounding
- * provider's kernel and keeps its GPP string in step with the visitor's
- * choices. Renders nothing. Unmounting removes `__gpp`.
+ * provider's policies session and keeps its GPP string in step with the
+ * visitor's choices. Renders nothing. Unmounting removes `__gpp`.
  *
  * Render it inside `InthProvider`, from `@inth/react`, `@inth/nextjs` or
  * `@inth/tanstack-start`. Every prop is plain data, so a Server Component can
  * render it.
- *
- * @param props - GPP options. See `RuntimeGPPOptions`.
- * @returns `null`.
- * @throws {Error} When rendered outside a consent provider.
- *
- * @example
- * ```tsx
- * import { ConsentGPP } from '@inth/react/gpp';
- *
- * <InthProvider options={{ mode: hosted({ projectUrl }) }}>
- *   <ConsentGPP usFallback="none" />
- *   <App />
- * </InthProvider>
- * ```
  */
 export const ConsentGPP = ({
 	cmpId,
 	mspaMode,
-	optOutCategories,
 	tcf,
 	usApproach,
 	usFallback,
@@ -56,19 +43,14 @@ export const ConsentGPP = ({
 			'inth: ConsentGPP must be rendered inside <InthProvider> from @inth/react.'
 		);
 	}
-	// A key, so an inline array does not remount the API on every render.
-	const categories = optOutCategories?.join(',');
 
 	useEffect(() => {
-		let handle: ReturnType<typeof createGPP> | null = null;
+		let handle: ReturnType<typeof createSessionGPP> | null = null;
 		try {
-			handle = createGPP({
+			handle = createSessionGPP({
 				cmpId,
 				kernel,
 				mspaMode,
-				optOutCategories: categories?.split(',') as
-					| AllConsentNames[]
-					| undefined,
 				tcf,
 				usApproach,
 				usFallback,
@@ -79,7 +61,7 @@ export const ConsentGPP = ({
 			console.error('inth: GPP was not installed.', error);
 		}
 		return () => handle?.dispose();
-	}, [categories, cmpId, kernel, mspaMode, tcf, usApproach, usFallback]);
+	}, [cmpId, kernel, mspaMode, tcf, usApproach, usFallback]);
 
 	return null;
 };

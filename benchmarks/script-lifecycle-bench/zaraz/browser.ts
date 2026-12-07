@@ -4,10 +4,10 @@ import { createScriptLoader } from '../../../packages/sdk/core/src/modules/scrip
 import { cloudflareZaraz } from '../../../packages/sdk/integrations/src/vendors/tag-managers/cloudflare-zaraz';
 
 const denied = {
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 };
 
@@ -57,13 +57,13 @@ window.runZarazBenchmark = async (scenario, iterations) => {
 			category: 'necessary',
 			id: `callback-${i}`,
 			onConsentChange: ({ consents }) => {
-				api.set({ analytics: consents.measurement });
+				api.set({ analytics: consents.analytics });
 			},
 		}));
 	} else if (scenario === 'zaraz') {
 		scripts = [
 			cloudflareZaraz({
-				purposes: { marketing: ['ads'], measurement: ['analytics'] },
+				purposes: { analytics: ['analytics'], marketing: ['ads'] },
 			}),
 		];
 	}
@@ -77,8 +77,8 @@ window.runZarazBenchmark = async (scenario, iterations) => {
 		// oxlint-disable-next-line no-await-in-loop -- Each consent transition must finish before the next begins.
 		await kernel.commands.save({
 			...denied,
+			analytics: i % 2 === 0,
 			marketing: i % 4 === 0,
-			measurement: i % 2 === 0,
 		});
 	}
 	loader.dispose();
@@ -106,7 +106,7 @@ window.verifyZarazBridge = async () => {
 		onReady: () => {
 			history.push('ready');
 		},
-		purposes: { marketing: ['ads'], measurement: ['analytics'] },
+		purposes: { analytics: ['analytics'], marketing: ['ads'] },
 	});
 	const before = document.scripts.length;
 	const loader = createScriptLoader({ kernel, scripts: [script] });
@@ -120,7 +120,7 @@ window.verifyZarazBridge = async () => {
 			'Permissions applied before the first application event'
 		);
 		// oxlint-disable-next-line no-await-in-loop -- Each consent transition must finish before the next begins.
-		await kernel.commands.save({ ...denied, measurement: true });
+		await kernel.commands.save({ ...denied, analytics: true });
 		assert(
 			api.getAll().analytics === true && api.getAll().ads === false,
 			'Measurement grant leaves marketing denied'
@@ -142,7 +142,7 @@ window.verifyZarazBridge = async () => {
 		loader.dispose();
 		const count = history.length;
 		// oxlint-disable-next-line no-await-in-loop -- Each consent transition must finish before the next begins.
-		await kernel.commands.save({ ...denied, measurement: true });
+		await kernel.commands.save({ ...denied, analytics: true });
 		document.dispatchEvent(new Event('zarazConsentAPIReady'));
 		assert(history.length === count, 'Disposed bridge ignores further updates');
 	} finally {

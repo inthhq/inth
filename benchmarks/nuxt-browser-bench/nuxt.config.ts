@@ -26,7 +26,7 @@ const config = {
 		buildDir: '.nuxt-baseline',
 		nitro: { output: { dir: baselineServerOutputDir } },
 	}),
-	compatibilityDate: '2026-07-04',
+	compatibilityDate: '2026-07-04' as const,
 	modules: baselineBuild ? [] : ['@inth/nuxt'],
 	routeRules: {
 		'/baseline-client': { ssr: false },
@@ -87,7 +87,7 @@ if (baselineBuild) {
 				'necessary',
 				'functionality',
 				'experience',
-				'measurement',
+				'analytics',
 				'marketing',
 			],
 			disableAnimation: true,

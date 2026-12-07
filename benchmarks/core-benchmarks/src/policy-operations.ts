@@ -48,7 +48,7 @@ export const createPolicyOperations = (
 				'experience',
 				'functionality',
 				'marketing',
-				'measurement',
+				'analytics',
 			],
 			transport,
 		});
@@ -121,11 +121,11 @@ export const createPolicyOperations = (
 		async realPolicyPartialUs() {
 			const kernel = await ready();
 			try {
-				const result = await kernel.commands.save({ measurement: true });
+				const result = await kernel.commands.save({ analytics: true });
 				requireCondition(result.ok, 'Partial save failed');
 				const choice = kernel.getSnapshot().explicitChoice;
 				requireCondition(
-					choice?.categories.measurement?.value === true,
+					choice?.categories.analytics?.value === true,
 					'Partial save did not create its receipt'
 				);
 				requireCondition(

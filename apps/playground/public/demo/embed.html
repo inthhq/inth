@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Embedded video</title>
+	</head>
+	<body
+		style="
+			margin: 0;
+			font: 15px/1.4 system-ui;
+			background: #1f2933;
+			color: #f5f7fa;
+			display: grid;
+			place-items: center;
+			height: 100vh;
+			text-align: center;
+		"
+	>
+		<div>
+			<div style="font-size: 40px">▶</div>
+			<strong>Video player loaded</strong><br />
+			<span style="opacity: 0.7"
+				>A stand-in for the <span id="service"></span> embed.</span
+			>
+		</div>
+		<script>
+			document.getElementById('service').textContent =
+				new URLSearchParams(location.search).get('service') || 'video';
+		</script>
+	</body>
+</html>

@@ -1,12 +1,8 @@
 'use client';
 
-import {
-	ConsentBanner,
-	ConsentDialog,
-	InthProvider,
-	hosted,
-} from '@inth/react';
-import type { InthProviderOptions, WithProjectUrl } from '@inth/react';
+import { ConsentBanner, InthProvider, hosted } from '@inth/react';
+import type { InthProviderOptions } from '@inth/react';
+import type { WithProjectUrl } from '@inth/sdk/runtime';
 import type { ReactNode } from 'react';
 
 import { ReactBenchmarkProbe } from './probe';
@@ -22,7 +18,7 @@ const consentCategories = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] satisfies NonNullable<InthProviderOptions['consentCategories']>;
 
@@ -75,7 +71,6 @@ export const ReactBenchmarkProvider = ({
 		<InthProvider options={options}>
 			<ReactBenchmarkProbe scenario={scenario} />
 			<ConsentBanner disableAnimation />
-			<ConsentDialog disableAnimation />
 			{children}
 		</InthProvider>
 	);

@@ -7,7 +7,7 @@ icon: chart-line
 group: integrations
 ---
 
-The `pendo` helper waits for `measurement` consent before downloading the Pendo web agent and calls `pendo.initialize()` only if consent is still granted after load. Until then, Inth defines no `window.pendo` global. On withdrawal, the helper calls `pendo.stopSendingEvents()`, resumes with `startSendingEvents()` on same-page regrant, and Inth reloads the page by default.
+The `pendo` helper waits for `analytics` consent before downloading the Pendo web agent and calls `pendo.initialize()` only if consent is still granted after load. Until then, Inth defines no `window.pendo` global. On withdrawal, the helper calls `pendo.stopSendingEvents()`, resumes with `startSendingEvents()` on same-page regrant, and Inth reloads the page by default.
 
 ## Configure Pendo
 
@@ -27,7 +27,7 @@ Copy your web agent API key from Pendo and remove Pendo's install snippet and an
 | `visitor` | Unset | Visitor metadata passed to `pendo.initialize()`. Overrides `visitor` inside `initializeOptions`. |
 | `account` | Unset | Account metadata passed to `pendo.initialize()`. Overrides `account` inside `initializeOptions`. |
 | `initializeOptions` | Unset | Additional `pendo.initialize()` options such as `disableCookies`, `localStorageOnly`, `excludeAllText`, and `cookieDomain`. |
-| `category` | `'measurement'` | Consent category or condition required before the agent loads. |
+| `category` | `'analytics'` | Consent category or condition required before the agent loads. |
 | `scriptUrl` | `https://cdn.pendo.io/agent/static/<apiKey>/pendo.js` | Custom, regional, or proxied agent URL. Blank values use the default. |
 
 ## Loading and revocation
@@ -50,7 +50,7 @@ Pendo storage keys typically start with `_pendo_` and include the app ID. Cookie
 Filter DevTools Network by `pendo.io`:
 
 1. Before consent and with only an unrelated category allowed, confirm no Pendo requests, `window.pendo` global, cookies, or `_pendo_` storage appear.
-2. Allow `measurement` and confirm the agent loads and initializes once.
+2. Allow `analytics` and confirm the agent loads and initializes once.
 3. Withdraw consent and confirm the page reloads with Pendo blocked.
 4. If you set `reloadOnConsentRevoked: false`, withdraw consent and confirm `pendo.isSendingEvents()` returns `false`, then grant again and confirm sending resumes without creating a new anonymous visitor. Test guide behavior in your own account.
 

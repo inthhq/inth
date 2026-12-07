@@ -64,21 +64,6 @@ public enum JSONValue: Sendable, Equatable {
         return false
     }
 
-    /// Strict string-set view: an array of strings with no repeats.
-    /// The policy wire reader requires exactly that shape.
-    var strictStringArray: [String]? {
-        guard let items = arrayValue else { return nil }
-        var seen = Set<String>()
-        var result: [String] = []
-        result.reserveCapacity(items.count)
-        for item in items {
-            guard let string = item.stringValue else { return nil }
-            guard !seen.contains(string) else { return nil }
-            seen.insert(string)
-            result.append(string)
-        }
-        return result
-    }
 }
 
 extension JSONValue: Codable {

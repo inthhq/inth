@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 /**
  * Browser SDK 2 version used by the default Amplitude CDN loader URL.
@@ -166,7 +171,7 @@ declare global {
  * Implements the essential Browser SDK 2 script-loader contract with
  * `window.amplitude.invoked`, an `_q` method-call queue, and an `_iq` registry
  * for named instances. It also defines the `Identify` queued helper used by
- * pre-load `identify()` calls. Inth gates the loader on `measurement` consent,
+ * pre-load `identify()` calls. Inth gates the loader on `analytics` consent,
  * queues `init(apiKey, initOptions)` and `setOptOut(false)` before the bundle
  * loads, and uses `setOptOut(false)` / `setOptOut(true)` for runtime consent
  * changes after the SDK has loaded.
@@ -178,7 +183,7 @@ declare global {
  */
 export const amplitudeManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			ifUndefined: true,
@@ -222,7 +227,7 @@ export const amplitudeManifest = {
 		},
 		{
 			async: true,
-			src: '{{scriptUrl}}',
+			src: DEFAULT_AMPLITUDE_SCRIPT_URL,
 			type: 'loadScript',
 		},
 	],
@@ -287,6 +292,37 @@ export interface AmplitudeOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link amplitude}.
+ */
+export const resolveAmplitudeManifest = function resolveAmplitudeManifest({
+	apiKey,
+	initOptions = {},
+}: Omit<AmplitudeOptions, 'scriptUrl'>): ResolvedManifest {
+	return getCompiledManifest(amplitudeManifest, { apiKey, initOptions });
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'amplitude',
+		{
+			apiKey: {
+				example: '0123456789abcdef0123456789abcdef',
+				kind: 'id',
+				label: 'API key',
+				pattern: '^[0-9a-f]{32}$',
+				required: true,
+			},
+		},
+		resolveAmplitudeManifest
+	);
+
+/**
  * Creates an Amplitude Browser SDK 2 script.
  *
  * @remarks
@@ -294,7 +330,7 @@ export interface AmplitudeOptions {
  * `amplitude: missing or invalid apiKey` with `console.error` and returns a
  * script that never loads.
  *
- * The generated script is gated on `measurement` consent. It does not load the
+ * The generated script is gated on `analytics` consent. It does not load the
  * Amplitude SDK until measurement consent is granted, and it clears any
  * opt-out Amplitude saved earlier when it loads. After the SDK is loaded,
  * later consent changes call `amplitude.setOptOut(false)` or
@@ -320,14 +356,15 @@ export const amplitude = function amplitude({
 	const normalizedApiKey = readId(apiKey);
 	if (normalizedApiKey === undefined) {
 		return skipMissingId('amplitude', 'apiKey', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: amplitudeManifest,
 		});
 	}
 
-	return resolveManifest(amplitudeManifest, {
-		apiKey: normalizedApiKey,
-		initOptions,
-		scriptUrl: resolveScriptUrl(scriptUrl, DEFAULT_AMPLITUDE_SCRIPT_URL),
-	});
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveAmplitudeManifest({ apiKey: normalizedApiKey, initOptions })
+		),
+		scriptUrl
+	);
 };

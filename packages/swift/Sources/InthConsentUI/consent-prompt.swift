@@ -60,8 +60,13 @@ public final class ConsentPrompt: ObservableObject {
     private var trackingOwedAtLaunch = false
     /// The app called ``presentPrompt()`` with `beforeConsent` and Apple has not been asked yet.
     private var promptAfterTracking = false
-    /// The app called ``presentPrompt()`` before any scene attached, so no order was known yet.
-    private var promptAfterAttach = false
+    /// What the app asked for before any scene attached, so no order was known yet. Replayed in
+    /// the order asked once one attaches.
+    private var beforeAttach: [EarlyRequest] = []
+    private enum EarlyRequest { case prompt, preferences }
+    /// The app called ``presentPrompt()`` before the core had a resolved policy. It is asked again,
+    /// with the scene's App Tracking Transparency order, once the policy resolves.
+    private var promptWhenReady = false
     /// The yearly re-ask called the request this launch. It calls at most once per launch.
     private var repromptCalled = false
     /// Apple paused on Additional Information and the person is in Inth's settings. Closing
@@ -83,6 +88,7 @@ public final class ConsentPrompt: ObservableObject {
         }
         observers = [
             presenter.draft.$snapshot.sink { [weak self] in
+                self?.answerQueuedPrompt($0)
                 self?.checkLaunch($0)
                 self?.syncTrackingHold()
                 self?.requestOwedTracking()
@@ -116,6 +122,10 @@ public final class ConsentPrompt: ObservableObject {
         return prompt
     }
 
+    /// Posted on the main queue when the installed core's prompt is first made, so views made
+    /// before `.inth(...)` installed the core, such as ``PrivacyChoicesLink``, can find it.
+    static let installedPromptChanged = Notification.Name("com.inth.consent-prompt.installed")
+
     /// The prompt for the installed core, or `nil` before the app installs one.
     public static var current: ConsentPrompt? {
         guard let core = Inth.current else { return nil }
@@ -128,9 +138,15 @@ public final class ConsentPrompt: ObservableObject {
     /// the first scene attaches, in that scene's order.
     public func presentPrompt() {
         guard host != nil else {
-            promptAfterAttach = true
+            if !beforeAttach.contains(.prompt) { beforeAttach.append(.prompt) }
             return
         }
+        let snapshot = core.snapshot()
+        guard snapshot.ready, !snapshot.policyPending else {
+            promptWhenReady = true
+            return
+        }
+        promptWhenReady = false
         if holdsForTracking, core.snapshot().promptRequirement.kind != .none {
             promptAfterTracking = true
             return owe(.beforePrompt)
@@ -139,7 +155,34 @@ public final class ConsentPrompt: ObservableObject {
     }
 
     /// Open privacy settings, also when no prompt is owed. Does nothing while a session is open.
-    public func presentPreferences() { presenter.presentPreferences() }
+    /// Asked after a ``presentPrompt()`` that still waits for a scene, it waits behind it, so the
+    /// two run in the order asked.
+    public func presentPreferences() {
+        if host == nil, !beforeAttach.isEmpty {
+            beforeAttach.append(.preferences)
+            return
+        }
+        presenter.presentPreferences()
+    }
+
+    /// Opt out of every right the policy offers, such as California's sale and sharing, and show
+    /// the opt-out confirmation, as web's `useOptOut()`. Without a right to opt out of it opens
+    /// settings instead. See ``ConsentPresenter/optOut(uiSource:)``.
+    @discardableResult
+    public func optOut(uiSource: SaveUISource? = nil) async -> OptOutResult {
+        await presenter.optOut(uiSource: uiSource)
+    }
+
+    /// A prompt asked for before the policy resolved, asked again once, with the first resolved
+    /// policy. After the snapshot is stored: the sink hears it before the draft keeps it.
+    private func answerQueuedPrompt(_ snapshot: ConsentSnapshot) {
+        guard promptWhenReady, snapshot.ready, !snapshot.policyPending else { return }
+        Task { @MainActor [weak self] in
+            guard let self, self.promptWhenReady else { return }
+            self.promptWhenReady = false
+            self.presentPrompt()
+        }
+    }
 
     /// Let the scene behind `id` draw the prompt if nobody draws it, or if the scene drawing it
     /// left the foreground and this one is active.
@@ -164,9 +207,13 @@ public final class ConsentPrompt: ObservableObject {
         wantsAutoPresent = autoPresent
         checkLaunch(presenter.snapshot)
         syncTrackingHold()
-        if promptAfterAttach {
-            promptAfterAttach = false
-            presentPrompt()
+        let queued = beforeAttach
+        beforeAttach = []
+        for request in queued {
+            switch request {
+            case .prompt: presentPrompt()
+            case .preferences: presenter.presentPreferences()
+            }
         }
     }
 
@@ -355,7 +402,13 @@ private final class PromptRegistry: @unchecked Sendable {
             prompts = prompts.filter { $0.value.prompt != nil }
             prompts[id] = WeakPrompt(prompt)
         }
-        if isInstalled { installed = (id, prompt) }
+        if isInstalled {
+            let changed = installed?.prompt !== prompt
+            installed = (id, prompt)
+            if changed {
+                DispatchQueue.main.async { NotificationCenter.default.post(name: ConsentPrompt.installedPromptChanged, object: nil) }
+            }
+        }
     }
 
     func drop(_ id: ObjectIdentifier) {
@@ -369,11 +422,36 @@ private final class PromptRegistry: @unchecked Sendable {
     }
 }
 
-/// Where the notice card takes touches over a UIKit root.
+/// The UI layer's one registration with `Inth.onUninstall`, which has no way to remove a listener:
+/// an object that registered its own would leave it behind for good. Owners are held weakly and
+/// told on the main actor.
+@MainActor
+final class UninstallRelay {
+    static let shared = UninstallRelay()
+    private var owners: [(owner: WeakOwner, dropped: @MainActor (AnyObject, ConsentCore) -> Void)] = []
+    private final class WeakOwner { weak var object: AnyObject?; init(_ object: AnyObject) { self.object = object } }
+
+    private init() {
+        Inth.onUninstall { core in Task { @MainActor in UninstallRelay.shared.dispatch(core) } }
+    }
+
+    /// Tell `owner` about each core the runtime drops, for as long as `owner` lives.
+    func observe(_ owner: AnyObject, _ dropped: @escaping @MainActor (AnyObject, ConsentCore) -> Void) {
+        owners.removeAll { $0.owner.object == nil }
+        owners.append((WeakOwner(owner), dropped))
+    }
+
+    private func dispatch(_ core: ConsentCore) {
+        owners.removeAll { $0.owner.object == nil }
+        for (owner, dropped) in owners { if let object = owner.object { dropped(object, core) } }
+    }
+}
+
+/// Where the notice card, or the app's chosen first-layer card, takes touches over a UIKit root.
 ///
 /// It is asked at hit-test time and accepts a point only while the scene behind `hostID` draws
-/// the prompt and the notice is actually showing, so a card that was acknowledged, cleared or
-/// handed to another scene leaves no area that swallows the app's touches.
+/// the prompt and a card is actually showing, so a card that was answered, acknowledged, cleared
+/// or handed to another scene leaves no area that swallows the app's touches.
 @MainActor
 final class NoticeTouchRegion {
     /// The scene this region belongs to.
@@ -385,9 +463,19 @@ final class NoticeTouchRegion {
 
     init(hostID: UUID) { self.hostID = hostID }
 
-    /// Whether a touch at `point`, in window coordinates, belongs to the notice card.
+    /// Whether a touch at `point`, in window coordinates, belongs to the card on screen.
     func contains(_ point: CGPoint) -> Bool {
-        guard let prompt, prompt.host == hostID, prompt.presenter.noticeVisible else { return false }
+        guard let prompt, prompt.host == hostID else { return false }
+        let presenter = prompt.presenter
+        // The opt-out confirmation covers the whole window over a dimmed backdrop, while drawn.
+        if presenter.shownOptOutReceipt != nil { return true }
+        // The first layer as a card is drawn over the app, not presented. A blocking one dims
+        // the whole window and takes its touches; any other leaves the app usable around it.
+        if presenter.presentationStyle == .card, let id = presenter.presentationID, presenter.mayPresent(id, style: .card) {
+            if let screen = presenter.envelope?.screen, screen.surface == .choice, screen.firstLayerBlocks { return true }
+            return frame.contains(point)
+        }
+        guard presenter.noticeVisible else { return false }
         return frame.contains(point)
     }
 }
@@ -447,6 +535,15 @@ public extension View {
 @MainActor
 final class ConsentAttachmentModel: ObservableObject {
     @Published private(set) var prompt: ConsentPrompt?
+
+    init() {
+        // A dropped core's prompt is let go, so the scene attaches to the next core the app
+        // installs rather than drawing the old one for good.
+        UninstallRelay.shared.observe(self) { owner, core in
+            guard let model = owner as? ConsentAttachmentModel, model.prompt?.core === core else { return }
+            model.prompt = nil
+        }
+    }
 
     func attach(_ resolve: @MainActor () -> ConsentCore?, onAttach: ((ConsentPrompt) -> Void)?) {
         guard prompt == nil, let core = resolve() else { return }
@@ -534,7 +631,7 @@ private struct ConsentPromptHost: View {
 ///
 /// Make it the window's root and hand it your own root view controller. It installs the core
 /// the way the SwiftUI `inth` modifier does and keeps the prompt above your content.
-/// Touches outside the notice card reach your views.
+/// Touches outside a card reach your views, except behind a first layer that must block the app.
 ///
 /// ```swift
 /// window.rootViewController = ConsentRootViewController(

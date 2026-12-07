@@ -1,13 +1,13 @@
 import type { Script, ScriptCallbackInfo } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
+import { resolveManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type { VendorManifest } from '../../vendor-manifest.model';
 import {
 	createScriptReuse,
 	getScriptRegistrations,
-} from '../_shared/reuse-script';
+} from '../_shared/create-script-reuse';
+import { readId, skipMissingId } from '../_shared/required-id.model';
 
 /** Dynamic Yield page context from its Web implementation guide. */
 export interface DynamicYieldRecommendationContext {
@@ -55,6 +55,7 @@ export const dynamicYieldManifest = {
 			type: 'setGlobalPath',
 			value: { accepted: true },
 		},
+		// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the helper fills the whole URL from a fixed vendor host
 		{ async: false, src: '{{scriptSrc}}', type: 'loadScript' },
 	],
 	onConsentDenied: [
@@ -166,6 +167,7 @@ const createDynamicYieldScript = (options: DynamicYieldOptions): Script => {
 		...resolved,
 		category,
 		nonce,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: stateful vendor lifecycle stays npm-only
 		onBeforeLoad(info) {
 			const granted = grantedRegistration(info);
 			if (granted) {

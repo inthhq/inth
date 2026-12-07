@@ -1,9 +1,16 @@
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 // eslint-disable-next-line unicorn/import-style -- Scriptc requires named node:path imports.
 import { basename, delimiter, dirname, join } from "node:path";
 
 import { createInthAgentSetupPlan } from "../../vendor/inth-setup/frontend/agent/inth.ts";
+import type { InthAgentSandboxInfo } from "../../vendor/inth-setup/frontend/agent/inth.ts";
 import {
   requireProjectBackendURL,
   resolveProject,
@@ -13,6 +20,11 @@ import type { GenerationWorkflowResult } from "../../vendor/inth-setup/frontend/
 import { boilerplateFrameworks } from "../../vendor/inth-setup/generate/index.ts";
 import type { BoilerplateFramework } from "../../vendor/inth-setup/generate/index.ts";
 import type { CliArguments } from "../arguments.ts";
+import {
+  authAudience,
+  claimReminderMessage,
+  existingSandboxMessage,
+} from "../auth-context.ts";
 import {
   defaultProjectName,
   dependencyNames,
@@ -31,9 +43,21 @@ import type {
   SetupProduct,
 } from "../c15t.ts";
 import { CliError } from "../cli-error.ts";
+import { HttpError } from "../http-error.ts";
 import { chooseOrganization, terminalText } from "../organizations.ts";
 import type { Organization, OrganizationUI } from "../organizations.ts";
 import { printResult } from "../output.ts";
+import {
+  assertLocalCredentialFilesSafe,
+  formatExpirySummary,
+  frameworkProjectUrlEnvVar,
+  LOCAL_SECRET_ENV_FILE,
+  provisionAnonymousProject,
+  readClaimBreadcrumb,
+  UNCLAIMED_DEFAULT_REGION,
+  writeClaimBreadcrumb,
+  writePrivateProjectEnv,
+} from "../unclaimed-claim.ts";
 import { createAgentSetupPlan } from "./c15t-agent.ts";
 import {
   publicGenerationPlan,
@@ -125,17 +149,94 @@ const pagesRouter = (directory: string): boolean =>
   (existsSync(join(directory, "pages")) ||
     existsSync(join(directory, "src", "pages")));
 
+const findExecutableOnPath = (
+  directories: string[],
+  command: string
+): boolean =>
+  directories.some((directory) => {
+    if (!directory) {
+      return false;
+    }
+    const candidate = join(directory, command);
+    try {
+      if (!statSync(candidate).isFile()) {
+        return false;
+      }
+      if (process.platform !== "win32") {
+        accessSync(candidate, constants.X_OK);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+const resolveInstalledAgent = (
+  directories: string[],
+  agent: CodingAgent
+): CodingAgent | null => {
+  if (findExecutableOnPath(directories, agent.command)) {
+    return agent;
+  }
+  for (const fallback of agent.fallbackCommands ?? []) {
+    if (findExecutableOnPath(directories, fallback)) {
+      return { ...agent, command: fallback };
+    }
+  }
+  return null;
+};
+
 // Agents on PATH. Launching is macOS and Linux only, like c15t's own launcher.
 const installedAgents = (): CodingAgent[] => {
   if (process.platform === "win32") {
     return [];
   }
   const directories = (process.env.PATH ?? "").split(delimiter);
-  return CODING_AGENTS.filter((agent) =>
-    directories.some(
-      (directory) => directory && existsSync(join(directory, agent.command))
-    )
+  const resolved: CodingAgent[] = [];
+  for (const agent of CODING_AGENTS) {
+    const found = resolveInstalledAgent(directories, agent);
+    if (found) {
+      resolved.push(found);
+    }
+  }
+  return resolved;
+};
+
+const visibleAgentsForPicker = (agents: CodingAgent[]): CodingAgent[] => {
+  const installedIds = new Set(agents.map((agent) => agent.id));
+  return agents.filter(
+    (agent) =>
+      !agent.skipWhenInstalled || !installedIds.has(agent.skipWhenInstalled)
   );
+};
+
+const clipboardCandidates = (): [string, string[]][] => {
+  if (process.platform === "darwin") {
+    return [["pbcopy", []]];
+  }
+  if (process.platform === "win32") {
+    return [["clip", []]];
+  }
+  return [
+    ["wl-copy", []],
+    ["xclip", ["-selection", "clipboard"]],
+    ["xsel", ["--clipboard", "--input"]],
+  ];
+};
+
+const copyPromptToClipboard = (prompt: string): boolean => {
+  for (const [cmd, args] of clipboardCandidates()) {
+    try {
+      execFileSync(cmd, args, {
+        input: prompt,
+        stdio: ["pipe", "ignore", "ignore"],
+      });
+      return true;
+    } catch {
+      // Try next clipboard utility.
+    }
+  }
+  return false;
 };
 
 const launchAgent = async (
@@ -329,12 +430,18 @@ class Setup {
 
   async create(organization: string, name: string): Promise<ApiProject> {
     const region = await this.region();
+    const consent = this.setup.website
+      ? {
+          branding: this.product.branding,
+          trustedOrigins: [this.setup.website, "localhost"],
+        }
+      : { branding: this.product.branding };
     const response = await this.api.execute(
       "/v1/projects",
       "POST",
       // The project API nests branding under consent, like inth project create.
       JSON.stringify({
-        consent: { branding: this.product.branding },
+        consent,
         name,
         region,
       }),
@@ -359,8 +466,16 @@ class Setup {
     cwd: string
   ): Promise<ProjectSelection> {
     const name =
-      this.setup.name ?? defaultProjectName(manifest?.name, basename(cwd));
-    if (this.setup.name) {
+      this.setup.name ??
+      this.setup.website ??
+      defaultProjectName(manifest?.name, basename(cwd));
+    if (
+      this.setup.name ||
+      this.setup.website ||
+      (this.product.command === "init" &&
+        this.setup.region &&
+        !this.setup.project)
+    ) {
       return { name };
     }
     const projects = await this.projects(organization);
@@ -427,25 +542,41 @@ class Setup {
     if (this.setup.action) {
       return Promise.resolve(this.setup.action);
     }
+    const isInit = this.product.command === "init";
     if (!this.interactive) {
+      // When an AI agent (or Tembo / piped shell) invokes `inth init`, emit the
+      // setup prompt directly to stdout instead of demanding interactive input.
+      if (isInit) {
+        return Promise.resolve("prompt");
+      }
       throw new CliError(
         "interaction_required",
-        "Choose --codex, --claude, --cursor, --grok, --fx, scaffold, or prompt."
+        "Choose an agent flag, scaffold, copy, or prompt."
       );
     }
-    const choices = agents.length
-      ? [choice("agent", "Use a coding agent (recommended)")]
+    const visible = visibleAgentsForPicker(agents);
+    const [onlyAgent] = visible;
+    const choices = visible.length
+      ? [
+          choice(
+            "agent",
+            visible.length === 1 && onlyAgent
+              ? `Start ${onlyAgent.name} (recommended)`
+              : "Start a coding agent (recommended)"
+          ),
+        ]
       : [];
     choices.push(
       choice(
-        "prompt",
-        agents.length
-          ? "Show the setup prompt for another agent"
-          : "Show the setup prompt for your agent (recommended)"
-      )
+        "copy",
+        visible.length
+          ? "Copy setup prompt to clipboard"
+          : "Copy setup prompt to clipboard (recommended)"
+      ),
+      choice("prompt", "Print setup prompt")
     );
-    // HTML sites can scaffold without a package manifest.
-    if (scaffold) {
+    // HTML sites can scaffold without a package manifest (`inth c15t` only).
+    if (scaffold && !isInit) {
       choices.push(
         choice("scaffold", "Scaffold the framework quickstart files")
       );
@@ -459,26 +590,32 @@ class Setup {
   async agent(agents: CodingAgent[]): Promise<CodingAgent> {
     const requested = this.setup.agent;
     if (requested) {
-      const agent = CODING_AGENTS.find((entry) => entry.id === requested);
+      const spec = CODING_AGENTS.find((entry) => entry.id === requested);
       if (process.platform === "win32") {
         throw new CliError(
           "usage_error",
-          `inth cannot start coding agents on Windows yet. Run inth ${this.product.command} prompt and paste the prompt into your agent.`
+          `inth cannot start coding agents on Windows yet. Run inth ${this.product.command} copy or prompt and paste it into your agent.`
         );
       }
-      if (!agent || !agents.includes(agent)) {
+      const installed = agents.find((entry) => entry.id === requested);
+      if (!installed) {
         throw new CliError(
           "usage_error",
-          `${agent?.name ?? requested} is not installed: ${agent?.command ?? requested} is not on PATH. Install it, or run inth ${this.product.command} prompt and paste the prompt into your agent.`
+          `${spec?.name ?? requested} is not installed: ${spec?.command ?? requested} is not on PATH. Install it, or run inth ${this.product.command} copy and paste the prompt into your agent.`
         );
       }
-      return agent;
+      return installed;
+    }
+    const visible = visibleAgentsForPicker(agents);
+    const [only] = visible;
+    if (visible.length === 1 && only) {
+      return only;
     }
     const selected = await this.select(
-      "Pick an agent",
-      agents.map((agent) => choice(agent.id, agent.name))
+      "Pick a coding agent",
+      visible.map((agent) => choice(agent.id, agent.name))
     );
-    const agent = agents.find((entry) => entry.id === selected);
+    const agent = visible.find((entry) => entry.id === selected);
     if (!agent) {
       throw new CliError("cancelled", `${this.product.name} setup cancelled.`);
     }
@@ -730,15 +867,455 @@ const requireSetupOptions = (
 const agentSetupPlan = (
   product: SetupProduct,
   projectUrl: string,
-  framework: BoilerplateFramework | undefined
+  framework: BoilerplateFramework | undefined,
+  sandbox?: InthAgentSandboxInfo
 ): { prompt: string } =>
   product.command === "init"
-    ? createInthAgentSetupPlan({ framework, projectUrl })
+    ? createInthAgentSetupPlan({ framework, projectUrl, sandbox })
     : createAgentSetupPlan({
         backendURL: projectUrl,
         framework,
         mode: "hosted",
       });
+
+type SetupFlags = ReturnType<typeof requireSetupOptions>;
+
+const hasCompleteSandboxEnv = (
+  cwd: string,
+  envFile: string,
+  projectUrl: string
+): boolean => {
+  const fullPath = join(cwd, envFile);
+  if (!existsSync(fullPath)) {
+    return false;
+  }
+  try {
+    const content = readFileSync(fullPath, "utf-8");
+    return (
+      /^INTH_SECRET_KEY=.+$/mu.test(content) && content.includes(projectUrl)
+    );
+  } catch {
+    return false;
+  }
+};
+
+const persistAnonymousProvision = async (input: {
+  apiOrigin: string;
+  cwd: string;
+  frameworkEnvVar: string | null;
+  projectName: string;
+  region: string;
+  website?: string;
+}) => {
+  const existing = readClaimBreadcrumb(input.cwd);
+  if (existing) {
+    const existingExpiryMs = Date.parse(existing.expiresAt);
+    if (!Number.isFinite(existingExpiryMs) || existingExpiryMs > Date.now()) {
+      if (
+        !hasCompleteSandboxEnv(input.cwd, existing.envFile, existing.projectUrl)
+      ) {
+        throw new CliError(
+          "invalid_config",
+          `${existingSandboxMessage(
+            existing.projectUrl,
+            formatExpirySummary(existing.expiresAt),
+            authAudience()
+          )} Its local credentials file (${existing.envFile}) is missing or incomplete.`
+        );
+      }
+      return {
+        envFile: existing.envFile,
+        provisioned: {
+          claimToken: existing.claimToken,
+          expiresAt: existing.expiresAt,
+          projectId: existing.projectId,
+          projectName: existing.projectName,
+          projectSlug: existing.projectSlug,
+          projectUrl: existing.projectUrl,
+          region: existing.region,
+          registrationId: "",
+          secretKey: "",
+          userCode: existing.userCode,
+          verificationUri: existing.verificationUri,
+          website: existing.website ?? null,
+        },
+        reused: true,
+      };
+    }
+  }
+  assertLocalCredentialFilesSafe(input.cwd, LOCAL_SECRET_ENV_FILE);
+  const provisioned = await provisionAnonymousProject(input.apiOrigin, {
+    projectName: input.projectName,
+    region: input.region,
+    source: "inth-cli",
+    website: input.website,
+  });
+  // Persist the claim breadcrumb before writing `.env.local` so the claim token
+  // is never lost if the env write fails mid-flight.
+  writeClaimBreadcrumb(input.cwd, {
+    claimToken: provisioned.claimToken,
+    envFile: LOCAL_SECRET_ENV_FILE,
+    expiresAt: provisioned.expiresAt,
+    frameworkEnvVar: input.frameworkEnvVar,
+    projectId: provisioned.projectId,
+    projectName: provisioned.projectName,
+    projectSlug: provisioned.projectSlug,
+    projectUrl: provisioned.projectUrl,
+    region: provisioned.region,
+    userCode: provisioned.userCode,
+    verificationUri: provisioned.verificationUri,
+    website: provisioned.website,
+  });
+  const envFile = writePrivateProjectEnv(input.cwd, {
+    envFile: LOCAL_SECRET_ENV_FILE,
+    frameworkEnvVar: input.frameworkEnvVar,
+    projectUrl: provisioned.projectUrl,
+    secretKey: provisioned.secretKey,
+  });
+  return { envFile, provisioned, reused: false };
+};
+
+const outputSetupPrompt = (input: {
+  action: string;
+  json: boolean;
+  prompt: string;
+  reminder?: string;
+  jsonText: string;
+}): void => {
+  if (input.action === "copy" && !input.json) {
+    const copied = copyPromptToClipboard(input.prompt);
+    if (copied) {
+      const suffix = input.reminder ? `\n\n${input.reminder}` : "";
+      console.log(
+        `Copied the Inth setup prompt to your clipboard. Paste it into your coding agent to finish setup.${suffix}`
+      );
+      return;
+    }
+    console.error(
+      "Could not access a system clipboard utility; printing the setup prompt instead.\n"
+    );
+  }
+  const text = input.reminder
+    ? `${input.prompt}\n\n${input.reminder}`
+    : input.prompt;
+  printResult(input.json, text, input.jsonText);
+};
+
+const runAnonymousSetup = async (input: {
+  agents: CodingAgent[];
+  apiOrigin: string;
+  cwd: string;
+  detected: BoilerplateFramework | undefined;
+  flags: SetupFlags;
+  manifest: PackageManifest | undefined;
+  options: CliArguments;
+  product: SetupProduct;
+  setup: Setup;
+  signal: AbortSignal;
+}): Promise<void> => {
+  const action = await input.setup.action(input.agents, false);
+  const projectName =
+    input.flags.name ??
+    input.flags.website ??
+    defaultProjectName(input.manifest?.name, basename(input.cwd));
+  const region = input.flags.region ?? UNCLAIMED_DEFAULT_REGION;
+  const { website } = input.flags;
+  const frameworkEnvVar = frameworkProjectUrlEnvVar(input.detected);
+  if (input.flags.dryRun) {
+    const plan = agentSetupPlan(
+      input.product,
+      "https://sandbox.inth.app",
+      input.detected
+    );
+    outputSetupPrompt({
+      action,
+      json: input.options.json,
+      jsonText: JSON.stringify({
+        action,
+        anonymous: true,
+        dryRun: true,
+        prompt: plan.prompt,
+      }),
+      prompt: plan.prompt,
+      reminder: "Dry run: no temporary sandbox project was provisioned.",
+    });
+    return;
+  }
+  const requestedAgent =
+    action === "agent" ? await input.setup.agent(input.agents) : undefined;
+  const { envFile, provisioned, reused } = await persistAnonymousProvision({
+    apiOrigin: input.apiOrigin,
+    cwd: input.cwd,
+    frameworkEnvVar,
+    projectName,
+    region,
+    website,
+  });
+  const audience = authAudience();
+  const claimCommand =
+    audience.kind === "ci" ||
+    (audience.kind === "remote" && audience.session === "cloud-sandbox")
+      ? null
+      : "npx @inth/cli login";
+  const sandboxInfo: InthAgentSandboxInfo = {
+    claimCommand,
+    envFile,
+    expiresAt: provisioned.expiresAt,
+    userCode: provisioned.userCode || undefined,
+    verificationUri: provisioned.verificationUri || undefined,
+  };
+  const plan = agentSetupPlan(
+    input.product,
+    provisioned.projectUrl,
+    input.detected,
+    sandboxInfo
+  );
+  const expirySummary = formatExpirySummary(provisioned.expiresAt);
+  const claimReminder = reused
+    ? existingSandboxMessage(provisioned.projectUrl, expirySummary, audience)
+    : claimReminderMessage(expirySummary, envFile, audience);
+  if (action === "agent" && requestedAgent) {
+    console.error(claimReminder);
+    await startAgent(
+      requestedAgent,
+      plan.prompt,
+      input.cwd,
+      provisioned.projectName,
+      input.product,
+      input.signal
+    );
+    console.error(`\n${claimReminder}`);
+    return;
+  }
+  outputSetupPrompt({
+    action,
+    json: input.options.json,
+    jsonText: JSON.stringify({
+      action,
+      anonymous: true,
+      claim: {
+        command: claimCommand,
+        expiresAt: provisioned.expiresAt,
+        userCode: provisioned.userCode || undefined,
+        verificationUri: provisioned.verificationUri || undefined,
+      },
+      envFile,
+      expiresAt: provisioned.expiresAt,
+      project: {
+        backendUrl: provisioned.projectUrl,
+        id: provisioned.projectId,
+        name: provisioned.projectName,
+        region: provisioned.region,
+      },
+      prompt: plan.prompt,
+      reused,
+    }),
+    prompt: plan.prompt,
+    reminder: claimReminder,
+  });
+};
+
+const canFallbackToAnonymousInit = (
+  product: SetupProduct,
+  flags: SetupFlags,
+  options: CliArguments,
+  apiOrigin: string | undefined
+): apiOrigin is string =>
+  product.command === "init" &&
+  !flags.project &&
+  !options.organization &&
+  !options.token &&
+  !process.env.INTH_TOKEN &&
+  Boolean(apiOrigin);
+
+const resolveSetupOrganizationOrAnonymous = async (input: {
+  agents: CodingAgent[];
+  api: NativeApi;
+  apiOrigin: string | undefined;
+  context: NativeContext;
+  cwd: string;
+  detected: BoilerplateFramework | undefined;
+  flags: SetupFlags;
+  manifest: PackageManifest | undefined;
+  options: CliArguments;
+  product: SetupProduct;
+  setup: Setup;
+  signal: AbortSignal;
+}): Promise<string | null> => {
+  try {
+    const organization = await input.setup.organization(input.context);
+    if (
+      canFallbackToAnonymousInit(
+        input.product,
+        input.flags,
+        input.options,
+        input.apiOrigin
+      )
+    ) {
+      await input.api.getMe();
+    }
+    return organization;
+  } catch (error) {
+    const isAuthError =
+      (error instanceof CliError &&
+        (error.code === "authentication_required" ||
+          error.code === "authentication_expired")) ||
+      (error instanceof HttpError && error.status === 401);
+    if (
+      isAuthError &&
+      canFallbackToAnonymousInit(
+        input.product,
+        input.flags,
+        input.options,
+        input.apiOrigin
+      )
+    ) {
+      await runAnonymousSetup({ ...input, apiOrigin: input.apiOrigin });
+      return null;
+    }
+    throw error;
+  }
+};
+
+const createSetupHelper = (
+  options: CliArguments,
+  flags: SetupFlags,
+  product: SetupProduct,
+  api: NativeApi,
+  signal: AbortSignal,
+  allowInteractive: boolean
+): Setup =>
+  new Setup(options, flags, product, api, {
+    organizations: nativeUI(signal, allowInteractive),
+    ui: (title) =>
+      nativeUI(signal, allowInteractive, title, false, `${product.name} setup`),
+    wait: (ms) => sleep(ms, signal),
+  });
+
+const resolveSetupProduct = (command: string): SetupProduct =>
+  SETUP_PRODUCTS[command === "init" ? "init" : "c15t"];
+
+const finishAgentOrPromptSetup = async (input: {
+  action: string;
+  agents: CodingAgent[];
+  backendURL: string;
+  cwd: string;
+  detected: BoilerplateFramework | undefined;
+  json: boolean;
+  product: SetupProduct;
+  project: { backendUrl: string; id: string; name: string };
+  requestedAgent: CodingAgent | undefined;
+  setup: Setup;
+  signal: AbortSignal;
+}): Promise<boolean> => {
+  if (
+    input.action !== "agent" &&
+    input.action !== "prompt" &&
+    input.action !== "copy"
+  ) {
+    return false;
+  }
+  const plan = agentSetupPlan(input.product, input.backendURL, input.detected);
+  if (input.action === "agent") {
+    await startAgent(
+      input.requestedAgent ?? (await input.setup.agent(input.agents)),
+      plan.prompt,
+      input.cwd,
+      input.project.name,
+      input.product,
+      input.signal
+    );
+    return true;
+  }
+  outputSetupPrompt({
+    action: input.action,
+    json: input.json,
+    jsonText: JSON.stringify({
+      action: input.action,
+      project: input.project,
+      prompt: plan.prompt,
+    }),
+    prompt: plan.prompt,
+  });
+  return true;
+};
+
+const finishScaffoldSetup = async (input: {
+  action: string;
+  backendURL: string;
+  cwd: string;
+  detected: BoilerplateFramework | undefined;
+  flags: SetupFlags;
+  json: boolean;
+  manifest: PackageManifest | undefined;
+  product: SetupProduct;
+  scaffold: ScaffoldCheck | undefined;
+  setup: Setup;
+  signal: AbortSignal;
+  skipInstall: boolean;
+  summary: { backendUrl: string; id: string; name: string };
+}): Promise<void> => {
+  const framework =
+    input.scaffold?.framework ?? (await input.setup.framework(input.detected));
+  const manager = detectPackageManager(
+    input.manifest?.packageManager,
+    nearestLockfiles(input.cwd)
+  );
+  const args = ["setup", "--framework", framework];
+  const generation = { generation: { backendURL: input.backendURL } };
+  await input.setup.recover(input.cwd);
+  const preview = await runGenerationWorkflow(args, generation, {
+    cwd: input.cwd,
+    inthRelease: input.product.inthRelease,
+    signal: input.signal,
+  });
+  const pending = preview.plan.files.filter((file) => !file.exists).length;
+  if (input.flags.dryRun) {
+    printResult(
+      input.json,
+      planText(preview),
+      JSON.stringify({
+        action: input.action,
+        framework,
+        plan: publicGenerationPlan(preview.plan),
+        project: input.summary,
+      })
+    );
+    return;
+  }
+  if (!input.scaffold?.confirmed) {
+    if (!input.json) {
+      console.error(planText(preview));
+    }
+    await input.setup.confirm(
+      pending,
+      shouldInstall(input.skipInstall, preview.plan.dependencies)
+    );
+  }
+  args.push("--apply");
+  if (input.skipInstall) {
+    args.push("--skip-install");
+  }
+  const result = await runGenerationWorkflow(args, generation, {
+    cwd: input.cwd,
+    inthRelease: input.product.inthRelease,
+    packageManager: manager,
+    signal: input.signal,
+  });
+  printResult(
+    input.json,
+    resultText(result, manager, input.product),
+    JSON.stringify({
+      action: input.action,
+      created: result.created,
+      framework,
+      installed: result.installed,
+      packageManager: manager,
+      plan: publicGenerationPlan(result.plan),
+      project: input.summary,
+    })
+  );
+};
 
 /** Run `inth init` or `inth c15t`, as `options.command` names. */
 export const runSetup = async (
@@ -746,23 +1323,87 @@ export const runSetup = async (
   api: NativeApi,
   context: NativeContext,
   signal: AbortSignal,
-  allowInteractive: boolean
+  allowInteractive: boolean,
+  apiOrigin?: string
 ): Promise<void> => {
-  const product = SETUP_PRODUCTS[options.command === "init" ? "init" : "c15t"];
+  const product = resolveSetupProduct(options.command);
   const flags = requireSetupOptions(options, product);
-  const setup = new Setup(options, flags, product, api, {
-    organizations: nativeUI(signal, allowInteractive),
-    ui: (title) =>
-      nativeUI(signal, allowInteractive, title, false, `${product.name} setup`),
-    wait: (ms) => sleep(ms, signal),
-  });
+  const setup = createSetupHelper(
+    options,
+    flags,
+    product,
+    api,
+    signal,
+    allowInteractive
+  );
   const cwd = process.cwd();
   const manifest = readManifest(cwd);
   const detected = flags.framework ?? scaffoldFramework(manifest, cwd);
   const agents = installedAgents();
-  const organization = await setup.organization(context);
-  const selection = await setup.chooseProject(organization, manifest, cwd);
-  const action = await setup.action(agents, canScaffold(manifest, detected));
+
+  const activeOrganization = await resolveSetupOrganizationOrAnonymous({
+    agents,
+    api,
+    apiOrigin,
+    context,
+    cwd,
+    detected,
+    flags,
+    manifest,
+    options,
+    product,
+    setup,
+    signal,
+  });
+  if (!activeOrganization) {
+    return;
+  }
+
+  if (product.command === "init" && flags.dryRun && !flags.project) {
+    const action = await setup.action(agents, false);
+    const plan = agentSetupPlan(product, "https://example.inth.app", detected);
+    outputSetupPrompt({
+      action,
+      json: options.json,
+      jsonText: JSON.stringify({
+        action,
+        dryRun: true,
+        prompt: plan.prompt,
+      }),
+      prompt: plan.prompt,
+      reminder: "Dry run: no project was created.",
+    });
+    return;
+  }
+
+  const selection = await setup.chooseProject(
+    activeOrganization,
+    manifest,
+    cwd
+  );
+  const action = await setup.action(
+    agents,
+    product.command !== "init" && canScaffold(manifest, detected)
+  );
+  if (product.command === "init" && flags.dryRun) {
+    const plan = agentSetupPlan(
+      product,
+      selection.project?.consent?.backendUrl ?? "https://example.inth.app",
+      detected
+    );
+    outputSetupPrompt({
+      action,
+      json: options.json,
+      jsonText: JSON.stringify({
+        action,
+        dryRun: true,
+        prompt: plan.prompt,
+      }),
+      prompt: plan.prompt,
+      reminder: "Dry run: no project was created.",
+    });
+    return;
+  }
   // The installer refuses Windows, so write the files and print the command.
   const skipInstall = flags.skipInstall || process.platform === "win32";
   // Check and confirm everything local before creating a project.
@@ -783,90 +1424,44 @@ export const runSetup = async (
     }
   }
   const project =
-    selection.project ?? (await setup.create(organization, selection.name));
+    selection.project ??
+    (await setup.create(activeOrganization, selection.name));
   const backendURL = await setup.backendURL(project);
   const summary = {
     backendUrl: backendURL,
     id: project.id,
     name: project.name,
   };
-  if (action === "agent" || action === "prompt") {
-    const plan = agentSetupPlan(product, backendURL, detected);
-    if (action === "agent") {
-      await startAgent(
-        requestedAgent ?? (await setup.agent(agents)),
-        plan.prompt,
-        cwd,
-        project.name,
-        product,
-        signal
-      );
-      return;
-    }
-    printResult(
-      options.json,
-      plan.prompt,
-      JSON.stringify({ action, project: summary, prompt: plan.prompt })
-    );
-    return;
-  }
-  const framework = scaffold?.framework ?? (await setup.framework(detected));
-  const manager = detectPackageManager(
-    manifest?.packageManager,
-    nearestLockfiles(cwd)
-  );
-  const args = ["setup", "--framework", framework];
-  const generation = { generation: { backendURL } };
-  await setup.recover(cwd);
-  const preview = await runGenerationWorkflow(args, generation, {
-    cwd,
-    inthRelease: product.inthRelease,
-    signal,
-  });
-  const pending = preview.plan.files.filter((file) => !file.exists).length;
-  if (flags.dryRun) {
-    printResult(
-      options.json,
-      planText(preview),
-      JSON.stringify({
-        action,
-        framework,
-        plan: publicGenerationPlan(preview.plan),
-        project: summary,
-      })
-    );
-    return;
-  }
-  if (!scaffold?.confirmed) {
-    if (!options.json) {
-      console.error(planText(preview));
-    }
-    await setup.confirm(
-      pending,
-      shouldInstall(skipInstall, preview.plan.dependencies)
-    );
-  }
-  args.push("--apply");
-  if (skipInstall) {
-    args.push("--skip-install");
-  }
-  const result = await runGenerationWorkflow(args, generation, {
-    cwd,
-    inthRelease: product.inthRelease,
-    packageManager: manager,
-    signal,
-  });
-  printResult(
-    options.json,
-    resultText(result, manager, product),
-    JSON.stringify({
+  if (
+    await finishAgentOrPromptSetup({
       action,
-      created: result.created,
-      framework,
-      installed: result.installed,
-      packageManager: manager,
-      plan: publicGenerationPlan(result.plan),
+      agents,
+      backendURL,
+      cwd,
+      detected,
+      json: options.json,
+      product,
       project: summary,
+      requestedAgent,
+      setup,
+      signal,
     })
-  );
+  ) {
+    return;
+  }
+  await finishScaffoldSetup({
+    action,
+    backendURL,
+    cwd,
+    detected,
+    flags,
+    json: options.json,
+    manifest,
+    product,
+    scaffold,
+    setup,
+    signal,
+    skipInstall,
+    summary,
+  });
 };

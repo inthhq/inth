@@ -1,0 +1,46 @@
+---
+title: PrivacyChoicesLink
+description: Add a PrivacyChoicesLink to your Next.js footer so visitors can reopen their privacy choices in ConsentBanner.
+group: frameworks
+---
+
+## Add the link to your footer
+
+`PrivacyChoicesLink` renders an unstyled `<button>` that reopens `ConsentBanner` in settings. Mount it inside `InthProvider` from your [App Router](/docs/frameworks/next/app-router) or [Pages Router](/docs/frameworks/next/pages-router) setup:
+
+{/* example: fragment */}
+
+```tsx title="components/site-footer.tsx"
+'use client';
+
+import { PrivacyChoicesLink } from '@inth/nextjs';
+import Link from 'next/link';
+
+export function SiteFooter() {
+	return (
+		<footer>
+			<nav aria-label="Legal">
+				<Link href="/privacy">Privacy policy</Link>
+				<Link href="/terms">Terms</Link>
+				<PrivacyChoicesLink className="footer-link" />
+			</nav>
+		</footer>
+	);
+}
+```
+
+Pass `asChild` to render your own element. It keeps the policy's label and icon:
+
+```tsx
+<PrivacyChoicesLink asChild>
+	<a href="#privacy-choices" className="footer-link" />
+</PrivacyChoicesLink>;
+```
+
+<import src="../../../shared/react/components/privacy-choices-link.mdx#props" />
+
+<import src="../../../shared/react/components/privacy-choices-link.mdx#behavior" />
+
+<import src="../../../shared/react/components/privacy-choices-link.mdx#accessibility" />
+
+<import src="../../../shared/react/components/privacy-choices-link.mdx#verify" />

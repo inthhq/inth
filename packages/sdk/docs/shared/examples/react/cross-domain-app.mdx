@@ -1,0 +1,30 @@
+{/* Generated from internals/doc-snippets/react/src/cross-domain-app.tsx (docs:cross-domain-app) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="App.tsx"
+import { InthProvider, policies } from '@inth/react';
+
+async function refreshIdentityToken(): Promise<string | undefined> {
+	const res = await fetch('/api/user');
+	if (!res.ok) {
+		return undefined;
+	}
+	const data = await res.json();
+	return data.user?.identityToken;
+}
+
+export function App({ user, children }) {
+	return (
+		<InthProvider
+			options={{
+				contract: policies({ onIdentityTokenExpired: refreshIdentityToken }),
+				projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,
+				user: user
+					? { externalId: user.externalId, identityToken: user.identityToken }
+					: undefined,
+			}}
+		>
+			{children}
+		</InthProvider>
+	);
+}
+```

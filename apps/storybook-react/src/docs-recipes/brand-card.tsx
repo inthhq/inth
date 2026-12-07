@@ -1,5 +1,5 @@
 // #region docs:brand-card title="src/consent-ui.tsx"
-import { ConsentBanner, ConsentDialog, ConsentTheme } from '@inth/react';
+import { ConsentBanner, ConsentTheme } from '@inth/react';
 
 import { brandTheme } from './consent-theme';
 
@@ -11,7 +11,6 @@ export const ConsentUI = () => (
 	<>
 		<ConsentTheme theme={brandTheme} />
 		<ConsentBanner />
-		<ConsentDialog />
 	</>
 );
 // #endregion docs:brand-card

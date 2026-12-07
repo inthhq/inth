@@ -24,7 +24,6 @@ import type { Page } from '@playwright/test';
 export const SURFACE_ROOT_TEST_IDS: readonly string[] = [
 	'consent-banner-overlay',
 	'consent-banner-root',
-	'consent-dialog-link',
 	'consent-dialog-overlay',
 	'consent-dialog-root',
 	'consent-dialog-trigger',
@@ -32,8 +31,7 @@ export const SURFACE_ROOT_TEST_IDS: readonly string[] = [
 	'consent-widget-root',
 	'iab-consent-banner-overlay',
 	'iab-consent-banner-root',
-	'iab-consent-dialog-overlay',
-	'iab-consent-dialog-root',
+	'privacy-choices-link',
 ];
 
 /** The attribute {@link markSurfaceRoots} stamps on each surface root. */

@@ -1,6 +1,6 @@
 ---
 title: InthProvider
-description: Mount the server-rendered Inth banner, preference dialog, and floating trigger in Nuxt with global InthProvider.
+description: Mount the server-rendered Inth ConsentBanner, settings view, and floating trigger in Nuxt with global InthProvider.
 group: frameworks
 ---
 
@@ -29,10 +29,10 @@ during SSR.
 
 | Policy | Banner | Preferences |
 | --- | --- | --- |
-| Standard, opt-in, or opt-out | [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) | [`ConsentManager`](/docs/frameworks/nuxt/components/consent-manager) |
-| IAB TCF with vendor list | [`IABConsentBanner`](/docs/frameworks/nuxt/components/iab-consent-banner) | [`IABConsentDialog`](/docs/frameworks/nuxt/components/iab-consent-dialog) |
+| Standard, opt-in, or opt-out | [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) | [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) (reopened in settings) |
+| IAB TCF with vendor list | [`IABConsentBanner`](/docs/frameworks/nuxt/components/iab-consent-banner) | [`IABConsentBanner`](/docs/frameworks/nuxt/components/iab-consent-banner) (expanded in preferences) |
 
-It also renders [`ConsentDialogTrigger`](/docs/frameworks/nuxt/components/consent-dialog-trigger)
+It also renders [`ConsentBannerTrigger`](/docs/frameworks/nuxt/components/consent-banner-trigger)
 when `showTrigger: true` is configured.
 
 In default `manifest()` or `hosted()` mode, the banner ships in the first
@@ -41,11 +41,10 @@ routes, it mounts after browser resolution. See
 [rendering](/docs/frameworks/nuxt/rendering).
 
 IAB surfaces activate only when `iab` is enabled and the policy uses `iab`.
-The banner, dialog, trigger, and IAB surfaces load as separate chunks: Nuxt
-inlines SSR banner styles with `features.inlineStyles` so no external consent
-stylesheet blocks first paint, prefetches the dialog chunk after `load` (and
-keeps it mounted after opening for close animations), and loads the trigger
-chunk only when `showTrigger: true`.
+`ConsentBanner` handles both the first-layer prompt and reopened settings.
+Nuxt inlines SSR banner styles with `features.inlineStyles` so no external
+consent stylesheet blocks first paint, and loads the trigger chunk only when
+`showTrigger: true`.
 
 ## Theme tokens
 
@@ -68,8 +67,8 @@ See [translations](/docs/frameworks/nuxt/translations).
 
 ## Compose the surfaces yourself
 
-To place or configure `ConsentBanner`, `ConsentManager`, and IAB components
-directly, render them instead of `InthProvider`. See
+To place or configure `ConsentBanner` and IAB components directly, render them
+instead of `InthProvider`. See
 [ConsentBanner](/docs/frameworks/nuxt/components/consent-banner#import-the-banner-in-place-of-inthprovider).
 Never mount both `InthProvider` and individual surfaces together, or visitors
 see two banners.
@@ -78,7 +77,8 @@ see two banners.
 
 Run `nuxt build` and `node .output/server/index.mjs`, then view page source
 under an opt-in policy. Confirm `data-testid="consent-banner-root"` and
-`<style id="inth-css-vars">` are in the HTML, Customize opens preferences, and
+`<style id="inth-css-vars">` are in the HTML, Customize opens the choices in
+the banner, and
 rejecting stays closed after reload.
 
 ## Next steps

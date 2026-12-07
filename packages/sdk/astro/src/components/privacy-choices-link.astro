@@ -1,0 +1,79 @@
+---
+/**
+ * `<PrivacyChoicesLink>`: the persistent "Your Privacy Choices" link for the
+ * footer, driven by the policies session envelope.
+ */
+import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
+import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import {
+	privacyChoicesLinkIconSvg,
+	promptClassNames,
+} from '@inth/astro/server';
+import ComponentStyles from './component-styles.astro';
+
+interface Props {
+	/** Extra class names. */
+	class?: string;
+	/** Render an `<a href="#">` instead of a `<button>`. */
+	as?: 'button' | 'a';
+	/** Leave the opt-out icon without the bundled stylesheet's class. */
+	noStyle?: boolean;
+}
+
+const { class: className, as = 'button', noStyle = false } = Astro.props;
+const Tag = as;
+const { inth } = Astro.locals;
+const state = inth?.firstPaint
+	? projectFirstPaint(inth.firstPaint)
+	: null;
+const persistentRights = state ? state.persistent.rights : [];
+const rights = state
+	? [...persistentRights, ...(state.banner?.rights ?? [])]
+	: [];
+const shows =
+	state !== null &&
+	state.envelope !== null &&
+	(state.persistent.settings !== undefined ||
+		// Settings with nothing to show would open nothing.
+		(state.settings?.orderedActions.length ?? 0) > 0 ||
+		state.rowViews.length > 0 ||
+		rights.length > 0 ||
+		state.rightEntries.length > 0);
+const iconRight = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+let primaryRight = iconRight;
+if (primaryRight === undefined) {
+	if (persistentRights.length === 1) {
+		[primaryRight] = persistentRights;
+	} else if (persistentRights.length === 0 && rights.length === 1) {
+		[primaryRight] = rights;
+	}
+}
+const label = state
+	? (primaryRight
+			? state.text.persistentLinkLabel(primaryRight)
+			: '') || (state.text.uiOf('link.privacy-choices')?.text ?? '')
+	: '';
+const hasIcon = iconRight !== undefined;
+const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
+---
+
+<ComponentStyles />
+
+<Tag
+	class={className}
+	data-inth-action="customize"
+	data-inth-default-label=""
+	data-inth-dialog={inth?.isIAB ? 'iab' : 'preferences'}
+	data-inth-icon-class={iconClass}
+	data-inth-privacy-choices-link=""
+	data-testid={shows ? 'privacy-choices-link' : undefined}
+	hidden={shows ? undefined : true}
+	href={as === 'a' ? '#inth-preferences' : undefined}
+	type={as === 'button' ? 'button' : undefined}
+>{label}{shows && hasIcon && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}</Tag>
+
+<script>
+	import { attachBannerActions } from '@inth/astro/client';
+
+	attachBannerActions();
+</script>

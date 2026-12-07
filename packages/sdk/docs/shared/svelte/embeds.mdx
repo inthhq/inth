@@ -20,12 +20,12 @@ remove the embed again when the visitor withdraws that category.
 
 The iframe is absent from the DOM until measurement is allowed, so the
 browser never requests it. The placeholder snippet replaces the built-in one
-and includes a `ConsentDialogLink`, so a visitor can allow the category from
-the embed's own spot. Keep `ConsentDialog` mounted for that link.
+and includes a `PrivacyChoicesLink`, so a visitor can allow the category from
+the embed's own spot. Keep `ConsentBanner` mounted for that link.
 [ConsentGate](./components/consent-gate) lists its props.
 
 Pick the category the vendor's embed needs. YouTube and maps usually fit
-`measurement` or `marketing`; check what each vendor sets.
+`analytics` or `marketing`; check what each vendor sets.
 
 ## Gate iframes you do not render
 
@@ -54,7 +54,7 @@ vendor slug to also keep the iframe empty while the visitor has that vendor
 turned off.
 
 The blocker has no placeholder. Style the empty iframe, or place a note and a
-`ConsentDialogLink` next to it.
+`PrivacyChoicesLink` next to it.
 
 Pass `iframeBlocker={false}` on the provider to turn the blocker off.
 

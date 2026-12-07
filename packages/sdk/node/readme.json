@@ -22,10 +22,10 @@
 		"Set `INTH_SECRET_KEY` and `INTH_PROJECT_URL` in your server's environment",
 		"At sign-in, call `inth.users.identify({ externalId, subjectId })` to link the browser to your user",
 		"Call `inth.consents.check({ externalId })` before you send marketing",
-		"For the full setup, see the [Node.js quickstart](https://inth.com/docs/node/quickstart)"
+		"For the full setup, see the [Node.js quickstart](https://inth.com/docs/sdk/node/quickstart)"
 	],
-	"docsLink": "https://inth.com/docs/node/quickstart",
-	"quickStartLink": "https://inth.com/docs/node/quickstart",
+	"docsLink": "https://inth.com/docs/sdk/node/quickstart",
+	"quickStartLink": "https://inth.com/docs/sdk/node/quickstart",
 	"showCLIGeneration": false,
 	"showHosting": false
 }

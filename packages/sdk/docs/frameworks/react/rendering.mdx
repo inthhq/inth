@@ -22,7 +22,7 @@ Use the Next.js or TanStack Start adapter if you run those frameworks: they read
 The [quickstart](/docs/frameworks/react/quickstart) connects `InthProvider` to your Inth project URL, which uses `hosted()` mode by default. Policy edits apply on the next page load without a rebuild:
 
 1. The page loads with no consent state and every optional category denied.
-2. The browser sends `/v1/consent/init` to your Inth project URL. A [script in `index.html`](#send-init-before-the-app-loads) starts it while JavaScript downloads, and Inth picks the policy from the visitor's location. With an `experiment`, pass `initPrefetch: { experiment }` to `consentManifest()` so the early request carries the visitor's arm; otherwise the provider sends its own `/v1/consent/init` on mount.
+2. The browser sends `/v1/consent/init` to your Inth project URL. A [script in `index.html`](#send-init-before-the-app-loads) starts it while JavaScript downloads, and Inth picks the policy from the visitor's location. With an `experiment`, the provider sends its own `/v1/consent/init` on mount, so set `initPrefetch: false`.
 3. The provider applies the policy and any stored choice, shows the banner if required, and loads allowed scripts.
 
 Until step 3 finishes, gated scripts and `ConsentGate` embeds stay blocked. If `/v1/consent/init` fails, they remain blocked and no banner renders.
@@ -69,39 +69,67 @@ React Router framework mode, Remix, and similar frameworks use `@inth/react` dir
 
 Your Vite config needs no changes, and components render their own `<style>` elements without an extra stylesheet import.
 
-Because these frameworks render their own HTML document, the Vite plugin cannot inject the early `/v1/consent/init` script into `index.html`. Render `buildPrefetchScript({ projectUrl })` from `@inth/react/engine` inside a `<script>` in your root `<head>` instead, unless your server loader passes `initialData` as shown below.
+Because these frameworks render their own HTML document, resolve first paint in your server loader with `firstPaintForRequest` from `@inth/react/server` and pass `firstPaintPayload(paint)` as `options.firstPaint`.
 
-### Skip the browser's first init request
+### Resolve first paint on the server
 
-Optionally, call `fetchSSRData` from `@inth/react/server` in your server loader to run `/v1/consent/init` server-side with the visitor's location and language headers. Pass the returned value to the browser, wrap it in a promise, and hand it to `hosted({ projectUrl, initialData })` from `@inth/react/transports` as the provider `mode`. The provider then consumes that response instead of issuing a browser `/v1/consent/init`.
+Optionally, call `firstPaintForRequest` (or `resolveFirstPaint`) from `@inth/react/server` in your server loader to resolve `/v1/consent/init` server-side with the visitor's location, language, and cookie headers. Pass the returned `firstPaintPayload(paint)` object as `options.firstPaint` on `InthProvider`. The provider seeds the policies session from that first-paint data immediately on hydration without a banner flash.
 
 Keep these limits in mind:
 
-- It removes the browser round trip to Inth, but does not render the banner in server HTML; the banner still mounts after hydration.
-- Every request calls `/v1/consent/init` server-to-server. Never cache the loader response across visitors.
-- It returns `undefined` when the request lacks location and language headers, falling back to browser `/v1/consent/init`.
-- The provider reads `mode` once on mount, so create the `hosted()` mode once rather than on every render.
-- A relative `projectUrl` resolves against the request `Host` header (`https` for domain names, `http` for `localhost`, IP addresses, or single-label hosts). `fetchSSRData` ignores `x-forwarded-host`, `x-forwarded-proto`, and `forwarded` unless you pass `trustForwardedHeaders: true` behind a trusted proxy.
-- If your server accepts arbitrary `Host` headers, pass an absolute `projectUrl` to `fetchSSRData`.
+- Every request resolves `/v1/consent/init` for that visitor. Never cache the response across visitors.
+- To restore verified prior grants on the server, pass `state` from `readVerifiedState()` alongside `user: { externalId, identityToken }` on `InthProvider`.
+- The provider reads `mode` and `firstPaint` once on mount, so create the `hosted()` mode once rather than on every render.
 
 ### Render the banner in the server HTML
 
-Inth does not ship a framework-neutral helper for server-rendered banners. While `InthProvider` accepts a server-resolved `prefetch` payload, building it manually from cookies, headers, and a cached manifest ties your app to internal shapes. If the banner must appear in the first server HTML, use `@inth/nextjs` or `@inth/tanstack-start`.
+If the banner must appear in the first server HTML with automatic deferred hydration, use `@inth/nextjs` or `@inth/tanstack-start`.
+
+## Custom server rendering
+
+`@inth/nextjs` and `@inth/tanstack-start` load the banner's code for you. If you call React's server renderer yourself, the banner's container (Card, Banner or Drawer) is a separate chunk, so load it at both ends:
+
+- **On the server**, await `preloadContainers()` before `renderToString`. A synchronous render cannot wait for a chunk, so without it the first render after a cold start has no banner. Streaming renderers (`renderToPipeableStream`, `renderToReadableStream`) send the banner in a later chunk of the same response, but awaiting first still avoids that delay.
+- **In the browser**, await `preloadServerContainer()` before `hydrateRoot`. It loads only the container the server HTML shows. Without it, the banner waits for its chunk while it hydrates, and React can replace the server's banner with a client render.
+
+{/* example: fragment */}
+
+```tsx title="server.tsx"
+import { preloadContainers } from '@inth/react/components/consent-banner';
+import { renderToString } from 'react-dom/server';
+
+await preloadContainers();
+const html = renderToString(<App />);
+```
+
+{/* example: fragment */}
+
+```tsx title="client.tsx"
+import { preloadServerContainer } from '@inth/react/components/consent-banner';
+import { hydrateRoot } from 'react-dom/client';
+
+await preloadServerContainer();
+hydrateRoot(document.getElementById('root')!, <App />);
+```
+
+Both settle even when a chunk fails to load, so they never block the render; the banner then loads its chunk again itself.
 
 ## Static and prerendered pages
 
-Prerendered HTML is shared across all visitors, so it cannot contain one visitor's consent state. Use the quickstart setup: `/v1/consent/init` and `/v1/consent/records` go directly to your Inth project URL, so static hosts need no server routes. Add your site's origin to your Inth project's trusted origins.
+Prerendered HTML is shared across all visitors, so it cannot contain one visitor's consent state. Use the quickstart setup: `/v1/consent/init`, `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` go directly to your Inth project URL, so static hosts need no server routes. Add your site's origin to your Inth project's trusted origins.
 
 Never cache a response containing a visitor's consent in a CDN or shared page cache. See [Data fetching](/docs/concepts/data-fetching) for caching rules.
 
 ## Where the browser sends requests
 
-In `hosted()` mode, the browser calls two endpoints on your Inth project:
+In `hosted()` mode, the browser calls these endpoints on your Inth project:
 
 | Request | When |
 | --- | --- |
 | `GET {url}/v1/consent/init` | Once per page load to resolve the policy |
-| `POST {url}/v1/consent/records` | When the visitor accepts, rejects, or saves |
+| `POST {url}/v1/consent/state` | When restoring verified consent state for a returning or signed-in visitor |
+| `POST {url}/v1/consent/commands` | When the visitor accepts, rejects, saves, or opts out |
+| `POST {url}/v1/consent/impressions` | When reporting a first-layer experiment impression |
 
 Add your site's origin to your Inth project's trusted origins so cross-origin requests succeed. [Data fetching](/docs/concepts/data-fetching) compares direct requests and same-origin proxies.
 

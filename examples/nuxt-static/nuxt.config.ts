@@ -1,12 +1,11 @@
 // #region docs:static-config
-import { manifest } from '@inth/nuxt';
+import { hosted } from '@inth/nuxt';
 
 export default defineNuxtConfig({
 	compatibilityDate: '2026-07-04',
 	inth: {
-		// A static host has no server: the browser resolves the policy the
-		// build bundled, and the module adds no consent route.
-		mode: manifest({ resolve: 'browser' }),
+		// A static host has no server: ask the hosted backend for each visitor.
+		mode: hosted(),
 		routePrefix: false,
 	},
 	modules: ['@inth/nuxt'],

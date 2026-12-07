@@ -932,46 +932,72 @@ const setupCommand = (
   usage: string
 ): CommandMetadata => {
   const { branding, name } = SETUP_PRODUCTS[command];
-  return {
-    action: "",
-    authentication: "browser-or-agent-or-api-key",
-    command,
-    description,
-    effects: [
-      `Selects an Inth project or creates one with ${branding} branding. New projects require a region.`,
-      "Agent setup is recommended to adapt the integration to this app and verify consent in a browser. The picker defaults to an installed agent, or a prompt for another agent.",
-      "Prompt prints public setup inputs. Agent flags start the chosen coding agent in this directory.",
+  const isInit = command === "init";
+  const effects = [
+    isInit
+      ? `Selects an Inth project or creates one with ${branding} branding (or provisions a 72-hour anonymous sandbox when signed out). New projects require a region when authenticated.`
+      : `Selects an Inth project or creates one with ${branding} branding. New projects require a region.`,
+    "Detects installed coding agents (Claude Code, Codex, Grok Build, legacy Cursor, Amp, OpenCode, Pi, Gemini CLI, GitHub Copilot, Antigravity, fx) and starts one with the setup prompt, or copies/prints the prompt for any other agent.",
+    isInit
+      ? "Prompt and copy emit public setup instructions; piped/non-interactive runs default to prompt. Agent flags start the chosen coding agent in this directory."
+      : "Prompt and copy emit public setup instructions. Agent flags start the chosen coding agent in this directory.",
+  ];
+  const examples = isInit
+    ? [
+        "inth init",
+        "inth init myapp.com --region us-east-1",
+        "inth init --claude --project Website",
+        "inth init copy",
+        "inth init prompt --project Website --json",
+      ]
+    : [
+        `inth ${command}`,
+        `inth ${command} --codex --project Website`,
+        `inth ${command} prompt --project Website --json`,
+        `inth ${command} scaffold --project Website --dry-run --json`,
+        `inth ${command} scaffold --name Website --region eu --organization <id> --yes`,
+      ];
+  const options = [
+    option(
+      "project",
+      "string",
+      "Existing project ID, name, or organization/name"
+    ),
+    option("name", "string", "Create a project with this name"),
+    option(
+      "website",
+      "string",
+      "Website domain to add to the project (applied on claim for temporary sandboxes)"
+    ),
+    option(
+      "region",
+      "string",
+      "Region for a new project; see inth region list"
+    ),
+    option("framework", "string", "Framework hint for the setup prompt", [
+      ...boilerplateFrameworks,
+    ]),
+    option(
+      "organization",
+      "string",
+      "Organization to list or create projects in"
+    ),
+    option("token", "string", "Organization API key; overrides INTH_TOKEN"),
+  ];
+  if (isInit) {
+    options.push(
+      option(
+        "dry-run",
+        "boolean",
+        "Preview the setup prompt without creating a project"
+      )
+    );
+  } else {
+    effects.push(
       scaffold,
-      "Scaffold and prompt support --json. Agent sessions require a terminal.",
-    ],
-    examples: [
-      `inth ${command}`,
-      `inth ${command} --codex --project Website`,
-      `inth ${command} prompt --project Website --json`,
-      `inth ${command} scaffold --project Website --dry-run --json`,
-      `inth ${command} scaffold --name Website --region eu --organization <id> --yes`,
-    ],
-    options: [
-      option(
-        "project",
-        "string",
-        "Existing project ID, name, or organization/name"
-      ),
-      option("name", "string", "Create a project with this name"),
-      option(
-        "region",
-        "string",
-        "Region for a new project; see inth region list"
-      ),
-      option("framework", "string", "Framework for generated files", [
-        ...boilerplateFrameworks,
-      ]),
-      option(
-        "organization",
-        "string",
-        "Organization to list or create projects in"
-      ),
-      option("token", "string", "Organization API key; overrides INTH_TOKEN"),
+      "Scaffold and prompt support --json. Agent sessions require a terminal."
+    );
+    options.push(
       option("yes", "boolean", "Write files without confirming"),
       option(
         "dry-run",
@@ -987,24 +1013,64 @@ const setupCommand = (
         "resume",
         "boolean",
         "Undo an interrupted scaffold, then write again"
-      ),
-      ...CODING_AGENTS.map((agent) =>
-        option(
-          agent.id,
-          "boolean",
-          `Start ${agent.name} with the ${name} setup prompt`
-        )
-      ),
-      option("json", "boolean", "Print scaffold, prompt, or help as JSON"),
-      option("non-interactive", "boolean", "Disable prompts and browser login"),
-      option("help", "boolean", "Show help for this command"),
-    ],
+      )
+    );
+  }
+  options.push(
+    ...CODING_AGENTS.map((agent) =>
+      option(
+        agent.id,
+        "boolean",
+        `Start ${agent.name} with the ${name} setup prompt`
+      )
+    ),
+    option("json", "boolean", "Print prompt or help as JSON"),
+    option("non-interactive", "boolean", "Disable prompts and browser login"),
+    option("help", "boolean", "Show help for this command")
+  );
+  return {
+    action: "",
+    authentication: "browser-or-agent-or-api-key",
+    command,
+    description,
+    effects,
+    examples,
+    options,
     paginated: false,
     scopes: ["organizations.read", "projects.read", "projects.write"],
     usage: usage.slice(7),
   };
 };
 export const COMMAND_METADATA: CommandMetadata[] = [
+  {
+    action: "",
+    authentication: "browser",
+    command: "claim",
+    description:
+      "Claim a temporary sandbox project into your organization, or inspect its status",
+    effects: [
+      "Moves the sandbox project recorded in .inth/claim.json into the selected organization.",
+      "Revokes the temporary sandbox secret key immediately, mints a permanent INTH_SECRET_KEY, updates .env.local, and removes .inth/claim.json.",
+      "With `status`, checks the claim state and expiry without requiring sign-in.",
+    ],
+    examples: [
+      "inth claim",
+      'inth claim --organization my-team --name "Production Site"',
+      "inth claim status",
+    ],
+    options: [
+      option("organization", "string", "Destination organization ID or slug"),
+      option("name", "string", "Optional new project name"),
+      option("yes", "boolean", "Skip confirmation prompts"),
+      option("json", "boolean", "Print JSON output"),
+      option("non-interactive", "boolean", "Disable interactive prompts"),
+      option("help", "boolean", "Show help for this command"),
+    ],
+    paginated: false,
+    scopes: ["organizations.read", "projects.write"],
+    usage:
+      "inth claim [status] [--organization <id|slug>] [--name <project-name>] [--yes] [--json]",
+  },
   setupCommand(
     "init",
     "Set up the Inth SDK in this app",
@@ -1058,7 +1124,7 @@ export const COMMAND_METADATA: CommandMetadata[] = [
     ],
     examples: [
       "inth mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy",
-      "inth mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy --categories measurement,marketing --dry-run --json",
+      "inth mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy --categories analytics,marketing --dry-run --json",
     ],
     options: [
       {
@@ -1082,7 +1148,7 @@ export const COMMAND_METADATA: CommandMetadata[] = [
         "string",
         "Comma-separated categories the app offers; necessary is always included",
         [],
-        "measurement,marketing"
+        "analytics,marketing"
       ),
       option(
         "overwrite",

@@ -1,0 +1,49 @@
+---
+title: "PrivacyChoicesLink"
+description: "Shared PrivacyChoicesLink reference for React, TanStack Start, and Next.js."
+group: reference
+---
+
+{/* This file is NOT rendered directly. Sections are imported by framework pages. */}
+
+<section id="props">
+  ## Props
+
+  | Prop | Type | Default | Description |
+  | --- | --- | --- | --- |
+  | `asChild` | `boolean` | `false` | Renders your own element, such as an anchor, instead of a `button`, and puts the policy's label, icon and click handler on it. |
+  | `noStyle` | `boolean` | `true` | Omits Inth button classes so your footer CSS controls the appearance. Pass `false` for Inth button styling. |
+  | `onClick` | `(event) => void` | none | Runs before the banner reopens. Call `event.preventDefault()` to keep it closed. |
+
+  Other `button` attributes such as `className`, `style`, `id`, and `aria-*` pass through to the rendered element. The component forwards a `ref` to the rendered button.
+
+  The link's words come from the visitor's policy.
+</section>
+
+<section id="behavior">
+  ## Behavior
+
+  `PrivacyChoicesLink` takes its label from the visitor's policy. Under a US state opt-out policy, the label is the opt-out right's title, such as "Do Not Sell or Share My Personal Information". Elsewhere it reads "Your Privacy Choices", or the policy's own wording. The link shows the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it, as California's does.
+
+  Activating `PrivacyChoicesLink` reopens `ConsentBanner` in settings. It never records an opt-out by itself. Under an IAB TCF policy it reopens `IABConsentBanner` instead. Keep the banner mounted inside the same `InthProvider`.
+
+  `PrivacyChoicesLink` renders nothing when the visitor has no choice to make:
+
+  - No policy has resolved yet.
+  - An external consent source owns consent.
+  - The active policy offers no settings and no rights, such as a `none` rule.
+
+  <include src="../../privacy-choices-link.mdx" />
+</section>
+
+<section id="accessibility">
+  ## Accessibility
+
+  The rendered `button` uses `type="button"`, carries `data-testid="privacy-choices-link"`, and activates with Enter and Space. The California Privacy Protection Agency opt-out icon carries `aria-hidden="true"` so screen readers announce the visible label once. With `asChild`, pass a focusable element such as a `button` or an anchor with an `href`.
+</section>
+
+<section id="verify">
+  ## Verify
+
+  Open the page under a US opt-out policy and check the footer. Confirm the link shows the policy's opt-out title, with the opt-out icon under a California policy. Click it and confirm the banner reopens in settings without recording an opt-out. Switch to an EU opt-in region and confirm the link reads "Your Privacy Choices", shows no icon, and reopens the banner with the categories. Under a policy that owes nothing, confirm the link is absent from the DOM.
+</section>

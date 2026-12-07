@@ -5,27 +5,24 @@ import {
 	Component,
 	computed,
 	DestroyRef,
+	effect,
+	ElementRef,
 	inject,
 	input,
 	PLATFORM_ID,
 } from '@angular/core';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
+import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
 
-import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
-import { holdIdleDialogWarming, warmDialog } from '../core/dialog-warming';
-import { resolveNoStyle } from '../core/no-style';
-import { SURFACE_CLOSED } from '../core/surface-close';
+import { resolveNoStyle } from '../core/no-style-scope';
+import { SURFACE_CLOSED } from '../core/surface-closed';
+import { holdIdleDialogWarming, warmDialog } from '../core/warm-dialog';
+import { ConsentSession, SESSION_LAYER } from './consent-session';
 
 /**
  * What a {@link ConsentButton} does when clicked.
- *
- * - `accept`: grant every category and close the surface.
- * - `reject`: keep only the necessary categories and close the surface.
- * - `save`: save the categories selected in the preference center.
- * - `customize`: open the consent dialog without recording a choice.
- * - `dismiss`: acknowledge a notice.
  */
 export type ConsentButtonAction =
 	| 'accept'
@@ -33,12 +30,6 @@ export type ConsentButtonAction =
 	| 'save'
 	| 'customize'
 	| 'dismiss';
-
-const SAVE_TYPES = {
-	accept: 'all',
-	reject: 'necessary',
-	save: 'custom',
-} as const;
 
 /** The button's color: the theme's `buttonPrimary` or `buttonSecondary`. */
 export type ConsentButtonVariant = 'primary' | 'neutral';
@@ -49,13 +40,8 @@ export type ConsentButtonMode = 'filled' | 'stroke' | 'lighter' | 'ghost';
 export type ConsentButtonSize = 'medium' | 'small' | 'xsmall' | 'xxsmall';
 
 /**
- * A `<button>` that records a consent choice, styled like the stock
- * surfaces' buttons.
- *
- * A button whose action is `customize` also starts loading the deferred
- * consent dialog in idle time and on hover or focus, so the first open
- * does not wait for its code. A click handler that calls
- * `preventDefault()` before this one runs cancels the action.
+ * A `<button>` that records a consent choice through the policies session,
+ * styled like the stock surfaces' buttons.
  *
  * @example
  * ```html
@@ -69,6 +55,7 @@ export type ConsentButtonSize = 'medium' | 'small' | 'xsmall' | 'xxsmall';
 		'(click)': 'run($event)',
 		'(focus)': 'warm()',
 		'(pointerenter)': 'warm()',
+		'[attr.data-inth-control]': 'control() ?? null',
 		'[attr.data-mode]': 'resolvedNoStyle() ? null : mode()',
 		'[attr.data-size]': 'resolvedNoStyle() ? null : size()',
 		'[attr.data-variant]': 'resolvedNoStyle() ? null : variant()',
@@ -80,9 +67,10 @@ export type ConsentButtonSize = 'medium' | 'small' | 'xsmall' | 'xxsmall';
 	template: '<ng-content />',
 })
 export class ConsentButton {
-	readonly #consent = inject(ConsentManager);
 	readonly #surfaceClosed = inject(SURFACE_CLOSED, { optional: true });
 	readonly #theme = inject(ConsentTheme);
+	readonly #session = inject(ConsentSession);
+	readonly #layer = inject(SESSION_LAYER);
 
 	/** What the button does when clicked. */
 	readonly action = input.required<ConsentButtonAction>();
@@ -117,7 +105,23 @@ export class ConsentButton {
 		() => toStyleAttributeValue(this.#resolved().style) ?? ''
 	);
 
+	/** The envelope control the action presses. @internal */
+	protected readonly control = computed(() => {
+		const state = this.#session.state();
+		const actions =
+			this.#layer === 'first' ? state.banner?.footer : state.settings;
+		const id = actions?.controls[this.action()];
+		return id === SAVE_CONTROL ? undefined : id;
+	});
+
 	constructor() {
+		const element = inject<ElementRef<Element>>(ElementRef).nativeElement;
+		effect((onCleanup) => {
+			const id = this.control();
+			if (id !== undefined) {
+				onCleanup(this.#session.bind(id, element));
+			}
+		});
 		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
 			return;
 		}
@@ -138,33 +142,15 @@ export class ConsentButton {
 		}
 	}
 
-	/**
-	 * Performs the action, unless an earlier handler called
-	 * `preventDefault()`.
-	 *
-	 * @internal
-	 */
-	protected async run(event: Event): Promise<void> {
+	/** @internal */
+	protected run(event: Event): void {
 		if (event.defaultPrevented) {
 			return;
 		}
 		const action = this.action();
-		if (action === 'customize') {
-			this.#consent.setActiveUI('dialog');
-			return;
-		}
-		// The surface closes as soon as the choice is recorded locally. A
-		// failed request is reported through `onError` and stays queued for
-		// replay; a stale draft keeps the dialog open for review; an engine
-		// that failed to load gives the surface back for another try. Either
-		// way the click handler has nobody to rethrow the rejection to.
-		try {
-			await (action === 'dismiss'
-				? this.#consent.dismissNotice()
-				: this.#consent.saveConsents(SAVE_TYPES[action]));
+		this.#session.act(action, this.#layer);
+		if (action !== 'customize') {
 			this.#surfaceClosed?.();
-		} catch {
-			// See above.
 		}
 	}
 }

@@ -35,6 +35,15 @@ Alternatively, register it via `provideInthDevTools()` after `provideInth()`:
 Clearing records calls `ConsentManager.clearRecords()`, respecting custom
 `storageConfig`. Location overrides affect the current page only.
 
+## Unclaimed sandbox claim strip
+
+When your project URL points to an unclaimed temporary sandbox created by
+`npx @inth/cli init`, the panel displays a claim strip with the remaining expiry
+countdown (`Unclaimed sandbox · expires in ...`, or `Sandbox expired` once it
+lapses) and a button that copies `npx inth login` (or `npx inth init` after
+expiry; run `npx @inth/cli login` or `npx @inth/cli init` if `@inth/cli` is not
+installed globally) to your clipboard.
+
 ## Inputs
 
 `provideInthDevTools()` accepts the same fields as an options object:
@@ -52,7 +61,7 @@ Clearing records calls `ConsentManager.clearRecords()`, respecting custom
 
 ## Open DevTools from the consent trigger
 
-When `<inth-consent-dialog-trigger>` is visible, it merges into a two-button
+When `<inth-consent-banner-trigger>` is visible, it merges into a two-button
 toolbar with DevTools and hides the separate launcher so one control occupies
 the corner.
 

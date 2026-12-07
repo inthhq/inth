@@ -1,46 +1,34 @@
 package com.inth.core.bench
 
-import com.inth.core.ConsentCore
 import com.inth.core.CommitIntent
+import com.inth.core.ConsentCore
 import com.inth.core.NativeConfig
-import com.inth.core.model.ActiveUI
-import com.inth.core.model.ConsentAction
 import com.inth.core.model.ConsentCategory
-import com.inth.core.model.ConsentLocation
-import com.inth.core.model.ConsentModel
-import com.inth.core.model.ConsentSnapshot
-import com.inth.core.model.ConsentState
-import com.inth.core.model.ConsentSubject
-import com.inth.core.model.ExplicitChoice
-import com.inth.core.model.GpcSignal
-import com.inth.core.model.KernelOverrides
-import com.inth.core.model.KernelUser
-import com.inth.core.model.PolicyResolution
-import com.inth.core.model.PrivacySignals
-import com.inth.core.model.QueuedSave
-import com.inth.core.policy.EvaluationPolicy
-import com.inth.core.policy.NoticeDismissal
-import com.inth.core.policy.PolicyEvaluator
-import com.inth.core.policy.PolicyPrompt
-import com.inth.core.policy.ScopeMode
+import com.inth.core.policies.Deliveries
+import com.inth.core.policies.GateInput
+import com.inth.core.policies.SessionState
+import com.inth.core.policies.gate
+import com.inth.core.session.PolicyTransport
+import com.inth.core.session.SessionStoreKeys
+import com.inth.core.session.StoredStateV4
+import com.inth.core.session.StoredSubject
+import com.inth.core.session.V3CommandBatch
+import com.inth.core.session.V3CommandsResponse
+import com.inth.core.session.V3InitOutput
+import com.inth.core.session.V3InitQuery
+import com.inth.core.session.V3State
+import com.inth.core.session.V3StateRequest
+import com.inth.core.session.toClientPolicy
 import com.inth.core.spi.Clock
 import com.inth.core.spi.KeyValueStore
 import com.inth.core.spi.TaskExecutor
-import com.inth.core.store.InthJson
 import com.inth.core.store.InthStore
-import com.inth.core.store.InthStoreKeys
-import com.inth.core.store.SnapshotEnvelope
-import com.inth.core.transport.InthTransport
-import com.inth.core.transport.InitContext
-import com.inth.core.transport.SaveOutcome
-import com.inth.core.transport.TransportOutcome
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 
 /**
  * Measured numbers for the budgets in `packages/native-protocol/CONTRACT.md`, so the report is
@@ -93,25 +81,20 @@ object Bench {
 		failed += report(
 			"hydrate from store",
 			measure(warmup, iterations) {
-				val envelope = requireNotNull(fixture.store().readEnvelope())
-				PolicyEvaluator
-					.evaluate(envelope.snapshot, envelope.evaluationPolicy, envelope.noticeDismissal, fixture.now)
-					.effectivePermissions
-					.experience
-					.hashCode()
+				val decoded = V3InitOutput.decode(Json.parseToJsonElement(fixture.initJson).jsonObject)
+				val policy = toClientPolicy(decoded)
+				val input = GateInput(policy = policy, state = fixture.state, delivered = Deliveries(), at = fixture.nowIso)
+				policy.operations.count { gate(it.key, input).open }
 			},
 			budgetMicros = 3_000,
-			note = "envelope is " + fixture.envelopeJson.length + " bytes; contract budget is 3 ms",
+			note = "init cache is " + fixture.envelopeJson.length + " bytes; contract budget is 3 ms",
 		)
 
 		failed += report(
 			"policy evaluation",
 			measure(warmup, iterations) {
-				PolicyEvaluator
-					.evaluate(fixture.snapshot, fixture.policy, fixture.dismissal, fixture.now)
-					.effectivePermissions
-					.marketing
-					.hashCode()
+				val input = GateInput(policy = fixture.policy, state = fixture.state, delivered = Deliveries(), at = fixture.nowIso)
+				fixture.policy.operations.count { gate(it.key, input).open }
 			},
 			budgetMicros = null,
 			note = "no budget in the contract; guards against evaluation blow-up",
@@ -127,9 +110,9 @@ object Bench {
 			"snapshot() + 3 x isAllowed()",
 			measure(warmup, iterations) {
 				val snapshot = kernel.snapshot()
-				val measurement = kernel.isAllowed(ConsentCategory.MEASUREMENT)
+				val analytics = kernel.isAllowed(ConsentCategory.ANALYTICS)
 				val marketing = kernel.isAllowed(ConsentCategory.MARKETING)
-				(snapshot.effectivePermissions.necessary.hashCode() + measurement.hashCode() + marketing.hashCode())
+				(snapshot.effectivePermissions.necessary.hashCode() + analytics.hashCode() + marketing.hashCode())
 			},
 			budgetMicros = null,
 			note = "contract: no allocation of a new snapshot per call (identity stable: $identityStable)",
@@ -198,145 +181,62 @@ object Bench {
 	}
 
 	private class Fixture {
-		val now = 1_758_000_000_000L
+		val now = 1_780_272_000_000L
+		val nowIso = "2026-06-01T00:00:00.000Z"
 
-		val policy = EvaluationPolicy(
-			id = "eu-standard",
-			model = ConsentModel.OPT_IN,
-			prompt = PolicyPrompt.CHOICE,
-			scope = ConsentCategory.OPTIONAL,
-			scopeMode = ScopeMode.PERMISSIVE,
-			choiceMs = 334L * 24 * 60 * 60 * 1000,
-			noticeMs = 180L * 24 * 60 * 60 * 1000,
-			gpcDenyCategories = listOf(ConsentCategory.MARKETING, ConsentCategory.MEASUREMENT),
-			choiceFingerprint = "choice-fp-bench",
-			policyFingerprint = "policy-fp-bench",
-		)
+		val initJson: String = run {
+			val file = generateSequence(File(requireNotNull(System.getProperty("user.dir")))) { it.parentFile }
+				.map { File(it, "packages/native-protocol/session/parity.json") }
+				.first { it.isFile }
+			val doc = Json.parseToJsonElement(file.readText()).jsonObject
+			val caseObj = doc.getValue("cases").jsonArray.first().jsonObject
+			val initHttp = caseObj.getValue("steps").jsonArray.first().jsonObject
+				.getValue("http").jsonArray.first().jsonObject
+			initHttp.getValue("response").jsonObject.toString()
+		}
 
-		val dismissal = NoticeDismissal(dismissedAt = now - 86_400_000L, fingerprint = "choice-fp-bench")
+		val initOutput: V3InitOutput = V3InitOutput.decode(Json.parseToJsonElement(initJson).jsonObject)
+		val policy = toClientPolicy(initOutput)
+		val state = SessionState.initial()
 
-		/** The size and shape a warm install actually carries. */
-		val snapshot: ConsentSnapshot = ConsentSnapshot(
-			revision = 41,
-			policyPending = false,
-			ready = true,
-			model = ConsentModel.OPT_IN,
-			activeUI = ActiveUI.NONE,
-			effectivePermissions = ConsentState(
-				necessary = true,
-				functionality = true,
-				experience = true,
-				measurement = false,
-				marketing = false,
-			),
-			explicitChoice = ExplicitChoice(
-				consents = ConsentCategory.OPTIONAL.associate { it.wireName to (it != ConsentCategory.MARKETING) },
-				action = ConsentAction.CUSTOM,
-				actionAt = now - 30L * 24 * 60 * 60 * 1000,
-				fingerprint = "choice-fp-bench",
-			),
-			consentCategories = ConsentCategory.entries.map { it.wireName },
-			restrictions = mapOf("marketing" to listOf("gpc")),
-			resolution = PolicyResolution(
-				status = PolicyResolution.STATUS_MATCHED,
-				policyId = "eu-standard",
-				fingerprint = "policy-fp-bench",
-			),
-			policySnapshotToken = "snap-bench".padEnd(64, 'x'),
-			subject = ConsentSubject(id = "sub_111CP17G2VuBxuByVqaokUtDVc", externalId = "user-12345"),
-			location = ConsentLocation(country = "DE", region = "BE", language = "de"),
-			overrides = KernelOverrides(language = "de"),
-			privacySignals = PrivacySignals(
-				gpc = GpcSignal.derive(override = null, detected = true),
-			),
-			translations = translations(),
-			evaluatedAt = now - 60_000L,
-		)
+		val recordJson: String = StoredStateV4.empty().copy(
+			subject = StoredSubject(subjectId = "sub_111CP17G2VuBxuByVqaokUtDVc", externalId = "user-12345"),
+			property = "app.example",
+			legacyImported = true,
+		).encode()
 
-		val envelopeJson: String = InthJson.storage.encodeToString(
-			SnapshotEnvelope.serializer(),
-			SnapshotEnvelope(snapshot = snapshot, evaluationPolicy = policy, noticeDismissal = dismissal),
-		)
+		val envelopeJson: String = initJson
 
-		/**
-	 * A store holding one realistic envelope, as a warm install would.
-	 *
-	 * The seeded subject id has to be in the producer's own shape, not merely well-formed
-	 * to this build: a stored id outside `sub_` plus a base58 body is refused on read, and
-	 * the core drops the envelope with it and comes up as a first launch. Seeding the old
-	 * UUID shape measured a cold install under a row named for a warm one, and took the
-	 * cold bootstrap sample with it.
-	 */
 		fun store(): InthStore = InthStore(
 			InMemoryStore(
 				mapOf(
-					InthStoreKeys.SNAPSHOT to envelopeJson,
-					InthStoreKeys.SUBJECT to """{"id":"sub_111CP17G2VuBxuByVqaokUtDVc"}""",
+					SessionStoreKeys.CACHED_INIT to initJson,
+					SessionStoreKeys.RECORD to recordJson,
 				),
 			),
 		)
 
 		fun kernel(): ConsentCore = ConsentCore(
-			config = NativeConfig(backendUrl = "https://bench.c15t.app"),
+			config = NativeConfig(backendUrl = "https://bench.c15t.app", property = "app.example"),
 			store = store(),
 			clock = Clock { now },
-			// Nothing here reaches a socket: the point is the local commit path.
-			transport = UnreachableTransport,
+			policyTransport = UnreachableTransport,
 			executor = TaskExecutor.DIRECT,
 		).apply { bootstrap() }
 
-		/**
-		 * A kernel for the cold span: a store this process has never opened, and an
-		 * executor that runs nothing.
-		 *
-		 * `TaskExecutor.DIRECT` would run the queue flush and init on the calling
-		 * thread, and no real launch does that; the Swift cold measure switches init
-		 * retry off for the same reason. Dropping what `bootstrap()` schedules keeps the
-		 * span to the work the launching thread actually waits on.
-		 *
-		 * The fixture is built before this returns, so the envelope is already encoded
-		 * by the time the span starts. The Swift bench does the same thing when it seeds
-		 * a store ahead of its cold measure, which keeps the two spans symmetrical:
-		 * encode warm on both sides, decode cold on both sides.
-		 */
 		fun coldKernel(): ConsentCore = ConsentCore(
-			config = NativeConfig(backendUrl = "https://bench.c15t.app"),
+			config = NativeConfig(backendUrl = "https://bench.c15t.app", property = "app.example"),
 			store = store(),
 			clock = Clock { now },
-			// Nothing here reaches a socket either way; init is dropped, not awaited.
-			transport = UnreachableTransport,
+			policyTransport = UnreachableTransport,
 			executor = TaskExecutor { _ -> },
 		)
-
-		/** A translation bundle the size a real `/init` answer carries. */
-		private fun translations(): JsonObject = buildJsonObject {
-			repeat(40) { index ->
-				put(
-					"banner$index",
-					buildJsonObject {
-						put("title", JsonPrimitive("Zustimmung zur Verarbeitung Ihrer Daten"))
-						put("description", JsonPrimitive("Wir verwenden Cookies fuer Analyse, Personalisierung und Werbung."))
-						put(
-							"actions",
-							buildJsonArray {
-								add(JsonPrimitive("accept"))
-								add(JsonPrimitive("reject"))
-								add(JsonPrimitive("customize"))
-							},
-						)
-					},
-				)
-			}
-		}
 	}
 
-	private object UnreachableTransport : InthTransport {
-		override fun init(context: InitContext): TransportOutcome = TransportOutcome.NetworkFailure("bench: no network")
-
-		override fun save(entry: QueuedSave): SaveOutcome = SaveOutcome.Unavailable("bench: no network")
-
-		override fun link(subject: ConsentSubject, user: KernelUser, identityToken: String): com.inth.core.transport.LinkOutcome =
-			com.inth.core.transport.LinkOutcome.Unavailable("offline")
+	private object UnreachableTransport : PolicyTransport {
+		override fun init(query: V3InitQuery): V3InitOutput = throw IOException("bench: no network")
+		override fun state(body: V3StateRequest): V3State = throw IOException("bench: no network")
+		override fun commands(batch: V3CommandBatch): V3CommandsResponse = throw IOException("bench: no network")
 	}
 
 	private class Sample(

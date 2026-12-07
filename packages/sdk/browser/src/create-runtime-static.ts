@@ -1,45 +1,50 @@
 /**
- * The page runtime for the script-tag builds, with every module imported
- * statically. Replaces `create-runtime.ts` there (see `rslib.config.ts`).
- *
- * `createConsentRuntime` from `@inth/sdk/runtime` loads the network
- * blocker and data clearing through `import()`. In one file both modules are
- * bundled anyway, so that only adds the on-demand wrapper and mounts them a
- * tick late. This mounts them as it mounts the rest.
+ * The page runtime for script-tag builds, with every module imported
+ * statically. Replaces `create-runtime.ts` in IIFE builds (see `rslib.config.ts`).
  */
 import { watchRevocationReload } from '@inth/sdk-core';
 import { createClearOnRevocation } from '@inth/sdk-core/modules/clear-on-revocation';
 import { createIframeBlocker } from '@inth/sdk-core/modules/iframe-blocker';
 import { createNetworkBlocker } from '@inth/sdk-core/modules/network-blocker';
-import { createPersistence } from '@inth/sdk-core/modules/persistence';
 import { createScriptLoader } from '@inth/sdk-core/modules/script-loader';
 import { createWindowDebug } from '@inth/sdk-core/modules/window-debug';
 import type {
 	ConsentRuntime,
+	ConsentRuntimeModules,
 	ConsentRuntimeOptions,
 } from '@inth/sdk-core/runtime';
 import { connectConsentSource } from '@inth/sdk-core/runtime/controls';
-import {
-	createConsentRuntimeWith,
-	mountRuntimeIAB,
-} from '@inth/sdk-core/runtime/on-demand';
+import { mountRuntimeIAB } from '@inth/sdk-core/runtime/on-demand';
+import { createSessionRuntimeWith } from '@inth/sdk-core/runtime/session';
+
+import { loadManifestsFile } from './init/manifests-import';
 
 /**
- * Creates the page runtime with every module mounted statically.
+ * Creates the page's policies session runtime with every module mounted statically.
  *
  * @internal
  */
 export const createBrowserRuntime = function createBrowserRuntime(
-	options: ConsentRuntimeOptions
+	options: ConsentRuntimeOptions,
+	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {},
+	// On-demand modules a build adds, such as the script tag's consent tools.
+	extra?: Pick<ConsentRuntimeModules, 'mountAgent'>
 ): ConsentRuntime {
-	return createConsentRuntimeWith(options, {
+	const runtimeOptions: ConsentRuntimeOptions = {
+		...options,
+		contract: client.contract ?? options.contract,
+		projectUrl: client.projectUrl ?? options.projectUrl,
+		remoteScripts: options.remoteScripts ?? true,
+	};
+	return createSessionRuntimeWith(runtimeOptions, {
 		connectConsentSource,
 		createClearOnRevocation,
 		createIframeBlocker,
 		createNetworkBlocker,
-		createPersistence,
 		createScriptLoader,
 		createWindowDebug,
+		loadManifestRuntime: () => loadManifestsFile(runtimeOptions.nonce),
+		mountAgent: extra?.mountAgent,
 		mountIAB: mountRuntimeIAB,
 		watchRevocationReload,
 	});

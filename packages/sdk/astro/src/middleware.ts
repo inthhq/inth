@@ -7,11 +7,15 @@
  */
 
 import type { MiddlewareHandler } from 'astro';
-import options from 'virtual:inth/options';
+import clientDeclarations from 'virtual:inth/client-declarations';
+import integrationOptions from 'virtual:inth/options';
 
-import { createConsentMiddleware } from './middleware-handler';
-import type { ConsentMiddlewareOptions } from './middleware-handler';
-import type { InthLocals } from './types';
+import {
+	createConsentMiddleware,
+	withClientDeclarations,
+} from './create-consent-middleware';
+import type { ConsentMiddlewareOptions } from './create-consent-middleware';
+import type { InthLocals } from './inth-options.model';
 
 declare global {
 	// oxlint-disable-next-line typescript/no-namespace -- Astro's documented `App.Locals` augmentation point is a namespace.
@@ -22,6 +26,9 @@ declare global {
 		}
 	}
 }
+
+// The categories of the scripts in `inth.client.ts` count on the server too.
+const options = withClientDeclarations(integrationOptions, clientDeclarations);
 
 export const onRequest = createConsentMiddleware(options);
 export default onRequest;
@@ -35,19 +42,22 @@ export default onRequest;
  * @example
  * ```ts
  * // src/middleware.ts
- * import { consentMiddleware } from '@inth/astro/middleware';
+ * import { inthMiddleware } from '@inth/astro/middleware';
  *
- * export const onRequest = consentMiddleware({
+ * export const onRequest = inthMiddleware({
  *   experimentArm: (context) =>
  *     context.cookies.get('banner-arm')?.value === 'wall' ? 'wall' : 'floating',
  * });
  * ```
  */
-export const consentMiddleware = function consentMiddleware(
+export const inthMiddleware = function inthMiddleware(
 	middlewareOptions: ConsentMiddlewareOptions = {}
 ): MiddlewareHandler {
 	return createConsentMiddleware(options, middlewareOptions);
 };
 
-export { createConsentMiddleware } from './middleware-handler';
-export type { ConsentMiddlewareOptions } from './middleware-handler';
+export {
+	createConsentMiddleware,
+	withClientDeclarations,
+} from './create-consent-middleware';
+export type { ConsentMiddlewareOptions } from './create-consent-middleware';

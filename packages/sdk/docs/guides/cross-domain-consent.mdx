@@ -1,0 +1,96 @@
+---
+title: Cross-domain consent
+description: Sync signed-in users' consent across domains with @inth/node identity tokens, user identity, and readVerifiedState().
+group: guides
+---
+
+Share consent choices, vendor denials, and account opt-outs for signed-in users across domains in one Inth project.
+
+Your server mints a short-lived identity token with `@inth/node` (`inth.users.createIdentityToken()`). Your app passes `user: { externalId, identityToken }` to the Inth provider, along with an `onIdentityTokenExpired` callback on `policies()` so the session can refresh expired tokens. On server-rendered pages that need verified grants on first paint, call `readVerifiedState()` on the server and pass the result in `firstPaintInput.state`.
+
+> The legacy `userConsent` option and `syncUserConsent()` helper have been removed from browser providers and server helpers. Use `user: { externalId, identityToken }` on the client and `readVerifiedState()` with `firstPaintInput.state` on the server instead.
+
+## Mint an identity token on your server
+
+Call `inth.users.createIdentityToken()` on your server and return `user` from your session endpoint:
+
+<include src="../shared/examples/node/node-user-consent-route.mdx" />
+
+Send `Cache-Control: private, no-store` on this response so a shared cache never leaks one user's identity token to another visitor.
+
+You do not need a separate endpoint. Any server response you already send works, such as an existing session endpoint or the page HTML itself.
+
+## Pass `user` to your framework
+
+Pass `user: { externalId, identityToken }` to the provider and supply `onIdentityTokenExpired` through `policies()` so the policies session can refresh a token that expires mid-session.
+
+### React
+
+<include src="../shared/examples/react/cross-domain-app.mdx" />
+
+### Next.js
+
+Call `readVerifiedState()` on the server and pass it as `firstPaintInput.state` to `resolveConsent()` so server HTML, hydration, and `serverStart` scripts match without a flash. Pass `user` (with `identityToken`) on the client.
+
+<include src="../shared/examples/nextjs/cross-domain-layout.mdx" />
+
+### TanStack Start
+
+<include src="../shared/examples/tanstack-start/cross-domain-root.mdx" />
+
+Pass `consentState` to `<InthProvider state={consentState} options={{ user: sessionUser ? { externalId: sessionUser.id, identityToken } : undefined }}>`.
+
+### Vue and Nuxt
+
+Pass `user` and `contract: policies({ onIdentityTokenExpired })` in the plugin options (or in `app.config.ts` for Nuxt):
+
+<include src="../shared/examples/vue/cross-domain-main.mdx" />
+
+### Svelte
+
+<include src="../shared/examples/svelte/cross-domain-layout.mdx" />
+
+### Angular
+
+<include src="../shared/examples/angular/cross-domain-config.mdx" />
+
+### Astro
+
+Pass `user` and `contract: policies({ onIdentityTokenExpired })` from your `clientEntrypoint` extension:
+
+<include src="../shared/examples/astro/cross-domain-client.mdx" />
+
+### Plain HTML and script tag
+
+Pass `user` in `window.inth.push(['config', ...])` or call `window.inth.push(['identify', user])` once the user is known:
+
+```html
+<script>
+	window.inth = window.inth || [];
+	fetch('/api/user')
+		.then((res) => res.json())
+		.then(({ user }) => {
+			if (user) {
+				window.inth.push(['identify', user]);
+			}
+		});
+</script>
+```
+
+## Sign-out and switching users
+
+Removing `user` (passing `undefined` or calling `identify(null)`) drops the previous user's known-person state from the session while keeping the device's own choices and opt-outs intact. Switching to another `user.externalId` drops the previous account state and loads the new user's state from `POST /v1/consent/state`.
+
+## How opt-outs and opt-ins combine across domains
+
+An opt-out of sale or sharing follows the user to every domain. An opt-in made on another domain counts only while Inth knows who the user is.
+
+- **An opt-out on any device applies to the account.** When a signed-in user opts out on one domain, your other domains treat them as opted out once the session loads their known-person state.
+- **An account with no opt-out never clears a device's opt-out.** If this browser opted out and the account shows no opt-out, this browser stays opted out.
+- **A newer confirmed opt-in on the account wins on other domains while the user is signed in.** If the user opts back in on another domain after this browser opted out, this domain follows the opt-in for the rights it covers.
+- **GPC always wins on its browser.** An opt-out recorded from the browser's Global Privacy Control signal stays in force, whatever the account says.
+- **After sign-out, the device's own opt-out applies again.** Inth never deletes a device's opt-out because of the account. When the user signs out, or another user signs in, it applies again.
+
+## Do not cache identity tokens
+
+Never cache a response that carries an `identityToken` in a shared CDN or proxy cache. Send `Cache-Control: private, no-store` on every endpoint or server-rendered page that emits a user's token or verified state.

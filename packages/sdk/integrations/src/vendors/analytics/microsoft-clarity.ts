@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl, trimToUndefined } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { resolveScriptUrl, trimToUndefined } from '../_shared/script-url.model';
 
 /**
  * Microsoft Clarity Consent V2 storage state.
@@ -17,7 +22,7 @@ export type ClarityConsentState = 'granted' | 'denied';
 /**
  * Consent V2 payload sent to Microsoft Clarity.
  *
- * Inth maps `marketing` consent to `ad_Storage` and `measurement` consent to
+ * Inth maps `marketing` consent to `ad_Storage` and `analytics` consent to
  * `analytics_Storage`.
  */
 export interface ClarityConsentV2Payload {
@@ -40,7 +45,7 @@ export type ClarityConsentValue =
 				| 'ad_storage'
 				| 'analytics_storage'
 				| 'marketing'
-				| 'measurement'
+				| 'analytics'
 				| 'analytics',
 				ClarityConsentState | boolean
 			>
@@ -138,7 +143,7 @@ const getClarityConsentDefaults = function getClarityConsentDefaults(
 	const analyticsStorage = getConsentValue(defaultConsent, [
 		'analytics_Storage',
 		'analytics_storage',
-		'measurement',
+		'analytics',
 		'analytics',
 	]);
 	return {
@@ -169,10 +174,10 @@ export const clarityManifest = {
 			type: 'defineStubFunction',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	consentMapping: {
+		analytics: ['analytics_Storage'],
 		marketing: ['ad_Storage'],
-		measurement: ['analytics_Storage'],
 	},
 	consentSignal: 'clarity',
 	consentSignalDefaults: '{{consentDefaults}}',
@@ -180,6 +185,7 @@ export const clarityManifest = {
 		{
 			async: true,
 
+			// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the site's scriptUrl option can set the whole URL
 			src: '{{scriptUrl}}',
 			type: 'loadScript',
 		},
@@ -204,7 +210,7 @@ export interface ClarityOptions {
 	/**
 	 * Optional initial Consent V2 value queued before the script loads.
 	 *
-	 * By default, Inth maps `measurement` to `analytics_Storage` and `marketing`
+	 * By default, Inth maps `analytics` to `analytics_Storage` and `marketing`
 	 * to `ad_Storage`. Pass this only when boot-time consent must override the
 	 * current Inth consent state.
 	 */
@@ -215,31 +221,59 @@ export interface ClarityOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link clarity}. Needs `id` or a
+ * `scriptUrl` override.
+ */
+export const resolveClarityManifest = function resolveClarityManifest({
+	id,
+	defaultConsent,
+	scriptUrl,
+}: ClarityOptions): ResolvedManifest {
+	return getCompiledManifest(clarityManifest, {
+		consentDefaults: getClarityConsentDefaults(defaultConsent),
+		scriptUrl: resolveScriptUrl(scriptUrl, `https://www.clarity.ms/tag/${id}`),
+	});
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'microsoft-clarity',
+		{
+			id: {
+				example: 'abcdef1234',
+				kind: 'id',
+				label: 'Project ID',
+				pattern: '^[A-Za-z0-9]+$',
+				required: true,
+			},
+		},
+		resolveClarityManifest
+	);
+
+/**
  * Creates a Microsoft Clarity script.
  *
  * @remarks When `id` is missing or blank and no `scriptUrl` override is set, the helper logs
  *   `clarity: missing or invalid id` with `console.error` and
  *   returns a script that never loads.
  */
-export const clarity = function clarity({
-	id,
-	defaultConsent,
-	scriptUrl,
-}: ClarityOptions): Script {
-	const scriptUrlOverride = trimToUndefined(scriptUrl);
-	const normalizedId = readId(id);
-	if (scriptUrlOverride === undefined && normalizedId === undefined) {
+export const clarity = function clarity(options: ClarityOptions): Script {
+	const scriptUrl = trimToUndefined(options.scriptUrl);
+	const normalizedId = readId(options.id);
+	if (scriptUrl === undefined && normalizedId === undefined) {
 		return skipMissingId('clarity', 'id', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: clarityManifest,
 		});
 	}
 
-	return resolveManifest(clarityManifest, {
-		consentDefaults: getClarityConsentDefaults(defaultConsent),
-		scriptUrl: resolveScriptUrl(
-			scriptUrlOverride,
-			`https://www.clarity.ms/tag/${normalizedId ?? ''}`
-		),
-	});
+	return resolvedManifestToScript(
+		resolveClarityManifest({ ...options, id: normalizedId ?? '', scriptUrl })
+	);
 };

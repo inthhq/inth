@@ -1,17 +1,10 @@
 <!-- #region docs:iab-surfaces title="src/lib/consent-surfaces.svelte" -->
 <script lang="ts">
-	import {
-		ConsentBanner,
-		ConsentDialog,
-		IABConsentBanner,
-		IABConsentDialog,
-	} from '@inth/svelte';
+	import { ConsentBanner, IABConsentBanner } from '@inth/svelte';
 </script>
 
-<!-- Visitors whose policy is not IAB get the standard banner and dialog. -->
+<!-- Visitors whose policy is not IAB get the standard banner and settings. -->
 <ConsentBanner />
-<ConsentDialog />
-<!-- Visitors under an IAB policy get the TCF banner and preference center. -->
+<!-- Visitors under an IAB policy get the folding TCF banner and preference center. -->
 <IABConsentBanner />
-<IABConsentDialog />
 <!-- #endregion docs:iab-surfaces -->

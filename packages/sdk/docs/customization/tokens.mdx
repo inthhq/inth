@@ -4,7 +4,7 @@ description: Customize Inth colors, typography, radius, spacing, shadows, and mo
 group: customization
 ---
 
-Style every Inth banner, preference dialog, and trigger from one place using `defineTheme()`, `ConsentTheme`, or `--inth-*` CSS variables.
+Style `ConsentBanner` (including its reopened settings view), `IABConsentBanner`, `ConsentWidget`, `ConsentGate`, and triggers from one place using `defineTheme()`, `ConsentTheme`, or `--inth-*` CSS variables.
 
 ## Define a theme with `defineTheme()`
 
@@ -52,7 +52,24 @@ React, Svelte, and Angular providers read only `consentActions` and slot styles 
 }
 ```
 
-Scoped rules like `[data-prompt] { --inth-primary: #2f6f4e; }` set the variable on the banner element directly and override `:root:root` inside it.
+Scoped rules like `[data-testid='consent-banner-root'] { --inth-primary: #2f6f4e; }` set the variable on the banner element directly and override `:root:root` inside it.
+
+## Policy appearance fallback
+
+A resolved policy can carry its own fallback appearance: light and dark palettes (`surface`, `text`, `textMuted`, `border`, and `button`), banner and button corner radii, a default button style (`filled`, `outlined`, or `ghost`), and button emphasis (`equal` or `accept`). You can set these once in the Dashboard and override them per region.
+
+Under the policies session, Customize comes first and Reject and Accept follow the policy's button style across both `ConsentBanner` and `IABConsentBanner`. Customize stays the quiet button (outlined, or ghost beside ghost buttons), and with `accept` emphasis Reject is drawn quiet too. Host `layout` overrides are ignored.
+
+Anything set in your code wins over a policy's appearance, field by field and token by token:
+
+1. An assigned experiment arm's theme (over your theme option, for the tokens the arm changes).
+2. Your own code: `theme` options, `ConsentTheme` or `generateThemeCSS()`, `::part()` rules, slot classes, `ui.css`, `ui.stylesheetUrls`, and `--inth-*` CSS custom properties set on `:root`, a parent, or the host.
+3. The active policy's appearance.
+4. The SDK's stock defaults.
+
+If your code sets only `--inth-surface` (or `theme.colors.surface`), the policy's other colors, radii, and button styles still apply. A policy with only a `light` palette leaves dark mode on the SDK's stock dark tokens. Where a policy requires equal prominence, Accept is never drawn more prominent than Reject.
+
+The "Consent by" attribution tag is controlled by server `branding` and exposes no theme tokens or CSS variables.
 
 ## Token reference
 
@@ -60,33 +77,33 @@ Theme objects use nested keys like `radius.lg`, Vue and Nuxt `tokens` omit `--` 
 
 <include src="../shared/reference/theme-tokens.mdx" />
 
-`radius.lg` rounds cards, dialogs, `ConsentGate` placeholders, and the floating trigger. `radius.md` rounds buttons, accordions, tabs, and vendor lists. `radius.sm` rounds inner controls. Set both `radius.lg` and `radius.md` for matching card and button corners. Style fixed properties like button padding through [component parts](/docs/customization/slots).
+`radius.lg` rounds cards, reopened settings views, `ConsentGate` placeholders, and the floating trigger. `radius.md` rounds buttons, accordions, tabs, and vendor lists. `radius.sm` rounds inner controls. Set both `radius.lg` and `radius.md` for matching card and button corners. Style fixed properties like button padding through [component parts](/docs/customization/slots).
 
 ## Scope tokens and adjust sizing
 
 Target specific prompts with rendered `data-*` attributes instead of internal class names:
 
 ```css
-[data-prompt][data-model='opt-in'] {
+[data-testid='consent-banner-root'][data-variant='choice'] {
   --inth-primary: #2f6f4e;
   --inth-primary-hover: #24563c;
   --inth-text-on-primary: #ffffff;
 }
 ```
 
-The script tag omits `data-prompt` and `data-model`. Because the preference dialog renders in a portal, tokens scoped to `[data-prompt]` do not reach it. Test both surfaces.
+`data-variant` is `choice`, `us-consent`, or `notice`. Reopened settings render inside `ConsentBanner` (`data-reopened="true"`), while `--consent-dialog-*` tokens style the reopened settings view and standalone dialog sheets. Test both initial and reopened views.
 
 | Size variable | Default | Target |
 | --- | --- | --- |
-| `--consent-banner-max-width` | `440px` | Floating card |
-| `--consent-banner-widget-max-width` | `20rem` | Widget |
-| `--consent-banner-wall-max-width` | `30rem` | Choice wall |
-| `--consent-banner-padding-mobile` | `var(--inth-space-md)` | Floating card and choice wall inset below 640px |
-| `--consent-banner-padding` | `var(--inth-space-lg)` | Floating card and choice wall inset at 640px and up |
-| `--consent-dialog-card-padding-mobile` | `var(--inth-space-md)` | Dialog inset and outer gap below 640px |
-| `--consent-dialog-card-padding` | `var(--inth-space-lg)` | Dialog inset and outer gap at 640px and up |
+| `--consent-card-width` | `min(440px, 100%)`, `480px` centred | Card |
+| `--consent-card-offset` | `var(--inth-space-lg)`, `var(--inth-space-md)` on phones | Card distance from the viewport edges |
+| `--consent-card-panel-height` | `360px`, `320px` on phones | Card choices panel |
+| `--consent-banner-padding-mobile` | `var(--inth-space-md)` | Card head and footer inset below 640px |
+| `--consent-banner-padding` | `var(--inth-space-lg)` | Card head and footer inset at 640px and up |
+| `--consent-dialog-card-padding-mobile` | `var(--inth-space-md)` | Reopened settings view inset and outer gap below 640px |
+| `--consent-dialog-card-padding` | `var(--inth-space-lg)` | Reopened settings view inset and outer gap at 640px and up |
 
-Bar and widget variants ignore both `--consent-banner-padding*` variables. Banner footers wrap actions by card width, not viewport width. Under the default `compact` profile, cards narrower than `22rem` place Reject and Accept on one row with Customize full-width below.
+Banner and Drawer containers ignore both `--consent-banner-padding*` variables. Footers wrap actions by container width, not viewport width.
 
 ## Control stacking order with z-index
 
@@ -94,43 +111,119 @@ Lower these variables when a navbar, drawer, or chat widget should sit above the
 
 | Variable | Default | Target |
 | --- | --- | --- |
-| `--consent-banner-z-index` | `999998` | Banner |
-| `--consent-banner-overlay-z-index` | `999997` | Blocking banner backdrop |
-| `--iab-consent-banner-z-index` | `999998` | IAB TCF banner |
-| `--iab-consent-banner-overlay-z-index` | `999997` | IAB TCF backdrop |
-| `--consent-dialog-z-index` | `999999` | Preference dialog |
-| `--consent-dialog-overlay-z-index` | `999998` | Preference dialog backdrop |
+| `--consent-banner-z-index` | `999998` | `ConsentBanner` (initial prompt and reopened settings) and its backdrop |
+| `--iab-consent-banner-z-index` | `999998` | `IABConsentBanner` |
+| `--iab-consent-banner-overlay-z-index` | `999997` | `IABConsentBanner` backdrop |
+| `--consent-dialog-z-index` | `999999` | Standalone dialog backdrop |
 
 ```css
 :root {
   --consent-banner-z-index: 40;
-  --consent-banner-overlay-z-index: 39;
 }
 ```
 
-Keep each surface z-index above its overlay, and keep the dialog above the banner. Non-blocking banners only capture clicks on the card and branding tag, so clicks around them pass through to your page.
+When you also render a standalone dialog sheet, keep `--consent-dialog-z-index` above `--consent-banner-z-index`. To move reopened settings inside `ConsentBanner`, change `--consent-surface-z-index` if it is set; otherwise change `--consent-banner-z-index`. Non-blocking banners only capture clicks on the container, so clicks around them pass through to your page.
 
-## Style the "Secured by" tag
+## Classic variable compatibility
 
-Declare branding tag variables on `:root` so both the banner and the portaled dialog inherit them:
-
-| Variable | Default | Target |
-| --- | --- | --- |
-| `--consent-branding-tag-background-color` | `var(--inth-primary)` | Tag background |
-| `--consent-branding-tag-border-color` | `--inth-primary` mixed 14% toward black | Tag border |
-| `--consent-branding-tag-text-color` | `var(--inth-text-on-primary, #fff)` | "Secured by" text and wordmark |
-| `--consent-branding-tag-mark-color` | Tag text color | Inth logo mark |
-| `--consent-branding-tag-shadow` | Inset highlight and 1px shadow | Tag shadow |
-| `--consent-branding-tag-attached-edge-width` | `0px` | Border meeting the card |
-
-Inth leaves these variables undeclared so defaults resolve on the tag and follow a scoped `--inth-primary`. Set `--consent-branding-tag-attached-edge-width: 1px` to draw a single border where the tag meets the card without doubling borders:
+Inth reads the banner and dialog variables of earlier releases, so styling you set through them carries over. `--consent-dialog-*` variables style the reopened settings view inside `ConsentBanner` (and standalone sheets). Each part reads its own hook first, then the classic variable, then the theme token. Set either name on any ancestor, such as `:root` or `.inth-theme-root`:
 
 ```css
 :root {
-  --consent-branding-tag-background-color: var(--inth-surface);
-  --consent-branding-tag-border-color: var(--inth-border);
-  --consent-branding-tag-text-color: var(--inth-text-muted);
-  --consent-branding-tag-mark-color: var(--inth-primary);
-  --consent-branding-tag-shadow: none;
+  /* Rounds the Card */
+  --consent-banner-border-radius: 4px;
+  /* Wins over the classic variable on the Card */
+  --consent-card-radius: 0;
 }
 ```
+
+A `-dark` variable applies in dark mode only. Inth declares none of the mapped variables, so each default follows a scoped palette.
+
+| Classic variable | Hook that wins | Part |
+| --- | --- | --- |
+| `--consent-banner-font-family` | None | Card, Banner, Drawer: the layer font |
+| `--consent-banner-line-height` | None | Card, Banner, Drawer: the layer line height |
+| `--consent-banner-text-size-adjust` | None | Card, Banner, Drawer: the layer text size adjust |
+| `--consent-banner-border-radius` | `--consent-card-radius` | Card: the card corners |
+| `--consent-banner-max-width` | `--consent-card-width` | Card: the corner card width |
+| `--consent-banner-wall-max-width` | `--consent-card-width` | Card: the centred card width |
+| `--consent-banner-padding` | None | Card: the head and footer inset |
+| `--consent-banner-padding-mobile` | None | Card: the head and footer inset on phone |
+| `--consent-banner-entry-duration` | None | Card, Banner, Drawer: the entrance and the scrim fade-in |
+| `--consent-banner-entry-timing` | None | Card, Banner, Drawer: the entrance easing |
+| `--consent-banner-border-width` | None | Card, Banner, Drawer: the card border, the footer divider and the flush edge |
+| `--consent-banner-shadow` | `--consent-card-shadow`, `--consent-bar-shadow` | Card, Banner: the card shadow |
+| `--consent-banner-shadow-dark` | `--consent-card-shadow`, `--consent-bar-shadow` | Card, Banner: the card shadow in dark mode |
+| `--consent-banner-background-color` | `--consent-surface-background` | Card, Banner, Drawer: the card background |
+| `--consent-banner-background-color-dark` | `--consent-surface-background` | Card, Banner, Drawer: the card background in dark mode |
+| `--consent-banner-footer-background-color` | `--consent-surface-footer-background` | Card, Banner, Drawer: the footer background |
+| `--consent-banner-footer-background-color-dark` | `--consent-surface-footer-background` | Card, Banner, Drawer: the footer background in dark mode |
+| `--consent-banner-text-color` | None | Card, Banner, Drawer: the card text |
+| `--consent-banner-text-color-dark` | None | Card, Banner, Drawer: the card text in dark mode |
+| `--consent-banner-border-color` | `--consent-surface-border-color` | Card, Banner, Drawer: the card border and the footer divider |
+| `--consent-banner-border-color-dark` | `--consent-surface-border-color` | Card, Banner, Drawer: the card border and the footer divider in dark mode |
+| `--consent-banner-title-color` | None | Card, Banner, Drawer: the title |
+| `--consent-banner-title-color-dark` | None | Card, Banner, Drawer: the title in dark mode |
+| `--consent-banner-description-color` | None | Card, Banner, Drawer: the description, and the Banner sentence |
+| `--consent-banner-description-color-dark` | None | Card, Banner, Drawer: the description, and the Banner sentence in dark mode |
+| `--consent-banner-overlay-background-color` | None | Card, Banner, Drawer: the blocking scrim |
+| `--consent-banner-overlay-background-color-dark` | None | Card, Banner, Drawer: the blocking scrim in dark mode |
+| `--consent-banner-z-index` | `--consent-surface-z-index` | Card, Banner, Drawer: the layer stacking |
+| `--consent-dialog-font-family` | None | Reopened settings: the settings view font |
+| `--consent-dialog-line-height` | None | Reopened settings: the settings view line height |
+| `--consent-dialog-title-font-size` | None | Reopened settings: the title size |
+| `--consent-dialog-title-font-weight` | None | Reopened settings: the title weight |
+| `--consent-dialog-title-letter-spacing` | None | Reopened settings: the title tracking |
+| `--consent-dialog-description-font-size` | None | Reopened settings: the intro size |
+| `--consent-dialog-description-font-weight` | None | Reopened settings: the intro weight |
+| `--consent-dialog-description-line-height` | None | Reopened settings: the intro line height |
+| `--consent-dialog-footer-gap` | None | Reopened settings: the footer gap |
+| `--consent-dialog-footer-font-size` | None | Reopened settings: the footer note size |
+| `--consent-dialog-stroke-color` | None | Reopened settings: the footer divider |
+| `--consent-dialog-stroke-color-dark` | None | Reopened settings: the footer divider in dark mode |
+| `--consent-dialog-border-color` | None | Reopened settings: the card edge |
+| `--consent-dialog-border-color-dark` | None | Reopened settings: the card edge in dark mode |
+| `--consent-dialog-background-color` | None | Reopened settings: the card background |
+| `--consent-dialog-background-color-dark` | None | Reopened settings: the card background in dark mode |
+| `--consent-dialog-foreground-color` | None | Reopened settings: the card text |
+| `--consent-dialog-foreground-color-dark` | None | Reopened settings: the card text in dark mode |
+| `--consent-dialog-muted-color` | None | Reopened settings: the intro |
+| `--consent-dialog-muted-color-dark` | None | Reopened settings: the intro in dark mode |
+| `--consent-dialog-card-padding` | None | Reopened settings: the outer gap and the inset of the header, body and footer |
+| `--consent-dialog-card-padding-mobile` | None | Reopened settings: the inset of the header, body and footer on phone |
+| `--consent-dialog-card-gap` | None | Reopened settings: the space above the intro |
+| `--consent-dialog-footer-padding-y` | None | Reopened settings: the footer padding above and below |
+| `--consent-dialog-card-radius` | `--consent-dialog-radius` | Reopened settings: the card corners |
+| `--consent-dialog-max-width` | `--consent-dialog-width` | Reopened settings: the card width |
+| `--consent-dialog-max-height` | None | Reopened settings: the card height cap (read under the same name) |
+| `--consent-dialog-z-index` | None | Standalone dialog sheet layer stacking (read under the same name) |
+| `--consent-dialog-card-shadow` | None | Reopened settings: the card shadow, under its edge |
+| `--consent-dialog-border-width` | None | Reopened settings: the card edge and the footer divider |
+| `--consent-dialog-border-style` | None | Reopened settings: the footer divider style |
+| `--consent-dialog-animation-timing` | None | Reopened settings: the backdrop and card entrance easing |
+
+Inth does not read these classic variables:
+
+| Classic variable | Why Inth doesn't read it |
+| --- | --- |
+| `--consent-banner-animation-duration` | The prompt has no exit animation. |
+| `--consent-banner-animation-timing` | The prompt has no exit animation. |
+| `--consent-banner-border-radius-sm` | Rounded the focus ring of the old footer rights links. The prompt has no rights links; they live in the settings view. |
+| `--consent-banner-branding-tag-offset` | Read by no rule. |
+| `--consent-banner-border-width-hairline` | Read by no rule. |
+| `--consent-banner-overlay-z-index` | The scrim sits inside the layer, under the card, so it has no stacking order of its own. `--consent-banner-z-index` moves both. |
+| `--consent-banner-space-y-reverse` | An internal helper the classic header sets on itself for its spacing, not a customisation hook. |
+| `--consent-banner-tab-size` | The prompt sets no tab size; it holds no preformatted text. |
+| `--consent-banner-widget-max-width` | Sized the old `widget` chip, which has no container. |
+| `--consent-dialog-animation-duration` | Reopened settings keep their own duration. Adapters that still time an exit read it and fall back to `--inth-duration-normal`. |
+| `--consent-dialog-border-width-hairline` | Read by no rule. |
+| `--consent-dialog-content-gap` | Spaced the old dialog body sections. The rights rows are divided by borders and padding instead. |
+| `--consent-dialog-header-gap` | Spaced the old header stack. The header sets the title beside the close button; `--consent-dialog-card-gap` spaces the title and intro. |
+| `--consent-dialog-height` | Sized the old sidebar dialog, which has no counterpart. |
+| `--consent-dialog-link-text-color` | Coloured the old overlay, which held no text. Nothing replaces it. |
+| `--consent-dialog-link-text-color-dark` | Coloured the old overlay, which held no text. Nothing replaces it. |
+| `--consent-dialog-overlay-background-color` | The backdrop reads `--inth-overlay`. |
+| `--consent-dialog-overlay-background-color-dark` | The backdrop reads `--inth-overlay`. |
+| `--consent-dialog-overlay-z-index` | The backdrop is the overlay, so `--consent-dialog-z-index` orders both. |
+| `--consent-manager-text-muted-color` | The preference widget declares and reads it for its own descriptions; `ConsentBanner` does not. |
+| `--consent-manager-text-muted-color-dark` | The preference widget declares and reads it for its own descriptions; `ConsentBanner` does not. |

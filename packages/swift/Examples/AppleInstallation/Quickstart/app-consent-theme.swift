@@ -18,7 +18,6 @@ enum AppConsentTheme {
         theme.typography.headlineFont = .serif
         theme.typography.fontSize.base = 18
         theme.slots[.buttonSecondary] = .init(borderRadius: 26)
-        theme.branding = .inth
         return theme
     }
 }

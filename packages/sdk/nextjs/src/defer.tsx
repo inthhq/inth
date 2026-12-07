@@ -101,8 +101,17 @@ export const waitForTrigger = (
 ): Promise<void> =>
 	new Promise((resolve) => {
 		const state = readState();
+		const cleanups: (() => void)[] = [];
+		let fired = false;
 		const fire = (): void => {
+			if (fired) {
+				return;
+			}
+			fired = true;
 			state.f = undefined;
+			for (const cleanup of cleanups.splice(0)) {
+				cleanup();
+			}
 			resolve();
 		};
 		state.f = fire;
@@ -115,23 +124,42 @@ export const waitForTrigger = (
 				fire();
 			} else {
 				window.addEventListener('load', fire, { once: true });
+				cleanups.push(() => window.removeEventListener('load', fire));
+			}
+		};
+		const onIdle = (): void => {
+			if (typeof window.requestIdleCallback === 'function') {
+				const idleId = window.requestIdleCallback(fire);
+				cleanups.push(() => {
+					if (typeof window.cancelIdleCallback === 'function') {
+						window.cancelIdleCallback(idleId);
+					}
+				});
+			} else {
+				const idleTimer = setTimeout(fire, 0);
+				cleanups.push(() => clearTimeout(idleTimer));
 			}
 		};
 		for (const trigger of until) {
+			if (fired) {
+				return;
+			}
 			if (trigger === 'load') {
 				onLoad();
 			} else if (trigger === 'image') {
-				afterPriorityImages(fire);
-			} else if (trigger === 'idle') {
-				if (typeof window.requestIdleCallback === 'function') {
-					window.requestIdleCallback(fire);
+				const cancelImages = afterPriorityImages(fire);
+				if (fired) {
+					cancelImages();
 				} else {
-					setTimeout(fire, 0);
+					cleanups.push(cancelImages);
 				}
+			} else if (trigger === 'idle') {
+				onIdle();
 			}
 		}
-		if (timeout > 0) {
-			setTimeout(fire, timeout);
+		if (!fired && timeout > 0) {
+			const timer = setTimeout(fire, timeout);
+			cleanups.push(() => clearTimeout(timer));
 		}
 	});
 

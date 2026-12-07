@@ -150,7 +150,7 @@ On withdrawal, the helper runs all three calls even if one fails and reports fai
 
 1. Launch with no saved choice. Confirm no automatic `fb_mobile_activate_app` event and no advertiser ID appear in requests.
 2. Grant `marketing`. Confirm automatic events start and Limited Data Use turns off.
-3. Grant or withdraw `measurement` only. Confirm nothing changes.
+3. Grant or withdraw `analytics` only. Confirm nothing changes.
 4. Withdraw `marketing`. Confirm automatic events stop.
 
 Use Meta's App Events debugging in Events Manager. Unit tests cover call order, withdrawal during a grant, and category changes with recorded calls rather than live Meta SDK runs.

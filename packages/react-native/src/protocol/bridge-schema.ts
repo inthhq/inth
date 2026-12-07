@@ -22,14 +22,46 @@
  * @packageDocumentation
  */
 
-import { COMMIT_FAILURE_REASONS } from './commit';
-import { POLICY_RESOLUTION_FAILURES } from './snapshot';
+import { COMMIT_FAILURE_REASONS } from './commit-payload.model';
+import {
+	NATIVE_PRESENTATIONS,
+	NATIVE_SESSION_SURFACES,
+	POLICY_BANNER_EDGES,
+	POLICY_BLOCKING_CONSTRAINTS,
+	POLICY_CARD_POSITIONS,
+	POLICY_CONTAINER_TYPES,
+	POLICY_DRAWER_SIDES,
+	POLICY_EDGE_STYLES,
+	POLICY_FLOWS,
+	POLICY_PLACEMENTS,
+	POLICY_RESOLUTION_FAILURES,
+	SESSION_STATUSES,
+} from './consent-snapshot.model';
+import {
+	ACTIVE_SURFACES,
+	NATIVE_MODELS,
+	OPT_OUT_HOLDERS,
+	OPT_OUT_METHODS,
+	PROMPT_REASONS,
+} from './consent-vocabulary.model';
+import {
+	CONSENT_ACTIONS,
+	PROMPT_SURFACES,
+	SAVE_UI_SOURCES,
+} from './native-events.model';
+import {
+	OPT_IN_REFUSALS,
+	OPT_OUT_LOCKS,
+	OPT_OUT_RECEIPT_SCOPES,
+	OPT_OUT_RECEIPT_SOURCES,
+	OPT_OUT_REFUSALS,
+	OPT_OUT_VIAS,
+} from './opt-out.model';
 import {
 	TRACKING_AUTHORIZATION_STATUSES,
 	TRACKING_PRESENTATIONS,
 	TRACKING_REQUEST_STAGES,
-} from './tracking';
-import { ACTIVE_SURFACES, NATIVE_MODELS, PROMPT_REASONS } from './vocabulary';
+} from './tracking-protocol.model';
 
 /** JSON value kinds a field can hold. */
 export type BridgeValueKind =
@@ -71,6 +103,13 @@ export interface BridgeFields {
 	readonly [key: string]: BridgeFieldSpec;
 }
 
+/** An experiment assignment, as the consent events carry it. */
+const EXPERIMENT_FIELDS = {
+	arm: 'string',
+	assignedBy: { enum: ['host', 'inth'] },
+	id: 'string',
+} as const satisfies BridgeFields;
+
 /**
  * Every bridge payload, by name.
  *
@@ -79,8 +118,14 @@ export interface BridgeFields {
  * are what the native decoders read.
  */
 export const BRIDGE_PAYLOADS = {
+	ageInput: {
+		atLeast: 'number?',
+		below: 'number?',
+	},
 	autoPresentSettings: {
 		autoPresent: 'boolean',
+		// The provider's `presentation`; a binary that predates it ignores it.
+		presentation: { enum: NATIVE_PRESENTATIONS, optional: true },
 		privacyPolicyURL: 'string | null',
 	},
 	bootstrap: {
@@ -92,6 +137,24 @@ export const BRIDGE_PAYLOADS = {
 		nativeUI: 'boolean',
 		protocolVersion: 'number',
 		subjectId: 'string | null',
+	},
+	choiceRecordedEvent: {
+		actionAt: 'number',
+		confirmed: 'array',
+		consentAction: { enum: CONSENT_ACTIONS },
+		experiment: { fields: EXPERIMENT_FIELDS, optional: true },
+		revision: 'number',
+		timeToDecisionMs: 'number?',
+		uiSource: { enum: SAVE_UI_SOURCES },
+	},
+	codeVendorDecisions: {
+		vendors: 'object',
+	},
+	codeVendors: {
+		vendors: 'array',
+	},
+	codeVendorsSaved: {
+		ok: 'boolean',
 	},
 	commitIntent: {
 		action: { enum: ['all', 'necessary', 'explicit', 'iab'] },
@@ -113,17 +176,66 @@ export const BRIDGE_PAYLOADS = {
 		code: 'string',
 		message: 'string',
 	},
+	gateAnswer: {
+		allowed: 'boolean',
+	},
+	hasTarget: {
+		operation: 'string?',
+		purpose: 'string?',
+		service: 'string?',
+	},
 	initializedEvent: {
 		dirty: 'boolean',
 		policyPending: 'boolean',
 		ready: 'boolean',
 		revision: 'number',
 	},
+	optInResult: {
+		ok: 'boolean',
+		reason: { enum: OPT_IN_REFUSALS, optional: true },
+	},
+	optOutRequest: {
+		uiSource: { enum: SAVE_UI_SOURCES, optional: true },
+	},
+	optOutResult: {
+		changed: 'boolean?',
+		ok: 'boolean',
+		optOut: {
+			fields: {
+				heldBy: { enum: OPT_OUT_HOLDERS },
+				method: { enum: OPT_OUT_METHODS },
+				recordedAt: 'number',
+				rights: 'array',
+			},
+			nullable: true,
+			optional: true,
+		},
+		reason: { enum: OPT_OUT_REFUSALS, optional: true },
+	},
+	optOutState: {
+		at: 'number | null',
+		available: 'boolean',
+		categories: 'array',
+		decidingCategory: 'string | null',
+		honored: 'boolean',
+		lock: { enum: OPT_OUT_LOCKS, nullable: true },
+		optInPromptAllowedAt: 'number | null',
+		optedOut: 'boolean',
+		reference: 'string | null',
+		rights: 'array',
+		scope: { enum: OPT_OUT_RECEIPT_SCOPES, nullable: true },
+		source: { enum: OPT_OUT_RECEIPT_SOURCES, nullable: true },
+		via: { enum: OPT_OUT_VIAS, nullable: true },
+	},
 	overridesInput: {
 		country: 'string? | null',
 		gpc: 'boolean? | null',
 		language: 'string?',
 		region: 'string? | null',
+	},
+	permissionsChangedEvent: {
+		previous: 'object',
+		revision: 'number',
 	},
 	presenterOutcome: {
 		kind: { enum: ['committed', 'acknowledged', 'dismissed', 'unavailable'] },
@@ -144,15 +256,89 @@ export const BRIDGE_PAYLOADS = {
 		code: 'string',
 		message: 'string',
 	},
+	sessionGateState: {
+		clockOffsetMs: 'number',
+		contract: 'number',
+		delivered: {
+			fields: { notices: 'object', objectionRoutes: 'array' },
+		},
+		gates: 'object',
+		hold: { enum: ['age', 'failed'], nullable: true },
+		policy: 'object | null',
+		record: 'object',
+		scope: { enum: ['device', 'known-person'] },
+		semantics: 'array',
+		state: 'object',
+		status: { enum: SESSION_STATUSES },
+		subjectId: 'string',
+		v: 'number',
+		writtenAt: 'string',
+	},
+	sessionIntent: {
+		control: 'string?',
+		how: { enum: ['close', 'continue'], optional: true },
+		id: 'string',
+		lift: 'boolean?',
+		requestId: 'string?',
+		right: 'string?',
+		source: { enum: ['banner', 'dialog', 'widget'], optional: true },
+		surface: { enum: NATIVE_SESSION_SURFACES, optional: true },
+		type: {
+			enum: [
+				'press',
+				'set',
+				'save',
+				'dismiss',
+				'confirm-lift',
+				'cancel-lift',
+				'delivered',
+				'closed',
+			],
+		},
+		value: 'boolean?',
+		view: 'string',
+		viewRevision: 'string',
+	},
+	sessionIntentResult: {
+		confirmationRequired: 'boolean?',
+		ok: 'boolean',
+		reason: 'string?',
+	},
+	sessionScreen: {
+		appearance: 'object?',
+		branding: 'string?',
+		envelope: 'object',
+		layer: 'object | null',
+		lifts: 'array',
+		// The provider's `presentation`; a binary that predates it ignores it.
+		presentation: { enum: NATIVE_PRESENTATIONS, optional: true },
+		privacyPolicyUrl: 'string | null',
+		rights: 'object',
+		show: { enum: ['first-layer', 'settings'] },
+		staged: 'object',
+		v: 'number',
+		view: 'string',
+		viewRevision: 'string',
+		wording: {
+			fields: { controls: 'object', language: 'string', strings: 'object' },
+		},
+	},
 	snapshot: {
 		activeUI: { enum: ACTIVE_SURFACES, nullable: true },
+		// The backend's `branding` for the "Consent by" tag. The Kotlin core sends it;
+		// older binaries and the Swift core leave it out.
+		branding: {
+			enum: ['c15t', 'consent', 'inth', 'none'],
+			nullable: true,
+			optional: true,
+		},
 		consentCategories: 'array | null',
 		effectivePermissions: {
 			fields: {
+				analytics: 'boolean',
 				experience: 'boolean',
 				functionality: 'boolean',
 				marketing: 'boolean',
-				measurement: 'boolean',
 				necessary: 'boolean',
 			},
 		},
@@ -175,7 +361,7 @@ export const BRIDGE_PAYLOADS = {
 					nullable: true,
 				},
 				// Older binaries leave out `customVendors` and `disclosure`;
-				// `ADDITIVE_IAB_DEFAULTS` in `wire-shape.ts` fills them before a snapshot
+				// `ADDITIVE_IAB_DEFAULTS` in `snapshot-wire-shape.model.ts` fills them before a snapshot
 				// is read or graded.
 				customVendors: 'array',
 				disclosure: {
@@ -211,6 +397,15 @@ export const BRIDGE_PAYLOADS = {
 		},
 		model: { enum: NATIVE_MODELS },
 		nextDeadline: 'number | null',
+		optOut: {
+			fields: {
+				heldBy: { enum: OPT_OUT_HOLDERS },
+				method: { enum: OPT_OUT_METHODS },
+				recordedAt: 'number',
+				rights: 'array',
+			},
+			nullable: true,
+		},
 		overrides: {
 			fields: {
 				country: 'string | null',
@@ -240,12 +435,41 @@ export const BRIDGE_PAYLOADS = {
 			},
 		},
 		ready: 'boolean',
+		refusedServices: 'array',
 		resolution: {
 			fields: {
 				fingerprint: 'string | null',
+				layout: {
+					fields: {
+						blocking: 'boolean',
+						edgeStyle: { enum: POLICY_EDGE_STYLES },
+						flow: { enum: POLICY_FLOWS },
+						placement: { enum: POLICY_PLACEMENTS },
+						type: { enum: POLICY_CONTAINER_TYPES },
+					},
+					optional: true,
+				},
 				policyId: 'string | null',
 				reason: { enum: POLICY_RESOLUTION_FAILURES, optional: true },
 				status: { enum: ['unconfigured', 'matched', 'no-match', 'failed'] },
+				surface: {
+					fields: {
+						blocking: { enum: POLICY_BLOCKING_CONSTRAINTS, optional: true },
+						// One of `position`, `edge` and `side`, by `type`. The schema
+						// checks each on its own.
+						container: {
+							fields: {
+								edge: { enum: POLICY_BANNER_EDGES, optional: true },
+								position: { enum: POLICY_CARD_POSITIONS, optional: true },
+								side: { enum: POLICY_DRAWER_SIDES, optional: true },
+								type: { enum: POLICY_CONTAINER_TYPES },
+							},
+							optional: true,
+						},
+						edgeStyle: { enum: POLICY_EDGE_STYLES, optional: true },
+					},
+					optional: true,
+				},
 			},
 		},
 		restrictions: 'object',
@@ -257,11 +481,27 @@ export const BRIDGE_PAYLOADS = {
 			},
 			nullable: true,
 		},
+		surfaceShownAt: {
+			fields: {
+				banner: 'number | null',
+				dialog: 'number | null',
+			},
+		},
 		translations: 'object | null',
+		unclaimed: {
+			fields: { expiresAt: 'string' },
+			nullable: true,
+		},
 	},
 	snapshotEvent: {
 		dirty: 'boolean',
 		revision: 'number',
+	},
+	surfaceShownEvent: {
+		experiment: { fields: EXPERIMENT_FIELDS, optional: true },
+		revision: 'number',
+		shownAt: 'number',
+		surface: { enum: PROMPT_SURFACES },
 	},
 	trackingAuthorization: {
 		answeredAt: 'number?',
@@ -282,9 +522,16 @@ export type BridgePayloadName = keyof typeof BRIDGE_PAYLOADS;
 
 /** Payloads JavaScript sends to native; every other payload goes the other way. */
 export const JS_TO_NATIVE_PAYLOADS = [
+	'ageInput',
 	'autoPresentSettings',
+	'codeVendorDecisions',
 	'commitIntent',
+	'hasTarget',
+	'optOutRequest',
 	'overridesInput',
+	'sessionGateState',
+	'sessionIntentResult',
+	'sessionScreen',
 	'trackingRequestOptions',
 ] as const satisfies readonly BridgePayloadName[];
 

@@ -1,12 +1,10 @@
 /**
- * `@inth/sdk` — consent for sites without a build step.
+ * `@inth/sdk` — consent for sites with or without a build step.
  *
- * Most sites load `dist/inth.js` from a CDN and never import this module.
- * This ES module asks the backend's `/v1/consent/init` by default; `mode: manifest()`
- * resolves from the consent manifest instead, and is left out of the
- * bundle when the page does not import it. Tests pass `testing()` from
- * `@inth/sdk/testing`. The headless subset lives at
- * `@inth/sdk/headless`.
+ * Runs the Inth policies session against your project URL (`/v1/consent/init`,
+ * `/v1/consent/state`, `/v1/consent/commands`). Pass `contract: policies({ ... })`
+ * to supply session options such as `onIdentityTokenExpired`. The headless
+ * subset lives at `@inth/sdk/headless`.
  *
  * @example
  * ```ts
@@ -18,27 +16,30 @@
  * ```
  */
 
-import type { WithProjectUrl } from '@inth/sdk-core/runtime';
-
 import { createConsentClient as createClient } from './client';
-import type { ConsentClient, ConsentClientOptions } from './types';
-import { mountConsentUI } from './ui/mount';
+import type {
+	ConsentClient,
+	ConsentClientOptionsWithBackend,
+} from './consent-client.model';
 
 const PKG = '@inth/sdk';
 
 /**
  * Create the page's client without starting it. Call `start()` to resolve
- * the policy and mount.
+ * the policy and mount the UI.
  */
 export const createConsentClient = function createConsentClient(
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient {
-	return createClient(options, { mountUI: mountConsentUI, pkg: PKG });
+	return createClient(options, {
+		loadSessionUI: () => import('./ui/session-ui'),
+		pkg: PKG,
+	});
 };
 
 /** Create and start the page's client, mounting the UI unless `ui: false`. */
 export const init = function init(
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient {
 	const client = createConsentClient(options);
 	client.start();
@@ -55,36 +56,53 @@ export type {
 } from '@inth/sdk-core/events';
 export { hosted } from '@inth/sdk-core/modes';
 export type { HostedMode } from '@inth/sdk-core/modes';
+export { policies } from '@inth/sdk-core/session';
+export type { PoliciesOptions } from '@inth/sdk-core/session';
 export {
 	ACTIVATED_ATTRIBUTE,
 	activateGatedScripts,
 	CATEGORY_ATTRIBUTE,
-} from './gated-scripts';
-export { manifest, manifestNeedsLocation } from './transports/manifest';
+} from './activate-gated-scripts';
+export { manifest } from './transports/manifest';
 export type {
-	BrowserManifestModeFactory,
+	BrowserManifestMode,
 	ManifestModeOptions,
 } from './transports/manifest';
 export type {
 	ConsentBannerOptions,
 	ConsentClient,
-	ConsentClientEventMap,
 	ConsentClientBaseOptions,
+	ConsentClientEventMap,
 	ConsentClientOptions,
-	ConsentModeName,
-	ScriptTagClientOptions,
 	ConsentDialogOptions,
+	ConsentModeName,
 	ConsentSaveInput,
-	ConsentTriggerOptions,
 	ConsentUIHandle,
 	ConsentUIOptions,
-	TriggerPosition,
-} from './types';
-export { mountConsentUI } from './ui/mount';
+	ScriptTagClientOptions,
+} from './consent-client.model';
+export { createPrivacyChoicesLink } from './ui/create-privacy-choices-link';
+export type {
+	PrivacyChoicesLinkHandle,
+	PrivacyChoicesLinkOptions,
+} from './ui/create-privacy-choices-link';
+export { mountSessionUI } from './ui/session-ui';
+export type {
+	SessionUIHandle,
+	SessionUIOptions,
+	SurfaceSession,
+} from './ui/session-ui';
 export { version } from './version';
 export type {
 	ConsentSnapshot,
 	ConsentState,
+	OptOutLinkVariant,
+	OptOutLock,
+	OptOutResult,
+	OptOutState,
+	OptOutTranslations,
+	OptOutVia,
+	ResolvedOptOutState,
 	ResolvedVendor,
 	Vendor,
 	VendorChoice,

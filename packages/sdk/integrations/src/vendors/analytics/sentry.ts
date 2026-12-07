@@ -6,23 +6,24 @@ import type {
 } from '@inth/sdk/engine';
 import { has } from '@inth/sdk/engine';
 
-import { isRecord } from '../../engine/runtime';
-import { ALL_DENIED } from '../../engine/vendor-consent';
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
+import { isRecord } from '../../engine/is-record.model';
+import { ALL_DENIED } from '../../engine/vendor-consent.model';
+import { resolveManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type { VendorManifest } from '../../vendor-manifest.model';
+import {
+	createScriptReuse,
+	getScriptRegistrations,
+} from '../_shared/create-script-reuse';
 import { permitted } from '../_shared/permitted';
 import {
 	waitForReplayIdle,
 	waitForReplayLoad,
 	waitForReplayPaint,
 } from '../_shared/replay-scheduler';
-import { readId, skipMissingId } from '../_shared/required-id';
-import {
-	createScriptReuse,
-	getScriptRegistrations,
-} from '../_shared/reuse-script';
-import { trimToUndefined } from '../_shared/script-url';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { trimToUndefined } from '../_shared/script-url.model';
+import { forgetReplaySession } from '../_shared/sentry-replay-session.store';
 
 /** Recording mode that Sentry Replay reports while it records. */
 export type SentryReplayRecordingMode = 'session' | 'buffer';
@@ -144,7 +145,7 @@ export interface SentryInitOptions extends Record<string, unknown> {
  *
  * - `always`: error monitoring runs for every visitor.
  * - `after-consent`: Sentry starts, and sends anything, only once
- *   `measurement` is allowed.
+ *   `analytics` is allowed.
  */
 export type SentryLoadMode = 'always' | 'after-consent';
 
@@ -152,7 +153,7 @@ export interface SentryReplayOptions {
 	/**
 	 * Permission Replay needs before it loads or records. The PII permission
 	 * must also be allowed because Replay records page URLs.
-	 * @default 'measurement'
+	 * @default 'analytics'
 	 */
 	category?: HasCondition<AllConsentNames>;
 	/**
@@ -168,7 +169,7 @@ export interface SentryCdnReplayOptions {
 	/**
 	 * Permission Replay needs before it loads or records. The PII permission
 	 * must also be allowed because Replay records page URLs.
-	 * @default 'measurement'
+	 * @default 'analytics'
 	 */
 	category?: HasCondition<AllConsentNames>;
 	/**
@@ -182,7 +183,7 @@ export interface SentryPiiOptions {
 	/**
 	 * Permission Sentry needs for SDK data collection, including user data,
 	 * cookies, headers, bodies, query parameters and IP inference.
-	 * @default 'measurement'
+	 * @default 'analytics'
 	 */
 	category?: HasCondition<AllConsentNames>;
 	/** Returns the user to pass to `setUser` when the permission is allowed. */
@@ -337,7 +338,7 @@ interface ReplayState {
 interface GateOptions {
 	getClient: () => SentryClient | undefined;
 	setUser?: (user: SentryUser | null) => void;
-	/** Whether error monitoring waits for `measurement`. */
+	/** Whether error monitoring waits for `analytics`. */
 	errorsGated: boolean;
 	/** Whether Inth calls `Sentry.init`, so it sees the client from the start. */
 	startsSentry: boolean;
@@ -355,10 +356,8 @@ interface GateOptions {
 const scriptId = 'sentry';
 const replayName = 'Replay';
 const tracingName = 'BrowserTracing';
-/** sessionStorage key where Sentry Replay keeps its session. */
-const replaySessionKey = 'sentryReplaySession';
-const defaultCategory: AllConsentNames = 'measurement';
-const errorsCategory: AllConsentNames = 'measurement';
+const defaultCategory: AllConsentNames = 'analytics';
+const errorsCategory: AllConsentNames = 'analytics';
 /** Retry until a late-initialized SDK client appears or the adapter is removed. */
 const clientRetryMs = 100;
 const errorTags = { 'inth.integration': 'sentry' };
@@ -417,18 +416,6 @@ const isReplay = (value: unknown): value is SentryReplay =>
 const findReplay = (client: SentryClient): SentryReplay | undefined => {
 	const integration = client.getIntegrationByName(replayName);
 	return isReplay(integration) ? integration : undefined;
-};
-
-/**
- * Remove the Replay session id. Sentry clears it when it stops a recording,
- * but keeps it for a session it did not sample.
- */
-const forgetReplaySession = (): void => {
-	try {
-		globalThis.sessionStorage?.removeItem(replaySessionKey);
-	} catch {
-		// Storage can be blocked; Sentry then keeps no session either.
-	}
 };
 
 /** Disable collection through SDK settings while its permission is denied. */
@@ -1283,6 +1270,7 @@ export const sentryManifest = {
 				crossorigin: 'anonymous',
 				integrity: '{{integrity}}',
 			},
+			// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the helper fills the whole URL from a fixed vendor host
 			src: '{{scriptUrl}}',
 			type: 'loadScript',
 		},
@@ -1518,6 +1506,7 @@ const createCdnScript = (
 		alwaysLoad: options.loadMode === 'after-consent' ? undefined : true,
 		category,
 		observeConsentBeforeLoad: true,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: stateful vendor lifecycle stays npm-only
 		onBeforeLoad: update,
 		onConsentChange: (info) => {
 			if (info.element && loadedCdnBundles.has(info.element)) {
@@ -1564,6 +1553,7 @@ const createSentryScript = (options: SentryOptions): Script => {
 	const errorsGated = options.loadMode === 'after-consent';
 	const gateOptions = {
 		errorsGated,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- not a script callback: passes the site's onError option to the consent gate
 		onError: options.onError,
 		piiCategory,
 		replayCategory,
@@ -1607,6 +1597,7 @@ const createSentryScript = (options: SentryOptions): Script => {
 		callbackOnly: true,
 		category,
 		id: scriptId,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: stateful vendor lifecycle stays npm-only
 		onBeforeLoad: gate.update,
 		onConsentChange: gate.update,
 		onDispose: gate.dispose,

@@ -12,19 +12,14 @@ struct ResolvedIdentity {
     /// - Parameter appIdentity: The system page and the sheet present as part of the app, so the
     ///   app's display name stands in for a missing brand name and its icon for a missing mark, each on
     ///   its own. A named brand with no mark gets the app icon, not the provider's mark beside its name.
-    static func resolve(_ brand: ConsentTheme.Brand, provider: ConsentTheme.Branding, placeholder: String,
+    static func resolve(_ brand: ConsentTheme.Brand, provider: ConsentTheme.Branding?, placeholder: String,
         appIdentity: Bool = false, bundle: Bundle = .main) -> ResolvedIdentity {
         let name = brand.name ?? (appIdentity ? appName(bundle) : nil) ?? placeholder
         if let mark = brand.markImageName {
             return ResolvedIdentity(name: name, icon: UIImage(named: mark, in: bundle, with: nil) ?? UIImage(named: mark))
         }
         if appIdentity, let icon = appIcon(bundle) { return ResolvedIdentity(name: name, icon: icon) }
-        switch provider {
-        case .c15t, .inth:
-            return ResolvedIdentity(name: name, provider: provider)
-        case .custom(_, let mark):
-            return ResolvedIdentity(name: name, icon: mark.flatMap { UIImage(named: $0, in: bundle, with: nil) ?? UIImage(named: $0) })
-        }
+        return ResolvedIdentity(name: name, provider: provider)
     }
 }
 
@@ -45,12 +40,17 @@ extension ResolvedIdentity {
     }
 }
 
+extension ResolvedIdentity {
+    /// A mark or an icon to draw. Without one, the centred header draws nothing.
+    var hasLogo: Bool { provider != nil || icon != nil }
+}
+
 /// The mark is decorative; the brand label is announced once.
 struct IdentityHeader: View {
     let identity: ResolvedIdentity
     /// Centred over a centred headline: the mark alone, larger.
     var centered = false
-    /// One row for a card: a small mark beside the name.
+    /// One row for the card: a small logo beside the name, or the name alone without a logo.
     var compact = false
     @Environment(\.consentTheme) private var theme
     /// A host's own image or initial sits in a tile.
@@ -61,7 +61,7 @@ struct IdentityHeader: View {
     var body: some View {
         if compact {
             HStack(spacing: 10) {
-                tile.accessibilityHidden(true)
+                if identity.hasLogo { tile.accessibilityHidden(true) }
                 Text(identity.name).font(theme.font(.subheadline, weight: .semibold)).foregroundStyle(theme.colors.textMuted.color)
                     .accessibilityIdentifier("inth.first-layer.brand")
             }
@@ -77,8 +77,8 @@ struct IdentityHeader: View {
         }
     }
 
-    /// 36pt in a card's row and 76pt centred, against 56pt at the leading edge.
-    private var scale: CGFloat { compact ? 36 / 56 : centered ? 76 / 56 : 1 }
+    /// 32pt in the card's row and 76pt centred, against 56pt at the leading edge.
+    private var scale: CGFloat { compact ? 32 / 56 : centered ? 76 / 56 : 1 }
 
     /// The host tiles are their own views, so the stock mark never builds their types.
     @ViewBuilder private var tile: some View {

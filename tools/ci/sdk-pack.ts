@@ -169,6 +169,10 @@ const wildcard = (target: string) =>
     "u"
   );
 
+/** Test code, which must stay out of a tarball. */
+const testFile =
+  /(?:^|\/)(?:__tests__|__mocks__)\/|\.(?:test|spec|stories)\.[^/]+$/u;
+
 const fileProblems = (packed: PackedPackage, source: Manifest) => {
   const fileSet = new Set(packed.files);
   // `files` entries are files or folders; a folder must contribute a file.
@@ -190,16 +194,22 @@ const fileProblems = (packed: PackedPackage, source: Manifest) => {
         : !fileSet.has(target)
     )
     .map((target) => `entry point ${target} is not in the tarball`);
-  return [...listed, ...entries];
+  const tests = packed.files
+    .filter((file) => testFile.test(file))
+    .map((file) => `${file} is test code`);
+  return [...listed, ...entries, ...tests];
 };
 
 const importProblems = (packed: PackedPackage, privateNames: Set<string>) => {
   // Import and require specifiers only: a private name may also be a word in
   // a string, such as the workspace root's "inth". Comments may come before
-  // the specifier, as in import(/* webpackIgnore: true */ "name").
+  // the specifier, as in import(/* webpackIgnore: true */ "name"). Only
+  // import() and require() take a template literal. After `from` or a bare
+  // `import`, a backtick is prose in a doc comment, such as
+  // "`fn` from `@inth/sdk-core/session`".
   const gap = String.raw`(?:\s|/\*[\s\S]*?\*/|//[^\n]*\n)*`;
   const importsPrivate = new RegExp(
-    `(?:\\bfrom${gap}|\\bimport${gap}(?:\\(${gap})?|\\brequire${gap}\\(${gap})["'\`](?:${[
+    `(?:\\b(?:from|import)${gap}["']|\\b(?:import|require)${gap}\\(${gap}["'\`])(?:${[
       ...privateNames,
     ]
       .map((name) => name.replaceAll(/[.*+?^${}()|[\]\\/]/gu, "\\$&"))

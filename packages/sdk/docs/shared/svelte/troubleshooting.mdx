@@ -1,8 +1,20 @@
 {/* Shared by docs/frameworks/svelte/troubleshooting.mdx and docs/frameworks/sveltekit/troubleshooting.mdx. */}
 
+## `UnclaimedSandboxBuildError` stops `vite build`
+
+**Check.** `vite build` fails with `UnclaimedSandboxBuildError` because your
+project URL points to an unclaimed or expired temporary sandbox created by
+`npx @inth/cli init`.
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization
+before deploying. If the sandbox already expired (HTTP 410), run
+`npx @inth/cli init` to create a new project and `npx @inth/cli login` to claim it. For
+preview builds, set `INTH_ALLOW_UNCLAIMED=1`. See
+[troubleshoot consent](/docs/guides/troubleshooting).
+
 ## Why is there no banner?
 
-**Check.** Read `getConsentManager().policyRule.prompt` and `.location`, or open
+**Check.** Read `getConsentStore().firstLayer` and `.hasPolicy`, or open
 DevTools. In the Network panel, find the `/v1/consent/init` request.
 
 **Fix.** Work through these causes in order:
@@ -18,9 +30,9 @@ DevTools. In the Network panel, find the `/v1/consent/init` request.
    banner shows.
 4. **The component is outside the provider.** `ConsentBanner` must render
    inside `InthProvider`; outside it, Svelte throws
-   `inth: no v3 consent context`.
+   `inth: no consent context`.
 
-## Svelte throws "no v3 consent context"
+## Svelte throws "no consent context"
 
 **Check.** A getter or component ran without an `InthProvider` above
 it.

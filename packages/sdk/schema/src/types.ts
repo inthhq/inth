@@ -23,15 +23,18 @@ export type {
 	InitOutput,
 	LocationResponse,
 	TranslationsResponse,
-} from './api/init';
+} from './api/init-output.model';
 export type {
 	LegalDocumentCurrentInput,
 	LegalDocumentCurrentOutput,
 	LegalDocumentCurrentParams,
 } from './api/legal-document';
 export type { StatusOutput } from './api/meta';
-export { CONSENT_MODELS } from './api/session';
-export type { ConsentSessionReport, ConsentSessionSource } from './api/session';
+export { CONSENT_MODELS } from './api/consent-session.model';
+export type {
+	ConsentSessionReport,
+	ConsentSessionSource,
+} from './api/consent-session.model';
 export type {
 	ConsentItem,
 	GetSubjectInput,
@@ -51,12 +54,18 @@ export type {
 	VendorChoiceWire,
 } from './api/subject';
 export type {
+	UserConsent,
 	V1AnswerCategory,
 	V1ConsentAnswer,
+	V1ConsentCheckOutput,
 	V1ConsentInitOutput,
 	V1ConsentInitQuery,
 	V1ConsentManifest,
 	V1ConsentManifestQuery,
+	V1ConsentOptOutInput,
+	V1ConsentOptOutLiftInput,
+	V1ConsentOptOutLiftOutput,
+	V1ConsentOptOutOutput,
 	V1ConsentRecordInput,
 	V1ConsentRecordLink,
 	V1ConsentRecordOutput,
@@ -74,6 +83,7 @@ export type {
 	V1DocumentPublishInput,
 	V1DocumentPublishOutput,
 	V1DocumentType,
+	V1EffectiveOptOut,
 	V1ErrorBody,
 	V1ErrorCode,
 	V1RecordedAcceptance,
@@ -93,7 +103,7 @@ export {
 	V1_REQUEST_ID_HEADER,
 	V1_UUID_PATTERN,
 	V1_UUID_V7_PATTERN,
-} from './api/v1/constants';
+} from './api/v1/v1-constants.model';
 export type {
 	AuditLog,
 	Consent,
@@ -110,7 +120,7 @@ export type {
 export {
 	isLegalDocumentType,
 	LEGAL_DOCUMENT_TYPE_PREFIXES,
-} from './shared/legal-document-types';
+} from './shared/legal-document-type.model';
 export type * from './shared';
 export {
 	AD_TECH_PROVIDER_FETCH_TIMEOUT_MS,
@@ -130,10 +140,20 @@ export {
 	buildConsentSessionReport,
 	DEFAULT_BRANDING,
 	canonicalizePolicySet,
+	canonicalizePolicySurface,
+	canPolicyBlock,
 	CHOICE_PROMPT_FINGERPRINT_VERSION,
 	choicePromptFingerprintInput,
+	collectPolicySurfaceRuleIssues,
+	collectPolicySurfaceFieldIssues,
 	collectResolvedPolicyRuleIssues,
 	compareCanonical,
+	CONSENT_BANNER_EDGES,
+	CONSENT_BLOCKING_CONSTRAINTS,
+	CONSENT_CARD_POSITIONS,
+	CONSENT_CONTAINER_TYPES,
+	CONSENT_DRAWER_SIDES,
+	CONSENT_EDGE_STYLES,
 	CONSENT_EXPERIMENT_HEADER,
 	CONSENT_JOURNEY_PARAM,
 	CONSENT_JOURNEY_SCOPE_PARAM,
@@ -172,6 +192,7 @@ export {
 	INIT_COUNTRY_PARAM,
 	INIT_EXPERIMENT_PARAM,
 	INIT_GPC_PARAM,
+	INIT_MANIFEST_LEVEL_PARAM,
 	INIT_PARAM_HEADERS,
 	INIT_REGION_PARAM,
 	inspectPolicyRules,
@@ -191,6 +212,9 @@ export {
 	normalizePolicyRule,
 	NOTICE_PROMPT_FINGERPRINT_VERSION,
 	noticePromptFingerprintInput,
+	OPT_OUT_HOLDERS,
+	OPT_OUT_METHODS,
+	OPT_OUT_RIGHTS,
 	parseAdTechProviderList,
 	parseExperimentHeader,
 	parseForwarded,
@@ -210,19 +234,28 @@ export {
 	POLICY_PROMPTS,
 	POLICY_RIGHTS,
 	POLICY_RULE_MODELS,
+	POLICY_SURFACE_KEYS,
 	policyFingerprintInput,
 	policyMatchers,
 	policyRulePresets,
+	policySurfacePresentationInput,
 	PRESENTATION_FINGERPRINT_VERSION,
 	readJourneyParams,
+	readManifestLevelParam,
 	readPolicyResolutionWire,
 	readSessionJourney,
 	recommendedPolicyRules,
 	REGION_HEADERS,
+	registryForManifestLevel,
 	requiredPolicyRights,
 	resolveInitFromManifest,
 	resolvePolicyResolutionFromManifest,
 	resolvePolicyRules,
+	runsAtManifestLevel,
+	FALLBACK_POLICY_FINGERPRINTS,
+	FALLBACK_POLICY_ID,
+	fallbackPolicyInput,
+	fallbackPolicyRule,
 	SAFE_FALLBACK_POLICY_FINGERPRINTS,
 	SAFE_FALLBACK_POLICY_ID,
 	safeFallbackPolicyInput,

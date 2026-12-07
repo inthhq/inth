@@ -5,7 +5,7 @@ export default defineConsentConfig({
 	options: {
 		// The categories the Shopify bridge maps. Shopify's scripts load through
 		// Hydrogen's `ShopifyScripts`, not `scripts`, so Inth can't discover them.
-		consentCategories: ['measurement', 'marketing', 'functionality'],
+		consentCategories: ['analytics', 'marketing', 'functionality'],
 	},
 });
 // #endregion docs:shopify-config

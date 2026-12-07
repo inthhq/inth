@@ -1,6 +1,6 @@
 {
 	"name": "@inth/nextjs",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "Next.js cookie consent banner and consent management platform for Inth. Server-rendered for the App Router and Pages Router, with a consent dialog and preference center.",
 	"keywords": [
 		"app-router",
@@ -64,7 +64,12 @@
 		"src/styles.css",
 		"src/styles.tw3.css",
 		"src/iab/styles.css",
-		"src/iab/styles.tw3.css"
+		"src/iab/styles.tw3.css",
+		"!**/__tests__/**",
+		"!**/__mocks__/**",
+		"!**/*.test.*",
+		"!**/*.spec.*",
+		"!**/*.stories.*"
 	],
 	"type": "module",
 	"sideEffects": [
@@ -74,6 +79,13 @@
 	"main": "./dist/index.js",
 	"types": "./dist-types/index.d.ts",
 	"imports": {
+		"#assert-config": {
+			"types": "./dist-types/assert-config.d.ts",
+			"edge-light": "./dist/assert-config.js",
+			"workerd": "./dist/assert-config.js",
+			"browser": "./dist/assert-config-browser.js",
+			"default": "./dist/assert-config.js"
+		},
 		"#engine-now": {
 			"types": "./dist-types/engine-now.d.ts",
 			"edge-light": "./dist/engine-now.js",
@@ -101,11 +113,6 @@
 			"types": "./dist-types/headless.d.ts",
 			"import": "./dist/headless.js",
 			"default": "./dist/headless.js"
-		},
-		"./components/consent-dialog-link": {
-			"types": "./dist-types/components/consent-dialog-link.d.ts",
-			"import": "./dist/components/consent-dialog-link.js",
-			"default": "./dist/components/consent-dialog-link.js"
 		},
 		".": {
 			"types": "./dist-types/index.d.ts",
@@ -185,8 +192,7 @@
 		}
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "pnpm run prebuild && rslib build && node ../../../scripts/normalize-dist-types.mjs && bun ../shared/generate-distribution-css.ts && node ../shared/restore-client-directives.mjs src dist && node ../shared/write-translation-entries.mjs dist dist-types",
@@ -206,6 +212,7 @@
 	},
 	"devDependencies": {
 		"@inth/conformance": "workspace:*",
+		"@inth/integrations": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",
 		"@rsbuild/plugin-react": "1.4.6",

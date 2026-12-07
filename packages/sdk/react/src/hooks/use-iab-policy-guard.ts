@@ -1,8 +1,8 @@
-import { IABUnavailableError, policyNeedsIAB } from '@inth/sdk/engine';
+import { IABUnavailableError } from '@inth/sdk/engine';
 import { useContext } from 'react';
 
-import { IABContext } from '~/context/iab-context-value';
-import { useKernelSelector } from '~/kernel-selector';
+import { IABContext } from '~/context/iab-context';
+import { useKernelSelector } from '~/use-kernel-selector';
 
 /**
  * Marks that `@inth/react/iab` has loaded. A registry symbol, so a copy of
@@ -33,7 +33,7 @@ export const markIABProviderLoaded = function markIABProviderLoaded(): void {
 };
 
 /**
- * The error the standard surfaces throw for an `iab` policy without
+ * The error the standard surfaces throw for an IAB policy without
  * `<IABProvider>`.
  * @internal
  */
@@ -41,47 +41,25 @@ export const missingIABProviderError =
 	function missingIABProviderError(): IABUnavailableError {
 		return new IABUnavailableError(
 			'no <IABProvider> is mounted',
-			"Wrap your IAB consent UI in <IABProvider> from '@inth/react/iab' (or '@inth/react/iab')"
+			"Wrap your IAB consent UI in <IABProvider> from '@inth/react/iab'"
 		);
 	};
 
 /**
- * Throw while rendering when the visitor's policy needs a CMP and the app
- * has none.
+ * Throw while rendering when the visitor's resolved policy uses the `iab-tcf`
+ * adapter and the app has neither `<IABProvider>` nor `@inth/react/iab`.
  *
- * The standard banner and dialog do not answer for the IAB model, so
- * without `<IABProvider>` a visitor under an `iab` policy would see no
- * consent UI at all. Throwing during render reaches error boundaries and
- * framework error overlays, on the server render and in the browser alike,
- * since both read the same snapshot.
- *
- * `<IABProvider>` usually sits beside the standard surfaces rather than
- * around them, so a missing IAB context alone does not prove the app has
- * none. The check also passes once `@inth/react/iab` has loaded.
- *
- * A custom banner or preference center that only handles opt-in and
- * opt-out should call this too, and render nothing when `useModel()` is
- * `'iab'`, as the standard surfaces do.
- *
- * @throws {IABUnavailableError} When the policy needs IAB and neither an
- * IAB context nor `@inth/react/iab` is present.
- *
- * @example
- * ```tsx
- * function Banner() {
- *   useIABPolicyGuard();
- *   const model = useModel();
- *   const { banner } = useHeadlessConsentUI();
- *   const copy = useBannerCopy();
- *   if (model === 'iab' || !banner.isVisible) return null;
- *   return <section>{copy.title}</section>;
- * }
- * ```
+ * @throws {IABUnavailableError} When the policy needs IAB and no IAB provider is present.
  * @public
  */
 export const useIABPolicyGuard = function useIABPolicyGuard(): void {
 	const iab = useContext(IABContext);
-	const needsIAB = useKernelSelector(policyNeedsIAB);
+	const needsIAB = useKernelSelector(
+		(snap) =>
+			snap.externalPermissions === undefined &&
+			snap.policy?.adapters?.some((adapter) => adapter.kind === 'iab-tcf') ===
+				true
+	);
 	if (
 		needsIAB &&
 		iab === null &&

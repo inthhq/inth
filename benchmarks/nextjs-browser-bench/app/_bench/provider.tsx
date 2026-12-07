@@ -1,19 +1,9 @@
 'use client';
 
-import {
-	ConsentBanner,
-	ConsentDialog,
-	InthProvider,
-	hosted,
-	manifest,
-} from '@inth/nextjs';
-import type { InthProviderProps, WithProjectUrl } from '@inth/nextjs';
+import { ConsentBanner, InthProvider, hosted, manifest } from '@inth/nextjs';
+import type { InthProviderProps } from '@inth/nextjs';
 import { InthProvider as ReactProvider } from '@inth/nextjs/react';
 import type { InthProviderOptions as ReactProviderOptions } from '@inth/nextjs/react';
-// The provider arms take transports; `hosted` from `@inth/nextjs` is data.
-import { hosted as hostedTransport } from '@inth/sdk/transports';
-import { createV1ManifestTransport } from '@inth/sdk/transports/manifest';
-import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 
 import { NextjsBenchmarkProbe } from './probe';
@@ -22,21 +12,17 @@ import type { NextjsBenchScenario } from './state';
 
 import './with-consent.css';
 
-/** A transport factory that hands the provider `transport`. */
-const customMode = <Transport,>(transport: Transport) =>
-	Object.assign(() => transport, { kind: 'custom' as const });
-
 const consentCategories = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] satisfies NonNullable<ReactProviderOptions['consentCategories']>;
 
 const createOptions = function createOptions(
 	scenario: NextjsBenchScenario
-): WithProjectUrl<ReactProviderOptions> {
+): ReactProviderOptions {
 	return {
 		callbacks: {
 			onChoiceRecorded() {
@@ -53,7 +39,8 @@ const createOptions = function createOptions(
 			},
 		},
 		consentCategories,
-		mode: hostedTransport({ projectUrl: '/api/bench-consent' }),
+		mode: hosted(),
+		projectUrl: '/api/bench-consent',
 		theme: {
 			motion: {
 				duration: {
@@ -84,7 +71,6 @@ const BenchmarkContents = ({
 	<>
 		<NextjsBenchmarkProbe scenario={scenario} />
 		<ConsentBanner disableAnimation />
-		<ConsentDialog disableAnimation />
 		{children}
 	</>
 );
@@ -107,27 +93,18 @@ export const NextjsManifestClientBenchmarkProvider = ({
 }: {
 	children: ReactNode;
 	scenario: NextjsBenchScenario;
-}) => {
-	const transport = useMemo(
-		() =>
-			createV1ManifestTransport({
+}) => (
+	<ReactProvider
+		options={{
+			...createOptions(scenario),
+			mode: manifest({
 				manifestUrl: '/api/inth/v1/consent/manifest',
-				projectUrl: '/api/bench-consent',
 			}),
-		[]
-	);
-
-	return (
-		<ReactProvider
-			options={{
-				...createOptions(scenario),
-				mode: customMode(transport),
-			}}
-		>
-			<BenchmarkContents scenario={scenario}>{children}</BenchmarkContents>
-		</ReactProvider>
-	);
-};
+		}}
+	>
+		<BenchmarkContents scenario={scenario}>{children}</BenchmarkContents>
+	</ReactProvider>
+);
 
 export const NextjsPrefetchedBenchmarkProvider = ({
 	children,
@@ -170,10 +147,8 @@ export const NextjsManifestBenchmarkProvider = ({
 }) => (
 	<InthProvider
 		config={{
-			// The browser resolves from the same-origin manifest route.
 			mode: manifest({
 				manifestUrl: '/api/inth/v1/consent/manifest',
-				resolve: 'browser',
 			}),
 			projectUrl: '/api/bench-consent',
 		}}

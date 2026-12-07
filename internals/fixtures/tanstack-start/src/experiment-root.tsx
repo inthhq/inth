@@ -1,8 +1,7 @@
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 } from '@inth/tanstack-start';
 import {
 	consentLoaderOptions,
@@ -47,6 +46,8 @@ const getConsentState = createServerFn({ method: 'GET' })
 			projectUrl,
 			...testBackend('projectUrl'),
 			experiment: data.arm ? { ...bannerExperiment, arm: data.arm } : undefined,
+			// The server offers the categories of the scripts the provider loads.
+			scripts,
 		})
 	);
 
@@ -100,9 +101,8 @@ const RootComponent = () => {
 						<Outlet />
 					</ExperimentReadoutContext.Provider>
 					<ConsentBanner />
-					<ConsentDialog />
 					<footer>
-						<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+						<PrivacyChoicesLink />
 					</footer>
 				</InthProvider>
 				<Scripts />

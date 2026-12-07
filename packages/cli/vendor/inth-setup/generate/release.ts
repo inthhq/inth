@@ -30,23 +30,13 @@ export const dependencyName = function dependencyName(
 };
 
 /**
- * Packages that `scripts/tegami.ts` releases as one linked group, so they
- * share a major version. The CLI cannot import repository scripts, so the
- * list is copied here; `c15t-release.test.ts` fails when the two drift.
+ * Upstream c15t packages linked to the CLI's major version. `@inth/*` packages
+ * version independently from `@c15t/cli@3.0.0`, so they resolve from `latest`
+ * rather than pinning `@3`.
  */
 export const LINKED_C15T_PACKAGES: ReadonlySet<string> = new Set([
 	'@c15t/backend',
 	'@c15t/node-sdk',
-	'@inth/angular',
-	'@inth/astro',
-	'@inth/integrations',
-	'@inth/nextjs',
-	'@inth/nuxt',
-	'@inth/react',
-	'@inth/sdk',
-	'@inth/svelte',
-	'@inth/tanstack-start',
-	'@inth/vue',
 ]);
 
 /**

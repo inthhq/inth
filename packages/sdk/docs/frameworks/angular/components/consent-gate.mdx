@@ -22,7 +22,7 @@ category destroys the gated content without a page reload.
 
 | Input or template | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `category` | `AllConsentNames` | required | Required category, such as `'measurement'` or `'marketing'`. |
+| `category` | `AllConsentNames` | required | Required category, such as `'analytics'` or `'marketing'`. |
 | `vendor` | `string` | none | Optional vendor ID; waits for both category and `isVendorAllowed(vendor)`. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes from the built-in placeholder. |
 | `ng-template[inthConsentGateContent]` | template | none | Gated content created only while allowed. |
@@ -55,9 +55,9 @@ first browser render. For gated content in the initial server HTML, use
 
 The built-in placeholder displays `consentGate.title` and a button labelled
 with `consentGate.actionButton` (replacing `{category}` with the translated
-category name). Clicking the button opens `<inth-consent-dialog>`, so keep
-the dialog rendered. When a policy blocks the category completely, the button
-is omitted.
+category name). Clicking the button reopens `<inth-consent-banner>` in
+settings, so keep the banner rendered. When a policy blocks the category
+completely, the button is omitted.
 
 `<inth-consent-gate>` does not add its category to the preference dialog; keep
 the category in your policy scope and `consentCategories`.

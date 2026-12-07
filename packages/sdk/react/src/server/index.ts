@@ -1,33 +1,30 @@
 /**
- * Server-side utilities for SSR data fetching.
+ * `@inth/react/server` — server-side first-paint helpers for the policies
+ * consent session.
  *
- * @remarks
- * This module provides framework-agnostic SSR utilities for fetching
- * consent data on the server. It works with any framework that provides
- * access to standard Web API Headers.
- *
- * Framework-specific packages (like @inth/nextjs) wrap these utilities
- * with their own header resolution logic.
- *
- * @example
- * ```ts
- * // Direct usage in any framework
- * import { fetchSSRData } from '@inth/react/server';
- *
- * // In your server handler
- * const data = await fetchSSRData({
- *   projectUrl: '/api/consent',
- *   headers: request.headers,
- *   debug: true
- * });
- * ```
+ * Resolve first paint on the server with `resolveFirstPaint()` or
+ * `firstPaintForRequest()` and pass the payload to `<InthProvider
+ * options={{ firstPaint }} />` so SSR and first client render agree with
+ * no banner flash and no hydration mismatch.
  *
  * @packageDocumentation
  */
 
-export { fetchSSRData } from './fetch-ssr-data';
+export {
+	declaredConsentCategories,
+	firstPaintForRequest,
+	firstPaintPayload,
+	readCookie,
+	readVerifiedState,
+	resolveFirstPaint,
+} from '@inth/sdk/session';
 export type {
-	FetchSSRDataOptions,
-	FetchSSRDataOptionsBase,
-	FetchSSRDataResult,
-} from './types';
+	FirstPaint,
+	FirstPaintOptions,
+	FirstPaintPayload,
+	FirstPaintResult,
+	FirstPaintSurfaceData,
+	InstantOutcomes,
+	ReadVerifiedStateOptions,
+	VerifiedState,
+} from '@inth/sdk/session';

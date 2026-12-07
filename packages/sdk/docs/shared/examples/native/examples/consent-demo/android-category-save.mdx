@@ -14,7 +14,7 @@ suspend fun saveMeasurementChoice(
     enabled: Boolean,
     expectedRevision: Long,
 ): CommitResult = core.awaitSave(
-    CommitIntent.Custom(mapOf(ConsentCategory.MEASUREMENT to enabled)),
+    CommitIntent.Custom(mapOf(ConsentCategory.ANALYTICS to enabled)),
     expectedRevision = expectedRevision,
 )
 ```

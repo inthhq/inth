@@ -5,6 +5,14 @@ import type {
 	ResolvedPolicyRule,
 } from '@inth/sdk-schema/types';
 
+import type { OptOutLinkVariant } from './consent-copy';
+import { resolveLayout } from './consent-layout.model';
+import type {
+	ConsentContainer,
+	ConsentLayoutOptions,
+	ResolvedConsentLayout,
+} from './consent-layout.model';
+
 /** Semantic control roles, independent of their visual variant. */
 export type PresentationAction =
 	| 'accept'
@@ -13,61 +21,6 @@ export type PresentationAction =
 	| 'dismiss'
 	| 'save';
 
-/** Shape of a prompt surface. Structure only; tokens style it. */
-export type PromptVariant = 'floating' | 'bar' | 'widget' | 'wall';
-
-/** Corners and edge centers a floating card may occupy. */
-export type FloatingPromptPosition =
-	| 'bottom-left'
-	| 'bottom-right'
-	| 'top-left'
-	| 'top-right'
-	| 'bottom-center'
-	| 'top-center';
-
-/** Viewport edges a full-width bar may occupy. */
-export type BarPromptPosition = 'top' | 'bottom';
-
-/** Corners a compact widget may occupy. */
-export type WidgetPromptPosition =
-	| 'bottom-left'
-	| 'bottom-right'
-	| 'top-left'
-	| 'top-right';
-
-/** A wall always sits in the middle of the viewport. */
-export type WallPromptPosition = 'center';
-
-/** Every position any variant accepts. Validity depends on the variant. */
-export type PromptPosition =
-	| FloatingPromptPosition
-	| BarPromptPosition
-	| WidgetPromptPosition
-	| WallPromptPosition;
-
-/** Positions each variant accepts. Anything else falls back with a diagnostic. */
-export const PROMPT_VARIANT_POSITIONS = {
-	bar: ['top', 'bottom'],
-	floating: [
-		'bottom-left',
-		'bottom-right',
-		'top-left',
-		'top-right',
-		'bottom-center',
-		'top-center',
-	],
-	wall: ['center'],
-	widget: ['bottom-left', 'bottom-right', 'top-left', 'top-right'],
-} as const satisfies Record<PromptVariant, readonly PromptPosition[]>;
-
-/** Position used when the host supplies none for the variant. */
-export const PROMPT_VARIANT_DEFAULT_POSITION = {
-	bar: 'bottom',
-	floating: 'bottom-left',
-	wall: 'center',
-	widget: 'bottom-right',
-} as const satisfies Record<PromptVariant, PromptPosition>;
-
 /** Host layout and visual choices for a consent surface. */
 export interface SurfacePresentation {
 	layout?: readonly (PresentationAction | readonly PresentationAction[])[];
@@ -75,47 +28,53 @@ export interface SurfacePresentation {
 	/** @default 'row' */
 	direction?: 'row' | 'column';
 	/**
-	 * `compact` sizes buttons to their labels. `balanced` and `strict`
-	 * stretch every button to the full width and stack the groups.
-	 * @default 'compact'
+	 * Action button width. `'fit'` sizes buttons to their labels; `'fill'`
+	 * stretches every button to the full width and stacks the groups.
+	 * @default 'fit'
+	 */
+	buttonWidth?: 'fit' | 'fill';
+	/**
+	 * @deprecated Use {@link buttonWidth} (`'fit'` | `'fill'`). Kept for c15t backwards compatibility.
+	 * `'compact'` maps to `'fit'`; `'balanced'` and `'strict'` map to `'fill'`.
 	 */
 	uiProfile?: 'balanced' | 'compact' | 'strict';
-	/** @deprecated Use `blocking` to control scroll, focus and backdrop together. */
-	scrollLock?: boolean;
-	/** @deprecated Use `blocking` to control scroll, focus and backdrop together. */
-	trapFocus?: boolean;
-	/**
-	 * Controls backdrop, scroll lock and focus trapping together. Explicit
-	 * `blocking` takes precedence over the deprecated scroll/focus options.
-	 * Notices never block. Choice walls always block. Preferences default to
-	 * blocking; other prompts default to non-blocking.
-	 */
-	blocking?: boolean;
 }
 
-/** Presentation of the first interaction required by a policy. */
-export interface PromptPresentation extends SurfacePresentation {
-	/**
-	 * Shape of the prompt. Defaults to `floating`. A notice cannot use `wall`.
-	 */
-	variant?: PromptVariant;
-	/**
-	 * Where the surface sits. Must be valid for the resolved variant; an
-	 * invalid pair falls back to the variant default with a diagnostic.
-	 */
-	position?: PromptPosition;
-}
+/**
+ * Presentation of the first interaction required by a policy: its Card,
+ * Banner or Drawer (`container`), `edgeStyle` and `blockUntilChoice`.
+ * `blockUntilChoice` is the prompt's one blocking option.
+ */
+export interface PromptPresentation
+	extends SurfacePresentation, ConsentLayoutOptions {}
 
 /** Presentation of persistent category preferences. */
 export interface PreferencesPresentation extends SurfacePresentation {
+	/**
+	 * Controls backdrop, scroll lock and focus trapping together. The stock
+	 * dialog always blocks; this reaches the IAB dialog.
+	 * @default true
+	 */
+	blocking?: boolean;
 	/** Initial displayed selections for categories without an explicit receipt. */
 	defaults?: Partial<Record<PolicyConsentCategory, boolean>>;
 }
 
-/** Application-owned presentation; never part of a policy fingerprint. */
+/**
+ * Application-owned presentation; never part of a policy fingerprint. It
+ * overrides the policy's `surface` layout defaults, but not its blocking
+ * constraint.
+ */
 export interface ConsentPresentation {
 	prompt?: PromptPresentation;
 	preferences?: PreferencesPresentation;
+	/**
+	 * Opt-out link form when the active policy carries the `opt-out` right.
+	 * `'privacy-choices'` and `'california-privacy-choices'` always render
+	 * with the CPPA opt-out icon.
+	 * @default 'do-not-sell'
+	 */
+	optOutLink?: OptOutLinkVariant;
 }
 
 /** Mechanical findings for headless hosts and development diagnostics. */
@@ -124,10 +83,7 @@ export interface PresentationDiagnostic {
 		| 'forbidden-action'
 		| 'required-action-restored'
 		| 'equivalent-prominence-overridden'
-		| 'invalid-variant'
-		| 'invalid-position'
-		| 'blocking-forbidden'
-		| 'blocking-required';
+		| 'removed-option';
 	actions: PresentationAction[];
 	message: string;
 }
@@ -149,31 +105,38 @@ export interface ResolvedConsentPresentation {
 	 * Hosts remain responsible for disclosure and persistent access.
 	 */
 	preferenceControls: Exclude<PolicyRight, 'disclosure'>[];
+	/** Resolved opt-out link form. Defaults to `'do-not-sell'`. */
+	optOutLink: OptOutLinkVariant;
 	direction: 'row' | 'column';
+	buttonWidth: 'fit' | 'fill';
+	/** @deprecated Use {@link buttonWidth}. Kept for c15t backwards compatibility. */
 	uiProfile: 'balanced' | 'compact' | 'strict';
-	scrollLock: boolean;
-	trapFocus: boolean;
 	shouldFillActions: boolean;
-	/** Resolved shape of the surface. */
-	variant: PromptVariant;
-	/** Resolved position, always valid for `variant`. */
-	position: PromptPosition;
 	/**
-	 * `host` when the position came from presentation or an override,
-	 * `default` when the variant default filled it. Adapters may mirror a
-	 * defaulted corner for right-to-left text; a host position is final.
+	 * Backdrop, scroll lock, focus trap and no outside dismissal, resolved.
+	 * On the prompt it is `container.desktop.blocking`: both viewports
+	 * resolve blocking the same way. Where the policy forbids blocking, as
+	 * under an opt-out model, nothing blocks (BNR-13).
 	 */
-	positionSource: 'host' | 'default';
-	/** Backdrop, scroll lock, focus trap and no outside dismissal, resolved. */
 	blocking: boolean;
+	/**
+	 * Card, Banner or Drawer layout for the prompt, resolved for desktop and
+	 * for phone (see `PHONE_LAYOUT_QUERY`). `null` on the preferences
+	 * surface.
+	 */
+	container: {
+		desktop: ResolvedConsentLayout;
+		phone: ResolvedConsentLayout;
+	} | null;
 }
 
 /**
- * Layout used when the host supplies none: reject and accept share one
- * group at equal prominence, and every other allowed action (customize on
- * the prompt, save in preferences, dismiss on a notice) follows on its
- * own. With the default `compact` profile and customize as the default
- * primary, that renders as `[reject] [accept] ---- [customize]` on one row.
+ * Layout used when the host supplies none: customize leads on its own,
+ * reject and accept share one group at equal prominence, and every other
+ * allowed action (save in preferences, dismiss on a notice) follows on its
+ * own. With the default `compact` profile that renders as
+ * `[customize] ---- [reject] [accept]` on one row. A policy never sets the
+ * order.
  */
 const defaultLayout = function defaultLayout(
 	allowedActions: PresentationAction[]
@@ -182,8 +145,11 @@ const defaultLayout = function defaultLayout(
 		(action): action is PresentationAction =>
 			allowedActions.includes(action as PresentationAction)
 	);
-	const rest = allowedActions.filter((action) => !choicePair.includes(action));
-	return choicePair.length > 0 ? [choicePair, ...rest] : rest;
+	const lead = allowedActions.filter((action) => action === 'customize');
+	const rest = allowedActions.filter(
+		(action) => action !== 'customize' && !choicePair.includes(action)
+	);
+	return [...lead, ...(choicePair.length > 0 ? [choicePair] : []), ...rest];
 };
 
 const resolveRequiredGroups = function resolveRequiredGroups(
@@ -251,108 +217,123 @@ const resolvePreferenceControls = function resolvePreferenceControls(
 		: [];
 };
 
-/** Resolve focus, scrolling and backdrop as one mode. */
-const resolveBlocking = (
-	options: SurfacePresentation,
-	variant: PromptVariant,
-	notice: boolean,
-	preferences: boolean,
-	diagnostics: PresentationDiagnostic[]
-): boolean => {
-	// Legacy controls select one mode, never independent partial modes.
-	const legacyBlocking =
-		options.scrollLock === false || options.trapFocus === false
-			? false
-			: (options.scrollLock ?? options.trapFocus);
-	let blocking =
-		options.blocking ?? legacyBlocking ?? (preferences || variant === 'wall');
-	if (notice && blocking) {
-		blocking = false;
-		diagnostics.push({
-			actions: [],
-			code: 'blocking-forbidden',
-			message: 'A notice prompt is never blocking; blocking was disabled.',
-		});
-	} else if (!preferences && variant === 'wall' && !blocking) {
-		blocking = true;
-		diagnostics.push({
-			actions: [],
-			code: 'blocking-required',
-			message: 'The wall variant is always blocking; blocking was enabled.',
-		});
+/**
+ * The blocking the host asks for, in tier order: the override first, then
+ * the provider's presentation. The prompt reads `blockUntilChoice`,
+ * preferences read `blocking`.
+ */
+const requestedTierBlocking = function requestedTierBlocking(
+	override: PromptPresentation & PreferencesPresentation,
+	presentation: ConsentPresentation | undefined,
+	surface: 'prompt' | 'preferences'
+): boolean | undefined {
+	for (const tier of [override, presentation?.[surface]]) {
+		const explicit =
+			surface === 'prompt'
+				? (tier as PromptPresentation | undefined)?.blockUntilChoice
+				: (tier as PreferencesPresentation | undefined)?.blocking;
+		if (explicit !== undefined) {
+			return explicit;
+		}
 	}
-	return blocking;
-};
-
-const isValidPromptPosition = function isValidPromptPosition(
-	variant: PromptVariant,
-	position: PromptPosition
-): boolean {
-	return (PROMPT_VARIANT_POSITIONS[variant] as readonly string[]).includes(
-		position
-	);
+	return undefined;
 };
 
 /**
- * Resolve the surface geometry. Variant comes first, position is validated
- * against it, and blocking is forced by the prompt kind or, on the prompt
- * surface, by the variant.
+ * Resolve the prompt's Card, Banner or Drawer layout for both viewports.
+ *
+ * Precedence, highest first:
+ *
+ * 1. The policy's `surface.blocking`, a hard constraint `resolveLayout`
+ *    applies whatever the host asks for.
+ * 2. An experiment arm or component override.
+ * 3. The provider's `presentation`.
+ * 4. The policy's `surface.container` and `surface.edgeStyle`, defaults
+ *    for installs without host presentation.
+ * 5. The SDK default, an inset Card in the `start` corner.
+ *
+ * Edge style arrives merged in `options`; the blocking request arrives
+ * decided per tier.
  */
-const resolveSurfaceGeometry = function resolveSurfaceGeometry(
+const resolvePromptContainer = function resolvePromptContainer(
 	options: PromptPresentation,
-	notice: boolean,
-	preferences: boolean,
+	requested: boolean | undefined,
+	policy: ResolvedPolicyRule
+): NonNullable<ResolvedConsentPresentation['container']> {
+	// `options` merges the tiers, so an override's container wins over the
+	// provider's. A malformed `null` is forwarded so the resolver reports it.
+	const container: ConsentContainer | undefined =
+		options.container === undefined
+			? policy.surface?.container
+			: options.container;
+	// The policy's edge style is a default for banners and drawers. A card
+	// is always inset, so on a card it stays silent instead of reporting
+	// `edge-style-ignored` for a choice the host never made.
+	const policyEdgeStyle =
+		typeof container === 'object' &&
+		container !== null &&
+		container.type !== 'card'
+			? policy.surface?.edgeStyle
+			: undefined;
+	const input = {
+		blockUntilChoice: requested,
+		blockingConstraint: policy.surface?.blocking,
+		container,
+		edgeStyle: options.edgeStyle ?? policyEdgeStyle,
+		model: policy.model,
+		prompt: policy.prompt,
+	};
+	return {
+		desktop: resolveLayout({ ...input, viewport: 'desktop' }),
+		phone: resolveLayout({ ...input, viewport: 'phone' }),
+	};
+};
+
+/**
+ * Blocking on the preferences surface: the host's request, else blocking.
+ * The policy's prompt constraint doesn't apply to preferences.
+ */
+const resolvePreferencesBlocking = function resolvePreferencesBlocking(
+	requested: boolean | undefined
+): boolean {
+	return requested ?? true;
+};
+
+/**
+ * Prompt options this version removed, with what replaces each. A site
+ * upgrading with one left in place gets a development warning instead of
+ * an option that silently does nothing.
+ */
+const REMOVED_PROMPT_OPTIONS = {
+	blocking: 'blockUntilChoice',
+	position: 'container',
+	variant: 'container',
+} as const;
+
+const reportRemovedPromptOptions = function reportRemovedPromptOptions(
+	tiers: readonly unknown[],
 	diagnostics: PresentationDiagnostic[]
-): Pick<
-	ResolvedConsentPresentation,
-	'variant' | 'position' | 'positionSource' | 'blocking'
-> {
-	const defaultVariant: PromptVariant = preferences ? 'wall' : 'floating';
-	let variant = preferences
-		? defaultVariant
-		: (options.variant ?? defaultVariant);
-	if (notice && variant === 'wall') {
-		variant = 'floating';
-		diagnostics.push({
-			actions: [],
-			code: 'invalid-variant',
-			message: 'A notice cannot use a blocking wall; using floating.',
-		});
-	}
-	if (
-		preferences &&
-		(options.variant !== undefined || options.position !== undefined)
-	) {
-		diagnostics.push({
-			actions: [],
-			code: 'invalid-variant',
-			message:
-				'Preferences use a centered dialog; variant and position are prompt options.',
-		});
-	}
-	const defaultPosition = PROMPT_VARIANT_DEFAULT_POSITION[variant];
-	let position: PromptPosition = defaultPosition;
-	let positionSource: 'host' | 'default' = 'default';
-	if (!preferences && options.position !== undefined) {
-		if (isValidPromptPosition(variant, options.position)) {
-			({ position } = options);
-			positionSource = 'host';
-		} else {
-			diagnostics.push({
-				actions: [],
-				code: 'invalid-position',
-				message: `Position "${options.position}" is not valid for the ${variant} variant; using "${defaultPosition}".`,
-			});
+): void {
+	const found = new Set<keyof typeof REMOVED_PROMPT_OPTIONS>();
+	for (const tier of tiers) {
+		if (typeof tier !== 'object' || tier === null) {
+			continue;
+		}
+		for (const option of Object.keys(
+			REMOVED_PROMPT_OPTIONS
+		) as (keyof typeof REMOVED_PROMPT_OPTIONS)[]) {
+			if ((tier as Record<string, unknown>)[option] !== undefined) {
+				found.add(option);
+			}
 		}
 	}
-	const blocking = resolveBlocking(
-		options,
-		variant,
-		notice,
-		preferences,
-		diagnostics
-	);
-	return { blocking, position, positionSource, variant };
+	for (const option of found) {
+		diagnostics.push({
+			actions: [],
+			code: 'removed-option',
+			message: `presentation.prompt.${option} was removed and does nothing; use ${REMOVED_PROMPT_OPTIONS[option]} instead.`,
+		});
+	}
 };
 
 /**
@@ -361,6 +342,7 @@ const resolveSurfaceGeometry = function resolveSurfaceGeometry(
  * @returns Ordered controls, required actions, rights and diagnostics.
  */
 export const resolveConsentPresentation =
+	// oxlint-disable-next-line complexity -- Each branch resolves one presentation field against the policy.
 	function resolveConsentPresentation(input: {
 		policy: ResolvedPolicyRule;
 		surface: 'prompt' | 'preferences';
@@ -372,13 +354,15 @@ export const resolveConsentPresentation =
 		>;
 	}): ResolvedConsentPresentation {
 		const preferences = input.surface === 'preferences';
-		const options: PromptPresentation = {
-			...input.presentation?.[input.surface],
-			...Object.fromEntries(
+		const override: PromptPresentation & PreferencesPresentation =
+			Object.fromEntries(
 				Object.entries(input.override ?? {}).filter(
 					([, value]) => value !== undefined
 				)
-			),
+			);
+		const options: PromptPresentation = {
+			...input.presentation?.[input.surface],
+			...override,
 		};
 		// Prompt actions constrain the first layer; persistent preferences are a separate right.
 		const constraints = preferences
@@ -397,6 +381,12 @@ export const resolveConsentPresentation =
 		const equivalentActions: PresentationAction[][] =
 			constraints.equivalent.map((group) => [...group]);
 		const diagnostics: PresentationDiagnostic[] = [];
+		if (!preferences) {
+			reportRemovedPromptOptions(
+				[input.presentation?.prompt, input.override],
+				diagnostics
+			);
+		}
 		const actionGroups = resolveRequiredGroups(
 			allowedActions,
 			requiredActions,
@@ -442,26 +432,39 @@ export const resolveConsentPresentation =
 				});
 			}
 		}
-		const notice = !preferences && input.policy.prompt === 'notice';
 		const direction = options.direction ?? 'row';
-		// `compact` sizes buttons to their labels so the default split layout
-		// reads as one row; `balanced` and `strict` fill and stack instead.
-		const uiProfile = options.uiProfile ?? 'compact';
-		const geometry = resolveSurfaceGeometry(
-			options,
-			notice,
-			preferences,
-			diagnostics
+		// `'fit'` (legacy `'compact'`) sizes buttons to their labels so the default
+		// split layout reads as one row; `'fill'` (legacy `'balanced'`/`'strict'`)
+		// fills and stacks instead.
+		const buttonWidth: 'fit' | 'fill' =
+			options.buttonWidth ??
+			(options.uiProfile === 'strict' || options.uiProfile === 'balanced'
+				? 'fill'
+				: 'fit');
+		const uiProfile =
+			options.uiProfile ?? (buttonWidth === 'fill' ? 'balanced' : 'compact');
+		const requested = requestedTierBlocking(
+			override,
+			input.presentation,
+			input.surface
 		);
-		const scrollLock = geometry.blocking;
-		const trapFocus = geometry.blocking;
+		const container = preferences
+			? null
+			: resolvePromptContainer(options, requested, input.policy);
+		const blocking =
+			container === null
+				? resolvePreferencesBlocking(requested)
+				: container.desktop.blocking;
 		return {
-			...geometry,
 			actionGroups,
 			allowedActions,
+			blocking,
+			buttonWidth,
+			container,
 			diagnostics,
 			direction,
 			equivalentActions,
+			optOutLink: input.presentation?.optOutLink ?? 'do-not-sell',
 			orderedActions,
 			preferenceControls: resolvePreferenceControls(
 				input.policy.rights,
@@ -472,9 +475,7 @@ export const resolveConsentPresentation =
 			primaryActions,
 			requiredActions,
 			rights: input.policy.rights,
-			scrollLock,
-			shouldFillActions: uiProfile === 'strict' || uiProfile === 'balanced',
-			trapFocus,
+			shouldFillActions: buttonWidth === 'fill',
 			uiProfile,
 		};
 	};

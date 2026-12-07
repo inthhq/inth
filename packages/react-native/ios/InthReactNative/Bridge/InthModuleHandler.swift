@@ -77,6 +77,12 @@ public struct InthBridgeError: Error, Equatable, Sendable {
         message: "This platform has no App Tracking Transparency, so there was nothing to ask. Tracking readiness reads as unsupported here, which means the platform adds no gate and the Inth decision alone decides; on Android that is permanent, because the advertising identifier sits behind Google Play services rather than a system prompt."
     )
 
+    /// The age is not `{}` or a range of whole years.
+    public static let unreadableAge = InthBridgeError(
+        code: "INTH_AGE_REJECTED",
+        message: "The age could not be read: send {} for unknown, or atLeast and below in whole years. Nothing was changed."
+    )
+
     /// The core refused to re-resolve policy.
     public static let refreshFailed = InthBridgeError(
         code: "INTH_REFRESH_FAILED",
@@ -87,6 +93,27 @@ public struct InthBridgeError: Error, Equatable, Sendable {
     public static let identifyFailed = InthBridgeError(
         code: "INTH_IDENTIFY_FAILED",
         message: "The subject could not be identified."
+    )
+
+    /// The session gate state is not a `NativeSessionGateState` this build reads. The
+    /// stored one was dropped, so the pre-JS gate reads closed until the next write.
+    public static let unreadableSessionGateState = InthBridgeError(
+        code: "INTH_SESSION_GATE_STATE_REJECTED",
+        message: "The session gate state could not be read, so the stored one was dropped and the pre-JS gate reads closed."
+    )
+
+    /// The session gate state did not reach storage, or there is no store to write it to.
+    /// An older state is not left behind to answer for it, so the pre-JS gate reads closed.
+    public static let sessionGateStateNotStored = InthBridgeError(
+        code: "INTH_SESSION_GATE_STATE_NOT_STORED",
+        message: "The session gate state could not be stored, so the pre-JS gate reads closed until the next write."
+    )
+
+    /// The stored session gate state could not be removed, so the pre-JS gate may still
+    /// read it.
+    public static let sessionGateStateNotCleared = InthBridgeError(
+        code: "INTH_SESSION_GATE_STATE_NOT_CLEARED",
+        message: "The stored session gate state could not be removed, so the pre-JS gate may still read contract 2."
     )
 }
 
@@ -144,6 +171,9 @@ public struct InthModuleHandler {
     /// copy that a second caller sees.
     public let trackingController: InthTrackingController
 
+    /// Where `setSessionGateState` writes. Injectable so a test can use a memory store.
+    public let gateStore: @Sendable () -> InthPolicyGateStore?
+
     public init(
         startCore: @escaping @Sendable () -> Bool = { InthReactNativeBootstrap.start() },
         trackingPlatformStatus: @escaping @Sendable () -> InthTrackingPlatformStatus? = { InthTracking.platformStatus() },
@@ -161,9 +191,11 @@ public struct InthModuleHandler {
                 completion: completion
             )
         },
-        trackingController: InthTrackingController? = nil
+        trackingController: InthTrackingController? = nil,
+        gateStore: @escaping @Sendable () -> InthPolicyGateStore? = { InthPolicyGateStore.shared }
     ) {
         self.startCore = startCore
+        self.gateStore = gateStore
         self.trackingPlatformStatus = trackingPlatformStatus
         self.trackingPromptStringPresent = trackingPromptStringPresent
         self.trackingPrompt = trackingPrompt
@@ -201,7 +233,7 @@ public struct InthModuleHandler {
         }
         return InthPayload.snapshot(snapshot, fallbackLanguage: deviceLanguage,
             iabConsent: additions.0, iabAcceptAll: additions.1, iabPresentation: additions.2,
-            iabMarketingPurposes: additions.3, iabCustomVendors: additions.4)
+            iabMarketingPurposes: additions.3, iabCustomVendors: additions.4, unclaimed: core?.unclaimed)
     }
 
     /// The `getWebViewConsent()` payload: `{ state, token, key }`.
@@ -296,6 +328,86 @@ public struct InthModuleHandler {
         core.dismissNotice()
     }
 
+    /// Declare categories used at runtime, a JSON array of names. Local only, so nothing
+    /// to reject; a body that is not a list of names is ignored.
+    public func registerConsentCategories(_ json: String) {
+        guard ensureCore(), let core = Inth.current,
+              let categories = InthPayload.parseCategoryList(json)
+        else { return }
+        core.registerConsentCategories(categories)
+    }
+
+    /// The `getOptOutState()` payload. Without a core, nothing is offered or held.
+    public func optOutStatePayload() -> String {
+        guard ensureCore(), let core = Inth.current else { return InthPayload.optOutState(.unavailable) }
+        return InthPayload.optOutState(core.optOutState())
+    }
+
+    /// Exercise every opt-out right, answering the `OptOutResult` payload.
+    public func optOut(_ request: String) async -> String {
+        guard ensureCore(), let core = Inth.current else {
+            return InthPayload.optOutRefused(InthPayload.reasonNotBootstrapped)
+        }
+        return InthPayload.optOutResult(await core.optOut(uiSource: InthPayload.parseOptOutRequest(request)))
+    }
+
+    /// Lift every exercised opt-out right, answering the `OptInResult` payload.
+    public func optIn(_ request: String) async -> String {
+        guard ensureCore(), let core = Inth.current else {
+            return InthPayload.optInResult(ok: false, reason: InthPayload.reasonNotBootstrapped)
+        }
+        let result = await core.optIn(uiSource: InthPayload.parseOptOutRequest(request))
+        return InthPayload.optInResult(ok: result.ok, reason: result.reason?.rawValue)
+    }
+
+    /// Whether a purpose, service or operation's gate is open, as `{ allowed }`. Closed
+    /// without a core and for a target that is not one.
+    public func hasPayload(_ target: String) -> String {
+        guard let parsed = InthPayload.parseHasTarget(target), ensureCore(), let core = Inth.current else {
+            return InthPayload.gateAnswer(false)
+        }
+        return InthPayload.gateAnswer(core.has(parsed))
+    }
+
+    /// Whether the committed TC String allows an IAB vendor a purpose, as `{ allowed }`.
+    public func iabAllowedPayload(vendorId: Int, purposeId: Int, basis: String) -> String {
+        guard ensureCore(), let core = Inth.current else { return InthPayload.gateAnswer(false) }
+        let legal: IABLegalBasis = basis == "legitimateInterest" ? .legitimateInterest : .consent
+        return InthPayload.gateAnswer(core.isIABAllowed(vendorId: vendorId, purposeId: purposeId, basis: legal))
+    }
+
+    /// Whether the committed Additional Consent string allows a provider, as `{ allowed }`.
+    public func adTechProviderAllowedPayload(_ providerId: Int) -> String {
+        guard ensureCore(), let core = Inth.current else { return InthPayload.gateAnswer(false) }
+        return InthPayload.gateAnswer(core.isAdTechProviderAllowed(providerId))
+    }
+
+    /// Set the person's age and re-resolve the policy for it.
+    public func setAge(_ json: String) async -> Result<Void, InthBridgeError> {
+        guard let age = InthPayload.parseAgeInput(json) else { return .failure(.unreadableAge) }
+        guard ensureCore(), let core = Inth.current else { return .failure(.notBootstrapped) }
+        do {
+            try await core.setAge(age)
+            return .success(())
+        } catch {
+            return .failure(.refreshFailed)
+        }
+    }
+
+    /// The vendors the app declared in code, as `{ vendors }`.
+    public func codeVendorsPayload() -> String {
+        guard ensureCore(), let core = Inth.current else { return InthPayload.codeVendors([]) }
+        return InthPayload.codeVendors(core.codeVendors())
+    }
+
+    /// Switch code-declared vendors on or off on this device, answering `{ ok }`.
+    public func saveCodeVendors(_ json: String) -> String {
+        guard let decisions = InthPayload.parseCodeVendorDecisions(json), ensureCore(), let core = Inth.current else {
+            return InthPayload.codeVendorsSaved(false)
+        }
+        return InthPayload.codeVendorsSaved(core.saveCodeVendors(decisions))
+    }
+
     /// Re-resolve policy and replay the offline queue.
     ///
     /// The contract says the JS-facing `refresh` covers the queue too, and the core's
@@ -335,17 +447,75 @@ public struct InthModuleHandler {
         return .success(())
     }
 
+    /// Store the contract-2 session's gate state for the pre-JS gate.
+    ///
+    /// Needs no core: the state is the JavaScript session's, and the core never reads it.
+    public func setSessionGateState(_ json: String) -> Result<Void, InthBridgeError> {
+        guard let store = gateStore() else { return .failure(.sessionGateStateNotStored) }
+        let data = Data(json.utf8)
+        guard InthPolicyGateStore.parse(data) != nil else {
+            store.clear()
+            return .failure(.unreadableSessionGateState)
+        }
+        guard store.save(data) else {
+            store.clear()
+            return .failure(.sessionGateStateNotStored)
+        }
+        return .success(())
+    }
+
+    /// Remove the contract-2 session's gate state, so the pre-JS gate reads contract 1.
+    ///
+    /// Succeeds when nothing is stored, including when there is no store to hold one.
+    public func clearSessionGateState() -> Result<Void, InthBridgeError> {
+        guard let store = gateStore() else { return .success(()) }
+        return store.clear() ? .success(()) : .failure(.sessionGateStateNotCleared)
+    }
+
     /// Start the core if it is not running.
     ///
     /// - Returns: `true` when a core exists afterwards, so a caller can answer deny-all
     ///   rather than pretend.
     @discardableResult
     public func ensureCore() -> Bool {
-        Inth.current != nil || startCore()
+        Inth.current != nil || startLatch.start(startCore)
     }
+
+    /// Whether `startCore` already refused. A refusal is a configuration fact (a missing
+    /// or refused project URL, a retired key, the opt-out) that holds for the life of the
+    /// process, so it is answered once rather than re-read and re-logged on every read
+    /// the JavaScript side makes. A core the app installs later is still found first.
+    private let startLatch = InthStartLatch()
 
     /// The device language, used when the snapshot has none.
     public var deviceLanguage: String {
         Locale.preferredLanguages.first ?? InthPayload.defaultLanguage
+    }
+}
+
+/// Runs a core start once until it succeeds, and remembers a refusal.
+///
+/// The lock also serialises two threads that read before any core exists, the JS thread's
+/// synchronous reads and the module queue's commands, so only one of them starts a core.
+final class InthStartLatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var refused = false
+
+    /// Start with `start` unless it refused before.
+    ///
+    /// - Parameter start: The start, which returns whether a core is running.
+    /// - Returns: Whether a core is running now.
+    func start(_ start: () -> Bool) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if Inth.current != nil {
+            return true
+        }
+        if refused {
+            return false
+        }
+        let started = start()
+        refused = !started
+        return started
     }
 }

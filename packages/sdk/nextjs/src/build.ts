@@ -1,10 +1,10 @@
-import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
 	DEFERRED_SHEET_SPECIFIERS,
+	findUserConfig,
 	GENERATED_MODULE_ID,
 	readBuildEnv,
 	readBuildEnvEntry,
@@ -46,14 +46,6 @@ const GENERATED_SPECIFIERS = ['@inth/nextjs/generated', GENERATED_MODULE_ID];
 
 /** The specifier the package imports the app's `inth.config.ts` through. */
 const USER_CONFIG_SPECIFIER = '@inth/nextjs/user-config';
-
-/** Config files looked up at the project root, in this order. */
-const USER_CONFIG_FILES = [
-	'inth.config.ts',
-	'inth.config.mts',
-	'inth.config.js',
-	'inth.config.mjs',
-];
 
 /**
  * Packages whose imports of {@link GENERATED_SPECIFIERS} and
@@ -103,19 +95,6 @@ const resolveSheetFiles = function resolveSheetFiles(): SheetFiles[] {
 			return [];
 		}
 	});
-};
-
-/** The app's `inth.config.*` at the project root, or `undefined`. */
-const findUserConfig = function findUserConfig(
-	root: string
-): string | undefined {
-	for (const name of USER_CONFIG_FILES) {
-		const file = join(root, name);
-		if (existsSync(file)) {
-			return file;
-		}
-	}
-	return undefined;
 };
 
 /**
@@ -304,8 +283,8 @@ const withConsentAliases = function withConsentAliases(
 };
 
 /**
- * Finds the app's `inth.config.ts` and fetches the deployment's consent
- * manifest before Next.js builds or starts dev.
+ * Finds the app's `inth.config.ts` and fetches the deployment's schema-3
+ * consent manifest before Next.js builds or starts dev.
  *
  * `inth.config.ts` (or `.mts`, `.js`, `.mjs`) at the project root is
  * aliased into server and browser bundles, so `InthProvider`,
@@ -418,7 +397,9 @@ export const withConsentManifest =
 				envNames: [BACKEND_URL_ENV],
 				importSource: '@inth/nextjs/static',
 				label: '@inth/nextjs/build',
-				mode: userConfig?.mode,
+				mode: userConfig?.mode as Parameters<
+					typeof writeManifestCacheModule
+				>[1]['mode'],
 				skipReason:
 					resolved.output === 'export'
 						? "a static export (`output: 'export'`) has no server to use it"

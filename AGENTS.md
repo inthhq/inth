@@ -29,3 +29,37 @@ release. Add a tool name to select part of the graph. For example, run
 - [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
 
 <!--VITE PLUS END-->
+
+<!-- BEGIN:turborepo-agent-rules -->
+
+# This is NOT the Turborepo you know
+
+Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
+
+Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
+
+This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
+<!-- END:turborepo-agent-rules -->
+
+## CI & Caching
+
+When editing `turbo.json`, `vercel.json`, `tools/ci/**`, `.github/workflows/**`,
+`.github/actions/**`, or `package.json` scripts/dependencies, read the
+`inth-ci-performance` skill (`.agents/skills/inth-ci-performance/SKILL.md`):
+
+- Edit managed Vercel CI tasks in `tools/ci/vercel-ci/ci.config.ts`, then run
+  `pnpm ci:sync` and `pnpm ci:check` (`//#ci:check` on Vercel CI). Never
+  hand-edit generated `ci:*` entries in root `package.json` or `turbo.json`.
+- Never add `"cache": false` to root (`//#...`) Vercel CI tasks; give them
+  explicit `inputs`, `outputs: []`, and `dependsOn` for upstream builds so
+  Vercel CI skips booting containers on cache hits and shards never race builds.
+- Add `!$TURBO_ROOT$/<dir>/node_modules/**` to cross-package `$TURBO_ROOT$`
+  input globs, and keep test files out of `#build` inputs.
+- Register every new testable `packages/sdk/*` workspace in `SDK_TEST_GROUPS`
+  (`tools/ci/vercel-ci/ci.config.ts`, enforced by `pnpm ci:check`), aim to keep
+  individual CI tasks under ~3 minutes (Android Gradle/Robolectric is the main
+  exception), and pass `--disable-dev-shm-usage` to multi-worker Playwright
+  Chromium suites in CI containers (such as `apps/parity-runner/playwright.config.ts`).
+- Verify hash counts and isolation locally with `turbo run ... --dry=json`
+  before pushing.
+

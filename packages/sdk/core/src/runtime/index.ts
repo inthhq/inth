@@ -1,7 +1,11 @@
+import { CONSENT_REQUEST_HEADER_NAMES } from '@inth/sdk-schema/types';
+import type { V3Manifest } from '@inth/sdk-schema/v3';
+
+import type { HostedMode } from '../modes';
 import type {
 	ClearOnRevocationHandle,
 	ClearOnRevocationOptions,
-} from '../modules/clear-on-revocation/types';
+} from '../modules/clear-on-revocation/clear-on-revocation.model';
 /**
  * `@inth/sdk/runtime` — the framework-agnostic consent runtime.
  *
@@ -38,28 +42,39 @@ import { createIframeBlocker } from '../modules/iframe-blocker';
 import type {
 	NetworkBlockerHandle,
 	NetworkBlockerOptions,
-} from '../modules/network-blocker/types';
+} from '../modules/network-blocker/network-blocker.model';
 import { createPersistence } from '../modules/persistence';
 import { watchRevocationReload } from '../modules/revocation-reload';
 import { createScriptLoader } from '../modules/script-loader';
 import { createWindowDebug } from '../modules/window-debug';
+import { resolveManifestTerritory } from '../session/client-state';
+import { createManifestTransport } from '../session/manifest';
+import { policies } from '../session/policies';
+import type { PoliciesOptions } from '../session/policies';
+import { createV2Transport } from '../session/transport';
+import type { FetchLike } from '../session/transport';
+import { readHostedMode } from '../transports/hosted-modes.model';
+import { manifestFactories } from '../transports/manifest-modes.model';
+import { projectUrlOfManifest } from '../transports/manifest-url.model';
 import { hosted } from '../transports/mode';
 import { assembleConsentRuntime } from './assemble';
-import { connectConsentSource } from './controls';
-import { mountRuntimeIAB } from './iab-mount';
-import { lazyRuntimeModule } from './lazy-module';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeModules,
 	ConsentRuntimeOptions,
+	RuntimeManifestMode,
 	WithProjectUrl,
-} from './types';
+} from './consent-runtime.model';
+import { connectConsentSource } from './controls';
+import { lazyRuntimeModule } from './lazy-runtime-module';
+import { loadManifestRuntime } from './manifest-runtime-loader';
+import { mountRuntimeIAB } from './mount-runtime-iab';
+import { mountAgentOnDemand } from './on-demand-agent';
+import { createSessionRuntimeWith } from './session-runtime';
 
-export { createConsentProviderRuntime } from './provider-runtime';
-export { streamPrefetch } from './streamed-prefetch';
 export { connectConsentSource } from './controls';
 export type { ConsentControlOptions } from './controls';
-export { inferConsentCategories } from './runtime-kernel';
+export { inferConsentCategories } from './create-runtime-kernel';
 
 export type {
 	ExternalConsentSource,
@@ -79,27 +94,31 @@ export type {
 	GPPModuleLoader,
 	RuntimeGPPOptions,
 	RuntimeIABOptions,
+	RuntimeContract,
+	RuntimeManifestMode,
 	RuntimeNetworkBlockerOptions,
 	RuntimePersistenceOptions,
 	RuntimePrefetch,
 	StreamedPrefetch,
 	RuntimeScriptLoaderOptions,
 	WithProjectUrl,
-} from './types';
-export type { WireRuntimeCallbacksOptions } from './callbacks';
-export { wireRuntimeCallbacks } from './callbacks';
+} from './consent-runtime.model';
+export type { WireRuntimeCallbacksOptions } from './wire-runtime-callbacks';
+export { wireRuntimeCallbacks } from './wire-runtime-callbacks';
 export type {
 	IABModuleLoader,
 	IABSurfaceActions,
 	LazyIABFactory,
 } from './lazy-iab';
-export { isIABConfigured } from './iab-options';
+export { isIABConfigured } from './is-iab-configured';
 export { createLazyIABFactory, iabSurfaceActions } from './lazy-iab';
-export { lazyRuntimeModule } from './lazy-module';
-export { mountRuntimeIAB } from './iab-mount';
-export type { RuntimeIABMountOptions } from './iab-mount';
-export { mountRuntimeGPP } from './gpp-mount';
-export type { RuntimeGPPMountOptions } from './gpp-mount';
+export { lazyRuntimeModule } from './lazy-runtime-module';
+export { loadManifestRuntime } from './manifest-runtime-loader';
+export { mountRuntimeIAB } from './mount-runtime-iab';
+export type { RuntimeIABMountOptions } from './mount-runtime-iab';
+export type { RuntimeAgentMountOptions } from '../agent/types';
+export { mountRuntimeGPP } from './mount-runtime-gpp';
+export type { RuntimeGPPMountOptions } from './mount-runtime-gpp';
 
 const loadClearOnRevocation = function loadClearOnRevocation(
 	options: ClearOnRevocationOptions
@@ -146,8 +165,206 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 	createScriptLoader,
 	createWindowDebug,
 	hostedMode: (projectUrl) => hosted({ projectUrl }),
+	loadManifestRuntime,
+	mountAgent: mountAgentOnDemand,
 	mountIAB: mountRuntimeIAB,
 	watchRevocationReload,
+};
+
+interface PlainHostedMode extends HostedMode {
+	readonly projectUrl?: string;
+	readonly property?: string;
+	readonly fetch?: typeof globalThis.fetch;
+	readonly headers?: Record<string, string>;
+	readonly initUrl?: string;
+}
+
+const isPlainHostedMode = (
+	mode: ConsentRuntimeOptions['mode']
+): mode is PlainHostedMode =>
+	typeof mode === 'object' &&
+	mode !== null &&
+	'type' in mode &&
+	mode.type === 'hosted';
+
+const isManifestMode = (
+	mode: ConsentRuntimeOptions['mode']
+): mode is RuntimeManifestMode => {
+	if (mode === undefined || mode === null) {
+		return false;
+	}
+	if (typeof mode === 'function') {
+		return (
+			manifestFactories.has(mode) &&
+			mode.kind !== 'custom' &&
+			'type' in mode &&
+			mode.type === 'manifest'
+		);
+	}
+	return typeof mode === 'object' && 'type' in mode && mode.type === 'manifest';
+};
+
+const isV3ManifestSnapshot = (value: unknown): value is V3Manifest =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { schema?: unknown }).schema === 3;
+
+const extractHostedModeOptions = function extractHostedModeOptions(
+	mode: ConsentRuntimeOptions['mode']
+): PlainHostedMode | undefined {
+	if (typeof mode === 'function') {
+		const factoryOptions = readHostedMode(mode);
+		return factoryOptions ? { ...factoryOptions, type: 'hosted' } : undefined;
+	}
+	return isPlainHostedMode(mode) ? mode : undefined;
+};
+
+const INIT_HEADER_ALLOWLIST = new Set<string>(CONSENT_REQUEST_HEADER_NAMES);
+
+const allowedInitHeaders = function allowedInitHeaders(
+	headers: Record<string, string> | undefined
+): Record<string, string> | undefined {
+	if (!headers) {
+		return undefined;
+	}
+	const allowed: Record<string, string> = {};
+	let hasAny = false;
+	for (const [name, value] of Object.entries(headers)) {
+		const normalized = name.toLowerCase();
+		if (INIT_HEADER_ALLOWLIST.has(normalized)) {
+			allowed[normalized] = value;
+			hasAny = true;
+		}
+	}
+	return hasAny ? allowed : undefined;
+};
+
+const hostedSessionOptions = function hostedSessionOptions(
+	options: ConsentRuntimeOptions,
+	hostedOptions: PlainHostedMode
+): ConsentRuntimeOptions | null {
+	const projectUrl =
+		options.projectUrl ??
+		(typeof hostedOptions.projectUrl === 'string'
+			? hostedOptions.projectUrl
+			: undefined);
+	if (
+		projectUrl === undefined &&
+		options.enabled !== false &&
+		!options.consentSource
+	) {
+		return null;
+	}
+	const sessionOptions: PoliciesOptions = {};
+	if (projectUrl !== undefined) {
+		const initHeaders = allowedInitHeaders(hostedOptions.headers);
+		const initUrl =
+			typeof hostedOptions.initUrl === 'string' &&
+			hostedOptions.initUrl.length > 0
+				? hostedOptions.initUrl
+				: undefined;
+		sessionOptions.backendURL = projectUrl;
+		// With nothing custom, the session builds its default transport, which
+		// answers the first `/init` from the page's inline prefetch.
+		if (
+			hostedOptions.fetch !== undefined ||
+			initHeaders !== undefined ||
+			initUrl !== undefined
+		) {
+			sessionOptions.transport = createV2Transport({
+				backendURL: projectUrl,
+				fetch: hostedOptions.fetch as FetchLike | undefined,
+				...(initHeaders !== undefined && { initHeaders }),
+				...(initUrl !== undefined && { initUrl }),
+			});
+		}
+	}
+	if (typeof hostedOptions.property === 'string') {
+		sessionOptions.property = hostedOptions.property;
+	}
+	return {
+		...options,
+		contract: policies(sessionOptions),
+		projectUrl,
+	};
+};
+
+const manifestSessionOptions = function manifestSessionOptions(
+	options: ConsentRuntimeOptions,
+	mode: RuntimeManifestMode
+): ConsentRuntimeOptions | null {
+	const projectUrl =
+		options.projectUrl ??
+		(typeof mode.projectUrl === 'string' ? mode.projectUrl : undefined) ??
+		(typeof mode.manifestUrl === 'string' && mode.manifestUrl
+			? projectUrlOfManifest(mode.manifestUrl)
+			: undefined);
+	if (projectUrl === undefined) {
+		return options.enabled === false || options.consentSource ? options : null;
+	}
+	const territory = resolveManifestTerritory(mode, options.overrides);
+	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
+		backendURL: projectUrl,
+		fetch: mode.fetch as FetchLike | undefined,
+		headers: mode.headers,
+	};
+	if (typeof mode.manifestUrl === 'string' && mode.manifestUrl.length > 0) {
+		manifestOptions.manifestUrl = mode.manifestUrl;
+	}
+	if (territory !== undefined) {
+		manifestOptions.territory = territory;
+	}
+	if (mode.source !== 'runtime' && isV3ManifestSnapshot(mode.snapshot)) {
+		manifestOptions.snapshot = mode.snapshot;
+	}
+	const sessionOptions: PoliciesOptions = {
+		backendURL: projectUrl,
+		transport: createManifestTransport(manifestOptions),
+	};
+	if (typeof mode.property === 'string') {
+		sessionOptions.property = mode.property;
+	}
+	return {
+		...options,
+		contract: policies(sessionOptions),
+		projectUrl,
+	};
+};
+
+/**
+ * Resolves `options` for the schema-3 policies session runtime, or returns
+ * `null` when {@link assembleConsentRuntime} owns the options instead.
+ *
+ * - An explicit `contract`: policies session runtime as-is.
+ * - Omitted `mode` with `projectUrl`: policies session runtime with default
+ *   hosted transport.
+ * - `mode: hosted()` / `hosted({ projectUrl, property, fetch, headers })`
+ *   (plain data from `@inth/sdk/modes` or factory from `@inth/sdk/transports`):
+ *   policies session runtime over `createV2Transport`.
+ * - `mode: manifest(...)` (plain data from `@inth/sdk` / `@inth/sdk/modes` or
+ *   `BrowserManifestModeFactory` from `@inth/sdk/transports/manifest-browser`):
+ *   policies session runtime over `createManifestTransport`.
+ * - `testing()`, a custom `ProviderTransportFactory`, or missing
+ *   `projectUrl` when enabled: {@link assembleConsentRuntime}.
+ */
+const resolveSessionRuntimeOptions = function resolveSessionRuntimeOptions(
+	options: ConsentRuntimeOptions
+): ConsentRuntimeOptions | null {
+	if (options.contract !== undefined) {
+		return options;
+	}
+	const { mode } = options;
+	if (mode === undefined) {
+		return options.projectUrl === undefined ? null : options;
+	}
+	const hostedOptions = extractHostedModeOptions(mode);
+	if (hostedOptions !== undefined) {
+		return hostedSessionOptions(options, hostedOptions);
+	}
+	if (isManifestMode(mode)) {
+		return manifestSessionOptions(options, mode);
+	}
+	return null;
 };
 
 /**
@@ -159,12 +376,17 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
  * its props uses `createConsentProviderRuntime`, which adds `update()`, the
  * `enabled` toggle, a streamed `prefetch` and a choice of module loading.
  *
+ * A site that passes a `projectUrl`, `contract`, `mode: hosted(...)`, or
+ * `mode: manifest(...)` runs on the policies session runtime. Callers that
+ * pass `testing()` or a custom transport factory keep the
+ * contract-1 runtime.
+ *
  * Construction preserves the prepared server snapshot. Storage hydration and
  * browser privacy-signal activation happen on start.
  *
  * Nothing else happens until {@link ConsentRuntime.start} is called.
  *
- * @throws {Error} When the options select no transport factory.
+ * @throws {Error} When enabled with no `contract` and no transport factory (`projectUrl` or `mode`).
  *
  * @example
  * ```ts
@@ -172,7 +394,7 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
  *   createIAB,
  *   projectUrl: '/api/inth',
  *   iab: { cmpId: 123 },
- *   scripts: [{ category: 'measurement', id: 'ga', src: '...' }],
+ *   scripts: [{ category: 'analytics', id: 'ga', src: '...' }],
  * });
  * runtime.start();
  * // ... later
@@ -182,5 +404,8 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 export const createConsentRuntime = function createConsentRuntime(
 	options: WithProjectUrl<ConsentRuntimeOptions>
 ): ConsentRuntime {
-	return assembleConsentRuntime(options, defaultRuntimeModules).runtime;
+	const sessionOptions = resolveSessionRuntimeOptions(options);
+	return sessionOptions === null
+		? assembleConsentRuntime(options, defaultRuntimeModules)
+		: createSessionRuntimeWith(sessionOptions, defaultRuntimeModules);
 };

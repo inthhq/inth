@@ -1,10 +1,5 @@
 // #region docs:experiment-consent title="src/consent.tsx"
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/react';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/react';
 import type { InthProviderCallbacks } from '@inth/react';
 import { defineExperiment } from '@inth/react/engine';
 import type { ReactNode } from 'react';
@@ -13,11 +8,18 @@ import { scripts } from './scripts';
 
 const projectUrl = 'https://your-project.inth.app';
 
-// `control` is the stock banner. `wall` blocks the page until the visitor
-// chooses.
+// `control` uses your base theme. `bold` tests higher-contrast primary buttons
+// and tighter corners.
 const bannerExperiment = defineExperiment({
-	arms: { wall: { prompt: { variant: 'wall' } } },
-	id: 'banner-shape',
+	arms: {
+		bold: {
+			theme: {
+				colors: { primary: '#0a0a0a', primaryHover: '#262626' },
+				radius: { lg: '4px' },
+			},
+		},
+	},
+	id: 'banner-theme',
 });
 
 const pushToDataLayer = (event: Record<string, unknown>) => {
@@ -58,7 +60,7 @@ export const Consent = ({
 	 * The arm your flag provider resolved. Omit it to let Inth pick, or pass
 	 * `off` to leave this visitor out of the experiment.
 	 */
-	arm?: 'control' | 'wall' | 'off';
+	arm?: 'control' | 'bold' | 'off';
 	children: ReactNode;
 }) => (
 	<InthProvider
@@ -71,9 +73,8 @@ export const Consent = ({
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

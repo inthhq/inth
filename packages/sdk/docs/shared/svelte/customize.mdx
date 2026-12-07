@@ -36,11 +36,10 @@ slots:
 
 | Component | Slots |
 | --- | --- |
-| `ConsentBanner` | `consentBanner`, `consentBannerCard`, `consentBannerHeader`, `consentBannerTitle`, `consentBannerDescription`, `consentBannerFooter`, `consentBannerFooterSubGroup`, `consentBannerRights`, `consentBannerRightLink`, `consentBannerTag`, `consentBannerOverlay` |
-| `ConsentDialog` | `consentDialog`, `consentDialogCard`, `consentDialogHeader`, `consentDialogTitle`, `consentDialogDescription`, `consentDialogContent`, `consentDialogTag` |
-| `ConsentWidget` | `consentWidget`, `consentWidgetFooter`, `consentWidgetFooterSubGroup`, `consentWidgetTag` |
-| `ConsentDialogTrigger` | `consentDialogTrigger`, `consentDialogTriggerIcon` |
-| `IABConsentBanner` | `iabConsentBanner`, `iabConsentBannerTag`, `iabConsentBannerOverlay` |
+| `ConsentBanner` | `consentBanner`, `consentBannerOverlay`, `consentBannerCard`, `consentBannerHeader`, `consentBannerTitle`, `consentBannerDescription`, `consentBannerExpand`, `consentBannerRightsRow`, `consentBannerSaveButton`, `consentBannerFooter`, `consentBannerFooterSubGroup`, `consentBannerRightLink` |
+| `ConsentWidget` | `consentWidget`, `consentWidgetOptOut`, `consentWidgetOptOutStatus`, `consentWidgetAccordion`, `consentWidgetFooter`, `consentWidgetFooterSubGroup` |
+| `ConsentBannerTrigger` | `consentBannerTrigger`, `consentBannerTriggerIcon` |
+| `IABConsentBanner` | `iabConsentBanner`, `iabConsentBannerOverlay` |
 | `ConsentGate` | `consentGate`, `consentGateTitle`, `consentGateButton` |
 | Buttons in every component | `buttonPrimary`, `buttonSecondary` |
 
@@ -72,54 +71,36 @@ const theme = {
 A per-action entry overrides `primary`, which overrides `default`. The policy
 decides which action is primary.
 
-## Change the banner shape and position
+## Change the banner container
 
-Set the shape on the banner itself, or for every surface with the provider's
-`presentation` prop:
+Configure the banner's container (Card, Banner, or Drawer), position, edge
+style, and blocking per region or as the site default in your policy in the
+Inth Dashboard. The policies session ignores `container`, `edgeStyle`, and
+`blockUntilChoice` under `presentation.prompt`.
 
-{/* example: fragment */}
-
-```svelte
-<ConsentBanner variant="bar" position="bottom" />
-```
-
-| `variant` | Positions |
+| Container | Positions |
 | --- | --- |
-| `floating` | `bottom-left` (default), `bottom-right`, `top-left`, `top-right`, `bottom-center`, `top-center` |
-| `bar` | `bottom` (default), `top` |
-| `widget` | `bottom-right` (default), `bottom-left`, `top-left`, `top-right` |
-| `wall` | `center` |
+| `{ type: 'card', position }` | `start` (default), `end`, `center` |
+| `{ type: 'banner', edge }` | `bottom` (default), `top` |
+| `{ type: 'drawer', side }` | `bottom` (default), `top`, `start`, `end` |
 
-`blocking` adds a backdrop, locks scrolling, traps focus and stops outside
-clicks from closing the banner. `layout` and `primaryButton` change the button
-order and emphasis. The policy wins where they conflict. A policy that requires
-a reject button keeps it, whatever the layout says.
+`start` and `end` follow the writing direction. `inset` floats a Banner or
+Drawer off the viewport edges and `flush` runs it edge to edge. When the policy
+enables scroll lock, the banner adds a backdrop, locks scrolling and traps
+focus until the visitor chooses; a centred Card always blocks.
 
 ## Change the copy
 
-For one banner, the text props on `ConsentBanner`, such as `title` and
-`rejectButtonText`, replace the copy in every mode:
-
-{/* example: fragment */}
-
-```svelte
-<ConsentBanner title="Your privacy" rejectButtonText="Reject optional" />
-```
-
-For site-wide copy, pass the provider's `i18n` messages. In `testing()` mode
-they merge over the bundled English copy. In `hosted()` mode they merge over
-the backend's copy for the same language, key by key, so keys you leave out
-keep the wording from your Inth project.
-[Translations](./translations) covers both, the message keys and switching
-languages. [Copy and translations](/docs/customization/translations) covers
-wording for each action.
+Banner copy comes from your policy in the Inth Dashboard. For site-wide
+language settings or non-banner surfaces, see [Translations](./translations) and
+[Copy and translations](/docs/customization/translations).
 
 ## Turn off animations
 
 `disableAnimation` on the provider turns off the banner and dialog animations,
-and the same prop on `ConsentBanner`, `ConsentDialog`, `IABConsentBanner` or
-`IABConsentDialog` overrides it for one surface. Left unset, the provider
-follows the visitor's reduced motion setting.
+and the same prop on `ConsentBanner` or `IABConsentBanner` overrides it for
+one surface. Left unset, the provider follows the visitor's reduced motion
+setting.
 [Motion and animation](/docs/customization/motion) covers the duration and
 easing tokens.
 

@@ -11,10 +11,9 @@ consent choices, apply theme tokens, and load permitted vendor scripts in Vue.
 
 | What | Directive |
 | --- | --- |
-| Requests to Inth's `/v1/consent/records`, plus `/v1/consent/init` (`hosted()`) or `/v1/consent/manifest` (`manifest({ source: 'runtime' })`) | `connect-src` |
-| Code-split chunks such as the manifest resolver and non-English copy | `script-src 'self'` |
+| Requests to Inth's `/v1/consent/init`, `/v1/consent/state`, `/v1/consent/commands`, `/v1/consent/impressions`, and `/v1/consent/manifest` / `/v1/consent/wording` | `connect-src` |
+| Code-split chunks such as the manifest resolver and wording chunks | `script-src 'self'` |
 | `<script>` elements created by the script loader for `scripts` | `script-src` |
-| Inline `<script>` added to `index.html` by `consentManifest()` to prefetch `/v1/consent/init` | `script-src` with a nonce or hash |
 | Vendor scripts, frames, images, and API calls | `script-src`, `frame-src`, `img-src`, `connect-src` per vendor |
 | Bundled component CSS from Vite | `style-src 'self'` |
 | Inline `<style id="inth-css-vars">` element for theme tokens in `<head>` | `style-src` |
@@ -48,13 +47,6 @@ script, add `'strict-dynamic'` to `script-src` or list those hosts explicitly.
 app.use(inth, { mode: hosted(), nonce, scripts });
 ```
 
-The plugin `nonce` does not apply to the early `/v1/consent/init` script injected into
-`index.html`. If your server injects per-request nonces, configure Vite's
-`html.cspNonce` placeholder and replace it per response. On a static host,
-allow that script by copying its `sha256-...` hash from the browser's
-`Refused to execute inline script` console error. If blocked, the app still
-sends `/v1/consent/init` after mounting.
-
 ## Allow styles
 
 Vite bundles component CSS into your production stylesheet, which
@@ -75,5 +67,5 @@ CSSOM, which does not require a CSP rule.
 Enforce the CSP (not report-only) and load the app. Confirm your theme colors
 render and no `Refused to connect`, `Refused to load the script`, or
 `Refused to apply inline style` error references Inth or an allowed vendor.
-Click **Accept All** and confirm vendor scripts load and `POST /v1/consent/records`
+Click **Accept All** and confirm vendor scripts load and `POST /v1/consent/commands`
 succeeds.

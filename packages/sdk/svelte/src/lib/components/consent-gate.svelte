@@ -1,23 +1,29 @@
 <script lang="ts">
-	import type { AllConsentNames } from '@inth/sdk/engine';
+	import type { AllConsentNames, HasTarget } from '@inth/sdk/engine';
 	import styles from '@inth/sdk/ui/styles/components/consent-gate';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 
-	import { getConsentContext, getThemeContext } from '../context.svelte';
+	import { getConsentContext } from '../get-consent-context.svelte';
+	import { getThemeContext } from '../get-theme-context';
+	import { getSessionSurface } from '../session-binding';
 	import { CONSENT_GATE_SHEETS } from '../surface-styles';
 	import ConsentButton from './action-button.svelte';
 	import SurfaceStyles from './surface-styles.svelte';
 
 	let {
 		category,
+		target,
 		children,
 		placeholder,
 		noStyle: localNoStyle,
 		class: className,
 	}: {
-		category: AllConsentNames;
+		/** Purpose name to gate on (e.g. `'analytics'`, `'marketing'`). */
+		category?: AllConsentNames;
+		/** Explicit session gate target (`{ purpose }`, `{ service }`, `{ operation }`). */
+		target?: HasTarget;
 		children?: Snippet;
 		placeholder?: Snippet;
 		noStyle?: boolean;
@@ -28,48 +34,65 @@
 	const theme = getThemeContext();
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
-	const hasConsent = $derived(
-		consent.state.effectivePermissions[category] ?? false
-	);
-	// Under a strict policy that leaves the category out, no choice can
-	// allow the content, so the placeholder says so and offers no button.
-	const policyBlocked = $derived.by(() => {
-		const { scope, scopeMode } = consent.snapshot.policyRule;
-		return (
-			scopeMode === 'strict' &&
-			category !== 'necessary' &&
-			// A normalized scope lists categories; a raw wildcard covers them all.
-			!(scope as readonly string[]).includes('*') &&
-			!scope.includes(category)
-		);
+	const surface = getSessionSurface();
+	const gateTarget = $derived(target ?? category);
+	const hasConsent = $derived.by(() => {
+		if (gateTarget === undefined) {
+			return false;
+		}
+		return surface ? surface.has(gateTarget) : consent.state.has(gateTarget);
 	});
 
-	// The preferences the button opens list this category.
 	$effect(() => {
-		consent.kernel.set.registerConsentCategories([category]);
+		if (category) {
+			consent.kernel.set.registerConsentCategories([category]);
+		}
 	});
 
 	const translations = $derived(consent.state.copy);
-	const gateTitle = $derived(
-		(
+	const categoryLabel = $derived(
+		category
+			? (translations.consentTypes?.[category]?.title ?? (category as string))
+			: 'required'
+	);
+	const policyBlocked = $derived.by(() => {
+		if (!category || category === 'necessary') {
+			return false;
+		}
+		void surface?.state;
+		const sessionGates = (
+			surface?.session as
+				| {
+						readonly gates?: ReadonlyMap<
+							string,
+							{ readonly reasons?: readonly { readonly kind: string }[] }
+						>;
+				  }
+				| undefined
+		)?.gates;
+		const gate =
+			sessionGates?.get(`purpose:${category}`) ??
+			consent.state.gates?.get(`purpose:${category}`);
+		return (
+			gate?.reasons?.some((reason) => reason.kind === 'prohibited') === true
+		);
+	});
+	const gateTitle = $derived.by(() => {
+		if (policyBlocked) {
+			return (
+				translations.consentGate?.policyBlocked ??
+				"This content is unavailable under your region's consent policy."
+			);
+		}
+		return (
 			translations.consentGate?.title ??
 			'Accept {category} consent to view this content.'
-		).replace(
-			'{category}',
-			translations.consentTypes?.[category]?.title ?? (category as string)
-		)
-	);
-	const policyBlockedMessage = $derived(
-		translations.consentGate?.policyBlocked ??
-			"This content is unavailable under your region's consent policy."
-	);
+		).replace('{category}', categoryLabel);
+	});
 	const gateActionButton = $derived(
 		(
 			translations.consentGate?.actionButton ?? 'Enable {category} consent'
-		).replace(
-			'{category}',
-			translations.consentTypes?.[category]?.title ?? (category as string)
-		)
+		).replace('{category}', categoryLabel)
 	);
 
 	const placeholderStyle = $derived(
@@ -88,9 +111,6 @@
 			noStyle
 		)
 	);
-	// Goes on top of `buttonPrimary`. The button applies that slot's class
-	// itself, but a `style` passed here replaces its style attribute, so the
-	// two slot styles are merged first.
 	const buttonStyle = $derived(
 		resolveStyles('consentGateButton', theme.theme, { noStyle }, noStyle)
 	);
@@ -137,7 +157,7 @@
 				style={toStyleAttributeValue(titleStyle.style)}
 				data-testid="consent-gate-title"
 			>
-				{policyBlocked ? policyBlockedMessage : gateTitle}
+				{gateTitle}
 			</div>
 			{#if !policyBlocked}
 				<ConsentButton

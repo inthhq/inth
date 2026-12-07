@@ -2,21 +2,22 @@ export {
 	defaultTranslationConfig,
 	detectBrowserLanguage,
 	mergeTranslationConfigs,
-	policyRulePresets,
 	prepareTranslationConfig,
 } from '@inth/sdk/engine';
 export type {
 	AllConsentNames,
 	ClearOnRevocationConfig,
-	ConsentType,
-	I18nConfig,
-	LegalLinks,
-	Translations,
 	ConsentKernel,
+	ConsentPresentation,
 	ConsentSnapshot,
 	ConsentState,
+	ConsentType,
+	ExperimentArmName,
+	ExperimentAssignment,
 	GlobalVendorList,
-	InitResponse,
+	HasCondition,
+	HasTarget,
+	I18nConfig,
 	KernelActiveUI,
 	KernelBranding,
 	KernelConfig,
@@ -25,28 +26,37 @@ export type {
 	KernelModel,
 	KernelOverrides,
 	KernelTranslations,
-	KernelTransport,
 	KernelUser,
-	LocationResponse,
+	LegalLinks,
 	NonIABVendor,
-	PolicyRule,
-	PolicyScopeMode,
-	ConsentMode,
-	HostedModeFactory,
-	HostedModeOptions,
-	ProviderTransportContext,
-	ProviderTransportFactory,
-	ProviderTransportKind,
+	OptOutLinkIcon,
+	OptOutLinkVariant,
+	OptOutResult,
+	PresentationAction,
+	ResolvedConsentPresentation,
 	SavePayload,
 	SaveResult,
-	TranslationsResponse,
+	Script,
+	ScriptCallbackInfo,
+	TCData,
+	TCDataOutsideTCF,
+	Translations,
 } from '@inth/sdk/engine';
-export { createConsentRuntime } from '@inth/sdk/runtime';
+export { policies } from '@inth/sdk/session';
+export type {
+	ConsentSession,
+	ConsentSessionOptions,
+	PoliciesOptions,
+	SessionSnapshot,
+	V2Transport,
+} from '@inth/sdk/session';
+export { createSessionConsentRuntime as createConsentRuntime } from './create-owned-runtime';
 export type {
 	ConsentRuntime,
 	ConsentRuntimeIABFactory,
 	ConsentRuntimeIABHandle,
 	ConsentRuntimeOptions,
+	RuntimeContract,
 } from '@inth/sdk/runtime';
 export * from '@inth/sdk/ui/primitives';
 export * from '@inth/sdk/ui/styles/primitives';
@@ -61,37 +71,49 @@ export type {
 	Theme,
 	TypographyTokens,
 } from '@inth/sdk/ui/theme';
+export { defineTheme, generateThemeCSS } from '@inth/sdk/ui/theme';
 export { focusTrap } from './actions/focus-trap';
 export { portal } from './actions/portal';
 export { scrollLock } from './actions/scroll-lock';
-export { default as ConsentBanner } from './components/prompt.svelte';
+export { default as ConsentBanner } from './components/prompt/prompt.svelte';
+export { default as ConsentBannerTrigger } from './components/panel-trigger.svelte';
 export { default as ConsentButton } from './components/action-button.svelte';
-export { default as ConsentDialog } from './components/deferred-panel.svelte';
-export { default as ConsentDialogLink } from './components/panel-link.svelte';
-export { default as ConsentDialogTrigger } from './components/panel-trigger.svelte';
 export { default as InthProvider } from './components/inth-provider.svelte';
 export { default as ConsentWidget } from './components/preferences.svelte';
 export { default as ConsentGate } from './components/consent-gate.svelte';
-export { default as IABConsentBanner } from './components/iab-prompt.svelte';
-export { default as IABConsentDialog } from './components/iab-panel.svelte';
+export { default as IABConsentBanner } from './components/iab/iab-prompt.svelte';
+export { default as OptOutConfirmation } from './components/confirmation/deferred-opt-out-confirmation.svelte';
+export { default as PrivacyChoicesLink } from './components/privacy-choices-link.svelte';
+export type {
+	ConsentManagerState,
+	HeadlessConsentSurfaceState,
+	SvelteIABState,
+} from './consent-context.model';
 export {
 	getConsentKernel,
 	getConsentManager,
+	getConsentStore,
 	getHeadlessConsent,
 	getIAB,
 	getSnapshot,
-	type HeadlessConsentSurfaceState,
-	type SvelteIABState,
-} from './context.svelte';
+} from './get-headless-consent';
+export {
+	getConsentSession,
+	setConsentSession,
+	type ConsentSessionStore,
+	type SessionControl,
+	type SvelteConsentSession,
+} from './session.svelte';
 export {
 	getEventDispatcher,
 	type EventDispatcher,
 	type EventProperties,
 	type GetEventDispatcherOptions,
-} from './event-dispatcher';
+} from './get-event-dispatcher';
 export {
 	Accordion,
 	Collapsible,
+	Control,
 	Dialog,
 	Portal,
 	PreferenceItem,
@@ -102,44 +124,23 @@ export type {
 	ConsentManagerOptions,
 	InthProviderCallbacks,
 	ProviderIABOptions,
+	SvelteConsentMode,
 	SvelteUIOptions,
 	UseNetworkBlockerOptions,
 	UsePersistenceOptions,
 	UseScriptLoaderOptions,
-} from './types';
-export type { DialogPreload } from './dialog-warming';
-export type { ConsentTesting } from '@inth/sdk/testing';
-export type { ManifestModeOptions } from './transports/manifest';
+} from './manager-options.model';
+export type { SerializedFirstPaint } from './first-paint.model';
+export type { DialogPreload } from './warm-dialog';
+export type { ConsentTesting, SvelteTestingMode } from './testing';
+export type {
+	ManifestModeOptions,
+	SvelteManifestMode,
+} from './transports/manifest';
 export { manifest } from './transports/manifest';
 export { hosted, type HostedMode } from '@inth/sdk/modes';
-export type { BrowserManifestModeFactory } from '@inth/sdk/transports/manifest-browser';
-
-export type { ConsentManagerState, ConsentDraftState } from './context.svelte';
 export {
-	resolveActionLabels,
-	resolveConsentPresentation,
-	resolvePreferenceControlLabels,
-	resolvePromptCopy,
-} from '@inth/sdk/engine';
-export type {
-	ConsentPresentation,
-	PreferenceControl,
-	PresentationAction,
-	PromptCopy,
-	ResolvedConsentPresentation,
-} from '@inth/sdk/engine';
-
-// Engine types the guides use; the helpers are in the `engine` entry.
-export type {
-	CategoryDecision,
-	ExperimentArmName,
-	ExperimentAssignment,
-	PrefetchOptions,
-	ResolvedVendor,
-	Script,
-	ScriptCallbackInfo,
-	TCData,
-	TCDataOutsideTCF,
-	Vendor,
-} from '@inth/sdk/engine';
-export { defineTheme, generateThemeCSS } from '@inth/sdk/ui/theme';
+	defineConsentConfig,
+	type ConsentConfig,
+	type DefinedConsentConfig,
+} from './config';

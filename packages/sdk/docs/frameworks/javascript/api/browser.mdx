@@ -10,7 +10,7 @@ Reference for the `@inth/sdk` browser client in bundled JavaScript apps.
 
 | Import | What it gives you |
 | --- | --- |
-| `@inth/sdk` | `init`, `createConsentClient`, `mountConsentUI`, stock banner, dialog and trigger (`projectUrl` required; optional `mode`: `manifest()` or `hosted()`). |
+| `@inth/sdk` | `init`, `createConsentClient`, `mountSessionUI`, stock banner, dialog and trigger (`projectUrl` required; optional `mode`: `manifest()` or `hosted()`). |
 | `@inth/sdk/hosted` | Stock UI and client for hosted mode only (excludes manifest transport code). |
 | `@inth/sdk/testing` | `testing()` mode for tests (throws in production builds). |
 | `@inth/sdk/headless` | Browser client with no stock UI or CSS (`mountUI()` throws). |
@@ -63,16 +63,23 @@ if `<body>` is not ready). Subsequent `start()` calls are no-ops. See
 | Member | Returns | Use it for |
 | --- | --- | --- |
 | `ready()` | `Promise<ConsentSnapshot>` | Wait for policy resolution before checking returning-visitor choices. |
-| `has(condition)` | `boolean` | Whether a category or condition (`{ or: ['measurement', 'marketing'] }`) is allowed now. |
-| `hasConsented()` | `boolean` | Whether the visitor answered the prompt. |
+| `has(condition)` | `boolean` | Whether a category or condition (`{ or: ['analytics', 'marketing'] }`) is allowed now. |
+| `hasDecided()` | `boolean` | Whether the visitor answered the prompt. |
 | `getSnapshot()` | `ConsentSnapshot` | Full frozen state; see [snapshot reference](/docs/frameworks/javascript/api/snapshot). |
+| `getOptOutState()` | `OptOutState` | Merged opt-out display state and receipt for the current snapshot and local receipt data. |
 | `subscribe(listener)` | `() => void` | Receive each new snapshot; returns an unsubscribe function. |
 | `on(event, listener)` | `() => void` | Listen to `ready`, `consent`, `ui` or `error`. |
-| `consentCategories` | `AllConsentNames[]` | Categories displayed in canonical order (`necessary`, `functionality`, `measurement`, `experience`, `marketing`) within policy scope. |
+| `consentCategories` | `AllConsentNames[]` | Categories displayed in canonical order (`necessary`, `functionality`, `analytics`, `experience`, `marketing`) within policy scope. |
 
 Gate code on `has()` / `effectivePermissions`; report visitor decisions from
-`hasConsented()` / `explicitChoice`. See
+`hasDecided()` / `explicitChoice`. See
 [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
+
+### Opt-out state fields
+
+`getOptOutState()` returns an `OptOutState` object with these fields. Listen to `client.on('consent', ...)` or `client.subscribe(...)` to read updated opt-out state after `client.optOut()` or a backend answer.
+
+<include src="../../../shared/opt-out-state-fields.mdx" />
 
 ## Record a choice
 
@@ -82,9 +89,10 @@ Call these only from user interactions:
 | --- | --- | --- |
 | `acceptAll()` | `Promise<SaveResult>` | Allows all offered categories (under IAB, confirms declared vendor processing; categories without declared consent purposes stay denied). See [categories under an IAB policy](/docs/concepts/consent-state#categories-under-an-iab-policy). |
 | `rejectAll()` | `Promise<SaveResult>` | Denies every optional category offered. |
-| `save(consents)` | `Promise<SaveResult>` | Saves named categories (`{ measurement: true }`). Resolves `{ ok: false }` under IAB; use `saveIAB()`. |
+| `save(consents)` | `Promise<SaveResult>` | Saves named categories (`{ analytics: true }`). Resolves `{ ok: false }` under IAB; use `saveIAB()`. |
 | `saveIAB()` | `Promise<SaveResult>` | Confirms IAB choices on `runtime.iab` (IAB entry only). |
 | `dismissNotice()` | `Promise<NoticeDismissResult>` | Acknowledges a notice without granting consent. |
+| `optOut()` | `Promise<OptOutResult>` | Under an opt-out policy, records a durable opt-out in one step. When it turns off a category that was allowed and `reloadOnConsentRevoked` is enabled, it waits up to one second, counted from when the choice is stored on the device, for the opt-out request, reloads the page, and shows the confirmation receipt once on the new page. Otherwise it opens the confirmation receipt without waiting on the network, showing the covered scope, backend-confirmed rights, recorded time and selectable local reference. Under any other policy, opens the preference dialog and resolves `{ ok: false, reason: 'not-available' }`. |
 | `identify(user)` | `Promise<void>` | Links the consent record to `{ externalId, identityProvider?, identityToken? }`, where `identityToken` verifies the link on the server. Failures emit `error`. |
 
 Saves apply locally and close the active surface before the network request
@@ -95,7 +103,7 @@ background.
 
 | Method | What it does |
 | --- | --- |
-| `showBanner()`, `openDialog()`, `closeDialog()` | Switch active UI surface without recording consent. |
+| `showBanner()`, `openDialog()`, `closeConsentUI()` | Switch active UI surface without recording consent. |
 | `setLanguage(code)` | Updates language and re-resolves copy; see [translations](/docs/frameworks/javascript/translations). |
 | `setOverrides(overrides)` | Merges `country`, `region`, `language` and `gpc` overrides (`undefined` clears a key). |
 | `mountUI(options?)` | Unmounts and remounts stock UI with new options (throws in headless entry). |
@@ -142,22 +150,22 @@ config callbacks.
 
 | Export | What it does |
 | --- | --- |
-| `hosted`, `manifest` | Mode factories; see [transports](/docs/frameworks/javascript/transports). |
-| `manifestNeedsLocation(manifest)` | Returns whether regional rules require location to resolve without `/v1/consent/init`. |
+| `hosted`, `manifest`, `policies` | Mode factories and session contract options; see [transports](/docs/frameworks/javascript/transports). |
 | `activateGatedScripts(snapshot, root?, options?)` | Activates allowed `text/plain` tags under `root` (`options.nonce` enforces nonce matching). |
-| `mountConsentUI(client, options?)` | Mounts stock UI for a client. |
+| `mountSessionUI(client, options?)` | Mounts stock UI for a client. |
+| `createPrivacyChoicesLink(client, options?)` | Creates a policy-driven footer privacy link with the opt-out icon. |
 | `ACTION_ATTRIBUTE`, `PREFERENCES_HASH`, `CATEGORY_ATTRIBUTE`, `ACTIVATED_ATTRIBUTE` | `'data-inth-action'`, `'#inth-preferences'`, `'data-inth-category'` and `'data-inth-activated'`. |
 | `version` | Package version string. |
 
 TypeScript exports include `ConsentClient`, `ConsentClientOptions`,
 `ConsentUIOptions`, `ConsentBannerOptions`, `ConsentDialogOptions`,
-`ConsentTriggerOptions`, `ConsentClientEventMap`, `ConsentSnapshot`,
-`ConsentState` and `HostedConsentClientOptions` (from `@inth/sdk/hosted`).
+`ConsentClientEventMap`, `ConsentSnapshot`,
+`ConsentState`, `OptOutState` and `HostedConsentClientOptions` (from `@inth/sdk/hosted`).
 
 ## Check it works
 
 1. Run `await consent.ready()` and confirm `resolution.status === 'matched'`.
-2. Click **Reject All** and verify `consent.hasConsented()` is `true` while
-   `consent.has('measurement')` is `false`.
-3. Call `consent.openDialog()` and confirm **Analytics** (`measurement`) is
+2. Click **Reject All** and verify `consent.hasDecided()` is `true` while
+   `consent.has('analytics')` is `false`.
+3. Call `consent.openDialog()` and confirm **Analytics** (`analytics`) is
    off.

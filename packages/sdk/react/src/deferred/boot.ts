@@ -13,6 +13,9 @@ import {
 	ENDED_RENDERS_LIMIT,
 	PAGE_RENDER_KEY,
 } from '@inth/sdk/runtime/page-globals';
+import type { SessionTaps } from '@inth/sdk/surface-actions/instant-commit';
+
+import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 
 /** Attribute on the `<script type="application/json">` element. @internal */
 export const CONSENT_BOOT_ATTRIBUTE = 'data-inth-boot';
@@ -27,30 +30,68 @@ export interface ConsentBoot {
 	 */
 	r?: ConsentSnapshot;
 	/**
+	 * A policies session's first-layer accept and reject outcomes, which
+	 * the root applies to a tap before its engine loads (`planSessionTap`).
+	 * Absent unless the server resolved a choice first layer.
+	 */
+	t?: SessionTaps;
+	/**
 	 * The server render's id: the page object its inline scripts wrote
 	 * (`pageRender`) belongs to this boot data only when the ids match.
 	 */
 	i?: string;
+	/**
+	 * Projected `PrivacyChoicesLink` state the server rendered from its
+	 * session surface, so deferred roots hydrate the link in place before the
+	 * engine attaches.
+	 */
+	p?: PrivacyChoicesLinkProjection;
 }
+
+const restoreBootSnapshot = (snapshot: ConsentSnapshot): ConsentSnapshot =>
+	snapshot.translations === undefined
+		? { ...snapshot, translations: null }
+		: snapshot;
 
 /**
  * Reads the snapshots a server render left in the document.
  *
- * @param root - Where to look. Defaults to `document`.
+ * @param root - Where to look. Defaults to `document`, or none on a server.
  * @returns The snapshots, or `null` without a parseable element.
  * @internal
  */
 export const readConsentBoot = function readConsentBoot(
-	root: ParentNode = document
+	root: ParentNode | undefined = typeof document === 'undefined'
+		? undefined
+		: document
 ): ConsentBoot | null {
-	const element = root.querySelector(`script[${CONSENT_BOOT_ATTRIBUTE}]`);
+	// A render on the server, such as the static banner at build time, has
+	// no document and no boot data.
+	const element = root?.querySelector(`script[${CONSENT_BOOT_ATTRIBUTE}]`);
 	const text = element?.textContent;
 	if (!text) {
 		return null;
 	}
 	try {
 		const boot = JSON.parse(text) as ConsentBoot;
-		return boot?.s ? boot : null;
+		if (!boot?.s) {
+			return null;
+		}
+		const s = restoreBootSnapshot(boot.s);
+		let r: ConsentSnapshot | undefined;
+		if (boot.r) {
+			const merged = { ...s, ...boot.r } as ConsentSnapshot;
+			if (
+				!('policyRule' in boot.r) &&
+				merged.resolution?.policy !== null &&
+				merged.resolution?.policy !== undefined
+			) {
+				r = { ...merged, policyRule: merged.resolution.policy };
+			} else {
+				r = merged;
+			}
+		}
+		return r ? { ...boot, r, s } : { ...boot, s };
 	} catch {
 		return null;
 	}
@@ -146,6 +187,8 @@ export const canDeferEngineAfterChoice = function canDeferEngineAfterChoice(
 	return (
 		snapshot.activeUI === 'none' &&
 		snapshot.model !== 'iab' &&
+		!snapshot.userConsentPending &&
+		!snapshot.hasAccountLayer &&
 		!snapshot.externalPermissions &&
 		!snapshot.experimentPending &&
 		!snapshot.experiment
@@ -253,10 +296,28 @@ export const DISPLAY_ONLY_OPTIONS = [
 	'preloadDialog',
 	'presentation',
 	'scrollLock',
+	'streamBanner',
 	'styles',
 	'theme',
 	'trapFocus',
 ] as const;
+
+/**
+ * Whether the root's streamed consent surfaces wait for `state`
+ * (`StreamedConsentSurface`): `state` is a promise, `streamBanner` is not
+ * `false`, and the options do not carry the first paint already as a
+ * payload. The server and the browser ask with the same inputs, so both
+ * render the same boundary.
+ *
+ * @internal
+ */
+export const streamsSurfaces = (
+	state: unknown,
+	options: { firstPaint?: object; streamBanner?: boolean } | undefined
+): state is PromiseLike<unknown> =>
+	options?.streamBanner !== false &&
+	typeof (state as PromiseLike<unknown> | undefined)?.then === 'function' &&
+	!(options?.firstPaint && !('gates' in options.firstPaint));
 
 /** The root props {@link liveRootKey} reads: all of them. @internal */
 export interface LiveRootInputs {

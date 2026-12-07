@@ -1,0 +1,94 @@
+---
+title: ConsentBannerTrigger
+description: Add a floating ConsentBannerTrigger button or multi-action toolbar to a Next.js InthProvider to reopen preferences.
+group: frameworks
+---
+
+## Add the trigger next to the banner
+
+`ConsentBannerTrigger` is a draggable floating button that reopens
+`ConsentBanner` in settings. Mount it inside `InthProvider` from your
+[quickstart](/docs/frameworks/next/quickstart) alongside the banner:
+
+{/* example: fragment */}
+
+```tsx title="components/privacy-trigger.tsx"
+'use client';
+
+import { ConsentBannerTrigger } from '@inth/nextjs';
+
+export function PrivacyTrigger() {
+	return <ConsentBannerTrigger showWhen="after-consent" />;
+}
+```
+
+`showWhen="after-consent"` hides the trigger until the visitor answers the
+banner (default is `always`). The trigger hides automatically when no rule has
+resolved or under `model: 'none'` (unless `rights: ['preferences']` is set),
+and carries `data-inth-rights` and `data-right` (`"opt-out"` or
+`"preferences"`) for styling.
+
+## Props
+
+<import src="../../../shared/react/components/consent-banner-trigger.mdx#props" />
+
+## Configurable toolbar
+
+Use `ConsentBannerTriggerToolbar` inside a `'use client'` component to place
+app-owned actions beside the built-in preferences trigger:
+
+{/* example: fragment */}
+
+```tsx title="components/site-toolbar.tsx (partial)"
+import { ConsentBannerTriggerToolbar } from '@inth/nextjs';
+
+<ConsentBannerTriggerToolbar
+	actions={[
+		{
+			id: 'theme',
+			label: isDark ? 'Switch to light theme' : 'Switch to dark theme',
+			icon: isDark ? <SunIcon /> : <MoonIcon />,
+			pressed: isDark,
+			onSelect: toggleColorScheme,
+		},
+		{
+			id: 'support',
+			label: 'Open support chat',
+			icon: <ChatIcon />,
+			onSelect: openSupportChat,
+		},
+	]}
+	preferences={{ icon: 'fingerprint' }}
+/>;
+```
+
+App-owned `actions` always render regardless of policy state, while `showWhen`
+(`'always'`, `'after-consent'` or `'never'`) controls only the built-in
+preferences button. The preferences button uses "Do Not Sell or Share My Personal Information"
+under opt-out rules and "Manage preferences" otherwise. Set `orientation="vertical"` to stack actions vertically:
+
+```tsx
+<ConsentBannerTriggerToolbar orientation="vertical" actions={toolbarActions} />;
+```
+
+### Toolbar props
+
+<import src="../../../shared/react/components/consent-banner-trigger.mdx#toolbar-props" />
+
+### Toolbar styling
+
+Override toolbar slots in `options.components.trigger` (`toolbar`,
+`toolbarItem`, `toolbarIcon`), pass `className` directly on the toolbar or
+individual actions, or pass `noStyle` and style via `data-corner`,
+`data-dragging` and `data-snapping`:
+
+```ts
+const triggerSlots = {
+	toolbar: { className: 'my-toolbar' },
+	toolbarItem: { className: 'my-toolbar-item' },
+	toolbarIcon: { className: 'my-toolbar-icon' },
+};
+
+// In options.components:
+// trigger: triggerSlots
+```

@@ -54,7 +54,7 @@ const buildNativeTables = function buildNativeTables(
 					'necessary',
 					'functionality',
 					'experience',
-					'measurement',
+					'analytics',
 					'marketing',
 				],
 				ok: true,

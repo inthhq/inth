@@ -3,12 +3,7 @@
 import { gtag } from '@inth/integrations/google-tag';
 import { metaPixel } from '@inth/integrations/meta-pixel';
 import { tiktokPixel } from '@inth/integrations/tiktok-pixel';
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import type { InthProviderProps } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
@@ -28,12 +23,11 @@ import './with-consent.css';
  * stand-in so the bench measures when Inth starts them, not a CDN.
  */
 const scripts = [
-	gtag({
-		category: 'measurement',
-		id: 'G-BENCH00001',
-		// gtag has no loader URL option; the script override replaces it.
-		script: { src: `${benchVendorScripts.gtag}?id=G-BENCH00001` },
-	}),
+	{
+		...gtag({ category: 'analytics', id: 'G-BENCH00001' }),
+		// gtag has no loader URL option, so the bench replaces the script's.
+		src: `${benchVendorScripts.gtag}?id=G-BENCH00001`,
+	},
 	metaPixel({
 		pixelId: '100000000000001',
 		scriptSrc: benchVendorScripts['meta-pixel'],
@@ -63,7 +57,7 @@ const options: InthProviderProps['options'] = {
 		'necessary',
 		'functionality',
 		'experience',
-		'measurement',
+		'analytics',
 		'marketing',
 	],
 	theme: {
@@ -97,9 +91,8 @@ export const TypicalInstallConsent = ({
 		<NextjsBenchmarkProbe scenario="typical-install" />
 		{children}
 		<ConsentBanner disableAnimation />
-		<ConsentDialog disableAnimation />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

@@ -11,7 +11,7 @@ Gate Amplitude Browser SDK 2 on [web consent](#web), or sync Amplitude Analytics
 
 ## Web
 
-The `amplitude` helper blocks Amplitude Browser SDK 2 and keeps `window.amplitude` undefined until the visitor grants `measurement` consent. On withdrawal, Inth calls `amplitude.setOptOut(true)`, leaves the SDK mounted, and reloads the page by default.
+The `amplitude` helper blocks Amplitude Browser SDK 2 and keeps `window.amplitude` undefined until the visitor grants `analytics` consent. On withdrawal, Inth calls `amplitude.setOptOut(true)`, leaves the SDK mounted, and reloads the page by default.
 
 ### Configure Amplitude
 
@@ -41,23 +41,23 @@ export const scripts = [amplitude({ apiKey: 'YOUR_PROJECT_API_KEY' })];
 
 ### Loading and revocation
 
-`amplitude` gates on `measurement`. On first grant, Inth creates the Browser SDK 2 queue stub, queues `init(apiKey, initOptions)` and `setOptOut(false)` to clear any opt-out cookie left by an earlier revocation, and loads the SDK.
+`amplitude` gates on `analytics`. On first grant, Inth creates the Browser SDK 2 queue stub, queues `init(apiKey, initOptions)` and `setOptOut(false)` to clear any opt-out cookie left by an earlier revocation, and loads the SDK.
 
 On withdrawal, Inth calls `amplitude.setOptOut(true)` and keeps the script mounted because removing the tag does not stop the running client. Regranting before reload calls `setOptOut(false)` on the existing SDK without loading a second copy.
 
 ### Verify Amplitude
 
-Filter DevTools Network by `cdn.amplitude.com`. Allow `measurement` and confirm `analytics-browser-2.44.4-min.js.gz` loads and a test event reaches Amplitude. Withdraw `measurement`, then allow it again on a reloaded page and confirm events resume.
+Filter DevTools Network by `cdn.amplitude.com`. Allow `analytics` and confirm `analytics-browser-2.44.4-min.js.gz` loads and a test event reaches Amplitude. Withdraw `analytics`, then allow it again on a reloaded page and confirm events resume.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />
 
 ## Mobile
 
-The bundled Amplitude helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` syncs Analytics opt-out with Inth's `measurement` category by default. Pending or denied permission enables opt-out, and a grant disables opt-out. Your app installs Amplitude separately. Swift and Kotlin set the native `optOut` property, while React Native calls `setOptOut`.
+The bundled Amplitude helper in `InthApple`, `inth-android`, and `@inth/react-native/integrations` syncs Analytics opt-out with Inth's `analytics` category by default. Pending or denied permission enables opt-out, and a grant disables opt-out. Your app installs Amplitude separately. Swift and Kotlin set the native `optOut` property, while React Native calls `setOptOut`.
 
 ### Before you start
 
-Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and add `measurement` to your native config and Inth policy. See mobile availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), or [React Native](/docs/frameworks/react-native/availability).
+Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and add `analytics` to your native config and Inth policy. See mobile availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability), or [React Native](/docs/frameworks/react-native/availability).
 
 Install the current [iOS Swift](https://amplitude.com/docs/sdks/analytics/ios/ios-swift-sdk), [Android Kotlin](https://amplitude.com/docs/sdks/analytics/android/android-kotlin-sdk), or [React Native](https://amplitude.com/docs/sdks/analytics/react-native/react-native-sdk) Analytics SDK, not the legacy maintenance library. Initialize Amplitude with `optOut` enabled and configure automatic tracking, ad IDs, location, and session replay separately. For strict startup gating, defer initialization behind a [native startup gate](/docs/frameworks/react-native/native-behaviour) because a JS helper cannot block an earlier native initializer. Expo requires a custom native build, not Expo Go.
 
@@ -134,8 +134,8 @@ Opt-out stops collection of new covered events, but previously queued events can
 ### Verify your app
 
 1. Launch with no saved choice and after Reject all. Confirm opt-out stays enabled.
-2. Grant `measurement` and track a test event. Confirm it arrives.
-3. Withdraw `measurement` and confirm Amplitude drops new events.
+2. Grant `analytics` and track a test event. Confirm it arrives.
+3. Withdraw `analytics` and confirm Amplitude drops new events.
 4. Relaunch after grant and refusal, toggle an unrelated category to confirm no extra opt-out call runs, then reset Amplitude and call `sync()`.
 
 Checked against `@amplitude/analytics-react-native` `1.13.1`, `com.amplitude:analytics-android` `1.37.1`, and `AmplitudeSwift` `1.20.0`. Complete mobile verification for [Swift](/docs/frameworks/swift/verify), [Android](/docs/frameworks/android/verify), or [React Native](/docs/frameworks/react-native/verify) on real devices.

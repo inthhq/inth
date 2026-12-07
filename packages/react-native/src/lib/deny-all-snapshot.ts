@@ -8,12 +8,12 @@
  */
 
 import type { ConsentSnapshot } from '../protocol';
+import type { ConsentState } from '../protocol/consent-vocabulary.model';
+import { CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
 import {
 	DEFAULT_NATIVE_LANGUAGE,
 	defaultNativeOverrides,
-} from '../protocol/overrides';
-import type { ConsentState } from '../protocol/vocabulary';
-import { CONSENT_CATEGORIES } from '../protocol/vocabulary';
+} from '../protocol/native-overrides.model';
 
 /**
  * Error code carried by a fail-closed snapshot built in JavaScript.
@@ -53,6 +53,7 @@ export const denyAllSnapshot = function denyAllSnapshot(
 		location: null,
 		model: 'none',
 		nextDeadline: null,
+		optOut: null,
 		overrides: defaultNativeOverrides(DEFAULT_NATIVE_LANGUAGE),
 		policyPending: true,
 		policySnapshotToken: null,
@@ -60,10 +61,13 @@ export const denyAllSnapshot = function denyAllSnapshot(
 		promptOwedSince: null,
 		promptRequirement: { kind: 'none' },
 		ready: false,
+		refusedServices: [],
 		resolution: { fingerprint: null, policyId: null, status: 'failed' },
 		restrictions: {},
 		revision,
 		subject: null,
+		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
+		unclaimed: null,
 	};
 };

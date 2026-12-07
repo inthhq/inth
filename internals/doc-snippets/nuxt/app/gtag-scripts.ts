@@ -4,6 +4,6 @@ import { gtag } from '@inth/integrations/google-tag';
 export const scripts = [
 	// Was gtag: { id: 'G-XXXXXXXXXX' } in nuxt.config.ts. Move a `gtag.config`
 	// object to the `config` option unchanged.
-	gtag({ category: 'measurement', id: 'G-XXXXXXXXXX' }),
+	gtag({ category: 'analytics', id: 'G-XXXXXXXXXX' }),
 ];
 // #endregion docs:nuxt-gtag-scripts

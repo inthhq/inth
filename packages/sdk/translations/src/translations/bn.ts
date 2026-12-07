@@ -1,4 +1,4 @@
-import type { CompleteTranslations } from '../types';
+import type { CompleteTranslations } from '../translations.model';
 
 export const translations: CompleteTranslations = {
 	common: {
@@ -9,7 +9,7 @@ export const translations: CompleteTranslations = {
 		dismiss: 'সরিয়ে দিন',
 		rejectAll: 'সব প্রত্যাখ্যান করুন',
 		save: 'সেটিংস সংরক্ষণ করুন',
-		securedBy: 'সুরক্ষায়:',
+		securedBy: 'সম্মতি ব্যবস্থাপনায়:',
 	},
 	consentGate: {
 		actionButton: 'এই বিভাগের জন্য সম্মতি দিন: {category}',
@@ -30,6 +30,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'দর্শনার্থীরা কীভাবে ওয়েবসাইট ব্যবহার করেন তা বুঝতে এবং ওয়েবসাইটের পারফরম্যান্স উন্নত করতে এই কুকিগুলো আমাদের সাহায্য করে।',
+			title: 'বিশ্লেষণ',
+		},
 		experience: {
 			description:
 				'এই কুকিগুলো আমাদের আরও ভালো ব্যবহারকারী অভিজ্ঞতা দিতে এবং নতুন ফিচার পরীক্ষা করতে সাহায্য করে।',
@@ -43,11 +48,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'এই কুকিগুলো প্রাসঙ্গিক বিজ্ঞাপন দেখাতে এবং সেগুলোর কার্যকারিতা পরিমাপ করতে ব্যবহার করা হয়।',
 			title: 'মার্কেটিং',
-		},
-		measurement: {
-			description:
-				'দর্শনার্থীরা কীভাবে ওয়েবসাইট ব্যবহার করেন তা বুঝতে এবং ওয়েবসাইটের পারফরম্যান্স উন্নত করতে এই কুকিগুলো আমাদের সাহায্য করে।',
-			title: 'বিশ্লেষণ',
 		},
 		necessary: {
 			description:
@@ -171,9 +171,170 @@ export const translations: CompleteTranslations = {
 		privacyPolicy: 'গোপনীয়তা নীতি',
 		termsOfService: 'পরিষেবার শর্তাবলি',
 	},
+	optOut: {
+		action: 'অপ্ট আউট করুন',
+		done: 'সম্পন্ন',
+		headingAll: 'আপনার ব্যক্তিগত তথ্যের বিক্রয় ও শেয়ারিং এবং লক্ষ্যযুক্ত বিজ্ঞাপন',
+		headingSaleAndShare: 'আপনার ব্যক্তিগত তথ্যের বিক্রয় ও শেয়ারিং',
+		headingSaleAndTargetedAds: 'আপনার ব্যক্তিগত তথ্যের বিক্রয় এবং লক্ষ্যযুক্ত বিজ্ঞাপন',
+		lockedByAccount:
+			'আপনার অ্যাকাউন্ট থেকে অপ্ট-আউট করা হয়েছে, এবং সাইন ইন করার পর আপনি এটি পরিবর্তন করতে পারবেন।',
+		lockedByGpc:
+			'আপনার ব্রাউজারের Global Privacy Control সংকেত চালু আছে, তাই এটি বন্ধ থাকবে।',
+		notOptedOut: 'আপনি এই ব্রাউজারে অপ্ট আউট করেননি।',
+		optInCancel: 'অপ্ট-আউট থাকুন',
+		optInConfirm: 'আবার অপ্ট-ইন করুন',
+		optInDescription: 'নিশ্চিত করলে এই ব্রাউজারে আপনার অপ্ট-আউট শেষ হবে।',
+		optInDescriptionWithRights:
+			'নিশ্চিত করলে এই ব্রাউজারে {rights} থেকে আপনার অপ্ট-আউট শেষ হবে।',
+		optInLink: 'আবার অপ্ট-ইন করুন…',
+		optInTitle: 'আবার অপ্ট-ইন করবেন?',
+		receiptAccount: 'এই ব্রাউজার এবং আপনার অ্যাকাউন্টে আপনি অপ্ট-আউট করেছেন।',
+		receiptAccountWithRights:
+			'এই ব্রাউজার এবং আপনার অ্যাকাউন্টে আপনি {rights} থেকে অপ্ট-আউট করেছেন।',
+		receiptBrowser: 'এই ব্রাউজারে আপনি অপ্ট-আউট করেছেন।',
+		receiptBrowserWithRights: 'এই ব্রাউজারে আপনি {rights} থেকে অপ্ট-আউট করেছেন।',
+		recordedLabel: 'রেকর্ড করা হয়েছে',
+		referenceLabel: 'রেফারেন্স',
+		rightsAll: 'বিক্রয়, শেয়ারিং এবং লক্ষ্যযুক্ত বিজ্ঞাপন',
+		rightsSaleAndShare: 'বিক্রয় এবং শেয়ারিং',
+		rightsSaleAndTargetedAds: 'বিক্রয় এবং লক্ষ্যযুক্ত বিজ্ঞাপন',
+		statusRequest: 'অপ্ট-আউট অনুরোধ কার্যকর হয়েছে',
+		statusSignal: 'অপ্ট-আউট পছন্দের সংকেত কার্যকর হয়েছে',
+	},
+	privacyChoices: {
+		acceptAll: 'সব গ্রহণ করুন',
+		advertisingFollowsSale: 'বিজ্ঞাপন আপনার উপরের পছন্দ অনুযায়ী চলে।',
+		advertisingTitle: 'বিজ্ঞাপন',
+		allow: 'অনুমতি দিন',
+		alwaysOn: 'সবসময় চালু',
+		announceSaved: '{message} সংরক্ষিত হয়েছে।',
+		askAll: 'লক্ষ্যযুক্ত বিজ্ঞাপনসহ নানা কাজে আপনার ব্যক্তিগত তথ্য বিক্রি বা শেয়ার করতে',
+		askSaleAndShare: 'আপনার ব্যক্তিগত তথ্য বিক্রি বা শেয়ার করতে',
+		askSaleAndTargetedAds:
+			'আপনার ব্যক্তিগত তথ্য বিক্রি করতে বা লক্ষ্যযুক্ত বিজ্ঞাপনে ব্যবহার করতে',
+		bannerAllowedRightsOff:
+			'ঐচ্ছিক কুকির অনুমতি দেওয়া হয়েছে। {rights} বন্ধ থাকছে। আপনি “আপনার গোপনীয়তা পছন্দ” থেকে এটি পরিবর্তন করতে পারেন।',
+		bannerAllowedRightsOffGpc:
+			'ঐচ্ছিক কুকির অনুমতি দেওয়া হয়েছে। আপনার Global Privacy Control সংকেতের কারণে {rights} বন্ধ থাকছে। আপনি “আপনার গোপনীয়তা পছন্দ” থেকে এটি পরিবর্তন করতে পারেন।',
+		bannerRejected:
+			'ঐচ্ছিক কুকি প্রত্যাখ্যান করা হয়েছে। আপনি “আপনার গোপনীয়তা পছন্দ” থেকে এটি পরিবর্তন করতে পারেন।',
+		barDescription:
+			'আপনার অভিজ্ঞতা উন্নত করতে এবং ট্রাফিক বিশ্লেষণ করতে আমরা কুকি ব্যবহার করি।',
+		businessFallback: 'এই সাইট',
+		choiceRecorded: 'পছন্দ রেকর্ড করা হয়েছে।',
+		choicesSaved:
+			'পছন্দ সংরক্ষিত হয়েছে। আপনি “আপনার গোপনীয়তা পছন্দ” থেকে সেগুলো পরিবর্তন করতে পারেন।',
+		choose: 'বেছে নিন',
+		chooseWhatToAllow: 'কীসের অনুমতি দেবেন বেছে নিন',
+		close: 'বন্ধ করুন',
+		confirmDescriptionOptIn:
+			'{business} {rights} পারবে। আপনি যেকোনো সময় এটি পরিবর্তন করতে পারেন।',
+		confirmDescriptionOptOut:
+			'{business} {rights} পারবে। আপনি যেকোনো সময় আবার অপ্ট আউট করতে পারেন।',
+		confirmKeepOptedOut: 'অপ্ট-আউট থাকুন',
+		confirmTitleOptIn: '{rights}-এর অনুমতি দেবেন?',
+		confirmTitleOptOut: 'আবার {rights}-এর অনুমতি দেবেন?',
+		copyFailed: 'কপি করা যায়নি। আপনার রেফারেন্স নির্বাচন করে কপি করুন:',
+		copyFailedAnnouncement: 'কপি করা যায়নি। আপনার সম্পূর্ণ রেফারেন্স রসিদে দেখানো আছে।',
+		copyReference: 'রেফারেন্স কপি করুন',
+		dialogIntro: 'আপনার পছন্দ সঙ্গে সঙ্গে কার্যকর হয়।',
+		dialogTitle: 'আপনার গোপনীয়তা পছন্দ',
+		done: 'সম্পন্ন',
+		dontAllow: 'অনুমতি দেবেন না',
+		euDialogIntro:
+			'{business} কোন ঐচ্ছিক কুকি ব্যবহার করতে পারবে তা বেছে নিন। আপনি চালু না করলে ঐচ্ছিক কুকি বন্ধ থাকে।',
+		euDialogTitle: 'গোপনীয়তা সেটিংস',
+		gpcNote:
+			'আপনার ব্রাউজার একটি Global Privacy Control সংকেত পাঠিয়েছে, তাই {business} {scope} {rights}। সংকেত চালু থাকা অবস্থায় “অনুমতি দিন” বিকল্পটি পাওয়া যাবে না।',
+		justNow: 'এইমাত্র',
+		nestedSheetNote: 'গোপনীয়তা সেটিংসে সংরক্ষণ করলে পরিবর্তন কার্যকর হবে।',
+		noticeBarDescription:
+			'এই সাইট চালাতে, ট্রাফিক পরিমাপ করতে এবং বিজ্ঞাপন ব্যক্তিগতকৃত করতে আমরা কুকি ব্যবহার করি। আপনি যেকোনো সময় অপ্ট আউট করতে পারেন।',
+		noticeBarDescriptionGpc:
+			'এই সাইট চালাতে এবং ট্রাফিক পরিমাপ করতে আমরা কুকি ব্যবহার করি। আপনার Global Privacy Control সংকেত মেনে চলা হচ্ছে।',
+		noticeGpcHonored: 'আপনার ব্রাউজারের Global Privacy Control সংকেত মেনে চলা হচ্ছে।',
+		noticeRightsAction: 'আমার ডেটা বিক্রি বা শেয়ার করবেন না',
+		nudge: 'আগে দুটি বোতামের একটি বেছে নিন।',
+		optInBarDescription:
+			'ঐচ্ছিক কুকি ব্যবহার বা {rights} আগে {business} আপনার অনুমতি চায়।',
+		optInDescription:
+			'আপনার অনুমতি পেলে {business} সাইটের ফিচার ও বিশ্লেষণের জন্য ঐচ্ছিক কুকি ব্যবহার করবে এবং {rights} পারবে। আপনি অনুমতি না দিলে কিছুই চালু হবে না।',
+		optInTitle: 'আপনার গোপনীয়তা পছন্দ',
+		optOutOption: 'অপ্ট আউট করুন',
+		panelExpanded: 'আরও বিকল্প দেখানো হচ্ছে।',
+		policyColumn: 'গোপনীয়তা নীতি',
+		preferencesClose: 'পছন্দ বন্ধ করুন',
+		preferencesOnCount: '{count}টি চালু',
+		preferencesSheetIntro: 'পরিবর্তন সঙ্গে সঙ্গে কার্যকর হয়।',
+		preferencesSummary: 'সাইটের ফিচার ও বিশ্লেষণ',
+		preferencesTitle: 'পছন্দ',
+		purposeColumn: 'উদ্দেশ্য',
+		receiptAllowed: '{rights}-এর অনুমতি দেওয়া হয়েছে',
+		receiptDetails: 'বিস্তারিত',
+		receiptFromGpc: 'আপনার Global Privacy Control সংকেত থেকে',
+		receiptLive: 'এই ব্রাউজারের Global Privacy Control সংকেত মেনে চলা হচ্ছে',
+		receiptLiveDetail: 'প্রতিবার ভিজিটের সময় আপনার ব্রাউজার থেকে পড়া হয়।',
+		receiptOptedOut: '{rights} থেকে অপ্ট আউট করা হয়েছে',
+		receiptRecorded: 'রেকর্ড করা হয়েছে: {date}',
+		receiptReference: 'রেফারেন্স',
+		receiptSavedAccount: 'আপনার অ্যাকাউন্টে সংরক্ষিত · {date}',
+		receiptSavedBrowser: 'এই ব্রাউজারের জন্য সংরক্ষিত · {date}',
+		receiptScopeAccount: 'এই ব্রাউজার এবং আপনার {business} অ্যাকাউন্টে প্রযোজ্য।',
+		receiptScopeAccountUnnamed: 'এই ব্রাউজার এবং আপনার অ্যাকাউন্টে প্রযোজ্য।',
+		receiptScopeBrowser:
+			'এই ব্রাউজারে প্রযোজ্য। আপনার অ্যাকাউন্টেও প্রয়োগ করতে সাইন ইন করুন।',
+		receiptViaGpc: 'Global Privacy Control সংকেত',
+		referenceCopied: 'রেফারেন্স কপি করা হয়েছে।',
+		refuseAll:
+			'আপনার ব্যক্তিগত তথ্য বিক্রি বা শেয়ার করবে না, লক্ষ্যযুক্ত বিজ্ঞাপনেও ব্যবহার করবে না',
+		refuseSaleAndShare: 'আপনার ব্যক্তিগত তথ্য বিক্রি বা শেয়ার করবে না',
+		refuseSaleAndTargetedAds:
+			'আপনার ব্যক্তিগত তথ্য বিক্রি করবে না, লক্ষ্যযুক্ত বিজ্ঞাপনেও ব্যবহার করবে না',
+		rejectAll: 'সব প্রত্যাখ্যান করুন',
+		rightsAllowed: '{rights}-এর অনুমতি দেওয়া হয়েছে।',
+		rightsNotAllowed: '{rights}-এর অনুমতি দেওয়া হয়নি।',
+		rightsOptedOut: '{rights} থেকে অপ্ট আউট করা হয়েছে।',
+		saleAllowed: '{business} {rights} পারবে।',
+		saleGroupOptIn: '{rights}-এর অনুমতি দিন',
+		saleGroupSaleAndTargetedAds:
+			'আমার ব্যক্তিগত ডেটার বিক্রয় এবং লক্ষ্যযুক্ত বিজ্ঞাপন থেকে অপ্ট আউট করুন',
+		saleOffByDefault: 'ডিফল্টভাবে বন্ধ। আপনি অনুমতি না দিলে {business} {rights}।',
+		saleRefused: '{business} {scope} {rights}।',
+		saveChoices: 'পছন্দ সংরক্ষণ করুন',
+		saveInSettings: 'গোপনীয়তা সেটিংসে আপনার পছন্দ সংরক্ষণ করুন',
+		savedAutomatically: 'স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়',
+		savedCue: 'সংরক্ষিত',
+		scopeAccount: 'এই ব্রাউজারে বা আপনার {business} অ্যাকাউন্টে',
+		scopeAccountUnnamed: 'এই ব্রাউজারে বা আপনার অ্যাকাউন্টে',
+		scopeBrowser: 'এই ব্রাউজারে',
+		shortAll: 'বিজ্ঞাপনের জন্য আপনার ডেটা বিক্রি বা শেয়ার করার',
+		shortSaleAndShare: 'আপনার ডেটা বিক্রি বা শেয়ার করার',
+		shortSaleAndTargetedAds: 'আপনার ডেটা বিক্রি বা বিজ্ঞাপনে ব্যবহার করার',
+		stateOff: 'বন্ধ',
+		stateOn: 'চালু',
+		switchColumn: 'চালু',
+		switchedOff: '{name} বন্ধ।',
+		switchedOn: '{name} চালু।',
+		titleAll: 'বিক্রয়, শেয়ারিং ও লক্ষ্যযুক্ত বিজ্ঞাপন',
+		titleSaleAndShare: 'বিক্রয় ও শেয়ারিং',
+		titleSaleAndTargetedAds: 'বিক্রয় ও লক্ষ্যযুক্ত বিজ্ঞাপন',
+		vendorColumn: 'ভেন্ডর',
+		vendorPolicy: '{vendor}-এর গোপনীয়তা নীতি',
+		vendorsClose: '{category} ভেন্ডর বন্ধ করুন',
+		vendorsFor: '{category}-এর জন্য',
+		vendorsHide: '{count}টি ভেন্ডর লুকান',
+		vendorsHideOne: '1টি ভেন্ডর লুকান',
+		vendorsOnCount: '{count}টি চালু',
+		vendorsTable: '{category} ভেন্ডর',
+		vendorsView: '{count}টি ভেন্ডর দেখুন',
+		vendorsViewOne: '1টি ভেন্ডর দেখুন',
+	},
 	rights: {
+		californiaPrivacyChoices: 'আপনার ক্যালিফোর্নিয়া গোপনীয়তা পছন্দ',
 		optOut: 'আমার ডেটা বিক্রি বা শেয়ার করবেন না',
 		preferences: 'পছন্দ পরিচালনা করুন',
+		privacyChoices: 'আপনার গোপনীয়তা পছন্দ',
 	},
 };
 

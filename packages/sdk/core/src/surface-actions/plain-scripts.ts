@@ -15,15 +15,123 @@
  * @internal
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { HasCondition } from '../libs/has';
-import { STARTED_KEY, startedElements } from '../libs/page-globals';
+import {
+	contractTwoGates,
+	readDeclarationGate,
+	STARTED_KEY,
+	startedElements,
+} from '../libs/page-globals';
 import type { StartedElement } from '../libs/page-globals';
-import type { Script } from '../libs/script-loader/types';
-import type { ConsentSnapshot } from '../types';
+import type { Script } from '../libs/script-loader/script.model';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
+export { isFirstPaintRemoteScriptOpen } from '../modules/remote-first-paint';
+export {
+	IFRAME_ALIASES,
+	IFRAME_GATE_ATTRIBUTES,
+	OPERATION_ATTRIBUTE,
+	PURPOSE_ATTRIBUTE,
+	SCRIPT_TAG_GATE_ATTRIBUTES,
+	SERVICE_ATTRIBUTE,
+} from '../modules/tag-attributes';
+export { isFrameOpen, isTagAllowedUnderPolicy } from '../libs/page-globals';
 
 type Condition = HasCondition<string>;
+
+/**
+ * The snapshot fields a plain script's gate reads: the effective
+ * permissions under contract 1, the gates and policy under contract 2.
+ *
+ * @internal
+ */
+export type RunnableSnapshot = Pick<ConsentSnapshot, 'effectivePermissions'> &
+	Partial<
+		Pick<
+			ConsentSnapshot,
+			| 'codeServices'
+			| 'contract'
+			| 'gates'
+			| 'policy'
+			| 'refusedServices'
+			| 'registration'
+			| 'session'
+		>
+	>;
+
+/** The fields of a script that name its gate. */
+type GatedScript = Pick<Script, 'alwaysLoad' | 'category'> &
+	Partial<Pick<Script, 'operation' | 'purpose' | 'service' | 'vendor'>>;
+
+/**
+ * Contract 2: whether the script's gate is open, read the way the loader
+ * reads it (`declarationGate`): `site-${purpose}` once declared.
+ */
+const PURPOSES: ReadonlySet<unknown> = new Set([
+	'necessary',
+	'functionality',
+	'experience',
+	'analytics',
+	'marketing',
+]);
+
+/**
+ * Contract 2 before its gate readers are registered (they come with the
+ * engine): the gate of a script that names only a purpose as its
+ * category, read as `declarationGate` reads it, `site-${purpose}` once
+ * declared, else `purpose:${purpose}`. Any other declaration waits for
+ * the engine.
+ */
+const purposeGateOpen = function purposeGateOpen(
+	script: GatedScript,
+	snapshot: RunnableSnapshot,
+	gates: NonNullable<ConsentSnapshot['gates']>
+): boolean {
+	const { category } = script;
+	if (
+		script.operation !== undefined ||
+		script.purpose !== undefined ||
+		script.service !== undefined ||
+		script.vendor !== undefined ||
+		!PURPOSES.has(category)
+	) {
+		return false;
+	}
+	const site = `site-${category as string}`;
+	const key = snapshot.policy?.operations.some((op) => op.key === site)
+		? site
+		: `purpose:${category as string}`;
+	return gates.get(key)?.open === true;
+};
+
+const gateOpen = function gateOpen(
+	script: GatedScript,
+	snapshot: RunnableSnapshot,
+	gates: NonNullable<ConsentSnapshot['gates']>
+): boolean {
+	if (contractTwoGates() === null) {
+		return purposeGateOpen(script, snapshot, gates);
+	}
+	return readDeclarationGate(
+		{
+			alwaysLoad: script.alwaysLoad,
+			category: script.category,
+			operation: script.operation,
+			purpose: script.purpose,
+			service: script.service,
+			vendor: script.vendor,
+		},
+		{
+			codeServices: snapshot.codeServices ?? null,
+			gates,
+			policy: snapshot.policy ?? null,
+			refusedServices: snapshot.refusedServices ?? null,
+			registration: snapshot.registration ?? null,
+			session: snapshot.session,
+		}
+	).open;
+};
 
 /**
  * `has()`'s evaluator, small enough for a first-load chunk. It decides as
@@ -60,20 +168,25 @@ const allows = function allows(
 
 /**
  * Whether the script loader would run `script` with `snapshot`:
- * `alwaysLoad`, or its category condition holds for the snapshot's
- * effective permissions. Vendor and IAB checks are left to the loader;
- * a deferred page never stands in for an IAB visitor.
+ * `alwaysLoad`, or its gate / category condition holds for the snapshot.
+ * Under contract 2, `alwaysLoad` runs immediately and otherwise its gate
+ * decides, as in the loader; nothing runs before a contract-2 kernel
+ * registered its gate readers. Vendor and IAB checks are left to the
+ * loader; a deferred page never stands in for an IAB visitor.
  *
  * @param snapshot - The snapshot the page reads.
  * @returns `true` when waiting for the engine would hold the script back.
  * @internal
  */
 export const isRunnableNow = function isRunnableNow(
-	script: Pick<Script, 'alwaysLoad' | 'category'>,
-	snapshot: Pick<ConsentSnapshot, 'effectivePermissions'>
+	script: GatedScript,
+	snapshot: RunnableSnapshot
 ): boolean {
 	if (script.alwaysLoad === true) {
 		return true;
+	}
+	if (snapshot.contract === 2 && snapshot.gates !== undefined) {
+		return gateOpen(script, snapshot, snapshot.gates);
 	}
 	try {
 		return allows(
@@ -99,11 +212,16 @@ export const LOADER_FIELDS = [
 	// sets none.
 	'anonymizeId',
 	'callbackOnly',
+	// A script's IAB needs, in the one-object form or the four older
+	// fields: only the loader checks the vendor's consent.
+	'iab',
 	'iabLegIntPurposes',
 	'iabPurposes',
 	'iabSpecialFeatures',
 	// The script registry may move it to another URL first, or hold it.
 	'integration',
+	// The script registry may refuse it by these.
+	'integrationOptions',
 	'observeConsentBeforeLoad',
 	'onBeforeLoad',
 	'onConsentChange',
@@ -121,6 +239,9 @@ export const LOADER_FIELDS = [
 	'vendor',
 	'vendorDetails',
 	'vendorId',
+	'operation',
+	'purpose',
+	'service',
 ] as const;
 
 /**
@@ -207,7 +328,7 @@ export const SERVER_STARTED_ENGINE_FIELDS = [
  */
 export const scriptsNeedEngine = function scriptsNeedEngine(
 	scripts: readonly Script[] | undefined,
-	snapshot: Pick<ConsentSnapshot, 'effectivePermissions'>,
+	snapshot: RunnableSnapshot,
 	serverStart: boolean,
 	plainStart: boolean,
 	started: (script: Script) => boolean
@@ -236,7 +357,11 @@ export const scriptsNeedEngine = function scriptsNeedEngine(
 export interface RootEngineInputs {
 	clearOnRevocation?: unknown;
 	networkBlocker?: { enabled?: boolean } | false;
-	options?: { enabled?: boolean; experiment?: unknown };
+	options?: {
+		enabled?: boolean;
+		experiment?: unknown;
+		userConsent?: unknown;
+	};
 }
 
 /**
@@ -260,6 +385,7 @@ export const rootNeedsEngine = function rootNeedsEngine({
 		clearOnRevocation ||
 		options?.experiment ||
 		options?.enabled === false ||
+		options?.userConsent !== undefined ||
 		(networkBlocker && networkBlocker.enabled !== false)
 	);
 };
@@ -287,6 +413,8 @@ export const awaitsChoice = function awaitsChoice(
 	return (
 		snapshot.activeUI === 'banner' &&
 		snapshot.model !== 'iab' &&
+		!snapshot.userConsentPending &&
+		!snapshot.hasAccountLayer &&
 		!snapshot.externalPermissions &&
 		!snapshot.experimentPending &&
 		!snapshot.experiment &&
@@ -359,7 +487,7 @@ const elementDeclarationOf = (script: Script): string =>
  */
 export const startPlainScripts = function startPlainScripts(
 	scripts: readonly Script[],
-	snapshot: Pick<ConsentSnapshot, 'effectivePermissions'>,
+	snapshot: RunnableSnapshot,
 	nonce: string | undefined,
 	reserved: Readonly<Record<string, unknown>> = {}
 ): string[] {

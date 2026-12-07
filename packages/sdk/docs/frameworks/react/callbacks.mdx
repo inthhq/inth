@@ -30,8 +30,8 @@ When you pass an external `runtime` to `InthProvider`, pass `callbacks` and `rel
 | --- | --- | --- |
 | `onChoiceRecorded` | The visitor clicks Accept All, Reject All, or Save Settings in built-in UI or via `useSaveConsents()`. | `snapshot`, state after the choice; `confirmed`, categories recorded by this action; `actionAt`, millisecond timestamp |
 | `onPermissionsChanged` | Any effective permission changes value. | `snapshot`, state after the change; `previous`, permissions before it |
-| `onError` | A consent command fails, such as a failed `/v1/consent/init` or rejected `/v1/consent/records` save. | `error`, message string |
-| `onBeforeConsentRevocationReload` | A save revokes a granted category or vendor, immediately before Inth reloads the page. | `preferences`, permissions after the save |
+| `onError` | A consent command fails, such as a failed `/v1/consent/init` or rejected `/v1/consent/commands` save. | `error`, message string |
+| `onBeforeConsentRevocationReload` | A save or one-click opt-out revokes a granted category or vendor, immediately before Inth reloads the page. Privacy signals and backend-synced opt-outs do not reload. | `preferences`, permissions after the withdrawal |
 
 The full object type is `InthProviderCallbacks` from `@inth/react`. Callbacks run after state updates, so `snapshot` and hooks such as `useConsent()` already reflect the new values.
 
@@ -49,7 +49,7 @@ The full object type is `InthProviderCallbacks` from `@inth/react`. Callbacks ru
 
 Use `onChoiceRecorded` for consent analytics and audit logs because it fires only when the visitor acts. Use `onPermissionsChanged` to start or stop app code, never as proof of consent and never to save consent. See [how consent works](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
 
-Dismissing a notice records no choice and changes no permission; read it with `useNoticeDismissal()`. For reactive UI inside a single component, use [hooks](/docs/frameworks/react/hooks).
+Dismissing a notice records no choice and changes no permission. For reactive UI inside a single component, use [hooks](/docs/frameworks/react/hooks).
 
 ## Before a revocation reload
 
@@ -62,6 +62,6 @@ To manage revocation yourself, set `reloadOnConsentRevoked: false` in provider o
 ## Verify
 
 1. Add the callbacks, open DevTools Console and Network, clear site data, and reload under a policy showing a banner.
-2. Click **Accept All**. Confirm both `onChoiceRecorded` and `onPermissionsChanged` log and `/v1/consent/records` appears in Network.
+2. Click **Accept All**. Confirm both `onChoiceRecorded` and `onPermissionsChanged` log and `/v1/consent/commands` appears in Network.
 3. Reload and confirm `onChoiceRecorded` does not fire again.
 4. Open Privacy settings, turn off an allowed category, and save. Confirm `onBeforeConsentRevocationReload` logs before the page reloads and that category's vendor requests stay absent afterwards.

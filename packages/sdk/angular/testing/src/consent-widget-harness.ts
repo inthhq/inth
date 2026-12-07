@@ -9,15 +9,21 @@ import { SwitchHarness } from './switch-harness';
 export type ConsentWidgetHarnessFilters = BaseHarnessFilters;
 
 const ITEM_PREFIX = 'consent-widget-accordion-item-';
+const PURPOSE_PREFIX = 'purpose:';
+
+const categoryFromItemId = (id: string): string | null => {
+	const raw = id.slice(ITEM_PREFIX.length);
+	if (raw.startsWith(PURPOSE_PREFIX)) {
+		return raw.slice(PURPOSE_PREFIX.length);
+	}
+	return raw.includes(':') ? null : raw;
+};
 
 /**
- * Drives the preference center: `<inth-consent-widget>` on a page, and
- * the same widget inside `<inth-consent-dialog>`.
- *
- * A widget on a page renders in place, so the fixture's loader finds it.
- * The one inside the consent dialog renders into `<body>`: get it from
- * {@link ConsentDialogHarness.getWidget} or a
- * `TestbedHarnessEnvironment.documentRootLoader(fixture)`.
+ * Drives the preference center, `<inth-consent-widget>`, on a page. It
+ * renders in place, so the fixture's loader finds it. The consent dialog
+ * has no widget inside it: drive its switches with
+ * {@link ConsentBannerHarness}.
  *
  * The category switches stage a draft. `save()` records it; `acceptAll()`
  * and `rejectAll()` record a choice for every category.
@@ -26,13 +32,13 @@ const ITEM_PREFIX = 'consent-widget-accordion-item-';
  * ```ts
  * const loader = TestbedHarnessEnvironment.loader(fixture);
  * const widget = await loader.getHarness(ConsentWidgetHarness);
- * await widget.setCategory('measurement', true);
+ * await widget.setCategory('analytics', true);
  * await widget.save();
- * expect(TestBed.inject(ConsentManager).has('measurement')).toBe(true);
+ * expect(TestBed.inject(ConsentManager).has('analytics')).toBe(true);
  * ```
  */
 export class ConsentWidgetHarness extends ComponentHarness {
-	/** Matches the widget's root, on a page or inside the dialog. */
+	/** Matches the widget's root. */
 	static hostSelector = '[data-testid="consent-widget-root"]';
 
 	/**
@@ -54,7 +60,7 @@ export class ConsentWidgetHarness extends ComponentHarness {
 
 	/**
 	 * The categories the widget lists, in order, such as
-	 * `['necessary', 'measurement', 'marketing']`.
+	 * `['necessary', 'analytics', 'marketing']`.
 	 */
 	async getCategories(): Promise<AllConsentNames[]> {
 		const items = await this.#items();
@@ -63,7 +69,8 @@ export class ConsentWidgetHarness extends ComponentHarness {
 		);
 		return ids
 			.filter((id): id is string => id !== null)
-			.map((id) => id.slice(ITEM_PREFIX.length) as AllConsentNames);
+			.map(categoryFromItemId)
+			.filter((name): name is AllConsentNames => name !== null);
 	}
 
 	/**
@@ -74,7 +81,7 @@ export class ConsentWidgetHarness extends ComponentHarness {
 	 */
 	async getCategoryTitle(category: AllConsentNames): Promise<string> {
 		const title = await this.locatorFor(
-			`[data-testid="consent-widget-accordion-trigger-${category}"]`
+			`[data-testid="consent-widget-accordion-item-purpose:${category}"] h3, [data-testid="consent-widget-accordion-trigger-${category}"]`
 		)();
 		return title.text();
 	}
@@ -88,7 +95,7 @@ export class ConsentWidgetHarness extends ComponentHarness {
 	getCategorySwitch(category: AllConsentNames): Promise<SwitchHarness> {
 		return this.locatorFor(
 			SwitchHarness.with({
-				selector: `[data-testid="consent-widget-switch-${category}"]`,
+				selector: `[data-testid="consent-widget-switch-purpose:${category}"], [data-testid="consent-widget-switch-${category}"]`,
 			})
 		)();
 	}

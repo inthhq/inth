@@ -5,15 +5,40 @@
  * them with the lazily loaded dialog that calls them.
  */
 
+import type {
+	ConsentKernel,
+	ConsentSnapshot,
+	KernelActiveUI,
+} from '../consent-kernel.model';
 import { deriveActiveUI } from '../derive-surface';
-import type { ConsentKernel, ConsentSnapshot, KernelActiveUI } from '../types';
+import { sharedRegistry } from '../libs/shared-registry';
 
 /**
  * The latest action per kernel. A newer action or navigation replaces it.
  *
  * @internal
  */
-export const actions = new WeakMap<ConsentKernel, object>();
+export const actions = sharedRegistry(
+	'surface-actions',
+	() => new WeakMap<ConsentKernel, object>()
+);
+
+// Shared by every copy of this module (see `libs/shared-registry.ts`).
+const navigationHooks = sharedRegistry(
+	'surface-navigation-hooks',
+	() => new Set<(kernel: ConsentKernel) => void>()
+);
+
+/**
+ * Register a callback invoked whenever explicit surface navigation occurs.
+ *
+ * @internal
+ */
+export const onSurfaceNavigation = (
+	hook: (kernel: ConsentKernel) => void
+): void => {
+	navigationHooks.add(hook);
+};
 
 /**
  * Whether a surface is showing. `null` is the kernel's legacy "none".
@@ -72,6 +97,9 @@ export const showConsentSurface = (
 	surface: KernelActiveUI
 ): void => {
 	beginAction(kernel);
+	for (const hook of navigationHooks) {
+		hook(kernel);
+	}
 	const snapshot = kernel.getSnapshot();
 	kernel.set.activeUI(
 		isOpen(surface) || snapshot.activeUI !== 'dialog'

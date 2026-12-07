@@ -32,11 +32,11 @@ pnpm add @inth/node @inth/sdk
 1. Set `INTH_SECRET_KEY` and `INTH_PROJECT_URL` in your server's environment
 2. At sign-in, call `inth.users.identify({ externalId, subjectId })` to link the browser to your user
 3. Call `inth.consents.check({ externalId })` before you send marketing
-4. For the full setup, see the [Node.js quickstart](https://inth.com/docs/node/quickstart)
+4. For the full setup, see the [Node.js quickstart](https://inth.com/docs/sdk/node/quickstart)
 
 ## Documentation
 
-See the [documentation](https://inth.com/docs/node/quickstart) for guides, API reference, and examples.
+See the [documentation](https://inth.com/docs/sdk/node/quickstart) for guides, API reference, and examples.
 
 ## Docs for AI Agents
 
@@ -46,7 +46,7 @@ On the web, every page of the [Inth docs](https://inth.com/docs) has a Markdown 
 
 ## Support
 
-- Join our [Discord community](https://c15t.link/discord)
+- Join our [Discord community](https://inth.com/discord)
 - Open an issue on our [GitHub repository](https://github.com/inthhq/inth/issues)
 - Visit [inth.com](https://inth.com) and use the chat widget
 - Contact our support team via email [support@inth.com](mailto:support@inth.com)

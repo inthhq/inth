@@ -74,12 +74,23 @@ data class ConsentTheme(
     val slots: Map<Slot, SlotStyle> = emptyMap(),
     val brand: Brand = Brand(),
     val copy: Copy = Copy.default,
-    /** Whether the small provider attribution line appears under the first-layer actions. */
+    /**
+     * No effect. The backend decides whether the provider tag shows (`branding: none` hides
+     * it), as on the web, where `hideBranding` was removed.
+     */
+    @Deprecated("The backend decides the provider tag; this field has no effect.")
     val showsBranding: Boolean = true,
-    /** Provider identity in the attribution tag, independent of the app [brand]. */
+    /**
+     * No effect. The provider tag and the stock identity's placeholder mark show the Inth mark
+     * unless the backend's `branding: none` hides the tag.
+     */
+    @Deprecated("The backend decides the provider tag; this field has no effect.")
     val branding: Branding = Branding.Inth,
-    /** Container of the first choice. */
-    val firstLayer: FirstLayer = FirstLayer.Page,
+    /**
+     * How the stock screens show the first layer and the notice. The app chooses it; the policy's
+     * container, position and edge style do not apply on mobile, but its blocking rule does.
+     */
+    val presentation: Presentation = Presentation.FullPage,
     /** Source of the stock colours. */
     val appearance: Appearance = Appearance.System,
     /** Position of Save Settings in Privacy Settings. */
@@ -124,14 +135,19 @@ data class ConsentTheme(
         internal val statusTagText: ConsentThemeColor get() = primary.blended(toward = text, fraction = 0.3f)
 
         companion object {
-            /** Warm paper, ink decisions, and the c15t blue for links and switches. */
+            /**
+             * Warm paper, ink decisions, and the web's blue for links and switches. [primary] is the
+             * web's `--inth-primary` (`#2563EB`) in light. In dark it is the web's dark
+             * `--inth-primary-text` (`#8AB4FF`), not the dark `--inth-primary` fill (`#2F66DF`):
+             * native draws links in [primary], and the fill is only about 3.3:1 on the dark surface.
+             */
             val default = Colors(
                 canvas = ConsentThemeColor(0xF8F4EE, 0x171411),
                 surface = ConsentThemeColor(0xFFFFFF, 0x211D18),
                 surfaceMuted = ConsentThemeColor(0xEFE9DF, 0x2B2620),
                 text = ConsentThemeColor(0x1E1B17, 0xF3EEE6),
                 textMuted = ConsentThemeColor(0x6B655D, 0xA49D93),
-                primary = ConsentThemeColor(0x335CFF, 0x8CA2FF),
+                primary = ConsentThemeColor(0x2563EB, 0x8AB4FF),
                 textOnPrimary = ConsentThemeColor(0xFFFFFF, 0x0A1033),
                 decision = ConsentThemeColor(0x1E1B17, 0xF3EEE6),
                 textOnDecision = ConsentThemeColor(0xF8F4EE, 0x171411),
@@ -254,6 +270,8 @@ data class ConsentTheme(
     /** Provider identity displayed in the provider tag. Built-in marks are bundled vectors. */
     sealed interface Branding {
         val name: String
+        /** No effect: the mobile screens draw only the Inth mark. */
+        @Deprecated("The mobile screens draw only the Inth mark.")
         data object C15t : Branding { override val name = "c15t" }
         data object Inth : Branding { override val name = "Inth" }
         /** An app-bundled logo. A missing logo renders the provider name alone. */
@@ -261,17 +279,30 @@ data class ConsentTheme(
     }
 
     /**
-     * How the first choice is presented. Every layout shows the same text, the same partner link
-     * and the same equal Accept all and Reject all; only the container changes. Settings opened
-     * from it always take the full screen. At font scale 1.5 and above every layout is [Page].
+     * How the first layer and the notice are shown. Under both, a policy that blocks the app waits
+     * for a choice, and one that does not gives a close button that records nothing.
      */
-    enum class FirstLayer {
-        /** A full-screen page. */
-        Page,
-        /** A floating sheet at the bottom, with the app dimmed behind it. */
-        Sheet,
-        /** A centred card in the manner of a system permission dialog, with the app dimmed behind it. */
-        Prompt,
+    enum class Presentation {
+        /** A full page: the default. */
+        FullPage,
+        /**
+         * A rounded card at the bottom of the screen. Under a policy that does not block, the app
+         * stays usable around it; under one that blocks, a scrim covers the app and the card waits
+         * for a choice.
+         */
+        Card;
+
+        internal companion object {
+            /** A `PRESENTATION` value (`fullPage` or `card`). */
+            fun of(value: String): Presentation? = entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+
+            /** The retired `FIRST_LAYER` value: `page` is the full page, `sheet` and `prompt` the card. */
+            fun ofFirstLayer(value: String): Presentation? = when (value.trim().lowercase()) {
+                "page" -> FullPage
+                "sheet", "prompt" -> Card
+                else -> null
+            }
+        }
     }
 
     /**
@@ -285,11 +316,7 @@ data class ConsentTheme(
         Top,
     }
 
-    /**
-     * Where the stock colours come from. A theme whose [colors] a host has set keeps them. The
-     * [FirstLayer.Sheet] and [FirstLayer.Prompt] layouts sit over the app, so they always take
-     * the [System] colours.
-     */
+    /** Where the stock colours come from. A theme whose [colors] a host has set keeps them. */
     enum class Appearance {
         /** Warm paper and ink. */
         Paper,
@@ -358,18 +385,24 @@ data class ConsentTheme(
         const val META_BRAND_MARK = "com.inth.consent.BRAND_MARK"
         const val META_HEADLINE = "com.inth.consent.HEADLINE"
         const val META_INTRODUCTION = "com.inth.consent.INTRODUCTION"
-        /** `page`, `sheet` or `prompt`. */
+        /** `fullPage` or `card`: [presentation]. */
+        const val META_PRESENTATION = "com.inth.consent.PRESENTATION"
+        /**
+         * The retired layout key, read when [META_PRESENTATION] is absent so manifests written for it
+         * keep a meaning: `page` is the full page, `sheet` and `prompt` the card.
+         */
         const val META_FIRST_LAYER = "com.inth.consent.FIRST_LAYER"
         /** `paper` or `system`. */
         const val META_APPEARANCE = "com.inth.consent.APPEARANCE"
         /** `bottom` or `top`. */
         const val META_SAVE_PLACEMENT = "com.inth.consent.SAVE_PLACEMENT"
-        /** A Boolean. `false` hides the provider attribution line. */
+        /** Read into [showsBranding], which has no effect: the backend decides the provider tag. */
         const val META_BRANDING = "com.inth.consent.BRANDING"
-        /** `c15t`, `inth`, or the legacy `consent` spelling for Inth. */
+        /** Read into [branding], which has no effect: the backend decides the provider tag. */
         const val META_BRANDING_PROVIDER = "com.inth.consent.BRANDING_PROVIDER"
+        /** Read into [branding], which has no effect. */
         const val META_BRANDING_NAME = "com.inth.consent.BRANDING_NAME"
-        /** Drawable resource for a custom provider logo. */
+        /** Read into [branding], which has no effect. */
         const val META_BRANDING_MARK = "com.inth.consent.BRANDING_MARK"
     }
 
@@ -467,9 +500,10 @@ data class ConsentTheme(
             copy = Copy(headline = text(Meta.META_HEADLINE) ?: copy.headline, introduction = text(Meta.META_INTRODUCTION) ?: copy.introduction),
             showsBranding = visible,
             branding = provider,
-            firstLayer = text(Meta.META_FIRST_LAYER)?.let { value -> FirstLayer.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } } ?: firstLayer,
             appearance = text(Meta.META_APPEARANCE)?.let { value -> Appearance.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } } ?: appearance,
             savePlacement = text(Meta.META_SAVE_PLACEMENT)?.let { value -> SavePlacement.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } } ?: savePlacement,
+            presentation = text(Meta.META_PRESENTATION)?.let(Presentation::of)
+                ?: text(Meta.META_FIRST_LAYER)?.let(Presentation::ofFirstLayer) ?: presentation,
         )
     }
 
@@ -489,37 +523,6 @@ data class ConsentTheme(
             error = Color(if (dark) 0xFFFF9C8F else 0xFFB42318), errorContainer = Color(if (dark) 0xFF3A1D1A else 0xFFFBEAE7),
             onErrorContainer = Color(if (dark) 0xFFFF9C8F else 0xFFB42318),
         )
-    }
-
-    /**
-     * The label of Reject all and Accept all on a sheet or a prompt. There the two are tonal: the
-     * text colour on a tint of the surface. A host palette whose text colour falls under 5:1 on
-     * that tint in an appearance gets black or white there, whichever reads better.
-     */
-    internal fun cardDecisionLabel(prompt: Boolean): ConsentThemeColor {
-        val tint = cardTint(prompt)
-        return ConsentThemeColor(cardDecision(colors.text.light, tint.light).first, cardDecision(colors.text.dark, tint.dark).first)
-    }
-
-    /**
-     * The fill the card actions draw, as an opaque colour: the tint over the card's surface, moved
-     * toward white or black where a mid-grey tint would leave neither black nor white at 5:1.
-     */
-    internal fun cardDecisionFill(prompt: Boolean): ConsentThemeColor {
-        val tint = cardTint(prompt)
-        return ConsentThemeColor(cardDecision(colors.text.light, tint.light).second, cardDecision(colors.text.dark, tint.dark).second)
-    }
-
-    private fun cardTint(prompt: Boolean): ConsentThemeColor =
-        if (prompt) colors.surface.blended(colors.text, 0.1f)
-        else ConsentThemeColor(colors.surface.blended(colors.primary, 0.16f).light, colors.surface.blended(colors.primary, 0.28f).dark)
-
-    /** A label and fill at 5:1 or more in one appearance. */
-    private fun cardDecision(text: Int, tint: Int): Pair<Int, Int> {
-        if (contrastRatio(text, tint) >= DECISION_CONTRAST_FLOOR) return text to tint
-        val black = contrastRatio(0x000000, tint) >= contrastRatio(0xFFFFFF, tint)
-        val label = if (black) 0x000000 else 0xFFFFFF
-        return label to adjusted(tint, label, DECISION_CONTRAST_FLOOR, lighten = black)
     }
 
     /**
@@ -552,9 +555,8 @@ data class ConsentTheme(
     /**
      * This theme with [Appearance.System] applied: the platform's grouped backgrounds and label
      * colours, links and switches in [tint], and decisions filled with [tint] darkened until
-     * white text on it reaches the 5:1 IAB TCF minimum. A sheet or prompt first layer takes it
-     * whatever its [appearance]. A `Paper` page, or a theme whose colours a host has set, is
-     * returned unchanged.
+     * white text on it reaches the 5:1 IAB TCF minimum. A `Paper` page, or a theme whose colours a
+     * host has set, is returned unchanged.
      *
      * @param tint The app's accent colour as light and dark sRGB values.
      */
@@ -577,23 +579,9 @@ data class ConsentTheme(
         ))
     }
 
-    /** Whether [withSystemAppearance] replaces the colours: a system appearance or a card, on stock colours. */
+    /** Whether [withSystemAppearance] replaces the colours: a system appearance on stock colours. */
     internal val usesSystemColours: Boolean
-        get() = (appearance == Appearance.System || firstLayer != FirstLayer.Page) && colors == Colors.default
-
-    /**
-     * The first layer's container. Large text always gets a page, where the decisions follow the
-     * text in one scroll. So does an IAB TCF choice in a wide window: a card there would cover a
-     * fraction of the screen, and the framework wants the choice to cover most of it.
-     *
-     * @param largeText Whether the font scale is at the "actions in page" threshold, 1.5.
-     * @param iabInWideWindow Whether this is an IAB TCF choice in a window 600dp wide or more.
-     */
-    internal fun firstLayerChrome(largeText: Boolean, iabInWideWindow: Boolean = false): FirstLayerChrome = when {
-        largeText || iabInWideWindow || firstLayer == FirstLayer.Page -> if (appearance == Appearance.System) FirstLayerChrome.System else FirstLayerChrome.Standard
-        firstLayer == FirstLayer.Sheet -> FirstLayerChrome.Sheet
-        else -> FirstLayerChrome.Prompt
-    }
+        get() = appearance == Appearance.System && colors == Colors.default
 
     /** The fill the decision buttons draw: the [Slot.ButtonPrimary] colour over [Colors.decision]. */
     internal val decisionFill: ConsentThemeColor get() = slot(Slot.ButtonPrimary).backgroundColor ?: colors.decision
@@ -732,10 +720,3 @@ data class ConsentTheme(
 /** The theme in scope. Set by [InthConsent]; defaults to the stock appearance. */
 val LocalConsentTheme = staticCompositionLocalOf { ConsentTheme.default }
 
-/** What the first layer is drawn on. Only the first layer sets it; every other screen is [Standard]. */
-internal enum class FirstLayerChrome {
-    Standard, System, Sheet, Prompt;
-
-    /** A card over the app, not a page. */
-    val card: Boolean get() = this == Sheet || this == Prompt
-}

@@ -1,5 +1,8 @@
 import { createConsentManifestPlugin } from '@inth/sdk/build';
-import type { ConsentManifestPluginOptions } from '@inth/sdk/build';
+import type {
+	ConsentManifestPlugin,
+	ConsentManifestPluginOptions,
+} from '@inth/sdk/build';
 
 export type {
 	ConsentManifestPluginOptions,
@@ -7,9 +10,14 @@ export type {
 	ManifestBuildOptions,
 } from '@inth/sdk/build';
 
+/** The Vite plugin returned by {@link consentManifest}. */
+export type TanStackConsentManifestPlugin = ConsentManifestPlugin;
+
 /**
  * Serves the deployment's consent manifest and backend URL as the virtual
- * module `@inth/sdk/generated`. `vite build`
+ * module `@inth/sdk/generated`. The manifest is the schema-3 one the server
+ * render reads, so a production server resolves first paint from it with
+ * no manifest request while it is valid. `vite build`
  * fetches the manifest once the server bundle is known to read it, which
  * `createConsentStateHandler()` and `createConsentRoute()` do; `vite dev`
  * fetches when the server first loads the module.
@@ -51,10 +59,13 @@ export type {
  * const plugins = [consentManifest()];
  * ```
  */
-export const consentManifest = (options: ConsentManifestPluginOptions = {}) =>
+export const consentManifest = (
+	options: ConsentManifestPluginOptions = {}
+): TanStackConsentManifestPlugin =>
 	createConsentManifestPlugin(options, {
 		envNames: ['VITE_INTH_PROJECT_URL'],
 		label: '@inth/tanstack-start/build',
 		packages: ['@inth/tanstack-start'],
 		serverRendered: true,
+		userConfigId: '@inth/tanstack-start/user-config',
 	});

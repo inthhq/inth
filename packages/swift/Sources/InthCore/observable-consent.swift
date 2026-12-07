@@ -71,7 +71,7 @@ extension ConsentDecision {
 ///     @StateObject private var consent = PublishedConsent(core: Inth.current!)
 ///
 ///     var body: some View {
-///         Text(consent.decision(for: .measurement) == .granted
+///         Text(consent.decision(for: .analytics) == .granted
 ///             ? "Measurement allowed" : "Measurement off")
 ///     }
 /// }

@@ -27,12 +27,11 @@ Repeat startup with JavaScript delayed to confirm native auto-initializers do no
 
 ## Check failures and recovery
 
-1. Launch a fresh install offline without a bundled policy. Confirm the app stays usable and optional gates remain closed.
-2. Repeat with a valid bundled policy. Confirm the first prompt appears offline.
+1. Launch a fresh install offline. Confirm the app stays usable, no prompt appears, and optional gates remain closed.
+2. Reconnect and confirm the prompt appears.
 3. Reject offline, terminate the app, and relaunch offline. Confirm the refusal persists.
 4. Reconnect and verify the queued record reaches your Inth project with a matching receipt.
 5. Make protected storage unavailable. Confirm saving fails visibly, the draft stays open, and no confirmation appears, then recover storage and retry.
-6. Expire or corrupt bundled policy and disclosure data. Confirm new grants stay blocked while withdrawal still works.
 
 </section>
 
@@ -48,7 +47,7 @@ For apps using [IAB](/docs/frameworks/swift/iab), compare purpose, vendor, legit
 
 <section id="failures-android">
 
-To bundle a policy, see [Offline consent](/docs/frameworks/android/offline). Test account linking and reset with [Identity and reset](/docs/frameworks/android/identity).
+To test without network, see [Offline consent](/docs/frameworks/android/offline). Test account linking and reset with [Identity and reset](/docs/frameworks/android/identity).
 
 ## Check IAB integrations
 
@@ -58,7 +57,7 @@ For apps using [IAB](/docs/frameworks/android/iab), compare purpose, vendor, leg
 
 <section id="failures-react-native">
 
-To bundle a policy, see [Offline consent](/docs/frameworks/react-native/offline). Test account linking and reset with [Identity and reset](/docs/frameworks/react-native/identity). On iOS, verify protected-data availability and ATT against the real OS permission alert.
+To test without network, see [Offline consent](/docs/frameworks/react-native/offline). Test account linking and reset with [Identity and reset](/docs/frameworks/react-native/identity). On iOS, verify protected-data availability and ATT against the real OS permission alert.
 
 ## Check IAB integrations
 

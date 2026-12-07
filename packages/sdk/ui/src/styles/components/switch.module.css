@@ -12,12 +12,19 @@
 			var(--switch-width) - var(--switch-thumb-size) - 2 * var(--switch-padding)
 		);
 
-		--switch-background-color: var(--inth-switch-track);
-		--switch-background-color-dark: var(--inth-switch-track);
+		/* The off track needs 3:1 against the surface (VIS-03). */
+		--switch-background-color: var(--inth-switch-track-off);
+		--switch-background-color-dark: var(--inth-switch-track-off);
 		--switch-background-color-hover: var(--inth-surface-hover);
 		--switch-background-color-hover-dark: var(--inth-surface-hover);
-		--switch-background-color-checked: var(--inth-switch-track-active);
-		--switch-background-color-checked-dark: var(--inth-switch-track-active);
+		--switch-background-color-checked: var(
+			--inth-switch-track-on,
+			var(--inth-switch-track-active)
+		);
+		--switch-background-color-checked-dark: var(
+			--inth-switch-track-on,
+			var(--inth-switch-track-active)
+		);
 		--switch-background-color-disabled: var(--inth-border);
 		--switch-background-color-disabled-dark: var(--inth-border);
 		--switch-thumb-background-color: var(--inth-switch-thumb);
@@ -37,7 +44,7 @@
 		width: var(--switch-width);
 		flex-shrink: 0;
 		box-sizing: border-box;
-		padding: 0;
+		padding: 0 !important;
 		outline: none;
 		font-family: inherit;
 		font-size: 100%;
@@ -63,6 +70,16 @@
 		background-color: var(--switch-background-color);
 		outline: none;
 		transition: background-color var(--switch-duration) var(--switch-ease);
+	}
+
+	/*
+	 * The IAB adapters center a switch in a 44px touch target, which stretches
+	 * the full-size track; keep the track at the switch size.
+	 */
+	.root:not(:global(.headless))[data-inth-iab-toggle] > .track {
+		flex: none;
+		width: var(--switch-width);
+		height: var(--switch-height);
 	}
 
 	:global(.inth-dark) .root:not(:global(.headless)) .track {
@@ -167,12 +184,6 @@
 		width: 100%;
 		border-radius: 9999px;
 		background-color: var(--switch-thumb-background-color);
-		mask: radial-gradient(
-				circle farthest-side at 50% 50%,
-				#0000 1.95px,
-				#000 2.05px 100%
-			)
-			50% 50% / 100% 100% no-repeat;
 	}
 
 	:global(.inth-dark) .root:not(:global(.headless)) .thumb::before {
@@ -273,8 +284,63 @@
 			background-color: var(--switch-background-color);
 		}
 
+		:global(.inth-dark) .root:not(:global(.headless)) .track:hover {
+			background-color: var(--switch-background-color-dark);
+		}
+
 		.root:not(:global(.headless))[data-state='checked'] .track:hover {
 			background-color: var(--switch-background-color-checked);
+		}
+
+		:global(.inth-dark)
+			.root:not(:global(.headless))[data-state='checked']
+			.track:hover {
+			background-color: var(--switch-background-color-checked-dark);
+		}
+	}
+
+	/* Forced colours (Windows High Contrast) drop backgrounds and shadows,
+	   which is all the track and thumb are drawn with. System colours
+	   draw them instead. `!important`, because the dark, hover and
+	   disabled rules above are more specific and would put the author's
+	   colour back. The thumb is its `::before`. */
+	@media (forced-colors: active) {
+		.root:not(:global(.headless)) .track {
+			forced-color-adjust: none;
+			background-color: ButtonFace !important;
+			box-shadow: inset 0 0 0 1px ButtonText !important;
+			opacity: 1 !important;
+		}
+
+		.root:not(:global(.headless)) .thumb::before {
+			background-color: ButtonText !important;
+			mask: none;
+		}
+
+		.root:not(:global(.headless)) .thumb::after {
+			box-shadow: none !important;
+		}
+
+		.root:not(:global(.headless))[data-state='checked'] .track {
+			background-color: Highlight !important;
+			box-shadow: none !important;
+		}
+
+		.root:not(:global(.headless))[data-state='checked'] .thumb::before {
+			background-color: HighlightText !important;
+		}
+
+		.root:not(:global(.headless))[data-disabled] .track {
+			background-color: ButtonFace !important;
+			box-shadow: inset 0 0 0 1px GrayText !important;
+		}
+
+		.root:not(:global(.headless))[data-disabled] .thumb::before {
+			background-color: GrayText !important;
+		}
+
+		.root:not(:global(.headless)):focus-visible .track {
+			outline-color: Highlight !important;
 		}
 	}
 }

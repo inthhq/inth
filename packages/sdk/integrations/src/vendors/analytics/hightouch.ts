@@ -1,14 +1,16 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { ANALYTICS_JS_QUEUE_METHODS } from '../_shared/analytics-js';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl, trimToUndefined } from '../_shared/script-url';
-
-const DEFAULT_HIGHTOUCH_SCRIPT_URL =
-	'https://cdn.hightouch-events.com/browser/release/v1-latest/events.min.js';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { ANALYTICS_JS_QUEUE_METHODS } from '../_shared/analytics-js.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { trimToUndefined, withScriptUrl } from '../_shared/script-url.model';
 
 export const HIGHTOUCH_QUEUE_METHODS = [
 	...ANALYTICS_JS_QUEUE_METHODS,
@@ -254,7 +256,7 @@ export const hightouchManifest = {
 			value: '{{loadOptions}}',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			args: ['{{writeKey}}', '{{loadOptions}}'],
@@ -272,7 +274,7 @@ export const hightouchManifest = {
 		{
 			async: true,
 
-			src: '{{scriptUrl}}',
+			src: 'https://cdn.hightouch-events.com/browser/release/v1-latest/events.min.js',
 			type: 'loadScript',
 		},
 	],
@@ -322,49 +324,18 @@ const normalizeApiHost = function normalizeApiHost(
 };
 
 /**
- * Creates a Hightouch Events browser SDK script.
- *
- * @see https://hightouch.com/docs/events/sdks/browser
- *
- * @remarks
- * When `writeKey` is missing or blank, the helper logs
- * `hightouch: missing or invalid writeKey` with `console.error` and returns
- * a script that never loads.
- *
- * Hightouch Events collects customer behavior and sends it to the configured
- * Event Source. Inth gates the browser SDK on `measurement` consent and does
- * not allowlist collection endpoints in live probes beyond the CDN loader.
- *
- * @example
- * ```ts
- * import { hightouch } from '@inth/integrations/hightouch';
- *
- * hightouch({
- * 	writeKey: 'WRITE_KEY',
- * 	apiHost: 'us-east-1.hightouch-events.com',
- * });
- * ```
+ * Builds the serializable manifest behind {@link hightouch}.
  */
-export const hightouch = function hightouch({
+export const resolveHightouchManifest = function resolveHightouchManifest({
 	writeKey,
 	apiHost,
 	trackPageView = true,
-	scriptUrl,
-}: HightouchOptions): Script {
-	const normalizedWriteKey = readId(writeKey);
-	if (normalizedWriteKey === undefined) {
-		return skipMissingId('hightouch', 'writeKey', {
-			category: 'measurement',
-			manifest: hightouchManifest,
-		});
-	}
+}: Omit<HightouchOptions, 'scriptUrl'>): ResolvedManifest {
 	const normalizedApiHost = normalizeApiHost(apiHost);
 	// No `apiHost` key without a host, so the SDK keeps its default.
 	const loadOptions =
 		normalizedApiHost === undefined ? {} : { apiHost: normalizedApiHost };
-
 	let manifest: VendorManifest = hightouchManifest;
-
 	if (!trackPageView) {
 		manifest = {
 			...hightouchManifest,
@@ -379,9 +350,75 @@ export const hightouch = function hightouch({
 		} satisfies VendorManifest;
 	}
 
-	return resolveManifest(manifest, {
-		loadOptions,
-		scriptUrl: resolveScriptUrl(scriptUrl, DEFAULT_HIGHTOUCH_SCRIPT_URL),
-		writeKey: normalizedWriteKey,
-	});
+	return getCompiledManifest(manifest, { loadOptions, writeKey });
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'hightouch',
+		{
+			trackPageView: {
+				default: true,
+				kind: 'boolean',
+				label: 'Track page views',
+			},
+			writeKey: {
+				example: 'a1b2c3d4e5f6a7b8c9d0',
+				kind: 'id',
+				label: 'Write key',
+				pattern: '^[A-Za-z0-9]+$',
+				required: true,
+			},
+		},
+		resolveHightouchManifest
+	);
+
+/**
+ * Creates a Hightouch Events browser SDK script.
+ *
+ * @see https://hightouch.com/docs/events/sdks/browser
+ *
+ * @remarks
+ * When `writeKey` is missing or blank, the helper logs
+ * `hightouch: missing or invalid writeKey` with `console.error` and returns
+ * a script that never loads.
+ *
+ * Hightouch Events collects customer behavior and sends it to the configured
+ * Event Source. Inth gates the browser SDK on `analytics` consent and does
+ * not allowlist collection endpoints in live probes beyond the CDN loader.
+ *
+ * @example
+ * ```ts
+ * import { hightouch } from '@inth/integrations/hightouch';
+ *
+ * hightouch({
+ * 	writeKey: 'WRITE_KEY',
+ * 	apiHost: 'us-east-1.hightouch-events.com',
+ * });
+ * ```
+ */
+export const hightouch = function hightouch({
+	scriptUrl,
+	...options
+}: HightouchOptions): Script {
+	const writeKey = readId(options.writeKey);
+	if (writeKey === undefined) {
+		return skipMissingId('hightouch', 'writeKey', {
+			category: 'analytics',
+			manifest: hightouchManifest,
+		});
+	}
+
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveHightouchManifest({ ...options, writeKey })
+		),
+		scriptUrl
+	);
 };

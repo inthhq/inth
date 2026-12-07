@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const DEFAULT_SUPPORT_SECTIONS = [
-	'Join our [Discord community](https://c15t.link/discord)',
+	'Join our [Discord community](https://inth.com/discord)',
 	'Open an issue on our [GitHub repository](https://github.com/inthhq/inth/issues)',
 	'Visit [inth.com](https://inth.com) and use the chat widget',
 	'Contact our support team via email [support@inth.com](mailto:support@inth.com)',
@@ -33,7 +33,7 @@ Do not open a public issue for a security vulnerability. Report it privately thr
  */
 const renderHostingSection = (npmBadgeName: string) => `## Hosting
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Sign-up is free. Set the project URL from your Inth dashboard as \`projectUrl\`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run \`npx @inth/cli init\` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with \`npx @inth/cli login\` before production builds. Set the project URL from your Inth dashboard as \`projectUrl\`.
 
 For local development, previews, and tests, \`testing()\` keeps choices in the browser and sends no consent records. It throws in production builds.`;
 
@@ -196,7 +196,7 @@ ${[
 	}),
 	renderThemeAwareBadge({
 		alt: 'Discord',
-		href: 'https://c15t.link/discord',
+		href: 'https://inth.com/discord',
 		src: 'https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline',
 	}),
 	renderThemeAwareBadge({
@@ -239,10 +239,10 @@ Easiest setup with @inth/cli:
 
 \`\`\`bash
 # Set up Inth in your project
-pnpm dlx @inth/cli c15t
+pnpm dlx @inth/cli init
 # Alternatives:
-# npx @inth/cli c15t
-# bunx --bun @inth/cli c15t
+# npx @inth/cli init
+# bunx --bun @inth/cli init
 \`\`\`
 
 The CLI will:
@@ -427,9 +427,10 @@ const generateReadmes = async function generateReadmes() {
 			readmeConfig.packageName = packageJson.name || packageName;
 			readmeConfig.privatePackage = packageJson.private === true;
 
-			readmeConfig.shipsAgentDocs = Array.isArray(packageJson.files)
-				? packageJson.files.includes('AGENTS.md')
-				: false;
+			readmeConfig.shipsAgentDocs =
+				Array.isArray(packageJson.files) &&
+				packageJson.files.includes('AGENTS.md') &&
+				typeof packageJson.scripts?.['build:docs'] === 'string';
 
 			if (!readmeConfig.description) {
 				readmeConfig.description = packageJson.description || '';

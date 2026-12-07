@@ -1,12 +1,12 @@
 'use client';
 
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+import { ConsentBanner, InthProvider } from '@inth/nextjs';
 import type { ClearOnRevocationConfig, InthProviderProps } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 import { brandTheme } from '@/lib/consent-theme';
 import { rememberRevocation } from '@/lib/revocation-storage';
-import { scripts, vendors } from '@/lib/scripts';
+import { scripts } from '@/lib/scripts';
 
 import { ConsentDevTools } from './consent-dev-tools';
 
@@ -30,11 +30,11 @@ const options: InthProviderProps['options'] = {
 // The reload stops vendor code, but cookies it already wrote stay. Inth
 // deletes these whenever their category is denied.
 const clearOnRevocation: ClearOnRevocationConfig = {
-	marketing: { cookies: ['_fbp', '_fbc'] },
-	measurement: {
+	analytics: {
 		cookies: ['_ga', '_ga_*', 'ph_*'],
 		localStorage: ['ph_*'],
 	},
+	marketing: { cookies: ['_fbp', '_fbc'] },
 };
 
 export const Consent = ({ children }: { children: ReactNode }) => (
@@ -42,13 +42,11 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 		config={config}
 		state={{}}
 		scripts={scripts}
-		vendors={vendors}
 		clearOnRevocation={clearOnRevocation}
 		options={options}
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<ConsentDevTools />
 	</InthProvider>
 );

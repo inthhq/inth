@@ -8,8 +8,8 @@
  */
 import type { PolicyResolution } from '@inth/sdk-schema/types';
 
+import type { KernelActiveUI } from './consent-kernel.model';
 import type { PromptRequirement } from './consent-record/types';
-import type { KernelActiveUI } from './types';
 
 /**
  * Which surface the first layer should use for the remaining prompt.
@@ -23,11 +23,13 @@ import type { KernelActiveUI } from './types';
 export const deriveActiveUI = function deriveActiveUI(input: {
 	promptRequirement: PromptRequirement;
 	policyPending: boolean;
+	userConsentPending?: boolean;
 	resolution: PolicyResolution;
 	/** A banner experiment is still assigning this visitor's arm. */
 	experimentPending?: boolean;
 }): KernelActiveUI {
 	return input.policyPending ||
+		input.userConsentPending ||
 		input.experimentPending ||
 		input.resolution.status === 'failed' ||
 		input.promptRequirement.kind === 'none'

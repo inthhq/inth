@@ -8,25 +8,25 @@ const lifecycle = new AbortController();
 const { signal } = lifecycle;
 
 const denied = {
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 };
 const client = createConsentClient({
-	consentCategories: ['measurement'],
+	consentCategories: ['analytics'],
 	mode: testing({
 		policy: [
 			{
 				...policyRulePresets.europeOptIn(),
-				categories: ['measurement'],
+				categories: ['analytics'],
 				match: { isDefault: true },
 				scopeMode: 'strict',
 			},
 		],
 	}),
-	presentation: { prompt: { position: 'bottom-right' } },
+	presentation: { prompt: { container: { position: 'end', type: 'card' } } },
 	storageConfig: { storageKey: 'inth-zaraz-lab' },
 	ui: {
 		banner: {
@@ -51,13 +51,13 @@ const loader = createScriptLoader({
 			onReady: () => {
 				events.push('ready');
 			},
-			purposes: { marketing: ['cSIK'], measurement: ['feGw'] },
+			purposes: { analytics: ['feGw'], marketing: ['cSIK'] },
 		}),
 	],
 });
 const measurementAllowed = () =>
-	kernel.getSnapshot().effectivePermissions.measurement;
-const savePermissions = async (measurement: boolean, marketing: boolean) => {
+	kernel.getSnapshot().effectivePermissions.analytics;
+const savePermissions = async (analytics: boolean, marketing: boolean) => {
 	signal.throwIfAborted();
 	await client.save({ ...denied, marketing, measurement });
 	signal.throwIfAborted();

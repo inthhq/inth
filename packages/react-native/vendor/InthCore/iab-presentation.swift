@@ -149,31 +149,12 @@ public struct IABBannerSummary: Sendable, Equatable {
     ) -> IABBannerSummary {
         let active = list.activeVendors
         let purposeIds = list.declaredPurposeIds(adTechProviderCount: adTechProviderCount)
-        let others = purposeIds.filter { $0 != 1 }
-        let otherSet = Set(others)
-        // Highest coverage first; equal scores keep the list's stack order, as the web's stable sort does.
-        let scored = list.stacks.keys.sorted().compactMap { id -> (name: String, covered: [Int])? in
-            guard let stack = list.stacks[id] else { return nil }
-            let covered = stack.purposes.filter { otherSet.contains($0) }
-            return covered.count >= 2 ? (stack.name, covered) : nil
-        }
-        let ranked = scored.enumerated().sorted {
-            $0.element.covered.count != $1.element.covered.count
-                ? $0.element.covered.count > $1.element.covered.count : $0.offset < $1.offset
-        }.map(\.element)
-        var stacks: [String] = []
-        var assigned = Set<Int>()
-        for stack in ranked {
-            let unassigned = stack.covered.filter { !assigned.contains($0) }
-            if unassigned.count >= 2 {
-                stacks.append(stack.name)
-                assigned.formUnion(unassigned)
-            }
-        }
+        let stacks = list.purposeStacks(for: purposeIds)
+        let assigned = Set(stacks.flatMap(\.purposeIds))
         var items: [String] = []
         if purposeIds.contains(1), let name = list.purposes[1]?.name { items.append(name) }
-        items += stacks
-        items += others.filter { !assigned.contains($0) }.compactMap { list.purposes[$0]?.name }
+        items += stacks.map(\.stack.name)
+        items += purposeIds.filter { $0 != 1 && !assigned.contains($0) }.compactMap { list.purposes[$0]?.name }
         items += list.declaredSpecialFeatureIds().compactMap { list.specialFeatures[$0]?.name }
         let cap = max(0, maxItems)
         return IABBannerSummary(
@@ -182,7 +163,44 @@ public struct IABBannerSummary: Sendable, Equatable {
     }
 }
 
+/// A stack the first and second layers show in place of the purposes it covers.
+public struct IABPurposeStack: Sendable, Equatable {
+    public let stack: GVLStack
+    /// The declared purposes this stack stands for, in the stack's order. Never purpose 1, and
+    /// never a purpose an earlier stack took.
+    public let purposeIds: [Int]
+}
+
 extension GlobalVendorList {
+    /// The stacks that group `purposeIds`, as the web's `groupPurposesIntoStacks` picks them:
+    /// purpose 1 stays on its own; a stack counts when it covers two or more of the other
+    /// purposes; the widest goes first, equal ones in the list's order; and each takes only
+    /// purposes no earlier stack took, when two or more are left. The first layer names these
+    /// stacks, and the second layer groups the purpose switches under them.
+    public func purposeStacks(for purposeIds: [Int]) -> [IABPurposeStack] {
+        let others = Set(purposeIds.filter { $0 != 1 })
+        let scored = stacks.keys.sorted().compactMap { id -> (stack: GVLStack, covered: [Int])? in
+            guard let stack = stacks[id] else { return nil }
+            let covered = stack.purposes.filter { others.contains($0) }
+            return covered.count >= 2 ? (stack, covered) : nil
+        }
+        // Highest coverage first; equal scores keep the list's stack order, as the web's stable sort does.
+        let ranked = scored.enumerated().sorted {
+            $0.element.covered.count != $1.element.covered.count
+                ? $0.element.covered.count > $1.element.covered.count : $0.offset < $1.offset
+        }.map(\.element)
+        var chosen: [IABPurposeStack] = []
+        var assigned = Set<Int>()
+        for entry in ranked {
+            let unassigned = entry.covered.filter { !assigned.contains($0) }
+            if unassigned.count >= 2 {
+                chosen.append(IABPurposeStack(stack: entry.stack, purposeIds: unassigned))
+                assigned.formUnion(unassigned)
+            }
+        }
+        return chosen
+    }
+
     /// `AD_TECH_PROVIDER_PURPOSES` in `@inth/sdk-schema`: Accept All grants these for providers.
     static let adTechProviderPurposeIds: Set<Int> = [1, 3, 4]
 

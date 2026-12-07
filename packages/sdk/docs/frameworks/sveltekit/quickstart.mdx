@@ -1,21 +1,31 @@
 ---
 title: Quickstart
-description: Add a cookie consent banner to a SvelteKit app with server-side resolution and hold back analytics until consent allows them.
+description: Add a server-rendered cookie consent banner to a SvelteKit app with a build-time manifest and hold back analytics until consent allows them.
 group: frameworks
 ---
 
-Add a consent banner and preference dialog to a SvelteKit app. Your server resolves each visitor's consent from a build-time manifest, and analytics wait until consent allows them.
+Add a consent banner to a SvelteKit app. Your server resolves each visitor's consent from a build-time manifest, and analytics wait until consent allows them.
+
+## Set up with the CLI
+
+Run `npx @inth/cli init` at the root of your SvelteKit app:
+
+```sh
+npx @inth/cli init
+```
+
+When signed out, the CLI provisions a temporary 72-hour sandbox, writes your project URL to `.env.local`, and hands off to your coding agent. When signed in, it selects or creates a project and passes its URL to your agent or prompt. Pass `copy` or `prompt` on the first run (`npx @inth/cli init copy` / `npx @inth/cli init prompt`) if you prefer to paste the prompt manually. If you started with a temporary sandbox, run `npx @inth/cli login` to claim it before production builds.
 
 <Prompt title="Add Inth consent to this SvelteKit app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this SvelteKit app.
 
   1. Check that the app runs on a SvelteKit server (SvelteKit 2.63+ with Svelte 5.20+). If it uses `adapter-static`, prerendered-only pages, or SPA mode, stop and tell me.
   2. Install `@inth/svelte` and `@inth/integrations`. Read `node_modules/@inth/svelte/AGENTS.md`, then follow the SvelteKit quickstart it links to, in order. Do not guess the API from memory.
-  3. Set `PUBLIC_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`.
+  3. Set `PUBLIC_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL. `PUBLIC_INTH_PROJECT_URL` wins over any legacy `PUBLIC_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/svelte/vite` to `plugins` in `vite.config.ts`. Add nothing to `.gitignore`: the plugin writes no files to the project.
-  5. Export `inthHandle()` from `@inth/svelte/kit` in `src/hooks.server.ts`, type `locals.inth` in `src/app.d.ts`, and export `loadConsent as load` from `@inth/svelte/kit` in `src/routes/+layout.server.ts`.
-  6. In `src/routes/+layout.svelte`, render `InthProvider` with `state={data.consent}`, `ConsentBanner`, `ConsentDialog`, and a footer `ConsentDialogLink`. Move analytics and marketing scripts into `InthProvider`'s `scripts` prop using `@inth/integrations`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me.
-  7. Run `vite build` and `vite preview`. Confirm `data-testid="consent-banner-root"` is in the page source, no vendor request fires before consent, rejection survives reload, and granting analytics loads the vendor.
+  5. Move analytics and marketing scripts into an exported `scripts` array in `src/lib/scripts.ts` using `@inth/integrations`, and remove old `<script>` tags or SDK imports. If a vendor has no helper, tell me. Export `inthHandle({ scripts })` from `@inth/svelte/kit` in `src/hooks.server.ts`, type `locals.inth` in `src/app.d.ts`, and export `loadConsent as load` from `@inth/svelte/kit` in `src/routes/+layout.server.ts`.
+  6. In `src/routes/+layout.svelte`, render `InthProvider` with `state={data.consent}`, the same `scripts`, `ConsentBanner`, and a footer `PrivacyChoicesLink`.
+  7. Run `vite build` and `vite preview`. Confirm `data-testid="consent-banner-root"` is in the page source, no vendor request fires before consent, rejection survives reload, `POST /v1/consent/commands` succeeds on save, and granting analytics loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
 </Prompt>
@@ -23,7 +33,7 @@ Add a consent banner and preference dialog to a SvelteKit app. Your server resol
 ## Prerequisites
 
 - A server-rendered SvelteKit 2.63+ app with Svelte 5.20+. For prerendered, static, or SPA apps, see [Use another rendering mode](#use-another-rendering-mode). Not on SvelteKit? See the [framework list](/docs/frameworks).
-- An [Inth project](https://inth.com/dashboard/sign-up?framework=sveltekit) with your app's origin in its trusted origins.
+- An [Inth project](https://inth.com/dashboard/sign-up?framework=sveltekit) with your app's origin in its trusted origins, or a temporary 72-hour sandbox created by `npx @inth/cli init`.
 
 ## Install the SDK
 
@@ -33,9 +43,9 @@ Components inject their own styles and `inthHandle` inlines banner styles into `
 
 ## Set the project URL
 
-Add your Inth project URL, including any path prefix, to `.env` and your host's build settings:
+Add your Inth project URL, including any path prefix, to `.env.local` (if you ran `npx @inth/cli init`, update `.env.local` rather than `.env` because Vite loads `.env.local` after `.env`; mode-specific files such as `.env.production` win over `.env.local` during `vite build`) and your host's build settings:
 
-```sh title=".env"
+```sh title=".env.local"
 PUBLIC_INTH_PROJECT_URL=https://your-project.inth.app
 ```
 
@@ -51,7 +61,13 @@ Add `consentManifest()` to `plugins` in `vite.config.ts` (on SvelteKit 2, keep y
 
 ## Add the server hook
 
-Export `inthHandle()` in `src/hooks.server.ts` to read cookies, location headers, and Global Privacy Control once per request:
+Put your vendor scripts in `src/lib/scripts.ts`:
+
+<include src="../../shared/examples/sveltekit/lib-scripts.mdx" />
+
+Replace `phc_your_project_key` with your key, or pick another [integration](/docs/integrations/overview). Keep `cookieless_mode: 'never'`, and remove existing PostHog `<script>` tags or SDK imports so PostHog loads once.
+
+Export `inthHandle({ scripts })` in `src/hooks.server.ts` to read cookies, location headers, and Global Privacy Control once per request. The banner offers only the categories your scripts use, and the handle gives them to `loadConsent`, so the server's banner offers the same choices as the browser's:
 
 <include src="../../shared/examples/sveltekit/hooks.mdx" />
 
@@ -69,11 +85,11 @@ Export `loadConsent` from `src/routes/+layout.server.ts`:
 
 ## Render InthProvider in the root layout
 
-Pass `data.consent` and your vendor scripts to `InthProvider` in `src/routes/+layout.svelte`:
+Pass `data.consent` and the same scripts to `InthProvider` in `src/routes/+layout.svelte`:
 
 <include src="../../shared/examples/sveltekit/layout.mdx" />
 
-Replace `phc_your_project_key` with your key, or pick another [integration](/docs/integrations/overview). Keep `cookieless_mode: 'never'`, and remove existing PostHog `<script>` tags or SDK imports so PostHog loads once. Define `scripts` in `+layout.svelte`, not `+layout.server.ts`, because scripts hold functions.
+Import `scripts` from `src/lib/scripts.ts` here, not through `+layout.server.ts`, because scripts hold functions and `load` returns data only. To declare `scripts`, `vendors`, `networkBlocker`, `routePrefix`, and `proxy` in one file instead of repeating them across `hooks.server.ts` and `+layout.svelte`, see [`defineConsentConfig`](/docs/frameworks/sveltekit/server-api#defineconsentconfig).
 
 ## Check it works
 
@@ -82,8 +98,8 @@ Run `vite build` and `vite preview`, then open the app in a private window with 
 1. View page source: under an opt-in policy, it contains `data-testid="consent-banner-root"` and `<style data-inth-styles>`.
 2. In the Network panel, no PostHog or `/v1/consent/init` request fires.
 3. Click **Reject All**, then reload. The banner is absent and PostHog does not load.
-4. Open **Privacy settings**, turn on **Analytics**, and click **Save Settings**. PostHog loads.
-5. Turn **Analytics** off and click **Save Settings**. The page reloads and PostHog does not load.
+4. Click the footer `PrivacyChoicesLink`, turn on **Analytics**, and click **Save Settings**. `POST /v1/consent/commands` succeeds and PostHog loads.
+5. Reopen the footer link, turn **Analytics** off, and click **Save Settings**. The page reloads and PostHog does not load.
 
 See [SvelteKit troubleshooting](/docs/frameworks/sveltekit/troubleshooting) and [Verify consent](/docs/guides/verify-consent).
 

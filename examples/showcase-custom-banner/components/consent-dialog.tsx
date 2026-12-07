@@ -1,14 +1,11 @@
 'use client';
 
-import {
-	ConsentDraftProvider,
-	useConsentDraft,
-	useDeclaredVendors,
-} from '@inth/nextjs';
+import { ConsentDraftProvider, useConsentDraft } from '@inth/nextjs';
 import type { AllConsentNames } from '@inth/nextjs';
 import {
 	useFocusTrap,
 	useHeadlessConsentUI,
+	useSessionSurface,
 	useTranslations,
 } from '@inth/nextjs/headless';
 import type { HeadlessConsentSurfaceAction } from '@inth/nextjs/headless';
@@ -42,7 +39,7 @@ const actionLabels: Record<
 };
 
 const preferenceLabels = {
-	'opt-out': 'Do not sell or share my data',
+	'opt-out': 'Do Not Sell or Share My Personal Information',
 	preferences: 'Choose',
 } as const;
 
@@ -51,6 +48,11 @@ const preferenceLabels = {
 const categoryCopy: Partial<
 	Record<AllConsentNames, { title: string; description: string }>
 > = {
+	analytics: {
+		description:
+			'Shows us which coffees people look at and where the shop gets confusing.',
+		title: 'Analytics',
+	},
 	experience: {
 		description: 'Lets us test new page layouts and coffee recommendations.',
 		title: 'Experience',
@@ -62,11 +64,6 @@ const categoryCopy: Partial<
 	marketing: {
 		description: 'Measures our ads and shows them to you on other sites.',
 		title: 'Marketing',
-	},
-	measurement: {
-		description:
-			'Shows us which coffees people look at and where the shop gets confusing.',
-		title: 'Analytics',
 	},
 	necessary: {
 		description: 'Keeps your cart, checkout and account working.',
@@ -129,7 +126,7 @@ const useBlockPage = function useBlockPage(
 const CategoryList = ({ step }: { step: Step }) => {
 	const draft = useConsentDraft();
 	const { consentTypes } = useTranslations();
-	const vendors = useDeclaredVendors();
+	const surface = useSessionSurface();
 
 	return (
 		<ul className={styles.list}>
@@ -138,9 +135,12 @@ const CategoryList = ({ step }: { step: Step }) => {
 				const title = copy?.title ?? consentTypes[category]?.title ?? category;
 				const description =
 					copy?.description ?? consentTypes[category]?.description;
-				const uses = vendors
-					.filter((vendor) => vendor.category === category)
-					.map((vendor) => vendor.name ?? vendor.id);
+				const categoryRow = surface?.rowViews.find(
+					(row) => row.id === `purpose:${category}`
+				);
+				const uses = (categoryRow?.children ?? []).map(
+					(vendor) => vendor.title || vendor.id
+				);
 				const titleId = `consent-category-${category}`;
 				const descriptionId = `${titleId}-description`;
 

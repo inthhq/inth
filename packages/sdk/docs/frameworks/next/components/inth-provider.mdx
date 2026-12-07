@@ -45,7 +45,7 @@ and `options.callbacks` merges callback by callback, so passing
 - `testing()`: resolves local test rules in the browser without saving to Inth
   ([testing configuration](/docs/frameworks/next/data-fetching-reference#testing-configuration)).
 
-Every mode except `testing()` posts saves to `${projectUrl}/v1/consent/records`. Without
+Every mode except `testing()` posts saves to `${projectUrl}/v1/consent/commands`. Without
 a project URL in `inth.config.ts`, `NEXT_PUBLIC_INTH_PROJECT_URL` or
 `NEXT_PUBLIC_C15T_BACKEND_URL`, `InthProvider` throws. Use mode factories from
 `@inth/nextjs` (not `@inth/react` transports, which bundle into first-load JS).
@@ -63,11 +63,11 @@ Pass `scripts`, `vendors`, `clearOnRevocation`, `persistence` and
 | `theme`, `components` | Action button styles and slot overrides (tokens render via `ConsentTheme`). |
 | `presentation` | Default banner and dialog layout options. |
 | `experiment` | Banner A/B test arm read once at mount ([Banner experiments](/docs/guides/banner-experiments)). |
-| `preloadDialog` | Deferral strategy for `ConsentDialog`: `'idle'` (default) or `'intent'` ([ConsentDialog](/docs/frameworks/next/components/consent-dialog#behavior)). |
+| `preloadDialog` | Deferral strategy for lazy preference panels (such as `IABConsentBanner`'s expanded TCF panel): `'idle'` (default) or `'intent'` ([IAB TCF](/docs/frameworks/next/iab)). |
 | `i18n` | Language overrides and message dictionary. |
 | `storageConfig` | Browser cookie/storage configuration (`storageKey` must match `resolveConsent` `cookieName`). |
 | `enabled` | Set `false` only to bypass consent enforcement completely (never use to hide errors in production). |
-| `reloadOnConsentRevoked` | Reload page when a visitor revokes a granted category or vendor (defaults to `true`). |
+| `reloadOnConsentRevoked` | Reload page when a save or one-click opt-out revokes a granted category or vendor. Privacy signals and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. Defaults to `true`. |
 
 ## Managing an external runtime
 

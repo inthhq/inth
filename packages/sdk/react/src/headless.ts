@@ -1,6 +1,6 @@
 /**
  * `@inth/react/headless` — hooks for building your own consent UI on the
- * kernel, without the prebuilt components or their CSS.
+ * policies session, without the prebuilt components or their CSS.
  *
  * Pair with `InthProvider` from `@inth/react` (or `@inth/react/provider`).
  */
@@ -10,15 +10,24 @@ export {
 	detectBrowserLanguage,
 	mergeTranslationConfigs,
 	prepareTranslationConfig,
-	resolveActionLabels,
-	resolvePreferenceControlLabels,
-	resolvePromptCopy,
 } from '@inth/sdk/engine';
 export type {
+	OptOutLinkIcon,
+	OptOutLinkVariant,
+	OptOutLocalAct,
+	OptOutLock,
+	OptOutReceipt,
+	OptOutReceiptData,
+	OptOutReceiptScope,
+	OptOutReceiptSource,
+	OptOutResult,
+	OptOutState,
+	OptOutVia,
 	PreferenceControl,
 	PresentationAction,
 	PromptCopy,
-	ResolvedVendor,
+	ResolvedOptOutLink,
+	ResolvedOptOutState,
 } from '@inth/sdk/engine';
 export {
 	type ConsentLabels,
@@ -31,10 +40,10 @@ export {
 	useConsentGate,
 } from './component-hooks/use-consent-gate';
 export {
-	type ConsentDialogTriggerVisibility,
-	type UseConsentDialogTriggerOptions,
-	type UseConsentDialogTriggerResult,
-	useConsentDialogTrigger,
+	type ConsentBannerTriggerVisibility,
+	type UseConsentBannerTriggerOptions,
+	type UseConsentBannerTriggerResult,
+	useConsentBannerTrigger,
 } from './component-hooks/use-panel-trigger';
 export {
 	type HeadlessConsentBannerAction,
@@ -48,15 +57,36 @@ export {
 	useHeadlessConsentUI,
 } from './component-hooks/use-headless-consent-ui';
 export { useTranslations } from './component-hooks/use-translations';
-export { useVendorsListedUnder } from './component-hooks/use-vendors-listed-under';
 export { useBannerCopy } from './components/prompt/use-banner-copy';
 export {
 	StreamedConsentSurface,
 	type StreamedConsentSurfaceProps,
-} from './components/shared/streamed-surface';
+} from './components/shared/streamed-consent-surface';
 export { useColorScheme } from './hooks/use-color-scheme';
 export { useFocusTrap } from './hooks/use-focus-trap';
 export { useIABPolicyGuard } from './hooks/use-iab-policy-guard';
+export { useOptOut } from './hooks/use-opt-out';
+export { useOptOutState } from './hooks/use-opt-out-state';
 export { useScrollLock } from './hooks/use-scroll-lock';
-// IAB headless hook lives on the `@inth/react/iab` subpath.
-export type { ReactUIOptions } from './types/manager';
+export {
+	type ReactConsentSession,
+	type SessionSurface,
+	useSessionSurface,
+} from './context/session-surface-context';
+export {
+	ConsentDialogHost,
+	ConsentSessionProvider,
+	type ConsentSessionProviderProps,
+} from './session/consent-session-provider';
+export {
+	type SessionControl,
+	useConsentSession,
+	useControl,
+	useConsentView,
+	useEnvelope,
+	useFirstLayer,
+	usePromptKind,
+	useHas,
+	useText,
+} from './session/hooks';
+export type { ReactUIOptions } from './types/react-ui-options.model';

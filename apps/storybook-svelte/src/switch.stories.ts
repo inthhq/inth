@@ -2,8 +2,8 @@ import { controlledToggle, toggleOnOff } from '@inth/conformance/play/switch';
 import { enTranslations } from '@inth/sdk/translations';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
 
-import SwitchDemo from './SwitchDemo.svelte';
-import SwitchSizesDemo from './SwitchSizesDemo.svelte';
+import SwitchDemo from './switch-demo.svelte';
+import SwitchSizesDemo from './switch-sizes-demo.svelte';
 
 const { consentTypes } = enTranslations;
 
@@ -21,7 +21,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {
 	args: {
-		label: consentTypes.measurement.title,
+		label: consentTypes.analytics.title,
 	},
 	play: toggleOnOff,
 };
@@ -29,7 +29,7 @@ export const Playground: Story = {
 export const Checked: Story = {
 	args: {
 		checked: true,
-		label: consentTypes.measurement.title,
+		label: consentTypes.analytics.title,
 	},
 };
 
@@ -44,7 +44,7 @@ export const Controlled: Story = {
 export const Disabled: Story = {
 	args: {
 		disabled: true,
-		label: consentTypes.measurement.title,
+		label: consentTypes.analytics.title,
 	},
 };
 

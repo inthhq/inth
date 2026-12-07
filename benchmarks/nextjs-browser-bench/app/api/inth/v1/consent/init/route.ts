@@ -10,4 +10,5 @@ const getBenchManifestUrl = function getBenchManifestUrl() {
 // A fixed route file: the handler reads the route from the last URL segment.
 export const { GET } = createConsentRoute({
 	manifestUrl: getBenchManifestUrl(),
+	projectUrl: '/api/bench-consent',
 });

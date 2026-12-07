@@ -15,7 +15,7 @@ struct ConsentExampleApp: App {
             _installationError = State(initialValue: error)
         }
         // Optional SDK startup belongs after this synchronous native gate.
-        // A failed install leaves Inth.isAllowed(.measurement) false.
+        // A failed install leaves Inth.isAllowed(.analytics) false.
     }
 
     var body: some Scene {

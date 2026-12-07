@@ -1,5 +1,6 @@
 /**
- * Where the script-tag files the init script and the engine load live.
+ * Where companion script-tag files loaded next to `inth.js` / `inth.hosted.js`
+ * live (`inth.session.js`, `inth.manifests.js`, `inth.agent.js`).
  *
  * @packageDocumentation
  * @internal
@@ -7,24 +8,19 @@
 
 import { version } from '../version';
 
-/** A file the init script or the engine loads next to `inth.js`. */
-export type InitFile = 'hosted' | 'commit' | 'records' | 'dialog';
+/** A companion file loaded next to the script tag. */
+export type InitFile = 'session' | 'manifests' | 'agent';
 
-/** The globals the backend's `/inth.js` sets to each file's URL. */
 const BACKEND_SRC_GLOBALS: Record<InitFile, string> = {
-	commit: '__inthCommitSrc',
-	dialog: '__inthDialogSrc',
-	hosted: '__inthHostedSrc',
-	records: '__inthRecordsSrc',
+	agent: '__inthAgentSrc',
+	manifests: '__inthManifestsSrc',
+	session: '__inthSessionSrc',
 };
 
 /**
- * The URL of `file`: the backend's global, the init tag's
- * `data-<file>-src`, or `inth.<file>.js` at this version next to
- * `besides`.
+ * The URL of `file`: the backend's global, the script tag's `data-<file>-src`,
+ * or `inth.<file>.js` at this version next to `besides`.
  *
- * @param besides - The URL of a file the wanted one sits next to.
- * @returns The URL, or `null` when none is known.
  * @internal
  */
 export const partSrc = function partSrc(
@@ -42,4 +38,25 @@ export const partSrc = function partSrc(
 		? new URL(`inth.${file}.js?v=${version}`, new URL(besides, location.href))
 				.href
 		: null;
+};
+
+/** The query parameter a retry adds to a file's URL. */
+export const RETRY_PARAM = 'inth-retry';
+
+/**
+ * The URL for the `attempt`th try at loading `src`: `src` itself first,
+ * then with `inth-retry=<attempt>`.
+ *
+ * @internal
+ */
+export const retrySrc = function retrySrc(
+	src: string,
+	attempt: number
+): string {
+	if (attempt < 1) {
+		return src;
+	}
+	const url = new URL(src, location.href);
+	url.searchParams.set(RETRY_PARAM, String(attempt));
+	return url.href;
 };

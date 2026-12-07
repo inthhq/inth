@@ -10,9 +10,9 @@ On every page load, Inth evaluates your project's policy, the visitor's stored c
 
 Inth computes permissions from three inputs:
 
-1. **Your project's policy.** Inth matches the visitor's country and region to a policy rule. The rule sets whether optional categories start denied under `opt-in` or allowed under `opt-out`, and whether to show a banner.
-2. **The visitor's stored choice.** Inth reads the consent cookie and `localStorage` if a valid record exists under the matched policy.
-3. **Live privacy signals.** Inth reads browser signals such as Global Privacy Control on every evaluation.
+1. **Your project's policy.** Inth matches the visitor's territory and age input to a policy rule. The rule sets whether optional categories start denied under `opt-in` or allowed under `opt-out`, and what the first layer shows.
+2. **The visitor's stored choice.** Inth reads the `inth` cookie and `localStorage` entry (falling back to legacy v3 `inth` or `c15t` records when no v4 record exists).
+3. **Live privacy signals.** Inth reads browser signals such as Global Privacy Control (GPC) on every evaluation.
 
 The result is a map of **permissions**, one boolean per category. Components, script loaders, iframe gates, and network rules read those permissions. While the policy loads, or if resolution fails, every optional category stays denied.
 
@@ -24,11 +24,11 @@ A banner is only the interface. It cannot stop a plain `<script>` tag or a vendo
 | --- | --- |
 | `necessary` | Core features required to operate. Always allowed. |
 | `functionality` | Optional features such as support chat. |
-| `measurement` | Analytics and usage measurement. |
+| `analytics` | Analytics and usage measurement. |
 | `experience` | Personalization and experimentation. |
 | `marketing` | Advertising, retargeting, and pixels. |
 
-Assign categories by what the code does. Labeling analytics as `necessary` does not make it necessary. See [consent categories](/docs/concepts/consent-categories) for discovery and dialog rules.
+Assign categories by what the code does, not convenience. See [consent categories](/docs/concepts/consent-categories) for discovery and category narrowing rules.
 
 ## Policy models and prompts
 
@@ -39,46 +39,47 @@ Assign categories by what the code does. Labeling analytics as `necessary` does 
 | `iab` | Governed by an IAB TCF 2.4 consent string. |
 | `none` | Allowed with no initial prompt. |
 
-| Prompt | What the visitor sees |
-| --- | --- |
-| `choice` | A banner asking the visitor to accept, reject, or customize categories. |
-| `notice` | A dismissible notice. Dismissing records an acknowledgement, not consent. |
-| `none` | No banner on load. The rule can still require a preferences link. |
-
-Configure policies in your [Inth](https://inth.com) project. Styling or client code does not override your hosted policy. See [policies](/docs/concepts/policies).
+The first layer shows `choice` (`ConsentBanner` with accept, reject, and customize), `notice` (a dismissible notice recording an acknowledgement, not consent), or `none` (no initial banner; persistent privacy links may still apply). Configure policies in your [Inth](https://inth.com) project. See [policies](/docs/concepts/policies).
 
 ## A permission is not a recorded choice
 
-Mixing up permissions and recorded choices is the most common consent integration bug.
-
 | Concept | Read from | What it answers |
 | --- | --- | --- |
-| Permission | `effectivePermissions`, `useConsent('measurement')` | May this code run now? Can be `true` under `opt-out` before any action. |
+| Permission | `effectivePermissions`, `useConsent('analytics')` | May this code run now? Can be `true` under `opt-out` before any action. |
 | Recorded choice | `explicitChoice` | What did the visitor decide? Changes only on accept, reject, or save. |
-| Prompt state | `promptRequirement` | Does the policy still require a banner or notice? |
-| Active rule | `policyRule` | Which rule applies to this visitor? |
+| Prompt state | `promptRequirement`, `firstLayer` | Does the policy still require a banner or notice? |
+| Active rule | `policyRule`, `policy` | Which rule applies to this visitor? |
 | Load status | `resolution.status` | Did the policy resolve to `'matched'`? |
 
-Never copy a permission into a saved choice. Hydrating server state, reading a cookie, or mounting a component is not a visitor action. `onChoiceRecorded` fires only on visitor action. `onPermissionsChanged` also fires when a choice expires or a privacy signal changes.
+Never copy a permission into a saved choice. `onChoiceRecorded` fires only on visitor action; `onPermissionsChanged` also fires on expiry or signal changes.
 
 ## Notices and privacy signals
 
 Dismissing a notice records an acknowledgement only. It grants no optional categories and leaves earlier refusals intact.
 
-Global Privacy Control, or GPC, asks sites not to sell or share personal data. Inth reads GPC live on every evaluation and applies the restrictions configured in your policy. GPC never becomes a stored refusal. When the browser stops sending GPC, the restriction ends. Inth also receives the current GPC value on backend requests.
+Global Privacy Control (GPC) asks sites not to sell or share personal data. When a policy honors GPC, Inth applies a durable restriction immediately and queues the signal act through `POST /v1/consent/commands`. US presets map GPC to `marketing` only; rejecting all or clicking an opt-out link under an opt-out policy also records a durable opt-out.
+
+A recorded opt-out survives reloads and policy changes, even after GPC turns off. Lifting a device-held opt-out requires the visitor to opt back in once GPC is off. See [Consent state reference](/docs/concepts/consent-state) for multi-category opt-outs and two-step lifts.
 
 ## What happens when a visitor saves
 
-When a visitor clicks Accept, Reject, or Save, Inth runs four steps:
+When a visitor clicks Accept, Reject, Save, or an opt-out link, Inth runs five steps:
 
-1. Updates `effectivePermissions` and closes the banner or dialog in the same click, so gated scripts, embeds, and network rules react right away.
-2. Writes the choice to the consent cookie and `localStorage`.
-3. Sends the choice to Inth. If the request fails, the choice stays saved in the browser and Inth retries automatically.
-4. Reloads the page if the visitor revoked a previously allowed category, because already-executed code cannot be unloaded. Set `reloadOnConsentRevoked: false` to handle revocation yourself.
+1. Updates `effectivePermissions` and closes `ConsentBanner` in the same click so gated scripts, embeds, and network rules react right away.
+2. Writes the record to `inth` in `localStorage` and a compact SSR cookie (max 1,024 bytes).
+3. Appends the command to `inth-outbox-v2` and posts batches to `POST /v1/consent/commands` with `keepalive: true` (up to 20 commands, 32 KiB). Grants, refusals, withdrawals, notices, opt-outs, signals, and lifts all use `/v1/consent/commands`.
+4. Applies confirmed `state` and receipts from the response; failed or interrupted sends replay on the next page load or reconnect.
+5. Reloads the page if a previously allowed category or vendor was revoked (waiting up to 1 second for in-flight commands). Set `reloadOnConsentRevoked: false` to handle cleanup yourself.
+
+When a visitor signs in with `user: { externalId, identityToken }`, Inth loads verified known-person state from `POST /v1/consent/state`. Account-held opt-outs apply across devices and lift only via an explicit opt-in while signed in.
+
+## What a consent record proves
+
+Every command batch records what the visitor saw (`shown`, policy hash, artifact hash, and wording template set). For the stock `ConsentBanner`, its container, text, branding, and page blocking come from your policy, not host props. Custom UI copy (`i18n.messages`) and site stylesheets can still alter what draws on screen beyond what the record observes.
 
 ## Next steps
 
 - [Policies](/docs/concepts/policies): Configure regional opt-in, opt-out, IAB, and notice rules.
-- [Consent categories](/docs/concepts/consent-categories): Map scripts and embeds to categories.
-- [Consent state reference](/docs/concepts/consent-state): Inspect save ordering, retries, IAB mapping, and tab sync.
+- [Consent categories](/docs/concepts/consent-categories): Map scripts and embeds to categories and narrow choice controls.
+- [Consent state reference](/docs/concepts/consent-state): Inspect the snapshot shape, `inth` storage, `inth-outbox-v2` retries, IAB mapping, and tab sync.
 - [Choose your setup](/docs/concepts/choose-your-setup): Pick the SDK setup for your framework and hosting.

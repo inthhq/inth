@@ -20,7 +20,7 @@ Pass the array to `InthProvider`:
 <InthProvider state={consent} scripts={scripts}>
 ```
 
-Move `scripts` to a shared file such as `src/scripts.ts` if multiple modules need it.
+To avoid passing `scripts` twice, declare them once in [`inth.config.ts`](/docs/frameworks/tanstack-start/rendering#share-config-with-inthconfigts) (`defineConsentConfig()`). Otherwise pass the same `scripts` array to both `createConsentStateHandler` and `InthProvider` so server first paint narrows to the same categories as the browser.
 
 Always import vendor helpers in route modules, never inside a server function: server function return values must be serializable, and vendor loaders contain callbacks. Scripts run only in the browser.
 
@@ -53,7 +53,7 @@ Optionally let visitors allow a category such as marketing while turning off one
 
 <include src="../../shared/examples/tanstack-start/analytics-events.mdx" />
 
-Call `events.track('sign_up', { method: 'email' })` inside event handlers. `track` sends to every registered script with an event API and drops events while `measurement` is denied. `pageview` sends only to integrations listed in `pageviews`, recording the first path without sending. All dispatchers share one pageview history for the provider's lifetime. See [send events only to allowed integrations](/docs/integrations/overview#send-events-only-to-allowed-integrations).
+Call `events.track('sign_up', { method: 'email' })` inside event handlers. `track` sends to every registered script with an event API and drops events while `analytics` is denied. `pageview` sends only to integrations listed in `pageviews`, recording the first path without sending. All dispatchers share one pageview history for the provider's lifetime. See [send events only to allowed integrations](/docs/integrations/overview#send-events-only-to-allowed-integrations).
 
 ## Check the scripts
 

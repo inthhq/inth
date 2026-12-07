@@ -1,13 +1,13 @@
 ---
 title: ConsentBanner
-description: Render the Inth cookie banner in a Svelte app with ConsentBanner, configuring variant, position, layout, copy, and styles.
+description: Render the Inth cookie banner in a Svelte app with ConsentBanner, and style it. Its container, blocking, layout and copy come from your policy.
 group: frameworks
 ---
 
 ## Render the banner
 
-Render `ConsentBanner` once, inside `InthProvider`, next to
-`ConsentDialog` so its Customize button has a dialog to open:
+Render `ConsentBanner` once, inside `InthProvider`, alongside a footer
+`PrivacyChoicesLink` that reopens it in settings:
 
 <include src="../../../shared/examples/svelte/app.mdx" />
 

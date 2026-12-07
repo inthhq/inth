@@ -1,4 +1,4 @@
-import type { CompleteTranslations } from '../types';
+import type { CompleteTranslations } from '../translations.model';
 
 export const translations: CompleteTranslations = {
 	common: {
@@ -9,7 +9,7 @@ export const translations: CompleteTranslations = {
 		dismiss: 'Luk',
 		rejectAll: 'Afvis alle',
 		save: 'Gem indstillinger',
-		securedBy: 'Sikret af',
+		securedBy: 'Samtykke fra',
 	},
 	consentGate: {
 		actionButton: 'Aktivér {category}-samtykke',
@@ -31,6 +31,11 @@ export const translations: CompleteTranslations = {
 		},
 	},
 	consentTypes: {
+		analytics: {
+			description:
+				'Disse cookies hjælper os med at forstå, hvordan besøgende interagerer med hjemmesiden og forbedre dens ydeevne.',
+			title: 'Analyse',
+		},
 		experience: {
 			description:
 				'Disse cookies hjælper os med at levere en bedre brugeroplevelse og teste nye funktioner.',
@@ -45,11 +50,6 @@ export const translations: CompleteTranslations = {
 			description:
 				'Disse cookies bruges til at levere relevante annoncer og spore deres effektivitet.',
 			title: 'Markedsføring',
-		},
-		measurement: {
-			description:
-				'Disse cookies hjælper os med at forstå, hvordan besøgende interagerer med hjemmesiden og forbedre dens ydeevne.',
-			title: 'Analyse',
 		},
 		necessary: {
 			description:
@@ -169,9 +169,178 @@ export const translations: CompleteTranslations = {
 		privacyPolicy: 'Privatlivspolitik',
 		termsOfService: 'Servicevilkår',
 	},
+	optOut: {
+		action: 'Frameld',
+		done: 'Færdig',
+		headingAll:
+			'Salg og deling af dine personoplysninger samt målrettet annoncering',
+		headingSaleAndShare: 'Salg og deling af dine personoplysninger',
+		headingSaleAndTargetedAds:
+			'Salg af dine personoplysninger og målrettet annoncering',
+		lockedByAccount:
+			'Din konto har fravalgt dette, og du kan ændre det efter login.',
+		lockedByGpc:
+			'Din browsers Global Privacy Control-signal er slået til, så dette forbliver slået fra.',
+		notOptedOut: 'Du har ikke frameldt dig i denne browser.',
+		optInCancel: 'Forbliv frameldt',
+		optInConfirm: 'Tilmeld igen',
+		optInDescription: 'Bekræftelse afslutter din framelding i denne browser.',
+		optInDescriptionWithRights:
+			'Bekræftelse afslutter din framelding af {rights} i denne browser.',
+		optInLink: 'Tilmeld igen…',
+		optInTitle: 'Vil du tilmelde dig igen?',
+		receiptAccount: 'Du er frameldt i denne browser og på din konto.',
+		receiptAccountWithRights:
+			'Du er frameldt {rights} i denne browser og på din konto.',
+		receiptBrowser: 'Du er frameldt i denne browser.',
+		receiptBrowserWithRights: 'Du er frameldt {rights} i denne browser.',
+		recordedLabel: 'Registreret',
+		referenceLabel: 'Reference',
+		rightsAll: 'salg, deling og målrettet annoncering',
+		rightsSaleAndShare: 'salg og deling',
+		rightsSaleAndTargetedAds: 'salg og målrettet annoncering',
+		statusRequest: 'Anmodning om fravalg er imødekommet',
+		statusSignal: 'Signal om fravalgspræference er imødekommet',
+	},
+	privacyChoices: {
+		acceptAll: 'Accepter alle',
+		advertisingFollowsSale: 'Annoncering følger dit valg ovenfor.',
+		advertisingTitle: 'Annoncering',
+		allow: 'Tillad',
+		alwaysOn: 'Altid slået til',
+		announceSaved: '{message} Gemt.',
+		askAll:
+			'sælge eller dele dine personoplysninger, også til målrettet annoncering',
+		askSaleAndShare: 'sælge eller dele dine personoplysninger',
+		askSaleAndTargetedAds:
+			'sælge dine personoplysninger eller bruge dem til målrettet annoncering',
+		bannerAllowedRightsOff:
+			'Valgfrie cookies er tilladt. {rights} forbliver slået fra. Du kan ændre det under Dine privatlivsvalg.',
+		bannerAllowedRightsOffGpc:
+			'Valgfrie cookies er tilladt. {rights} forbliver slået fra på grund af dit Global Privacy Control-signal. Du kan ændre det under Dine privatlivsvalg.',
+		bannerRejected:
+			'Valgfrie cookies er afvist. Du kan ændre det under Dine privatlivsvalg.',
+		barDescription:
+			'Vi bruger cookies til at forbedre din oplevelse og analysere trafikken.',
+		businessFallback: 'dette websted',
+		choiceRecorded: 'Valget er registreret.',
+		choicesSaved:
+			'Dine valg er gemt. Du kan ændre dem under Dine privatlivsvalg.',
+		choose: 'Vælg',
+		chooseWhatToAllow: 'Vælg, hvad du vil tillade',
+		close: 'Luk',
+		confirmDescriptionOptIn:
+			'{business} må {rights}. Du kan til enhver tid ændre det.',
+		confirmDescriptionOptOut:
+			'{business} må {rights}. Du kan til enhver tid framelde dig igen.',
+		confirmKeepOptedOut: 'Forbliv frameldt',
+		confirmTitleOptIn: 'Vil du tillade {rights}?',
+		confirmTitleOptOut: 'Vil du tillade {rights} igen?',
+		copyFailed: 'Kunne ikke kopiere. Markér og kopiér din reference:',
+		copyFailedAnnouncement:
+			'Kunne ikke kopiere. Hele din reference står i kvitteringen.',
+		copyReference: 'Kopiér reference',
+		dialogIntro: 'Dine valg gælder med det samme.',
+		dialogTitle: 'Dine privatlivsvalg',
+		done: 'Færdig',
+		dontAllow: 'Tillad ikke',
+		euDialogIntro:
+			'Vælg, hvilke valgfrie cookies {business} må bruge. Valgfrie cookies forbliver slået fra, medmindre du slår dem til.',
+		euDialogTitle: 'Privatlivsindstillinger',
+		gpcNote:
+			'Din browser har sendt et Global Privacy Control-signal, så {business} {rights} {scope}. Du kan ikke vælge Tillad, mens signalet er slået til.',
+		justNow: 'lige nu',
+		nestedSheetNote:
+			'Ændringer gælder, når du gemmer i Privatlivsindstillinger.',
+		noticeBarDescription:
+			'Vi bruger cookies til at drive dette websted, måle trafik og tilpasse annoncer. Du kan til enhver tid framelde dig.',
+		noticeBarDescriptionGpc:
+			'Vi bruger cookies til at drive dette websted og måle trafik. Dit Global Privacy Control-signal bliver respekteret.',
+		noticeGpcHonored:
+			'Din browsers Global Privacy Control-signal bliver respekteret.',
+		noticeRightsAction: 'Sælg eller del ikke mine data',
+		nudge: 'Vælg først en af de to knapper.',
+		optInBarDescription:
+			'{business} spørger først om lov til valgfrie cookies og {rights}.',
+		optInDescription:
+			'Med din tilladelse vil {business} bruge valgfrie cookies til webstedsfunktioner og analyse samt {rights}. Intet bliver slået til, medmindre du tillader det.',
+		optInTitle: 'Dine privatlivsvalg',
+		optOutOption: 'Frameld',
+		panelExpanded: 'Flere muligheder vises.',
+		policyColumn: 'Privatlivspolitik',
+		preferencesClose: 'Luk præferencer',
+		preferencesOnCount: '{count} slået til',
+		preferencesSheetIntro: 'Ændringer gælder med det samme.',
+		preferencesSummary: 'Webstedsfunktioner og analyse',
+		preferencesTitle: 'Præferencer',
+		purposeColumn: 'Formål',
+		receiptAllowed: 'Tilladt: {rights}',
+		receiptDetails: 'Detaljer',
+		receiptFromGpc: 'fra dit Global Privacy Control-signal',
+		receiptLive: 'Respekterer Global Privacy Control fra denne browser',
+		receiptLiveDetail: 'Læses fra din browser ved hvert besøg.',
+		receiptOptedOut: 'Fravalgt: {rights}',
+		receiptRecorded: 'Registreret {date}',
+		receiptReference: 'Reference',
+		receiptSavedAccount: 'Gemt på din konto · {date}',
+		receiptSavedBrowser: 'Gemt for denne browser · {date}',
+		receiptScopeAccount:
+			'Gælder for denne browser og din konto hos {business}.',
+		receiptScopeAccountUnnamed: 'Gælder for denne browser og din konto.',
+		receiptScopeBrowser:
+			'Gælder for denne browser. Log ind for også at lade det gælde for din konto.',
+		receiptViaGpc: 'Global Privacy Control-signal',
+		referenceCopied: 'Referencen er kopieret.',
+		refuseAll:
+			'sælger eller deler ikke dine personoplysninger og bruger dem ikke til målrettet annoncering',
+		refuseSaleAndShare: 'sælger eller deler ikke dine personoplysninger',
+		refuseSaleAndTargetedAds:
+			'sælger ikke dine personoplysninger og bruger dem ikke til målrettet annoncering',
+		rejectAll: 'Afvis alle',
+		rightsAllowed: '{rights} er tilladt.',
+		rightsNotAllowed: '{rights} er ikke tilladt.',
+		rightsOptedOut: 'Du har fravalgt {rights}.',
+		saleAllowed: '{business} må {rights}.',
+		saleGroupOptIn: 'Tillad {rights}',
+		saleGroupSaleAndTargetedAds:
+			'Fravælg salg af mine personoplysninger og målrettet annoncering',
+		saleOffByDefault:
+			'Slået fra som standard. {business} {rights}, medmindre du tillader det.',
+		saleRefused: '{business} {rights} {scope}.',
+		saveChoices: 'Gem valg',
+		saveInSettings: 'Gem dine valg i Privatlivsindstillinger',
+		savedAutomatically: 'Gemmes automatisk',
+		savedCue: 'Gemt',
+		scopeAccount: 'i denne browser eller på din konto hos {business}',
+		scopeAccountUnnamed: 'i denne browser eller på din konto',
+		scopeBrowser: 'i denne browser',
+		shortAll: 'salg eller deling af dine data til annoncer',
+		shortSaleAndShare: 'salg eller deling af dine data',
+		shortSaleAndTargetedAds: 'salg af dine data eller brug af dem til annoncer',
+		stateOff: 'Fra',
+		stateOn: 'Til',
+		switchColumn: 'Til',
+		switchedOff: '{name} slået fra.',
+		switchedOn: '{name} slået til.',
+		titleAll: 'Salg, deling og målrettet annoncering',
+		titleSaleAndShare: 'Salg og deling',
+		titleSaleAndTargetedAds: 'Salg og målrettet annoncering',
+		vendorColumn: 'Leverandør',
+		vendorPolicy: 'Privatlivspolitik for {vendor}',
+		vendorsClose: 'Luk leverandører for {category}',
+		vendorsFor: 'for {category}',
+		vendorsHide: 'Skjul {count} leverandører',
+		vendorsHideOne: 'Skjul 1 leverandør',
+		vendorsOnCount: '{count} slået til',
+		vendorsTable: 'Leverandører for {category}',
+		vendorsView: 'Vis {count} leverandører',
+		vendorsViewOne: 'Vis 1 leverandør',
+	},
 	rights: {
+		californiaPrivacyChoices: 'Dine privatlivsvalg i Californien',
 		optOut: 'Sælg eller del ikke mine data',
 		preferences: 'Administrer præferencer',
+		privacyChoices: 'Dine privatlivsvalg',
 	},
 };
 export default translations;

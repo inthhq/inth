@@ -166,11 +166,13 @@ export const starterTargets: StarterTarget[] = [
 	},
 	// VITE_INTH_PROJECT_URL from the shared environment is where the
 	// React, Vue and Svelte starters send `/init` and saves, and where the
-	// JavaScript starter's build downloads its bundled manifest. The other
-	// three use `hosted()`, so their builds carry the early `/init` script.
+	// JavaScript starter's build downloads its bundled manifest. Only
+	// `@inth/react`'s `consentManifest()` adds the early `/init` script:
+	// `@inth/vue/vite` dropped it when Vue moved onto the policies session,
+	// and `@inth/svelte/vite` never had it.
 	...['react', 'vue', 'svelte', 'javascript'].map((id) => ({
 		directory: `examples/${id}`,
-		earlyInit: id !== 'javascript',
+		earlyInit: id === 'react',
 		id,
 		routes: ['/'],
 		serverRendered: false,

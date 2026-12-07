@@ -1,8 +1,8 @@
 <script lang="ts">
 	import {
-		ConsentDialog,
-		ConsentDialogLink,
+		ConsentBanner,
 		InthProvider,
+		PrivacyChoicesLink,
 		hosted,
 	} from '@inth/svelte';
 
@@ -24,8 +24,8 @@
 >
 	{@render children()}
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<CustomConsentBanner />
-	<ConsentDialog />
+	<ConsentBanner showPrompt={false} />
 </InthProvider>

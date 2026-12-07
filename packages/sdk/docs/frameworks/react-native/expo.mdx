@@ -36,9 +36,8 @@ Update these values before building:
 | `consentCategories` | Categories your app uses, matching your Inth policy. |
 | `androidMavenRepository.url` | Versioned Maven repository URL for native Android artifacts. |
 | Maven credential env var names | Environment variable names present locally and in EAS (never inline secrets in `app.config.ts`). |
-| `policyResource` | Optional build-exported policy file; omit if not bundling an offline policy. |
 
-If you keep `policyResource`, export `inth-policy.json` beside `app.config.ts` following [Mobile offline consent](/docs/frameworks/react-native/offline). For development and CI without sending consent records, set `dryRun: true` (refused in release builds; see [Use dryRun in development and CI](/docs/frameworks/react-native/configuration#use-dryrun-in-development-and-ci)).
+For development and CI without sending consent records, set `dryRun: true` (refused in release builds; see [Use dryRun in development and CI](/docs/frameworks/react-native/configuration#use-dryrun-in-development-and-ci)).
 
 The plugin writes native launch metadata, Android startup and internet permissions, iOS privacy declarations, and denied [Firebase Consent Mode defaults](/docs/integrations/firebase-analytics#deny-consent-mode-signals-by-default) in `Info.plist` and `AndroidManifest.xml` (harmless without Firebase). Do not pass a project URL to `InthProvider` in JavaScript.
 
@@ -127,7 +126,7 @@ npx eas-cli build --profile development --platform android
 
 ## Keep OTA updates compatible
 
-Always configure `runtimeVersion` when `updates.url` is set (the example uses Expo's fingerprint policy). JavaScript OTA updates cannot add native methods, themes, permissions, or embedded policies; ship a new binary whenever native inputs change. See [Compatibility and updates](/docs/frameworks/react-native/platform-support).
+Always configure `runtimeVersion` when `updates.url` is set (the example uses Expo's fingerprint policy). JavaScript OTA updates cannot add native methods, themes, or permissions; ship a new binary whenever native inputs change. See [Compatibility and updates](/docs/frameworks/react-native/platform-support).
 
 ## Enable App Tracking Transparency when needed
 

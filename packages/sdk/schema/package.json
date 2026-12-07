@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk-schema",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"private": true,
 	"description": "Valibot schemas and TypeScript types for the Inth consent API, shared by the backend, frontends and Node.js SDK.",
 	"keywords": [
@@ -61,18 +61,30 @@
 			"types": "./dist-types/api/v1/index.d.ts",
 			"import": "./dist/api/v1/index.js",
 			"default": "./dist/api/v1/index.js"
+		},
+		"./v3": {
+			"types": "./dist-types/api/v3/index.d.ts",
+			"import": "./dist/api/v3/index.js",
+			"default": "./dist/api/v3/index.js"
+		},
+		"./v3-wire": {
+			"types": "./dist-types/api/v3/wire.d.ts",
+			"import": "./dist/api/v3/wire.js",
+			"default": "./dist/api/v3/wire.js"
 		}
 	},
 	"scripts": {
 		"build": "rslib build && node ../../../scripts/normalize-dist-types.mjs",
 		"check-types": "tsrs --noEmit && tsrs -p tsconfig.type-tests.json",
 		"dev": "sh -c 'rslib build --no-dts --no-clean && rslib build --watch --no-dts --no-clean'",
+		"fixtures:v3:write": "vpx scripts/generate-v3-fixtures.ts",
 		"fmt": "vp fmt -c ../../../oxfmt.sdk.config.ts .",
 		"lint": "vp lint -c ../../../oxlint.sdk.config.ts ./src",
 		"test": "vp test run --passWithNoTests",
 		"test:watch": "vp test"
 	},
 	"dependencies": {
+		"@inth/policies": "workspace:*",
 		"@inth/sdk-translations": "workspace:*",
 		"base-x": "5.0.1",
 		"valibot": "1.4.2"

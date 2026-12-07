@@ -1,19 +1,19 @@
 ---
 title: Introduction
-description: Add consent banners, preference dialogs, and consent-gated vendor scripts to web and mobile apps with the Inth SDK.
+description: Add a folding ConsentBanner and consent-gated vendor scripts to web and mobile apps with the Inth SDK.
 group: guides
 ---
 
-The Inth SDK adds consent banners, preference dialogs, and script gating to 11 web frameworks plus Swift, Kotlin, and React Native, backed by [Inth](https://inth.com). Frameworks, theming, policies, server adapters, and the `inth` CLI share one foundation.
+The Inth SDK adds a single folding `ConsentBanner` and consent-gated script loading to 11 web frameworks plus Swift, Kotlin, and React Native, backed by [Inth](https://inth.com). Frameworks, theming, policies, server adapters, and the `inth` CLI share one core engine.
 
 <Cards>
   <Card title="Choose your setup" description="Pick the quickstart for your web framework, rendering mode, or mobile platform." href="/docs/concepts/choose-your-setup" />
 
-  <Card title="Performance" description="Eliminate request-time init calls with build-time manifests, streaming SSR, and deferred chunks." href="/docs/performance" />
+  <Card title="Performance" description="Skip request-time init calls with build-time manifests, streamed SSR, and deferred chunks." href="/docs/performance" />
 
   <Card title="How consent works" description="Trace how policies, stored choices, and browser privacy signals resolve permissions." href="/docs/concepts/how-consent-works" />
 
-  <Card title="Customize the interface" description="Style banners and dialogs with props, theme tokens, part classes, compound layouts, or headless hooks." href="/docs/customization/overview" />
+  <Card title="Customize the interface" description="Style ConsentBanner and ConsentWidget with props, slots, theme tokens, part classes, or headless hooks." href="/docs/customization/overview" />
 
   <Card title="Integrations" description="Gate 70+ analytics, advertising, tag manager, chat, and embed vendors with @inth/integrations." href="/docs/integrations/overview" />
 
@@ -22,8 +22,8 @@ The Inth SDK adds consent banners, preference dialogs, and script gating to 11 w
 
 ## How setup works
 
-Install your `@inth/*` package, set your Inth project URL, mount the consent components near your app root, and register tracking scripts to wait for permission. Then [verify consent](/docs/guides/verify-consent) in DevTools Network.
+Run `npx @inth/cli init` at your app root to connect an existing Inth project or provision a 72-hour temporary sandbox without signing up. Signed-out sandboxes write your project URL to `.env.local` automatically, while signed-in runs pass the project URL to your coding agent (or print/copy the prompt on the first run with `npx @inth/cli init prompt` or `npx @inth/cli init copy`). Claim a temporary sandbox with `npx @inth/cli login` before deploying to production, then [verify consent](/docs/guides/verify-consent) in DevTools Network.
 
 ## Using a coding agent
 
-Point your agent at `node_modules/@inth/<package>/AGENTS.md` and `SKILL.md` for version-matched guides. Every page also serves Markdown at its `.md` URL, indexed in [llms.txt](https://inth.com/docs/llms.txt). Install `@inth/cli` to manage projects and codemods from the terminal with the `inth` command.
+Run `npx @inth/cli init` to launch your coding agent with your project URL, or run `npx @inth/cli init copy` to paste the prompt yourself. Agents can also read version-matched guides in `node_modules/@inth/<package>/AGENTS.md` and `SKILL.md`, or fetch any page as Markdown at its `.md` URL from [llms.txt](https://inth.com/docs/llms.txt).

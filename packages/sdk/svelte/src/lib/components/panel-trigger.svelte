@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
+	import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
 	import { resolveTriggerLabels } from '@inth/sdk/surface-state';
-	import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
+	import styles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 	import {
 		createInitialDragState,
 		createTriggerDrag,
@@ -33,9 +33,12 @@
 	import { onMount, untrack } from 'svelte';
 
 	import { portal } from '../actions/portal';
-	import { getConsentContext, getThemeContext } from '../context.svelte';
-	import { holdIdleDialogWarming, warmDialog } from '../dialog-warming';
+	import { getConsentContext } from '../get-consent-context.svelte';
+	import { getThemeContext } from '../get-theme-context';
+	import { getSessionSurface } from '../session-binding';
 	import { TRIGGER_SHEETS } from '../surface-styles';
+	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
+	import { useOptOutConfirmationState } from './confirmation/use-opt-out-confirmation-state.svelte';
 	import BrandMark from './icons/brand-mark.svelte';
 	import DevToolsIcon from './icons/dev-tools-icon.svelte';
 	import SurfaceStyles from './surface-styles.svelte';
@@ -43,9 +46,8 @@
 	let {
 		defaultPosition = 'bottom-right' as CornerPosition,
 		persistPosition = true,
-		showWhen = 'always' as ConsentDialogTriggerVisibility,
+		showWhen = 'always' as ConsentBannerTriggerVisibility,
 		size = 'md' as 'sm' | 'md' | 'lg',
-		ariaLabel,
 		noStyle = false,
 		class: className,
 		onclick,
@@ -53,13 +55,9 @@
 	}: {
 		defaultPosition?: CornerPosition;
 		persistPosition?: boolean;
-		/**
-		 * `always`, `after-consent` (once no prompt is owed) or `never`.
-		 */
-		showWhen?: ConsentDialogTriggerVisibility;
+		/** `always`, `after-consent` (once no prompt is owed) or `never`. */
+		showWhen?: ConsentBannerTriggerVisibility;
 		size?: 'sm' | 'md' | 'lg';
-		/** Defaults to the `trigger.label` translation. */
-		ariaLabel?: string;
 		noStyle?: boolean;
 		class?: string;
 		onclick?: (e: MouseEvent) => void;
@@ -68,6 +66,8 @@
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
+	const session = getSessionSurface();
+	const confirmation = useOptOutConfirmationState(() => consent.kernel);
 
 	let corner: CornerPosition = $state(untrack(() => defaultPosition));
 
@@ -86,27 +86,31 @@
 	const brandMark = $derived(resolveBrandMark(consent.state.branding));
 	const visible = $derived(
 		isTriggerVisible({
-			dialogOpen: consent.snapshot.activeUI === 'dialog',
+			dialogOpen: consent.snapshot.activeUI === 'dialog' || confirmation.open,
 			hasConsentPreferences: consent.state.hasConsentPreferences,
-			promptOwed: consent.snapshot.promptRequirement.kind !== 'none',
+			promptOwed:
+				session?.state.banner !== null ||
+				consent.snapshot.firstLayer !== 'none',
 			showWhen,
 		})
 	);
-	const labels = $derived(resolveTriggerLabels(consent.state.copy));
-	const preferencesLabel = $derived(ariaLabel ?? labels.label);
+	const labels = $derived.by(() => {
+		const stock = resolveTriggerLabels(consent.state.copy);
+		if (!session) {
+			return stock;
+		}
+		const pack = session.state.slots['trigger.label'];
+		return pack ? { ...stock, label: pack, toolbarLabel: pack } : stock;
+	});
+	const preferencesLabel = $derived(labels.label);
 
-	// Load the deferred dialog before the first click, but only while the
-	// button is shown: a hidden trigger can't open the dialog.
 	$effect(() => {
 		if (visible) {
 			return holdIdleDialogWarming(theme.preloadDialog);
 		}
 	});
 
-	// With ConsentDevTools mounted for this kernel, the trigger becomes a
-	// two-item toolbar that carries the DevTools launcher, so one control
-	// occupies the corner.
-	const launcherClaim = Symbol('ConsentDialogTrigger');
+	const launcherClaim = Symbol('ConsentBannerTrigger');
 	let launcher: DevToolsLauncherSnapshot = $state.raw(
 		EMPTY_DEVTOOLS_LAUNCHER_SNAPSHOT
 	);
@@ -122,15 +126,12 @@
 
 	const showToolbar = $derived(visible && launcher.instance !== null);
 
-	// Claim the launcher only while the toolbar is on screen. Releasing it,
-	// for example when the trigger hides, gives DevTools its launcher back.
 	$effect(() => {
 		if (showToolbar) {
 			return claimDevToolsLauncher(consent.kernel, launcherClaim);
 		}
 	});
 
-	// The first visible trigger owns the launcher; others render without it.
 	const devTools: DevToolsLauncherTarget | null = $derived(
 		launcher.owner === launcherClaim ? launcher.instance : null
 	);
@@ -138,8 +139,6 @@
 	let toolbarElement: HTMLDivElement | undefined = $state();
 	let buttonElement: HTMLButtonElement | undefined = $state();
 
-	// Keep the docked panel beside the toolbar as it changes corner or size.
-	// Skip mid-drag; the drop re-runs this.
 	$effect(() => {
 		const target = devTools;
 		const element = toolbarElement;
@@ -209,8 +208,6 @@
 		devTools?.toggle();
 	};
 
-	// The snap ends with the trigger's own transition, once the snapping
-	// class and the new corner have rendered.
 	$effect(() => {
 		const element = showToolbar ? toolbarElement : buttonElement;
 		if (!(isSnapping && element)) {
@@ -245,7 +242,7 @@
 
 	const triggerStyle = $derived(
 		resolveStyles(
-			'consentDialogTrigger',
+			'consentBannerTrigger',
 			theme.theme,
 			{
 				baseClassName: [
@@ -263,7 +260,7 @@
 	);
 	const iconStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerIcon',
+			'consentBannerTriggerIcon',
 			theme.theme,
 			{ baseClassName: styles.icon, noStyle },
 			noStyle
@@ -271,7 +268,7 @@
 	);
 	const toolbarStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerToolbar',
+			'consentBannerTriggerToolbar',
 			theme.theme,
 			{
 				baseClassName: [
@@ -287,7 +284,7 @@
 	);
 	const preferencesItemStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerToolbarItem',
+			'consentBannerTriggerToolbarItem',
 			theme.theme,
 			{
 				baseClassName: [styles.toolbarItem, sizeClassMap[size]],
@@ -299,7 +296,7 @@
 	);
 	const devToolsItemStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerToolbarItem',
+			'consentBannerTriggerToolbarItem',
 			theme.theme,
 			{ baseClassName: [styles.toolbarItem, sizeClassMap[size]], noStyle },
 			noStyle
@@ -307,7 +304,7 @@
 	);
 	const toolbarIconStyle = $derived(
 		resolveStyles(
-			'consentDialogTriggerToolbarIcon',
+			'consentBannerTriggerToolbarIcon',
 			theme.theme,
 			{ baseClassName: styles.toolbarIcon, noStyle },
 			noStyle
@@ -331,8 +328,6 @@
 
 {#if visible}
 	<div use:portal>
-		<!-- Inside the portal: the block must stay one node, or removing it
-		     would walk from where it was to where the portal moved it. -->
 		<SurfaceStyles sheets={TRIGGER_SHEETS} />
 		{#if showToolbar}
 			<div
@@ -390,7 +385,6 @@
 							style={toStyleAttributeValue(preferencesItemStyle.style)}
 							tabindex={tabStopItem === item ? 0 : -1}
 							aria-label={preferencesLabel}
-							data-inth-rights={consent.snapshot.policyRule.rights.join(' ')}
 							data-inth-trigger-action="preferences"
 							data-inth-trigger-item="preferences"
 							onclick={handleClick}
@@ -424,7 +418,6 @@
 				class={triggerStyle.className || ''}
 				style={buttonStyle}
 				data-inth-trigger="true"
-				data-inth-rights={consent.snapshot.policyRule.rights.join(' ')}
 				data-disable-animation={theme.disableAnimation ? '' : undefined}
 				aria-label={preferencesLabel}
 				onclick={handleClick}

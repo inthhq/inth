@@ -33,7 +33,7 @@ export const Playground: Story = {
 			const switchState = computed(() => getSwitchState(checked.value));
 			return {
 				checked,
-				label: consentTypes.measurement.title,
+				label: consentTypes.analytics.title,
 				rootClass: variants.root(),
 				switchState,
 				thumbClass: variants.thumb(),
@@ -72,7 +72,7 @@ export const Checked: Story = {
 			const switchState = computed(() => getSwitchState(checked.value));
 			return {
 				checked,
-				label: consentTypes.measurement.title,
+				label: consentTypes.analytics.title,
 				rootClass: variants.root(),
 				switchState,
 				thumbClass: variants.thumb(),
@@ -146,7 +146,7 @@ export const Disabled: Story = {
 	render: () => ({
 		setup() {
 			return {
-				label: consentTypes.measurement.title,
+				label: consentTypes.analytics.title,
 				rootClass: variants.root({ disabled: true }),
 				thumbClass: variants.thumb(),
 				trackClass: variants.track(),

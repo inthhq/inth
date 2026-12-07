@@ -1,25 +1,5 @@
 /**
- * Build-time `.astro` prerendering for Storybook.
- *
- * There is no official Astro renderer for Storybook. The community
- * `storybook-astro` package renders through the Vite dev server's HMR
- * channel, so a static `storybook build` — which is what CI serves to the
- * parity runner — has no renderer at all, and it offers no way to populate
- * `Astro.locals`, which every Inth `.astro` component needs. So this
- * plugin does the rendering itself.
- *
- * It boots one Vite server in middleware mode with Astro's own plugins (via
- * `getViteConfig`), which is what makes `.astro` files loadable, then
- * renders every variant in the catalogue through
- * `experimental_AstroContainer` exactly the way `packages/sdk/astro`'s unit
- * tests do — same `resolveOptions`, same `resolveConsentContext`. The
- * results are exposed as one virtual module the stories import.
- *
- * The fragments are static server output, so `<script>` tags are stripped:
- * Astro's build pipeline is what would normally bundle them, and the story
- * boots `@inth/astro/client` itself instead. The JSON config block the
- * banner emits is captured separately and replayed as
- * `window.__inthAstroConfig`, which the client reads before the block.
+ * Build-time `.astro` prerendering for Storybook on the policies session.
  */
 
 import path from 'node:path';
@@ -27,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 
 import type { Plugin, ViteDevServer } from 'vite';
 
-// The same vendor list the React, Svelte and Vue IAB stories mount. The
-// parity gate compares the rendered rows, so a different fixture would
-// compare different content and tell us nothing.
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state.ts';
-import { recipePageHtml } from '../src/docs-recipe-page.ts';
+import type {
+	StorybookOptOutSeedKind,
+	StorybookSessionOptions,
+} from '../../storybook-session-policy.ts';
 import type { AstroStoryVariant } from '../src/story-variants.ts';
 
 const storybookDir = path.dirname(fileURLToPath(import.meta.url));
@@ -39,32 +19,18 @@ const repoRoot = path.resolve(storybookDir, '../../..');
 const astroPackage = path.resolve(repoRoot, 'packages/sdk/astro');
 const astroSrc = path.resolve(astroPackage, 'src');
 
-/**
- * The virtual module this plugin serves, imported by
- * `render-astro-story.ts` to reach the prerendered variants.
- */
 export const VIRTUAL_ID = 'virtual:inth-astro-prerendered';
 const RESOLVED_VIRTUAL_ID = `\0${VIRTUAL_ID}`;
 
-/** One prerendered variant, as the browser receives it. */
 export interface PrerenderedVariant {
-	/** Server-rendered markup, with every `<script>` removed. */
 	html: string;
-	/** The kernel config the server inlined, replayed on the client. */
 	config: unknown;
-	/** The resolved integration options the story boots with. */
 	options: unknown;
 }
 
 const SCRIPT_TAG = /<script\b[^>]*>[\s\S]*?<\/script>/giu;
 const CONFIG_BLOCK = /^<script\b[^>]*\bdata-inth-config\b[^>]*>/iu;
 
-/**
- * Pull the kernel config out of the JSON block the banner emits.
- *
- * @param html - The container's raw output.
- * @returns The parsed config, or `{}` when the fragment emitted none.
- */
 const extractConfig = function extractConfig(html: string): unknown {
 	for (const tag of html.match(SCRIPT_TAG) ?? []) {
 		if (!CONFIG_BLOCK.test(tag)) {
@@ -80,41 +46,207 @@ const extractConfig = function extractConfig(html: string): unknown {
 
 const COMPONENT_FILES: Record<string, string> = {
 	'consent-banner': 'components/prompt.astro',
-	'consent-dialog': 'components/panel.astro',
-	'consent-dialog-trigger': 'components/panel-link.astro',
 	'iab-consent-banner': 'components/iab-prompt.astro',
-	'iab-consent-dialog': 'components/iab-panel.astro',
+	'opt-out-confirmation': 'components/opt-out-confirmation.astro',
+	'privacy-choices-link': 'components/privacy-choices-link.astro',
 };
 
-/**
- * Astro strips `data-astro-source-*` in production but not in dev. The
- * fragments have to be byte-stable for the parity DOM diff, so they are
- * removed unconditionally.
- */
 const stripDevAttributes = function stripDevAttributes(html: string): string {
 	return html.replace(/\s+data-astro-source-(?:file|loc)="[^"]*"/gu, '');
 };
 
-/** Where the IAB stories' manifest says its vendor list lives. */
 const STORY_GVL_URL = 'https://consent.example/gvl';
 
-/**
- * The server render's network: the stories' vendor list for the IAB
- * manifest, and an empty answer for anything else, such as a session report.
- */
-const storyFetch = ((input: RequestInfo | URL) =>
-	Promise.resolve(
-		String(input).startsWith(STORY_GVL_URL)
-			? Response.json(mockGVL)
-			: new Response(null, { status: 204 })
-	)) as typeof fetch;
+const mapOptOutState = (
+	state: AstroStoryVariant['optOutState']
+): StorybookOptOutSeedKind | undefined => {
+	if (state === 'request-confirmed') {
+		return 'confirmed';
+	}
+	return state;
+};
+
+const promptPresentationOf = (
+	variant: AstroStoryVariant
+): StorybookSessionOptions['presentation'] => {
+	const promptPres = variant.options?.presentation?.prompt as
+		| {
+				blockUntilChoice?: boolean;
+				container?: StorybookSessionOptions['presentation'] extends infer P
+					? P extends { container: infer C }
+						? C
+						: never
+					: never;
+				edgeStyle?: 'inset' | 'flush';
+		  }
+		| undefined;
+	const block =
+		variant.policyBlock === true || promptPres?.blockUntilChoice === true;
+	if (!block && !promptPres?.container) {
+		return undefined;
+	}
+	return {
+		block,
+		close: false,
+		container: promptPres?.container ?? {
+			position: 'start',
+			type: 'card',
+		},
+		edgeStyle: promptPres?.edgeStyle ?? 'inset',
+	};
+};
+
+const sessionOptionsForVariant = (
+	variant: AstroStoryVariant
+): StorybookSessionOptions => {
+	if (variant.options?.iab) {
+		return { iab: true, territory: 'DE' };
+	}
+	if (variant.prompt) {
+		return {
+			gpc: variant.prompt.gpc,
+			place: variant.prompt.region === 'eu' ? 'DE' : 'US-CA',
+			presentation: {
+				block: variant.prompt.blockUntilChoice ?? false,
+				close: false,
+				container: variant.prompt.container,
+				edgeStyle: variant.prompt.edgeStyle ?? 'inset',
+			},
+		};
+	}
+	if (
+		variant.options?.policy === 'opt-out' ||
+		variant.openOptOutConfirmation ||
+		variant.optOutState
+	) {
+		const optOut =
+			mapOptOutState(variant.optOutState) ??
+			(variant.openOptOutConfirmation === 'signal' ? 'signal' : undefined);
+		const isGpc =
+			optOut === 'gpc' ||
+			optOut === 'signal' ||
+			variant.openOptOutConfirmation === 'signal';
+		return {
+			gpc: isGpc,
+			optOut,
+			place: 'US-CA',
+		};
+	}
+	return {
+		place: 'DE',
+		presentation: promptPresentationOf(variant),
+	};
+};
+
+const buildVariantOptions = function buildVariantOptions(
+	variant: AstroStoryVariant,
+	storybook: {
+		storybookIABPresentation: unknown;
+		storybookPresentation: {
+			prompt: Record<string, unknown>;
+		};
+		storybookVendors: unknown;
+	}
+): Record<string, unknown> {
+	if (variant.prompt) {
+		const promptOptions: Record<string, unknown> = {
+			colorScheme: 'light',
+			consentCategories: variant.options?.consentCategories,
+			legalLinks: {
+				cookiePolicy: { href: '#cookies' },
+				privacyPolicy: { href: '#privacy' },
+			},
+			mode: { type: 'hosted' },
+			projectUrl: 'https://consent.example',
+			reloadOnConsentRevoked: false,
+			routePrefix: false,
+			ui: variant.ui ?? 'react',
+		};
+		if (variant.prompt.dialog) {
+			promptOptions.vendors = storybook.storybookVendors;
+		}
+		return promptOptions;
+	}
+	const presentation =
+		variant.options?.policy === 'opt-out'
+			? variant.options?.presentation
+			: {
+					...storybook.storybookPresentation,
+					...variant.options?.presentation,
+					prompt: {
+						...storybook.storybookPresentation.prompt,
+						...variant.options?.presentation?.prompt,
+					},
+				};
+	const astroOptions: Record<string, unknown> = {
+		colorScheme: variant.options?.colorScheme ?? 'light',
+		consentCategories: variant.options?.consentCategories,
+		legalLinks: variant.options?.legalLinks,
+		mode: { type: 'hosted' },
+		presentation,
+		projectUrl: 'https://consent.example',
+		reloadOnConsentRevoked: variant.options?.reloadOnConsentRevoked ?? false,
+		routePrefix: false,
+		ui: variant.ui ?? 'react',
+	};
+	if (variant.options?.iab) {
+		astroOptions.presentation = storybook.storybookIABPresentation;
+		astroOptions.iab = { cmpId: 160, gvl: mockGVL };
+		astroOptions.consentCategories = ['necessary', 'marketing'];
+	}
+	return astroOptions;
+};
+
+const variantHeaders = function variantHeaders(
+	variant: AstroStoryVariant
+): Headers {
+	const gpc =
+		variant.prompt?.gpc === true ||
+		variant.openOptOutConfirmation === 'signal' ||
+		variant.optOutState === 'gpc' ||
+		variant.optOutState === 'signal';
+	return new Headers(gpc ? { 'sec-gpc': '1' } : {});
+};
+
+const PRIVACY_CHOICES_LINK_FILE = COMPONENT_FILES[
+	'privacy-choices-link'
+] as string;
+
+const promptPage = async function promptPage(
+	story: NonNullable<AstroStoryVariant['prompt']>,
+	prompt: string,
+	renderPart: (
+		file: string,
+		props: Record<string, unknown>,
+		slots?: Record<string, string>
+	) => Promise<string>,
+	clean: (html: string) => string
+): Promise<string> {
+	const settings: Partial<Record<string, string>> = story.dialog
+		? { eu: 'Privacy settings', 'us-opt-in': 'Your Privacy Choices' }
+		: {};
+	const label = settings[story.region];
+	const links = [
+		label
+			? `<button type="button" data-testid="consent-dialog-trigger" style="background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0;text-decoration:underline">${label}</button>`
+			: '',
+		label ? '' : clean(await renderPart(PRIVACY_CHOICES_LINK_FILE, {})),
+	].join('');
+	return [
+		'<main style="font-family:system-ui,sans-serif;line-height:1.6;margin:0 auto;max-width:720px;min-height:160vh;padding:48px 24px">',
+		'<h1>Acme Outdoor</h1>',
+		'<p>Tents, packs and stoves for every season. Browse the catalogue, read the field guides, or find a store near you.</p>',
+		story.dialog
+			? `<footer style="display:flex;gap:24px;margin-top:48px">${links}</footer>`
+			: `<p><a href="#catalogue">Catalogue</a> · <a href="#guides">Field guides</a></p><footer style="margin-top:48px">${links}</footer>`,
+		'</main>',
+		prompt,
+	].join('');
+};
 
 const renderVariants = async function renderVariants(
 	variants: readonly AstroStoryVariant[]
 ): Promise<Record<string, PrerenderedVariant>> {
-	// Imported lazily: pulling Astro's config entrypoint in at module scope
-	// would load it for every Storybook process, including the browser build
-	// that never renders anything.
 	const [{ createServer }, { getViteConfig }, { experimental_AstroContainer }] =
 		await Promise.all([
 			import('vite'),
@@ -122,17 +254,8 @@ const renderVariants = async function renderVariants(
 			import('astro/container'),
 		]);
 
-	// Rooted at `packages/sdk/astro`, not the repo root: Vite externalises
-	// Astro's own runtime (`astro/compiler-runtime`) and resolves it from
-	// the server root, and `astro` is a dependency of that package alone.
 	const configFn = getViteConfig({}, { root: astroPackage });
-	// `serve` rather than `build`: under `build` Vite externalises Astro's
-	// runtime and then resolves it from the server root instead of the
-	// importing `.astro` file, which fails in a workspace where `astro` is a
-	// dependency of `packages/sdk/astro` alone.
 	const viteConfig = await configFn({ command: 'serve', mode: 'development' });
-	// `getViteConfig` is shaped for Vitest; the test block means nothing to a
-	// plain dev server and Vite rejects unknown top-level keys.
 	delete (viteConfig as { test?: unknown }).test;
 
 	let server: ViteDevServer | undefined;
@@ -144,36 +267,33 @@ const renderVariants = async function renderVariants(
 			server: { hmr: false, middlewareMode: true },
 		});
 
-		const [serverModule, integration, mode, storybook, schema] =
-			await Promise.all([
-				server.ssrLoadModule(path.join(astroSrc, 'server.ts')),
-				server.ssrLoadModule(path.join(astroSrc, 'integration.ts')),
-				server.ssrLoadModule(path.join(astroSrc, 'mode.ts')),
-				server.ssrLoadModule(
-					path.resolve(astroSrc, '../../../../apps/storybook-consent-policy.ts')
-				),
-				server.ssrLoadModule(
-					path.resolve(astroSrc, '../../schema/src/types.ts')
-				),
-			]);
-		// The stories' policy as a manifest the server resolves: a static
-		// build renders the banner with no backend and no testing mode.
-		// An IAB rule is valid only in a manifest with IAB on. Its vendor list
-		// URL is answered with the stories' list: the build fetches nothing.
-		const snapshotOf = (policyRules: unknown[], iab?: unknown) =>
-			schema.buildConsentManifestFromConfig({
-				branding: 'inth',
-				iab,
-				policyRules,
-			});
-		const [storySnapshot, storyIABSnapshot] = await Promise.all([
-			snapshotOf([storybook.storybookPolicy]),
-			snapshotOf([storybook.storybookIABPolicy], {
-				cmpId: 160,
-				enabled: true,
-				endpoint: STORY_GVL_URL,
-			}),
+		const [
+			serverModule,
+			integration,
+			storybook,
+			sessionPolicy,
+			coreSession,
+			coreTesting,
+		] = await Promise.all([
+			server.ssrLoadModule(path.join(astroSrc, 'server.ts')),
+			server.ssrLoadModule(path.join(astroSrc, 'integration.ts')),
+			server.ssrLoadModule(
+				path.resolve(astroSrc, '../../../../apps/storybook-consent-policy.ts')
+			),
+			server.ssrLoadModule(
+				path.resolve(astroSrc, '../../../../apps/storybook-session-policy.ts')
+			),
+			server.ssrLoadModule(
+				path.resolve(astroSrc, '../../core/src/session/index.ts')
+			),
+			server.ssrLoadModule(path.resolve(astroSrc, '../../core/src/testing.ts')),
 		]);
+
+		const sessionFactory = sessionPolicy.createStorybookSessionFactory({
+			createSessionTestingTransport: coreTesting.createSessionTestingTransport,
+			policyPacks: coreSession.policyPacks,
+		});
+
 		const container = await experimental_AstroContainer.create();
 
 		const out: Record<string, PrerenderedVariant> = {};
@@ -184,34 +304,34 @@ const renderVariants = async function renderVariants(
 			}
 			// oxlint-disable-next-line no-await-in-loop -- One shared container.
 			const component = await server.ssrLoadModule(path.join(astroSrc, file));
-			const astroOptions: Record<string, unknown> = {
-				colorScheme: variant.options?.colorScheme ?? 'light',
-				consentCategories: variant.options?.consentCategories,
-				mode: mode.manifest({ snapshot: storySnapshot }),
-				presentation: {
-					...storybook.storybookPresentation,
-					prompt: {
-						...storybook.storybookPresentation.prompt,
-						...variant.options?.presentation?.prompt,
-					},
-				},
-				projectUrl: 'https://consent.example',
-				routePrefix: false,
-				ui: variant.ui ?? 'svelte',
-			};
-			if (variant.options?.iab) {
-				astroOptions.presentation = storybook.storybookIABPresentation;
-				// The server needs the list to render the banner at all, and
-				// the policy pack is what makes the runtime's model `iab`.
-				astroOptions.iab = { cmpId: 160, gvl: mockGVL };
-				astroOptions.consentCategories = ['necessary', 'marketing'];
-				astroOptions.mode = mode.manifest({ snapshot: storyIABSnapshot });
-			}
+			const story = variant.prompt;
+			const astroOptions = buildVariantOptions(variant, storybook);
 			const resolved = integration.resolveOptions(astroOptions);
+			const transport = sessionFactory.createTransport(
+				sessionOptionsForVariant(variant)
+			);
+			const storyFetch = (async (input: RequestInfo | URL) => {
+				const url = new URL(String(input), 'https://consent.example');
+				if (url.href.startsWith(STORY_GVL_URL)) {
+					return Response.json(mockGVL);
+				}
+				if (url.pathname.endsWith('/v1/consent/init')) {
+					const payload = await transport.init({
+						lang: url.searchParams.get('lang') ?? undefined,
+					});
+					return Response.json(payload);
+				}
+				if (url.pathname.endsWith('/v1/consent/state')) {
+					const payload = await transport.state({});
+					return Response.json(payload);
+				}
+				return new Response(null, { status: 204 });
+			}) as typeof fetch;
+
 			// oxlint-disable-next-line no-await-in-loop -- See above.
 			const locals = await serverModule.resolveConsentContext({
 				fetch: storyFetch,
-				headers: new Headers(),
+				headers: variantHeaders(variant),
 				options: resolved,
 			});
 			const renderPart = async (
@@ -235,20 +355,27 @@ const renderVariants = async function renderVariants(
 			const clean = (html: string) =>
 				stripDevAttributes(html.replace(SCRIPT_TAG, '')).trim();
 			let html = clean(raw);
-			if (variant.recipePage) {
+			if (variant.openOptOutConfirmation === 'signal') {
+				// oxlint-disable-next-line no-await-in-loop -- One shared container.
+				const link = await renderPart(PRIVACY_CHOICES_LINK_FILE, {});
+				html = `${clean(link)}${html}`;
+			}
+			if (variant.withConsentBanner) {
+				// oxlint-disable-next-line no-await-in-loop -- One shared container.
+				const banner = await renderPart(
+					COMPONENT_FILES['consent-banner'] as string,
+					{ disableAnimation: true }
+				);
+				html = `${html}${clean(banner)}`;
+			}
+			if (variant.withPrivacyChoicesLink) {
+				// oxlint-disable-next-line no-await-in-loop -- One shared container.
+				const link = await renderPart(PRIVACY_CHOICES_LINK_FILE, {});
+				html = `${clean(link)}${html}`;
+			}
+			if (story) {
 				// oxlint-disable-next-line no-await-in-loop -- See above.
-				const [trigger, dialog] = await Promise.all([
-					renderPart(
-						COMPONENT_FILES['consent-dialog-trigger'] as string,
-						{},
-						{ default: 'Privacy settings' }
-					),
-					renderPart(COMPONENT_FILES['consent-dialog'] as string, {}),
-				]);
-				html = recipePageHtml({
-					preferencesControl: clean(trigger),
-					recipe: `${html}${clean(dialog)}`,
-				});
+				html = await promptPage(story, html, renderPart, clean);
 			}
 			out[variant.id] = {
 				config: extractConfig(raw),
@@ -262,13 +389,6 @@ const renderVariants = async function renderVariants(
 	}
 };
 
-/**
- * Prerender every catalogued `.astro` variant and serve the result as
- * {@link VIRTUAL_ID}.
- *
- * @param variants - The story catalogue.
- * @returns A Vite plugin.
- */
 export const astroPrerender = function astroPrerender(
 	variants: readonly AstroStoryVariant[]
 ): Plugin {

@@ -1,6 +1,6 @@
 ---
 title: InthProvider
-description: Mount the Inth consent banner, preference dialog, and floating trigger in Vue with InthProvider.
+description: Mount the Inth ConsentBanner, settings view, and floating trigger in Vue with InthProvider.
 group: frameworks
 ---
 
@@ -26,19 +26,18 @@ as a sibling to your layout rather than wrapping your app in it.
 
 `InthProvider` picks surfaces based on the visitor's policy and `activeUI`:
 
-| Policy | `activeUI` is `'banner'` | `activeUI` is `'manager'` |
+| Policy | `activeUI` is `'banner'` | `activeUI` is `'dialog'` |
 | --- | --- | --- |
-| Standard, opt-in, or opt-out | [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) | [`ConsentManager`](/docs/frameworks/vue/components/consent-manager) |
-| IAB TCF with vendor list | [`IABConsentBanner`](/docs/frameworks/vue/components/iab-consent-banner) | [`IABConsentDialog`](/docs/frameworks/vue/components/iab-consent-dialog) |
+| Standard, opt-in, or opt-out | [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) | [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) (reopened in settings) |
+| IAB TCF with vendor list | [`IABConsentBanner`](/docs/frameworks/vue/components/iab-consent-banner) | [`IABConsentBanner`](/docs/frameworks/vue/components/iab-consent-banner) (expanded in preferences) |
 
-It also renders [`ConsentDialogTrigger`](/docs/frameworks/vue/components/consent-dialog-trigger)
+It also renders [`ConsentBannerTrigger`](/docs/frameworks/vue/components/consent-banner-trigger)
 when `showTrigger: true` is configured.
 
-Nothing renders until the policy resolves. The dialog and IAB surfaces load as
-separate chunks (with IAB surfaces active only when `iab` is set and the
-policy uses `iab`). After `load`, `InthProvider` prefetches the dialog chunk
-during idle time so clicking Customize opens without waiting on the network.
-The dialog unmounts when closed.
+Nothing renders until the policy resolves. `ConsentBanner` handles both the
+first-layer prompt and reopened preferences (`activeUI === 'dialog'`). IAB
+surfaces load as separate chunks (active only when `iab` is set and the policy
+uses `iab`).
 
 ## Theme tokens
 
@@ -66,8 +65,8 @@ Use `country` and `region` to preview regional policies locally, and bind
 
 ## Compose the surfaces yourself
 
-To place or configure `ConsentBanner`, `ConsentManager`, and the IAB
-components yourself, render them instead of `InthProvider`. See
+To place or configure `ConsentBanner` and the IAB components yourself, render
+them instead of `InthProvider`. See
 [ConsentBanner](/docs/frameworks/vue/components/consent-banner#import-the-banner-into-your-root-component).
 Never mount both `InthProvider` and individual surfaces together, or visitors
 see two banners.
@@ -76,7 +75,7 @@ see two banners.
 
 Open the app in a private window under an opt-in policy. Confirm the banner
 appears once the policy request finishes, `<style id="inth-css-vars">` holds
-your `--inth-*` tokens in `<head>`, Customize opens preferences, and rejecting
+your `--inth-*` tokens in `<head>`, Customize opens the choices in the banner, and rejecting
 stays closed after a reload.
 
 ## Next steps

@@ -50,9 +50,18 @@ public final class InthReactNativeModule: RCTEventEmitter {
     /// releasing it is what stops the module hearing the core.
     private lazy var subscriber = InthCoreSubscriber(sink: InthReactEmitterSink(module: self))
 
-    /// Live JavaScript listeners. A snapshot event is only a hint to go and read, so
-    /// with no subscriber it is dropped rather than queued.
+    /// Live JavaScript listeners, and whether React invalidated this module. Both are
+    /// written on the module queue and read on the core's queues, so both sit behind
+    /// `stateLock`. A snapshot event is only a hint to go and read, so with no subscriber
+    /// it is dropped rather than queued. Invalidation is terminal: nothing is attached,
+    /// presented or sent for a torn-down module.
+    private let stateLock = NSLock()
     private var listenerCount = 0
+    private var invalidated = false
+
+    private var isInvalidated: Bool {
+        stateLock.withLock { invalidated }
+    }
     #if !INTH_NO_NATIVE_UI
     private var consentHost: InthConsentHost?
     /// The core the native prompt was last moved to, so a new install moves it once. Main thread.
@@ -105,7 +114,90 @@ public final class InthReactNativeModule: RCTEventEmitter {
         handler.trackingAuthorizationPayload()
     }
 
+    /// The opt-out state and receipt, web's `OptOutState`.
+    @objc(getOptOutState)
+    public func getOptOutState() -> String {
+        followCore()
+        return handler.optOutStatePayload()
+    }
+
+    /// A purpose, service or operation's gate, `{ allowed }`.
+    @objc(has:)
+    public func has(_ target: String) -> String {
+        followCore()
+        return handler.hasPayload(target)
+    }
+
+    /// The committed TC String's answer for an IAB vendor and purpose, `{ allowed }`.
+    @objc(isIABAllowed:purposeId:basis:)
+    public func isIABAllowed(_ vendorId: Double, purposeId: Double, basis: String) -> String {
+        followCore()
+        return handler.iabAllowedPayload(vendorId: Int(vendorId), purposeId: Int(purposeId), basis: basis)
+    }
+
+    /// The committed Additional Consent string's answer for a provider, `{ allowed }`.
+    @objc(isAdTechProviderAllowed:)
+    public func isAdTechProviderAllowed(_ providerId: Double) -> String {
+        followCore()
+        return handler.adTechProviderAllowedPayload(Int(providerId))
+    }
+
+    /// The vendors the app declared in code.
+    @objc(getCodeVendors)
+    public func getCodeVendors() -> String {
+        followCore()
+        return handler.codeVendorsPayload()
+    }
+
     // MARK: - Async commands
+
+    @objc(setAge:resolve:reject:)
+    public func setAge(
+        _ age: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        followCore()
+        let handler = handler
+        Task {
+            switch await handler.setAge(age) {
+            case .success: resolve(nil)
+            case let .failure(error): reject(error.code, error.message, nil)
+            }
+        }
+    }
+
+    @objc(saveCodeVendors:resolve:reject:)
+    public func saveCodeVendors(
+        _ decisions: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        followCore()
+        resolve(handler.saveCodeVendors(decisions))
+    }
+
+    @objc(optOut:resolve:reject:)
+    public func optOut(
+        _ request: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        followCore()
+        let handler = handler
+        Task { resolve(await handler.optOut(request)) }
+    }
+
+    @objc(optIn:resolve:reject:)
+    public func optIn(
+        _ request: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        followCore()
+        let handler = handler
+        Task { resolve(await handler.optIn(request)) }
+    }
 
     @objc(commit:resolve:reject:)
     public func commit(
@@ -137,6 +229,12 @@ public final class InthReactNativeModule: RCTEventEmitter {
     public func dismissNotice() {
         followCore()
         handler.dismissNotice()
+    }
+
+    @objc(registerConsentCategories:)
+    public func registerConsentCategories(_ categories: String) {
+        followCore()
+        handler.registerConsentCategories(categories)
     }
 
     @objc(refresh:reject:)
@@ -268,8 +366,12 @@ public final class InthReactNativeModule: RCTEventEmitter {
 
     #if !INTH_NO_NATIVE_UI
     /// The host, created on first use, with every presenter event going to JavaScript.
+    ///
+    /// - Throws: `InthConsentHost.HostError.noHost` once React invalidated the module, so
+    ///   a call that was already queued cannot build a host nobody will detach.
     @MainActor
-    private func host() -> InthConsentHost {
+    private func host() throws -> InthConsentHost {
+        if isInvalidated { throw InthConsentHost.HostError.noHost }
         if let consentHost { return consentHost }
         let created = InthConsentHost()
         created.emit = { [weak self] event, payload in self?.publish(event: event, payload: payload) }
@@ -294,6 +396,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             do {
+                InthConsentHost.usePresentation(parsed.presentation)
                 try self.host().configure(autoPresent: parsed.autoPresent, privacyPolicyURL: parsed.privacyPolicyURL)
                 self.followed = Inth.current.map(ObjectIdentifier.init)
                 resolve(nil)
@@ -302,6 +405,75 @@ public final class InthReactNativeModule: RCTEventEmitter {
             } catch { reject("INTH_NOT_BOOTSTRAPPED", "No consent core is installed. \(error)", error) }
         }
         #endif
+    }
+
+    @objc(setSessionGateState:resolve:reject:)
+    public func setSessionGateState(
+        _ state: String,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        switch handler.setSessionGateState(state) {
+        case .success:
+            resolve(nil)
+        case let .failure(error):
+            reject(error.code, error.message, nil)
+        }
+    }
+
+    @objc(clearSessionGateState:reject:)
+    public func clearSessionGateState(
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        switch handler.clearSessionGateState() {
+        case .success:
+            resolve(nil)
+        case let .failure(error):
+            reject(error.code, error.message, nil)
+        }
+    }
+
+    @objc(showSessionScreen:resolve:reject:)
+    public func showSessionScreen(_ screen: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        #if INTH_NO_NATIVE_UI
+        reject(InthPayload.nativeUIExcludedCode, InthPayload.nativeUIExcludedMessage, nil)
+        #else
+        followCore()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            do {
+                try self.host().showSession(screen)
+                resolve(nil)
+            } catch InthConsentHost.HostError.invalidScreen {
+                reject(InthPayload.sessionScreenRejectedCode, "The session screen could not be read.", nil)
+            } catch InthConsentHost.HostError.invalidPrivacyPolicy {
+                reject("INTH_PRESENTER_INVALID_URL", "The privacy-policy URL is not an absolute HTTPS URL with a host.", nil)
+            } catch { reject("INTH_PRESENTER_UNAVAILABLE", "Native presenter needs an active host and installed core. \(error)", error) }
+        }
+        #endif
+    }
+
+    @objc(closeSessionScreen:reject:)
+    public func closeSessionScreen(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        DispatchQueue.main.async { [weak self] in
+            #if !INTH_NO_NATIVE_UI
+            self?.consentHost?.closeSession()
+            #endif
+            _ = self
+            resolve(nil)
+        }
+    }
+
+    @objc(answerSessionIntent:result:resolve:reject:)
+    public func answerSessionIntent(_ id: String, result: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        DispatchQueue.main.async { [weak self] in
+            #if !INTH_NO_NATIVE_UI
+            self?.consentHost?.answerSession(id: id, result: result)
+            #endif
+            _ = self
+            resolve(nil)
+        }
     }
 
     @objc(closeConsentPresenter:resolve:reject:)
@@ -322,23 +494,27 @@ public final class InthReactNativeModule: RCTEventEmitter {
             InthPayload.eventPresenterOutcome,
             InthPayload.eventPresenterPresented,
             InthPayload.eventPresenterUnavailable,
+            InthPayload.eventSessionScreenIntent,
             InthPayload.eventSnapshot,
             InthPayload.eventError,
             InthPayload.eventInitialized,
+            InthPayload.eventChoiceRecorded,
+            InthPayload.eventSurfaceShown,
+            InthPayload.eventPermissionsChanged,
         ]
     }
 
     @objc(addListener:)
     public override func addListener(_ eventName: String) {
         super.addListener(eventName)
-        listenerCount += 1
+        stateLock.withLock { listenerCount += 1 }
         followCore()
     }
 
     @objc(removeListeners:)
     public override func removeListeners(_ count: Double) {
         super.removeListeners(count)
-        listenerCount = max(0, listenerCount - Int(count))
+        stateLock.withLock { listenerCount = max(0, listenerCount - Int(count)) }
     }
 
     /// Send one event to JavaScript.
@@ -346,7 +522,8 @@ public final class InthReactNativeModule: RCTEventEmitter {
     /// Called from the core's queues, and `RCTEventEmitter` hands the payload to the
     /// dispatcher, so no main-thread hop is needed here.
     fileprivate func publish(event: String, payload: String) {
-        guard listenerCount > 0 else { return }
+        let live = stateLock.withLock { !invalidated && listenerCount > 0 }
+        guard live else { return }
         sendEvent(withName: event, body: payload)
     }
 
@@ -357,6 +534,10 @@ public final class InthReactNativeModule: RCTEventEmitter {
     }
 
     public override func invalidate() {
+        // First, so a call already on its way (a synchronous read during a reload, a
+        // presentation queued for the main thread) finds the module torn down and
+        // attaches, creates and sends nothing.
+        stateLock.withLock { invalidated = true }
         #if !INTH_NO_NATIVE_UI
         DispatchQueue.main.async { [self] in consentHost?.detach(); consentHost = nil }
         #endif
@@ -370,7 +551,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
     /// core keeps getting deny-all answers, which is the contract's answer for state
     /// that does not exist.
     private func followCore() {
-        guard handler.ensureCore(), let core = Inth.current else { return }
+        guard !isInvalidated, handler.ensureCore(), let core = Inth.current else { return }
         subscriber.attach(to: core)
         #if !INTH_NO_NATIVE_UI
         // After `Inth` dropped a core and installed another, move the native prompt to it, so an

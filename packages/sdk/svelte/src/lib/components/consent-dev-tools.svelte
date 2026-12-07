@@ -3,8 +3,8 @@
 	import { attachDevToolsLauncher } from '@inth/sdk/ui/utils/devtools-launcher';
 	import { untrack } from 'svelte';
 
-	import { getConsentContext } from '../context.svelte';
-	import type { ConsentDevToolsProps } from '../devtools-options';
+	import type { ConsentDevToolsProps } from '../devtools-options.model';
+	import { getConsentContext } from '../get-consent-context.svelte';
 
 	let {
 		clearRecords,
@@ -54,7 +54,7 @@
 				getPresentation ? getPresentation() : context.state.presentation,
 			kernel: context.kernel,
 		};
-		// A visible ConsentDialogTrigger for the same kernel can render the
+		// A visible ConsentBannerTrigger for the same kernel can render the
 		// launcher instead.
 		const devTools = attachDevToolsLauncher(
 			options.kernel,

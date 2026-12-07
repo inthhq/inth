@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import ConsentDialogLink from '../../../packages/sdk/vue/src/runtime/components/consent-dialog-link.vue';
+import { useConsentActiveUI } from '../../../packages/sdk/vue/src/runtime/composables/use-consent-active-ui';
 
 import '../../docs-recipe-page.css';
+
+// The site's own footer button, as React's recipe page has it. It reopens
+// the banner with its settings; the stock Privacy Choices link reads the
+// pack's own label instead.
+const activeUI = useConsentActiveUI();
+const openDialog = () => {
+	activeUI.value = 'dialog';
+};
 </script>
 
 <!-- The plain page the design recipes render over. Demo scaffolding only. -->
@@ -38,7 +46,12 @@ import '../../docs-recipe-page.css';
 		</main>
 		<footer>
 			<span>© Northwind Coffee</span>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<button
+				type="button"
+				@click="openDialog"
+			>
+				Privacy settings
+			</button>
 		</footer>
 		<slot />
 	</div>

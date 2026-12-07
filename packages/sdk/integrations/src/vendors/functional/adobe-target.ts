@@ -1,14 +1,14 @@
 import type { AllConsentNames, HasCondition, Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
+import { resolveManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type { VendorManifest } from '../../vendor-manifest.model';
 import {
 	createScriptReuse,
 	getScriptRegistrations,
-} from '../_shared/reuse-script';
-import { trimToUndefined } from '../_shared/script-url';
+} from '../_shared/create-script-reuse';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { trimToUndefined } from '../_shared/script-url.model';
 
 /** Supported at.js settings. The helper always enables Adobe's opt-in support. */
 export interface AdobeTargetGlobalSettings {
@@ -108,6 +108,7 @@ export const adobeTargetManifest = {
 			type: 'setGlobal',
 			value: '{{targetGlobalSettings}}',
 		},
+		// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the site's scriptUrl option can set the whole URL
 		{ async: true, src: '{{scriptUrl}}', type: 'loadScript' },
 	],
 	persistAfterConsentRevoked: true,
@@ -123,6 +124,7 @@ export const adobeTargetManifest = {
 /** Web SDK stays installed after its first grant so setConsent can stop it. */
 export const adobeTargetWebSdkManifest = {
 	...adobeTargetManifest,
+	// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the helper fills the whole URL from a fixed vendor host
 	install: [{ async: true, src: '{{scriptUrl}}', type: 'loadScript' }],
 } as const satisfies VendorManifest;
 
@@ -155,6 +157,7 @@ const createAtJsScript = function createAtJsScript(
 		...script,
 		nonce: trimToUndefined(options.nonce),
 		observeConsentBeforeLoad: true,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: stateful vendor lifecycle stays npm-only
 		onBeforeLoad(info) {
 			if (!getScriptRegistrations(info).some((state) => state.hasConsent)) {
 				return;
@@ -283,6 +286,7 @@ const createWebSdkScript = function createWebSdkScript(
 		...script,
 		nonce: trimToUndefined(options.nonce),
 		observeConsentBeforeLoad: true,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: stateful vendor lifecycle stays npm-only
 		onBeforeLoad(info) {
 			if (getScriptRegistrations(info).some((state) => state.hasConsent)) {
 				alloy = installAlloyStub();

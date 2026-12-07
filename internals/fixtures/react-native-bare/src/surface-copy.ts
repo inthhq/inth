@@ -17,30 +17,19 @@ import { CONSENT_CATEGORIES } from '@inth/react-native';
 /**
  * What the package shows when the bundle does not name a category.
  *
- * `measurement` reads `Analytics`, following the web list, so one category answers
+ * `analytics` reads `Analytics`, following the web list, so one category answers
  * to one word wherever the subject meets it.
  */
 const FALLBACK_TITLES: Record<AllConsentNames, string> = {
+	analytics: 'Analytics',
 	experience: 'Experience',
 	functionality: 'Functionality',
 	marketing: 'Marketing',
-	measurement: 'Analytics',
 	necessary: 'Strictly Necessary',
 };
 
 /** What the package shows when no bundle carries the entry-point label. */
 const FALLBACK_PREFERENCES = 'Manage preferences';
-
-/**
- * What the web shows for its partner-count link.
- *
- * Copied from `packages/sdk/translations/src/translations/en.ts` at
- * `iab.banner.partnersLink`. The kernel bundle this app is handed carries cookie
- * banner, preference, and rights copy only -- no `iab` group -- so there is
- * nothing served to read here, and the web's own English is the closest thing to
- * a default a host has.
- */
-const FALLBACK_PARTNERS_LINK = '{count} partners';
 
 /** Use a served string when it carries text, the served bundle's own rule. */
 const text = (value: string | null | undefined, fallback: string): string =>
@@ -76,15 +65,3 @@ export const preferencesLabel = (snapshot: ConsentSnapshot): string =>
 		snapshot.translations?.translations.rights?.preferences,
 		FALLBACK_PREFERENCES
 	);
-
-/**
- * The web's `{count} partners` link, with the count filled in.
- *
- * This is the entry point to the IAB disclosure, which on the web sits inside the
- * banner's own sentence and opens the panel straight on the partner list.
- *
- * @param count - How many partners the disclosure lists.
- * @returns The link text, e.g. `4 partners`.
- */
-export const partnersLabel = (count: number): string =>
-	FALLBACK_PARTNERS_LINK.replace('{count}', String(count));

@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "The Inth consent SDK: the vanilla JavaScript client, the consent engine, UI styles, translations and IAB TCF support. Framework packages such as @inth/react build on it.",
 	"keywords": [
 		"cmp",
@@ -31,22 +31,25 @@
 		"AGENTS.md",
 		"SKILL.md",
 		"docs",
-		"README.md"
+		"README.md",
+		"!**/__tests__/**",
+		"!**/__mocks__/**",
+		"!**/*.test.*",
+		"!**/*.spec.*",
+		"!**/*.stories.*"
 	],
 	"type": "module",
 	"sideEffects": [
 		"**/*.css",
-		"./lib/browser/dist/inth.commit.js",
+		"./lib/browser/dist/inth.agent.js",
 		"./lib/browser/dist/inth.devtools.js",
-		"./lib/browser/dist/inth.dialog.js",
 		"./lib/browser/dist/inth.gpp.js",
 		"./lib/browser/dist/inth.headless.js",
 		"./lib/browser/dist/inth.hosted.js",
 		"./lib/browser/dist/inth.iab.js",
 		"./lib/browser/dist/inth.js",
-		"./lib/browser/dist/inth.local.js",
-		"./lib/browser/dist/inth.offline.js",
-		"./lib/browser/dist/inth.records.js",
+		"./lib/browser/dist/inth.manifests.js",
+		"./lib/browser/dist/inth.session.js",
 		"./lib/dev-tools/**",
 		"./lib/iab/**",
 		"./lib/translations/dist/all.js",
@@ -80,13 +83,13 @@
 		"./styles.css": "./lib/browser/dist/inth.css",
 		"./inth.js": "./lib/browser/dist/inth.js",
 		"./inth.hosted.js": "./lib/browser/dist/inth.hosted.js",
-		"./inth.commit.js": "./lib/browser/dist/inth.commit.js",
-		"./inth.records.js": "./lib/browser/dist/inth.records.js",
-		"./inth.dialog.js": "./lib/browser/dist/inth.dialog.js",
+		"./inth.manifests.js": "./lib/browser/dist/inth.manifests.js",
 		"./inth.testing.js": "./lib/browser/dist/inth.testing.js",
 		"./inth.headless.js": "./lib/browser/dist/inth.headless.js",
 		"./inth.devtools.js": "./lib/browser/dist/inth.devtools.js",
 		"./inth.gpp.js": "./lib/browser/dist/inth.gpp.js",
+		"./inth.agent.js": "./lib/browser/dist/inth.agent.js",
+		"./inth.session.js": "./lib/browser/dist/inth.session.js",
 		"./iab-client": {
 			"types": "./lib/browser/dist-types/iab.d.ts",
 			"import": "./lib/browser/dist/iab.js",
@@ -99,15 +102,15 @@
 			"import": "./lib/browser/dist/postcss-tailwind3.js",
 			"default": "./lib/browser/dist/postcss-tailwind3.js"
 		},
-		"./prefetch": {
-			"types": "./lib/browser/dist-types/prefetch.d.ts",
-			"import": "./lib/browser/dist/prefetch.js",
-			"default": "./lib/browser/dist/prefetch.js"
-		},
 		"./engine": {
 			"types": "./lib/core/dist-types/index.d.ts",
 			"import": "./lib/core/dist/index.js",
 			"default": "./lib/core/dist/index.js"
+		},
+		"./agent": {
+			"types": "./lib/core/dist-types/agent/index.d.ts",
+			"import": "./lib/core/dist/agent/index.js",
+			"default": "./lib/core/dist/agent/index.js"
 		},
 		"./consent-record": {
 			"types": "./lib/core/dist-types/consent-record/index.d.ts",
@@ -149,11 +152,6 @@
 			"import": "./lib/core/dist/surface-actions/instant-commit.js",
 			"default": "./lib/core/dist/surface-actions/instant-commit.js"
 		},
-		"./surface-actions/stored-records": {
-			"types": "./lib/core/dist-types/surface-actions/stored-records.d.ts",
-			"import": "./lib/core/dist/surface-actions/stored-records.js",
-			"default": "./lib/core/dist/surface-actions/stored-records.js"
-		},
 		"./surface-actions/plain-scripts": {
 			"types": "./lib/core/dist-types/surface-actions/plain-scripts.d.ts",
 			"import": "./lib/core/dist/surface-actions/plain-scripts.js",
@@ -179,30 +177,25 @@
 			"import": "./lib/core/dist/transports.js",
 			"default": "./lib/core/dist/transports.js"
 		},
-		"./transports/hosted-factory": {
-			"types": "./lib/core/dist-types/transports/hosted-factory.d.ts",
-			"import": "./lib/core/dist/transports/hosted-factory.js",
-			"default": "./lib/core/dist/transports/hosted-factory.js"
-		},
 		"./transports/manifest": {
 			"types": "./lib/core/dist-types/transports/v1/manifest.d.ts",
 			"import": "./lib/core/dist/transport-manifest.js",
 			"default": "./lib/core/dist/transport-manifest.js"
 		},
+		"./manifest-runtime": {
+			"types": "./lib/core/dist-types/manifest-runtime/index.d.ts",
+			"import": "./lib/core/dist/manifest-runtime/index.js",
+			"default": "./lib/core/dist/manifest-runtime/index.js"
+		},
+		"./manifest-runtime/inline-start": {
+			"types": "./lib/core/dist-types/manifest-runtime/inline-start.d.ts",
+			"import": "./lib/core/dist/manifest-runtime/inline-start.js",
+			"default": "./lib/core/dist/manifest-runtime/inline-start.js"
+		},
 		"./transports/manifest-browser": {
 			"types": "./lib/core/dist-types/transports/manifest-browser.d.ts",
 			"import": "./lib/core/dist/transports/manifest-browser.js",
 			"default": "./lib/core/dist/transports/manifest-browser.js"
-		},
-		"./transports/manifest-location": {
-			"types": "./lib/core/dist-types/transports/manifest-browser-location.d.ts",
-			"import": "./lib/core/dist/transports/manifest-browser-location.js",
-			"default": "./lib/core/dist/transports/manifest-browser-location.js"
-		},
-		"./transports/manifest-cache": {
-			"types": "./lib/core/dist-types/transports/manifest-cache.d.ts",
-			"import": "./lib/core/dist/transport-manifest-cache.js",
-			"default": "./lib/core/dist/transport-manifest-cache.js"
 		},
 		"./modules/clear-on-revocation": {
 			"types": "./lib/core/dist-types/modules/clear-on-revocation/index.d.ts",
@@ -244,10 +237,25 @@
 			"import": "./lib/core/dist/server.js",
 			"default": "./lib/core/dist/server.js"
 		},
-		"./static": {
-			"types": "./lib/core/dist-types/static.d.ts",
-			"import": "./lib/core/dist/static.js",
-			"default": "./lib/core/dist/static.js"
+		"./session": {
+			"types": "./lib/core/dist-types/session/index.d.ts",
+			"import": "./lib/core/dist/session.js",
+			"default": "./lib/core/dist/session.js"
+		},
+		"./session-core": {
+			"types": "./lib/core/dist-types/session/session-core.d.ts",
+			"import": "./lib/core/dist/session/session-core.js",
+			"default": "./lib/core/dist/session/session-core.js"
+		},
+		"./session-policy": {
+			"types": "./lib/core/dist-types/session/policy-engine.d.ts",
+			"import": "./lib/core/dist/session/policy-engine.js",
+			"default": "./lib/core/dist/session/policy-engine.js"
+		},
+		"./message": {
+			"types": "./lib/core/dist-types/message.d.ts",
+			"import": "./lib/core/dist/message.js",
+			"default": "./lib/core/dist/message.js"
 		},
 		"./modules/window-debug": {
 			"types": "./lib/core/dist-types/modules/window-debug/index.d.ts",
@@ -259,20 +267,20 @@
 			"import": "./lib/core/dist/runtime.js",
 			"default": "./lib/core/dist/runtime.js"
 		},
-		"./runtime/client-mode": {
-			"types": "./lib/core/dist-types/runtime/client-mode.d.ts",
-			"import": "./lib/core/dist/runtime/client-mode.js",
-			"default": "./lib/core/dist/runtime/client-mode.js"
-		},
 		"./runtime/deferred-boot": {
 			"types": "./lib/core/dist-types/runtime/deferred-boot.d.ts",
 			"import": "./lib/core/dist/runtime/deferred-boot.js",
 			"default": "./lib/core/dist/runtime/deferred-boot.js"
 		},
-		"./runtime/deferred-snapshot": {
-			"types": "./lib/core/dist-types/runtime/deferred-snapshot.d.ts",
-			"import": "./lib/core/dist/runtime/deferred-snapshot.js",
-			"default": "./lib/core/dist/runtime/deferred-snapshot.js"
+		"./runtime/fsm": {
+			"types": "./lib/core/dist-types/runtime/fsm.d.ts",
+			"import": "./lib/core/dist/runtime/fsm.js",
+			"default": "./lib/core/dist/runtime/fsm.js"
+		},
+		"./runtime/import-chunk": {
+			"types": "./lib/core/dist-types/runtime/import-chunk.d.ts",
+			"import": "./lib/core/dist/runtime/import-chunk.js",
+			"default": "./lib/core/dist/runtime/import-chunk.js"
 		},
 		"./runtime/page-globals": {
 			"types": "./lib/core/dist-types/libs/page-globals.d.ts",
@@ -284,16 +292,6 @@
 			"import": "./lib/core/dist/runtime/stand-in-kernel.js",
 			"default": "./lib/core/dist/runtime/stand-in-kernel.js"
 		},
-		"./runtime/storage-for": {
-			"types": "./lib/core/dist-types/libs/storage-for.d.ts",
-			"import": "./lib/core/dist/libs/storage-for.js",
-			"default": "./lib/core/dist/libs/storage-for.js"
-		},
-		"./runtime/save-preload": {
-			"types": "./lib/core/dist-types/runtime/save-preload.d.ts",
-			"import": "./lib/core/dist/runtime/save-preload.js",
-			"default": "./lib/core/dist/runtime/save-preload.js"
-		},
 		"./runtime/controls": {
 			"types": "./lib/core/dist-types/runtime/controls.d.ts",
 			"import": "./lib/core/dist/runtime/controls.js",
@@ -303,6 +301,11 @@
 			"types": "./lib/core/dist-types/runtime/on-demand.d.ts",
 			"import": "./lib/core/dist/runtime/on-demand.js",
 			"default": "./lib/core/dist/runtime/on-demand.js"
+		},
+		"./runtime/session": {
+			"types": "./lib/core/dist-types/runtime/session-runtime.d.ts",
+			"import": "./lib/core/dist/runtime/session-runtime.js",
+			"default": "./lib/core/dist/runtime/session-runtime.js"
 		},
 		"./runtime/on-demand-factories": {
 			"types": "./lib/core/dist-types/runtime/on-demand-factories.d.ts",
@@ -314,20 +317,10 @@
 			"import": "./lib/core/dist/runtime/provider.js",
 			"default": "./lib/core/dist/runtime/provider.js"
 		},
-		"./runtime/script-loader-preload": {
-			"types": "./lib/core/dist-types/runtime/script-loader-preload.d.ts",
-			"import": "./lib/core/dist/runtime/script-loader-preload.js",
-			"default": "./lib/core/dist/runtime/script-loader-preload.js"
-		},
 		"./runtime/script-server-start": {
 			"types": "./lib/core/dist-types/runtime/script-server-start.d.ts",
 			"import": "./lib/core/dist/runtime/script-server-start.js",
 			"default": "./lib/core/dist/runtime/script-server-start.js"
-		},
-		"./runtime/streamed-init": {
-			"types": "./lib/core/dist-types/runtime/streamed-init.d.ts",
-			"import": "./lib/core/dist/runtime/streamed-init.js",
-			"default": "./lib/core/dist/runtime/streamed-init.js"
 		},
 		"./build": {
 			"types": "./lib/core/dist-types/build.d.ts",
@@ -383,6 +376,16 @@
 			"types": "./lib/schema/dist-types/api/v1/index.d.ts",
 			"import": "./lib/schema/dist/api/v1/index.js",
 			"default": "./lib/schema/dist/api/v1/index.js"
+		},
+		"./schema/v3": {
+			"types": "./lib/schema/dist-types/api/v3/index.d.ts",
+			"import": "./lib/schema/dist/api/v3/index.js",
+			"default": "./lib/schema/dist/api/v3/index.js"
+		},
+		"./schema/v3-wire": {
+			"types": "./lib/schema/dist-types/api/v3/wire.d.ts",
+			"import": "./lib/schema/dist/api/v3/wire.js",
+			"default": "./lib/schema/dist/api/v3/wire.js"
 		},
 		"./translations": {
 			"types": "./lib/translations/dist-types/index.d.ts",
@@ -717,12 +720,12 @@
 			"default": "./lib/ui/dist/styles/primitives/*.js"
 		},
 		"./ui/styles/primitives/*.module.js": {
-			"types": "./lib/ui/src/styles/css-module.d.ts",
+			"types": "./lib/ui/dist-types/styles/css-module.d.ts",
 			"import": "./lib/ui/dist/styles/primitives/*.module.js",
 			"default": "./lib/ui/dist/styles/primitives/*.module.js"
 		},
 		"./ui/styles/primitives/*.module.css": {
-			"types": "./lib/ui/src/styles/css-module.d.ts",
+			"types": "./lib/ui/dist-types/styles/css-module.d.ts",
 			"import": "./lib/ui/dist/styles/primitives/*.module.js",
 			"default": "./lib/ui/dist/styles/primitives/*.module.js"
 		},
@@ -732,7 +735,7 @@
 			"default": "./lib/ui/dist/utils/*.js"
 		},
 		"./ui/styles/*.module.js": {
-			"types": "./lib/ui/src/styles/css-module.d.ts",
+			"types": "./lib/ui/dist-types/styles/css-module.d.ts",
 			"import": "./lib/ui/dist/styles/*.module.js",
 			"default": "./lib/ui/dist/styles/*.module.js"
 		},
@@ -773,21 +776,9 @@
 			"default": "./lib/ui/dist/styles/components/prompt.js"
 		},
 		"./ui/styles/components/consent-banner.css": "./lib/ui/dist/styles/components/prompt.css",
-		"./ui/styles/components/consent-dialog-trigger": {
-			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
-			"style": "./lib/ui/dist/styles/components/panel-trigger.css",
-			"node": "./lib/ui/dist/styles/components/panel-trigger.node.js",
-			"import": "./lib/ui/dist/styles/components/panel-trigger.js",
-			"default": "./lib/ui/dist/styles/components/panel-trigger.js"
-		},
-		"./ui/styles/components/consent-dialog-trigger.module.css": {
-			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
-			"style": "./lib/ui/dist/styles/components/panel-trigger.css",
-			"node": "./lib/ui/dist/styles/components/panel-trigger.node.js",
-			"import": "./lib/ui/dist/styles/components/panel-trigger.js",
-			"default": "./lib/ui/dist/styles/components/panel-trigger.js"
-		},
-		"./ui/styles/components/consent-dialog-trigger.css": "./lib/ui/dist/styles/components/panel-trigger.css",
+		"./ui/styles/components/consent-banner.js": "./lib/ui/dist/styles/components/prompt.js",
+		"./ui/styles/components/consent-banner.node.js": "./lib/ui/dist/styles/components/prompt.node.js",
+		"./ui/styles/components/consent-banner.d.ts": "./lib/ui/dist/styles/components/prompt.d.ts",
 		"./ui/styles/components/consent-dialog": {
 			"types": "./lib/ui/dist/styles/components/panel.d.ts",
 			"style": "./lib/ui/dist/styles/components/panel.css",
@@ -803,88 +794,45 @@
 			"default": "./lib/ui/dist/styles/components/panel.js"
 		},
 		"./ui/styles/components/consent-dialog.css": "./lib/ui/dist/styles/components/panel.css",
-		"./ui/styles/components/consent-manager": {
-			"types": "./lib/ui/dist/styles/components/manager.d.ts",
-			"style": "./lib/ui/dist/styles/components/manager.css",
-			"node": "./lib/ui/dist/styles/components/manager.node.js",
-			"import": "./lib/ui/dist/styles/components/manager.js",
-			"default": "./lib/ui/dist/styles/components/manager.js"
-		},
-		"./ui/styles/components/consent-manager.module.css": {
-			"types": "./lib/ui/dist/styles/components/manager.d.ts",
-			"style": "./lib/ui/dist/styles/components/manager.css",
-			"node": "./lib/ui/dist/styles/components/manager.node.js",
-			"import": "./lib/ui/dist/styles/components/manager.js",
-			"default": "./lib/ui/dist/styles/components/manager.js"
-		},
-		"./ui/styles/components/consent-manager.css": "./lib/ui/dist/styles/components/manager.css",
-		"./ui/styles/components/iab-consent-banner": {
-			"types": "./lib/ui/dist/styles/components/iab-prompt.d.ts",
-			"style": "./lib/ui/dist/styles/components/iab-prompt.css",
-			"node": "./lib/ui/dist/styles/components/iab-prompt.node.js",
-			"import": "./lib/ui/dist/styles/components/iab-prompt.js",
-			"default": "./lib/ui/dist/styles/components/iab-prompt.js"
-		},
-		"./ui/styles/components/iab-consent-banner.module.css": {
-			"types": "./lib/ui/dist/styles/components/iab-prompt.d.ts",
-			"style": "./lib/ui/dist/styles/components/iab-prompt.css",
-			"node": "./lib/ui/dist/styles/components/iab-prompt.node.js",
-			"import": "./lib/ui/dist/styles/components/iab-prompt.js",
-			"default": "./lib/ui/dist/styles/components/iab-prompt.js"
-		},
-		"./ui/styles/components/iab-consent-banner.css": "./lib/ui/dist/styles/components/iab-prompt.css",
-		"./ui/styles/components/iab-consent-dialog": {
-			"types": "./lib/ui/dist/styles/components/iab-panel.d.ts",
-			"style": "./lib/ui/dist/styles/components/iab-panel.css",
-			"node": "./lib/ui/dist/styles/components/iab-panel.node.js",
-			"import": "./lib/ui/dist/styles/components/iab-panel.js",
-			"default": "./lib/ui/dist/styles/components/iab-panel.js"
-		},
-		"./ui/styles/components/iab-consent-dialog.module.css": {
-			"types": "./lib/ui/dist/styles/components/iab-panel.d.ts",
-			"style": "./lib/ui/dist/styles/components/iab-panel.css",
-			"node": "./lib/ui/dist/styles/components/iab-panel.node.js",
-			"import": "./lib/ui/dist/styles/components/iab-panel.js",
-			"default": "./lib/ui/dist/styles/components/iab-panel.js"
-		},
-		"./ui/styles/components/iab-consent-dialog.css": "./lib/ui/dist/styles/components/iab-panel.css",
-		"./ui/styles/components/consent-banner.js": "./lib/ui/dist/styles/components/prompt.js",
-		"./ui/styles/components/consent-banner.node.js": "./lib/ui/dist/styles/components/prompt.node.js",
-		"./ui/styles/components/consent-banner.d.ts": "./lib/ui/dist/styles/components/prompt.d.ts",
 		"./ui/styles/components/consent-dialog.js": "./lib/ui/dist/styles/components/panel.js",
 		"./ui/styles/components/consent-dialog.node.js": "./lib/ui/dist/styles/components/panel.node.js",
 		"./ui/styles/components/consent-dialog.d.ts": "./lib/ui/dist/styles/components/panel.d.ts",
-		"./ui/styles/components/consent-dialog-trigger.js": "./lib/ui/dist/styles/components/panel-trigger.js",
-		"./ui/styles/components/consent-dialog-trigger.node.js": "./lib/ui/dist/styles/components/panel-trigger.node.js",
-		"./ui/styles/components/consent-dialog-trigger.d.ts": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
-		"./ui/styles/components/consent-manager.js": "./lib/ui/dist/styles/components/manager.js",
-		"./ui/styles/components/consent-manager.node.js": "./lib/ui/dist/styles/components/manager.node.js",
-		"./ui/styles/components/consent-manager.d.ts": "./lib/ui/dist/styles/components/manager.d.ts",
-		"./ui/styles/components/iab-consent-banner.js": "./lib/ui/dist/styles/components/iab-prompt.js",
-		"./ui/styles/components/iab-consent-banner.node.js": "./lib/ui/dist/styles/components/iab-prompt.node.js",
-		"./ui/styles/components/iab-consent-banner.d.ts": "./lib/ui/dist/styles/components/iab-prompt.d.ts",
-		"./ui/styles/components/iab-consent-dialog.js": "./lib/ui/dist/styles/components/iab-panel.js",
-		"./ui/styles/components/iab-consent-dialog.node.js": "./lib/ui/dist/styles/components/iab-panel.node.js",
-		"./ui/styles/components/iab-consent-dialog.d.ts": "./lib/ui/dist/styles/components/iab-panel.d.ts",
-		"./ui/styles/components/frame": {
-			"types": "./lib/ui/dist/styles/components/consent-gate.d.ts",
-			"style": "./lib/ui/dist/styles/components/consent-gate.css",
-			"node": "./lib/ui/dist/styles/components/consent-gate.node.js",
-			"import": "./lib/ui/dist/styles/components/consent-gate.js",
-			"default": "./lib/ui/dist/styles/components/consent-gate.js"
+		"./ui/styles/components/consent-banner-trigger": {
+			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
+			"style": "./lib/ui/dist/styles/components/panel-trigger.css",
+			"node": "./lib/ui/dist/styles/components/panel-trigger.node.js",
+			"import": "./lib/ui/dist/styles/components/panel-trigger.js",
+			"default": "./lib/ui/dist/styles/components/panel-trigger.js"
 		},
-		"./ui/styles/components/frame.module.css": {
-			"types": "./lib/ui/dist/styles/components/consent-gate.d.ts",
-			"style": "./lib/ui/dist/styles/components/consent-gate.css",
-			"node": "./lib/ui/dist/styles/components/consent-gate.node.js",
-			"import": "./lib/ui/dist/styles/components/consent-gate.js",
-			"default": "./lib/ui/dist/styles/components/consent-gate.js"
+		"./ui/styles/components/consent-banner-trigger.module.css": {
+			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
+			"style": "./lib/ui/dist/styles/components/panel-trigger.css",
+			"node": "./lib/ui/dist/styles/components/panel-trigger.node.js",
+			"import": "./lib/ui/dist/styles/components/panel-trigger.js",
+			"default": "./lib/ui/dist/styles/components/panel-trigger.js"
 		},
-		"./ui/styles/components/frame.css": "./lib/ui/dist/styles/components/consent-gate.css",
-		"./ui/styles/components/frame.js": "./lib/ui/dist/styles/components/consent-gate.js",
-		"./ui/styles/components/frame.node.js": "./lib/ui/dist/styles/components/consent-gate.node.js",
-		"./ui/styles/components/frame.d.ts": "./lib/ui/dist/styles/components/consent-gate.d.ts",
-		"./ui/styles/components/animations/iab-consent-banner.css": "./lib/ui/dist/styles/components/animations/iab-prompt.css",
+		"./ui/styles/components/consent-banner-trigger.css": "./lib/ui/dist/styles/components/panel-trigger.css",
+		"./ui/styles/components/consent-widget": {
+			"types": "./lib/ui/dist/styles/components/manager.d.ts",
+			"style": "./lib/ui/dist/styles/components/manager.css",
+			"node": "./lib/ui/dist/styles/components/manager.node.js",
+			"import": "./lib/ui/dist/styles/components/manager.js",
+			"default": "./lib/ui/dist/styles/components/manager.js"
+		},
+		"./ui/styles/components/consent-widget.module.css": {
+			"types": "./lib/ui/dist/styles/components/manager.d.ts",
+			"style": "./lib/ui/dist/styles/components/manager.css",
+			"node": "./lib/ui/dist/styles/components/manager.node.js",
+			"import": "./lib/ui/dist/styles/components/manager.js",
+			"default": "./lib/ui/dist/styles/components/manager.js"
+		},
+		"./ui/styles/components/consent-widget.css": "./lib/ui/dist/styles/components/manager.css",
+		"./ui/styles/components/consent-banner-trigger.js": "./lib/ui/dist/styles/components/panel-trigger.js",
+		"./ui/styles/components/consent-banner-trigger.node.js": "./lib/ui/dist/styles/components/panel-trigger.node.js",
+		"./ui/styles/components/consent-banner-trigger.d.ts": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
+		"./ui/styles/components/consent-widget.js": "./lib/ui/dist/styles/components/manager.js",
+		"./ui/styles/components/consent-widget.node.js": "./lib/ui/dist/styles/components/manager.node.js",
+		"./ui/styles/components/consent-widget.d.ts": "./lib/ui/dist/styles/components/manager.d.ts",
 		"./devtools": {
 			"types": "./lib/entries/devtools.d.ts",
 			"import": "./lib/entries/devtools.js",
@@ -893,8 +841,7 @@
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "node scripts/assemble.ts",
@@ -910,6 +857,7 @@
 	"dependencies": {
 		"@iabtechlabtcf/core": "^1.5.22",
 		"base-x": "5.0.1",
+		"tldts": "7.5.5",
 		"valibot": "1.4.2"
 	},
 	"devDependencies": {

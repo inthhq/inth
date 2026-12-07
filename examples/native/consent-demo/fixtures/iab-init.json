@@ -18,7 +18,7 @@
 			"id": "prototype-policy",
 			"model": "iab",
 			"prompt": "choice",
-			"scope": ["functionality", "experience", "measurement", "marketing"],
+			"scope": ["functionality", "experience", "analytics", "marketing"],
 			"scopeMode": "strict",
 			"preselectedCategories": [],
 			"actions": {

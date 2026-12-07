@@ -127,7 +127,7 @@ Use Dynamic Type styles, let rows expand, and test at the largest accessibility 
 
 ## Keep SDK gates current
 
-`isAllowed(.measurement)` performs a synchronous cached Boolean read. Use `decision(for: .measurement)` when you need to distinguish `.pending` from `.denied`. Keep optional work disabled in both states.
+`isAllowed(.analytics)` performs a synchronous cached Boolean read. Use `decision(for: .analytics)` when you need to distinguish `.pending` from `.denied`. Keep optional work disabled in both states.
 
 For an SDK that must start and stop as consent changes, retain a gate subscription for the service's lifetime:
 
@@ -157,7 +157,108 @@ Commit on a background worker and dismiss the form only when the native result i
 
 Passing `expectedRevision` prevents stale drafts from overwriting newer choices. On `concurrent-change`, keep edits visible and prompt the user to reload settings. On storage errors, retain the draft and offer Retry. Disable duplicate saves and dismissal while a save is active.
 
-`.committed` confirms durable local storage; observe `eventStream` for `.saveDelivered` or `.saveReplayed` to track backend delivery separately.
+`.committed` confirms durable local storage. Delivery to Inth happens later: `pendingSaveCount()` reports the records still waiting to go out.
+
+## Gate a vendor your policy does not list
+
+Declare a vendor in code to give it a gate and a switch, as the web SDK's `vendors` option does. Its gate follows its category until the person switches the vendor off:
+
+```swift
+var configuration = InthAppleConfiguration(backendURL: "https://your-project.inth.app")
+configuration.codeVendors = [
+    CodeVendor(
+        id: "acme-chat",
+        category: .marketing,
+        name: "Acme Chat",
+        privacyPolicyUrl: "https://acme.example/privacy"
+    ),
+]
+
+if core.has(.service("acme-chat")) {
+    AcmeChat.start()
+}
+```
+
+`codeVendors()` lists the vendors to show switches for in your preferences screen, with `refused` for each. Save the switch positions with `saveCodeVendors(["acme-chat": false])`. A refused vendor's gate stays closed even while its category is granted.
+
+- The refusal is kept on this device only. It is not sent to Inth, and `reset()` forgets it. `snapshot().refusedServices` lists the refused ids.
+- The vendor's category is offered in the choice controls, so you don't need to add it to `consentCategories` as well.
+- The `id` must be a lowercase slug: letters, digits and `-`, up to 64 characters. Any other id gets no switch and a closed gate.
+- A vendor whose id your policy already holds is the policy's: its own switch and gate decide it.
+- A `necessary` vendor, or one declared `disabled`, is listed without a switch.
+- Under an IAB policy, `codeVendors()` is empty.
+- The stock `InthConsentUI` screens do not show these switches yet. Draw them in your own preferences screen.
+
+## Offer an opt-out link
+
+Under a policy with opt-out rights, such as California's, show a "Do Not Sell or Share" link that reads `optOutState()` and calls `optOut()`:
+
+```swift
+let state = core.optOutState()
+if state.available {
+    if state.honored {
+        // Show "You opted out". Offer to opt back in only when state.lock is nil.
+    } else {
+        Button("Do Not Sell or Share My Personal Information") {
+            Task { _ = await core.optOut(uiSource: .widget) }
+        }
+    }
+}
+```
+
+`optOut()` exercises every right the policy offers. It answers `.notAvailable` when no policy is ready or the policy has no opt-out right.
+
+To opt back in, show your own confirmation first, then call `optIn()`. It completes a two-step lift in one call. It refuses with `.gpcActive` while Global Privacy Control holds the right, and with `.heldByAccount` when the person's account still holds it. Don't ask the person to opt back in before `state.optInPromptAllowedAt`, 366 days after the opt-out.
+
+| `optOutState()` field | Meaning |
+| --- | --- |
+| `available` | The policy offers an opt-out right. |
+| `honored` | A right is exercised, or a privacy signal holds one. |
+| `via` | `.request` when the person opted out, `.signal` when a signal holds it. |
+| `lock` | `.gpcActive` or `.heldByAccount` when this device cannot lift it. |
+| `categories`, `decidingCategory` | The categories the opt-out switches off, the deciding one first. |
+| `optInPromptAllowedAt` | Earliest time to ask the person to opt back in. |
+| `scope` | `.account` when the person's account holds it, `.browser` when only this device does. |
+| `source` | `.click`, `.gpc`, `.account` or `.api`: how it reached this device. |
+| `at`, `reference` | When it was recorded, and the request id of the opt-out this device sent. |
+| `rights` | The refused rights: `.sale`, `.share`, `.targetedAds`. |
+
+`OptOutReceipt(state, copy: .forLanguage("en"))` words the same receipt the stock confirmation shows: title, status, sentence and the recorded time.
+
+Until the policies session has started, these calls answer `.notAvailable`, `.notOptedOut` and an unavailable state.
+
+## Report choices and impressions
+
+`eventStream` carries the same three events the web SDK sends as `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`:
+
+```swift
+for await event in core.eventStream {
+    switch event {
+    case let .surfaceShown(shown):
+        analytics.track("consent_prompt_shown", ["surface": shown.surface.rawValue])
+    case let .choiceRecorded(choice):
+        analytics.track("consent_choice", [
+            "action": choice.consentAction.rawValue,
+            "surface": choice.uiSource.rawValue,
+            "timeToDecisionMs": choice.timeToDecisionMs as Any,
+        ])
+    case let .permissionsChanged(change):
+        if change.previous.marketing, !change.snapshot.effectivePermissions.marketing {
+            adSDK.stop()
+        }
+    default:
+        break
+    }
+}
+```
+
+| Event | Sent when | Payload |
+| --- | --- | --- |
+| `.surfaceShown` | The banner is owed on a ready session for the first time since the core started. | `surface`, `shownAt`, `snapshot`, `experiment` |
+| `.choiceRecorded` | An accept, reject, save or close records a decision for at least one optional category. An opt-out, an acknowledgement or a close that refuses nothing sends none. | `snapshot`, `confirmed`, `actionAt`, `uiSource`, `consentAction`, `timeToDecisionMs`, `experiment` |
+| `.permissionsChanged` | `effectivePermissions` changes by value: a choice, a new policy, an expiry or a privacy signal. | `snapshot`, `previous` |
+
+`snapshot.surfaceShownAt` holds the banner's first impression; it lasts until the app quits and is not stored. `timeToDecisionMs` is the time from that impression to the action, and is `nil` when the action came from a custom UI or a surface that was never shown. The dialog is shown by `InthConsentUI`, which does not report it to the core yet, so `.surfaceShown` names only the banner for now.
 
 ## Run the lower-level form example
 

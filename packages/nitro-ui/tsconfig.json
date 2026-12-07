@@ -1,0 +1,23 @@
+{
+	"extends": "@inth/typescript-config/base.json",
+	"compilerOptions": {
+		"experimentalDecorators": true,
+		"jsx": "react-jsx",
+		"rootDir": "src",
+		"skipLibCheck": true,
+		"types": ["node"],
+		"paths": {
+			"~/*": ["./src/*"]
+		}
+	},
+	"include": ["src", "types/nitro-externals.d.ts"],
+	"exclude": [
+		"node_modules",
+		"nitrogen",
+		"src/**/__tests__/**",
+		"src/**/*.test.ts",
+		"src/**/*.test.tsx",
+		"src/**/*.spec.ts",
+		"src/**/*.spec.tsx"
+	]
+}

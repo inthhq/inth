@@ -3,7 +3,7 @@ import type { TestingModeOptions } from './modes';
  * `@inth/sdk/testing` — run the consent flow in tests with no backend.
  *
  * Pass `testing()` as the runtime's `mode`. It needs no `projectUrl`. It
- * resolves the recommended policy pack locally, so a test picks the
+ * resolves the recommended policy locally, so a test picks the
  * policy by setting `overrides.country` (and `overrides.region`):
  *
  * - `DE`, any other EEA country, `GB`, or no country: the opt-in banner.
@@ -48,6 +48,11 @@ export type { ConsentTesting } from './transports/testing';
  * @internal
  */
 export { assertNotProduction, createTestingMode } from './transports/testing';
+export { createSessionTestingTransport, territoryOf } from './session-testing';
+export type {
+	SessionTestingPresentation,
+	SessionTestingTransportOptions,
+} from './session-testing';
 
 /**
  * A `mode` for tests: it resolves `policy`, or the recommended policy

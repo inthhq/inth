@@ -51,7 +51,7 @@ raise `timeoutMs` if runtime fetching is slow.
 
 ## The banner comes back after a visitor rejects
 
-**Check.** Look for a failed `POST /v1/consent/records` request in the Network tab, a
+**Check.** Look for a failed `POST /v1/consent/commands` request in the Network tab, a
 mismatched `storageConfig.storageKey` between `nuxt.config.ts` and
 `app.config.ts`, or an upstream CDN caching SSR HTML without a Nuxt route
 rule.
@@ -100,6 +100,19 @@ set, run with `INTH_ON_BUILD_ERROR=runtime`, or switch to
 `mode: manifest({ source: 'runtime' })`. `nuxt prepare` skips the fetch so
 installs work offline.
 
+## `UnclaimedSandboxBuildError` stops `nuxt build`
+
+**Check.** `nuxt build` fails with `UnclaimedSandboxBuildError` because your
+project URL points to an unclaimed, expired, or unreachable temporary sandbox
+created by `npx @inth/cli init`.
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization
+before deploying. If the sandbox already expired (HTTP 410), run
+`npx @inth/cli init` to create a new project and `npx @inth/cli login` to claim it. If
+the error says it could not verify claim status, restore network connectivity
+to Inth before rebuilding. For preview builds, set `INTH_ALLOW_UNCLAIMED=1`. See
+[troubleshoot consent](/docs/guides/troubleshooting).
+
 ## Policy edits don't show up
 
 **Check.** Bundled manifests fix the policy at build time; changing
@@ -147,7 +160,7 @@ plain data.
 | `initRoute`, `manifestRoute` | `routePrefix` |
 | `NUXT_PUBLIC_C15T_MANIFEST_URL`, `NUXT_C15T_MANIFEST_URL` | `mode: manifest({ manifestUrl })` in `nuxt.config.ts` |
 | `domain` | Omit (saves use page hostname) |
-| `ConsentPreferencesLink` | `ConsentDialogLink` |
+| `ConsentPreferencesLink` | `PrivacyChoicesLink` |
 | `ConsentFrame` | `ConsentGate` |
 
 For shared package and API renames, see [migrate from c15t](/docs/migrate-from-c15t).
@@ -174,6 +187,14 @@ returning `{ country, region }`, or switch to `hosted()`.
 
 **Fix.** Configure trusted platform headers at your CDN or edge as described
 in [geography headers](/docs/frameworks/nuxt/geography-headers).
+
+## The banner or dialog fails to load
+
+**Check.** Open the console. A warning or error from Inth that says the banner, the dialog or the engine failed to load means the browser could not download one of Inth's chunks, for example during a dropped connection or a deploy that removed old files.
+
+After a failure the page stays as it is: Inth never reloads it, because a reload would discard what the visitor typed into your page. Nothing is recorded, and the banner stays or shows again. The next tap, open or snapshot tries the download again. Your bundler loads chunks with native `import()`. Firefox 155 or later, Chrome 156 or later, and Safari send a new request for a chunk that failed. Earlier Chromium and Firefox keep the failure for the life of the page; there Inth loads the chunk again from its URL with `inth-retry=<n>` added, which works unless another chunk imports it by its plain URL. A chunk whose own dependency failed stays failed in every browser.
+
+**Fix.** Nothing on the page. The next page load downloads the chunk again. If the failures follow a deploy, keep the previous build's chunk files available until cached pages that link to them expire. See [a consent chunk fails to load](/docs/guides/troubleshooting#a-consent-chunk-fails-to-load) for which browsers and builds can retry on the same page.
 
 ## More help
 

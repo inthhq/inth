@@ -19,7 +19,7 @@ wrote. List the keys each optional category owns under `inth` in
 export default defineNuxtConfig({
 	inth: {
 		clearOnRevocation: {
-			measurement: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
+			analytics: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
 			marketing: { cookies: ['_fbp'], sessionStorage: ['campaign-id'] },
 		},
 	},

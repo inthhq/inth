@@ -5,10 +5,10 @@ import { InthProvider } from '@inth/react/provider';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 
-const LazyIABConsentDialog = dynamic(
+const LazyIABConsentBanner = dynamic(
 	async () => {
 		const mod = await import('@inth/react/iab');
-		return mod.IABConsentDialog;
+		return mod.IABConsentBanner;
 	},
 	{ ssr: false }
 );
@@ -41,7 +41,7 @@ const CssIabLazyPage = () => {
 					Open IAB dialog
 				</button>
 			</main>
-			{open ? <LazyIABConsentDialog /> : null}
+			{open ? <LazyIABConsentBanner /> : null}
 		</InthProvider>
 	);
 };

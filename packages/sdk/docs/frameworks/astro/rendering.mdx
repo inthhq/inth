@@ -13,7 +13,6 @@ browser finishes the job. A page rendered per request can.
 | Your site | Astro setup | Inth mode | Banner in the first HTML |
 | --- | --- | --- | --- |
 | Static pages on any static host | `output: 'static'`, no adapter | `hosted()` | No. The browser renders it after `/v1/consent/init` |
-| Static pages, with the policy resolved in the browser | `output: 'static'`, no adapter | `manifest({ resolve: 'browser' })` | No. The browser renders it after reading the manifest |
 | Pages rendered on each request | `output: 'server'` and an adapter | `manifest()`, the default | Yes |
 | A server build with some prerendered pages | `output: 'server'`, `prerender = true` on those pages | `manifest()` | Only on the request-rendered pages |
 | Cached pages that still need a per-visitor banner | An adapter, and `ConsentBannerDeferred` in the layout | `manifest()` | Yes, from a server island |
@@ -40,32 +39,6 @@ in the Inth project's trusted origins.
 
 The default `manifest()` does not work here. It injects an on-demand route,
 and without an adapter `astro build` stops with an error that names it.
-
-## Static output with browser resolution
-
-`manifest({ resolve: 'browser' })` resolves the policy in the browser from
-your project's manifest, with no request to the backend's `/v1/consent/init`:
-
-{/* example: fragment */}
-
-```js title="astro.config.mjs"
-import svelte from '@astrojs/svelte';
-import inth, { manifest } from '@inth/astro';
-import { defineConfig } from 'astro/config';
-
-export default defineConfig({
-	integrations: [svelte(), inth({ mode: manifest({ resolve: 'browser' }) })],
-});
-```
-
-The build downloads the manifest and the integration prerenders it as a
-static file at `/api/inth/v1/consent/manifest`, so no adapter is needed. The browser
-fetches that file from your own origin, loads the resolver, and resolves the
-policy. It has no request location, so without `inputs` or `geoUrl` every
-visitor gets the policy your project assigns when the location is unknown.
-Use `hosted()` when your policy differs by region and you have no location
-source. Consent saves go to the backend, so your site's origin must be in
-the Inth project's trusted origins.
 
 ## Server output with `manifest()`
 
@@ -151,6 +124,26 @@ request headers or cookies. The page then behaves like a page from a static
 build. The browser reads the visitor's cookie, requests the policy from
 `/api/inth/v1/consent/init` and renders the banner. Other pages still render per request.
 
+### Resolve shared pages in the browser without `/init`
+
+A shared page's browser reads the manifest, then still asks
+`/v1/consent/init` when the policy depends on where the visitor is, since the
+page can't carry a location. Give it a same-origin route that answers the
+visitor's `{ country, region }`, such as an edge function that reads your
+CDN's geo headers, and name it in `manifest({ geoUrl })`:
+
+```ts title="astro.config.mjs (partial)"
+inth({ mode: manifest({ geoUrl: '/api/inth/geo' }) });
+```
+
+A browser that doesn't know the visitor's territory then asks that route
+alongside the manifest, on every first load, and resolves the policy from
+both. `<ConsentHead />` preloads the manifest and the geo route
+in `<head>` when the page has no server first paint, so both load while the
+page's JavaScript does, and the client router keeps them across navigations.
+It also preloads the wording when the build's manifest snapshot fixes its
+URL: every policy uses one template set, in one language.
+
 If you call `resolveConsentContext` from `@inth/astro/server` yourself, pass
 `prerendered: true` only for output that every visitor shares. It drops the
 request's cookie and location, so do not use it to skip the backend for one
@@ -196,7 +189,7 @@ inth({ mode: testing() });
 
 Import `testing` from `@inth/astro/testing`. Choices persist in the visitor's cookie and
 localStorage only. There are no consent records, no hosted policies and no
-visitor counts. Pass `policy` to `testing()` to test a specific policy.
+visitor counts. Pass `{ territory, country, region, iab, purposes }` to `testing()` to test a specific location or policy.
 
 On a prerendered page, `testing()` resolves the policy at build time because
 it needs no request. The banner is in the HTML but hidden, and a small inline
@@ -210,63 +203,22 @@ choices, runs the script loader and mounts the dialog. The first load carries a
 small page script instead: the banner's click handler and the code that
 records a banner choice.
 
-`<ConsentScript />` and the banners write the consent state the server
+`<ConsentHead />` and the banners write the consent state the server
 rendered the page from next to the config, in a
 `<script type="application/json" data-inth-boot>` data block. Until the engine
 loads, `getConsentClient()`, `getConsent()` and `subscribe()` answer from that
 state. `client.runtime` is `undefined` until `client.ready` resolves.
 
-When the engine loads depends on the visitor:
+The page script loads the engine as soon as it runs. The consent prompt's
+Customize, its choices, its commits and its blocking all run on the engine,
+so a page that shows the prompt does not wait for it.
 
-| Visitor | Engine loads |
-| --- | --- |
-| The banner asks them to choose and no optional category is allowed | When the first of these happens: every `<img fetchpriority="high">` on the page has loaded, the visitor presses a pointer or key or scrolls anywhere outside the banner, the preference dialog is on screen, a banner choice was recorded, or 10 seconds pass. A page without a priority image waits for the `load` event instead. |
-| Any other visitor, such as a returning visitor with consent | As soon as the page script runs. |
+The prompt is interactive once its own chunk has loaded beside the engine.
+A tap on the server-rendered prompt before then does nothing.
 
-On a slow connection the engine would otherwise share bandwidth with the
-page's largest image and delay Largest Contentful Paint. The browser stops
-measuring that paint at the first input or scroll, so loading the engine then
-costs it nothing.
-
-The page script loads the engine at once for a notice or opt-out prompt, a
-privacy signal such as Global Privacy Control, an IAB policy, an `experiment`,
-`gpp`, a `networkBlocker`, a blocking banner, declared vendors, a `scripts`
-entry that may run before any choice (`alwaysLoad`, or a category that is
-allowed), an inline script gated on `necessary`, a `consentSource` from the
-client entrypoint, and a page opened at `#inth-preferences`. It also does on a
-page every visitor shares, such as a prerendered one, on a page whose banner
-is a server island, and on a page that shows no banner.
-
-A tap on the banner before the engine loads does not wait for it:
-
-- **Accept or Reject** takes effect while the browser is still handling the
-  tap. The banner hides, `subscribe()` listeners hear the new state, and the
-  plain `scripts` entries the choice allows (a `src` with no callbacks, vendor
-  or IAB fields) are inserted, so their requests start at the tap. A small
-  chunk requested one task later stores the consent record, queues the save
-  for your backend, calls `onChoiceRecorded` and `onPermissionsChanged` and
-  runs the inline scripts the choice allows. The scripts ask for their files
-  first: over HTTP/1.1 a browser opens at most six connections to a host, and
-  the page's own downloads may hold most of them. Then the engine loads. It
-  starts from the stored choice, sends the queued save and records nothing a
-  second time. `client.acceptAll()`, `client.rejectAll()` and `client.save()`
-  take the same path. Once the priority images are in, the chunk downloads
-  at idle, so a later tap usually finds it cached.
-- **Customize** downloads the dialog alone and opens it on the state the
-  page already has. The engine loads once the dialog is on screen and takes
-  it over. A save from the dialog waits for the engine. This needs the
-  Svelte dialog (`ui: 'svelte'`); with `ui: 'react'` or `ui: 'vue'`,
-  Customize starts the engine and every chunk of the dialog at the same time
-  and opens the dialog once they are in. Pointing at or focusing Customize
-  starts the dialog's download.
-
-The banner also runs a small inline script ahead of its markup. It records a
-tap that lands before the page script has run and hides the banner, and the
-page script applies the tap when it starts.
-
-For a visitor the server shows no banner, such as one with a stored choice,
-the page carries neither the early-tap script nor the banner's first-paint
-stylesheet. Opening the dialog on that page adds the stylesheet first.
+For a visitor the server shows no prompt, such as one with a stored choice,
+the page carries none of the prompt's stylesheets. Opening the dialog on that
+page adds the stylesheets it needs first.
 
 ## Check the rendering path
 
@@ -276,8 +228,7 @@ stylesheet. Opening the dialog on that page adds the stylesheet first.
   page.
 - **Static output or a prerendered page:** the page source has no banner
   markup. In DevTools Network, the browser requests `/v1/consent/init` from your backend
-  with `hosted()`, `/api/inth/v1/consent/manifest` with
-  `manifest({ resolve: 'browser' })`, or `/api/inth/v1/consent/init` in a server build,
+  with `hosted()`, or `/api/inth/v1/consent/init` in a server build,
   and the banner appears after it returns.
 - **Server island:** the page source has no banner markup. In DevTools
   Network, a request to `/_server-islands/ConsentBanner` returns it.

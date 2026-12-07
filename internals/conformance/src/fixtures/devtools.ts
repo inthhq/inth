@@ -16,10 +16,16 @@ const customMode = <Transport>(transport: Transport) =>
 
 export const devToolsCategories = [
 	'necessary',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 export const getDevToolsCategories = () => devToolsCategories;
+
+/**
+ * The subject every framework's DevTools story starts with, so their
+ * Policy tabs show the same ID instead of one generated at startup.
+ */
+export const devToolsSubjectId = '019b796d-d600-7000-8000-000000000000';
 
 export const devToolsPrefetch = {
 	initialLocation: { countryCode: 'CA', regionCode: 'QC' },
@@ -27,9 +33,11 @@ export const devToolsPrefetch = {
 	initialPolicyResolution: readPolicyResolutionWire(
 		writePolicyResolutionWire(
 			resolvePolicyRules({
+				countryCode: 'CA',
+				regionCode: 'QC',
 				rules: [
 					{
-						categories: ['measurement', 'marketing'],
+						categories: ['analytics', 'marketing'],
 						id: 'devtools-conformance',
 						match: { isDefault: true },
 						model: 'opt-in',
@@ -61,7 +69,7 @@ export const devToolsScripts: Script[] = [
 	{ callbackOnly: true, category: 'necessary', id: 'essential-callback' },
 	{
 		anonymizeId: false,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'analytics-fixture',
 		src: 'data:text/javascript,void%200',
 	},
@@ -85,7 +93,6 @@ export const devToolsProviderOptions = {
 	consentCategories: [...devToolsCategories],
 	mode: customMode(transport),
 	persistence: false,
-	prefetch: devToolsPrefetch,
 	presentation: devToolsPresentation,
 	// Keep the accept/reject play sequence in one document.
 	reloadOnConsentRevoked: false,

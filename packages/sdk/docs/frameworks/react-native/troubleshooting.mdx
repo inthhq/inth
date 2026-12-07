@@ -43,7 +43,7 @@ Inspect `useConsentStatus()` and your snapshot:
 | State | Cause and fix |
 | --- | --- |
 | `ready` is `false` | Native hydration failed or is still running. Check installation and protected-storage errors. |
-| `policyPending` is `true` | Verify `projectUrl`, network connectivity, and any bundled policy resource. |
+| `policyPending` is `true` | Verify `projectUrl` and network connectivity. A fresh install has no policy until it first reaches your Inth project. |
 | `promptRequirement.kind` is `'none'` | No prompt is owed (valid saved choice or non-prompting region). Open **Privacy settings** to edit choices. |
 | Choice is owed, nothing opens | Check the console for `Inth InthProvider` errors or warnings (refused `privacyPolicyUrl`, outdated binary predating auto-present, or no foreground window yet). Verify the outermost `InthProvider` passes `privacyPolicyUrl` without `autoPresent={false}`. |
 
@@ -90,11 +90,11 @@ Offline saves with `ok: true, queued: true` succeeded locally and do not need ma
 
 ## Fresh offline launch shows no prompt
 
-Export and embed a bundled policy manifest for the same `projectUrl` and rebuild the binary. Expired or mismatched bundles block new optional grants while keeping withdrawal working. See [Mobile offline consent](/docs/frameworks/react-native/offline).
+This is expected. A fresh install has no policy until it first reaches your Inth project, so no prompt shows and every optional category stays denied. The prompt appears once the device connects. See [Mobile offline consent](/docs/frameworks/react-native/offline).
 
 ## Consent records never appear in Inth
 
-Check whether `dryRun` is enabled (which drops all outgoing records while reporting local success). If using an in-code `policy`, make sure its rules match your Inth dashboard policy so the backend does not reject records with HTTP `422`. See [define the policy in code](/docs/frameworks/react-native/offline#define-the-policy-in-code).
+Check whether `dryRun` is enabled (which drops all outgoing records while reporting local success).
 
 ## IAB choices are unavailable
 

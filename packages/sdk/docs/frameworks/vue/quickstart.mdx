@@ -7,16 +7,26 @@ group: frameworks
 Add a consent banner to a Vue 3 app built with Vite. The browser resolves each
 visitor's policy from Inth, and analytics wait until consent allows them.
 
+## Set up with the CLI
+
+Run `npx @inth/cli init` at the root of your Vue app:
+
+```sh
+npx @inth/cli init
+```
+
+When signed out, the CLI provisions a temporary 72-hour sandbox, writes your project URL to `.env.local`, and hands off to your coding agent. When signed in, it selects or creates a project and passes its URL to your agent or prompt. Pass `copy` or `prompt` on the first run (`npx @inth/cli init copy` / `npx @inth/cli init prompt`) if you prefer to paste the prompt manually. If you started with a temporary sandbox, run `npx @inth/cli login` to claim it before production builds.
+
 <Prompt title="Add Inth consent to this Vue app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this Vue 3 Vite app.
 
   1. Check that the app is a Vue 3 app built with Vite. If it uses Nuxt or a custom Vue SSR server, stop and tell me.
   2. Install `@inth/vue` and `@inth/integrations`. Read `node_modules/@inth/vue/AGENTS.md`, then follow the Vue quickstart it links to, in order. Do not guess the API from memory.
-  3. Set `VITE_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
+  3. Set `VITE_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/vue/vite` next to `vue()` in `vite.config.ts`. Add nothing to `.gitignore`.
   5. Install `inth` with `mode: hosted()` in `src/main.ts`. Move every analytics and marketing script into `scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
-  6. Render `InthProvider` and a `ConsentDialogLink` in `src/App.vue`, and wrap third-party iframes in `ConsentGate`.
-  7. Run `vite build` and `vite preview`. In a browser, check that no vendor request fires before consent, that rejecting survives a reload, and that granting analytics from the footer link loads PostHog.
+  6. Render `InthProvider` and `PrivacyChoicesLink` in `src/App.vue`, and wrap third-party iframes in `ConsentGate`.
+  7. Run `vite build` and `vite preview`. In a browser, check that no vendor request fires before consent, rejecting survives a reload, `POST /v1/consent/commands` succeeds on save, and granting analytics from the footer link loads PostHog.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
 </Prompt>
@@ -26,7 +36,8 @@ visitor's policy from Inth, and analytics wait until consent allows them.
 - A Vue 3 single-page app built with Vite. For Nuxt or another framework, see
   the [framework list](/docs/frameworks).
 - An [Inth project](https://inth.com/dashboard/sign-up?framework=vue) with
-  your site's origin in its trusted origins.
+  your site's origin in its trusted origins, or a temporary 72-hour sandbox
+  created by `npx @inth/cli init`.
 
 ## Install the SDK
 
@@ -36,10 +47,13 @@ The components ship their own styles, so there is no stylesheet to import.
 
 ## Set the project URL
 
-Add your Inth project URL (including any path prefix) to `.env` and your
-host's build settings:
+Add your Inth project URL (including any path prefix) to `.env.local` (if you
+ran `npx @inth/cli init`, update `.env.local` rather than `.env`, because Vite
+loads `.env.local` after `.env`; mode-specific files such as `.env.production`
+win over `.env.local` during `vite build`, so update the effective file for your
+build mode) and your host's build settings:
 
-```sh title=".env"
+```sh title=".env.local"
 VITE_INTH_PROJECT_URL=https://your-project.inth.app
 ```
 
@@ -56,9 +70,9 @@ Add `consentManifest()` from `@inth/vue/vite` next to `vue()` in
 <include src="../../shared/examples/vue/vite-config.mdx" />
 
 `consentManifest()` passes your project URL to the plugin, excludes Inth's
-`.vue` files from dependency pre-bundling, and injects an early `/v1/consent/init`
-prefetch into `index.html`. See
-[send `/init` before the app loads](/docs/frameworks/vue/rendering#send-init-before-the-app-loads).
+`.vue` files from dependency pre-bundling, and downloads the manifest at build
+time when you use `manifest()`. See
+[rendering and deployment](/docs/frameworks/vue/rendering).
 
 ## Install the Vue plugin
 
@@ -70,7 +84,7 @@ vendor scripts:
 `mode: hosted()` calls Inth's `/v1/consent/init` to resolve each visitor's policy from
 their location and language so policy edits apply without rebuilding.
 
-The example holds PostHog until `measurement` is granted. Replace
+The example holds PostHog until `analytics` is granted. Replace
 `phc_your_project_key` with your key (or pick another
 [integration](/docs/integrations/overview)). Add `region: 'us'` for US
 PostHog or `apiHost` for a proxy, keep `cookieless_mode: 'never'`, and remove
@@ -78,7 +92,7 @@ any existing PostHog loader.
 
 ## Mount the consent UI
 
-Render `InthProvider` and `ConsentDialogLink` in `src/App.vue`:
+Render `InthProvider` and `PrivacyChoicesLink` in `src/App.vue`:
 
 <include src="../../shared/examples/vue/app.mdx" />
 
@@ -100,9 +114,10 @@ the DevTools Network tab.
    go to `posthog.com` or `youtube-nocookie.com`.
 2. Click **Reject All** and reload. The banner stays closed and vendor
    requests stay absent.
-3. Click **Privacy settings**, enable **Analytics**, and click **Save
-   Settings**. PostHog loads and the video appears.
-4. Open **Privacy settings**, disable **Analytics**, and save. The page
+3. Click the footer `PrivacyChoicesLink`, enable **Analytics**, and click **Save
+   Settings**. `POST /v1/consent/commands` succeeds, PostHog loads, and the
+   video appears.
+4. Reopen the footer link, disable **Analytics**, and save. The page
    reloads without PostHog or the video.
 
 Inspect requests in the Network tab to confirm blocking; a visible banner

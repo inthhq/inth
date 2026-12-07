@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 // start must return cleanup that stops this SDK's optional collection.
 export const useMeasurement = (start: () => () => void) => {
-	const allowed = useConsent('measurement');
+	const allowed = useConsent('analytics');
 	useEffect(() => {
 		if (allowed) {
 			return start();

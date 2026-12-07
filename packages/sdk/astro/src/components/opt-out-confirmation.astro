@@ -1,0 +1,38 @@
+---
+/**
+ * The standalone opt-out confirmation view host.
+ *
+ * Renders an empty host element. The confirmation surface mounts lazily with
+ * native Astro DOM code when the visitor activates an opt-out link or calls
+ * `optOut()` from `@inth/astro/client`, so visitors who never opt out download
+ * no extra code and no framework island is required.
+ *
+ * ```astro
+ * ---
+ * import OptOutConfirmation from '@inth/astro/components/opt-out-confirmation.astro';
+ * ---
+ * <OptOutConfirmation />
+ * ```
+ */
+import ComponentStyles from './component-styles.astro';
+
+interface Props {
+	/**
+	 * Skip the confirmation view's enter and exit animations. Defaults to the
+	 * integration's `disableAnimation`.
+	 */
+	disableAnimation?: boolean;
+}
+
+const { disableAnimation } = Astro.props;
+---
+
+<ComponentStyles />
+
+<div
+	data-inth-opt-out-confirmation-host=""
+	data-disable-animation={disableAnimation === undefined
+		? undefined
+		: String(disableAnimation)}
+>
+</div>

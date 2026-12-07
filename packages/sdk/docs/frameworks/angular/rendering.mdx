@@ -59,9 +59,10 @@ Create it in a server-only module:
 
 <include src="../../shared/examples/angular/consent-route.mdx" />
 
-The route answers `/v1/consent/manifest` and `/v1/consent/init` below `/api/inth`, resolved
-in-process from your project's manifest. With `proxy: true` it also forwards
-consent writes, such as saves to `/v1/consent/records`, to `projectUrl`. Only an
+The route answers `/v1/consent/manifest`, `/v1/consent/wording`, and
+`/v1/consent/init` below `/api/inth`, resolved in-process from your project's
+manifest. With `proxy: true` it also forwards `/v1/consent/commands`,
+`/v1/consent/state`, and `/v1/consent/impressions` to `projectUrl`. Only an
 allowlist of paths is forwarded, so the route is never an open proxy. Without
 `proxy`, anything other than `GET` and `HEAD` returns `405`.
 
@@ -104,17 +105,16 @@ Render consent routes on the server, not as prerendered pages:
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `route` | none | The route from `createConsentRoute()`. A relative URL below its prefix resolves in-process. |
-| `cookieName` | `'inth'` | The cookie holding stored consent. Set it only when `storageConfig` in `provideInth()` uses another key; they must match. |
+| `firstPaintInput` | none | Visitor age, build registration, or `VerifiedState` from `readVerifiedState()`, or a function reading them from the request. |
 | `country`, `region`, `language` | from the request | Replace what the request's geo headers and `Accept-Language` say. |
 | `forwardHeaders` | none | Extra request headers to forward upstream in hosted mode. `cookie` and forwarding headers cannot be named. |
 | `trustForwardedHeaders` | `false` | Resolve a relative URL against the request's forwarding headers and forward the visitor IP. Only behind a proxy that sets those headers. |
 | `fetch` | `globalThis.fetch` | Fetch for a backend on another origin. |
 | `timeoutMs` | `500` | Longest the render waits for the policy, in milliseconds. `false` waits for the upstream. |
-| `waitUntil` | none | Keeps session reports and late upstream work alive past the response. |
 | `shared` | `false` | The HTML is served to more than one visitor. Reads no cookie, geo header or clock. |
 
-`provideInthServer()` does nothing when `provideInth()` has a `prefetch` you
-set yourself or an external `runtime`.
+`provideInthServer()` does nothing when `provideInth()` has an external
+`runtime` or `enabled: false`.
 
 ## Mount the route in server.ts
 
@@ -156,8 +156,8 @@ and open a private window:
 2. The Network panel has no `/v1/consent/init` request from the browser, and no request
    to your Inth project's origin.
 3. Click **Accept All** and reload. The page source has no banner.
-4. Click **Privacy settings** and save. The save goes to `/api/inth` on
-   your origin.
+4. Click **Privacy settings** and save. `POST /api/inth/v1/consent/commands`
+   succeeds on your origin.
 
 The console shows no Angular hydration errors. If it does, see
 [troubleshooting](./troubleshooting#the-server-html-and-the-browser-disagree).

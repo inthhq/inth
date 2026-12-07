@@ -21,7 +21,7 @@ createApp(App)
 		mode: hosted(),
 		scripts,
 		clearOnRevocation: {
-			measurement: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
+			analytics: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
 			marketing: { cookies: ['_fbp'], sessionStorage: ['campaign-id'] },
 		},
 	})

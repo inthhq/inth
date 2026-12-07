@@ -33,17 +33,18 @@ so the module is safe to import on the server.
 | `clearOnRevocation` | cookies and storage keys per category | off | Deletes named browser data when denied (read once); see [clear on revocation](/docs/frameworks/javascript/clear-on-revocation). |
 | `persistence` | `boolean` or `{ storageConfig?, skipHydration?, sync? }` | `true` | Persists choices in cookie and `localStorage` with cross-tab sync (`false` keeps in memory only); see [persistence](/docs/frameworks/javascript/modules/persistence). |
 | `storageConfig` | `{ storageKey?, crossSubdomain?, defaultDomain?, defaultExpiryDays? }` | key `inth`, 365 days | Cookie and `localStorage` naming and lifetime. |
-| `reloadOnConsentRevoked` | `boolean` | `true` | Reloads the page after withdrawing a granted category or vendor. |
+| `reloadOnConsentRevoked` | `boolean` | `true` | Reloads the page after an accept, reject, save or one-click opt-out turns off a granted category or vendor, waiting up to one second, counted from when the choice is stored on the device, for in-flight requests. Privacy signals and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. |
 | `callbacks` | `{ onChoiceRecorded?, onPermissionsChanged?, onError?, onBeforeConsentRevocationReload? }` | none | Lifecycle hooks; see [callbacks](/docs/frameworks/javascript/callbacks). |
 | `overrides` | `{ country?, region?, language?, gpc? }` | none | Explicit policy inputs. |
 | `prefetch` | kernel config | none | Server-resolved init answer (`start()` skips `/v1/consent/init` unless `initialPolicyPending` is set). |
 | `i18n` | `{ locale?, messages }` | English | Initial locale and key-by-key copy overrides; see [translations](/docs/frameworks/javascript/translations). |
 | `presentation` | `{ prompt?, preferences? }` | none | Layout and blocking hints for `resolveConsentPresentation`. |
 | `journey` | `'page'`, `'tab'` or `false` | `'page'` | Links `/v1/consent/init` to subsequent saves; see [session reports](/docs/concepts/data-fetching#link-an-init-to-the-save-that-follows). |
-| `user` | `{ externalId, identityProvider? }` | none | Identified visitor metadata. |
+| `user` | `{ externalId, identityProvider? }` | none | Identified visitor metadata. Updating it to none signs the user out; see [sign-out and auth loading](#sign-out-and-auth-loading). |
 | `vendors` | `Vendor[]` | none | Declared vendors for non-IAB vendor consent. |
 | `nonce` | `string` | none | CSP nonce stamped on inserted `<script>` tags (script-level `nonce` overrides). |
 | `scriptLoader` | `{ onDebug? }` | none | `onDebug` receives script loader lifecycle events (read at start). |
+| `experimentalScriptRegistry` | `boolean` or `{ requireSignatures?, signingKeys? }` | `false` | Experimental. Loads `@inth/integrations` scripts, and the files their loaders download, from the Inth script registry under hashes the browser checks; see [Inth script registry](/docs/frameworks/javascript/script-registry). Read at start. |
 | `iab` | IAB options or `false` | none | CMP settings (requires `createIAB`). |
 | `createIAB` | `createIAB` from `@inth/sdk/iab` | none | IAB module factory. |
 | `consentSource` | `{ getPermissions, subscribe, openPreferences }` | none | Delegates authority to an external CMP or `webViewConsentSource()`; see Consent in WebViews in the Swift, Android, or React Native docs. Read once. |
@@ -111,6 +112,25 @@ Framework providers whose props can change use
 `callbacks` and `reloadOnConsentRevoked`. Static startup options (`mode`,
 `i18n`, `experiment`, `persistence`, `storageConfig`, `nonce`) are read once
 and log a dev warning if changed.
+
+### Sign-out and auth loading
+
+<include src="../../../shared/browser/provider-user-sign-out.mdx" />
+
+Call `update()` with a new `user` only when your auth state is settled:
+
+{/* example: fragment */}
+
+```ts
+auth.onChange(({ status, user }) => {
+	if (status === 'authenticated') {
+		void runtime.update({ ...options, user: { externalId: user.id } });
+	} else if (status === 'unauthenticated') {
+		void runtime.update({ ...options, user: undefined });
+	}
+	// While status is 'loading', keep the last confirmed user.
+});
+```
 
 To support streamed server promises for `prefetch`, include `streamPrefetch`
 (from `@inth/sdk/runtime`) or `lazyStreamPrefetch` (from
@@ -192,5 +212,5 @@ runtime.start();
 2. Call `start()` in the browser; confirm `/v1/consent/init` resolves and
    `resolution.status` becomes `'matched'`.
 3. Call `runtime.kernel.commands.save('none')` from a button; verify
-   `POST /v1/consent/records` fires and persists across reload.
+   `POST /v1/consent/commands` fires and persists across reload.
 4. Call `runtime.dispose()` and verify inserted script tags are removed.

@@ -1,10 +1,18 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { runtimeTimestampValue, vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import {
+	runtimeTimestampValue,
+	vendorManifestContract,
+} from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { resolveScriptUrl } from '../_shared/script-url.model';
 
 interface TikTokPixelFunction {
 	grantConsent: () => void;
@@ -144,6 +152,7 @@ export const tiktokPixelManifest = {
 		{
 			async: true,
 
+			// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the site's scriptSrc option can set the whole URL
 			src: '{{scriptSrc}}?sdkid={{pixelId}}&lib=ttq',
 			type: 'loadScript',
 		},
@@ -185,6 +194,44 @@ export interface TikTokPixelOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link tiktokPixel}. `pixelId`
+ * must already be a trimmed, non-empty pixel ID.
+ */
+export const resolveTiktokPixelManifest = function resolveTiktokPixelManifest({
+	pixelId,
+	scriptSrc,
+}: TikTokPixelOptions): ResolvedManifest {
+	return getCompiledManifest(tiktokPixelManifest, {
+		pixelId,
+		scriptSrc: resolveScriptUrl(
+			scriptSrc,
+			'https://analytics.tiktok.com/i18n/pixel/events.js'
+		),
+	});
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'tiktokPixel',
+		{
+			pixelId: {
+				example: 'C4ABCDEF1234567890',
+				kind: 'id',
+				label: 'Pixel ID',
+				pattern: '^[A-Z0-9]+$',
+				required: true,
+			},
+		},
+		resolveTiktokPixelManifest
+	);
+
+/**
  * Creates a Tiktok Pixel script.
  * This script is persistent after consent is revoked because it has built-in functionality to opt into and out of tracking based on consent, which allows us to not need to load the script again when consent is revoked.
  *
@@ -201,11 +248,10 @@ export interface TikTokPixelOptions {
  *
  * @see {@link https://ads.tiktok.com/help/article/tiktok-pixel} TikTok Pixel documentation
  */
-export const tiktokPixel = function tiktokPixel({
-	pixelId,
-	scriptSrc,
-}: TikTokPixelOptions): Script {
-	const normalizedPixelId = readId(pixelId);
+export const tiktokPixel = function tiktokPixel(
+	options: TikTokPixelOptions
+): Script {
+	const normalizedPixelId = readId(options.pixelId);
 	if (normalizedPixelId === undefined) {
 		return skipMissingId('tiktokPixel', 'pixelId', {
 			category: 'marketing',
@@ -213,13 +259,7 @@ export const tiktokPixel = function tiktokPixel({
 		});
 	}
 
-	const resolved = resolveManifest(tiktokPixelManifest, {
-		pixelId: normalizedPixelId,
-		scriptSrc: resolveScriptUrl(
-			scriptSrc,
-			'https://analytics.tiktok.com/i18n/pixel/events.js'
-		),
-	});
-
-	return resolved;
+	return resolvedManifestToScript(
+		resolveTiktokPixelManifest({ ...options, pixelId: normalizedPixelId })
+	);
 };

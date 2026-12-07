@@ -3,11 +3,16 @@
  * on `window` and on the script elements they insert, and the wait for the
  * page's priority images before first-load code starts a download. Small,
  * so a first-load chunk can import it without the inline scripts' text,
- * and one module, so bundlers split out one shared chunk, not two.
+ * and one module, so bundlers split out one shared chunk, not two. The
+ * contract-2 gate readers are registered here for the same reason.
  *
  * @packageDocumentation
  * @internal
  */
+
+import type { ConsentSnapshot } from '../consent-kernel.model';
+import type { DeclarationGate, GateDeclaration } from '../modules/gate-key';
+import type { Script } from './script-loader/script.model';
 
 /**
  * The one page global the inline scripts a server render leaves for a
@@ -125,7 +130,7 @@ export const startedElements = (): Record<string, StartedElement> | undefined =>
 
 /** One tap the early-tap script recorded. @internal */
 export interface EarlyConsentTap {
-	action: 'accept' | 'reject' | 'dismiss' | 'customize';
+	action: 'accept' | 'reject' | 'dismiss' | 'customize' | 'opt-out';
 	/** Epoch milliseconds of the click. */
 	at: number;
 	/** The banner root's `data-model` when it was tapped. */
@@ -169,6 +174,15 @@ export const EARLY_TAP_HOLD_PRESSES_KEY = 'b';
 
 /** Id of the `<style>` that hides the banner after a tap. @internal */
 export const EARLY_TAP_STYLE_ID = 'inth-early-tap';
+
+/**
+ * localStorage key of a policies session's first-layer accept or reject
+ * that the page applied before its engine loaded, until the engine's
+ * session records it. While it is set, the early-tap script hides the
+ * banner before it paints; the deferred root applies the tap again, or
+ * drops it and shows the banner. @internal
+ */
+export const PENDING_TAP_KEY = 'inth-pending-tap';
 
 /** The stock banner's root. @internal */
 export const EARLY_TAP_ROOT = '[data-testid="consent-banner-root"]';
@@ -289,3 +303,103 @@ export const afterPriorityImages = function afterPriorityImages(
 	}
 	return cleanup;
 };
+
+// The contract-2 gate readers. The contract-2 kernel and session register
+// them (`../session/contract-two-has`) before they publish a contract-2
+// snapshot. The script loader's tools, plain scripts and the tag
+// activators read them here, so a contract-1 page carries none of them.
+
+/** The snapshot fields a declaration's gate is read from. */
+export type DeclarationSnapshot = Pick<
+	ConsentSnapshot,
+	'codeServices' | 'gates' | 'iabVendorCheck' | 'policy' | 'registration'
+> &
+	Partial<Pick<ConsentSnapshot, 'refusedServices' | 'session'>>;
+
+/** The snapshot fields a tag's gate is read from. */
+export type TagSnapshot = Pick<ConsentSnapshot, 'gates' | 'policy'> &
+	Partial<
+		Pick<ConsentSnapshot, 'codeServices' | 'refusedServices' | 'registration'>
+	>;
+
+export interface ContractTwoGates {
+	/** The gate a declaration waits for (`../modules/gate-key`). */
+	readonly declaration: (
+		declaration: GateDeclaration,
+		snapshot: DeclarationSnapshot
+	) => DeclarationGate;
+	/**
+	 * Whether an inert `<script>` tag may run now; one that never can is
+	 * marked and reported (`../modules/tag-gate`).
+	 */
+	readonly scriptTag: (
+		element: Element,
+		snapshot: TagSnapshot,
+		source: string
+	) => boolean;
+	/** Whether an iframe carries no gate attribute or its gate is open. */
+	readonly frameOpen: (iframe: Element, snapshot: TagSnapshot) => boolean;
+	/**
+	 * The gate a script waits for, with the loader rule its catalogue
+	 * attached (`../modules/script-loader/contract-two`).
+	 */
+	readonly script: (
+		script: Script,
+		snapshot: DeclarationSnapshot
+	) => DeclarationGate;
+	/** Keeps a catalogue loader rule on a resolved copy of a script. */
+	readonly inheritLoaderRule: (from: Script, to: Script) => void;
+}
+
+let registered: ContractTwoGates | null = null;
+
+/** @internal */
+export const registerContractTwoGates = function registerContractTwoGates(
+	gates: ContractTwoGates
+): void {
+	registered = gates;
+};
+
+/** The registered readers, or `null` on a page that never ran contract 2. @internal */
+export const contractTwoGates = (): ContractTwoGates | null => registered;
+
+/**
+ * Contract 2: whether an inert `<script>` tag may run now. A tag whose
+ * purpose its service does not serve, or whose service the policy does not
+ * name, never runs: it is marked `invalid` or `unknown-service` and a
+ * console warning names it once. No tag runs while nothing is registered.
+ *
+ * @param source - The package that reports the warning.
+ * @internal
+ */
+export const isTagAllowedUnderPolicy = function isTagAllowedUnderPolicy(
+	element: Element,
+	snapshot: TagSnapshot,
+	source: string
+): boolean {
+	return registered?.scriptTag(element, snapshot, source) === true;
+};
+
+/**
+ * Contract 2: whether an iframe carries no gate attribute or its gate is
+ * open; `false` while nothing is registered.
+ *
+ * @internal
+ */
+export const isFrameOpen = function isFrameOpen(
+	iframe: Element,
+	snapshot: TagSnapshot
+): boolean {
+	return registered?.frameOpen(iframe, snapshot) === true;
+};
+
+/** The gate a declaration waits for; closed while nothing is registered. @internal */
+export const readDeclarationGate = (
+	declaration: GateDeclaration,
+	snapshot: DeclarationSnapshot
+): DeclarationGate =>
+	registered?.declaration(declaration, snapshot) ?? {
+		gate: null,
+		open: false,
+		operation: null,
+	};

@@ -1,7 +1,7 @@
 import type { AllConsentNames, ConsentState, Script } from '@inth/sdk/engine';
 import { POLICY_CONSENT_CATEGORIES } from '@inth/sdk/schema/types';
 
-import { signalConsents } from '../../engine/vendor-consent';
+import { signalConsents } from '../../engine/vendor-consent.model';
 
 /** The Zaraz Consent API methods used by the bridge. */
 export interface ZarazConsentApi {
@@ -66,7 +66,7 @@ const getConsentApi = (): ZarazConsentApi | undefined => {
  * @throws {Error} If the mapping is empty, contains blank IDs, or maps an ID twice.
  * @example
  * ```ts
- * cloudflareZaraz({ purposes: { measurement: ['analytics-purpose'] } });
+ * cloudflareZaraz({ purposes: { analytics: ['analytics-purpose'] } });
  * ```
  */
 export const cloudflareZaraz = (options: CloudflareZarazOptions): Script => {
@@ -170,7 +170,9 @@ export const cloudflareZaraz = (options: CloudflareZarazOptions): Script => {
 		alwaysLoad: true,
 		callbackOnly: true,
 		category: 'necessary',
+		consentCategories: [...new Set(mappings.values())],
 		id: vendorId,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: stateful vendor lifecycle stays npm-only
 		onConsentChange: (info) => {
 			// Removing a configuration invokes onConsentChange with false before
 			// onDispose. Do not start a synchronization during that teardown.

@@ -2,9 +2,8 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 	useExperiment,
 } from '@inth/nextjs';
 import type { InthProviderProps } from '@inth/nextjs';
@@ -14,7 +13,6 @@ import type { ReactNode } from 'react';
 import consentConfig from '@/inth.config';
 import { experimentCallbacks } from '@/lib/experiment';
 import type { ExperimentLogEntry } from '@/lib/experiment';
-import { scripts } from '@/lib/scripts';
 
 /** The assigned arm and the experiment events logged so far. */
 const ExperimentReadout = ({
@@ -78,15 +76,13 @@ export const ExperimentConsent = ({
 		<InthProvider
 			state={state}
 			config={consentConfig}
-			scripts={scripts}
 			options={{ callbacks }}
 		>
 			{children}
 			<ExperimentReadout events={events} />
 			<ConsentBanner />
-			<ConsentDialog />
 			<footer>
-				<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+				<PrivacyChoicesLink />
 			</footer>
 		</InthProvider>
 	);

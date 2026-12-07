@@ -11,7 +11,7 @@ import {
 	parseIterations,
 } from '../../shared/src/loader-audit';
 
-const variant = process.env.VARIANT ?? 'compound';
+const variant = process.env.VARIANT ?? 'widget';
 const nuxt = variant === 'nuxt';
 const warm = process.env.WARM === '1';
 const iterations = parseIterations(process.env.BENCH_ITERATIONS, 5);
@@ -24,20 +24,22 @@ const url =
 		? 'http://localhost:4313/client'
 		: `http://localhost:3217/loader-audit?variant=${variant}`);
 const selectors: Record<string, string> = {
-	'astro-iab': '[data-testid="iab-consent-dialog-root"]',
-	compound: '[data-testid="consent-dialog-root"]',
+	'astro-iab': '[data-testid="iab-consent-banner-root"]',
 	external: '[data-testid="loader-probe"]',
-	nuxt: '[data-testid="consent-dialog-root"]',
+	nuxt: '[data-testid="consent-banner-root"]',
 	widget: '[data-testid="consent-widget-root"]',
 };
 const rootSelector = selectors[variant];
 if (!rootSelector) {
 	throw new Error(`Unknown variant: ${variant}`);
 }
-const contentSelector =
-	variant === 'compound'
-		? '[data-testid="consent-dialog-title"]'
-		: rootSelector;
+// The banner's Customize expands in place and opens nothing; the audited
+// surface opens from the page's PrivacyChoicesLink, or Nuxt's own Open
+// Preferences button.
+const opener = nuxt
+	? '#open-preferences'
+	: '[data-testid="privacy-choices-link"]';
+const contentSelector = rootSelector;
 const output =
 	process.env.BENCH_OUTPUT ??
 	`/tmp/inth-loader-audit-${variant}${warm ? '-warm' : ''}.json`;
@@ -77,9 +79,8 @@ try {
 				'#reopen-dialog[data-hydrated="true"][data-active-ui="banner"]'
 			);
 		}
-		await page.waitForSelector(
-			'[data-testid="consent-banner-customize-button"]'
-		);
+		await page.waitForSelector('[data-testid="consent-banner-root"]');
+		await page.waitForSelector(opener);
 		await page.evaluate(() => {
 			window.__loaderAuditMounts = [];
 			window.addEventListener('loader-probe-mounted', () =>
@@ -87,13 +88,11 @@ try {
 			);
 		});
 		if (warm) {
-			await page
-				.locator('[data-testid="consent-banner-customize-button"]')
-				.hover();
+			await page.locator(opener).hover();
 			await page.waitForTimeout(200);
 		}
 		const result = await page.evaluate(
-			({ selector, content }) => {
+			({ selector, content, target }) => {
 				performance.clearResourceTimings();
 				const start = performance.now();
 				let mounted: number | undefined;
@@ -113,11 +112,9 @@ try {
 					};
 					const observer = new MutationObserver(observe);
 					observer.observe(document.body, { childList: true, subtree: true });
-					const button = document.querySelector<HTMLButtonElement>(
-						'[data-testid="consent-banner-customize-button"]'
-					);
+					const button = document.querySelector<HTMLElement>(target);
 					if (!button) {
-						throw new Error('Missing Customize button');
+						throw new Error(`Missing dialog opener: ${target}`);
 					}
 					button.click();
 					const check = () => {
@@ -150,7 +147,7 @@ try {
 					requestAnimationFrame(check);
 				});
 			},
-			{ content: contentSelector, selector: rootSelector }
+			{ content: contentSelector, selector: rootSelector, target: opener }
 		);
 		if (variant === 'external') {
 			await page.waitForTimeout(700);

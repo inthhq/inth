@@ -1,8 +1,15 @@
 package com.inth.reactnative
 
+import com.inth.core.ChoiceRecordedEvent
 import com.inth.core.CommitIntent
 import com.inth.core.CommitResult
+import com.inth.core.CodeVendor
 import com.inth.core.ConsentCore
+import com.inth.core.OptInRefusalReason
+import com.inth.core.OptOutRefusalReason
+import com.inth.core.OptOutResult
+import com.inth.core.PermissionsChangedEvent
+import com.inth.core.SurfaceShownEvent
 import com.inth.core.iab.IabChoices
 import com.inth.core.iab.IabCommittedConsent
 import com.inth.core.iab.IabCustomVendor
@@ -11,6 +18,11 @@ import com.inth.core.model.ConsentCategory
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.KernelError
 import com.inth.core.model.KernelOverrides
+import com.inth.core.policies.ActSource
+import com.inth.core.policies.AgeInput
+import com.inth.core.policies.Purpose
+import com.inth.core.policy.ResolvedOptOutState
+import com.inth.core.session.ExperimentAssignment
 import com.inth.core.store.InthJson
 import com.inth.core.transport.InthProtocol
 import com.inth.core.wire.SnapshotWire
@@ -151,6 +163,9 @@ object InthPayload {
 	const val EVENT_PRESENTER_PRESENTED = "onConsentPresenterPresented"
 	const val EVENT_PRESENTER_UNAVAILABLE = "onConsentPresenterUnavailable"
 
+	/** What the person did on the contract-2 screens, by the name `src/session/native-screens.ts` listens for. */
+	const val EVENT_SESSION_SCREEN_INTENT = "onSessionScreenIntent"
+
 	/** What a presenter call rejects with in a build without the stock consent screens. */
 	const val REJECT_NATIVE_UI_EXCLUDED = "INTH_NATIVE_UI_EXCLUDED"
 	const val MESSAGE_NATIVE_UI_EXCLUDED =
@@ -222,9 +237,23 @@ object InthPayload {
 		// Not kernel state, so SnapshotWire leaves it out; JavaScript reads it to tell a new
 		// owed prompt from one it already presented, even when it skipped the snapshots between.
 		conformed["promptOwedSince"] = snapshot.promptOwedSince?.let(::JsonPrimitive) ?: JsonNull
+		// Also off the kernel wire: an unclaimed temporary sandbox project's expiry, web's `unclaimed`.
+		conformed["unclaimed"] = snapshot.unclaimed?.let { buildJsonObject { put("expiresAt", it.expiresAt) } } ?: JsonNull
+		// Also off the kernel wire: the code-declared vendors switched off on this device.
+		conformed["refusedServices"] = JsonArray(snapshot.refusedServices.orEmpty().map(::JsonPrimitive))
+		// Also off the kernel wire: when each prompt surface was first shown, web's `surfaceShownAt`.
+		conformed["surfaceShownAt"] = buildJsonObject {
+			put("banner", snapshot.surfaceShownAt.banner?.let(::JsonPrimitive) ?: JsonNull)
+			put("dialog", snapshot.surfaceShownAt.dialog?.let(::JsonPrimitive) ?: JsonNull)
+		}
 		// The iOS bridge reads whether the TC String consents to the marketing purposes, for
 		// App Tracking Transparency. Android has no ATT, so the key is always present and null.
 		conformed["iabMarketingPurposes"] = JsonNull
+		// Durable opt-out records are not implemented in the Kotlin core yet; keep the key
+		// present as explicit null on the bridge payload until SnapshotWire carries it.
+		if (!conformed.containsKey("optOut")) {
+			conformed["optOut"] = JsonNull
+		}
 
 		// The headless TCF state rides inside `iab`: the committed decision a screen shows and
 		// reopens with (`null` while none is current), whether a draft can be edited and saved
@@ -450,8 +479,11 @@ object InthPayload {
 		},
 	)
 
-	/** What `configureAutoPresent` reads: whether native presents by itself, and the URL. */
-	data class AutoPresentSettings(val autoPresent: Boolean, val privacyPolicyUrl: String?)
+	/**
+	 * What `configureAutoPresent` reads: whether native presents by itself, the URL, and the
+	 * provider's `presentation` (`fullPage` or `card`), or `null` when the app set none.
+	 */
+	data class AutoPresentSettings(val autoPresent: Boolean, val privacyPolicyUrl: String?, val presentation: String? = null)
 
 	/**
 	 * Read a `configureAutoPresent` body, the `NativeAutoPresentSettings` shape.
@@ -462,10 +494,218 @@ object InthPayload {
 		val body = parseObject(raw) ?: return null
 		val autoPresent = (body["autoPresent"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null
 		val url = (body["privacyPolicyURL"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-		return AutoPresentSettings(autoPresent, url)
+		return AutoPresentSettings(autoPresent, url, presentationOf(body))
 	}
 
+	/** A session screen's `presentation`, or `null` when it carries none or does not parse. */
+	fun parseScreenPresentation(raw: String?): String? = parseObject(raw)?.let(::presentationOf)
+
+	private fun presentationOf(body: JsonObject): String? =
+		(body["presentation"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+			?.takeIf { it == PRESENTATION_FULL_PAGE || it == PRESENTATION_CARD }
+
+	/** The `presentation` values JavaScript sends. */
+	const val PRESENTATION_FULL_PAGE = "fullPage"
+	const val PRESENTATION_CARD = "card"
+
 	/** An `error` event, in the `NativeSnapshotError` shape. */
+	/**
+	 * A `choiceRecorded` event: web's `choice:recorded` without its snapshot, which
+	 * JavaScript pulls, and with the revision it follows.
+	 */
+	fun choiceRecordedEvent(event: ChoiceRecordedEvent): String = encode(
+		buildJsonObject {
+			put("revision", event.snapshot.revision)
+			put("confirmed", JsonArray(event.confirmed.map { JsonPrimitive(it.wireName) }))
+			put("actionAt", event.actionAt)
+			put("uiSource", event.uiSource)
+			put("consentAction", event.consentAction.wireName)
+			event.timeToDecisionMs?.let { put("timeToDecisionMs", it) }
+			event.experiment?.let { put("experiment", experimentJson(it)) }
+		},
+	)
+
+	/** A `surfaceShown` event: web's `surface:shown` without its snapshot. */
+	fun surfaceShownEvent(event: SurfaceShownEvent): String = encode(
+		buildJsonObject {
+			put("revision", event.snapshot.revision)
+			put("surface", event.surface.wireName)
+			put("shownAt", event.shownAt)
+			event.experiment?.let { put("experiment", experimentJson(it)) }
+		},
+	)
+
+	/** A `permissionsChanged` event: web's `permissions:changed` without its snapshot. */
+	fun permissionsChangedEvent(event: PermissionsChangedEvent): String = encode(
+		buildJsonObject {
+			put("revision", event.snapshot.revision)
+			put(
+				"previous",
+				buildJsonObject {
+					for (category in ConsentCategory.entries) put(category.wireName, event.previous[category])
+				},
+			)
+		},
+	)
+
+	private fun experimentJson(experiment: ExperimentAssignment): JsonObject = buildJsonObject {
+		put("id", experiment.id)
+		put("arm", experiment.arm)
+		put("assignedBy", experiment.assignedBy.wire)
+	}
+
+	/** The `getOptOutState()` payload: web's `OptOutState`. `null` is a core that offers nothing. */
+	fun optOutState(state: ResolvedOptOutState?): String = encode(
+		buildJsonObject {
+			put("available", state?.available ?: false)
+			put("honored", state?.honored ?: false)
+			put("via", state?.via?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("lock", state?.lock?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("categories", JsonArray(state?.categories.orEmpty().map { JsonPrimitive(it.wireName) }))
+			put("decidingCategory", state?.decidingCategory?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("optInPromptAllowedAt", state?.optInPromptAllowedAt?.let(::JsonPrimitive) ?: JsonNull)
+			put("optedOut", state?.optedOut ?: false)
+			put("scope", state?.scope?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("source", state?.source?.wireName?.let(::JsonPrimitive) ?: JsonNull)
+			put("at", state?.at?.let(::JsonPrimitive) ?: JsonNull)
+			put("reference", state?.reference?.let(::JsonPrimitive) ?: JsonNull)
+			put("rights", JsonArray(state?.rights.orEmpty().map { JsonPrimitive(it.wireName) }))
+		},
+	)
+
+	/** The `optOut()` result: web's `OptOutResult`. */
+	fun optOutResult(result: OptOutResult): String {
+		if (!result.ok) return optOutRefused(result.reason?.wireName ?: OptOutRefusalReason.NOT_AVAILABLE.wireName)
+		return encode(
+			buildJsonObject {
+				put("ok", true)
+				put("changed", result.changed)
+				val record = result.optOut
+				put(
+					"optOut",
+					if (record == null) {
+						JsonNull
+					} else {
+						buildJsonObject {
+							put("rights", JsonArray(record.rights.map { JsonPrimitive(it.wireName) }))
+							put("method", record.method.wireName)
+							put("recordedAt", record.recordedAt)
+							put("heldBy", record.heldBy.wireName)
+						}
+					},
+				)
+			},
+		)
+	}
+
+	/** An `optOut()` that recorded nothing, with [reason]. */
+	fun optOutRefused(reason: String): String = encode(
+		buildJsonObject {
+			put("ok", false)
+			put("reason", reason)
+		},
+	)
+
+	/** The `optIn()` result: web's `OptInResult`, without its `optOut: null`. */
+	fun optInResult(ok: Boolean, reason: String?): String = encode(
+		buildJsonObject {
+			put("ok", ok)
+			if (!ok) put("reason", reason ?: OptInRefusalReason.NOT_OPTED_OUT.wireName)
+		},
+	)
+
+	/** A gate read's answer, `{ allowed }`. */
+	fun gateAnswer(allowed: Boolean): String = encode(buildJsonObject { put("allowed", allowed) })
+
+	/** Whether [core] opens the `has()` target in [raw]: `{ purpose }`, `{ service }` or `{ service, operation }`. */
+	fun hasTarget(core: ConsentCore, raw: String?): Boolean {
+		val body = parseObject(raw) ?: return false
+		fun text(key: String) = (body[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+		text("purpose")?.let { name ->
+			val purpose = Purpose.entries.firstOrNull { it.wire == name } ?: return false
+			return core.gatePurpose(purpose).open
+		}
+		val service = text("service")?.takeIf { it.isNotEmpty() } ?: return false
+		val operation = text("operation")
+		return core.gateOperation(if (operation == null) service else "$service/$operation").open
+	}
+
+	/** An `ageInput`: `{}` is unknown, otherwise a range of whole years. `null` for anything else. */
+	fun parseAgeInput(raw: String?): AgeInput? {
+		val body = parseObject(raw) ?: return null
+		fun bound(key: String): Pair<Boolean, Int?> {
+			val value = body[key] ?: return true to null
+			val number = (value as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull() ?: return false to null
+			if (number < 0 || number != Math.floor(number)) return false to null
+			return true to number.toInt()
+		}
+		val (atLeastOk, atLeast) = bound("atLeast")
+		val (belowOk, below) = bound("below")
+		if (!atLeastOk || !belowOk) return null
+		if (atLeast == null && below == null) return AgeInput.Unknown
+		return AgeInput.Range(atLeast = atLeast, below = below)
+	}
+
+	/** The `getCodeVendors()` payload. */
+	fun codeVendors(vendors: List<CodeVendor>): String = encode(
+		buildJsonObject {
+			put(
+				"vendors",
+				JsonArray(
+					vendors.map { vendor ->
+						buildJsonObject {
+							put("id", vendor.id)
+							put("name", vendor.name)
+							put("category", vendor.category.wireName)
+							put("description", vendor.description?.let(::JsonPrimitive) ?: JsonNull)
+							put("privacyPolicyUrl", vendor.privacyPolicyUrl?.let(::JsonPrimitive) ?: JsonNull)
+							put("disabled", !vendor.switchable)
+						}
+					},
+				),
+			)
+		},
+	)
+
+	/** A `codeVendorDecisions` body: on or off by vendor id. `null` when it is not one. */
+	fun parseCodeVendorDecisions(raw: String?): Map<String, Boolean>? {
+		val vendors = parseObject(raw)?.get("vendors") as? JsonObject ?: return null
+		return vendors.mapValues { (_, value) ->
+			(value as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null
+		}
+	}
+
+	/** Web `isPolicyOwned`: the policy holds a gate under [id] or one of its operations. */
+	fun isPolicyOwned(id: String, policyGates: Set<String>): Boolean =
+		policyGates.any { it == id || it.startsWith("$id/") }
+
+	/**
+	 * The decisions `saveCodeVendors()` may store on the device: switchable code vendors the
+	 * policy holds no gate for (web `isPolicyOwned`). A vendor the policy owns is left out, as
+	 * iOS leaves it out, so this device-local API never edits the policy's switches.
+	 */
+	fun deviceVendorDecisions(
+		decisions: Map<String, Boolean>,
+		vendors: List<CodeVendor>,
+		policyGates: Set<String>,
+	): Map<String, Boolean> {
+		val local = vendors.filter { it.switchable && !isPolicyOwned(it.id, policyGates) }.map { it.id }.toSet()
+		return decisions.filterKeys { it in local }
+	}
+
+	/** The `saveCodeVendors()` result, `{ ok }`. */
+	fun codeVendorsSaved(ok: Boolean): String = encode(buildJsonObject { put("ok", ok) })
+
+	/** The surface an `optOut` or `optIn` request names, or `null` for the default. `none` is your own UI. */
+	fun parseOptOutSource(raw: String?): ActSource? =
+		when ((parseObject(raw)?.get("uiSource") as? JsonPrimitive)?.takeIf { it.isString }?.content) {
+			"banner" -> ActSource.BANNER
+			"dialog" -> ActSource.DIALOG
+			"widget" -> ActSource.WIDGET
+			"none" -> ActSource.CUSTOM_UI
+			else -> null
+		}
+
 	fun errorEvent(error: KernelError): String = encode(
 		buildJsonObject {
 			put("code", error.code)
@@ -532,6 +772,14 @@ object InthPayload {
 	 * answers [REASON_INVALID_INTENT]. A commit is evidence, so a malformed one is
 	 * refused rather than rounded to the nearest action.
 	 */
+	/** A JSON array of category names, such as `["marketing"]`. Unknown names are skipped; anything else is `null`. */
+	fun parseCategoryList(raw: String?): List<ConsentCategory>? {
+		val array = runCatching { Json.parseToJsonElement(raw ?: return null) }.getOrNull() as? JsonArray ?: return null
+		return array.mapNotNull { element ->
+			(element as? JsonPrimitive)?.takeIf { it.isString }?.let { ConsentCategory.fromWireName(it.content) }
+		}
+	}
+
 	fun parseCommitIntent(raw: String?): CommitIntent? {
 		val body = parseObject(raw) ?: return null
 		// `explicit` is `action`, `consents` and an optional `revision`; `iab` adds
@@ -711,5 +959,29 @@ object InthPayload {
 		} else {
 			put(key, value)
 		}
+	}
+}
+
+/**
+ * The provider's `presentation` laid over the app's own theme value. The first override keeps the
+ * value the theme held, such as a card the app set at launch, and taking the override back
+ * restores it rather than a hard-coded full page.
+ */
+class InthPresentationOverride<T> {
+	/** The provider's value now on the theme, or `null` when it set none. */
+	var applied: T? = null
+		private set
+
+	/** What the theme held before the provider's first override. */
+	private var base: T? = null
+
+	/** What to put on the theme for the provider's [next], given the value it holds now, or `null` when nothing changes. */
+	fun apply(next: T?, current: T): T? {
+		if (next == applied) return null
+		if (applied == null) base = current
+		val value = next ?: base ?: current
+		if (next == null) base = null
+		applied = next
+		return value
 	}
 }

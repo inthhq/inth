@@ -14,6 +14,7 @@ import com.inth.core.store.ResilientKeyValueStore
 import android.util.Log
 import com.inth.core.crypto.AesGcmCodec
 import com.inth.core.spi.KeyValueStore
+import com.inth.core.spi.SymmetricKeyProvider
 import com.inth.core.store.InthStore
 import com.inth.core.store.SubjectPreservingStore
 import com.inth.core.store.TcBusValue
@@ -66,20 +67,13 @@ object InthStores {
 		val appContext = context.applicationContext
 		val fallback = PreferencesStore(appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
 		val identity = PreferencesStore(appContext.getSharedPreferences(SUBJECT_PREFS_NAME, Context.MODE_PRIVATE))
-		val records = try {
-			ResilientKeyValueStore(
-				primary = EncryptedFileStore(
-					File(appContext.noBackupFilesDir, StorePaths.DIRECTORY),
-					AesGcmCodec(KeystoreKeyProvider(appContext)),
-				),
-				fallback = fallback,
-				onFallback = ::warnOnce,
-				onWriteFailure = ::warnAboutDroppedWrite,
-			)
-		} catch (error: Throwable) {
-			warnOnce(error)
-			fallback
-		}
+		val records = recordStore(
+			File(appContext.noBackupFilesDir, StorePaths.DIRECTORY),
+			KeystoreKeyProvider(appContext),
+			fallback,
+			onFallback = ::warnOnce,
+			onWriteFailure = ::warnAboutDroppedWrite,
+		)
 		return InthStore(
 			backend = SubjectPreservingStore(records = records, identity = identity),
 			onReadFailure = { key, error ->
@@ -89,6 +83,31 @@ object InthStores {
 			},
 			tcStorageBus = DefaultPreferencesTcStorageBus(appContext),
 		)
+	}
+
+	/**
+	 * The record store: encrypted under [key] in [directory], or [fallback] when the key
+	 * cannot be had. The key is asked for before anything is read, because a launch that
+	 * finds no encrypted file would otherwise read "nothing stored" from the encrypted side
+	 * and never look in the fallback where a broken keystore made the last launch write.
+	 */
+	internal fun recordStore(
+		directory: File,
+		key: SymmetricKeyProvider,
+		fallback: KeyValueStore,
+		onFallback: (Throwable) -> Unit = {},
+		onWriteFailure: (Throwable) -> Unit = {},
+	): KeyValueStore = try {
+		key.key()
+		ResilientKeyValueStore(
+			primary = EncryptedFileStore(directory, AesGcmCodec(key)),
+			fallback = fallback,
+			onFallback = onFallback,
+			onWriteFailure = onWriteFailure,
+		)
+	} catch (error: Throwable) {
+		onFallback(error)
+		fallback
 	}
 
 	/**

@@ -191,7 +191,7 @@ bypassing Inth. Replace its config and composables with `gtag`:
 
 | `nuxt-gtag` | Inth |
 | --- | --- |
-| `gtag.id` in `nuxt.config.ts` | `gtag({ id, category: 'measurement' })` in `app/consent-scripts.ts` |
+| `gtag.id` in `nuxt.config.ts` | `gtag({ id, category: 'analytics' })` in `app/consent-scripts.ts` |
 | `gtag.config` | `config` option on `gtag` |
 | `gtag.tags` with multiple IDs | One `gtag` helper with extra destinations configured in Google tag settings, or see [tags with their own settings](#tags-with-their-own-settings) |
 | `gtag.initCommands` with `consent` `default` | Delete; the helper sends Consent Mode `default` automatically |
@@ -231,7 +231,7 @@ replace `gtag` with a
 [custom integration](/docs/integrations/building-integrations) following
 [load before consent and signal the vendor](/docs/integrations/building-integrations#load-before-consent-and-signal-the-vendor).
 To hold `gtag.js` until either category is granted, omit `alwaysLoad` and set
-`category: { or: ['measurement', 'marketing'] }`, mapping `measurement` to
+`category: { or: ['analytics', 'marketing'] }`, mapping `analytics` to
 `analytics_storage` and `marketing` to `ad_storage`, `ad_user_data`, and
 `ad_personalization`.
 

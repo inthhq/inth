@@ -13,13 +13,13 @@ import type {
 } from '@inth/sdk-schema/types';
 import { safeFallbackPolicyInput } from '@inth/sdk-schema/types';
 
-import { createEvaluationPolicy } from './consent-record/evaluation-policy';
+import { createEvaluationPolicy } from './consent-record/evaluation-policy.model';
 import type {
 	EvaluationPolicy,
 	OptionalConsentCategory,
 } from './consent-record/types';
 import type { AllConsentNames } from './consent/consent-types';
-import { deepFreeze } from './libs/freeze-data';
+import { deepFreeze } from './libs/freeze-data.model';
 
 /** Rule plus fingerprints the evaluator runs on. */
 export interface EffectivePolicy {
@@ -105,11 +105,11 @@ export const disabledPolicyResolution =
 		return {
 			fingerprints: {
 				choice:
-					'7c239616f9280c2381800f2815429bd4bc3dad324a367fbd36adb838a1960340',
+					'f7fa6639c555c23577b0d8cb3c3866ea8095f2cf09ea6a34c714b29365926d27',
 				notice:
-					'167ae78ed172a70d96c03045e6a740e0fe1a7d7f54d28ccee8777fe345c574ed',
+					'2cebcedded476ce753faeb5ef112192c12e111194ee12f12560d4a347ccca543',
 				policy:
-					'7f89b3f54bb6e0396447461ca1451ef4d448d43bc356442ee61910de8070c220',
+					'931ed47f6757b2eecb94c4fbdb8d406e0a7c6b54bdad8f9d0a48187ec3122b69',
 			},
 			matchedBy: 'fallback',
 			policy: {
@@ -122,7 +122,7 @@ export const disabledPolicyResolution =
 				prompt: 'none',
 				proof: { storeIp: false, storeLanguage: false, storeUserAgent: false },
 				rights: ['disclosure', 'opt-out', 'preferences'],
-				scope: ['experience', 'functionality', 'marketing', 'measurement'],
+				scope: ['analytics', 'experience', 'functionality', 'marketing'],
 				scopeMode: 'permissive',
 				validity: { choiceMs: 31_536_000_000, noticeMs: 31_536_000_000 },
 			},

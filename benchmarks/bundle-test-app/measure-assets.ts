@@ -97,13 +97,25 @@ export const measureEntryOutputs = function measureEntryOutputs(
 		reachableLazyBrotli: 0,
 		reachableLazyGzip: 0,
 	};
+	const emptyOutputs = new Set(
+		Object.entries(outputs)
+			.filter(([, output]) => output.bytes === 0)
+			.map(([path]) => resolve(path))
+	);
 	let rawBytes = 0;
 	for (const file of result.outputFiles) {
 		if (!file.path.endsWith('.js')) {
 			continue;
 		}
-		const size = compressedSize(file.contents);
 		const path = resolve(file.path);
+		// esbuild can emit an empty chunk for a module that only re-exports, such
+		// as the `surface-state` barrel, and an entry can still import it. When
+		// the metafile also says it is empty, it adds 0 bytes. Any other empty
+		// asset still fails in compressedSize.
+		if (!file.contents.byteLength && emptyOutputs.has(path)) {
+			continue;
+		}
+		const size = compressedSize(file.contents);
 		if (reachable.has(path)) {
 			rawBytes += size.raw;
 		}

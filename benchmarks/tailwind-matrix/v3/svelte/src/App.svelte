@@ -1,11 +1,17 @@
 <script lang="ts">
-	import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/svelte';
+	import {
+		ConsentBanner,
+		InthProvider,
+		PrivacyChoicesLink,
+	} from '@inth/svelte';
 
 	const projectUrl = 'https://your-project.inth.app';
 </script>
 
 <!-- Tailwind 3 builds Inth's stylesheet from app.css. -->
+<!-- The banner offers the categories the site declares. -->
 <InthProvider
+	consentCategories={['analytics', 'marketing']}
 	{projectUrl}
 	persistence={false}
 	styles={false}
@@ -16,8 +22,8 @@
 	>
 		Tailwind utilities are active on this page.
 	</p>
+	<PrivacyChoicesLink />
 	<!-- #region docs:slot -->
 	<ConsentBanner class="!p-[7px] dark:!p-[11px]" />
 	<!-- #endregion docs:slot -->
-	<ConsentDialog />
 </InthProvider>

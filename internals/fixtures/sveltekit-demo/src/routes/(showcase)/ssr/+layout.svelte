@@ -1,30 +1,23 @@
 <script lang="ts">
-	import { policyRulePresets, resolvePolicyRules } from '@inth/sdk/engine';
 	import { baseTranslations } from '@inth/sdk/translations/all';
 	import {
 		ConsentBanner,
-		ConsentDialog,
-		ConsentDialogTrigger,
+		ConsentBannerTrigger,
 		InthProvider,
 		IABConsentBanner,
-		IABConsentDialog,
 	} from '@inth/svelte';
 	import { testing } from '@inth/svelte/testing';
 
 	let { children } = $props();
-	const rules = [policyRulePresets.europeOptIn()];
-	const resolution = resolvePolicyRules({
-		countryCode: 'GB',
-		regionCode: null,
-		rules,
-	});
 </script>
 
 <InthProvider
 	options={{
-		mode: testing({ policy: rules }),
-		prefetch: { initialPolicyResolution: resolution },
-		consentCategories: ['necessary', 'marketing', 'measurement'],
+		mode: testing({
+			purposes: ['necessary', 'marketing', 'analytics'],
+			territory: 'GB',
+		}),
+		consentCategories: ['necessary', 'marketing', 'analytics'],
 		iab: {
 			enabled: false,
 			cmpId: 2,
@@ -47,13 +40,13 @@
 			{
 				id: 'example-analytics-iab',
 				src: 'https://www.example.com/analytics.js',
-				category: 'measurement',
+				category: 'analytics',
 				vendorId: 1,
 			},
 			{
 				id: 'example-analytics-custom',
 				src: 'https://www.example.com/custom-analytics.js',
-				category: 'measurement',
+				category: 'analytics',
 				vendorId: 'internal-analytics',
 			},
 		],
@@ -83,9 +76,7 @@
 	}}
 >
 	<ConsentBanner />
-	<ConsentDialog />
 	<IABConsentBanner />
-	<IABConsentDialog />
-	<ConsentDialogTrigger />
+	<ConsentBannerTrigger />
 	{@render children()}
 </InthProvider>

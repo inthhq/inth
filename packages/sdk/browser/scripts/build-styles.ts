@@ -18,6 +18,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+	rewriteTokensToFallbackDefaults,
+	withDefaultTokenFallbacks,
+} from '@inth/sdk-ui/theme';
+
+import {
 	collectClassNames,
 	compactStylesheet,
 	pruneStylesheet,
@@ -28,20 +33,33 @@ const uiDist = dirname(
 );
 const outputDir = resolve(import.meta.dirname, '../src/generated');
 
-/** Component style maps the vanilla surfaces render against. */
+/**
+ * Class maps the stock sheet's surfaces render against: the shared parts,
+ * the trigger, the opt-in confirmation and the IAB surfaces' switches.
+ */
 const COMPONENTS = {
-	accordion: 'accordion',
 	actions: 'consent-actions',
-	banner: 'consent-banner',
 	branding: 'branding',
 	button: 'button',
-	dialog: 'consent-dialog',
 	legalLinks: 'legal-links',
-	manager: 'consent-manager',
-	preferenceItem: 'preference-item',
+	optOutConfirmation: 'opt-out-confirmation',
 	switch: 'switch',
-	trigger: 'consent-dialog-trigger',
-	vendorList: 'vendor-list',
+	trigger: 'consent-banner-trigger',
+} as const;
+
+/**
+ * The prompt's and the dialog's class maps, by generated file name. Their
+ * rules are not in the stock sheet: each surface adds `@inth/sdk-ui`'s
+ * sheets for it when it renders.
+ */
+const SURFACE_COMPONENTS = {
+	banner: 'consent-banner',
+	card: 'consent-card',
+	dialog: 'consent-dialog',
+	drawer: 'consent-drawer',
+	expand: 'consent-expand',
+	pill: 'consent-pill',
+	surface: 'consent-surface',
 } as const;
 
 const readClassMap = async function readClassMap(
@@ -82,18 +100,21 @@ const main = async function main(): Promise<void> {
 		Record<string, string>
 	>;
 	const iabClasses = {
-		banner: await readClassMap('iab-consent-banner'),
-		dialog: await readClassMap('iab-consent-dialog'),
+		surface: await readClassMap('iab-surface'),
 	};
 	// Both entries render into one shadow root, so a rule either surface can
 	// match stays in both sheets.
 	const rendered = collectClassNames([classes, iabClasses]);
 	// The sheet already pairs every `:root` with `:host`, so it applies
-	// inside the shadow root as published. It holds the dialog rules too.
+	// inside the shadow root as published. Rewrite default `--inth-*` token
+	// declarations to `--_inth-d-*` so host/parent `--inth-*` custom properties
+	// inherit straight into the UI root instead of being shadowed.
 	const stylesheet = compactStylesheet(
-		pruneStylesheet(
-			await readFile(join(uiDist, 'styles.css'), 'utf8'),
-			rendered
+		rewriteTokensToFallbackDefaults(
+			pruneStylesheet(
+				await readFile(join(uiDist, 'styles.css'), 'utf8'),
+				rendered
+			)
 		)
 	);
 
@@ -112,72 +133,28 @@ const main = async function main(): Promise<void> {
 	await mkdir(outputDir, { recursive: true });
 	await writeFile(join(outputDir, 'styles.ts'), `${banner}\n${body}`);
 	const iabStylesheet = compactStylesheet(
-		pruneStylesheet(
-			await readFile(join(uiDist, 'iab/styles.css'), 'utf8'),
-			rendered
-		)
-	);
-	// The init script (`inth.js`) renders only the banner before the engine
-	// loads, so it carries only the tokens and the button and banner rules:
-	// `@inth/sdk-ui`'s per-surface sheets, each an exact subset of the full
-	// sheet above. The engine swaps in the full sheet when it takes over.
-	const bannerSheets = await Promise.all(
-		['tokens', 'button', 'banner'].map(async (name) => {
-			const module = (await import(`@inth/sdk-ui/styles/sheets/${name}`)) as {
-				css: string;
-			};
-			return module.css;
-		})
-	);
-	const bannerClasses = {
-		actions: classes.actions,
-		banner: classes.banner,
-		branding: classes.branding,
-		button: classes.button,
-		legalLinks: classes.legalLinks,
-	};
-	// The banner renders only these classes, its branding only as the
-	// banner tag, and sets `data-context` only to `banner`: the branding
-	// sheet's dialog and manager rules cannot match it.
-	const bannerRendered = collectClassNames([bannerClasses]);
-	bannerRendered.delete(classes.branding.brandingTagDialog);
-	const bannerStylesheet = compactStylesheet(
-		pruneStylesheet(
-			bannerSheets.join('\n'),
-			bannerRendered,
-			(selector) => !/data-context=["']?(?:dialog|manager)/u.test(selector)
-		)
-	);
-	await writeFile(
-		join(outputDir, 'banner-styles.ts'),
-		`${banner}\n// The banner's share of styles.ts, for the init script (rslib.config.ts swaps it in).\nexport const stylesheet: string = ${JSON.stringify(bannerStylesheet)};\n\nexport const classes = ${JSON.stringify(bannerClasses, null, '\t')} as unknown as typeof import('./styles').classes;\n`
-	);
-	// What the init script's root still lacks for the dialog it opens from
-	// `inth.dialog.js` before the engine: the dialog and preference-widget
-	// rules (`@inth/sdk-ui`'s dialog sheet) and the branding and legal-link rules
-	// the banner sheet drops for the dialog. No rule repeats one of the
-	// banner sheet's, so inserted after it no override changes order.
-	const { css: dialogSheet } =
-		(await import('@inth/sdk-ui/styles/sheets/dialog')) as { css: string };
-	const dialogStylesheet = compactStylesheet(
-		[
+		withDefaultTokenFallbacks(
 			pruneStylesheet(
-				bannerSheets[2] ?? '',
-				rendered,
-				(selector) =>
-					/data-context=["']?(?:dialog|manager)/u.test(selector) ||
-					selector.includes(classes.branding.brandingTagDialog ?? '\0')
-			),
-			pruneStylesheet(dialogSheet, rendered),
-		].join('\n')
-	);
-	await writeFile(
-		join(outputDir, 'dialog-styles.ts'),
-		`${banner}\n// The dialog's rules the banner's share of styles.ts lacks, for inth.dialog.js.\nexport const stylesheet: string = ${JSON.stringify(dialogStylesheet)};\n`
+				await readFile(join(uiDist, 'iab/styles.css'), 'utf8'),
+				rendered
+			)
+		)
 	);
 	await writeFile(
 		join(outputDir, 'iab-styles.ts'),
 		`${banner}\nexport const stylesheet: string = ${JSON.stringify(iabStylesheet)};\nexport const classes = ${JSON.stringify(iabClasses, null, '\t')} as const;\n`
+	);
+	// One module per class map, so a page bundles only the container it
+	// shows.
+	const surfacesDir = join(outputDir, 'ui');
+	await mkdir(surfacesDir, { recursive: true });
+	await Promise.all(
+		Object.entries(SURFACE_COMPONENTS).map(async ([file, component]) =>
+			writeFile(
+				join(surfacesDir, `${file}.ts`),
+				`${banner}\nexport const classes = ${JSON.stringify(await readClassMap(component), null, '\t')} as const;\n`
+			)
+		)
 	);
 };
 

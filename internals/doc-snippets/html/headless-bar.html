@@ -86,7 +86,8 @@
 
 			/* The headless build has no dialog, so preferences open inside the bar. */
 			.cookie-bar[hidden],
-			.cookie-bar__prefs[hidden] {
+			.cookie-bar__prefs[hidden],
+			.cookie-bar__prefs label[hidden] {
 				display: none;
 			}
 
@@ -132,7 +133,7 @@
 				<label
 					><input
 						type="checkbox"
-						name="measurement"
+						name="analytics"
 					/>
 					Measurement</label
 				>
@@ -220,7 +221,9 @@
 				'on',
 				'ui',
 				(surface) => {
-					const { kind } = inth.getSnapshot().promptRequirement;
+					const { consentCategories, policyRule, promptRequirement } =
+						inth.getSnapshot();
+					const { kind } = promptRequirement;
 					const editing = surface === 'dialog';
 					// A notice gets one acknowledgement button instead of Accept and Reject.
 					for (const button of choiceButtons) {
@@ -229,7 +232,13 @@
 					for (const button of noticeButtons) {
 						button.hidden = kind !== 'notice' || editing;
 					}
+					// Show only the categories the page offers: the policy's scope,
+					// narrowed to the ones this page declares or loads scripts for.
 					for (const input of switches) {
+						input.parentElement.hidden = !(
+							policyRule.scope.includes(input.name) &&
+							(consentCategories?.includes(input.name) ?? true)
+						);
 						input.checked = inth.has(input.name);
 					}
 					prefs.hidden = !editing;
@@ -239,11 +248,13 @@
 				},
 			]);
 
-			// Save records exactly what the switches show.
+			// Save records exactly what the shown switches say.
 			saveButton.addEventListener('click', () => {
 				const choice = {};
 				for (const input of switches) {
-					choice[input.name] = input.checked;
+					if (!input.parentElement.hidden) {
+						choice[input.name] = input.checked;
+					}
 				}
 				inth.save(choice);
 			});

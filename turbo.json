@@ -1,5 +1,5 @@
 {
-  "$schema": "https://v2-10-12.turborepo.dev/schema.json",
+  "$schema": "https://v2-11-7.turborepo.dev/schema.json",
   "ui": "tui",
   "concurrency": "20",
   "tasks": {
@@ -12,6 +12,17 @@
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"],
       "env": ["INTH_CODESIGN_IDENTITY"]
+    },
+    "@inth/cli#check-types": {
+      "tags": ["!ci"]
+    },
+    "@inth/cli#check-types:test": {
+      "tags": ["!ci"]
+    },
+    "@inth/cli#typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "tags": ["ci"]
     },
     "typecheck": {
       "dependsOn": ["^build"],
@@ -27,7 +38,16 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/test-results/**",
+        "!**/playwright-report/**",
+        "!**/coverage/**",
         "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**",
         "$TURBO_ROOT$/scripts/normalize-dist-types.mjs"
       ],
       "outputs": [
@@ -44,6 +64,7 @@
     },
     "@inth/sdk#build": {
       "dependsOn": [
+        "@inth/policies#build",
         "@inth/sdk-browser#build",
         "@inth/sdk-core#build",
         "@inth/sdk-dev-tools#build",
@@ -52,7 +73,14 @@
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build"
       ],
-      "inputs": ["$TURBO_DEFAULT$", "!README.md"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!README.md",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/vitest.config.*"
+      ],
       "outputs": ["lib/**"]
     },
     "@inth/sdk-core#build": {
@@ -70,7 +98,14 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
-        "$TURBO_ROOT$/packages/sdk/shared/**"
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
+        "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**"
       ],
       "outputs": ["dist/**", "dist-types/**", "src/version.ts"],
       "env": ["WITH_RSDOCTOR"]
@@ -88,7 +123,14 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
-        "$TURBO_ROOT$/packages/sdk/shared/**"
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
+        "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**"
       ],
       "outputs": ["dist/**", "dist-types/**"],
       "env": ["WITH_RSDOCTOR"]
@@ -103,7 +145,14 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
         "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**",
         "$TURBO_ROOT$/scripts/normalize-dist-types.mjs"
       ],
       "outputs": ["dist/**", "dist-types/**", "src/version.ts"],
@@ -119,7 +168,14 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
         "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**",
         "$TURBO_ROOT$/scripts/normalize-dist-types.mjs"
       ],
       "outputs": ["dist/**", "dist-types/**", "src/version.ts"],
@@ -135,7 +191,14 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
         "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**",
         "$TURBO_ROOT$/scripts/normalize-dist-types.mjs"
       ],
       "outputs": ["dist/**", "dist-types/**", "src/version.ts"],
@@ -211,7 +274,14 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
         "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**",
         "$TURBO_ROOT$/scripts/normalize-dist-types.mjs"
       ],
       "outputs": ["dist/**", "src/lib/version.ts"]
@@ -226,7 +296,14 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
         "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**",
         "$TURBO_ROOT$/scripts/normalize-dist-types.mjs"
       ],
       "outputs": ["dist/**"]
@@ -241,10 +318,98 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
         "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**",
         "$TURBO_ROOT$/scripts/normalize-dist-types.mjs"
       ],
       "outputs": ["dist/**"]
+    },
+    "@inth/storybook-react#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!README.md",
+        "$TURBO_ROOT$/apps/storybook-*.ts"
+      ],
+      "outputs": ["storybook-static/**"]
+    },
+    "@inth/storybook-svelte#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!README.md",
+        "$TURBO_ROOT$/apps/storybook-*.ts"
+      ],
+      "outputs": ["storybook-static/**"]
+    },
+    "@inth/storybook-vue#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!README.md",
+        "$TURBO_ROOT$/apps/storybook-*.ts"
+      ],
+      "outputs": ["storybook-static/**"]
+    },
+    "@inth/storybook-astro#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!README.md",
+        "$TURBO_ROOT$/apps/storybook-*.ts"
+      ],
+      "outputs": ["storybook-static/**"]
+    },
+    "@inth/storybook-angular#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!README.md",
+        "$TURBO_ROOT$/apps/storybook-*.ts"
+      ],
+      "outputs": ["storybook-static/**"]
+    },
+    "@inth/tailwind-matrix-v3#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/benchmarks/tailwind-matrix/build-fixtures.ts",
+        "$TURBO_ROOT$/benchmarks/tailwind-matrix/fixtures.ts",
+        "!**/node_modules/**",
+        "!*/out/**",
+        "!*/dist/**",
+        "!*/.output/**",
+        "!*/.next/**",
+        "!*/.nuxt/**",
+        "!*/.svelte-kit/**",
+        "!*/.astro/**",
+        "!*/build/**"
+      ],
+      "outputs": ["*/out/**", "*/dist/**", "*/.output/public/**", "*/build/**"]
+    },
+    "@inth/tailwind-matrix-v4#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/benchmarks/tailwind-matrix/build-fixtures.ts",
+        "$TURBO_ROOT$/benchmarks/tailwind-matrix/fixtures.ts",
+        "!**/node_modules/**",
+        "!*/out/**",
+        "!*/dist/**",
+        "!*/.output/**",
+        "!*/.next/**",
+        "!*/.nuxt/**",
+        "!*/.svelte-kit/**",
+        "!*/.astro/**",
+        "!*/build/**"
+      ],
+      "outputs": ["*/out/**", "*/dist/**", "*/.output/public/**", "*/build/**"]
     },
     "fmt": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/oxfmt.sdk.config.ts"],
@@ -255,7 +420,8 @@
       "dependsOn": ["transit"]
     },
     "check-types": {
-      "dependsOn": ["build", "^build"]
+      "dependsOn": ["build", "^build"],
+      "tags": ["ci", "ci:cpus:4"]
     },
     "dev": {
       "cache": false,
@@ -271,10 +437,8 @@
         "@inth/sdk#dev",
         "@inth/sdk-core#dev",
         "@inth/sdk-iab#dev",
-        "@inth/nextjs#dev",
         "@inth/react#dev",
         "@inth/sdk-schema#dev",
-        "@inth/integrations#dev",
         "@inth/sdk-translations#dev",
         "@inth/sdk-ui#dev"
       ]
@@ -500,6 +664,16 @@
     },
     "test": {
       "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/session/__tests__/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**"
+      ],
       "outputs": [
         "coverage/coverage-summary.json",
         "coverage/coverage-final.json",
@@ -509,6 +683,23 @@
     },
     "@inth/react-native#test": {
       "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
+        "$TURBO_ROOT$/packages/cli/vendor/c15t-mobile/src/mobile/gvl-fields.ts",
+        "$TURBO_ROOT$/packages/swift/Sources/InthCore/**",
+        "$TURBO_ROOT$/packages/swift/Sources/InthConsentUI/consent-theme.swift",
+        "$TURBO_ROOT$/packages/android/inth-core/src/main/kotlin/com/inth/core/**",
+        "$TURBO_ROOT$/packages/android/inth-android/src/main/kotlin/com/inth/android/InthAndroid.kt",
+        "$TURBO_ROOT$/packages/android/inth-consent-ui/src/main/kotlin/com/inth/consentui/consent-theme.kt",
+        "$TURBO_ROOT$/packages/sdk/core/src/session/__tests__/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/react-native-bare/**",
+        "!$TURBO_ROOT$/internals/fixtures/react-native-bare/node_modules/**"
+      ],
       "outputs": [
         "coverage/coverage-summary.json",
         "coverage/coverage-final.json",
@@ -519,6 +710,15 @@
         "INTH_TEST_MYSQL_URL",
         "INTH_COVERAGE_RATCHET"
       ]
+    },
+    "@inth/mobile-bench#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**"
+      ],
+      "outputs": []
     },
     "@inth/react-native#test:coverage": {
       "dependsOn": ["build", "^build", "transit"],
@@ -607,11 +807,22 @@
     },
     "@inth/integrations#test": {
       "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/docs/shared/reference/remote-integrations.mdx",
+        "$TURBO_ROOT$/internals/doc-snippets/javascript/**",
+        "!$TURBO_ROOT$/internals/doc-snippets/javascript/node_modules/**"
+      ],
       "outputs": [
         "coverage/coverage-summary.json",
         "coverage/coverage-final.json",
         "coverage/html/**"
-      ]
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
     },
     "transit": {
       "dependsOn": ["^transit"]
@@ -626,7 +837,14 @@
         "!SKILL.md",
         "!README.md",
         "!readme.json",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/__tests__/**",
+        "!**/__mocks__/**",
+        "!**/vitest.config.*",
+        "!**/coverage/**",
         "$TURBO_ROOT$/packages/sdk/shared/**",
+        "!$TURBO_ROOT$/packages/sdk/shared/node_modules/**",
         "$TURBO_ROOT$/scripts/normalize-dist-types.mjs"
       ],
       "outputs": ["dist/**", "dist-types/**"],
@@ -642,10 +860,12 @@
         "$TURBO_ROOT$/scripts/rewrite-package-doc-links.ts",
         "package.json"
       ],
-      "outputs": ["docs/**", "skills/**", "AGENTS.md", "SKILL.md"]
+      "outputs": ["docs/**", "skills/**", "AGENTS.md", "SKILL.md"],
+      "tags": ["ci"]
     },
     "check-types:test": {
-      "dependsOn": ["build", "^build"]
+      "dependsOn": ["build", "^build"],
+      "tags": ["ci"]
     },
     "@inth/next-bundle-bench#test": {
       "dependsOn": ["^build"],
@@ -663,17 +883,2030 @@
       "dependsOn": ["build", "^build", "transit"],
       "outputs": []
     },
+    "@inth/nextjs#test": {
+      "dependsOn": ["build", "^build", "transit", "@inth/integrations#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/examples/nextjs/package.json",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/react#test": {
+      "dependsOn": ["build", "^build", "transit", "@inth/integrations#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/svelte#test": {
+      "dependsOn": ["build", "^build", "transit", "@inth/integrations#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/internals/doc-snippets/sveltekit/**",
+        "!$TURBO_ROOT$/internals/doc-snippets/sveltekit/node_modules/**",
+        "!$TURBO_ROOT$/internals/doc-snippets/sveltekit/.svelte-kit/**"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/tanstack-start#test": {
+      "dependsOn": ["build", "^build", "transit", "@inth/integrations#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/vue#test": {
+      "dependsOn": ["build", "^build", "transit", "@inth/integrations#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/packages/sdk/core/src/session/__tests__/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/sdk-core#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
+        "$TURBO_ROOT$/packages/react-native/scripts/**",
+        "$TURBO_ROOT$/packages/sdk/sdk/package.json"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/sdk-browser#test": {
+      "dependsOn": ["build", "^build", "transit", "@inth/sdk#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/packages/sdk/integrations/src/**"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/sdk-iab#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/sdk-schema#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/packages/native-protocol/**",
+        "!$TURBO_ROOT$/packages/native-protocol/node_modules/**"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/node#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/schema/vendor/backend-openapi/openapi.json"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
+    "@inth/sdk-ui#test": {
+      "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internals/conformance/**",
+        "!$TURBO_ROOT$/internals/conformance/node_modules/**",
+        "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
+        "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/sdk/docs/customization/tokens.mdx"
+      ],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json",
+        "coverage/html/**"
+      ],
+      "env": ["INTH_TEST_PG_URL", "INTH_TEST_MYSQL_URL"]
+    },
     "@inth/sdk-dev-tools#test": {
       "dependsOn": ["build", "^build", "transit", "@inth/sdk-iab#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/fixtures/**",
+        "$TURBO_ROOT$/packages/sdk/iab/src/__tests__/test-setup.ts"
+      ],
       "outputs": []
     },
     "@inth/benchmarking#test": {
       "dependsOn": ["build", "^build", "transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/benchmarks/**",
+        "!$TURBO_ROOT$/benchmarks/**/node_modules/**",
+        "!$TURBO_ROOT$/benchmarks/**/.turbo/**",
+        "!$TURBO_ROOT$/benchmarks/cookiebench/**",
+        "!$TURBO_ROOT$/benchmarks/reports/**",
+        "!$TURBO_ROOT$/benchmarks/**/dist/**",
+        "!$TURBO_ROOT$/benchmarks/**/.next/**",
+        "!$TURBO_ROOT$/benchmarks/**/.nuxt/**",
+        "!$TURBO_ROOT$/benchmarks/**/.output/**",
+        "!$TURBO_ROOT$/benchmarks/**/.svelte-kit/**",
+        "!$TURBO_ROOT$/benchmarks/**/.astro/**",
+        "!$TURBO_ROOT$/benchmarks/**/out/**",
+        "!$TURBO_ROOT$/benchmarks/**/build/**",
+        "$TURBO_ROOT$/scripts/benchmark-plan.ts"
+      ],
       "outputs": []
     },
     "@inth/playground#test": {
       "dependsOn": ["build", "^build", "transit"],
       "outputs": []
+    },
+    "//#docs:check": {
+      "inputs": [
+        "docs/**",
+        "packages/cli/scripts/generate-docs.ts",
+        "packages/cli/scripts/verify-docs.ts",
+        "packages/cli/package.json",
+        "packages/cli/AGENTS.md",
+        "packages/cli/SKILL.md",
+        "packages/cli/docs/**",
+        "package.json",
+        "pnpm-lock.yaml"
+      ],
+      "outputs": [],
+      "tags": ["ci"]
+    },
+    "//#lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!apps/**",
+        "!benchmarks/**",
+        "!examples/**",
+        "!internals/**",
+        "!scripts/**",
+        "!packages/sdk/**",
+        "!packages/react-native/**",
+        "!packages/nitro-ui/**",
+        "!packages/swift/**",
+        "!packages/android/**",
+        "!packages/native-protocol/**",
+        "!packages/policies/**",
+        "!packages/cli/vendor/c15t-mobile/**",
+        "!packages/cli/vendor/inth-setup/**",
+        "!oxlint.sdk.config.ts",
+        "!oxfmt.sdk.config.ts",
+        "!**/node_modules/**"
+      ],
+      "outputs": [],
+      "tags": ["ci", "ci:cpus:4"]
+    },
+    "//#test:unit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!apps/**",
+        "!benchmarks/**",
+        "!examples/**",
+        "!internals/**",
+        "!scripts/**",
+        "!packages/sdk/**",
+        "!packages/react-native/**",
+        "!packages/nitro-ui/**",
+        "!packages/swift/**",
+        "!packages/android/**",
+        "!packages/native-protocol/**",
+        "!packages/cli/vendor/c15t-mobile/**",
+        "!**/e2e/**",
+        "!**/node_modules/**"
+      ],
+      "outputs": [],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#sdk:lint": {
+      "inputs": [
+        "sdk-paths.json",
+        "oxlint.sdk.config.ts",
+        "scripts/on-sdk-paths.ts",
+        "scripts/package.json",
+        "apps/**",
+        "benchmarks/**",
+        "examples/**",
+        "internals/**",
+        "scripts/**",
+        "packages/sdk/**",
+        "packages/react-native/**",
+        "packages/nitro-ui/**",
+        "packages/swift/**",
+        "packages/android/**",
+        "packages/native-protocol/**",
+        "packages/policies/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "!**/node_modules/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/storybook-static/**",
+        "!**/coverage/**",
+        "!**/build/**",
+        "!**/.build/**"
+      ],
+      "outputs": [],
+      "tags": ["ci", "ci:cpus:4"]
+    },
+    "//#sdk:fmt:check": {
+      "inputs": [
+        ".gitignore",
+        "sdk-paths.json",
+        "oxfmt.sdk.config.ts",
+        "scripts/on-sdk-paths.ts",
+        "scripts/package.json",
+        "apps/**",
+        "benchmarks/**",
+        "examples/**",
+        "internals/**",
+        "scripts/**",
+        "packages/sdk/**",
+        "packages/react-native/**",
+        "packages/nitro-ui/**",
+        "packages/swift/**",
+        "packages/android/**",
+        "packages/native-protocol/**",
+        "packages/policies/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "!**/node_modules/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/storybook-static/**",
+        "!**/coverage/**",
+        "!**/build/**",
+        "!**/.build/**"
+      ],
+      "outputs": [],
+      "tags": ["ci"]
+    },
+    "//#ci:check": {
+      "description": "Verifies root package.json/turbo.json match tools/ci/vercel-ci/ci.config.ts and enforces Turbo hash-hygiene and SDK/browser coverage invariants",
+      "inputs": [
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/plan.ts",
+        "scripts/workspaces.ts",
+        "scripts/package.json",
+        "package.json",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "packages/*/package.json",
+        "packages/sdk/*/package.json",
+        "packages/cli/vendor/c15t-mobile/package.json",
+        "apps/*/package.json",
+        "benchmarks/package.json",
+        "benchmarks/**/package.json",
+        "!benchmarks/cookiebench/**",
+        "examples/*/package.json",
+        "internals/**/package.json",
+        "npm/*/package.json",
+        "!**/node_modules/**"
+      ],
+      "outputs": [],
+      "tags": ["ci"]
+    },
+    "//#ci:sdk-scripts": {
+      "inputs": [
+        "scripts/**",
+        "packages/sdk/**",
+        "packages/react-native/**",
+        "packages/nitro-ui/**",
+        "packages/android/**",
+        "packages/swift/**",
+        "packages/native-protocol/**",
+        "packages/policies/**",
+        "packages/cli/vendor/c15t-mobile/**",
+        "packages/cli/src/native/mobile/**",
+        "apps/**",
+        "benchmarks/**",
+        "examples/**",
+        "internals/**",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        ".github/workflows/android-emulator.yml",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/storybook-static/**",
+        "!**/coverage/**",
+        "!**/build/**",
+        "!**/.build/**"
+      ],
+      "outputs": [],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:cli-native": {
+      "inputs": [
+        "packages/cli/**",
+        "!packages/cli/vendor/c15t-mobile/**",
+        "!packages/cli/node_modules/**",
+        "!packages/cli/artifacts/**",
+        "!packages/cli/build/**",
+        "!packages/cli/dist/**",
+        "!packages/cli/dist-bin/**",
+        "npm/**",
+        "!npm/**/node_modules/**",
+        "!npm/*/bin/**",
+        "docs/**",
+        "patches/**",
+        ".node-version",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "!**/.turbo/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": ["CI"],
+      "tags": ["ci", "ci:cpus:16"]
+    },
+    "//#ci:sdk-tests:core": {
+      "dependsOn": [
+        "@inth/policies#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build"
+      ],
+      "inputs": [
+        "packages/sdk/core/**",
+        "packages/sdk/sdk/package.json",
+        "packages/policies/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/translations/**",
+        "packages/native-protocol/**",
+        "packages/react-native/scripts/**",
+        "internals/conformance/**",
+        "internals/fixtures/platform-default-project/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8"]
+    },
+    "//#ci:sdk-tests:react": {
+      "dependsOn": [
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/policies#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/tanstack-start#build"
+      ],
+      "inputs": [
+        "packages/sdk/react/**",
+        "packages/sdk/nextjs/**",
+        "packages/sdk/tanstack-start/**",
+        "packages/sdk/core/**",
+        "packages/sdk/ui/**",
+        "packages/sdk/iab/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/translations/**",
+        "packages/sdk/integrations/**",
+        "packages/sdk/browser/**",
+        "packages/sdk/sdk/**",
+        "packages/policies/**",
+        "examples/nextjs/package.json",
+        "internals/conformance/**",
+        "internals/fixtures/platform-default-project/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
+    },
+    "//#ci:sdk-tests:frameworks": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nuxt#build",
+        "@inth/policies#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "packages/sdk/angular/**",
+        "packages/sdk/astro/**",
+        "packages/sdk/nuxt/**",
+        "packages/sdk/svelte/**",
+        "packages/sdk/vue/**",
+        "packages/sdk/core/**",
+        "packages/sdk/ui/**",
+        "packages/sdk/iab/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/translations/**",
+        "packages/sdk/integrations/**",
+        "packages/sdk/browser/**",
+        "packages/sdk/sdk/**",
+        "packages/policies/**",
+        "internals/doc-snippets/sveltekit/**",
+        "!internals/doc-snippets/sveltekit/.svelte-kit/**",
+        "internals/conformance/**",
+        "internals/fixtures/platform-default-project/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
+    },
+    "//#ci:sdk-tests:packages": {
+      "dependsOn": [
+        "@inth/integrations#build",
+        "@inth/node#build",
+        "@inth/policies#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build"
+      ],
+      "inputs": [
+        "packages/sdk/browser/**",
+        "packages/sdk/dev-tools/**",
+        "packages/sdk/iab/**",
+        "packages/sdk/integrations/**",
+        "packages/sdk/node/**",
+        "packages/sdk/schema/**",
+        "packages/sdk/sdk/**",
+        "packages/sdk/translations/**",
+        "packages/sdk/ui/**",
+        "packages/sdk/core/**",
+        "packages/policies/**",
+        "packages/native-protocol/**",
+        "packages/sdk/docs/customization/tokens.mdx",
+        "packages/sdk/docs/shared/reference/remote-integrations.mdx",
+        "internals/doc-snippets/javascript/**",
+        "internals/conformance/**",
+        "internals/fixtures/platform-default-project/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
+    },
+    "//#ci:sdk-workspace-tests": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build",
+        "@inth/nitro-ui#build",
+        "@inth/policies#build"
+      ],
+      "inputs": [
+        "packages/sdk/**",
+        "packages/policies/**",
+        "packages/nitro-ui/**",
+        "apps/parity-runner/**",
+        "apps/shadcn-registry/**",
+        "benchmarks/**",
+        "!benchmarks/cookiebench/**",
+        "!benchmarks/reports/**",
+        "examples/showcase-analytics/**",
+        "examples/showcase-experiment/**",
+        "examples/showcase-iab/**",
+        "examples/showcase-multilingual/**",
+        "internals/consent-observers/**",
+        "internals/next-compat/shared/**",
+        "scripts/benchmark-plan.ts",
+        "internals/conformance/**",
+        "internals/fixtures/platform-default-project/**",
+        "internals/typescript-config/**",
+        "internals/vitest-config/**",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/out/**",
+        "!**/build/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:examples-1": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:examples-2": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:examples-3": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:examples-4": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:examples-5": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:examples-6": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/fixtures/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:starters-1": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "examples/**",
+        "!examples/native/**",
+        "internals/fixtures/acceptance/**",
+        "internals/svelte-compat/**",
+        "internals/angular-compat/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:starters-2": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "examples/**",
+        "!examples/native/**",
+        "internals/fixtures/acceptance/**",
+        "internals/svelte-compat/**",
+        "internals/angular-compat/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/artifacts/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:compat-1": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/next-compat/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:compat-2": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "internals/next-compat/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:rest": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:stories-1": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:stories-2": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:stories-3": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:stories-4": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:stories-5": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:stories-6": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:stories-7": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:parity:stories-8": {
+      "dependsOn": [
+        "@inth/storybook-angular#build",
+        "@inth/storybook-astro#build",
+        "@inth/storybook-react#build",
+        "@inth/storybook-svelte#build",
+        "@inth/storybook-vue#build"
+      ],
+      "inputs": [
+        "apps/parity-runner/**",
+        "apps/storybook-*/**",
+        "apps/storybook-*.ts",
+        "internals/conformance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/storybook-static/**",
+        "!**/playwright-report/**",
+        "!**/test-results/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN",
+        "PARITY_WORKERS"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:journeys": {
+      "dependsOn": [
+        "@inth/angular#build",
+        "@inth/astro#build",
+        "@inth/integrations#build",
+        "@inth/nextjs#build",
+        "@inth/node#build",
+        "@inth/nuxt#build",
+        "@inth/react#build",
+        "@inth/sdk#build",
+        "@inth/sdk-browser#build",
+        "@inth/sdk-core#build",
+        "@inth/sdk-dev-tools#build",
+        "@inth/sdk-iab#build",
+        "@inth/sdk-schema#build",
+        "@inth/sdk-translations#build",
+        "@inth/sdk-ui#build",
+        "@inth/svelte#build",
+        "@inth/tanstack-start#build",
+        "@inth/vue#build"
+      ],
+      "inputs": [
+        "benchmarks/nextjs-browser-bench/**",
+        "benchmarks/nuxt-browser-bench/**",
+        "benchmarks/sveltekit-browser-bench/**",
+        "internals/fixtures/acceptance/**",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:browser:styles": {
+      "dependsOn": [
+        "@inth/css-layer-preview#build",
+        "@inth/tw3-css-test#build",
+        "@inth/tw4-css-test#build",
+        "@inth/no-tw-css-test#build",
+        "@inth/tailwind-matrix-v3#build",
+        "@inth/tailwind-matrix-v4#build"
+      ],
+      "inputs": [
+        "benchmarks/css-layer-preview/**",
+        "benchmarks/tw3-test/**",
+        "benchmarks/tw4-test/**",
+        "benchmarks/no-tw-test/**",
+        "benchmarks/tailwind-matrix/**",
+        "scripts/verify-css-layer.mjs",
+        "scripts/verify-tailwind-matrix.ts",
+        "internals/next-compat/shared/src/suite/static-server.ts",
+        "scripts/ci-browser.ts",
+        "scripts/browser-process.ts",
+        "scripts/install-browsers.ts",
+        "scripts/workspaces.ts",
+        "tools/ci/plan.ts",
+        "tools/ci/browser-groups.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/.turbo/**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.next/**",
+        "!**/.nuxt/**",
+        "!**/.output/**",
+        "!**/.svelte-kit/**",
+        "!**/.astro/**",
+        "!**/out/**",
+        "!**/build/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
+    },
+    "//#ci:react-native": {
+      "dependsOn": ["@inth/react-native#build"],
+      "inputs": [
+        "packages/react-native/**",
+        "benchmarks/mobile/**",
+        "internals/doc-snippets/expo/**",
+        "internals/fixtures/expo-dev/**",
+        "internals/fixtures/platform-default-project/**",
+        "internals/fixtures/react-native-bare/**",
+        "packages/native-protocol/**",
+        "packages/cli/vendor/c15t-mobile/src/mobile/gvl-fields.ts",
+        "packages/swift/Sources/InthCore/**",
+        "packages/swift/Sources/InthConsentUI/consent-theme.swift",
+        "packages/android/inth-core/src/main/kotlin/com/inth/core/**",
+        "packages/android/inth-android/src/main/kotlin/com/inth/android/InthAndroid.kt",
+        "packages/android/inth-consent-ui/src/main/kotlin/com/inth/consentui/consent-theme.kt",
+        "packages/sdk/core/src/session/__tests__/**",
+        "packages/sdk/iab/src/__tests__/fixtures/**",
+        "scripts/react-native-autolink.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci", "ci:cpus:4"]
+    },
+    "//#ci:react-native-compat:expo-55": {
+      "dependsOn": ["@inth/react-native#build"],
+      "inputs": [
+        "packages/react-native/**",
+        "scripts/mobile-compatibility.ts",
+        "scripts/mobile-compatibility.json",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci"]
+    },
+    "//#ci:react-native-compat:rn-84": {
+      "dependsOn": ["@inth/react-native#build"],
+      "inputs": [
+        "packages/react-native/**",
+        "scripts/mobile-compatibility.ts",
+        "scripts/mobile-compatibility.json",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci"]
+    },
+    "//#ci:react-native-compat:expo-56": {
+      "dependsOn": ["@inth/react-native#build"],
+      "inputs": [
+        "packages/react-native/**",
+        "scripts/mobile-compatibility.ts",
+        "scripts/mobile-compatibility.json",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci"]
+    },
+    "//#ci:react-native-compat:expo-57": {
+      "dependsOn": ["@inth/react-native#build"],
+      "inputs": [
+        "packages/react-native/**",
+        "scripts/mobile-compatibility.ts",
+        "scripts/mobile-compatibility.json",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci"]
+    },
+    "//#ci:react-native-compat:rn-87": {
+      "dependsOn": ["@inth/react-native#build"],
+      "inputs": [
+        "packages/react-native/**",
+        "scripts/mobile-compatibility.ts",
+        "scripts/mobile-compatibility.json",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci"]
+    },
+    "//#ci:react-native-compat:expo-58": {
+      "dependsOn": ["@inth/react-native#build"],
+      "inputs": [
+        "packages/react-native/**",
+        "scripts/mobile-compatibility.ts",
+        "scripts/mobile-compatibility.json",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "turbo.json",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/dist/**",
+        "!**/dist-types/**",
+        "!**/coverage/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": [
+        "CI",
+        "VERCEL_ARTIFACTS_OWNER",
+        "VERCEL_ARTIFACTS_TOKEN"
+      ],
+      "tags": ["ci"]
+    },
+    "//#ci:android": {
+      "inputs": [
+        "packages/android/**",
+        "packages/native-protocol/**",
+        "packages/react-native/android/**",
+        "packages/react-native/package.json",
+        "packages/react-native/src/specs/**",
+        "examples/native/**",
+        "packages/policies/vectors/**",
+        "packages/policies/src/gate.ts",
+        "packages/policies/src/period.ts",
+        "packages/policies/src/internal/calendar.ts",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!**/build/**"
+      ],
+      "outputs": [],
+      "passThroughEnv": ["CI"],
+      "tags": ["ci", "ci:cpus:8", "ci:os:ubuntu"]
     }
   }
 }

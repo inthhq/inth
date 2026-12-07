@@ -72,6 +72,24 @@ public final class InthChangePump: @unchecked Sendable {
         sink.emit(event: InthPayload.eventError, payload: InthPayload.errorEvent(code: code, message: message))
     }
 
+    /// Forward a core event: an error, or one of the three consent events web sends.
+    /// Snapshot changes arrive through `onChange`, so `.snapshotChanged` and
+    /// `.initialized` are left to ``onSnapshot(_:)``.
+    public func onCoreEvent(_ event: CoreEvent) {
+        switch event {
+        case let .error(info):
+            onError(code: info.code, message: info.message)
+        case let .choiceRecorded(choice):
+            sink.emit(event: InthPayload.eventChoiceRecorded, payload: InthPayload.choiceRecordedEvent(choice))
+        case let .surfaceShown(shown):
+            sink.emit(event: InthPayload.eventSurfaceShown, payload: InthPayload.surfaceShownEvent(shown))
+        case let .permissionsChanged(changed):
+            sink.emit(event: InthPayload.eventPermissionsChanged, payload: InthPayload.permissionsChangedEvent(changed))
+        default:
+            break
+        }
+    }
+
     /// A revision no snapshot can have, so the first one always emits.
     private static let unsetRevision = Int.min
 }
@@ -110,22 +128,23 @@ public final class InthCoreSubscriber: @unchecked Sendable {
         // Captures the pump, not `self`: the core holds this closure until the handle
         // ends, and a closure holding `self` would keep `deinit` from ever detaching.
         snapshotSubscription = core.onChange { [pump] snapshot in pump.onSnapshot(snapshot) }
+        // Errors and the consent events arrive on the core's stream. Snapshot changes
+        // arrive through the observer, so the stream carries only those. Stored under the
+        // lock with the subscription, so a `detach` on another thread always finds and
+        // cancels both halves of this attachment, never one of them.
+        // The stream is taken here, not inside the task, so an event the core sends
+        // right after `attach` returns is not lost to the task's start.
+        let stream = core.eventStream
+        errorStreamTask = Task { [pump] in
+            for await event in stream {
+                if Task.isCancelled { return }
+                pump.onCoreEvent(event)
+            }
+        }
         lock.unlock()
 
         previous.0?.cancel()
         previous.1?.cancel()
-
-        // Errors arrive on the core's stream. Snapshot changes arrive through the
-        // observer, so the stream only has to carry the failure half.
-        errorStreamTask = Task { [pump, weak core] in
-            guard let core else { return }
-            for await event in core.eventStream {
-                if Task.isCancelled { return }
-                if case let .error(info) = event {
-                    pump.onError(code: info.code, message: info.message)
-                }
-            }
-        }
 
         // Anything the core published between launch and this subscription is not
         // lost: JavaScript pulls the snapshot on mount, and reporting the current one

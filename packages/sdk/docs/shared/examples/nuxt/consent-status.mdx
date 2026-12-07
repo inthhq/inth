@@ -1,4 +1,4 @@
-{/* Generated from internals/doc-snippets/nuxt/app/components/ConsentStatus.vue (docs:consent-status) by scripts/sync-example-docs.ts. Edit the source file. */}
+{/* Generated from internals/doc-snippets/nuxt/app/components/consent-status.vue (docs:consent-status) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```vue title="app/components/ConsentStatus.vue"
 <script setup lang="ts">
@@ -15,9 +15,9 @@ const activeUI = useConsentActiveUI();
 		<p v-else>You have not made a privacy choice yet.</p>
 		<p>
 			Measurement is
-			{{ permissions.measurement ? 'allowed' : 'not allowed' }} right now.
+			{{ permissions.analytics ? 'allowed' : 'not allowed' }} right now.
 		</p>
-		<button type="button" @click="activeUI = 'manager'">
+		<button type="button" @click="activeUI = 'dialog'">
 			Change your choices
 		</button>
 	</section>

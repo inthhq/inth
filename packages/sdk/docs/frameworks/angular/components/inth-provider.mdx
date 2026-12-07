@@ -1,10 +1,10 @@
 ---
 title: InthProvider
-description: Render both the Inth banner and preference dialog in one Angular tag using inth-provider.
+description: Render the Inth consent banner and optional floating trigger in one Angular tag using inth-provider.
 group: frameworks
 ---
 
-Render `<inth-consent-banner>` and `<inth-consent-dialog>` together with a
+Render `<inth-consent-banner>` and an optional floating trigger together with a
 single `<inth-provider>` tag.
 
 ## Render the stock UI in one tag
@@ -19,25 +19,27 @@ root component:
 ```
 
 `<inth-provider>` is UI only; `provideInth()` in your application config
-owns consent state. The preference dialog code still lazy-loads on demand;
-see [ConsentDialog](./consent-dialog#how-the-dialog-loads).
+owns consent state. `<inth-consent-banner>` handles both the first-layer
+prompt and reopened settings; see [ConsentBanner](./consent-banner).
 
 ## Inputs
 
 | Input | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `legalLinks` | array of `LegalLinks` keys, or `null` | all configured links | Legal links shown on both surfaces. |
-| `hideBranding` | `boolean` | `false` | Hides the "Secured by" tag on both surfaces. |
-| `showTrigger` | `boolean` or `ConsentDialogTriggerOptions` | `false` | Renders a floating `<inth-consent-dialog-trigger>` with the dialog. |
-| `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes on both surfaces. |
-| `disableAnimation` | `boolean` | provider value | Disables transitions on both surfaces. |
+| `legalLinks` | array of `LegalLinks` keys, or `null` | all configured links | Legal links shown on the banner. |
+| `showPrompt` | `boolean` | `true` | Shows the first layer when a choice is owed. Set `false` to show only when reopened in settings. |
+| `showTrigger` | `boolean` or `ConsentBannerTriggerOptions` | `false` | Renders a floating `<inth-consent-banner-trigger>` alongside the banner. |
+| `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes on the banner and trigger. |
+| `disableAnimation` | `boolean` | provider value | Disables transitions on the banner. |
 
-To pass banner-specific inputs such as `variant` or copy, or to use banner
-`ng-template` slots, render `<inth-consent-banner>` and
-`<inth-consent-dialog>` separately.
+Content you put inside `<inth-provider>` renders after the consent surfaces.
+
+`<inth-provider>` renders no footer link. Add an
+[`<inth-privacy-choices-link>`](./privacy-choices-link) to your footer so
+visitors can reopen the banner in settings after it closes.
 
 ## Verify it
 
 Open the page in a private window. The banner appears once the policy
-resolves, and Customize opens the dialog. In DevTools Elements, both surfaces
-portal into `<body>`.
+resolves, and Customize opens the choices inside it. Make a choice, then
+click "Your Privacy Choices" in your footer and confirm the dialog opens.

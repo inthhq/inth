@@ -1,7 +1,21 @@
 {
   "name": "@inth/cli",
   "version": "0.0.8",
-  "description": "The inth command line interface",
+  "description": "Command-line interface for Inth: set up consent SDKs, manage organizations and projects, run Code Audit scans, review the Inbox, and connect Inth MCP.",
+  "keywords": [
+    "ccpa",
+    "cli",
+    "cmp",
+    "code-audit",
+    "consent",
+    "consent-management",
+    "cookie-consent",
+    "gdpr",
+    "inth",
+    "mcp",
+    "privacy"
+  ],
+  "homepage": "https://inth.com/docs/cli",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -19,7 +33,12 @@
     "LICENSE",
     "scripts/run-published.js",
     "AGENTS.md",
-    "SKILL.md"
+    "SKILL.md",
+    "!**/__tests__/**",
+    "!**/__mocks__/**",
+    "!**/*.test.*",
+    "!**/*.spec.*",
+    "!**/*.stories.*"
   ],
   "type": "module",
   "publishConfig": {

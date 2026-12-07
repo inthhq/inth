@@ -5,7 +5,7 @@ import {
 import { enTranslations } from '@inth/sdk/translations';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
 
-import PreferenceItemDemo from './PreferenceItemDemo.svelte';
+import PreferenceItemDemo from './preference-item-demo.svelte';
 
 const { consentTypes } = enTranslations;
 
@@ -33,10 +33,10 @@ export const TriggerOnly: Story = {
 export const WithTrailingSwitch: Story = {
 	args: {
 		checked: true,
-		description: consentTypes.measurement.description,
+		description: consentTypes.analytics.description,
 		meta: '4 partners',
 		open: true,
-		title: consentTypes.measurement.title,
+		title: consentTypes.analytics.title,
 		withSwitch: true,
 	},
 	play: switchIndependentOfTrigger,

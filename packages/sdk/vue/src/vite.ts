@@ -1,65 +1,68 @@
+/**
+ * `@inth/vue/vite` — the Vite plugin for a plain Vue app using the policies
+ * session.
+ *
+ * Serves `@inth/sdk/generated` (and `@inth/vue/generated`) with `projectUrl`
+ * (from `options.projectUrl` or `VITE_INTH_PROJECT_URL`) and the schema-3
+ * consent manifest (`V3Manifest`), keeps `@inth/vue` out of dependency
+ * pre-bundling so `.vue` files compile properly, and wires the dialog chunk
+ * and first-load chunk grouping plugins.
+ *
+ * @packageDocumentation
+ */
 import { createConsentManifestPlugin } from '@inth/sdk/build';
 import type {
 	ConsentManifestPlugin,
-	ConsentManifestPluginOptions,
+	ManifestBuildErrorMode,
 } from '@inth/sdk/build';
 
-import { VITE_PROJECT_URL_ENV } from './runtime/env-names';
+import { VITE_PROJECT_URL_ENV } from './runtime/env-names.model';
 
 export type {
-	ConsentManifest,
-	ConsentManifestPluginOptions,
+	ConsentManifestPlugin,
 	ManifestBuildErrorMode,
-	ManifestBuildOptions,
 } from '@inth/sdk/build';
+export type { V3Manifest as ConsentManifest } from '@inth/sdk/schema/v3';
+
+/** Options accepted by {@link consentManifest}. */
+export interface ConsentManifestPluginOptions {
+	/**
+	 * Absolute backend base URL. The build appends `/v1/consent/manifest`.
+	 * Defaults to `VITE_INTH_PROJECT_URL` (including `.env` files).
+	 */
+	projectUrl?: string;
+	/**
+	 * What a failed schema-3 manifest download does: `'runtime'` (default)
+	 * warns and fetches at runtime; `'fail'` stops `vite build` / `vite dev`.
+	 * Overridden by `INTH_ON_BUILD_ERROR`.
+	 */
+	onBuildError?: ManifestBuildErrorMode;
+	/**
+	 * `'runtime'` skips downloading the schema-3 manifest during the build and
+	 * exports `snapshot: undefined`.
+	 *
+	 * @default 'build'
+	 */
+	source?: 'build' | 'runtime';
+	/** Custom fetch implementation for tests. @internal */
+	fetch?: typeof globalThis.fetch;
+}
 
 /**
- * The Inth Vite plugin for a plain Vue app. It serves the deployment's
- * consent manifest and backend URL as the virtual module
- * `@inth/sdk/generated`, which `manifest()` and
- * `hosted()` from `@inth/vue/vue-plugin` read. No file is written into the
- * app. It also keeps `@inth/vue`, whose components are `.vue` files, out of
- * dependency pre-bundling.
- *
- * `projectUrl` defaults to `VITE_INTH_PROJECT_URL`, including `.env`
- * files. When it is unset, the plugin sets
- * `import.meta.env.VITE_INTH_PROJECT_URL` to the URL it used, so app code
- * reads the same value.
- *
- * `vite build` fetches the manifest only when the bundle uses `manifest()`,
- * so a `hosted()` or `local()` build never depends on the backend. With
- * `manifest()`, a missing URL or a failed fetch stops `vite build`. `vite
- * dev` fetches when the app first loads the module and only warns, and
- * `manifest()` then fetches the manifest when the app starts. Set
- * `onBuildError` or `INTH_ON_BUILD_ERROR` to change that. When the policy
- * depends on the visitor's location, the build warns and suggests
- * `hosted()`. With `manifest({ manifestUrl })` or
- * `manifest({ source: 'runtime' })`, pass `source: 'runtime'` here too, so
- * the build never fetches a snapshot the app would discard.
- *
- * @param options - Backend URL, `onBuildError` and `source`. Appends
- * `/v1/consent/manifest`.
- * @returns A Vite plugin.
- * @throws {Error} When the fetch fails in `'fail'` mode, the default for
- * `vite build`.
- * @example
- * ```ts
- * import vue from '@vitejs/plugin-vue';
- * import { consentManifest } from '@inth/vue/vite';
- * import { defineConfig } from 'vite';
- *
- * export default defineConfig({
- * 	plugins: [vue(), consentManifest()],
- * });
- * ```
+ * The Inth Vite plugin for a plain Vue app on the policies session.
  */
-export const consentManifest = (
+export const consentManifest = function consentManifest(
 	options: ConsentManifestPluginOptions = {}
-): ConsentManifestPlugin =>
-	createConsentManifestPlugin(options, {
-		adviseHostedForLocation: true,
-		envNames: [VITE_PROJECT_URL_ENV],
-		label: '@inth/vue/vite',
-		packages: ['@inth/vue'],
-		sourcePackages: ['@inth/vue'],
-	});
+): ConsentManifestPlugin {
+	return createConsentManifestPlugin(
+		{ ...options, initPrefetch: false, staticBanner: false },
+		{
+			dialogChunking: true,
+			envNames: [VITE_PROJECT_URL_ENV],
+			label: '@inth/vue/vite',
+			manifestSchema: 3,
+			packages: ['@inth/vue'],
+			sourcePackages: ['@inth/vue'],
+		}
+	);
+};

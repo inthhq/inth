@@ -1,0 +1,47 @@
+---
+title: PrivacyChoicesLink
+description: Add a PrivacyChoicesLink to your Vue footer so visitors can reopen ConsentBanner in settings.
+group: frameworks
+---
+
+Add a footer link that reopens `ConsentBanner` in settings. Its label comes
+from the visitor's policy. It shows the California Privacy Protection Agency
+opt-out icon only when a right in the policy asks for it, as California's does.
+
+## Add the link to your footer
+
+Import `PrivacyChoicesLink` from `@inth/vue/vue-plugin` and render it in your
+footer inside the app that installed `inth`:
+
+{/* example: fragment */}
+
+```vue title="src/App.vue"
+<script setup lang="ts">
+import { InthProvider, PrivacyChoicesLink } from '@inth/vue/vue-plugin';
+</script>
+
+<template>
+	<InthProvider />
+	<main>
+		<RouterView />
+	</main>
+	<footer>
+		<nav aria-label="Legal">
+			<a href="/privacy">Privacy policy</a>
+			<a href="/terms">Terms</a>
+			<PrivacyChoicesLink class="footer-link" />
+		</nav>
+	</footer>
+</template>
+```
+
+<import src="../../../shared/vue/components/privacy-choices-link.mdx#behavior" />
+
+<import src="../../../shared/vue/components/privacy-choices-link.mdx#accessibility" />
+
+<import src="../../../shared/vue/components/privacy-choices-link.mdx#verify" />
+
+## Next steps
+
+- [ConsentBannerTrigger](/docs/frameworks/vue/components/consent-banner-trigger):
+  use a floating corner button instead.

@@ -1,6 +1,6 @@
 'use client';
 
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+import { ConsentBanner, InthProvider } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 import { callbacks } from '@/lib/consent-callbacks';
@@ -22,7 +22,7 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 			callbacks,
 			// What the banner asks about. In a real shop the analytics and ad
 			// scripts you pass as `scripts` declare these for you.
-			consentCategories: ['measurement', 'marketing'],
+			consentCategories: ['analytics', 'marketing'],
 			// The flag's arm, or none so Inth picks one by `split` and keeps
 			// it for this visitor.
 			experiment: { ...bannerExperiment, arm: bannerArmFromFlag() },
@@ -31,6 +31,5 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );

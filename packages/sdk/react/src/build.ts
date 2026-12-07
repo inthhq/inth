@@ -18,6 +18,9 @@ import type {
 	ConsentManifestPluginOptions,
 } from '@inth/sdk/build';
 
+/** The Vite plugin returned by {@link consentManifest}. */
+export type ReactConsentManifestPlugin = ConsentManifestPlugin;
+
 /**
  * `consentManifest()` from `@inth/sdk/build`, which also serves
  * `@inth/react/generated`.
@@ -27,7 +30,7 @@ import type {
  */
 export const consentManifest = (
 	options: ConsentManifestPluginOptions = {}
-): ConsentManifestPlugin =>
+): ReactConsentManifestPlugin =>
 	createConsentManifestPlugin(options, {
 		adviseHostedForLocation: true,
 		envNames: ['VITE_INTH_PROJECT_URL'],

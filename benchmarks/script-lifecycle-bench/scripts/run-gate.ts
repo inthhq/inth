@@ -58,7 +58,7 @@ const update = (snapshot) => {
 	document.documentElement.dataset.consentReady = String(bridge.ready);
 };`;
 
-const gatePage = `<!doctype html><html lang="en"><head>${head}</head><body><div id="content">${gatePageHTML}</div><a href="#inth-preferences" data-testid="consent-dialog-link">Privacy settings</a><script src="/__gate/browser/inth.js" data-manual></script><script type="module">${bridge}
+const gatePage = `<!doctype html><html lang="en"><head>${head}</head><body><div id="content">${gatePageHTML}</div><a href="#inth-preferences" data-testid="privacy-choices-link">Privacy settings</a><script src="/__gate/browser/inth.js" data-manual></script><script type="module">${bridge}
 const client = window.inth.init(${JSON.stringify({
 	consentCategories: gateConsentCategories,
 	mode: 'hosted',

@@ -29,20 +29,54 @@ export const captureDomSnapshot = function captureDomSnapshot(
 		// The branding link attributes the referral to the page's host,
 		// which is whatever port a Storybook happens to be served on.
 		const REFERRAL_HOST = /(?<prefix>[?&]ref=)[^&]*/u;
+		// Per-run random opt-out confirmation references (UUID v4) and live
+		// click-recorded timestamps vary across Storybooks without the
+		// adapters differing.
+		const OPT_OUT_UUID =
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+		const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+		// The receipt's slots in the standalone confirmation and in the
+		// widget's opt-out block.
+		const OPT_OUT_RECORDED_AT = new Set([
+			'opt-out-confirmation-recorded-at',
+			'consent-widget-opt-out-recorded-at',
+		]);
+		const OPT_OUT_REFERENCE = new Set([
+			'opt-out-confirmation-reference',
+			'consent-widget-opt-out-reference',
+		]);
+		// React writes its `useId` counter in base 32 (`0-9a-v`), so a word
+		// such as `row` is never its token. A bare `r…` token must hold a
+		// digit: `right` is all base-32 letters, and is a word.
 		const AUTO_ID_SUFFIX =
-			/-(?:_r_[0-9a-z]+_|r[0-9a-z]+|c[0-9]+|v(?:-[0-9]+)+)$/u;
+			/-(?:_r_[0-9a-v]+_|r(?=[a-v]*[0-9])[0-9a-v]+|c[0-9]+|v(?:-[0-9]+)+)$/u;
 		// The same generated token, but in the middle of a composed id —
 		// `inth-tabs-{id}-content-purposes`. React's `useId`, Svelte's
 		// `$props.id()` and Vue's `useId()` will never agree on the token,
 		// and the surrounding structure is the part worth comparing.
 		const AUTO_ID_SEGMENT =
-			/-(?:_r_[0-9a-z]+_|r[0-9a-z]+|c[0-9]+|v(?:-[0-9]+)+)-/gu;
+			/-(?:_r_[0-9a-v]+_|r(?=[a-v]*[0-9])[0-9a-v]+|c[0-9]+|v(?:-[0-9]+)+)-/gu;
+		// Angular has no `useId`: @inth/angular counts ids per application and
+		// appends the count to the part's `inth-` prefix, `inth-banner-3-category-
+		// necessary` where React writes `inth-banner-_r_1_-category-necessary`.
+		// Only the count is generated; the rest of the id still compares.
+		// DevTools ids are not Angular's: their number is the DevTools' own
+		// instance count, the same in every adapter, which the DevTools
+		// comparison normalizes itself.
+		const ANGULAR_ID =
+			/^(?<prefix>inth-(?!dev-tools-)[a-z]+(?:-[a-z]+)*)-[0-9]+(?=-|$)/u;
+		const angularPage = document.querySelector('[ng-version]') !== null;
 		const STRIP = new Set([
 			'data-reactroot',
 			'data-reactid',
 			'data-parity-surface',
 			'data-svelte-h',
 			'data-v-app',
+			// Whether the pre-hydration script may hold a tap on a button
+			// depends on whether the adapter replays it through its own
+			// handlers, which each adapter adds on its own schedule. The
+			// button the visitor sees is the same.
+			'data-early-tap',
 		]);
 
 		const isProviderArtifact = function isProviderArtifact(
@@ -108,6 +142,20 @@ export const captureDomSnapshot = function captureDomSnapshot(
 				.join(';');
 		};
 
+		// An Astro page: one carrying the config its server render emits, as
+		// a `<script data-inth-config>` or (in the Storybook, which strips the
+		// script) the `window` global that script sets.
+		const astroPage =
+			'__inthAstroConfig' in window ||
+			document.querySelector('script[data-inth-config]') !== null;
+		// Astro's consent prompt prefixes its element ids with a fixed
+		// `inth-banner`: the server and the browser render the same ids,
+		// and a page has one prompt. React builds the same ids from `useId`
+		// (`inth-banner-_r_1_-category-…`), which the generated-token rules below
+		// already reduce to `__AUTO__`. On an Astro page the fixed prefix is
+		// that token; the rest of the id stays compared.
+		const ASTRO_PROMPT_ID = /^inth-banner(?=-)/u;
+
 		const normAttr = function normAttr(
 			element: Element,
 			name: string,
@@ -145,7 +193,21 @@ export const captureDomSnapshot = function captureDomSnapshot(
 				if (AUTO_ID.test(value)) {
 					return '__AUTO__';
 				}
-				return value
+				// Each adapter's own id scheme, only on its own page.
+				const normalizeId = (id: string): string => {
+					if (angularPage) {
+						return id.replace(ANGULAR_ID, '$<prefix>-__AUTO__');
+					}
+					if (astroPage) {
+						return id.replace(ASTRO_PROMPT_ID, 'inth-banner-__AUTO__');
+					}
+					return id;
+				};
+				const ids =
+					angularPage || astroPage
+						? value.split(/\s+/u).map(normalizeId).join(' ')
+						: value;
+				return ids
 					.replace(AUTO_ID_SEGMENT, '-__AUTO__-')
 					.replace(AUTO_ID_SUFFIX, '-__AUTO__');
 			}
@@ -206,11 +268,24 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			return childNodes;
 		};
 
+		const isBrandingAnchor = (element: Element): boolean => {
+			if (element.getAttribute('data-testid')?.endsWith('-branding')) {
+				return true;
+			}
+			if (element.tagName !== 'A') {
+				return false;
+			}
+			const href = element.getAttribute('href') ?? '';
+			return (
+				href.startsWith('https://inth.com') ||
+				href.startsWith('https://c15t.com')
+			);
+		};
 		const effectiveDirection = (element: Element): boolean => {
 			const id = element.getAttribute('data-testid') ?? '';
 			return (
 				['consent-banner-root', 'consent-widget-root'].includes(id) ||
-				id.endsWith('-branding')
+				isBrandingAnchor(element)
 			);
 		};
 		const isSurfaceMetadata = (element: Element, attribute: Attr): boolean => {
@@ -285,25 +360,6 @@ export const captureDomSnapshot = function captureDomSnapshot(
 					.join(' ')
 			);
 		};
-		const brandingChildren = (element: Element): ChildNode[] => {
-			const child = element.firstElementChild;
-			if (
-				element.children.length === 1 &&
-				Array.from(element.childNodes).every(
-					(node) =>
-						node === child ||
-						node.nodeType === 8 ||
-						(node.nodeType === 3 && !node.textContent?.trim())
-				) &&
-				child?.tagName === 'SPAN' &&
-				stripClasses(child.className) === 'brandingContent' &&
-				child.getAttribute('data-slot') === 'tag-content' &&
-				child.attributes.length === 2
-			) {
-				return Array.from(child.childNodes);
-			}
-			return Array.from(element.childNodes);
-		};
 		const comparisonChildren = (
 			element: Element,
 			dialog: boolean
@@ -311,30 +367,66 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			if (dialog) {
 				return dialogChildren(element);
 			}
-			if (element.getAttribute('data-testid')?.endsWith('-branding')) {
-				return brandingChildren(element);
-			}
 			return Array.from(element.childNodes);
 		};
 		// Angular writes the attribute a component or directive is selected
 		// by into the page: `<button inth-consent-button>` (a component, so
 		// dash-case) renders `inth-consent-button=""`, and
-		// `<button inthConsentDialogLink>` (a directive, camelCase) renders
-		// `inthconsentdialoglink=""`. The marker carries no state. Every
+		// `<div inthCollapsible>` (a directive, camelCase) renders
+		// `inthcollapsible=""`. The marker carries no state. Every
 		// @inth/angular attribute selector starts with `inth`, and no other
 		// adapter renders an attribute named that way (theirs are
 		// `data-inth-*`), so the rule applies only on an Angular page and only
 		// to empty values.
-		const angularPage = document.querySelector('[ng-version]') !== null;
 		const angularSelectorMarker = (attribute: Attr): boolean =>
 			angularPage &&
 			attribute.value === '' &&
 			/^inth[a-z0-9-]*$/u.test(attribute.name);
 
+		// Astro's components are server-rendered markup with no framework
+		// JavaScript of their own: each control carries the hooks the page's
+		// one client boot reads (`data-inth-action` and `data-inth-dialog` for
+		// what a click does, `data-inth-session` to locate the server-rendered
+		// session banner and persistent-links nav, `data-inth-visible` for the
+		// banner's state, and the `<PrivacyChoicesLink>` label and icon hooks).
+		// Other adapters keep the same facts in component state. The rule
+		// applies only on an Astro page, and only to these names, which no
+		// other adapter renders. `data-inth-surface` is not one: every adapter
+		// marks its surfaces with it. The controls' roles, names, behaviour
+		// and every other attribute stay compared.
+		const ASTRO_BOOT_HOOKS = new Set([
+			'data-inth-action',
+			'data-inth-default-label',
+			'data-inth-dialog',
+			'data-inth-icon-class',
+			'data-inth-privacy-choices-link',
+			'data-inth-session',
+			'data-inth-visible',
+		]);
+		const astroBootHook = (attribute: Attr): boolean =>
+			astroPage && ASTRO_BOOT_HOOKS.has(attribute.name);
+
 		const hiddenSvgMetadata = (element: Element, attribute: Attr): boolean =>
 			element.tagName.toLowerCase() === 'svg' &&
 			Boolean(element.closest('[aria-hidden="true"]')) &&
 			attribute.name === 'aria-labelledby';
+
+		// A modal surface makes the page around it inert by setting `inert` on
+		// each sibling along its path to <body> (attach-page-block.ts). Above a
+		// captured root, that path runs through each adapter's own wrappers,
+		// which this snapshot already treats as framework-specific: React's
+		// announcement region is a sibling on the dialog's path and carries
+		// the attribute itself, Angular's sits inside the
+		// `<inth-consent-banner>` host, which gets it instead, and Astro's
+		// portalled roots inherit it from a wrapper. So a tagged root records
+		// whether it is inert at all, on every page, and the baseline and each
+		// adapter compare the same fact. Inside a root, `inert` stays as
+		// written.
+		const taggedRoot = (element: Element): boolean =>
+			element.hasAttribute('data-testid') &&
+			!element.parentElement?.closest('[data-testid]');
+		const rootInert = (element: Element): boolean =>
+			taggedRoot(element) && element.closest('[inert]') !== null;
 
 		const needsSwitchSize = (element: Element): boolean =>
 			element.getAttribute('role') === 'switch' &&
@@ -396,7 +488,13 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			attribute: Attr
 		): boolean =>
 			STRIP.has(attribute.name) ||
+			// A banner that skips its entrance animation. Styles are compared
+			// once the entrance has ended. A late entry, which every adapter
+			// marks, is still compared.
+			(attribute.name === 'data-entry' && attribute.value === 'immediate') ||
 			angularSelectorMarker(attribute) ||
+			astroBootHook(attribute) ||
+			(attribute.name === 'inert' && taggedRoot(element)) ||
 			// The flag that pairs with the end marker above. It changes
 			// nothing once the marker is in the DOM.
 			(attribute.name === 'data-inth-streamed' &&
@@ -415,6 +513,17 @@ export const captureDomSnapshot = function captureDomSnapshot(
 					'height',
 					...(element.closest('[aria-hidden="true"]') ? ['aria-hidden'] : []),
 				].includes(attribute.name));
+
+		const normalizeOptOutDatetime = (
+			element: Element,
+			name: string,
+			value: string
+		): string =>
+			name === 'datetime' &&
+			OPT_OUT_RECORDED_AT.has(element.getAttribute('data-testid') ?? '') &&
+			ISO_TIMESTAMP.test(value)
+				? '__OPT_OUT_AT__'
+				: value;
 
 		const captureAttributes = (
 			element: Element,
@@ -455,6 +564,9 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			if (needsSwitchSize(element)) {
 				attrs.push('data-size="small"');
 			}
+			if (rootInert(element)) {
+				attrs.push('inert=""');
+			}
 			attrs.push(...triggerEvidence(element));
 			if (element instanceof SVGElement) {
 				const paint = getComputedStyle(element);
@@ -473,7 +585,11 @@ export const captureDomSnapshot = function captureDomSnapshot(
 				if (dialog && isDialogMetadata(attribute)) {
 					continue;
 				}
-				let value = normAttr(element, attribute.name, attribute.value);
+				let value = normalizeOptOutDatetime(
+					element,
+					attribute.name,
+					normAttr(element, attribute.name, attribute.value)
+				);
 				if (attribute.name === 'class') {
 					value = triggerClasses(element, surfaceClass(element, value));
 				}
@@ -527,7 +643,16 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			const children: string[] = [];
 			let pendingText = '';
 			const flushText = () => {
-				const text = pendingText.replace(/\s+/gu, ' ').trim();
+				let text = pendingText.replace(/\s+/gu, ' ').trim();
+				if (OPT_OUT_REFERENCE.has(testId ?? '') && OPT_OUT_UUID.test(text)) {
+					text = '__OPT_OUT_REF__';
+				} else if (
+					OPT_OUT_RECORDED_AT.has(testId ?? '') &&
+					element.hasAttribute('datetime') &&
+					ISO_TIMESTAMP.test(element.getAttribute('datetime') ?? '')
+				) {
+					text = '__OPT_OUT_AT__';
+				}
 				if (text) {
 					children.push(text);
 				}

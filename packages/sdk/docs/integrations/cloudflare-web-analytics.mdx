@@ -7,7 +7,7 @@ icon: cloudflare-web-analytics
 group: integrations
 ---
 
-The `cloudflareWebAnalytics` helper keeps Cloudflare's `beacon.min.js` off the page until visitors grant `measurement` consent, then removes the loader and reloads the page on withdrawal.
+The `cloudflareWebAnalytics` helper keeps Cloudflare's `beacon.min.js` off the page until visitors grant `analytics` consent, then removes the loader and reloads the page on withdrawal.
 
 ## Configure Cloudflare Web Analytics
 
@@ -35,13 +35,13 @@ export const scripts = [cloudflareWebAnalytics({ token: 'YOUR_BEACON_TOKEN' })];
 
 ## Loading and revocation
 
-Although Cloudflare states the beacon sets no cookies, `cloudflareWebAnalytics` still waits for `measurement` consent and loads `beacon.min.js` with `defer` once allowed. On withdrawal, Inth removes the script element without calling a Cloudflare API and reloads the page by default.
+Although Cloudflare states the beacon sets no cookies, `cloudflareWebAnalytics` still waits for `analytics` consent and loads `beacon.min.js` with `defer` once allowed. On withdrawal, Inth removes the script element without calling a Cloudflare API and reloads the page by default.
 
 ## Verify Cloudflare Web Analytics
 
 Filter DevTools Network by `cloudflareinsights.com`:
 
-1. Allow `measurement` and confirm `beacon.min.js` loads with your token and `"spa":true` in `data-cf-beacon`.
+1. Allow `analytics` and confirm `beacon.min.js` loads with your token and `"spa":true` in `data-cf-beacon`.
 2. Navigate to another route and confirm the beacon reports the new page.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

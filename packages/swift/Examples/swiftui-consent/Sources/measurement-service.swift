@@ -26,7 +26,7 @@ final class MeasurementService: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         // Check again at use, before any event work. A queued UI callback is no authority.
-        guard collecting, core.decision(for: .measurement) == .granted else { return count }
+        guard collecting, core.decision(for: .analytics) == .granted else { return count }
         count += 1
         return count
     }

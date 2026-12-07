@@ -37,6 +37,70 @@ interface PolicyFixturesModule {
 	resolveBrowserBenchInit: (manifest: never) => unknown;
 }
 
+/** The schema-3 fixture module of a checkout that has one. */
+export interface V3FixtureModule {
+	buildInitResponse: (territory: string) => unknown;
+	buildManifestResponse: () => unknown;
+	handleFixtureRequest: (
+		request: Request,
+		segments: string[]
+	) => Promise<Response> | Response;
+}
+
+const V3_FIXTURE = 'internals/next-compat/shared/src/fixture/index.ts';
+
+const isSchema3Manifest = (value: unknown): boolean =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { schema?: unknown }).schema === 3;
+
+export const loadV3Fixture = async function loadV3Fixture(
+	root: string
+): Promise<V3FixtureModule | null> {
+	const path = join(root, V3_FIXTURE);
+	if (!existsSync(path)) {
+		return null;
+	}
+	const module = (await import(
+		pathToFileURL(path).href
+	)) as Partial<V3FixtureModule>;
+	if (
+		typeof module.handleFixtureRequest !== 'function' ||
+		typeof module.buildManifestResponse !== 'function' ||
+		typeof module.buildInitResponse !== 'function'
+	) {
+		return null;
+	}
+	const manifest = await module.buildManifestResponse();
+	if (!isSchema3Manifest(manifest)) {
+		return null;
+	}
+	return module as V3FixtureModule;
+};
+
+/** The contract-2 routes of a checkout that has them (`/init`, `/state`, `/commands`). */
+interface V2Backend {
+	init: (query: Record<string, string>) => Promise<unknown>;
+	state: (body: never) => Promise<unknown>;
+	commands: (batch: never) => Promise<unknown>;
+}
+
+const V2_BACKEND = 'packages/sdk/core/src/session/__tests__/bench-backend.ts';
+
+/** The checkout's contract-2 backend, or `null` for a revision without one. */
+const loadV2Backend = async function loadV2Backend(
+	root: string
+): Promise<V2Backend | null> {
+	const path = join(root, V2_BACKEND);
+	if (!existsSync(path)) {
+		return null;
+	}
+	const module = (await import(pathToFileURL(path).href)) as {
+		createBenchBackend: () => V2Backend;
+	};
+	return module.createBenchBackend();
+};
+
 /**
  * Set by the runner when it routes a hard-coded host here, so `/inth.js`
  * is configured for the origin the page asked for.
@@ -89,6 +153,84 @@ const corsHeaders = function corsHeaders(
 };
 
 /**
+ * The answer to `/init` and to the contract-2 `POST /state` and
+ * `POST /commands`, or `undefined` for any other request.
+ */
+const answerPolicy = async function answerPolicy(
+	request: IncomingMessage,
+	url: URL,
+	init: unknown,
+	v2: V2Backend | null
+): Promise<unknown> {
+	if (url.pathname === '/v1/consent/init') {
+		return v2 ? v2.init(Object.fromEntries(url.searchParams)) : init;
+	}
+	if (v2 === null || request.method !== 'POST') {
+		return undefined;
+	}
+	if (url.pathname === '/v1/consent/state') {
+		return v2.state(JSON.parse(await readBody(request)) as never);
+	}
+	if (url.pathname === '/v1/consent/commands') {
+		return v2.commands(JSON.parse(await readBody(request)) as never);
+	}
+	return undefined;
+};
+
+const toWebRequest = async function toWebRequest(
+	request: IncomingMessage,
+	url: URL
+): Promise<Request> {
+	const headers = new Headers();
+	for (const [key, value] of Object.entries(request.headers)) {
+		if (Array.isArray(value)) {
+			headers.set(key, value.join(', '));
+		} else if (value !== undefined) {
+			headers.set(key, value);
+		}
+	}
+	if (!headers.has('x-inth-country') && !headers.has('cf-ipcountry')) {
+		headers.set('x-inth-country', 'DE');
+	}
+	const method = request.method ?? 'GET';
+	const body =
+		method === 'GET' || method === 'HEAD' ? undefined : await readBody(request);
+	return new Request(url, { body, headers, method });
+};
+
+const recordResponseBody = async function recordResponseBody(
+	request: IncomingMessage
+): Promise<{ recordId: string; subjectId: string }> {
+	const raw = await readBody(request);
+	const parsed = (JSON.parse(raw || '{}') ?? {}) as { subjectId?: string };
+	// A `sub_` ID is answered with the subject's UUID, as the backend does.
+	const subjectId =
+		parsed.subjectId && !parsed.subjectId.startsWith('sub_')
+			? parsed.subjectId
+			: FIXTURE_SUBJECT_ID;
+	return { recordId: FIXTURE_RECORD_ID, subjectId };
+};
+
+const respondFromV3Fixture = async function respondFromV3Fixture(
+	v3: V3FixtureModule,
+	request: IncomingMessage,
+	response: ServerResponse,
+	url: URL
+): Promise<void> {
+	const segments = url.pathname.split('/').filter(Boolean);
+	const fixtureResponse = await v3.handleFixtureRequest(
+		await toWebRequest(request, url),
+		segments
+	);
+	const headers: Record<string, string> = { ...corsHeaders(request) };
+	fixtureResponse.headers.forEach((value, headerKey) => {
+		headers[headerKey] = value;
+	});
+	response.writeHead(fixtureResponse.status, headers);
+	response.end(Buffer.from(await fixtureResponse.arrayBuffer()));
+};
+
+/**
  * Start the fixture backend for one checkout.
  *
  * @param options - Checkout root, port and simulated latency.
@@ -97,15 +239,25 @@ const corsHeaders = function corsHeaders(
 export const startFixtureBackend = async function startFixtureBackend(
 	options: FixtureBackendOptions
 ): Promise<FixtureBackend> {
-	const fixturesPath = join(
-		options.root,
-		'benchmarks/shared/src/policy-fixtures.ts'
-	);
-	const fixtures = (await import(
-		pathToFileURL(fixturesPath).href
-	)) as PolicyFixturesModule;
-	const manifest = await fixtures.buildBrowserBenchManifest();
-	const init = await fixtures.resolveBrowserBenchInit(manifest as never);
+	const v3 = await loadV3Fixture(options.root);
+	let manifest: unknown;
+	let init: unknown;
+	let v2: V2Backend | null = null;
+	if (v3) {
+		manifest = v3.buildManifestResponse();
+		init = v3.buildInitResponse('DE');
+	} else {
+		const fixturesPath = join(
+			options.root,
+			'benchmarks/shared/src/policy-fixtures.ts'
+		);
+		const fixtures = (await import(
+			pathToFileURL(fixturesPath).href
+		)) as PolicyFixturesModule;
+		manifest = await fixtures.buildBrowserBenchManifest();
+		init = await fixtures.resolveBrowserBenchInit(manifest as never);
+		v2 = await loadV2Backend(options.root);
+	}
 	const browserDist = join(options.root, 'packages/sdk/browser/dist');
 	let counts: Record<string, number> = {};
 
@@ -157,7 +309,8 @@ export const startFixtureBackend = async function startFixtureBackend(
 		response: ServerResponse
 	) {
 		const method = request.method ?? 'GET';
-		const path = new URL(request.url ?? '/', 'http://fixture').pathname;
+		const url = new URL(request.url ?? '/', 'http://fixture');
+		const path = url.pathname;
 		if (method === 'OPTIONS') {
 			response.writeHead(204, corsHeaders(request));
 			response.end();
@@ -174,26 +327,21 @@ export const startFixtureBackend = async function startFixtureBackend(
 		if (options.latencyMs > 0) {
 			await sleep(options.latencyMs);
 		}
+		if (v3 && path.startsWith('/v1/consent/')) {
+			await respondFromV3Fixture(v3, request, response, url);
+			return;
+		}
 		if (path === '/v1/consent/manifest' && method === 'GET') {
 			json(request, response, 200, manifest, 'public, max-age=60');
 			return;
 		}
-		if (path === '/v1/consent/init') {
-			json(request, response, 200, init);
+		const policy = await answerPolicy(request, url, init, v2);
+		if (policy !== undefined) {
+			json(request, response, 200, policy);
 			return;
 		}
 		if (path === '/v1/consent/records' && method === 'POST') {
-			const body = (JSON.parse((await readBody(request)) || '{}') ?? {}) as {
-				subjectId?: string;
-			};
-			// A `sub_` ID is answered with the subject's UUID, as the backend does.
-			json(request, response, 200, {
-				recordId: FIXTURE_RECORD_ID,
-				subjectId:
-					body.subjectId && !body.subjectId.startsWith('sub_')
-						? body.subjectId
-						: FIXTURE_SUBJECT_ID,
-			});
+			json(request, response, 200, await recordResponseBody(request));
 			return;
 		}
 		if (path.startsWith('/v1/subjects/') && method === 'POST') {

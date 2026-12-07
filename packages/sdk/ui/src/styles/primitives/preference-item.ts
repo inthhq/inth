@@ -1,4 +1,4 @@
-import styles from './preference-item.module.css';
+import styles from '../components/preference-item.module.css';
 
 export type PreferenceItemVariantsProps = Record<never, never>;
 

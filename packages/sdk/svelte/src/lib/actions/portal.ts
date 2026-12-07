@@ -17,7 +17,14 @@ export const portal = function portal(
 	let targetEl = resolve(target);
 
 	if (targetEl) {
+		const active =
+			typeof document !== 'undefined' &&
+			document.activeElement instanceof HTMLElement &&
+			node.contains(document.activeElement)
+				? document.activeElement
+				: null;
 		targetEl.appendChild(node);
+		active?.focus({ preventScroll: true });
 	} else {
 		// oxlint-disable-next-line no-lonely-if -- Preserve established branch order and control flow.
 		if (

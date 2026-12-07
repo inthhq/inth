@@ -66,7 +66,13 @@ export class Portal {
 				return;
 			}
 			if (host.parentNode !== element) {
+				const active =
+					document.activeElement instanceof HTMLElement &&
+					host.contains(document.activeElement)
+						? document.activeElement
+						: null;
 				renderer.appendChild(element, host);
+				active?.focus({ preventScroll: true });
 			}
 		});
 

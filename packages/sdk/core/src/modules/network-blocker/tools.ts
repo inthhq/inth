@@ -13,6 +13,7 @@
 import { extractConsentNamesFromCondition } from '../../libs/has';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import { evaluateConsent } from '../has';
+import { ruleGate } from './gates';
 import {
 	blockedResponse,
 	failBlockedXhr,
@@ -21,7 +22,11 @@ import {
 	stashXhr,
 	XHR_REQUEST,
 } from './hold';
-import type { NetworkBlockerTools } from './types';
+import type { NetworkBlockerTools } from './network-blocker.model';
+
+const contractTwoTools: Pick<NetworkBlockerTools, 'gate'> = {
+	gate: ruleGate,
+};
 
 /** @internal */
 export const networkBlockerTools: NetworkBlockerTools = {
@@ -35,4 +40,5 @@ export const networkBlockerTools: NetworkBlockerTools = {
 	ruleMatches,
 	stashXhr,
 	xhrRequest: XHR_REQUEST,
+	...contractTwoTools,
 };

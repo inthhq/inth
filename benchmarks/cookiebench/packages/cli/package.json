@@ -1,0 +1,28 @@
+{
+  "name": "@cookiebench/cli",
+  "version": "3.0.0",
+  "private": true,
+  "bin": {
+    "cookiebench": "./src/index.ts"
+  },
+  "type": "module",
+  "exports": "./src/cli.ts",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "start": "node src/index.ts"
+  },
+  "dependencies": {
+    "@cookiebench/analysis": "workspace:*",
+    "@cookiebench/db": "workspace:*",
+    "@cookiebench/runner": "workspace:*",
+    "@cookiebench/schema": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -2,20 +2,28 @@
 	lang="ts"
 	module
 >
+	import { importChunk } from '@inth/sdk/runtime/import-chunk';
 	import { findFocusRestoreEquivalent } from '@inth/sdk/ui/utils/dom';
 
-	import type PanelComponent from './panel.svelte';
+	import type DialogComponent from './dialog/dialog.svelte';
+	import type ConsentBannerTriggerComponent from './panel-trigger.svelte';
 
-	let pending: Promise<typeof PanelComponent> | null = null;
+	let pending: Promise<typeof DialogComponent> | null = null;
+	let pendingTrigger: Promise<typeof ConsentBannerTriggerComponent> | null =
+		null;
 
 	/**
-	 * One import shared by every `ConsentDialog` on the page. A failed import
-	 * is forgotten, so the next hover, focus or open retries it.
+	 * The "Your Privacy Choices" dialog, in a chunk of its own with its
+	 * stylesheet. One import shared by every `ConsentDialog` on the page.
 	 */
-	const loadPanel = function loadPanel(): Promise<typeof PanelComponent> {
+	const loadDialog = function loadDialog(): Promise<typeof DialogComponent> {
 		pending ??= (async () => {
 			try {
-				return (await import('./panel.svelte')).default;
+				return await importChunk(
+					() => import('./dialog/dialog.svelte'),
+					(module) =>
+						typeof module.default === 'function' ? module.default : undefined
+				);
 			} catch (error) {
 				pending = null;
 				throw error;
@@ -23,36 +31,50 @@
 		})();
 		return pending;
 	};
+
+	const loadTrigger = function loadTrigger(): Promise<
+		typeof ConsentBannerTriggerComponent
+	> {
+		pendingTrigger ??= (async () => {
+			try {
+				return await importChunk(
+					() => import('./panel-trigger.svelte'),
+					(module) =>
+						typeof module.default === 'function' ? module.default : undefined
+				);
+			} catch (error) {
+				pendingTrigger = null;
+				throw error;
+			}
+		})();
+		return pendingTrigger;
+	};
 </script>
 
 <script lang="ts">
 	/**
 	 * `ConsentDialog`: the preference dialog, loaded on first use.
-	 *
-	 * The dialog and the preference widget inside it stay out of the first
-	 * load. They load when the dialog opens, or earlier: in idle time after
-	 * the page loads while a button that opens it is mounted, and on hover or
-	 * focus of that button (see `preloadDialog`). Props are the dialog's own.
 	 */
 	import type { ActiveUI } from '@inth/sdk/engine';
-	import { onMount } from 'svelte';
+	import { showConsentSurface } from '@inth/sdk/surface-actions';
+	import { onMount, untrack } from 'svelte';
 
-	import { getConsentContext } from '../context.svelte';
-	import { registerDialogWarmer } from '../dialog-warming';
-	import type { ConsentDialogProps } from './panel-props';
+	import {
+		getConsentContext,
+		isSessionIAB,
+	} from '../get-consent-context.svelte';
+	import { getThemeContext } from '../get-theme-context';
+	import { holdIdleDialogWarming, registerDialogWarmer } from '../warm-dialog';
+	import type {
+		ConsentDialogProps,
+		ConsentBannerTriggerProps,
+	} from './dialog/panel-props.model';
 
 	const props: ConsentDialogProps = $props();
 
 	const consent = getConsentContext();
-	let Panel = $state<typeof PanelComponent | null>(null);
+	let Dialog = $state<typeof DialogComponent | null>(null);
 
-	// The surface the dialog replaced when it opened, and the element that
-	// had focus then: the Customize button or link the visitor pressed. The
-	// banner and the trigger unmount while the dialog is open, and the
-	// dialog's own code may still be loading, so the dialog cannot read the
-	// opener later; and the shared focus trap's record of the last focused
-	// element starts with that code, after the opener was focused. Read
-	// before the DOM changes for the open, while the opener is still there.
 	let surfaceBeforeDialog: ActiveUI = 'none';
 	let opener: HTMLElement | null = null;
 	$effect.pre(() => {
@@ -66,17 +88,12 @@
 			active instanceof HTMLElement && active !== document.body ? active : null;
 	});
 
-	// Once the dialog has closed and the surface it replaced is back, focus
-	// left on the page body returns to the opener, or to the element that
-	// replaced it. Focus the dialog's own trap or the visitor already placed
-	// elsewhere stays.
 	$effect(() => {
 		if (consent.state.activeUI === 'dialog' || !opener) {
 			return;
 		}
 		const previous = opener;
 		opener = null;
-		// After the trap's own restore, which runs in a task of its own.
 		const timer = setTimeout(() => {
 			const active = document.activeElement;
 			if (
@@ -91,17 +108,58 @@
 		return () => clearTimeout(timer);
 	});
 
+	let openRequested = false;
+	let claimed = false;
+	$effect.pre(() => {
+		if (props.open !== true) {
+			openRequested = false;
+			return;
+		}
+		if (
+			openRequested ||
+			!consent.state.hasConsentUI ||
+			isSessionIAB(consent.snapshot)
+		) {
+			return;
+		}
+		openRequested = true;
+		claimed = true;
+		const { kernel } = consent;
+		untrack(() => {
+			if (kernel.getSnapshot().activeUI !== 'dialog') {
+				showConsentSurface(kernel, 'dialog');
+			}
+		});
+	});
+
+	$effect.pre(() => {
+		if (props.open !== false) {
+			return;
+		}
+		const wasClaimed = claimed;
+		claimed = false;
+		if (!wasClaimed) {
+			return;
+		}
+		const { kernel } = consent;
+		untrack(() => {
+			if (!Dialog && kernel.getSnapshot().activeUI === 'dialog') {
+				showConsentSurface(kernel, 'none');
+			}
+		});
+	});
+
 	const load = async function load() {
-		if (Panel) {
+		if (Dialog) {
 			return;
 		}
 		try {
-			Panel = await loadPanel();
+			Dialog = await loadDialog();
 		} catch {
-			// The banner and the trigger hide while the dialog is open, so a
-			// dialog that failed to load would leave no consent UI. Put back the
-			// surface it replaced; the next warm or open retries the import.
-			if (props.open === undefined && consent.state.activeUI === 'dialog') {
+			if (
+				(props.open === undefined || openRequested) &&
+				consent.state.activeUI === 'dialog'
+			) {
 				consent.state.setActiveUI(surfaceBeforeDialog);
 			}
 		}
@@ -113,20 +171,58 @@
 		})
 	);
 
-	// The dialog is needed as soon as it opens, and at once when it renders
-	// its own trigger.
-	const needed = $derived(
-		Boolean(props.showTrigger) ||
-			(props.open ?? consent.state.activeUI === 'dialog')
-	);
+	const theme = getThemeContext();
+	$effect(() => {
+		if (consent.state.activeUI === 'banner') {
+			return holdIdleDialogWarming(theme.preloadDialog);
+		}
+	});
+
+	const needed = $derived(props.open ?? consent.state.activeUI === 'dialog');
 
 	$effect(() => {
 		if (needed) {
 			void load();
 		}
 	});
+
+	const triggerProps = $derived.by((): ConsentBannerTriggerProps | null => {
+		if (props.showTrigger === true) {
+			return {};
+		}
+		return props.showTrigger ? props.showTrigger : null;
+	});
+	let Trigger = $state<typeof ConsentBannerTriggerComponent | null>(null);
+	const pendingFocusCleanup: { current: (() => void) | null } = {
+		current: null,
+	};
+	$effect(() => () => {
+		pendingFocusCleanup.current?.();
+		pendingFocusCleanup.current = null;
+	});
+	$effect(() => {
+		if (!triggerProps || Trigger) {
+			return;
+		}
+		void (async () => {
+			try {
+				Trigger = await loadTrigger();
+			} catch {
+				// The next render that wants it retries.
+			}
+		})();
+	});
 </script>
 
-{#if Panel}
-	<Panel {...props} />
+{#if Trigger && triggerProps}
+	<Trigger {...triggerProps} />
+{/if}
+{#if Dialog && (props.open === true || consent.state.activeUI === 'dialog')}
+	<Dialog
+		open={props.open}
+		noStyle={props.noStyle}
+		disableAnimation={props.disableAnimation}
+		legalLinks={props.legalLinks}
+		focusCleanupRef={pendingFocusCleanup}
+	/>
 {/if}

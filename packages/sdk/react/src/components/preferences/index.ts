@@ -2,6 +2,7 @@
 
 import type { FC } from 'react';
 
+import { AcceptAllButton } from './atoms/accept-all-button';
 import {
 	Accordion,
 	AccordionArrow,
@@ -13,17 +14,16 @@ import {
 	Switch,
 	VendorList,
 } from './atoms/accordion';
-import {
-	AcceptAllButton,
-	CustomizeButton,
-	RejectButton,
-	SaveButton,
-} from './atoms/button';
+import { CustomizeButton } from './atoms/customize-button';
 import { Footer, FooterSubGroup } from './atoms/footer';
+import { OptOut } from './atoms/opt-out';
+import { OptOutStatus } from './atoms/opt-out-status';
+import { RejectButton } from './atoms/reject-button';
 import { Root } from './atoms/root';
+import { SaveButton } from './atoms/save-button';
 import { PolicyActions } from './policy-actions';
 import { ConsentWidget as ConsentWidgetComponent } from './preferences';
-import type { ConsentWidgetProps } from './types';
+import type { ConsentWidgetProps } from './preferences.model';
 
 export type { ConsentWidgetProps };
 
@@ -44,6 +44,10 @@ export interface ConsentWidgetCompoundComponent extends FC<ConsentWidgetProps> {
 	VendorList: typeof VendorList;
 	// Root component
 	Root: typeof Root;
+	/** Direct sale-and-sharing opt-out block above the category list. */
+	OptOut: typeof OptOut;
+	/** Status banner announcing an honored opt-out above the category list. */
+	OptOutStatus: typeof OptOutStatus;
 	// Button components
 	AcceptAllButton: typeof AcceptAllButton;
 	CustomizeButton: typeof CustomizeButton;
@@ -62,9 +66,7 @@ export interface ConsentWidgetCompoundComponent extends FC<ConsentWidgetProps> {
  * @example
  * Basic usage:
  * ```tsx
- * <ConsentWidget
- *   hideBranding={true}
- * />
+ * <ConsentWidget />
  * ```
  *
  * @example
@@ -83,7 +85,7 @@ export interface ConsentWidgetCompoundComponent extends FC<ConsentWidgetProps> {
  *     },
  *   }}
  * >
- *   <ConsentWidget hideBranding />
+ *   <ConsentWidget />
  * </InthProvider>
  * ```
  *
@@ -111,6 +113,8 @@ const ConsentWidget = Object.assign(ConsentWidgetComponent, {
 	CustomizeButton,
 	Footer,
 	FooterSubGroup,
+	OptOut,
+	OptOutStatus,
 
 	PolicyActions,
 	RejectButton,
@@ -146,19 +150,24 @@ export {
 export {
 	AcceptAllButton,
 	ConsentWidgetAcceptAllButton,
+} from './atoms/accept-all-button';
+export {
 	ConsentWidgetCustomizeButton,
-	ConsentWidgetRejectButton,
-	ConsentWidgetSaveButton,
 	CustomizeButton,
-	RejectButton,
-	SaveButton,
-} from './atoms/button';
+} from './atoms/customize-button';
+export { ConsentWidgetRejectButton, RejectButton } from './atoms/reject-button';
+export { ConsentWidgetSaveButton, SaveButton } from './atoms/save-button';
 export {
 	ConsentWidgetFooter,
 	ConsentWidgetFooterSubGroup,
 	Footer,
 	FooterSubGroup,
 } from './atoms/footer';
+export { ConsentWidgetOptOut, OptOut } from './atoms/opt-out';
+export {
+	ConsentWidgetOptOutStatus,
+	OptOutStatus,
+} from './atoms/opt-out-status';
 export { ConsentWidgetRoot, Root } from './atoms/root';
 export {
 	type ConsentWidgetPolicyActionRenderProps,

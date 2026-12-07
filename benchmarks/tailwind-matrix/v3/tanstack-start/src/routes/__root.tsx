@@ -1,7 +1,7 @@
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
+	PrivacyChoicesLink,
 } from '@inth/tanstack-start';
 import {
 	createRootRoute,
@@ -30,14 +30,18 @@ const RootComponent = () => (
 							root: { className: '!p-[7px] dark:!p-[11px]' },
 						},
 					},
+					// #hide docs
+					// The banner offers the categories the site declares.
+					consentCategories: ['analytics', 'marketing'],
+					// #endhide docs
 					// Tailwind 3 builds Inth's stylesheet from styles.css.
 					styles: false,
 				}}
 				// #endregion docs:slot
 			>
 				<Outlet />
+				<PrivacyChoicesLink />
 				<ConsentBanner />
-				<ConsentDialog />
 			</InthProvider>
 			<Scripts />
 		</body>

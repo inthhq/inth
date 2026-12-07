@@ -5,7 +5,7 @@ group: frameworks
 ---
 
 Subscribe to consent lifecycle events in `inth.config.ts` and report server
-prefetch failures from `resolveConsent()`.
+first-paint resolution failures from `resolveConsent()`.
 
 ## Put callbacks in inth.config.ts
 
@@ -37,8 +37,8 @@ object passed.
 | --- | --- | --- |
 | `onChoiceRecorded` | Visitor clicks Accept All, Reject All or Save Settings (stock UI or `useSaveConsents()`) | `snapshot`, `confirmed` categories, `actionAt` timestamp (ms) |
 | `onPermissionsChanged` | Any effective permission changes value | `snapshot`, `previous` permissions |
-| `onError` | A browser consent command fails (`/v1/consent/init` or `/v1/consent/records`) | `error` message string |
-| `onBeforeConsentRevocationReload` | Right before Inth reloads the page after a save withdraws a granted category or vendor | `preferences` after the save |
+| `onError` | A browser consent command fails (`/v1/consent/init` or `/v1/consent/commands`) | `error` message string |
+| `onBeforeConsentRevocationReload` | Right before Inth reloads the page after a save or one-click opt-out withdraws a granted category or vendor. Privacy signals and backend-synced opt-outs do not reload | `preferences` after the withdrawal |
 
 Import the object type as `InthProviderCallbacks` from `@inth/nextjs`.
 Callbacks fire after state updates, so `snapshot` and hooks already reflect the
@@ -58,8 +58,7 @@ Use `onChoiceRecorded` for audit trails and consent analytics. Use
 `onPermissionsChanged` to start or stop features (never treat it as proof of
 consent or call save inside it; see
 [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice)).
-Track notice dismissals with `useNoticeDismissal()`, and use
-[hooks](/docs/frameworks/next/hooks) inside individual components.
+Use [hooks](/docs/frameworks/next/hooks) inside individual components.
 
 ## Report server-side failures
 
@@ -87,7 +86,7 @@ every vendor cleans up via its own opt-out API.
 
 1. Clear site data and load under an opt-in policy with DevTools open.
 2. Click **Accept All**: `onChoiceRecorded` and `onPermissionsChanged` log and
-   `/v1/consent/records` succeeds.
+   `/v1/consent/commands` succeeds.
 3. Reload: `onChoiceRecorded` does not fire again.
 4. Open **Privacy settings**, turn off an allowed category and save:
    `onBeforeConsentRevocationReload` logs, the page reloads, and that vendor's

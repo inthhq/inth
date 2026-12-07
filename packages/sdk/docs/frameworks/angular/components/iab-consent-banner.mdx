@@ -4,15 +4,16 @@ description: Render the IAB TCF 2.4 first-layer banner in Angular with inth-iab-
 group: frameworks
 ---
 
-Render the IAB TCF 2.4 first-layer consent banner for visitors under an IAB
-policy with `<inth-iab-consent-banner>`.
+Render the unified folding IAB TCF 2.4 consent banner and preference center
+for visitors under an IAB policy with `<inth-iab-consent-banner>`.
 
 ## Show the TCF banner
 
 `<inth-iab-consent-banner>` lists TCF purposes, special features and partner
 counts from the Global Vendor List, with Accept all, Reject all and Customize
-actions. Render it next to `<inth-consent-banner>`, which handles visitors
-outside IAB regions:
+actions, and unfolds the Purposes and Vendors preference center in place.
+Render it next to `<inth-consent-banner>`, which handles visitors outside IAB
+regions:
 
 <include src="../../../shared/examples/angular/iab-surfaces.mdx" />
 
@@ -23,15 +24,14 @@ Configure the `iab` option on `provideInth()` first; see [IAB TCF](../iab).
 | Input | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `primaryButton` | `'accept'`, `'reject'` or `'customize'` | `'customize'` | Button given primary styling. |
-| `hideBranding` | `boolean` | `false` | Hides the "Secured by" tag. |
-| `models` | `Model[]` | `['iab']` | Policy models rendered by this banner. |
+| `initialTab` | `'purposes'` or `'vendors'` | `'purposes'` | Initial active tab when the preference center expands. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes. |
 | `disableAnimation` | `boolean` | provider value | Disables enter and exit transitions. |
 | `scrollLock`, `trapFocus` | `boolean` | provider value | Lock page scroll or trap focus while open. Policy presentation can still enforce blocking. |
 | `rootClass` | `string` | none | Extra class on the root element. |
 
 Copy comes from IAB translations in the visitor's language. Use
-`getIABTranslations()` from `@inth/angular/iab` for custom IAB banners.
+`resolveIABCopy(translations)` from `@inth/angular/iab` for custom IAB banners.
 
 ## Behavior
 
@@ -39,23 +39,30 @@ Copy comes from IAB translations in the visitor's language. Use
 - Accept all and Reject all record TCF consent, write the TC String and close
   immediately. The banner reopens only if recording failed locally (such as a
   missing GVL).
-- Customize opens `<inth-iab-consent-dialog>` on the purposes tab; the
-  partners link opens it on the vendors tab.
+- Customize unfolds the preference center in place on the purposes tab; the
+  partners link unfolds it on the vendors tab. The expanded body chunk
+  lazy-loads on first open (prefetched during idle time).
+- Reopening preferences via `<inth-privacy-choices-link>`,
+  `<inth-consent-banner-trigger>`, or `ConsentManager.setActiveUI('dialog')`
+  opens `<inth-iab-consent-banner>` already expanded with a close button.
+- Switches update purpose consent, legitimate interest, special feature
+  opt-ins and vendor consent; Save encodes a new TC String.
 - `__tcfapi` becomes available once the TCF add-on loads regardless of banner
   visibility.
 
 ## Accessibility
 
-Renders as a `region` labelled by its `<h2>` title, or a modal `dialog` with
-`aria-modal="true"` when blocking. All actions are native `<button>`
-elements.
+Renders as a `region` labelled by its `<h2>` title, or a `dialog` (with
+`aria-modal="true"` when blocking) when blocking or reopened as preferences.
+All actions are native `<button>` elements, the Purposes and Vendors tabs
+support keyboard navigation, and Escape closes reopened preferences.
 
 ## Style the banner
 
 Injects its own CSS into `<head>` on mount. With `styles: false`, add
 `@inth/angular/iab/styles.css` after `@inth/angular/styles.css` in
 `angular.json`. Reads `iabConsentBanner`, `iabConsentBannerCard`,
-`iabConsentBannerHeader`, `iabConsentBannerFooter`, `iabConsentBannerTag` and
+`iabConsentBannerHeader`, `iabConsentBannerFooter` and
 `iabConsentBannerOverlay` theme slots. Action buttons carry
 `data-testid="iab-consent-banner-accept-button"`,
 `data-testid="iab-consent-banner-reject-button"` and

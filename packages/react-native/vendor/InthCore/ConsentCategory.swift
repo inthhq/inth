@@ -7,7 +7,7 @@ public enum ConsentCategory: String, Sendable, Codable, CaseIterable, Hashable {
     case necessary
     case functionality
     case experience
-    case measurement
+    case analytics
     case marketing
 }
 
@@ -16,20 +16,20 @@ public enum ConsentCategory: String, Sendable, Codable, CaseIterable, Hashable {
 public enum OptionalConsentCategory: String, Sendable, Codable, CaseIterable, Hashable {
     case functionality
     case experience
-    case measurement
+    case analytics
     case marketing
 
     /// Declaration order, matching `OPTIONAL_CONSENT_CATEGORIES`, which is the
     /// order used when hashing or enumerating receipts.
     public static let ordered: [OptionalConsentCategory] = [
-        .functionality, .experience, .measurement, .marketing,
+        .functionality, .experience, .analytics, .marketing,
     ]
 
     public var category: ConsentCategory {
         switch self {
         case .functionality: return .functionality
         case .experience: return .experience
-        case .measurement: return .measurement
+        case .analytics: return .analytics
         case .marketing: return .marketing
         }
     }
@@ -52,20 +52,20 @@ public struct ConsentState: Sendable, Codable, Equatable {
     public let necessary: Bool
     public let functionality: Bool
     public let experience: Bool
-    public let measurement: Bool
+    public let analytics: Bool
     public let marketing: Bool
 
     public init(
         necessary: Bool = true,
         functionality: Bool = false,
         experience: Bool = false,
-        measurement: Bool = false,
+        analytics: Bool = false,
         marketing: Bool = false
     ) {
         self.necessary = necessary
         self.functionality = functionality
         self.experience = experience
-        self.measurement = measurement
+        self.analytics = analytics
         self.marketing = marketing
     }
 
@@ -82,7 +82,7 @@ public struct ConsentState: Sendable, Codable, Equatable {
         case .necessary: return necessary
         case .functionality: return functionality
         case .experience: return experience
-        case .measurement: return measurement
+        case .analytics: return analytics
         case .marketing: return marketing
         }
     }
@@ -91,53 +91,13 @@ public struct ConsentState: Sendable, Codable, Equatable {
         value(for: category.category)
     }
 
-    /// A copy with one optional category changed. `necessary` is not
-    /// addressable: no evaluator path, subject action, or restriction is allowed
-    /// to switch it off.
-    func setting(_ category: OptionalConsentCategory, to permitted: Bool) -> ConsentState {
-        switch category {
-        case .functionality:
-            return ConsentState(
-                necessary: necessary,
-                functionality: permitted,
-                experience: experience,
-                measurement: measurement,
-                marketing: marketing
-            )
-        case .experience:
-            return ConsentState(
-                necessary: necessary,
-                functionality: functionality,
-                experience: permitted,
-                measurement: measurement,
-                marketing: marketing
-            )
-        case .measurement:
-            return ConsentState(
-                necessary: necessary,
-                functionality: functionality,
-                experience: experience,
-                measurement: permitted,
-                marketing: marketing
-            )
-        case .marketing:
-            return ConsentState(
-                necessary: necessary,
-                functionality: functionality,
-                experience: experience,
-                measurement: measurement,
-                marketing: permitted
-            )
-        }
-    }
-
     /// Wire form (`consents` on the save payload): all five categories.
     var dictionaryValue: [String: Bool] {
         [
             "necessary": necessary,
             "functionality": functionality,
             "experience": experience,
-            "measurement": measurement,
+            "analytics": analytics,
             "marketing": marketing,
         ]
     }
@@ -160,31 +120,12 @@ public struct ConsentState: Sendable, Codable, Equatable {
 ///
 /// `iab` is a rule this core reads and evaluates: the categories it governs stay denied
 /// until a valid explicit choice grants them, which is what the evaluator in `@inth/sdk-core`
-/// already does for `iab` and for `opt-in` alike. See ``runtimeModel`` for what the
-/// snapshot reports while one is in force.
+/// already does for `iab` and for `opt-in` alike.
 public enum ConsentModel: String, Sendable, Codable, CaseIterable {
     case optIn = "opt-in"
     case optOut = "opt-out"
     case iab
     case none
-
-    /// The model this device reports while a rule of this kind is in force.
-    ///
-    /// Port of `deriveModel` in `packages/sdk/core/src/policy.ts`, with the web's `iabEnabled`
-    /// argument answered for good: an IAB rule runs as `iab` on the web only once
-    /// `@inth/sdk-iab` is installed, and a device has nothing to install in that place. It has
-    /// no registered CMP ID to put in a TC String, no per-vendor vector to assert, and no
-    /// `IABTCF_*` bus to publish, so a snapshot reading `iab` would promise the vendor-side
-    /// record this build cannot produce. The web's own answer for that situation is the
-    /// honest one: the categories behave as `opt-in`, so the snapshot reports `opt-in` and
-    /// so does the `model` of a save built from it. The resolution still names
-    /// the matched IAB policy, so nothing about which rule matched is hidden.
-    ///
-    /// A report, not a permission. Every category decision still reads the real rule on
-    /// ``EvaluationPolicy``.
-    package var runtimeModel: ConsentModel {
-        self == .iab ? .optIn : self
-    }
 }
 
 /// Which UI surface the binding layer should render.
@@ -199,12 +140,6 @@ public enum PolicyPrompt: String, Sendable, Codable {
     case choice
     case notice
     case none
-}
-
-/// How categories outside the policy scope behave.
-public enum PolicyScopeMode: String, Sendable, Codable {
-    case strict
-    case permissive
 }
 
 /// Why a prompt is still required. The snapshot carries it as

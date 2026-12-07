@@ -1,0 +1,123 @@
+---
+title: ConsentBannerTrigger
+description: Add a floating ConsentBannerTrigger button or toolbar inside a React InthProvider.
+group: frameworks
+---
+
+Add a draggable floating button or multi-action toolbar inside `InthProvider` so visitors can reopen preferences from any page.
+
+## Add the trigger inside InthProvider
+
+Place `ConsentBannerTrigger` once inside `InthProvider`, next to the banner from the [quickstart](/docs/frameworks/react/quickstart):
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx"
+import { ConsentBannerTrigger } from '@inth/react';
+
+// Inside the InthProvider from your quickstart, next to ConsentBanner:
+<ConsentBannerTrigger showWhen="after-consent" />;
+```
+
+`showWhen="after-consent"` hides the button while a choice or notice is owed and reveals it after the visitor responds, keeping the banner and trigger from overlapping in the same corner. The default, `always`, shows the button whenever the preference center is closed.
+
+The button sets `data-inth-rights` with the active policy's rights so CSS can adjust its styling or wording for opt-out rules.
+
+## Props
+
+<import src="../../../shared/react/components/consent-banner-trigger.mdx#props" />
+
+## Configurable toolbar
+
+Use `ConsentBannerTriggerToolbar` to place app-owned controls beside the privacy trigger. It always renders one built-in preferences action, so pass only app-owned controls in `actions`:
+
+```tsx
+import { ConsentBannerTriggerToolbar } from '@inth/react';
+
+<ConsentBannerTriggerToolbar
+	actions={[
+		{
+			id: 'theme',
+			label: isDark ? 'Switch to light theme' : 'Switch to dark theme',
+			icon: isDark ? <SunIcon /> : <MoonIcon />,
+			pressed: isDark,
+			onSelect: toggleColorScheme,
+		},
+		{
+			id: 'support',
+			label: 'Open support chat',
+			icon: <ChatIcon />,
+			onSelect: openSupportChat,
+		},
+	]}
+	preferences={{ icon: 'fingerprint' }}
+/>;
+```
+
+Each custom action needs a stable `id`, accessible `label`, `icon`, and `onSelect` callback. Use `pressed` for toggles and `disabled` for unavailable controls. The preferences action anchors nearest the snapped corner while custom actions keep their array order.
+
+Toolbars lay out horizontally by default. Pass `orientation="vertical"` to stack actions vertically and switch arrow-key navigation to up and down:
+
+```tsx
+<ConsentBannerTriggerToolbar orientation="vertical" actions={toolbarActions} />;
+```
+
+### When the controls show
+
+App-owned toolbar actions stay visible regardless of consent policy. The built-in preferences action and standalone `ConsentBannerTrigger` follow the active rule:
+
+| Situation | Built-in action and `ConsentBannerTrigger` |
+| --- | --- |
+| A choice or notice is still owed with `showWhen="after-consent"` | Hidden until the visitor answers |
+| `showWhen="never"` on the toolbar | Omitted from the toolbar |
+| No policy rule has resolved | Hidden; appears automatically once a rule resolves |
+| Rule uses `model: 'none'` | Hidden unless the rule includes `rights: ['preferences']` |
+| Any other case | Shown |
+
+On `ConsentBannerTriggerToolbar`, `showWhen` controls only the built-in preferences action; on `ConsentBannerTrigger`, it controls the entire button. The toolbar renders nothing only when it has zero visible items.
+
+### What the built-in action says
+
+- Under a rule with the `opt-out` right, such as a US opt-out notice, its accessible name is the translated "Do Not Sell or Share My Personal Information" with `data-right="opt-out"`.
+- Under any other rule, it reads "Manage preferences" with `data-right="preferences"`.
+- In both cases it opens the preference center, and carries `data-inth-rights`.
+
+### Toolbar props
+
+<import src="../../../shared/react/components/consent-banner-trigger.mdx#toolbar-props" />
+
+### Toolbar styling
+
+Styles resolve in standard order: built-in styles, provider slots, then `className` and `style` on the toolbar or an individual action. Pass `noStyle` for fully custom styling.
+
+{/* example: fragment */}
+
+```tsx
+<InthProvider
+	options={{
+		mode,
+		components: {
+			trigger: {
+				toolbar: { className: 'my-toolbar' },
+				toolbarItem: { className: 'my-toolbar-item' },
+				toolbarIcon: { className: 'my-toolbar-icon' },
+			},
+		},
+	}}
+>
+	<ConsentBannerTriggerToolbar
+		className="fixed-toolbar"
+		actions={[
+			{
+				id: 'support',
+				label: 'Open support chat',
+				icon: <ChatIcon />,
+				onSelect: openSupportChat,
+				className: 'support-action',
+			},
+		]}
+	/>
+</InthProvider>;
+```
+
+Slot keys are `trigger.toolbar`, `trigger.toolbarItem`, and `trigger.toolbarIcon`. With `noStyle`, target `data-corner`, `data-dragging`, and `data-snapping` on the toolbar element.

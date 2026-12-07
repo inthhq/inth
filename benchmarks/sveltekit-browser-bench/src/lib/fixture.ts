@@ -11,7 +11,7 @@ export const benchConsentCategories = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 
@@ -24,7 +24,7 @@ export const benchBeaconURL = '/bench-beacon.txt';
 /** The consent-gated script the `scripts` arms load. */
 export const benchScripts = [
 	{
-		category: 'measurement' as const,
+		category: 'analytics' as const,
 		id: 'bench-third-party',
 		src: benchScriptURL,
 	},
@@ -34,7 +34,7 @@ export const benchScripts = [
 export const benchNetworkBlocker = {
 	rules: [
 		{
-			category: 'measurement' as const,
+			category: 'analytics' as const,
 			domain: '127.0.0.1',
 			pathIncludes: benchBeaconURL,
 		},

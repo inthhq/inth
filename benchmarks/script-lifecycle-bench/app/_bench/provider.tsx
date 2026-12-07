@@ -276,7 +276,7 @@ export const ScriptLifecycleProvider = ({
 					'experience',
 					'functionality',
 					'marketing',
-					'measurement',
+					'analytics',
 				],
 				transport: createV1HostedTransport({
 					projectUrl: '/api/bench-consent',

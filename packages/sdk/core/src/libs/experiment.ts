@@ -6,8 +6,13 @@
  * arm its feature-flag provider resolved, or a `split` for Inth to pick
  * one. The arm goes out with `/v1/consent/init` and is recorded on the choices of
  * visitors the banner showed it to, so a dashboard can compare opt-in
- * rates per arm. Arms vary presentation and theme tokens only; policy
- * semantics and copy are untouched.
+ * rates per arm. On a policies session, arms may vary `theme` and prompt
+ * layout (`prompt.container`, `prompt.edgeStyle`, `prompt.blockUntilChoice`),
+ * subject to the visitor's resolved policy settings (`pageBlocking`, choice
+ * prompt only, no `pill` under IAB TCF); a conflicting arm falls back to the
+ * default presentation with `experiment: null`. Action layout and ordering
+ * (`prompt.layout`, `prompt.primaryActions`), `preferences`, `optOutLink`,
+ * and copy remain refused.
  *
  * This module holds the types and the seed. Merging an arm over the host
  * presentation, and `actionAppearanceFromTheme`, live in
@@ -16,7 +21,7 @@
  * validation live in `experiment-assignment` and `experiment-engine`,
  * loaded on demand.
  */
-import type { ConsentKernel, ConsentSnapshot } from '../types';
+import type { ConsentKernel, ConsentSnapshot } from '../consent-kernel.model';
 import type { StorageConfig } from './cookie';
 import { CONTROL_ARM } from './experiment-presentation';
 import {
@@ -45,8 +50,12 @@ export interface ExperimentActionStyle {
  * replaces that colour and keeps the rest of the host palette. Arrays are
  * replaced, not concatenated. `consentActions` is typed because
  * {@link validateExperiment} reads it for the prominence check.
+ *
+ * A type alias, not an interface: the UI layer takes a theme as a record of
+ * unknown values, and an interface has no index signature to satisfy it.
  */
-export interface ExperimentArmTheme {
+// oxlint-disable-next-line typescript/consistent-type-definitions -- See above.
+export type ExperimentArmTheme = {
 	/** Light-mode colour tokens. */
 	colors?: object;
 	/** Dark-mode colour tokens. */
@@ -67,7 +76,7 @@ export interface ExperimentArmTheme {
 	>;
 	/** Component slot overrides. */
 	slots?: object;
-}
+};
 
 /** One arm: a presentation fragment plus optional theme overrides. */
 export interface ExperimentArm extends ConsentPresentation {
@@ -122,7 +131,7 @@ export interface ConsentExperiment<Arm extends string = string> {
  * ```ts
  * const bannerShape = defineExperiment({
  *   id: 'banner-shape',
- *   arms: { wall: { prompt: { variant: 'wall' } } },
+ *   arms: { wall: { prompt: { container: { type: 'card', position: 'center' } } } },
  * });
  *
  * // With a flag: experiment: { ...bannerShape, arm: flagValue }
@@ -146,7 +155,7 @@ export const defineExperiment = function defineExperiment<Arm extends string>(
  * ```ts
  * const bannerShape = defineExperiment({
  *   id: 'banner-shape',
- *   arms: { wall: { prompt: { variant: 'wall' } } },
+ *   arms: { wall: { prompt: { container: { type: 'card', position: 'center' } } } },
  * });
  *
  * type BannerShapeArm = ExperimentArmName<typeof bannerShape>;
@@ -491,9 +500,10 @@ export const startExperiment = function startExperiment(
 				`inth experiment "${experiment.id}": the experiment module failed to load, so no experiment runs.`,
 				failure
 			);
-			if (!stopped) {
-				kernel.set.experiment(null);
-			}
+			// Even after stop: no controller can gate the held prompt now. A
+			// controller that loads after stop is left alone instead; the next
+			// start attaches one, and it keeps the arm this start picked.
+			kernel.set.experiment(null);
 		}
 	};
 	void attach();

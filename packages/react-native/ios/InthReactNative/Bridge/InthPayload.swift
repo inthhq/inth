@@ -93,8 +93,16 @@ public enum InthPayload {
     public static let eventPresenterOutcome = "onConsentPresenterOutcome"
     public static let eventPresenterPresented = "onConsentPresenterPresented"
     public static let eventPresenterUnavailable = "onConsentPresenterUnavailable"
+    /// What the person did on the contract-2 screens, by the name `src/session/native-screens.ts` listens for.
+    public static let eventSessionScreenIntent = "onSessionScreenIntent"
+    /// `showSessionScreen` was handed a payload this build cannot read.
+    public static let sessionScreenRejectedCode = "INTH_SESSION_SCREEN_REJECTED"
     public static let eventError = "error"
     public static let eventInitialized = "initialized"
+    /// The consent events, by web's names camel-cased (`CONSENT_EVENT_NAMES` in `src/protocol`).
+    public static let eventChoiceRecorded = "choiceRecorded"
+    public static let eventSurfaceShown = "surfaceShown"
+    public static let eventPermissionsChanged = "permissionsChanged"
 
     /// Keys the protocol declares as `T | null` rather than optional, so an absent
     /// key would read back as `undefined` where the TypeScript says `null`.
@@ -108,6 +116,7 @@ public enum InthPayload {
         "nextDeadline",
         "error",
         "gppString",
+        "optOut",
     ]
 
     private static let overridesNullKeys = ["country", "region", "gpc"]
@@ -196,7 +205,8 @@ public enum InthPayload {
         iabAcceptAll: IABChoices? = nil,
         iabPresentation: IABPresentation? = nil,
         iabMarketingPurposes: Bool? = nil,
-        iabCustomVendors: [IABCustomVendor] = []
+        iabCustomVendors: [IABCustomVendor] = [],
+        unclaimed: SessionUnclaimed? = nil
     ) -> String {
         guard var wire = value(of: snapshot) else {
             // Encoding the core's own snapshot cannot fail in practice, and a silent
@@ -241,6 +251,15 @@ public enum InthPayload {
         // Not kernel state, so the core's encoding leaves it out; JavaScript reads it to tell a
         // new owed prompt from one it already presented, even when it skipped snapshots between.
         fields["promptOwedSince"] = snapshot.promptOwedSince.map { .integer(Int64($0)) } ?? .null
+        // Also off the kernel wire: an unclaimed temporary sandbox project's expiry, web's `unclaimed`.
+        fields["unclaimed"] = unclaimed.map { .object(["expiresAt": .string($0.expiresAt)]) } ?? .null
+        // Also off the kernel wire: the code-declared vendors switched off on this device.
+        fields["refusedServices"] = .array(snapshot.refusedServices.map { .string($0) })
+        // Also off the kernel wire: when each prompt surface was first shown, web's `surfaceShownAt`.
+        fields["surfaceShownAt"] = .object([
+            "banner": snapshot.surfaceShownAt.banner.map { .integer($0) } ?? .null,
+            "dialog": snapshot.surfaceShownAt.dialog.map { .integer($0) } ?? .null,
+        ])
         // Also not kernel state: whether the committed TC String grants `marketing`, which the
         // ATT sequence reads under an IAB policy. Purpose vectors stay in native authority.
         fields["iabMarketingPurposes"] = iabMarketingPurposes.map { .bool($0) } ?? .null
@@ -525,14 +544,188 @@ public enum InthPayload {
 
     /// Read a `configureAutoPresent` body, the `NativeAutoPresentSettings` shape.
     /// - Returns: The settings, or `nil` when `autoPresent` is not a boolean.
-    public static func autoPresentSettings(_ raw: String) -> (autoPresent: Bool, privacyPolicyURL: String?)? {
+    public static func autoPresentSettings(_ raw: String) -> (autoPresent: Bool, privacyPolicyURL: String?, presentation: String?)? {
         guard let data = raw.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let autoPresent = object["autoPresent"] as? Bool else { return nil }
-        return (autoPresent, object["privacyPolicyURL"] as? String)
+        return (autoPresent, object["privacyPolicyURL"] as? String, presentation(object))
+    }
+
+    /// A session screen's `presentation`: the provider's, or `nil` when it set none.
+    public static func screenPresentation(_ raw: String) -> String? {
+        guard let data = raw.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return presentation(object)
+    }
+
+    /// `fullPage` or `card`; any other value reads as none.
+    private static func presentation(_ object: [String: Any]) -> String? {
+        (object["presentation"] as? String).flatMap { ["fullPage", "card"].contains($0) ? $0 : nil }
     }
 
     /// An `error` event, in the `NativeSnapshotError` shape.
+    /// A `choiceRecorded` event: web's `choice:recorded` without its snapshot, which
+    /// JavaScript pulls, and with the revision it follows.
+    public static func choiceRecordedEvent(_ event: ChoiceRecordedEvent) -> String {
+        var fields: [String: JSONValue] = [
+            "revision": .integer(Int64(event.snapshot.revision)),
+            "confirmed": .array(event.confirmed.map { .string($0.rawValue) }),
+            "actionAt": .integer(event.actionAt),
+            "uiSource": .string(event.uiSource.rawValue),
+            "consentAction": .string(event.consentAction.rawValue),
+        ]
+        if let ms = event.timeToDecisionMs { fields["timeToDecisionMs"] = .integer(ms) }
+        if let experiment = event.experiment { fields["experiment"] = experimentValue(experiment) }
+        return encode(fields)
+    }
+
+    /// A `surfaceShown` event: web's `surface:shown` without its snapshot.
+    public static func surfaceShownEvent(_ event: SurfaceShownEvent) -> String {
+        var fields: [String: JSONValue] = [
+            "revision": .integer(Int64(event.snapshot.revision)),
+            "surface": .string(event.surface.rawValue),
+            "shownAt": .integer(event.shownAt),
+        ]
+        if let experiment = event.experiment { fields["experiment"] = experimentValue(experiment) }
+        return encode(fields)
+    }
+
+    /// A `permissionsChanged` event: web's `permissions:changed` without its snapshot.
+    public static func permissionsChangedEvent(_ event: PermissionsChangedEvent) -> String {
+        encode([
+            "revision": .integer(Int64(event.snapshot.revision)),
+            "previous": value(of: event.previous) ?? .object([:]),
+        ])
+    }
+
+    private static func experimentValue(_ experiment: SessionExperimentAssignment) -> JSONValue {
+        .object([
+            "id": .string(experiment.id),
+            "arm": .string(experiment.arm),
+            "assignedBy": .string(experiment.assignedBy.rawValue),
+        ])
+    }
+
+    /// The `getOptOutState()` payload: web's `OptOutState`.
+    public static func optOutState(_ state: ResolvedOptOutState) -> String {
+        encode([
+            "available": .bool(state.available),
+            "honored": .bool(state.honored),
+            "via": state.via.map { .string($0.rawValue) } ?? .null,
+            "lock": state.lock.map { .string($0.rawValue) } ?? .null,
+            "categories": .array(state.categories.map { .string($0.rawValue) }),
+            "decidingCategory": state.decidingCategory.map { .string($0.rawValue) } ?? .null,
+            "optInPromptAllowedAt": state.optInPromptAllowedAt.map { .integer($0) } ?? .null,
+            "optedOut": .bool(state.optedOut),
+            "scope": state.scope.map { .string($0.rawValue) } ?? .null,
+            "source": state.source.map { .string($0.rawValue) } ?? .null,
+            "at": state.at.map { .integer($0) } ?? .null,
+            "reference": state.reference.map { .string($0) } ?? .null,
+            "rights": .array(state.rights.map { .string($0.rawValue) }),
+        ])
+    }
+
+    /// The `optOut()` result: web's `OptOutResult`.
+    public static func optOutResult(_ result: OptOutResult) -> String {
+        guard result.ok else {
+            return optOutRefused(result.reason?.rawValue ?? OptOutResult.Reason.notAvailable.rawValue)
+        }
+        var fields: [String: JSONValue] = ["ok": .bool(true), "changed": .bool(result.changed)]
+        fields["optOut"] = result.optOut.map { record in
+            .object([
+                "rights": .array(record.rights.map { .string($0.rawValue) }),
+                "method": .string(record.method.rawValue),
+                "recordedAt": .integer(record.recordedAt),
+                "heldBy": .string(record.heldBy.rawValue),
+            ])
+        } ?? .null
+        return encode(fields)
+    }
+
+    /// An `optOut()` that recorded nothing, with `reason`.
+    public static func optOutRefused(_ reason: String) -> String {
+        encode(["ok": .bool(false), "reason": .string(reason)])
+    }
+
+    /// The `optIn()` result: web's `OptInResult`, without its `optOut: null`.
+    public static func optInResult(ok: Bool, reason: String?) -> String {
+        var fields: [String: JSONValue] = ["ok": .bool(ok)]
+        if !ok { fields["reason"] = .string(reason ?? OptInResult.Reason.notOptedOut.rawValue) }
+        return encode(fields)
+    }
+
+    /// A gate read's answer, `{ allowed }`.
+    public static func gateAnswer(_ allowed: Bool) -> String {
+        encode(["allowed": .bool(allowed)])
+    }
+
+    /// A `has()` target: `{ purpose }`, `{ service }` or `{ service, operation }`. `nil` for anything else.
+    public static func parseHasTarget(_ raw: String?) -> SessionHasTarget? {
+        guard let body = parseObject(raw) else { return nil }
+        if let purpose = body["purpose"]?.stringValue {
+            return Policy.Purpose(rawValue: purpose).map { .purpose($0) }
+        }
+        guard let service = body["service"]?.stringValue, !service.isEmpty else { return nil }
+        if let operation = body["operation"]?.stringValue {
+            return .operation(service: service, operation: operation)
+        }
+        return .service(service)
+    }
+
+    /// An `ageInput`: `{}` is unknown, otherwise a range of whole years. `nil` for anything else.
+    public static func parseAgeInput(_ raw: String?) -> Policy.AgeInput? {
+        guard let body = parseObject(raw) else { return nil }
+        func bound(_ key: String) -> Int?? {
+            guard let value = body[key] else { return .some(nil) }
+            switch value {
+            case let .integer(number): return number >= 0 ? .some(Int(number)) : nil
+            case let .number(number) where number >= 0 && number.rounded() == number: return .some(Int(number))
+            default: return nil
+            }
+        }
+        guard let atLeast = bound("atLeast"), let below = bound("below") else { return nil }
+        if atLeast == nil, below == nil { return .unknown }
+        return .range(Policy.AgeRange(atLeast: atLeast, below: below))
+    }
+
+    /// The `getCodeVendors()` payload.
+    public static func codeVendors(_ vendors: [SessionCodeVendor]) -> String {
+        encode([
+            "vendors": .array(vendors.map { vendor in
+                .object([
+                    "id": .string(vendor.id),
+                    "name": .string(vendor.name),
+                    "category": .string(vendor.categories.first?.rawValue ?? ConsentCategory.necessary.rawValue),
+                    "description": vendor.description.map { .string($0) } ?? .null,
+                    "privacyPolicyUrl": vendor.privacyPolicyUrl.map { .string($0) } ?? .null,
+                    "disabled": .bool(vendor.disabled),
+                ])
+            }),
+        ])
+    }
+
+    /// A `codeVendorDecisions` body: on or off by vendor id. `nil` when it is not one.
+    public static func parseCodeVendorDecisions(_ raw: String?) -> [String: Bool]? {
+        guard case let .object(vendors)? = parseObject(raw)?["vendors"] else { return nil }
+        var decisions: [String: Bool] = [:]
+        for (id, value) in vendors {
+            guard case let .bool(allowed) = value else { return nil }
+            decisions[id] = allowed
+        }
+        return decisions
+    }
+
+    /// The `saveCodeVendors()` result, `{ ok }`.
+    public static func codeVendorsSaved(_ ok: Bool) -> String {
+        encode(["ok": .bool(ok)])
+    }
+
+    /// The surface an `optOut` or `optIn` request names, or `nil` for the default.
+    public static func parseOptOutRequest(_ raw: String?) -> SaveUISource? {
+        guard let body = parseObject(raw), let source = body["uiSource"]?.stringValue else { return nil }
+        return SaveUISource(rawValue: source)
+    }
+
     public static func errorEvent(code: String, message: String) -> String {
         encode([
             "code": .string(code),
@@ -586,6 +779,15 @@ public enum InthPayload {
             "delivered": .bool(false),
             "reason": .string(reason),
         ])
+    }
+
+    /// A JSON array of category names, such as `["marketing"]`. Unknown names are
+    /// skipped; a body that is not a list of strings is `nil`.
+    public static func parseCategoryList(_ raw: String?) -> [ConsentCategory]? {
+        guard let data = raw?.data(using: .utf8),
+              let names = try? JSONDecoder().decode([String].self, from: data)
+        else { return nil }
+        return names.compactMap(ConsentCategory.init(rawValue:))
     }
 
     public static func parseCommitIntent(_ raw: String?) -> CommitIntent? {
@@ -741,5 +943,28 @@ public enum InthPayload {
 
     private static func stringOrNull(_ value: String?) -> JSONValue {
         value.map { JSONValue.string($0) } ?? .null
+    }
+}
+
+/// The provider's `presentation` laid over the app's own theme value. The first override keeps
+/// the value the theme held, such as a `.card` the app set at launch, and taking the override
+/// back restores it rather than a hard-coded full page.
+public struct InthPresentationOverride<Value: Equatable> {
+    /// The provider's value now on the theme, or `nil` when it set none.
+    public private(set) var applied: Value?
+    /// What the theme held before the provider's first override.
+    private var base: Value?
+
+    public init() {}
+
+    /// What to put on the theme for the provider's `next`, given the value it holds now.
+    /// - Returns: The value to set, or `nil` when nothing changes.
+    public mutating func apply(_ next: Value?, current: Value) -> Value? {
+        guard next != applied else { return nil }
+        if applied == nil { base = current }
+        let value = next ?? base ?? current
+        if next == nil { base = nil }
+        applied = next
+        return value
     }
 }

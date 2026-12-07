@@ -254,12 +254,11 @@ write(
 	`import '@inth/react/styles.css';
 import '@inth/react/iab/styles.css';
 import { createRoot } from 'react-dom/client';
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/react';
+import { ConsentBanner, InthProvider } from '@inth/react';
 
 createRoot(document.getElementById('root')!).render(
 	<InthProvider options={{ projectUrl: 'https://example.inth.app' }}>
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );
 `
@@ -298,12 +297,11 @@ write(
 write(
 	'svelte/App.svelte',
 	`<script>
-	import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/svelte';
+	import { ConsentBanner, InthProvider } from '@inth/svelte';
 </script>
 
 <InthProvider options={{ projectUrl: 'https://example.inth.app' }}>
 	<ConsentBanner />
-	<ConsentDialog />
 </InthProvider>
 `
 );
@@ -392,7 +390,7 @@ import ConsentBanner from '@inth/nuxt/components/consent-banner';
 <template>
 	<InthProvider />
 	<ConsentBanner v-if="false" />
-	<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+	<PrivacyChoicesLink />
 </template>
 `
 );
@@ -508,7 +506,6 @@ import '@inth/react/translations/de';
 import { createRoot } from 'react-dom/client';
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
 	hosted,
 	type Vendor,
@@ -533,7 +530,6 @@ createRoot(document.getElementById('root')!).render(
 	>
 		<ConsentGPP />
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );
 `

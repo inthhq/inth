@@ -1,8 +1,9 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { buildSentry } from "./build-sentry.ts";
 import { nativeTarget } from "./native-target.ts";
@@ -34,6 +35,7 @@ if (
   throw new Error("Usage: build-scriptc.ts [--tests] [--production]");
 }
 const require = createRequire(import.meta.url);
+const execFileAsync = promisify(execFile);
 const run = (command: string, args: string[]): string => {
   const result = spawnSync(command, args, {
     cwd: root,
@@ -359,7 +361,7 @@ if (fixtures) {
     entries.push({ name, source: `test/native/${name}.ts` });
   }
 }
-for (const entry of entries) {
+const buildEntry = async (entry: (typeof entries)[number]): Promise<void> => {
   let entryManifest = manifest;
   if (
     ["sentry-test", "telemetry-test", "transport-test"].includes(entry.name)
@@ -369,20 +371,54 @@ for (const entry of entries) {
   if (entry.name === "development-telemetry-test") {
     entryManifest = fixtureManifests.get(false) ?? manifest;
   }
-  run(process.execPath, [
-    path.join(root, "scripts", "scriptc.ts"),
-    "build",
-    entry.source,
-    "--ffi",
-    entryManifest,
-    "-o",
-    path.join(
-      entry.name === "inth" ? binaries : output,
-      entry.name + (target.platform === "win32" ? ".exe" : "")
-    ),
-  ]);
+  try {
+    await execFileAsync(
+      process.execPath,
+      [
+        path.join(root, "scripts", "scriptc.ts"),
+        "build",
+        entry.source,
+        "--ffi",
+        entryManifest,
+        "-o",
+        path.join(
+          entry.name === "inth" ? binaries : output,
+          entry.name + (target.platform === "win32" ? ".exe" : "")
+        ),
+      ],
+      { cwd: root, maxBuffer: 64 * 1024 * 1024, timeout: 600_000 }
+    );
+  } catch (error) {
+    const message =
+      error instanceof Error && "stderr" in error && "stdout" in error
+        ? `${String(error.stderr)}${String(error.stdout)}`
+        : "";
+    throw new Error(message || `Scriptc could not build ${entry.name}.`, {
+      cause: error,
+    });
+  }
   console.log(`Built static Scriptc ${entry.name}.`);
+};
+// SCRIPTC_BUILD_JOBS builds the test fixtures that many at a time (default 1).
+// Each build is single-threaded. `inth` builds first, alone, so the compiler's
+// shared caches are warm before parallel builds read them.
+const jobs = Math.max(
+  1,
+  Math.trunc(Number(process.env.SCRIPTC_BUILD_JOBS ?? "1")) || 1
+);
+const [first, ...rest] = entries;
+if (first) {
+  await buildEntry(first);
 }
+const queue = [...rest];
+await Promise.all(
+  Array.from({ length: Math.min(jobs, queue.length) }, async () => {
+    for (let entry = queue.shift(); entry; entry = queue.shift()) {
+      // oxlint-disable-next-line no-await-in-loop -- Each worker builds one fixture at a time.
+      await buildEntry(entry);
+    }
+  })
+);
 // Sign before copying compatibility paths so every entry has the same code identity.
 if (fixtures) {
   run(target.compiler, [

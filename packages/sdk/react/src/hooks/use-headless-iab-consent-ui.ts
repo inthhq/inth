@@ -6,10 +6,16 @@ import type {
 	HeadlessIABDialogAction,
 	HeadlessIABPreferenceTab,
 } from '@inth/sdk/iab/headless';
-import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
-import { useCallback, useMemo } from 'react';
+import {
+	isSessionIABPolicy,
+	saveSessionIABSurface,
+	supersedePendingIABSave,
+} from '@inth/sdk/session';
+import { useCallback, useContext, useMemo } from 'react';
 
-import { useKernel } from '../kernel-selector';
+import { IABContext } from '../context/iab-context';
+import { useKernel } from '../use-kernel';
+import { useKernelSelector } from '../use-kernel-selector';
 import { useIABConsentManager } from './use-iab-manager';
 
 export type {
@@ -63,30 +69,39 @@ export const useHeadlessIABConsentUI =
 			activeUI,
 			model,
 			iab,
-			policyBanner: { scrollLock: policyBannerScrollLock },
-			policyDialog: { scrollLock: policyDialogScrollLock },
+			policyBanner: { blocking: policyBannerScrollLock },
+			policyDialog: { blocking: policyDialogScrollLock },
 			setActiveUI,
 		} = useIABConsentManager();
 		const isIABEnabled = Boolean(iab?.config.enabled);
 
 		const kernel = useKernel();
+		const iabContext = useContext(IABContext);
+		const isTcfPolicy = useKernelSelector(isSessionIABPolicy);
+		const asksAgain = iab?.askAgain === true;
+		const iabOwnsBanner = useKernelSelector(
+			(snap) =>
+				isSessionIABPolicy(snap) && (snap.firstLayer === 'choice' || asksAgain)
+		);
 		const bannerSummary = useMemo(() => resolveIABBannerSummary(iab), [iab]);
 
 		const openBanner = useCallback<UseHeadlessIABConsentUIResult['openBanner']>(
 			(options) => {
+				supersedePendingIABSave(kernel);
 				setActiveUI('banner', options);
 			},
-			[setActiveUI]
+			[kernel, setActiveUI]
 		);
 
 		const openDialog = useCallback<UseHeadlessIABConsentUIResult['openDialog']>(
 			(options) => {
+				supersedePendingIABSave(kernel);
 				if (options?.tab) {
 					iab?.setPreferenceCenterTab(options.tab);
 				}
 				setActiveUI('dialog');
 			},
-			[iab, setActiveUI]
+			[iab, kernel, setActiveUI]
 		);
 
 		const openPurposesDialog = useCallback(() => {
@@ -98,26 +113,39 @@ export const useHeadlessIABConsentUI =
 		}, [openDialog]);
 
 		const closeUI = useCallback(() => {
+			supersedePendingIABSave(kernel);
 			setActiveUI('none');
-		}, [setActiveUI]);
+		}, [kernel, setActiveUI]);
 
 		// The surface closes in the click task and comes back if the CMP
-		// recorded nothing; see `saveIABConsentSurface`. Closing it with
-		// `setActiveUI('none')` instead would bring the banner back from the
-		// dialog while the TC string is still encoding.
+		// recorded nothing (e.g., GVL unavailable or session rejected the save).
+		// Closing via `kernel.set.activeUI('none')` rather than `showConsentSurface`
+		// avoids flashing the banner while the TC string is encoding from the dialog.
 		const saveChoice = useCallback(
 			async (selection?: 'accept' | 'reject'): Promise<void> => {
 				if (!iab) {
 					return;
 				}
-				if (selection === 'accept') {
-					iab.acceptAll();
-				} else if (selection === 'reject') {
-					iab.rejectAll();
-				}
-				await saveIABConsentSurface(kernel, iab.save);
+				const beforeHandle = iabContext?.handle ?? null;
+				await saveSessionIABSurface({
+					fallbackBefore: {
+						authority: iab.authority,
+						tcString: iab.tcString,
+					},
+					getState: () => (iabContext?.handle ?? beforeHandle)?.getState?.(),
+					kernel,
+					save: async () => {
+						if (selection === 'accept') {
+							iab.acceptAll();
+						} else if (selection === 'reject') {
+							iab.rejectAll();
+						}
+						await iab.save();
+						return undefined;
+					},
+				});
 			},
-			[iab, kernel]
+			[iab, iabContext, kernel]
 		);
 
 		const acceptAll = useCallback<UseHeadlessIABConsentUIResult['acceptAll']>(
@@ -175,14 +203,14 @@ export const useHeadlessIABConsentUI =
 			activeUI,
 			banner: {
 				...bannerSummary,
-				isVisible: activeUI === 'banner' && model === 'iab' && isIABEnabled,
+				isVisible: activeUI === 'banner' && iabOwnsBanner && isIABEnabled,
 				scrollLock: policyBannerScrollLock,
 			},
 			closeUI,
 			dialog: {
 				activeTab: iab?.preferenceCenterTab ?? 'purposes',
 				isLoading: Boolean(iab?.isLoadingGVL || !iab?.gvl),
-				isVisible: activeUI === 'dialog' && model === 'iab' && isIABEnabled,
+				isVisible: activeUI === 'dialog' && isTcfPolicy && isIABEnabled,
 				scrollLock: policyDialogScrollLock,
 			},
 			iab,

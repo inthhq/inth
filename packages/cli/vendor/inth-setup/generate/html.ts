@@ -23,7 +23,7 @@ export const scriptTag = (backendURL: string): string => `<script
  * file on the site and held until its category is allowed.
  */
 const VENDOR_TAGS: Record<string, { name: string; category: string }> = {
-	posthog: { category: 'measurement', name: 'PostHog' },
+	posthog: { category: 'analytics', name: 'PostHog' },
 };
 
 const vendorTag = (script: string): string => {
@@ -72,7 +72,7 @@ export const generateHtmlBoilerplate = (
 			'index.html': htmlPage('Inth with a script tag', `${indented}\n`, ''),
 		},
 		instructions: [
-			'To hold another vendor script until consent, change its tag to type="text/plain" and add data-inth-category, such as data-inth-category="measurement".',
+			'To hold another vendor script until consent, change its tag to type="text/plain" and add data-inth-category, such as data-inth-category="analytics".',
 			...options.scripts.map(
 				(script) =>
 					`Save ${VENDOR_TAGS[script]?.name ?? script}'s snippet as /${script}.js on your site.`

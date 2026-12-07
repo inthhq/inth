@@ -43,7 +43,7 @@ describe('AnalyticsScreen', () => {
 				<AnalyticsScreen />
 			</InthProvider>
 		);
-		consent.setConsent({ measurement: true });
+		consent.setConsent({ analytics: true });
 
 		expect(screen.getByText('Analytics on')).toBeTruthy();
 	});

@@ -71,6 +71,8 @@ export const isDocumentation = (file: string) =>
 // as the lockfile, turbo.json, pnpm-workspace.yaml and .github/workflows,
 // selects every product.
 const cliRootFiles = [
+  ".agents/",
+  ".claude/",
   ".github/CODEOWNERS",
   ".github/ISSUE_TEMPLATE/",
   ".github/labels.yml",
@@ -117,6 +119,15 @@ export const nativeSelection = (file: string): NativeSelection => {
   ) {
     return allNative;
   }
+  // The native pre-JS gate ports replay the engine's gate vectors and track its gate.
+  if (
+    file.startsWith("packages/policies/vectors/") ||
+    /^packages\/policies\/src\/(?:gate|period|internal\/calendar)\.ts$/u.test(
+      file
+    )
+  ) {
+    return allNative;
+  }
   if (file === "Package.swift" || file.startsWith("packages/swift/")) {
     return { ...noNative, swift: true };
   }
@@ -129,6 +140,10 @@ export const nativeSelection = (file: string): NativeSelection => {
     )
   ) {
     return { ...noNative, reactNative: true, swift: true };
+  }
+  // The Swift job checks NitroUI's copy of the sources against packages/swift.
+  if (/^packages\/nitro-ui\/(?:ios\/|Package\.swift$|vendor\/)/u.test(file)) {
+    return { ...noNative, swift: true };
   }
   if (file.startsWith("packages/react-native/android/")) {
     return { ...noNative, android: true, reactNative: true };

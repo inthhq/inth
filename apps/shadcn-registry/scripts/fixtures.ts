@@ -70,7 +70,7 @@ const templates: Record<Framework, string> = {
 // Type-checks the item props a user is most likely to pass. Not rendered.
 const propsCheck = `import { ConsentBanner } from "@/components/inth/consent-banner"
 import { ConsentDialog } from "@/components/inth/consent-dialog"
-import { ConsentDialogTrigger } from "@/components/inth/consent-dialog-trigger"
+import { ConsentBannerTrigger } from "@/components/inth/consent-banner-trigger"
 import { ConsentGate } from "@/components/inth/consent-gate"
 import { ConsentSheet } from "@/components/inth/consent-sheet"
 import { ConsentWidget } from "@/components/inth/consent-widget"
@@ -80,7 +80,7 @@ export function InthProps() {
     <>
       <ConsentBanner className="sm:max-w-md" />
       <ConsentDialog className="sm:max-w-lg" />
-      <ConsentDialogTrigger className="bottom-8" />
+      <ConsentBannerTrigger className="bottom-8" />
       <ConsentWidget className="max-w-xl" />
       <ConsentSheet side="left" />
       <ConsentGate category="marketing" className="aspect-video">

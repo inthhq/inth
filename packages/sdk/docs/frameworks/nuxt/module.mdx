@@ -22,7 +22,7 @@ the `inth` key:
 
 | What | Details |
 | --- | --- |
-| Components | `InthProvider`, `ConsentWidget`, `ConsentDialogLink`, `ConsentDialogTrigger`, and `ConsentGate`, registered globally. See [components](/docs/frameworks/nuxt/components). |
+| Components | `InthProvider`, `ConsentWidget`, `PrivacyChoicesLink`, `ConsentBannerTrigger`, and `ConsentGate`, registered globally. See [components](/docs/frameworks/nuxt/components). |
 | Composables | Every composable exported by `@inth/vue/vue-plugin`, auto-imported. See [composables](/docs/frameworks/nuxt/composables). |
 | Nuxt plugin | Creates the consent runtime per request on the server and once in the browser, resolves the visitor's policy during SSR, and writes `tokens` into `<head>`. |
 | Server route | In default `manifest()` mode, adds `${routePrefix}/**` serving `GET /api/inth/v1/consent/init` and `GET /api/inth/v1/consent/manifest`. `routePrefix: false`, `hosted()`, and `testing()` add no route. |
@@ -34,9 +34,6 @@ choices, applies Global Privacy Control, and activates the script loader,
 `clearOnRevocation`, network blocker, iframe blocker, and IAB module when
 enabled.
 
-In `hosted()` mode, the module injects a small inline script into `<head>` on
-`ssr: false` pages to start `/v1/consent/init` while HTML parses.
-
 ## nuxt.config.ts or app.config.ts
 
 The module merges `inth` from `app/app.config.ts` over `inth` in
@@ -45,7 +42,7 @@ automatically.
 
 | File | Put these options here |
 | --- | --- |
-| `nuxt.config.ts` | Serializable data (`projectUrl`, `tokens`, `presentation`, `components`, `legalLinks`, trigger options, network blocker `rules`) and build-only options (`mode`, `routePrefix`, `onBuildError`, `initPrefetch`, `devtools`). |
+| `nuxt.config.ts` | Serializable data (`projectUrl`, `tokens`, `presentation`, `components`, `legalLinks`, trigger options, network blocker `rules`) and build-only options (`mode`, `routePrefix`, `onBuildError`, `devtools`). |
 | `app/app.config.ts` | Options containing functions: `scripts`, `callbacks`, and `networkBlocker.onRequestBlocked`. |
 
 Module options serialize to JSON via `runtimeConfig.public` and strip
@@ -95,7 +92,6 @@ regenerating.
 | `routePrefix` | `'/api/inth'` | Mount path for `${routePrefix}/v1/consent/init` and `${routePrefix}/v1/consent/manifest` in `manifest()` mode. Set `false` to disable the route. `'/'` fails the build. `nuxt.config.ts` only. |
 | `onBuildError` | `'runtime'` | Controls failed build-time manifest downloads in `manifest()` mode. `'runtime'` logs a warning and falls back to runtime fetching; `'fail'` stops `nuxt build` and `nuxt dev`. A missing project URL still stops `manifest()` mode because the browser needs it to save choices. `INTH_ON_BUILD_ERROR` overrides this option. Timeout is 10 seconds. |
 | `timeoutMs` | `500` | Maximum wait in milliseconds for policy resolution during SSR. `false` or `Infinity` disables the timeout. |
-| `initPrefetch` | `true` | Injects an early `/v1/consent/init` script on `ssr: false` pages in `hosted()` mode. Skipped when `consentSource`, `experiment`, or `hosted({ headers })` is set, or when Nitro auto-imports are off. Disable globally with `false` or per route with `inth: { initPrefetch: false }`. See [Content Security Policy](/docs/frameworks/nuxt/content-security-policy#allow-the-early-init-script). |
 | `devtools` | `true` | Adds an Inth tab to Nuxt DevTools in development. Excluded from production builds. See [DevTools](/docs/frameworks/nuxt/components/dev-tools). |
 
 ### Modes
@@ -107,7 +103,7 @@ regenerating.
 | `manifest({ snapshot })` | Uses a manifest object you import in `nuxt.config.ts`. Still requires `projectUrl` for saving choices. |
 | `manifest({ resolve: 'browser' })` | Bundles the snapshot for browser resolution on `nuxt generate` static sites. Accepts `geoUrl` and `inputs`. Pair with `routePrefix: false`. |
 | `hosted()` | Calls Inth's `/v1/consent/init` on every server render and on pages the server did not resolve. |
-| `testing()` | Evaluates local rules in the browser without a project URL. Pass `testing({ policy })` to override defaults. Throws in production builds. |
+| `testing()` | Runs default policies locally in memory without a project URL. Pass `testing({ territory: 'DE' })` (or `country`/`region`, `iab: true`, `purposes`). Throws in production builds. |
 
 `manifest()` also accepts `manifestUrl` (defaults to `${projectUrl}/v1/consent/manifest`).
 See [rendering and deployment](/docs/frameworks/nuxt/rendering).
@@ -119,7 +115,7 @@ See [rendering and deployment](/docs/frameworks/nuxt/rendering).
 | `consentCategories` | Policy categories | Limits categories shown in the dialog and widget within the policy's scope. |
 | `vendors` | Unset | Lists declared vendors under their category with per-vendor switches. See [vendor consent](/docs/frameworks/nuxt/vendor-consent). |
 | `storageConfig` | `{ storageKey: 'inth' }` | Cookie and localStorage key name, `crossSubdomain`, `defaultDomain`, and `defaultExpiryDays`. Keep identical across `nuxt.config.ts` and `app.config.ts`. |
-| `reloadOnConsentRevoked` | `true` | Reloads the page when a save withdraws a granted category or vendor. |
+| `reloadOnConsentRevoked` | `true` | Reloads the page when a save or one-click opt-out withdraws a granted category or vendor. Privacy signals and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. |
 | `clearOnRevocation` | Unset | Deletes first-party cookies and storage keys for withdrawn categories. See [clear on revocation](/docs/frameworks/nuxt/clear-on-revocation). |
 | `iab` | Off | Enables IAB TCF (`{}` is enough) and accepts publisher settings such as `publisherRestrictions`. Set it in `nuxt.config.ts` so pages prefetch the IAB banner. Unset, `false`, or `{ enabled: false }` causes `IABUnavailableError` under IAB policies with a vendor list. See [IAB TCF](/docs/frameworks/nuxt/iab). |
 
@@ -138,13 +134,14 @@ See [rendering and deployment](/docs/frameworks/nuxt/rendering).
 | Option | Default | What it does |
 | --- | --- | --- |
 | `tokens` | Default theme | CSS variables written to `<style id="inth-css-vars">` in `<head>`. See [customize](/docs/frameworks/nuxt/customize#set-theme-tokens). |
-| `presentation` | Policy defaults | Banner and dialog variant, position, action layout, and blocking. |
+| `presentation` | Policy defaults | Presentation options for IAB surfaces and preferences defaults. Banner `container`, `edgeStyle`, and `blockUntilChoice` come from your policy in the Dashboard and are ignored on the policies session. |
 | `components` | Unset | Vue attributes such as `class` and `style` for named component parts. |
-| `legalLinks`, `bannerLegalLinks`, `dialogLegalLinks` | None shown | Privacy policy links and which surfaces display them. |
-| `hideBranding` and per-surface forms | `false` | Hides the "Secured by" tag. |
-| `showTrigger` and `trigger*` | `false` | Configures the floating trigger. See [ConsentDialogTrigger](/docs/frameworks/nuxt/components/consent-dialog-trigger). |
+| `legalLinks` | None shown | Links to your privacy and cookie policies. |
+| `bannerLegalLinks`, `dialogLegalLinks` | Each surface's stock links | Which `legalLinks` the banner and the dialog show. A list shows only the links it names, so `[]` shows none. |
+| `showTrigger` and `trigger*` | `false` | Configures the floating trigger. See [ConsentBannerTrigger](/docs/frameworks/nuxt/components/consent-banner-trigger). |
 | `disableAnimation` | `false` | Disables banner and dialog transitions. |
-| `models`, `bannerModels`, `iabBannerModels`, `iabDialogModels` | Every model | Limits which policy models render each surface. |
+| `scrollLock`, `trapFocus` | From `presentation` | Block the page (backdrop, scroll lock and focus trap) while the IAB banner or dialog is open. `false` in either turns blocking off. A component's own props win, and `presentation.prompt.blockUntilChoice` or `presentation.preferences.blocking` wins over both. |
+| `models`, `bannerModels`, `iabBannerModels` | Every model | Limits which policy models render each surface. |
 
 ## Verify
 

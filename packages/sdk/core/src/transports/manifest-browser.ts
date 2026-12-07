@@ -3,7 +3,7 @@
  * from the backend's consent manifest.
  *
  * The manifest is the location-independent half of the backend's decision:
- * policy packs, translations, branding. With it the browser can render the
+ * policies, translations, branding. With it the browser can render the
  * banner without a per-visitor `/v1/consent/init` round trip. Saves still go to the
  * backend.
  *
@@ -20,36 +20,48 @@ import type {
 	ResolveInitFromManifestInputs,
 } from '@inth/sdk-schema/types';
 
-import { readGlobalPrivacyControl } from '../libs/global-privacy-control';
-import { createUnreportedJourneys } from '../libs/journey';
-import { warnManifestFallback } from '../libs/manifest-fallback';
-import { trimSlash } from '../libs/url';
+import type {
+	InitContext,
+	KernelOverrides,
+	KernelTransport,
+} from '../consent-kernel.model';
+import { createUnreportedJourneys } from '../libs/journey.store';
+import { readGlobalPrivacyControl } from '../libs/read-global-privacy-control';
+import { trimSlash } from '../libs/trim-slash';
+import { warnManifestFallback } from '../libs/warn-manifest-fallback';
+import {
+	MANIFEST_RUNTIME_LEVEL,
+	withManifestLevel,
+} from '../manifest-runtime/level';
 import type {
 	ManifestModeBaseOptions,
-	ManifestModeInputs,
 	ManifestModeSourceOptions,
 } from '../modes';
-import type { InitContext, KernelOverrides, KernelTransport } from '../types';
 import { earlyInitModes } from './early-init-modes';
 import type { EarlyInitMode } from './early-init-modes';
 import type { TransportInitResponse } from './init-output';
 import {
 	hasLocationMatchers,
 	mayBeLocationFree,
-} from './manifest-browser-packs';
-import type * as RemoteModule from './manifest-browser-remote';
+} from './manifest-browser-packs.model';
+import type { ManifestModeInputs } from './manifest-browser-remote.model';
+import type * as RemoteModule from './manifest-browser-remote.model';
 import type * as ResolveModule from './manifest-browser-resolve';
-import { projectUrlOfManifest } from './manifest-url';
+import { resolveManifestFetch } from './manifest-browser.api';
+import { manifestFactories } from './manifest-modes.model';
+import { projectUrlOfManifest } from './manifest-url.model';
 import type {
 	ProviderTransportContext,
 	ProviderTransportFactory,
 } from './mode';
 import { createV1HostedTransport } from './v1/hosted';
-import { V1_ROUTES } from './v1/paths';
+import { V1_ROUTES } from './v1/v1-routes';
 
 /** Options for {@link manifest} and {@link createBrowserManifestTransport}. */
 export type BrowserManifestOptions = ManifestModeBaseOptions &
 	ManifestModeSourceOptions & {
+		geoUrl?: string;
+		inputs?: ManifestModeInputs;
 		/**
 		 * Project URL for saves, and for init when the policy depends on a
 		 * location the browser doesn't know. Derived from a `manifestUrl`
@@ -167,6 +179,9 @@ const mergeInputs = function mergeInputs(
 		country: overrides.country ?? base?.country ?? geo?.country ?? null,
 		gpc: overrides.gpc ?? readGlobalPrivacyControl(),
 		language,
+		// A manifest from `manifestUrl` or a snapshot was not filtered for
+		// this runtime.
+		manifestLevel: MANIFEST_RUNTIME_LEVEL,
 		region: overrides.region ?? base?.region ?? geo?.region ?? null,
 	};
 };
@@ -206,7 +221,7 @@ const createManifestSource = function createManifestSource(
 		options.manifestUrl ??
 		(options.snapshot || projectUrl === undefined
 			? undefined
-			: `${projectUrl}${V1_ROUTES.manifest}`);
+			: withManifestLevel(`${projectUrl}${V1_ROUTES.manifest}`));
 	if (!(options.snapshot || manifestUrl)) {
 		throw new Error(
 			'inth: manifest() needs `snapshot`, `manifestUrl` or `projectUrl`.'
@@ -218,7 +233,7 @@ const createManifestSource = function createManifestSource(
 		);
 	}
 	const getFetch = (): typeof globalThis.fetch =>
-		options.fetch ?? globalThis.fetch.bind(globalThis);
+		resolveManifestFetch(options.fetch);
 	let cachedManifest: Promise<ConsentManifest> | undefined;
 	let cachedGeo: Promise<ManifestModeInputs | undefined> | undefined;
 
@@ -226,7 +241,7 @@ const createManifestSource = function createManifestSource(
 	// needs it on every page, so start loading it now.
 	let remote: Promise<typeof RemoteModule> | undefined;
 	const loadRemote = () => {
-		remote ??= import('./manifest-browser-remote');
+		remote ??= import('./manifest-browser-remote.model');
 		return remote;
 	};
 	// Start a load early; a failure surfaces when init awaits it.
@@ -401,6 +416,8 @@ const transportFrom = function transportFrom(
 			}
 			return initFrom(resolved, ctx);
 		},
+		liftOptOut: hosted.liftOptOut,
+		optOut: hosted.optOut,
 		save: (payload) => hosted.save(unreported.strip(payload)),
 	};
 };
@@ -492,7 +509,7 @@ export const manifest = function manifest(
 ): BrowserManifestModeFactory {
 	const settings = { ...options } as BrowserManifestOptions;
 	const source = createManifestSource(settings);
-	return Object.assign(
+	const factory = Object.assign(
 		(context?: ProviderTransportContext) =>
 			transportFrom(settings, source, context),
 		settings,
@@ -501,6 +518,16 @@ export const manifest = function manifest(
 			type: 'manifest' as const,
 		}
 	);
+	if (settings.projectUrl === undefined && source.projectUrl) {
+		Object.defineProperty(factory, 'projectUrl', {
+			configurable: true,
+			enumerable: false,
+			value: source.projectUrl,
+			writable: true,
+		});
+	}
+	manifestFactories.add(factory);
+	return factory;
 };
 
 /** The settings of each `manifest()` that {@link withEarlyInit} registered. */

@@ -13,16 +13,16 @@ Change the colors, typography, layout, button styles, and wording of the Inth ba
 | Brand colors, fonts, radius, spacing | [Theme tokens](#change-colors-fonts-and-radius) |
 | Light and dark colors, animation | [Dark mode and motion](#turn-on-dark-mode-and-change-motion) |
 | Which button is filled or outlined | [`consentActions`](#style-the-action-buttons) |
-| Banner shape and position | [`ConsentBanner` props or `presentation`](#change-the-banner-shape) |
+| Banner shape, position, and blocking | Your policy in the Inth Dashboard ([details](#change-the-banner-shape)) |
 | One element of a component | [Component parts](#style-one-component-part) |
 | Labels and languages | [Copy and translations](#change-the-copy) |
 | Different markup entirely | [Headless](/docs/frameworks/react/headless) |
 
-[Customization](/docs/customization/overview) compares these options across frameworks, and the [design gallery](/docs/customization/recipes) shows five tested banner designs for React.
+[Customization](/docs/customization/overview) compares these options across frameworks, and the [design gallery](/docs/customization/recipes) shows tested banner designs for React.
 
 ## Import the stylesheet yourself
 
-A React app imports no stylesheet by default: `ConsentBanner`, `ConsentDialog`, and the other built-in components render their own `<style>` elements.
+A React app imports no stylesheet by default: `ConsentBanner` and the other built-in components render their own `<style>` elements.
 
 Import the stylesheet yourself on Tailwind CSS 3 to place Inth's rules in a named cascade layer. Set `styles: false` in the provider options so components stop injecting duplicate `<style>` elements, and import `@inth/react/styles.css` once in the module that renders `InthProvider`:
 
@@ -98,22 +98,7 @@ The provider `theme` option reads only `consentActions` and slot styles. Token f
 
 ## Change the banner shape
 
-`ConsentBanner` accepts `variant` (`floating`, `bar`, `widget`, or `wall`) and `position`. To apply one shape globally, set `presentation.prompt` in the provider options. This example uses a full-width bar for notices and a floating card for choices:
-
-{/* example: fragment */}
-
-```tsx title="src/regional-banner.tsx"
-import { ConsentBanner, usePolicyRule } from '@inth/react';
-
-export function RegionalBanner() {
-	const policy = usePolicyRule();
-	return (
-		<ConsentBanner variant={policy?.prompt === 'notice' ? 'bar' : 'floating'} />
-	);
-}
-```
-
-Render `RegionalBanner` instead of `ConsentBanner` inside the provider. [ConsentBanner](/docs/frameworks/react/components/consent-banner#variants) lists every variant, position, and per-policy button layout.
+Configure the banner's container (Card, Banner, or Drawer), position, edge style, and blocking per region or as the site default in your policy in the Inth Dashboard. [ConsentBanner](/docs/frameworks/react/components/consent-banner#containers) lists every container and position.
 
 ## Style one component part
 
@@ -131,7 +116,7 @@ Set `disableAnimation` in provider options to disable animations across the bann
 
 ## Change the copy
 
-Labels, descriptions, and languages come from your Inth project translations and the provider `i18n` option. For the active language, `i18n.messages` replaces project copy key by key while leaving omitted keys untouched. See [Copy and translations](/docs/customization/translations) for message keys, or pass text props such as `dismissButtonText` directly to `ConsentBanner`.
+Banner labels and descriptions come from your policy in the Inth Dashboard. For other translated surfaces and languages, configure translations in your Inth project or pass `i18n.messages` in provider options. See [Copy and translations](/docs/customization/translations).
 
 ## Check the result
 

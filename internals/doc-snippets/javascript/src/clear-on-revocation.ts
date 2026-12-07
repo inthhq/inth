@@ -7,11 +7,11 @@ export const clearTrackingData = function clearTrackingData(
 ) {
 	return createClearOnRevocation({
 		config: {
-			marketing: { cookies: ['_fbp', '_gcl_au'] },
-			measurement: {
+			analytics: {
 				cookies: ['_ga', '_ga_*'],
 				localStorage: ['analytics:*'],
 			},
+			marketing: { cookies: ['_fbp', '_gcl_au'] },
 		},
 		kernel,
 	});

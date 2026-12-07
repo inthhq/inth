@@ -1,11 +1,11 @@
 ---
 title: IAB TCF
-description: Enable IAB TCF in a Vue app with inth's iab option to render the IAB banner, preference center, and __tcfapi.
+description: Enable IAB TCF in a Vue app with inth's iab option to render the folding IABConsentBanner and __tcfapi.
 group: frameworks
 ---
 
 Enable IAB TCF in your Vue app so visitors under an IAB policy receive the
-IAB banner, preference center, and `window.__tcfapi`.
+folding `IABConsentBanner` and `window.__tcfapi`.
 
 ## Turn on IAB TCF
 
@@ -14,8 +14,8 @@ object enables it:
 
 <include src="../../shared/examples/vue/iab-opt-in.mdx" />
 
-With `iab` enabled, `InthProvider` automatically switches to the IAB banner and
-preference center whenever the visitor's policy uses the `iab` model with a
+With `iab` enabled, `InthProvider` automatically switches to the folding
+`IABConsentBanner` whenever the visitor's policy uses the `iab` model with a
 CMP ID, and Inth installs `__tcfapi`. Configure your CMP ID and vendors in
 your Inth project. No extra component or stylesheet is required.
 
@@ -23,20 +23,17 @@ Leaving `iab` unset, `false`, or `{ enabled: false }` keeps IAB disabled:
 `__tcfapi` is not installed and `@inth/sdk/iab` is never loaded. The plugin
 reads `iab` once on install.
 
-If a visitor matches an `iab` policy that returns a vendor list while `iab` is
+If a visitor matches a policy with an `iab-tcf` adapter while `iab` is
 disabled, Inth throws `IABUnavailableError` (`INTH_IAB_UNAVAILABLE`) because
-the standard banner cannot satisfy IAB TCF. When the policy arrives via
-`prefetch`, `app.use()` throws; during browser resolution, the plugin throws
-an uncaught error and `InthProvider` renders nothing. Either enable `iab` or
-remove the `iab` model from that policy. If the policy response returns
-`gvl: null`, IAB stays off and the policy runs as opt-in. See
+the standard banner cannot satisfy IAB TCF. During browser resolution, the
+plugin reports an uncaught error and `InthProvider` renders nothing. Either
+enable `iab` or remove the IAB TCF adapter from that policy. See
 [IABUnavailableError troubleshooting](/docs/frameworks/vue/troubleshooting#the-app-throws-iabunavailableerror).
 
 To compose surfaces yourself instead of using `InthProvider`, import
-[`IABConsentBanner`](/docs/frameworks/vue/components/iab-consent-banner) and
-[`IABConsentDialog`](/docs/frameworks/vue/components/iab-consent-dialog). For
-a custom preference center, use `useConsentIabSelection()` and
-`useConsentIabSave()`.
+[`IABConsentBanner`](/docs/frameworks/vue/components/iab-consent-banner),
+which unfolds the TCF preference center in place. For a custom preference
+center, use `useConsentIABSelection()` and `useConsentIABSave()`.
 
 ## Restrict how vendors use a purpose
 

@@ -48,7 +48,7 @@ internal class SummaryIcons(list: GlobalVendorList?) {
         private val FEATURES: Map<Int, ImageVector> = mapOf(1 to ConsentIcons.Merge, 2 to ConsentIcons.Devices, 3 to ConsentIcons.SettingsInputAntenna)
         private val CATEGORIES: Map<String, ImageVector> = mapOf(
             "necessary" to ConsentIcons.VerifiedUser, "experience" to ConsentIcons.AutoAwesome, "functionality" to ConsentIcons.Settings,
-            "marketing" to ConsentIcons.Campaign, "measurement" to ConsentIcons.BarChart,
+            "marketing" to ConsentIcons.Campaign, "analytics" to ConsentIcons.BarChart,
         )
         val AD_TECH_PROVIDERS: ImageVector = ConsentIcons.AdsClick
         val CUSTOM_PARTNERS: ImageVector = ConsentIcons.Groups

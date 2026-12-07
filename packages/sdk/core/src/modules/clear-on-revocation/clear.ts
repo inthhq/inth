@@ -4,17 +4,18 @@
  * chunk. `index.ts` is the public entry.
  */
 import type { OptionalConsentCategory } from '../../consent-record/types';
-import { clearTargets } from './targets';
 import type {
 	ClearOnRevocationHandle,
 	ClearOnRevocationOptions,
 	ClearOnRevocationTools,
-} from './types';
+} from './clear-on-revocation.model';
+import { clearTargets } from './clear-targets';
 
 /**
  * Remove configured browser data for denied optional consent categories.
  * Waits for policy resolution, then clears once on attachment and whenever
- * a granted category becomes denied. Draft edits do not trigger cleanup.
+ * a granted category becomes denied, and whenever an operation's gate in
+ * `config.operations` closes. Draft edits do not trigger cleanup.
  * Browser storage failures are ignored so consent changes can still complete.
  *
  * @param tools - Consent evaluation and Inth's storage keys.
@@ -40,12 +41,33 @@ export const createClearOnRevocationWith = (
 	]);
 	const protectedSessionKeys = new Set(tools.ownedSessionStorageKeys);
 	const previous = new Map<OptionalConsentCategory, boolean>();
+	const previousOperations = new Map<string, boolean>();
 	const reconcile = (): void => {
 		const snapshot = kernel.getSnapshot();
-		// Provisional opt-in fallback can deny a valid hydrated choice while
-		// the actual policy is still loading. Deletion cannot be undone.
-		if (snapshot.policyPending) {
+		// Provisional opt-in fallback or a pending userConsent Promise can deny
+		// a valid choice while consent is still settling, and an age hold
+		// closes every gate until the view for the new age arrives. Deletion
+		// cannot be undone, so none counts as a revocation, nor moves what the
+		// next snapshot is compared with.
+		if (
+			snapshot.policyPending ||
+			snapshot.userConsentPending === true ||
+			snapshot.session?.held === true
+		) {
 			return;
+		}
+		for (const [key, targets] of Object.entries(config.operations ?? {})) {
+			const open = snapshot.gates?.get(key)?.open === true;
+			const wasOpen = previousOperations.get(key) === true;
+			previousOperations.set(key, open);
+			if (wasOpen && !open) {
+				clearTargets(
+					targets,
+					protectedKeys,
+					protectedSessionKeys,
+					tools.cookieDomainsOf
+				);
+			}
 		}
 		const { effectivePermissions } = gateState(snapshot);
 		for (const category of tools.optionalConsentCategories) {

@@ -1,0 +1,650 @@
+{
+	"cases": [
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": {
+					"choices": {
+						"publisherConsents": [],
+						"publisherCustomConsents": [],
+						"publisherCustomLegitimateInterests": [],
+						"publisherLegitimateInterests": [],
+						"purposeConsents": [
+							1,
+							2
+						],
+						"purposeLegitimateInterests": [
+							2,
+							7
+						],
+						"purposeObjections": [],
+						"specialFeatureOptIns": [],
+						"vendorConsents": [
+							1
+						],
+						"vendorLegitimateInterests": [
+							1,
+							2
+						],
+						"vendorObjections": []
+					},
+					"tcString": "CQX48QAQX48QAA1AHBENAqFgAMAAAEIAAAwIAAoABMAA.IABM.YAAAAAAAAQAA"
+				},
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_DisclosedVendors": "11",
+					"IABTCF_gdprApplies": 1,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_PublisherCC": "GB",
+					"IABTCF_PublisherConsent": "000000000000000000000000",
+					"IABTCF_PublisherCustomPurposesConsents": "00",
+					"IABTCF_PublisherCustomPurposesLegitimateInterests": "00",
+					"IABTCF_PublisherLegitimateInterests": "000000000000000000000000",
+					"IABTCF_PurposeConsents": "110000000000000000000000",
+					"IABTCF_PurposeLegitimateInterests": "010000100000000000000000",
+					"IABTCF_PurposeOneTreatment": 0,
+					"IABTCF_SpecialFeaturesOptIns": "000000000000",
+					"IABTCF_TCString": "CQX48QAQX48QAA1AHBENAqFgAMAAAEIAAAwIAAoABMAA.IABM.YAAAAAAAAQAA",
+					"IABTCF_UseNonStandardTexts": 0,
+					"IABTCF_VendorConsents": "1",
+					"IABTCF_VendorLegitimateInterests": "11"
+				}
+			},
+			"iabListMaxAgeMs": 604800000,
+			"id": "accept-all",
+			"steps": [
+				{
+					"intent": "all",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": {
+					"choices": {
+						"publisherConsents": [],
+						"publisherCustomConsents": [],
+						"publisherCustomLegitimateInterests": [],
+						"publisherLegitimateInterests": [],
+						"purposeConsents": [],
+						"purposeLegitimateInterests": [],
+						"purposeObjections": [],
+						"specialFeatureOptIns": [],
+						"vendorConsents": [],
+						"vendorLegitimateInterests": [],
+						"vendorObjections": []
+					},
+					"tcString": "CQX48QAQX48QAA1AHBENAqFgAAAAAAAAAAwIAAAAAAAA.IABM.YAAAAAAAAQAA"
+				},
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_DisclosedVendors": "11",
+					"IABTCF_gdprApplies": 1,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_PublisherCC": "GB",
+					"IABTCF_PublisherConsent": "000000000000000000000000",
+					"IABTCF_PublisherCustomPurposesConsents": "00",
+					"IABTCF_PublisherCustomPurposesLegitimateInterests": "00",
+					"IABTCF_PublisherLegitimateInterests": "000000000000000000000000",
+					"IABTCF_PurposeConsents": "000000000000000000000000",
+					"IABTCF_PurposeLegitimateInterests": "000000000000000000000000",
+					"IABTCF_PurposeOneTreatment": 0,
+					"IABTCF_SpecialFeaturesOptIns": "000000000000",
+					"IABTCF_TCString": "CQX48QAQX48QAA1AHBENAqFgAAAAAAAAAAwIAAAAAAAA.IABM.YAAAAAAAAQAA",
+					"IABTCF_UseNonStandardTexts": 0,
+					"IABTCF_VendorConsents": "",
+					"IABTCF_VendorLegitimateInterests": ""
+				}
+			},
+			"iabListMaxAgeMs": 604800000,
+			"id": "necessary-only",
+			"steps": [
+				{
+					"intent": "necessary",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": {
+					"choices": {
+						"publisherConsents": [],
+						"publisherCustomConsents": [],
+						"publisherCustomLegitimateInterests": [],
+						"publisherLegitimateInterests": [],
+						"purposeConsents": [],
+						"purposeLegitimateInterests": [],
+						"purposeObjections": [],
+						"specialFeatureOptIns": [],
+						"vendorConsents": [],
+						"vendorLegitimateInterests": [],
+						"vendorObjections": []
+					},
+					"tcString": "CQX48QAQX48QAA1AHBENAqFgAAAAAAAAAAwIAAAAAAAA.IABM.YAAAAAAAAQAA"
+				},
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_DisclosedVendors": "11",
+					"IABTCF_gdprApplies": 1,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_PublisherCC": "GB",
+					"IABTCF_PublisherConsent": "000000000000000000000000",
+					"IABTCF_PublisherCustomPurposesConsents": "00",
+					"IABTCF_PublisherCustomPurposesLegitimateInterests": "00",
+					"IABTCF_PublisherLegitimateInterests": "000000000000000000000000",
+					"IABTCF_PurposeConsents": "000000000000000000000000",
+					"IABTCF_PurposeLegitimateInterests": "000000000000000000000000",
+					"IABTCF_PurposeOneTreatment": 0,
+					"IABTCF_SpecialFeaturesOptIns": "000000000000",
+					"IABTCF_TCString": "CQX48QAQX48QAA1AHBENAqFgAAAAAAAAAAwIAAAAAAAA.IABM.YAAAAAAAAQAA",
+					"IABTCF_UseNonStandardTexts": 0,
+					"IABTCF_VendorConsents": "",
+					"IABTCF_VendorLegitimateInterests": ""
+				}
+			},
+			"iabListMaxAgeMs": 604800000,
+			"id": "necessary-only-after-accept-all",
+			"steps": [
+				{
+					"intent": "all",
+					"kind": "save"
+				},
+				{
+					"kind": "advanceClock",
+					"ms": 1000
+				},
+				{
+					"intent": "necessary",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": {
+					"choices": {
+						"publisherConsents": [],
+						"publisherCustomConsents": [
+							2
+						],
+						"publisherCustomLegitimateInterests": [],
+						"publisherLegitimateInterests": [],
+						"purposeConsents": [
+							1
+						],
+						"purposeLegitimateInterests": [
+							7
+						],
+						"purposeObjections": [
+							2
+						],
+						"specialFeatureOptIns": [
+							1
+						],
+						"vendorConsents": [
+							1
+						],
+						"vendorLegitimateInterests": [],
+						"vendorObjections": [
+							2
+						]
+					},
+					"tcString": "CQX48QAQX48QAA1AHBENAqFoAIAAAAIAAAwIAAoAAAAA.IABM.YAAAAAAAASAA"
+				},
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_DisclosedVendors": "11",
+					"IABTCF_gdprApplies": 1,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_PublisherCC": "GB",
+					"IABTCF_PublisherConsent": "000000000000000000000000",
+					"IABTCF_PublisherCustomPurposesConsents": "01",
+					"IABTCF_PublisherCustomPurposesLegitimateInterests": "00",
+					"IABTCF_PublisherLegitimateInterests": "000000000000000000000000",
+					"IABTCF_PurposeConsents": "100000000000000000000000",
+					"IABTCF_PurposeLegitimateInterests": "000000100000000000000000",
+					"IABTCF_PurposeOneTreatment": 0,
+					"IABTCF_SpecialFeaturesOptIns": "100000000000",
+					"IABTCF_TCString": "CQX48QAQX48QAA1AHBENAqFoAIAAAAIAAAwIAAoAAAAA.IABM.YAAAAAAAASAA",
+					"IABTCF_UseNonStandardTexts": 0,
+					"IABTCF_VendorConsents": "1",
+					"IABTCF_VendorLegitimateInterests": ""
+				}
+			},
+			"iabListMaxAgeMs": 604800000,
+			"id": "custom-iab-save",
+			"steps": [
+				{
+					"categories": {
+						"marketing": true
+					},
+					"choices": {
+						"publisherConsents": [],
+						"publisherCustomConsents": [
+							2
+						],
+						"publisherCustomLegitimateInterests": [],
+						"publisherLegitimateInterests": [],
+						"purposeConsents": [
+							1
+						],
+						"purposeLegitimateInterests": [
+							7
+						],
+						"purposeObjections": [
+							2
+						],
+						"specialFeatureOptIns": [
+							1
+						],
+						"vendorConsents": [
+							1
+						],
+						"vendorLegitimateInterests": [],
+						"vendorObjections": [
+							2
+						]
+					},
+					"intent": "iab",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": [
+					{
+						"purposeId": 2,
+						"type": 1,
+						"vendorIds": [
+							2
+						]
+					}
+				]
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": {
+					"choices": {
+						"publisherConsents": [
+							2
+						],
+						"publisherCustomConsents": [],
+						"publisherCustomLegitimateInterests": [],
+						"publisherLegitimateInterests": [],
+						"purposeConsents": [
+							2
+						],
+						"purposeLegitimateInterests": [],
+						"purposeObjections": [],
+						"specialFeatureOptIns": [],
+						"vendorConsents": [
+							2
+						],
+						"vendorLegitimateInterests": [],
+						"vendorObjections": []
+					},
+					"tcString": "CQX48QAQX48QAA1AHBENAqFgAEAAAAAAAAwIABEAAAAISACAAIAA.IABM.aAAAAAAAAQAA"
+				},
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_DisclosedVendors": "11",
+					"IABTCF_gdprApplies": 1,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_PublisherCC": "GB",
+					"IABTCF_PublisherConsent": "010000000000000000000000",
+					"IABTCF_PublisherCustomPurposesConsents": "00",
+					"IABTCF_PublisherCustomPurposesLegitimateInterests": "00",
+					"IABTCF_PublisherLegitimateInterests": "000000000000000000000000",
+					"IABTCF_PublisherRestrictions2": "_1",
+					"IABTCF_PurposeConsents": "010000000000000000000000",
+					"IABTCF_PurposeLegitimateInterests": "000000000000000000000000",
+					"IABTCF_PurposeOneTreatment": 0,
+					"IABTCF_SpecialFeaturesOptIns": "000000000000",
+					"IABTCF_TCString": "CQX48QAQX48QAA1AHBENAqFgAEAAAAAAAAwIABEAAAAISACAAIAA.IABM.aAAAAAAAAQAA",
+					"IABTCF_UseNonStandardTexts": 0,
+					"IABTCF_VendorConsents": "01",
+					"IABTCF_VendorLegitimateInterests": ""
+				}
+			},
+			"iabListMaxAgeMs": 604800000,
+			"id": "custom-iab-save-with-restriction",
+			"steps": [
+				{
+					"categories": {
+						"marketing": true
+					},
+					"choices": {
+						"publisherConsents": [
+							2
+						],
+						"publisherCustomConsents": [],
+						"publisherCustomLegitimateInterests": [],
+						"publisherLegitimateInterests": [],
+						"purposeConsents": [
+							2
+						],
+						"purposeLegitimateInterests": [],
+						"purposeObjections": [],
+						"specialFeatureOptIns": [],
+						"vendorConsents": [
+							2
+						],
+						"vendorLegitimateInterests": [],
+						"vendorObjections": []
+					},
+					"intent": "iab",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": "iab-list-stale",
+				"iabConsent": null,
+				"ok": false,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_gdprApplies": 1
+				}
+			},
+			"iabListMaxAgeMs": 1000,
+			"id": "stale-vendor-list-refuses-accept-all",
+			"steps": [
+				{
+					"kind": "advanceClock",
+					"ms": 1000
+				},
+				{
+					"intent": "all",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": "iab-list-stale",
+				"iabConsent": null,
+				"ok": false,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_gdprApplies": 1
+				}
+			},
+			"iabListMaxAgeMs": 1000,
+			"id": "stale-vendor-list-refuses-custom-iab-save",
+			"steps": [
+				{
+					"kind": "advanceClock",
+					"ms": 1000
+				},
+				{
+					"categories": {
+						"marketing": true
+					},
+					"choices": {
+						"publisherConsents": [],
+						"publisherCustomConsents": [
+							2
+						],
+						"publisherCustomLegitimateInterests": [],
+						"publisherLegitimateInterests": [],
+						"purposeConsents": [
+							1
+						],
+						"purposeLegitimateInterests": [
+							7
+						],
+						"purposeObjections": [
+							2
+						],
+						"specialFeatureOptIns": [
+							1
+						],
+						"vendorConsents": [
+							1
+						],
+						"vendorLegitimateInterests": [],
+						"vendorObjections": [
+							2
+						]
+					},
+					"intent": "iab",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": null,
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_gdprApplies": 1
+				}
+			},
+			"iabListMaxAgeMs": 1000,
+			"id": "stale-vendor-list-necessary-only",
+			"steps": [
+				{
+					"kind": "advanceClock",
+					"ms": 1000
+				},
+				{
+					"intent": "necessary",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": null,
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_gdprApplies": 1
+				}
+			},
+			"iabListMaxAgeMs": 1000,
+			"id": "stale-vendor-list-necessary-only-after-accept-all",
+			"steps": [
+				{
+					"intent": "all",
+					"kind": "save"
+				},
+				{
+					"kind": "advanceClock",
+					"ms": 1000
+				},
+				{
+					"intent": "necessary",
+					"kind": "save"
+				}
+			]
+		}
+	],
+	"description": "Shared IAB TCF ConsentCore save cases replayed by both Swift and Android. Each case boots a core over gvl and configuration, runs steps in order, and checks the final save outcome, published IAB consent, and IABTCF_* storage bus keys.",
+	"gvl": {
+		"features": {},
+		"gvlSpecificationVersion": 2,
+		"lastUpdated": "2025-09-17T00:00:00Z",
+		"purposes": {
+			"1": {
+				"description": "Purpose 1",
+				"id": 1,
+				"name": "Purpose 1"
+			},
+			"2": {
+				"description": "Purpose 2",
+				"id": 2,
+				"name": "Purpose 2"
+			},
+			"7": {
+				"description": "Purpose 7",
+				"id": 7,
+				"name": "Purpose 7"
+			}
+		},
+		"specialFeatures": {
+			"1": {
+				"description": "Purpose 1",
+				"id": 1,
+				"name": "Purpose 1"
+			}
+		},
+		"specialPurposes": {},
+		"stacks": {},
+		"tcfPolicyVersion": 5,
+		"vendorListVersion": 42,
+		"vendors": {
+			"1": {
+				"cookieMaxAgeSeconds": 0,
+				"features": [],
+				"flexiblePurposes": [
+					2
+				],
+				"id": 1,
+				"legIntPurposes": [
+					2
+				],
+				"name": "Vendor 1",
+				"policyUrl": "https://vendor.example/privacy",
+				"purposes": [
+					1,
+					2
+				],
+				"specialFeatures": [],
+				"specialPurposes": [],
+				"usesCookies": false,
+				"usesNonCookieAccess": false
+			},
+			"2": {
+				"cookieMaxAgeSeconds": 0,
+				"features": [],
+				"flexiblePurposes": [
+					2
+				],
+				"id": 2,
+				"legIntPurposes": [
+					2,
+					7
+				],
+				"name": "Vendor 2",
+				"policyUrl": "https://vendor.example/privacy",
+				"purposes": [],
+				"specialFeatures": [],
+				"specialPurposes": [],
+				"usesCookies": false,
+				"usesNonCookieAccess": false
+			}
+		}
+	},
+	"now": 1758100000000,
+	"oracle": {
+		"package": "@iabtechlabtcf/core",
+		"version": "1.5.22"
+	}
+}

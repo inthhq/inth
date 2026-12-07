@@ -1,5 +1,5 @@
 /**
- * `@inth/angular/provider`: the banner and the dialog in one tag.
+ * `@inth/angular/provider`: the stock consent banner and optional trigger in one tag.
  *
  * @packageDocumentation
  */

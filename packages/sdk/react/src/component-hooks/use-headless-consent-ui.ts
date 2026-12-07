@@ -1,29 +1,15 @@
 'use client';
 
-import {
-	actionAppearanceFromTheme,
-	resolveConsentPresentation,
-} from '@inth/sdk/engine';
 import type {
 	ConsentPresentation,
 	PresentationAction,
 	ResolvedConsentPresentation,
 } from '@inth/sdk/engine';
-import { useCallback, useContext, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
-import { GlobalThemeContext } from '../context/theme-context';
+import { useSessionSurface } from '../context/session-surface-context';
 import { useConsentSaveAction } from '../draft-context';
-import {
-	useActiveUI,
-	useDismissNotice,
-	usePolicyRule,
-	useResolvedPresentation,
-	useSetActiveUI,
-} from '../hooks';
-import { useTheme } from '../hooks/use-theme';
-
-/** Replaced by the app's bundler; see the diagnostics effect below. */
-declare const process: { env: { NODE_ENV?: string } };
+import { useActiveUI, useDismissNotice, useSetActiveUI } from '../hooks';
 
 export type HeadlessConsentSurface = 'banner' | 'dialog';
 export type HeadlessConsentSurfaceAction = PresentationAction;
@@ -46,78 +32,85 @@ export interface HeadlessConsentSurfaceState<
 export type HeadlessConsentBannerState = HeadlessConsentSurfaceState;
 export type HeadlessConsentDialogState = HeadlessConsentSurfaceState;
 
-/** Resolve required controls with optional component-level presentation. */
+const EMPTY_ACTIONS: PresentationAction[] = [];
+const EMPTY_GROUPS: PresentationAction[][] = [];
+const EMPTY_DIAGNOSTICS: ResolvedConsentPresentation['diagnostics'] = [];
+const EMPTY_RIGHTS: ResolvedConsentPresentation['rights'] = [];
+const EMPTY_PREF_CONTROLS: ResolvedConsentPresentation['preferenceControls'] =
+	[];
+
+/** Resolve required controls from the policies session envelope. */
 export const useHeadlessConsentUI = function useHeadlessConsentUI(
-	overrides?: ConsentPresentation
+	_overrides?: ConsentPresentation
 ) {
 	const activeUI = useActiveUI();
-	const policy = usePolicyRule();
-	const configuredPresentation = useResolvedPresentation();
-	const globalTheme = useContext(GlobalThemeContext);
-	const presentation = useMemo(
-		() => ({
-			preferences: {
-				scrollLock: globalTheme.scrollLock,
-				trapFocus: globalTheme.trapFocus,
-				...configuredPresentation?.preferences,
-			},
-			prompt: {
-				scrollLock: globalTheme.scrollLock,
-				trapFocus: globalTheme.trapFocus,
-				...configuredPresentation?.prompt,
-			},
-		}),
-		[configuredPresentation, globalTheme.scrollLock, globalTheme.trapFocus]
-	);
-	const { theme } = useTheme();
-	const appearance = useMemo(() => actionAppearanceFromTheme(theme), [theme]);
 	const saveConsents = useConsentSaveAction();
 	const dismissNotice = useDismissNotice();
 	const setActiveUI = useSetActiveUI();
-	const banner = useMemo(
-		() => ({
-			...resolveConsentPresentation({
-				actionAppearance: appearance,
-				override: overrides?.prompt,
-				policy,
-				presentation,
-				surface: 'prompt',
-			}),
-			isVisible: activeUI === 'banner',
-		}),
-		[policy, presentation, overrides?.prompt, activeUI, appearance]
-	);
-	const dialog = useMemo(
-		() => ({
-			...resolveConsentPresentation({
-				actionAppearance: appearance,
-				override: overrides?.preferences,
-				policy,
-				presentation,
-				surface: 'preferences',
-			}),
+	const session = useSessionSurface();
+
+	const banner = useMemo<HeadlessConsentBannerState>(() => {
+		const first = session?.first;
+		const ordered = first?.orderedActions ?? EMPTY_ACTIONS;
+		return {
+			actionGroups: first?.actionGroups ?? EMPTY_GROUPS,
+			allowedActions: ordered,
+			blocking: session?.blocking ?? false,
+			buttonWidth: 'fill',
+			container: (session?.layout ??
+				null) as ResolvedConsentPresentation['container'],
+			diagnostics: EMPTY_DIAGNOSTICS,
+			direction: 'row',
+			equivalentActions: EMPTY_GROUPS,
+			isVisible:
+				session !== null && session.banner !== null && activeUI !== 'dialog',
+			optOutLink: 'do-not-sell',
+			orderedActions: ordered,
+			preferenceControls: EMPTY_PREF_CONTROLS,
+			primaryActions: first?.primaryActions ?? EMPTY_ACTIONS,
+			requiredActions: ordered,
+			rights: EMPTY_RIGHTS,
+			shouldFillActions: false,
+			uiProfile: 'balanced',
+		};
+	}, [session, activeUI]);
+
+	const dialog = useMemo<HeadlessConsentDialogState>(() => {
+		const settings = session?.settings;
+		const ordered = settings?.orderedActions ?? EMPTY_ACTIONS;
+		return {
+			actionGroups: settings?.actionGroups ?? EMPTY_GROUPS,
+			allowedActions: ordered,
+			blocking: false,
+			buttonWidth: 'fill',
+			container: null,
+			diagnostics: EMPTY_DIAGNOSTICS,
+			direction: 'row',
+			equivalentActions: EMPTY_GROUPS,
 			isVisible: activeUI === 'dialog',
-		}),
-		[policy, presentation, overrides?.preferences, activeUI, appearance]
-	);
-	useEffect(() => {
-		// `globalThis.process` would hide this from the bundler's replacement
-		// and print the diagnostics in production.
-		if (process.env.NODE_ENV === 'production') {
-			return;
-		}
-		for (const diagnostic of [...banner.diagnostics, ...dialog.diagnostics]) {
-			console.warn(
-				`inth presentation: ${diagnostic.message}`,
-				diagnostic.actions
-			);
-		}
-	}, [banner.diagnostics, dialog.diagnostics]);
+			optOutLink: 'do-not-sell',
+			orderedActions: ordered,
+			preferenceControls: EMPTY_PREF_CONTROLS,
+			primaryActions: settings?.primaryActions ?? EMPTY_ACTIONS,
+			requiredActions: ordered,
+			rights: EMPTY_RIGHTS,
+			shouldFillActions: false,
+			uiProfile: 'balanced',
+		};
+	}, [session, activeUI]);
+
 	const openBanner = useCallback(() => setActiveUI('banner'), [setActiveUI]);
 	const openDialog = useCallback(() => setActiveUI('dialog'), [setActiveUI]);
 	const closeUI = useCallback(() => setActiveUI('none'), [setActiveUI]);
 	const performAction = useCallback(
 		(action: PresentationAction) => {
+			if (session) {
+				const actions =
+					activeUI === 'dialog'
+						? session.actions
+						: (session.banner?.actions ?? session.actions);
+				return actions.as('custom-ui').act(action, session.host);
+			}
 			switch (action) {
 				case 'accept':
 					return saveConsents('all');
@@ -133,8 +126,9 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 					return undefined;
 			}
 		},
-		[saveConsents, dismissNotice, setActiveUI]
+		[saveConsents, dismissNotice, setActiveUI, session, activeUI]
 	);
+
 	return {
 		activeUI,
 		banner,

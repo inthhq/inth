@@ -4,6 +4,19 @@
  * helpers.
  */
 
+/** A scheme that can take over the class and let go of it again. */
+interface ColorScheme {
+	apply: () => void;
+	stop: () => void;
+}
+
+/**
+ * Every live scheme, oldest first. Only the newest acts on `<html>`, so two
+ * providers never fight over the class; when it goes, the one before it
+ * takes over, and the last one takes the class off.
+ */
+const schemes: ColorScheme[] = [];
+
 /**
  * Manages color scheme preferences.
  *
@@ -21,14 +34,14 @@ export const setupColorScheme = function setupColorScheme(
 	if (colorScheme === null || typeof document === 'undefined') {
 		return () => undefined;
 	}
+	const root = document.documentElement;
 	const systemDarkQuery =
 		typeof window.matchMedia === 'function'
 			? window.matchMedia('(prefers-color-scheme: dark)')
 			: undefined;
-	const defaultDarkQuery = document.documentElement.classList.contains('dark');
 
 	const updateSystemColorScheme = (e: { matches: boolean }) => {
-		document.documentElement.classList.toggle('inth-dark', e.matches);
+		root.classList.toggle('inth-dark', e.matches);
 	};
 
 	const updateDefaultColorScheme = (mutationList: MutationRecord[]) => {
@@ -37,45 +50,64 @@ export const setupColorScheme = function setupColorScheme(
 				mutation.type === 'attributes' &&
 				mutation.attributeName === 'class'
 			) {
-				const darkExists = document.documentElement.classList.contains('dark');
-				document.documentElement.classList.toggle('inth-dark', darkExists);
+				root.classList.toggle('inth-dark', root.classList.contains('dark'));
 			}
 		}
 	};
 
 	const observer = new MutationObserver(updateDefaultColorScheme);
 
-	const apply = () => {
-		switch (colorScheme) {
-			case 'light': {
-				document.documentElement.classList.remove('inth-dark');
-				break;
+	const scheme: ColorScheme = {
+		apply() {
+			switch (colorScheme) {
+				case 'light': {
+					root.classList.remove('inth-dark');
+					break;
+				}
+				case 'dark': {
+					root.classList.add('inth-dark');
+					break;
+				}
+				case 'system': {
+					updateSystemColorScheme(systemDarkQuery ?? { matches: false });
+					systemDarkQuery?.addEventListener('change', updateSystemColorScheme);
+					break;
+				}
+				default: {
+					root.classList.toggle('inth-dark', root.classList.contains('dark'));
+					observer.observe(root, { attributes: true });
+					break;
+				}
 			}
-			case 'dark': {
-				document.documentElement.classList.add('inth-dark');
-				break;
-			}
-			case 'system': {
-				updateSystemColorScheme(systemDarkQuery ?? { matches: false });
-				systemDarkQuery?.addEventListener('change', updateSystemColorScheme);
-				break;
-			}
-			default: {
-				document.documentElement.classList.toggle(
-					'inth-dark',
-					defaultDarkQuery
-				);
-				observer.observe(document.documentElement, { attributes: true });
-				break;
-			}
-		}
+		},
+		stop() {
+			systemDarkQuery?.removeEventListener('change', updateSystemColorScheme);
+			observer.disconnect();
+		},
 	};
 
-	apply();
+	schemes.at(-1)?.stop();
+	schemes.push(scheme);
+	scheme.apply();
 
+	let released = false;
 	return () => {
-		systemDarkQuery?.removeEventListener('change', updateSystemColorScheme);
-		observer.disconnect();
+		if (released) {
+			return;
+		}
+		released = true;
+		const newest = schemes.at(-1) === scheme;
+		schemes.splice(schemes.indexOf(scheme), 1);
+		if (!newest) {
+			return;
+		}
+		scheme.stop();
+		const previous = schemes.at(-1);
+		if (previous) {
+			previous.apply();
+		} else {
+			root.classList.remove('inth-dark');
+		}
 	};
 };
 

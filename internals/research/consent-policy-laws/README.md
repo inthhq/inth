@@ -5,7 +5,7 @@ the linked legislation and regulator guidance. The implementation follow-up adds
 presets, generic preference labels and missing-subdivision handling.
 The [verification resolutions](verification-resolutions.md) record the subsequent
 matcher, refusal and source corrections. The
-[public preset guide](../../../packages/sdk/docs/frameworks/javascript/concepts/policy-presets.mdx)
+[public policies guide](../../../packages/sdk/docs/concepts/policies.mdx)
 describes current behavior. Mixed-purpose defaults, timed deemed consent
 and independent legal permissions remain outside these presets. It replaces the earlier assumption that adding an
 opt-in country helper amounts to establishing that country's banner rules.
@@ -67,7 +67,7 @@ variant can replace a legally required consent.
 | Indonesia | Law 27/2022 | Opt-in; assessed alternative-basis recipe | Choice / no prompt |
 | Philippines | Data Privacy Act + NPC circulars | Opt-in; assessed alternative-basis recipe | Choice / no prompt |
 | Vietnam | Law 91/2025 + Decree 356/2025 | Opt-in for personal tracking/behavioral ads | Choice |
-| Brunei | PDPO 2025, substantive duties from 2026 | Opt-in; assessed exception recipe | Choice / depends on recipe |
+| Brunei | PDPO 2025, substantive settings from 2026 | Opt-in; assessed exception recipe | Choice / depends on recipe |
 | Laos | Electronic Data Protection Law | Approval-based starter, local interpretation needed | Choice |
 | UAE federal | Federal Decree-Law 45/2021 | Federal opt-in starter, transition status unresolved | Choice |
 | DIFC | DIFC Data Protection Law + Regulation 9 | Separate business-selected opt-in profile | Choice |

@@ -1,10 +1,10 @@
-import { isVendorAllowed } from '@inth/sdk/engine';
-
-import { useGateSelector } from '../kernel-selector';
+import { useHas } from './use-has';
 
 /**
  * Whether one vendor may load: it is declared, its category condition
- * passes, and outside IAB the visitor has not turned it off.
+ * passes, and outside IAB the visitor has not turned it off. Under
+ * contract 2 the vendor id is a service id, and this is
+ * `useHas({ service: vendorId })`.
  *
  * @param vendorId - Vendor id as declared in `vendors`, on a script or by
  * the backend.
@@ -14,5 +14,5 @@ import { useGateSelector } from '../kernel-selector';
 export const useVendorAllowed = function useVendorAllowed(
 	vendorId: string
 ): boolean {
-	return useGateSelector((snap, now) => isVendorAllowed(snap, vendorId, now));
+	return useHas({ service: vendorId });
 };

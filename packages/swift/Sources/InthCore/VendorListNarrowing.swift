@@ -1,7 +1,7 @@
 // A publisher's vendor scope, applied to a list that arrived whole.
 //
 // Two web functions do this job, and both are the oracle here: `narrowGVLToVendors` in
-// `packages/sdk/iab/src/tcf/fetch-gvl.ts`, and `narrowToVendorIds` in
+// `packages/sdk/iab/src/tcf/gvl-narrowing.model.ts`, and `narrowToVendorIds` in
 // `packages/backend/src/http/gvl.ts`. Both exist because the scope cannot always travel
 // with the document. The GVL endpoint applies `vendorIds` as a filter, which is what keeps
 // a scoped publisher off the full list, but the filter only travels so far: the backend
@@ -15,12 +15,8 @@
 //
 // This file narrows a decoded list rather than the served bytes, for the same reason the
 // web narrows a parsed object: by the time the core has a vendor list it holds a
-// ``GlobalVendorList``, and `StoredEnvelope` writes what that value contains. One prune on
-// the value therefore reaches the snapshot, the bridge JSON, and the envelope built from
-// both. A second prune on raw JSON would not be a safety net on top of that, it would be a
-// second answer -- and `StoredEnvelope` refuses an envelope whose stored key paths do not
-// come back out of the typed value, so raw bytes pruned out of step with the value they
-// were read from is the one edit that turns a stored list into nothing stored.
+// ``GlobalVendorList``, and one prune on the value reaches the snapshot, the bridge JSON
+// and the vendor storage bus alike.
 
 extension GlobalVendorList {
     /// The list with ``vendors`` kept down to `vendorIds`, and every other field untouched.

@@ -1,0 +1,42 @@
+---
+title: PrivacyChoicesLink
+description: Add a server-rendered PrivacyChoicesLink to your SvelteKit footer so visitors can reopen ConsentBanner in settings.
+group: frameworks
+---
+
+Add a footer link that reopens `ConsentBanner` in settings. Its label comes
+from the visitor's policy. It shows the California Privacy Protection Agency
+opt-out icon only when a right in the policy asks for it, as California's does.
+
+## Add the link to your footer
+
+Import `PrivacyChoicesLink` from `@inth/svelte` and render it in your root
+layout inside `InthProvider`:
+
+{/* example: fragment */}
+
+```svelte title="src/routes/+layout.svelte"
+<script lang="ts">
+	import { ConsentBanner, PrivacyChoicesLink } from '@inth/svelte';
+	import { InthProvider } from '@inth/svelte/kit';
+
+	let { children, data } = $props();
+</script>
+
+<InthProvider state={data.consent}>
+	{@render children()}
+	<footer>
+		<nav aria-label="Legal">
+			<a href="/privacy">Privacy policy</a>
+			<a href="/terms">Terms</a>
+			<PrivacyChoicesLink class="footer-link" />
+		</nav>
+	</footer>
+	<ConsentBanner />
+</InthProvider>
+```
+
+With server-resolved consent, the link renders in the server HTML. On
+prerendered pages, it appears after hydration once the policy resolves.
+
+<include src="../../../shared/svelte/components/privacy-choices-link.mdx" />

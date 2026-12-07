@@ -6,50 +6,65 @@ interface BundledModule {
 	modules?: BundledModule[];
 }
 
-const COMMON_EXCLUSIONS = [
-	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/(?:client|global|transports\/manifest)\.[jt]s(?:$|[?|])/u,
-	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/transports\/manifest[^/]*\.[jt]s(?:$|[?|])/u,
-];
-/** The testing transport, its policy pack and the offline resolver. */
-const TESTING_ONLY = [
-	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:transports\/(?:offline|testing)|testing)\.[jt]s(?:$|[?|])/u,
-	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/(?:policy-rules|testing-global)\.[jt]s(?:$|[?|])/u,
-	/\/(?:packages\/(?:sdk\/)?schema|@inth\/sdk-schema)\/(?:src|dist)\/shared\/policy-rule-presets\.[jt]s(?:$|[?|])/u,
-];
-const HOSTED_EXCLUSIONS = [
-	...COMMON_EXCLUSIONS,
-	...TESTING_ONLY,
-	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/policy-rules\.[jt]s(?:$|[?|])/u,
-	/\/(?:packages\/(?:sdk\/)?schema|@inth\/sdk-schema)\/(?:src|dist)\/shared\/(?:policy-rule-presets|policy-resolution|policy-rule|policy-rule-fingerprint)\.[jt]s(?:$|[?|])/u,
-];
-const TESTING_EXCLUSIONS = [
-	...COMMON_EXCLUSIONS,
-	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/transports\/(?:hosted[^/]*|mode)\.[jt]s(?:$|[?|])/u,
-];
 /**
- * The files the init script runs before the engine: hosted, and without
- * the experiment controller. `libs/experiment.ts` holds its `import()`,
- * which a one-file script build keeps even when nothing calls it.
+ * Legacy contract-1 engine, transports, and page-side policy rule evaluator
+ * that must never enter any policies-session browser bundle.
  */
-const INIT_EXCLUSIONS = [
-	...HOSTED_EXCLUSIONS,
-	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/libs\/experiment(?:-assignment|-engine)?\.[jt]s(?:$|[?|])/u,
+const CONTRACT_ONE_EXCLUSIONS = [
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/kernel\/index\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/transports\/v1\/(?:hosted|records|manifest)\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/transports\/(?:offline|manifest-browser)\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/modules\/persistence\/mount\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?schema|@inth\/sdk-schema)\/(?:src|dist)\/shared\/policy\/(?:policy-rule-presets|policy-resolution\.model|policy-rule\.model)\.[jt]s(?:$|[?|])/u,
 ];
 
-type BoundaryMode = 'hosted' | 'init' | 'production' | 'testing';
+/** The policies stock UI (`ui/session-ui.ts`, `ui/session/`) lives in `inth.session.js` and `inth.testing.js`. */
+const SESSION_UI = [
+	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/ui\/session(?:-ui\.[jt]s(?:$|[?|])|\/)/u,
+	/\/(?:packages\/(?:sdk\/)?ui|@inth\/sdk-ui)\/(?:src|dist)\/utils\/envelope-[^/]+\.[jt]s(?:$|[?|])/u,
+];
+
+/** Testing transport must never enter production bundles. */
+const TESTING_ONLY = [
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:session-testing|transports\/testing|testing)\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/(?:testing|testing-global)\.[jt]s(?:$|[?|])/u,
+];
+
+const HOSTED_EXCLUSIONS = [
+	...CONTRACT_ONE_EXCLUSIONS,
+	...TESTING_ONLY,
+	...SESSION_UI,
+	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/(?:client|global|transports\/manifest)\.[jt]s(?:$|[?|])/u,
+];
+
+const PRODUCTION_EXCLUSIONS = [
+	...CONTRACT_ONE_EXCLUSIONS,
+	...TESTING_ONLY,
+	...SESSION_UI,
+];
+
+const SESSION_EXCLUSIONS = [
+	...CONTRACT_ONE_EXCLUSIONS,
+	...TESTING_ONLY,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:kernel|transports|runtime\/session-runtime)\//u,
+];
+
+const TESTING_EXCLUSIONS = [...CONTRACT_ONE_EXCLUSIONS];
+
+type BoundaryMode = 'hosted' | 'production' | 'session' | 'testing';
 
 const EXCLUSIONS: Record<BoundaryMode, RegExp[]> = {
 	hosted: HOSTED_EXCLUSIONS,
-	init: INIT_EXCLUSIONS,
-	production: TESTING_ONLY,
+	production: PRODUCTION_EXCLUSIONS,
+	session: SESSION_EXCLUSIONS,
 	testing: TESTING_EXCLUSIONS,
 };
 
 const assertModules = function assertModules(
 	mode: BoundaryMode,
-	modules: readonly BundledModule[]
+	modules: readonly BundledModule[],
+	exclusions: readonly RegExp[] = EXCLUSIONS[mode]
 ): void {
-	const exclusions = EXCLUSIONS[mode];
 	for (const module of modules) {
 		const id = (module.nameForCondition ?? module.identifier ?? '').replaceAll(
 			'\\',
@@ -61,17 +76,13 @@ const assertModules = function assertModules(
 			);
 		}
 		if (module.modules) {
-			assertModules(mode, module.modules);
+			assertModules(mode, module.modules, exclusions);
 		}
 	}
 };
 
 /**
  * Check emitted chunks after tree shaking, including concatenated modules.
- * Parsed but unused barrel exports do not count as bundled code.
- *
- * @param mode - The bundle's supported transport.
- * @returns A build plugin that fails if another mode enters the output.
  */
 export const modeBundleBoundary = (
 	mode: BoundaryMode
@@ -96,7 +107,7 @@ export const modeBundleBoundary = (
 				orphanModules: true,
 			});
 			for (const chunk of output.chunks ?? []) {
-				assertModules(mode, chunk.modules ?? []);
+				assertModules(mode, chunk.modules ?? [], EXCLUSIONS[mode]);
 			}
 		});
 	},

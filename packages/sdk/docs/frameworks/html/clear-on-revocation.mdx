@@ -17,7 +17,7 @@ call before `inth.js`. When a category is denied, Inth deletes its entries:
   window.inth = window.inth || [];
   inth.push(['config', {
     clearOnRevocation: {
-      measurement: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
+      analytics: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
       marketing: { cookies: ['_fbp'], sessionStorage: ['campaign-id'] },
     },
   }]);

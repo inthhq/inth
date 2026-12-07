@@ -34,25 +34,15 @@ import type {
 	ProcessedVendor,
 } from '@inth/sdk/iab/headless';
 import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
-import styles from '@inth/sdk/ui/styles/components/iab-consent-dialog';
+import buttonStyles from '@inth/sdk/ui/styles/components/button';
+import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
-import { switchVariants } from '@inth/sdk/ui/styles/primitives';
 
-import {
-	ChevronDownIcon,
-	CloseIcon,
-	ExternalLinkIcon,
-	GlobeIcon,
-	LayersIcon,
-	LegitimateInterestIcon,
-	LockIcon,
-	SearchIcon,
-	ShareIcon,
-} from './iab-icons';
+import { ChevronRightIcon } from './chevron-right-icon';
+import { ExternalLinkIcon } from './external-link-icon';
 import { PREFERENCE_ITEM, SWITCH } from './iab-purpose-item';
 import type { IABVendorChoice } from './iab-purpose-item';
-
-const sw = switchVariants();
 
 /** An ad tech provider's consent choice. */
 export interface IABAdTechProviderChoice {
@@ -131,80 +121,54 @@ const lookup = function lookup(
 		...PREFERENCE_ITEM,
 		...SWITCH,
 		NgTemplateOutlet,
-		ChevronDownIcon,
-		CloseIcon,
+		ChevronRightIcon,
 		ExternalLinkIcon,
-		GlobeIcon,
-		LayersIcon,
-		LegitimateInterestIcon,
-		LockIcon,
-		SearchIcon,
-		ShareIcon,
 	],
 	selector: 'inth-iab-vendor-list',
 	template: `
 		@let t = iabT().preferenceCenter;
 		<div>
 			@if (selectedVendorId() !== null) {
-				<div [class]="cls(styles.selectedVendorBanner)">
-					<p [class]="cls(styles.selectedVendorText)">
-						{{ iabT().common.showingSelectedVendor }}
-					</p>
+				<div [class]="cls(iabStyles.selectedBanner)">
+					<span>{{ iabT().common.showingSelectedVendor }}</span>
 					<button
 						type="button"
 						(click)="clearSelection.emit()"
-						[class]="cls(styles.clearSelectionButton)"
+						[class]="cls(iabStyles.selectedBannerClear)"
 					>
-						<svg
-							inth-close-icon
-							[class]="cls(styles.clearIcon)"
-							width="16"
-							height="16"
-						></svg>
 						{{ iabT().common.clearSelection }}
 					</button>
 				</div>
 			} @else {
-				<div [class]="cls(styles.vendorListHeader)">
-					<div [class]="cls(styles.searchContainer)">
-						<svg
-							inth-search-icon
-							[class]="cls(styles.searchIcon)"
-						></svg>
-						<input
-							type="text"
-							[placeholder]="t.vendorList.search"
-							[value]="searchTerm()"
-							(input)="updateSearch($event)"
-							[class]="cls(styles.searchInput)"
-						/>
-					</div>
-					<p [class]="cls(styles.vendorCount)">
+				<div [class]="cls(iabStyles.searchRow)">
+					<input
+						type="search"
+						[attr.aria-label]="t.vendorList.search"
+						[placeholder]="t.vendorList.search"
+						[value]="searchTerm()"
+						(input)="updateSearch($event)"
+						[class]="cls(iabStyles.searchInput)"
+					/>
+					<span [class]="cls(iabStyles.searchCount)">
 						{{
 							t.vendorList.showingCount
 								.replace('{filtered}', '' + filteredCount())
 								.replace('{total}', '' + totalCount())
 						}}
-					</p>
+					</span>
 				</div>
 			}
 
 			@if (filteredIABRows().length > 0) {
-				<div [class]="cls(styles.vendorSection)">
-					<div [class]="cls(styles.iabVendorSectionHeader)">
-						<h3 [class]="cls(styles.vendorSectionHeading)">
-							<svg
-								inth-layers-icon
-								[class]="cls(styles.vendorSectionIcon)"
-							></svg>
-							{{ t.vendorList.iabVendorsHeading }}
-							({{ filteredIABRows().length }})
-						</h3>
-						<p [class]="cls(styles.iabVendorNotice)">
-							{{ t.vendorList.iabVendorsNotice }}
-						</p>
-					</div>
-					<div>
+				<div>
+					<h3 [class]="cls(iabStyles.sectionHeading)">
+						{{ t.vendorList.iabVendorsHeading }}
+						({{ filteredIABRows().length }})
+					</h3>
+					<p [class]="cls(iabStyles.legalNote)">
+						{{ t.vendorList.iabVendorsNotice }}
+					</p>
+					<div [class]="cls(expandStyles.group, iabStyles.groupReset)">
 						@for (row of filteredIABRows(); track row.key) {
 							<div
 								inthPreferenceItem
@@ -212,43 +176,30 @@ const lookup = function lookup(
 								(openChange)="setExpanded(row.key, $event)"
 								[noStyle]="true"
 								[id]="idPrefix + '-' + row.domKey"
-								[class]="
-									cls(
-										styles.vendorListItem,
-										row.vendor.isCustom ? styles.customVendorItem : ''
-									)
-								"
+								[class]="cls(iabStyles.row)"
 							>
-								<div [class]="cls(styles.vendorListItemHeader)">
+								<div [class]="cls(iabStyles.rowMain)">
 									<button
 										inthPreferenceItemTrigger
-										[class]="cls(styles.vendorListTrigger)"
+										[class]="cls(iabStyles.rowTrigger)"
 									>
-										<div [class]="cls(styles.vendorListInfo)">
-											<h3 [class]="cls(styles.vendorListName)">
-												{{ row.vendor.name }}
-											</h3>
-											<div [class]="cls(styles.vendorListMeta)">
-												<span [class]="cls(styles.vendorListMetaText)">
-													{{ row.metaText }}
-												</span>
-												@if (row.legIntCount > 0) {
-													<span [class]="cls(styles.vendorListLiBadge)">
-														<svg
-															inth-legitimate-interest-icon
-															style="height: 0.625rem; width: 0.625rem"
-														></svg>
-														{{ row.legIntCount }}
-														{{ t.vendorList.legitimateInterest }}
-													</span>
-												}
-											</div>
-										</div>
 										<svg
-											inth-chevron-down-icon
-											[class]="cls(styles.purposeArrow)"
+											inth-chevron-right-icon
+											[class]="cls(iabStyles.chevron)"
 											[expanded]="expandedVendors().has(row.key)"
 										></svg>
+										<span [class]="cls(iabStyles.rowMeta)">
+											<span [class]="cls(iabStyles.rowTitle)">
+												{{ row.vendor.name }}
+											</span>
+											<span [class]="cls(iabStyles.rowSub)">
+												{{ row.metaText }}
+												@if (row.legIntCount > 0) {
+													· {{ row.legIntCount }}
+													{{ t.vendorList.legitimateInterest }}
+												}
+											</span>
+										</span>
 									</button>
 									<ng-container
 										*ngTemplateOutlet="
@@ -260,11 +211,11 @@ const lookup = function lookup(
 
 								<div
 									inth-preference-item-content
-									[innerClassName]="cls(styles.vendorListContent)"
+									[innerClassName]="cls(iabStyles.detailsBody)"
 									[noStyle]="resolvedNoStyle()"
 								>
 									<ng-template inthPreferenceItemBody>
-										<div [class]="cls(styles.vendorLinks)">
+										<div [class]="cls(iabStyles.vendorLinks)">
 											@if (row.vendor.policyUrl) {
 												<ng-container
 													*ngTemplateOutlet="
@@ -300,24 +251,24 @@ const lookup = function lookup(
 											}
 										</div>
 
-										<div [class]="cls(styles.vendorBadges)">
+										<div [class]="cls(iabStyles.pills)">
 											@if (row.vendor.usesCookies) {
-												<span [class]="cls(styles.vendorBadge)">
+												<span [class]="cls(iabStyles.pill)">
 													{{ t.vendorList.usesCookies }}
 												</span>
 											}
 											@if (row.vendor.usesNonCookieAccess) {
-												<span [class]="cls(styles.vendorBadge)">
+												<span [class]="cls(iabStyles.pill)">
 													{{ t.vendorList.nonCookieAccess }}
 												</span>
 											}
 											@if (row.maxAgeText) {
-												<span [class]="cls(styles.vendorBadge)">
+												<span [class]="cls(iabStyles.pill)">
 													{{ row.maxAgeText }}
 												</span>
 											}
 											@if (row.vendor.dataRetention?.stdRetention) {
-												<span [class]="cls(styles.vendorBadge)">
+												<span [class]="cls(iabStyles.pill)">
 													{{
 														t.vendorList.retention.replace(
 															'{days}',
@@ -329,31 +280,22 @@ const lookup = function lookup(
 										</div>
 
 										@if (row.purposes.length > 0) {
-											<div [class]="cls(styles.vendorPurposesList)">
-												<h4 [class]="cls(styles.vendorPurposesTitle)">
+											<div>
+												<p [class]="cls(iabStyles.sectionLabel)">
 													{{ t.vendorList.purposes }}
 													({{ row.purposes.length }})
-												</h4>
-												<ul [class]="cls(styles.vendorPurposesItems)">
+												</p>
+												<ul [class]="cls(iabStyles.purposeSubList)">
 													@for (purpose of row.purposes; track purpose.id) {
 														@let retentionDays =
 															row.vendor.dataRetention?.purposes?.[
 																purpose.id
 															] ?? row.vendor.dataRetention?.stdRetention;
-														<li
-															[class]="
-																cls(
-																	styles.vendorPurposeItem,
-																	purpose.usesLegitimateInterest
-																		? styles.vendorPurposeItemLi
-																		: ''
-																)
-															"
-														>
+														<li>
 															<span>
 																{{ purpose.name }}
 																@if (retentionDays) {
-																	<span [class]="cls(styles.vendorRetention)">
+																	<span>
 																		({{
 																			t.vendorList.retainedDays.replace(
 																				'{days}',
@@ -364,12 +306,7 @@ const lookup = function lookup(
 																}
 															</span>
 															@if (purpose.usesLegitimateInterest) {
-																<span [class]="cls(styles.vendorListLiBadge)">
-																	<svg
-																		inth-legitimate-interest-icon
-																		width="10"
-																		height="10"
-																	></svg>
+																<span [class]="cls(iabStyles.pill)">
 																	{{ t.vendorList.legitimateInterest }}
 																</span>
 															}
@@ -384,22 +321,19 @@ const lookup = function lookup(
 										/>
 
 										@if (row.vendor.dataDeclaration?.length) {
-											<div [class]="cls(styles.vendorPurposesList)">
-												<h4 [class]="cls(styles.vendorPurposesTitle)">
+											<div>
+												<p [class]="cls(iabStyles.sectionLabel)">
 													{{ t.vendorList.dataCategories }}
 													({{ row.vendor.dataDeclaration.length }})
-												</h4>
-												<ul [class]="cls(styles.vendorPurposesItems)">
+												</p>
+												<ul [class]="cls(iabStyles.purposeSubList)">
 													@for (
 														categoryId of row.vendor.dataDeclaration;
 														track categoryId
 													) {
 														@let category =
 															vendorData()?.dataCategories?.[categoryId];
-														<li
-															[class]="cls(styles.vendorPurposeItem)"
-															[attr.title]="category?.description"
-														>
+														<li [attr.title]="category?.description">
 															{{
 																category?.name || 'Data Category ' + categoryId
 															}}
@@ -410,28 +344,22 @@ const lookup = function lookup(
 										}
 
 										@if (row.specialPurposes.length > 0) {
-											<div [class]="cls(styles.vendorPurposesList)">
-												<h4 [class]="cls(styles.vendorPurposesTitle)">
-													<svg
-														inth-lock-icon
-														role="img"
-														[attr.aria-label]="t.vendorList.specialPurposes"
-														[class]="cls(styles.legitimateInterestIcon)"
-													></svg>
+											<div>
+												<p [class]="cls(iabStyles.sectionLabel)">
 													{{ t.vendorList.specialPurposes }}
 													({{ row.specialPurposes.length }})
-												</h4>
-												<ul [class]="cls(styles.vendorPurposesItems)">
+												</p>
+												<ul [class]="cls(iabStyles.purposeSubList)">
 													@for (sp of row.specialPurposes; track sp.id) {
 														@let spRetention =
 															row.vendor.dataRetention?.specialPurposes?.[
 																sp.id
 															] ?? row.vendor.dataRetention?.stdRetention;
-														<li [class]="cls(styles.vendorPurposeItem)">
+														<li>
 															<span>
 																{{ sp.name }}
 																@if (spRetention) {
-																	<span [class]="cls(styles.vendorRetention)">
+																	<span>
 																		({{
 																			t.vendorList.retainedDays.replace(
 																				'{days}',
@@ -444,7 +372,7 @@ const lookup = function lookup(
 														</li>
 													}
 												</ul>
-												<p [class]="cls(styles.liExplanation)">
+												<p [class]="cls(iabStyles.detailsCopy)">
 													{{ t.vendorList.requiredNotice }}
 												</p>
 											</div>
@@ -465,21 +393,15 @@ const lookup = function lookup(
 			}
 
 			@if (filteredCustomRows().length > 0) {
-				<div [class]="cls(styles.vendorSection)">
-					<div [class]="cls(styles.customVendorSectionHeader)">
-						<h3 [class]="cls(styles.vendorSectionHeading)">
-							<svg
-								inth-globe-icon
-								[class]="cls(styles.vendorSectionIcon)"
-							></svg>
-							{{ t.vendorList.customVendorsHeading }}
-							({{ filteredCustomRows().length }})
-						</h3>
-						<p [class]="cls(styles.customVendorNotice)">
-							{{ t.vendorList.customVendorsNotice }}
-						</p>
-					</div>
-					<div>
+				<div>
+					<h3 [class]="cls(iabStyles.sectionHeading)">
+						{{ t.vendorList.customVendorsHeading }}
+						({{ filteredCustomRows().length }})
+					</h3>
+					<p [class]="cls(iabStyles.legalNote)">
+						{{ t.vendorList.customVendorsNotice }}
+					</p>
+					<div [class]="cls(expandStyles.group, iabStyles.groupReset)">
 						@for (row of filteredCustomRows(); track row.key) {
 							<div
 								inthPreferenceItem
@@ -487,28 +409,26 @@ const lookup = function lookup(
 								(openChange)="setExpanded(row.key, $event)"
 								[noStyle]="true"
 								[id]="idPrefix + '-' + row.domKey"
-								[class]="cls(styles.vendorListItem, styles.customVendorItem)"
+								[class]="cls(iabStyles.row)"
 							>
-								<div [class]="cls(styles.vendorListItemHeader)">
+								<div [class]="cls(iabStyles.rowMain)">
 									<button
 										inthPreferenceItemTrigger
-										[class]="cls(styles.vendorListTrigger)"
+										[class]="cls(iabStyles.rowTrigger)"
 									>
-										<div [class]="cls(styles.vendorListInfo)">
-											<h3 [class]="cls(styles.vendorListName)">
-												{{ row.vendor.name }}
-												<svg
-													inth-globe-icon
-													[class]="cls(styles.customVendorIcon)"
-													[attr.aria-label]="iabT().common.customPartner"
-												></svg>
-											</h3>
-										</div>
 										<svg
-											inth-chevron-down-icon
-											[class]="cls(styles.purposeArrow)"
+											inth-chevron-right-icon
+											[class]="cls(iabStyles.chevron)"
 											[expanded]="expandedVendors().has(row.key)"
 										></svg>
+										<span [class]="cls(iabStyles.rowMeta)">
+											<span [class]="cls(iabStyles.rowTitle)">
+												{{ row.vendor.name }}
+												<span [class]="cls(iabStyles.customBadge)">
+													{{ iabT().common.customPartner }}
+												</span>
+											</span>
+										</span>
 									</button>
 									<ng-container
 										*ngTemplateOutlet="
@@ -520,11 +440,11 @@ const lookup = function lookup(
 
 								<div
 									inth-preference-item-content
-									[innerClassName]="cls(styles.vendorListContent)"
+									[innerClassName]="cls(iabStyles.detailsBody)"
 									[noStyle]="resolvedNoStyle()"
 								>
 									<ng-template inthPreferenceItemBody>
-										<div [class]="cls(styles.vendorLinks)">
+										<div [class]="cls(iabStyles.vendorLinks)">
 											@if (row.vendor.policyUrl) {
 												<ng-container
 													*ngTemplateOutlet="
@@ -538,35 +458,33 @@ const lookup = function lookup(
 											}
 										</div>
 
-										<div [class]="cls(styles.vendorBadges)">
+										<div [class]="cls(iabStyles.pills)">
 											@if (row.vendor.usesCookies) {
-												<span [class]="cls(styles.vendorBadge)">{{
+												<span [class]="cls(iabStyles.pill)">{{
 													t.vendorList.usesCookies
 												}}</span>
 											}
 											@if (row.vendor.usesNonCookieAccess) {
-												<span [class]="cls(styles.vendorBadge)">{{
+												<span [class]="cls(iabStyles.pill)">{{
 													t.vendorList.nonCookieAccess
 												}}</span>
 											}
 											@if (row.maxAgeText) {
-												<span [class]="cls(styles.vendorBadge)">{{
+												<span [class]="cls(iabStyles.pill)">{{
 													row.maxAgeText
 												}}</span>
 											}
 										</div>
 
 										@if (row.purposes.length > 0) {
-											<div [class]="cls(styles.vendorPurposesList)">
-												<h4 [class]="cls(styles.vendorPurposesTitle)">
+											<div>
+												<p [class]="cls(iabStyles.sectionLabel)">
 													{{ t.vendorList.purposes }}
 													({{ row.purposes.length }})
-												</h4>
-												<ul [class]="cls(styles.vendorPurposesItems)">
+												</p>
+												<ul [class]="cls(iabStyles.purposeSubList)">
 													@for (purpose of row.purposes; track purpose.id) {
-														<li [class]="cls(styles.vendorPurposeItem)">
-															{{ purpose.name }}
-														</li>
+														<li>{{ purpose.name }}</li>
 													}
 												</ul>
 											</div>
@@ -590,35 +508,28 @@ const lookup = function lookup(
 			}
 
 			@if (filteredAdTechProviders().length > 0) {
-				<div [class]="cls(styles.vendorSection)">
-					<div [class]="cls(styles.customVendorSectionHeader)">
-						<h3 [class]="cls(styles.vendorSectionHeading)">
-							<svg
-								inth-share-icon
-								aria-hidden="true"
-								[class]="cls(styles.vendorSectionIcon)"
-							></svg>
-							{{ t.vendorList.adTechProvidersHeading }}
-							({{ filteredAdTechProviders().length }})
-						</h3>
-						<p [class]="cls(styles.customVendorNotice)">
-							{{ t.vendorList.adTechProvidersNotice }}
-						</p>
-					</div>
-					<div>
+				<div>
+					<h3 [class]="cls(iabStyles.sectionHeading)">
+						{{ t.vendorList.adTechProvidersHeading }}
+						({{ filteredAdTechProviders().length }})
+					</h3>
+					<p [class]="cls(iabStyles.legalNote)">
+						{{ t.vendorList.adTechProvidersNotice }}
+					</p>
+					<div [class]="cls(expandStyles.group, iabStyles.groupReset)">
 						@for (provider of filteredAdTechProviders(); track provider.id) {
 							@let consented =
 								adTechProviderConsents()['' + provider.id] ?? false;
 							<div
 								[id]="idPrefix + '-ad-tech-provider-' + provider.id"
-								[class]="cls(styles.vendorListItem)"
+								[class]="cls(iabStyles.row)"
 							>
-								<div [class]="cls(styles.vendorListItemHeader)">
-									<div [class]="cls(styles.vendorListInfo)">
-										<h3 [class]="cls(styles.vendorListName)">
+								<div [class]="cls(iabStyles.rowMain)">
+									<div [class]="cls(iabStyles.rowMeta)">
+										<span [class]="cls(iabStyles.rowTitle)">
 											{{ provider.name }}
-										</h3>
-										<div [class]="cls(styles.vendorListMeta)">
+										</span>
+										<div [class]="cls(iabStyles.vendorLinks)">
 											<ng-container
 												*ngTemplateOutlet="
 													vendorLink;
@@ -630,33 +541,29 @@ const lookup = function lookup(
 											/>
 										</div>
 									</div>
-									<div [class]="cls(styles.vendorConsentControl)">
-										<button
-											inthSwitch
-											[attr.aria-label]="'Consent for ' + provider.name"
-											[checked]="consented"
-											(checkedChange)="
-												adTechProviderToggle.emit({
-													providerId: provider.id,
-													value: $event,
-												})
-											"
-											[class]="
-												cls(switchStyles.root, styles.vendorConsentSwitch)
-											"
-											data-size="medium"
+									<button
+										inthSwitch
+										[attr.aria-label]="'Consent for ' + provider.name"
+										[checked]="consented"
+										(checkedChange)="
+											adTechProviderToggle.emit({
+												providerId: provider.id,
+												value: $event,
+											})
+										"
+										[class]="cls(switchStyles.root)"
+										data-size="small"
+									>
+										<span
+											inthSwitchControl
+											[class]="cls(switchStyles.track)"
 										>
 											<span
-												inthSwitchControl
-												[class]="cls(trackClass)"
-											>
-												<span
-													inthSwitchThumb
-													[class]="cls(thumbClass)"
-												></span>
-											</span>
-										</button>
-									</div>
+												inthSwitchThumb
+												[class]="cls(switchStyles.thumb)"
+											></span>
+										</span>
+									</button>
 								</div>
 							</div>
 						}
@@ -665,13 +572,11 @@ const lookup = function lookup(
 			}
 
 			@if (filteredCount() === 0) {
-				<div [class]="cls(styles.emptyState)">
-					<p [class]="cls(styles.emptyStateText)">
-						{{
-							t.vendorList.noVendorsFound.replace('{searchTerm}', searchTerm())
-						}}
-					</p>
-				</div>
+				<p [class]="cls(iabStyles.emptyState)">
+					{{
+						t.vendorList.noVendorsFound.replace('{searchTerm}', searchTerm())
+					}}
+				</p>
 			}
 		</div>
 
@@ -679,28 +584,26 @@ const lookup = function lookup(
 			#consentSwitch
 			let-vendor
 		>
-			<div [class]="cls(styles.vendorConsentControl)">
-				<button
-					inthSwitch
-					[attr.aria-label]="'Consent for ' + vendor.name"
-					[checked]="vendorConsents()['' + vendor.id] ?? false"
-					(checkedChange)="
-						vendorToggle.emit({ vendorId: vendor.id, value: $event })
-					"
-					[class]="cls(switchStyles.root, styles.vendorConsentSwitch)"
-					data-size="medium"
+			<button
+				inthSwitch
+				[attr.aria-label]="'Consent for ' + vendor.name"
+				[checked]="vendorConsents()['' + vendor.id] ?? false"
+				(checkedChange)="
+					vendorToggle.emit({ vendorId: vendor.id, value: $event })
+				"
+				[class]="cls(switchStyles.root)"
+				data-size="small"
+			>
+				<span
+					inthSwitchControl
+					[class]="cls(switchStyles.track)"
 				>
 					<span
-						inthSwitchControl
-						[class]="cls(trackClass)"
-					>
-						<span
-							inthSwitchThumb
-							[class]="cls(thumbClass)"
-						></span>
-					</span>
-				</button>
-			</div>
+						inthSwitchThumb
+						[class]="cls(switchStyles.thumb)"
+					></span>
+				</span>
+			</button>
 		</ng-template>
 
 		<ng-template
@@ -712,13 +615,15 @@ const lookup = function lookup(
 				[href]="href"
 				target="_blank"
 				rel="noopener noreferrer"
-				[class]="cls(styles.vendorLink)"
+				[class]="cls(iabStyles.vendorLink)"
 			>
+				<span>{{ label }}</span>
 				<svg
 					inth-external-link-icon
-					[class]="cls(styles.vendorLinkIcon)"
+					width="12"
+					height="12"
+					aria-hidden="true"
 				></svg>
-				{{ label }}
 			</a>
 		</ng-template>
 
@@ -728,36 +633,35 @@ const lookup = function lookup(
 		>
 			@if (row.hasLegitimateInterest && vendorObjection()) {
 				@let allowed = legitimateInterestAllowed(row.id);
-				<div [class]="cls(styles.vendorLiSection)">
-					<div [class]="cls(styles.vendorLiSectionHeader)">
-						<h4 [class]="cls(styles.vendorPurposesTitle)">
-							<svg
-								inth-legitimate-interest-icon
-								[class]="cls(styles.legitimateInterestIcon)"
-							></svg>
+				<div [class]="cls(iabStyles.liRow)">
+					<span [class]="cls(iabStyles.liLabel)">
+						<span>
 							{{ iabT().preferenceCenter.purposeItem.legitimateInterest }}
-						</h4>
-						<button
-							type="button"
-							(click)="
-								vendorLegitimateInterestToggle.emit({
-									vendorId: row.vendor.id,
-									value: !allowed,
-								})
-							"
-							[class]="objectButtonClass(allowed)"
-							[attr.aria-pressed]="!allowed"
-						>
-							{{
-								allowed
-									? iabT().preferenceCenter.purposeItem.objectButton
-									: iabT().preferenceCenter.purposeItem.objected
-							}}
-						</button>
-					</div>
-					<p [class]="cls(styles.liExplanation)">
-						{{ iabT().preferenceCenter.purposeItem.rightToObject }}
-					</p>
+						</span>
+						<span [class]="cls(iabStyles.liHint)">
+							{{ iabT().preferenceCenter.purposeItem.rightToObject }}
+						</span>
+					</span>
+					<button
+						type="button"
+						(click)="
+							vendorLegitimateInterestToggle.emit({
+								vendorId: row.vendor.id,
+								value: !allowed,
+							})
+						"
+						[class]="cls(buttonStyles.button)"
+						data-size="xxsmall"
+						[attr.data-mode]="allowed ? 'stroke' : 'filled'"
+						[attr.data-variant]="allowed ? 'neutral' : 'primary'"
+						[attr.aria-pressed]="!allowed"
+					>
+						{{
+							allowed
+								? iabT().preferenceCenter.purposeItem.objectButton
+								: iabT().preferenceCenter.purposeItem.objected
+						}}
+					</button>
 				</div>
 			}
 		</ng-template>
@@ -767,32 +671,30 @@ const lookup = function lookup(
 			let-row
 		>
 			@if (row.specialFeatures.length > 0) {
-				<div [class]="cls(styles.vendorPurposesList)">
-					<h4 [class]="cls(styles.vendorPurposesTitle)">
+				<div>
+					<p [class]="cls(iabStyles.sectionLabel)">
 						{{ iabT().preferenceCenter.vendorList.specialFeatures }}
 						({{ row.specialFeatures.length }})
-					</h4>
-					<ul [class]="cls(styles.vendorPurposesItems)">
+					</p>
+					<ul [class]="cls(iabStyles.purposeSubList)">
 						@for (sf of row.specialFeatures; track sf.id) {
-							<li [class]="cls(styles.vendorPurposeItem)">
-								{{ sf.name }}
-							</li>
+							<li>{{ sf.name }}</li>
 						}
 					</ul>
 				</div>
 			}
 			@if (row.features.length > 0) {
-				<div [class]="cls(styles.vendorPurposesList)">
-					<h4 [class]="cls(styles.vendorPurposesTitle)">
+				<div>
+					<p [class]="cls(iabStyles.sectionLabel)">
 						{{ iabT().preferenceCenter.vendorList.features }}
 						({{ row.features.length }})
-					</h4>
-					<ul [class]="cls(styles.vendorPurposesItems)">
+					</p>
+					<ul [class]="cls(iabStyles.purposeSubList)">
 						@for (f of row.features; track f.id) {
-							<li [class]="cls(styles.vendorPurposeItem)">
+							<li>
 								{{ f.name }}
 								@if (f.description) {
-									<span [class]="cls(styles.vendorListMetaText)">
+									<span [class]="cls(iabStyles.featureDesc)">
 										{{ f.description }}
 									</span>
 								}
@@ -801,7 +703,7 @@ const lookup = function lookup(
 					</ul>
 					<!-- TCF policy check 14: Features always carry the standard explanation. -->
 					<p
-						[class]="cls(styles.vendorListMetaText)"
+						[class]="cls(iabStyles.detailsCopy)"
 						[attr.data-testid]="
 							'vendor-' + row.vendor.id + '-features-standard-text'
 						"
@@ -859,16 +761,16 @@ export class IABVendorList {
 	readonly clearSelection = output();
 
 	/** @internal */
-	protected readonly styles = styles as Record<string, string | undefined>;
+	protected readonly iabStyles = iabStyles;
+	/** @internal */
+	protected readonly expandStyles = expandStyles;
+	/** @internal */
+	protected readonly buttonStyles = buttonStyles;
 	/** @internal */
 	protected readonly switchStyles = switchStyles as Record<
 		string,
 		string | undefined
 	>;
-	/** @internal */
-	protected readonly trackClass = sw.track();
-	/** @internal */
-	protected readonly thumbClass = sw.thumb();
 
 	/** @internal */
 	protected readonly searchTerm = signal('');
@@ -1038,10 +940,7 @@ export class IABVendorList {
 	protected cls(...names: (string | undefined)[]): string {
 		return this.resolvedNoStyle()
 			? ''
-			: names
-					.map((name) => name || '')
-					.join(' ')
-					.trim();
+			: names.filter((name): name is string => Boolean(name)).join(' ');
 	}
 
 	/** @internal */
@@ -1051,13 +950,6 @@ export class IABVendorList {
 			'vendor',
 			vendorId
 		);
-	}
-
-	/** @internal */
-	protected objectButtonClass(allowed: boolean): string {
-		return this.resolvedNoStyle()
-			? ''
-			: `${styles.objectButton || ''} ${allowed ? '' : styles.objectButtonActive || ''}`;
 	}
 
 	/** @internal */

@@ -6,7 +6,8 @@ import com.inth.core.CommitIntent
 import com.inth.core.CommitResult
 import com.inth.core.ConsentCore
 import com.inth.core.FlushResult
-import com.inth.core.Subscription
+import com.inth.core.OptInResult
+import com.inth.core.OptOutResult
 import com.inth.core.model.ConsentCategory
 import com.inth.core.model.ConsentDecision
 import com.inth.core.model.ConsentSnapshot
@@ -48,7 +49,7 @@ val ConsentCore.snapshotFlow: StateFlow<ConsentSnapshot>
  * the same instance.
  *
  * ```kotlin
- * val measurement by core.decisionFlow(ConsentCategory.MEASUREMENT).collectAsState()
+ * val measurement by core.decisionFlow(ConsentCategory.ANALYTICS).collectAsState()
  * ```
  */
 fun ConsentCore.decisionFlow(category: ConsentCategory): StateFlow<ConsentDecision> =
@@ -91,6 +92,48 @@ suspend fun ConsentCore.awaitFlushPending(): FlushResult =
 	withContext(Dispatchers.IO) { flushPending() }
 
 /**
+ * [ConsentCore.optOut] as a suspend function, run on [Dispatchers.IO].
+ *
+ * Recording an opt-out performs a durable write, so it never runs on the caller's
+ * thread. Cancelling the caller does not cancel an opt-out that has started: the
+ * record is either persisted whole or refused whole, and the result is dropped.
+ *
+ * @return The same [OptOutResult] the blocking call returns.
+ */
+suspend fun ConsentCore.awaitOptOut(): OptOutResult =
+	withContext(Dispatchers.IO) { optOut() }
+
+/**
+ * [ConsentCore.optIn] as a suspend function, run on [Dispatchers.IO].
+ *
+ * Lifting a device-held opt-out performs a durable write, and lifting an account-held
+ * opt-out (`person` or `both`) stores the lift in the opt-out queue and waits for the
+ * backend's answer, so this never runs on the caller's thread. An account lift that does
+ * not reach the backend stays queued and replays with the same idempotency key.
+ * Cancelling the caller does not stop a lift that has started.
+ *
+ * @return The same [OptInResult] the blocking call returns.
+ */
+suspend fun ConsentCore.awaitOptIn(): OptInResult =
+	withContext(Dispatchers.IO) { optIn() }
+
+/** [ConsentCore.press] as a suspend function, run on [Dispatchers.IO]. */
+suspend fun ConsentCore.awaitPress(
+	control: String,
+	options: com.inth.core.session.PressOptions = com.inth.core.session.PressOptions(),
+): com.inth.core.session.PressResult = withContext(Dispatchers.IO) { press(control, options) }
+
+/** [ConsentCore.confirmOptBackIn] as a suspend function, run on [Dispatchers.IO]. */
+suspend fun ConsentCore.awaitConfirmLift(
+	requestId: String,
+	options: com.inth.core.session.ConfirmOptions = com.inth.core.session.ConfirmOptions(),
+): com.inth.core.session.PressResult = withContext(Dispatchers.IO) { confirmOptBackIn(requestId, options) }
+
+/** The session's current UI [com.inth.core.policies.Envelope] as a [StateFlow]. */
+val ConsentCore.envelopeFlow: StateFlow<com.inth.core.policies.Envelope?>
+	get() = SnapshotFlows.of(this).envelope
+
+/**
  * The hot flows for one core, created on first use and kept for the core's lifetime.
  *
  * Nothing here holds the core. The core holds the [publish] callback until
@@ -98,19 +141,22 @@ suspend fun ConsentCore.awaitFlushPending(): FlushResult =
  * lifetime. [byCore] holds this object only while the core is reachable, so an
  * uninstalled core and its flows are collected together.
  */
-internal class SnapshotFlows private constructor(initial: ConsentSnapshot) {
+internal class SnapshotFlows private constructor(core: ConsentCore, initial: ConsentSnapshot) {
+	// Weak: [byCore] holds this object as its value, and a value that held its key strongly
+	// would keep every core whose flows were ever read alive for good.
+	private val coreRef = java.lang.ref.WeakReference(core)
 	private val mutableSnapshot = MutableStateFlow(initial)
+	private val mutableEnvelope = MutableStateFlow(core.envelope())
 	private val mutableDecisions: Map<ConsentCategory, MutableStateFlow<ConsentDecision>> =
 		ConsentCategory.entries.associateWith { MutableStateFlow(initial.decision(it)) }
 	private val decisions: Map<ConsentCategory, StateFlow<ConsentDecision>> =
 		mutableDecisions.mapValues { (_, flow) -> flow.asStateFlow() }
 
 	val snapshot: StateFlow<ConsentSnapshot> = mutableSnapshot.asStateFlow()
+	val envelope: StateFlow<com.inth.core.policies.Envelope?> = mutableEnvelope.asStateFlow()
 
 	fun decision(category: ConsentCategory): StateFlow<ConsentDecision> = decisions.getValue(category)
 
-	/** The core's registration for [publish]. Kept open for the core's lifetime. */
-	private var subscription: Subscription? = null
 
 	/**
 	 * Take [next] unless a newer revision already arrived.
@@ -122,6 +168,7 @@ internal class SnapshotFlows private constructor(initial: ConsentSnapshot) {
 	private fun publish(next: ConsentSnapshot) = synchronized(this) {
 		if (next.revision < mutableSnapshot.value.revision) return
 		mutableSnapshot.value = next
+		mutableEnvelope.value = coreRef.get()?.envelope()
 		for ((category, flow) in mutableDecisions) {
 			flow.value = next.decision(category)
 		}
@@ -132,11 +179,12 @@ internal class SnapshotFlows private constructor(initial: ConsentSnapshot) {
 
 		fun of(core: ConsentCore): SnapshotFlows = synchronized(byCore) {
 			byCore.getOrPut(core) {
-				SnapshotFlows(core.snapshot()).also { flows ->
+				SnapshotFlows(core, core.snapshot()).also { flows ->
 					// Register before the second read: a change that lands between the
 					// two reaches the observer, and the read below cannot step back
 					// past it because of the revision guard.
-					flows.subscription = core.onChange(flows::publish)
+					// The registration is never closed and not kept: its handle points at the core.
+					core.onChange(flows::publish)
 					flows.publish(core.snapshot())
 				}
 			}

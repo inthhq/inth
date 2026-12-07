@@ -1,10 +1,19 @@
 import type { AllConsentNames, HasCondition, Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId, skipScript } from '../_shared/required-id';
-import { httpsScriptUrl } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import {
+	readId,
+	skipMissingId,
+	skipScript,
+} from '../_shared/required-id.model';
+import { httpsScriptUrl, withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -34,7 +43,7 @@ export const klaviyoManifest = {
 	install: [
 		{
 			async: true,
-			src: '{{scriptUrl}}',
+			src: 'https://static.klaviyo.com/onsite/js/{{publicApiKey}}/klaviyo.js',
 			type: 'loadScript',
 		},
 	],
@@ -75,7 +84,7 @@ export interface KlaviyoOptions {
 	/**
 	 * Consent condition that must hold before Klaviyo.js loads.
 	 *
-	 * Defaults to `{ and: ['marketing', 'measurement'] }` in `full` mode and
+	 * Defaults to `{ and: ['marketing', 'analytics'] }` in `full` mode and
 	 * `'marketing'` in `forms-only` mode.
 	 */
 	category?: HasCondition<AllConsentNames>;
@@ -91,7 +100,7 @@ const PUBLIC_API_KEY_PATTERN = /^[A-Za-z0-9]{6}$/u;
 
 const DEFAULT_CATEGORIES = {
 	'forms-only': 'marketing',
-	full: { and: ['marketing', 'measurement'] },
+	full: { and: ['marketing', 'analytics'] },
 } as const satisfies Record<KlaviyoMode, HasCondition<AllConsentNames>>;
 
 /** Describes what is wrong with a non-blank public API key, if anything. */
@@ -120,6 +129,48 @@ export const klaviyoFormsOnlyManifest = {
 		...klaviyoManifest.bootstrap,
 	],
 } as const satisfies VendorManifest;
+
+/**
+ * Builds the serializable manifest behind {@link klaviyo}. The key must
+ * already be a trimmed six-character public API key.
+ */
+export const resolveKlaviyoManifest = function resolveKlaviyoManifest({
+	publicApiKey,
+	mode = 'full',
+	category = DEFAULT_CATEGORIES[mode],
+}: Omit<KlaviyoOptions, 'scriptUrl'>): ResolvedManifest {
+	return getCompiledManifest(
+		mode === 'forms-only' ? klaviyoFormsOnlyManifest : klaviyoManifest,
+		{ category, publicApiKey }
+	);
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; a custom consent condition and `scriptUrl` stay npm-only. Marked
+ * pure so a bundler drops it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'klaviyo',
+		{
+			mode: {
+				default: 'full',
+				kind: 'enum',
+				label: 'Mode',
+				values: ['full', 'forms-only'],
+			},
+			publicApiKey: {
+				example: 'AbC123',
+				kind: 'id',
+				label: 'Public API key',
+				pattern: '^[A-Za-z0-9]{6}$',
+				required: true,
+			},
+		},
+		resolveKlaviyoManifest
+	);
 
 /**
  * Creates a Klaviyo onsite script.
@@ -162,13 +213,10 @@ export const klaviyo = function klaviyo(options: KlaviyoOptions): Script {
 		return skipScript(problem, { category, manifest: klaviyoManifest });
 	}
 
-	return resolveManifest(
-		mode === 'forms-only' ? klaviyoFormsOnlyManifest : klaviyoManifest,
-		{
-			category,
-			scriptUrl:
-				httpsScriptUrl('klaviyo', options.scriptUrl) ??
-				`https://static.klaviyo.com/onsite/js/${publicApiKey}/klaviyo.js`,
-		}
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveKlaviyoManifest({ category, mode, publicApiKey })
+		),
+		httpsScriptUrl('klaviyo', options.scriptUrl)
 	);
 };

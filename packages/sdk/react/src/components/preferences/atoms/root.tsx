@@ -1,19 +1,20 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/consent-manager';
+import styles from '@inth/sdk/ui/styles/components/consent-widget';
 import { useMemo } from 'react';
 import type { FC, ReactNode } from 'react';
 
-import { DIALOG_SHEETS } from '~/components/shared/dialog-sheets';
 import { Box } from '~/components/shared/primitives/box';
 import {
 	SurfaceStyles,
 	useSurfaceSheetsReady,
 } from '~/components/shared/surface-styles';
+import { WIDGET_SHEETS } from '~/components/shared/widget-sheets';
 import {
 	ConsentTrackingContext,
 	useConsentTracking,
 } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { LocalThemeContext } from '~/context/theme-context';
 import type { ThemeContextValue } from '~/context/theme-context';
 import { ConsentDraftProvider } from '~/draft';
@@ -95,24 +96,28 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 		[resolvedUiSource]
 	);
 	const hasConsentUI = useHasConsentUI();
-	const sheetsReady = useSurfaceSheetsReady(DIALOG_SHEETS, noStyle);
-	if (!(hasConsentUI && sheetsReady)) {
-		// No resolved policy, or a `none` rule with no right to exercise: there
-		// is nothing to manage, so render nothing.
+	const sheetsReady = useSurfaceSheetsReady(WIDGET_SHEETS, noStyle, true);
+	const session = useSessionSurface();
+	const bindRef = session?.bindRef;
+	const surfaceRef = useMemo(() => bindRef?.('surface'), [bindRef]);
+	if (!((hasConsentUI || session?.settings) && sheetsReady)) {
 		return null;
 	}
 
 	const content = (
 		<>
 			<SurfaceStyles
-				sheets={DIALOG_SHEETS}
+				keepBranding
+				sheets={WIDGET_SHEETS}
 				noStyle={noStyle}
 			/>
 			<Box
+				ref={surfaceRef}
 				baseClassName={styles.manager}
 				data-testid="consent-widget-root"
 				slotKey="manager.root"
-				dir={textDirection}
+				dir={session ? session.text.dir : textDirection}
+				lang={session?.text.language}
 			>
 				{children}
 			</Box>

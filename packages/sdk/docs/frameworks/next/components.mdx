@@ -14,11 +14,10 @@ as its props are serializable.
 | Component | Renders | Runs as | Reference |
 | --- | --- | --- | --- |
 | `InthProvider` | Consent runtime seeded with `resolveConsent()` state | Client Component | [InthProvider](/docs/frameworks/next/components/inth-provider) |
-| `ConsentBanner` | Consent banner when required by the policy | Client Component | [ConsentBanner](/docs/frameworks/next/components/consent-banner) |
-| `ConsentDialog` | Preference center modal | Client Component | [ConsentDialog](/docs/frameworks/next/components/consent-dialog) |
+| `ConsentBanner` | Consent banner when required by the policy, and the visitor's settings when something reopens it | Client Component | [ConsentBanner](/docs/frameworks/next/components/consent-banner) |
 | `ConsentWidget` | Inline preference center for a privacy page | Client Component | [ConsentWidget](/docs/frameworks/next/components/consent-widget) |
-| `ConsentDialogLink` | Unstyled button opening the dialog, for footers | Client Component | [ConsentDialogLink](/docs/frameworks/next/components/consent-dialog-link) |
-| `ConsentDialogTrigger` | Floating, draggable button opening the dialog (`ConsentDialogTriggerToolbar` adds custom actions) | Client Component | [ConsentDialogTrigger](/docs/frameworks/next/components/consent-dialog-trigger) |
+| `PrivacyChoicesLink` | Footer link for US opt-out regions that renders the configured opt-out title and reopens the banner in settings | Client Component | [PrivacyChoicesLink](/docs/frameworks/next/components/privacy-choices-link) |
+| `ConsentBannerTrigger` | Floating, draggable button that reopens the banner in settings (`ConsentBannerTriggerToolbar` adds custom actions) | Client Component | [ConsentBannerTrigger](/docs/frameworks/next/components/consent-banner-trigger) |
 | `ConsentGate` | Children when a category is allowed, otherwise a placeholder | Client Component | [ConsentGate](/docs/frameworks/next/components/consent-gate) |
 | `ConsentTheme` | `<style>` element declaring theme tokens | Server-safe | [Customize](/docs/frameworks/next/customize) |
 | `DevTools` (`@inth/nextjs/devtools`) | Development panel for state, scripts and events | Client Component | [DevTools](/docs/frameworks/next/components/dev-tools) |
@@ -27,10 +26,10 @@ Mount every component except `ConsentTheme` inside a single `InthProvider` from
 `@inth/nextjs`. Do not also mount `@inth/react`'s `InthProvider`, because
 `@inth/nextjs`'s `InthProvider` already wraps it.
 
-## Start with InthProvider, the banner and the dialog
+## Start with InthProvider and the banner
 
-Most apps mount `InthProvider`, `ConsentBanner`, `ConsentDialog` and
-`ConsentDialogLink` in the root layout (or `pages/_app.tsx` in the
+Most apps mount `InthProvider`, `ConsentBanner` and a footer
+`PrivacyChoicesLink` in the root layout (or `pages/_app.tsx` in the
 [Pages Router](/docs/frameworks/next/pages-router)):
 
 <include src="../../shared/examples/nextjs/quickstart-layout.mdx" />
@@ -51,14 +50,13 @@ Most apps mount `InthProvider`, `ConsentBanner`, `ConsentDialog` and
 
 ## IAB TCF and other entry points
 
-For IAB TCF policies, import `IABProvider`, `IABConsentBanner` and
-`IABConsentDialog` from `@inth/react/iab` and mount them inside `InthProvider`
-next to the stock components. See [IAB TCF](/docs/frameworks/next/iab).
+For IAB TCF policies, import `IABProvider` and `IABConsentBanner` from
+`@inth/react/iab` and mount them inside `InthProvider` next to the stock
+components. See [IAB TCF](/docs/frameworks/next/iab).
 
 | Import | Exports | Use |
 | --- | --- | --- |
-| `@inth/nextjs/components/consent-dialog-link` | `ConsentDialogLink` only | Load the footer link without the rest of the adapter |
-| `@inth/nextjs/headless` | Headless hooks | Custom banner and dialog markup ([Headless](/docs/frameworks/next/headless)) |
+| `@inth/nextjs/headless` | Headless hooks | Custom banner and settings markup ([Headless](/docs/frameworks/next/headless)) |
 | `@inth/nextjs/server` | `resolveConsent` and server helpers | Server Components and Route Handlers |
 | `@inth/nextjs/devtools` | `DevTools` | Development debugging panel |
 
@@ -67,11 +65,12 @@ next to the stock components. See [IAB TCF](/docs/frameworks/next/iab).
 Open the site in a private window under an opt-in policy:
 
 1. Confirm the banner renders and no vendor requests fire in DevTools Network.
-2. Click `ConsentDialogLink` to open the dialog with optional categories off.
+2. Click `PrivacyChoicesLink` to reopen the banner in settings with optional
+   categories off.
 3. Grant a category and save: its scripts load and any matching `ConsentGate`
    mounts its children.
-4. Reload: the banner stays closed and `ConsentDialogLink` still reopens the
-   dialog. With an
+4. Reload: the banner stays closed and `PrivacyChoicesLink` still reopens it.
+   With an
    [awaited layout](/docs/frameworks/next/app-router#render-the-banner-in-the-server-html),
    page source contains `data-testid="consent-banner-root"` only before a
    choice is saved.

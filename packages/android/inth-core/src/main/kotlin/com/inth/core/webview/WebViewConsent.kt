@@ -24,12 +24,17 @@ data class WebViewConsentState(
 	val model: String,
 	val functionality: Boolean,
 	val experience: Boolean,
-	val measurement: Boolean,
+	val analytics: Boolean,
 	val marketing: Boolean,
 	/** The committed TC string, when the app runs IAB TCF natively. */
 	val tcString: String?,
 	/** The GPP string, read through [gppStringOf]. */
 	val gppString: String? = null,
+	/**
+	 * The app's CMP ID: the policy adapter's, else `NativeConfig.iab`'s. A page's `__tcfapi`
+	 * answers outside TCF with it when IAB stops applying before any TC string named one.
+	 */
+	val cmpId: Int? = null,
 ) {
 	/** The state as the JSON object the scripts take. Optional categories are denied until [ready]. */
 	fun toJson(): String = buildJsonObject {
@@ -41,11 +46,12 @@ data class WebViewConsentState(
 			put("necessary", true)
 			put("functionality", ready && functionality)
 			put("experience", ready && experience)
-			put("measurement", ready && measurement)
+			put("analytics", ready && analytics)
 			put("marketing", ready && marketing)
 		})
 		put("tcString", tcString?.let(::JsonPrimitive) ?: JsonNull)
 		put("gppString", gppString?.let(::JsonPrimitive) ?: JsonNull)
+		put("cmpId", cmpId?.let(::JsonPrimitive) ?: JsonNull)
 	}.toString()
 
 	companion object {
@@ -67,14 +73,15 @@ data class WebViewConsentState(
 			model = previous?.model ?: "opt-in",
 			functionality = false,
 			experience = false,
-			measurement = false,
+			analytics = false,
 			marketing = false,
 			tcString = null,
 			gppString = null,
+			cmpId = previous?.cmpId,
 		)
 
-		/** The state for [snapshot], with the TC string the core committed for it. */
-		fun from(snapshot: ConsentSnapshot, tcString: String?): WebViewConsentState {
+		/** The state for [snapshot], with the TC string the core committed for it and the app's [cmpId]. */
+		fun from(snapshot: ConsentSnapshot, tcString: String?, cmpId: Int? = null): WebViewConsentState {
 			val ready = snapshot.ready && !snapshot.policyPending
 			val granted = snapshot.effectivePermissions
 			return WebViewConsentState(
@@ -83,15 +90,16 @@ data class WebViewConsentState(
 				model = snapshot.model.wireName,
 				functionality = granted.functionality,
 				experience = granted.experience,
-				measurement = granted.measurement,
+				analytics = granted.analytics,
 				marketing = granted.marketing,
 				tcString = tcString,
 				gppString = gppStringOf(snapshot),
+				cmpId = cmpId,
 			)
 		}
 
 		/** The current state of [core]. */
-		fun from(core: ConsentCore): WebViewConsentState = from(core.snapshot(), core.iabConsent?.tcString)
+		fun from(core: ConsentCore): WebViewConsentState = from(core.snapshot(), core.iabConsent?.tcString, core.appCmpId)
 	}
 }
 

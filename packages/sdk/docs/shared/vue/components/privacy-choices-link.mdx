@@ -1,0 +1,51 @@
+---
+title: "PrivacyChoicesLink"
+description: "Shared PrivacyChoicesLink reference for the Inth Vue plugin and Nuxt module."
+group: reference
+---
+
+{/* This file is NOT rendered directly. Sections are imported by the Vue and Nuxt PrivacyChoicesLink pages. */}
+
+<section id="behavior">
+  ## Behavior
+
+  `PrivacyChoicesLink` reads its label from the visitor's resolved policy.
+  Under a US opt-out policy that grants an opt-out right with the opt-out
+  icon, it shows the right's title, such as "Do Not Sell or Share My Personal
+  Information". Otherwise it shows "Your Privacy Choices" (or the active
+  policy's wording). It shows the California Privacy Protection Agency opt-out
+  icon only when a right in the policy asks for it.
+
+  Clicking `PrivacyChoicesLink` reopens `ConsentBanner` in settings. It never
+  records an opt-out on its own, so visitors see their choices before saving.
+  Under an IAB TCF policy it reopens `IABConsentBanner` instead. Keep the
+  banner mounted (which `InthProvider` handles).
+
+  `PrivacyChoicesLink` renders nothing before the policy resolves, when an
+  external consent source owns consent, or when the active policy offers no
+  settings and no rights.
+
+  <include src="../../privacy-choices-link.mdx" />
+</section>
+
+<section id="accessibility">
+  ## Accessibility and styling
+
+  The component renders a native `<button type="button">` with
+  `data-testid="privacy-choices-link"` and no Inth button classes, so your
+  footer CSS controls its appearance. Attributes such as `class` and `style`
+  fall through to the `<button>`. The opt-out icon is decorative, so screen
+  readers announce the visible label once.
+</section>
+
+<section id="verify">
+  ## Verify
+
+  Open the page under a US opt-out policy and inspect the footer. Confirm the
+  link shows the policy's opt-out title, with the opt-out icon under a
+  California policy. Click it and
+  confirm `ConsentBanner` reopens in settings without recording an opt-out.
+  Switch to an EU opt-in region and confirm the link matches the active
+  policy's `link.privacy-choices` wording (defaulting to "Your Privacy
+  Choices"), shows no icon, and reopens `ConsentBanner` in settings.
+</section>

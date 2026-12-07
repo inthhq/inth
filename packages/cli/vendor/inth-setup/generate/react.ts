@@ -17,9 +17,8 @@ const consent = (options: BoilerplateOptions): string => {
 		...scriptImports(options.scripts),
 		`import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,${offline ? '\n\toffline,' : ''}
+	InthProvider,
+	PrivacyChoicesLink,${offline ? '\n\toffline,' : ''}
 } from '@inth/react';`,
 		"import type { ReactNode } from 'react';",
 	])}
@@ -36,9 +35,8 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 	<InthProvider options={options}>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

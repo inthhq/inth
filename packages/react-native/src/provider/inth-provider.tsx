@@ -16,29 +16,35 @@
  */
 
 import type { ReactNode } from 'react';
-import { useContext, useEffect, useMemo } from 'react';
+import {
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useSyncExternalStore,
+} from 'react';
 import { AppState } from 'react-native';
 
-import { isSnapshotReady } from '../lib/selectors';
-import { getConsentClient } from '../native/client';
-import type { ConsentClient } from '../native/client';
+import { isSnapshotReady } from '../lib/consent-selectors.model';
+import {
+	getConsentClient,
+	isProduction,
+} from '../native/create-consent-client';
+import type { ConsentClient } from '../native/create-consent-client';
+import { getNativeInth, getNativeInthEvents } from '../native/get-native-inth';
 import {
 	onConsentPresenterOutcome,
 	presentPreferences,
 	sessionPrivacyPolicyUrl,
+	setSessionScreens,
 } from '../native/presenter';
-import {
-	assertPrivacyPolicyUrl,
-	configureAutoPresent,
-	linksNativeUI,
-	recordConsentPresenter,
-} from './auto-present';
-import { ConsentClientContext } from './consent-context';
-import {
-	ConsentSafeAreaContext,
-	useConsentSafeAreaInsets,
-} from './safe-area-context';
-import type { ConsentSafeAreaInsets } from './safe-area-context';
+import type { NativeAutoPresentSettings } from '../native/presenter';
+import type { NativePresentation } from '../protocol/consent-snapshot.model';
+import { connectNativeScreens } from '../session/native-screens';
+import type { NativeScreensModule } from '../session/native-screens';
+import { sessionStore } from '../session/session-store';
+import type { ConsentSession } from '../session/types';
 import {
 	cancelSequence,
 	checkTrackingAtLaunch,
@@ -51,11 +57,26 @@ import {
 	setTrackingInformationHandled,
 	setTrackingReprompt,
 	syncBeforeConsentPrompt,
-} from './tracking-sequence';
+} from '../tracking/request-sequenced-tracking';
 import type {
 	ConsentTrackingReprompt,
 	ConsentTrackingRequest,
-} from './tracking-sequence';
+} from '../tracking/tracking-sequence.model';
+import {
+	assertPrivacyPolicyUrl,
+	configureAutoPresent,
+	primeNativePresentation,
+	linksNativeUI,
+	PRESENTER_INVALID_URL_CODE,
+	recordConsentPresenter,
+} from './configure-auto-present';
+import { ConsentClientContext } from './consent-client-context';
+import {
+	ConsentSafeAreaContext,
+	useConsentSafeAreaInsets,
+} from './consent-safe-area-context';
+import type { ConsentSafeAreaInsets } from './consent-safe-area-context';
+import { ConsentSessionContext, startSession } from './consent-session-context';
 
 /**
  * Whether the provider presents the native consent prompt by itself.
@@ -88,6 +109,25 @@ export type InthProviderPromptProps =
 	  };
 
 /**
+ * The auto-present settings with the provider's `presentation`, when it set
+ * one. Without one the key stays out, and native keeps the Expo theme's or the
+ * full page.
+ *
+ * @param settings - Whether native presents by itself, and the URL.
+ * @param presentation - The provider's `presentation`, if any.
+ * @returns The settings native is told.
+ */
+const withPresentation = function withPresentation(
+	settings: NativeAutoPresentSettings,
+	presentation: NativePresentation | undefined
+): NativeAutoPresentSettings {
+	if (presentation === undefined) {
+		return settings;
+	}
+	return { ...settings, presentation };
+};
+
+/**
  * Props for {@link InthProvider}.
  */
 export type InthProviderProps = InthProviderBaseProps & InthProviderPromptProps;
@@ -98,6 +138,14 @@ export type InthProviderProps = InthProviderBaseProps & InthProviderPromptProps;
 export interface InthProviderBaseProps {
 	/** The app subtree that may read consent. */
 	readonly children?: ReactNode;
+	/**
+	 * How the stock native screens this provider opens draw the first layer
+	 * and the notice, as `ConsentTheme.presentation`: `fullPage`, the default,
+	 * or `card`, a card at the bottom of the screen over the app. The Expo
+	 * theme's `presentation`, when it sets one, wins. Pass the same value to
+	 * `ConsentBanner` when you draw the prompt in JavaScript instead.
+	 */
+	readonly presentation?: NativePresentation;
 	/**
 	 * The consent client to publish, instead of the one attached to the native
 	 * module in the running binary.
@@ -123,6 +171,32 @@ export interface InthProviderBaseProps {
 	 * ```
 	 */
 	readonly client?: ConsentClient;
+	/**
+	 * Opt in to contract 2 (policies): the consent session from
+	 * `createNativeConsentSession` in `@inth/react-native/session`.
+	 *
+	 * The hooks and the stock JavaScript components then read and record
+	 * through it, and the provider starts it. While the session runs
+	 * contract 2 the provider shows the stock native screens rendering the
+	 * session's envelope (a binary whose module has `showSessionScreen`),
+	 * and they record through the session too; with `autoPresent={false}`,
+	 * render `<ConsentBanner />` instead. Without a session, or when an older
+	 * native binary holds the session on contract 1,
+	 * everything runs on the native core as before, auto-presentation and
+	 * its `privacyPolicyUrl` check included. A nested provider inherits the
+	 * ancestor's session.
+	 *
+	 * @example
+	 * ```tsx
+	 * const session = createNativeConsentSession({ backendURL, storage });
+	 *
+	 * <InthProvider autoPresent={false} session={session}>
+	 *     <App />
+	 *     <ConsentBanner />
+	 * </InthProvider>;
+	 * ```
+	 */
+	readonly session?: ConsentSession;
 	/**
 	 * The system-reserved bands to lay the consent surfaces outside of.
 	 *
@@ -193,6 +267,43 @@ export interface InthProviderBaseProps {
 	readonly onTrackingAdditionalInformation?: () => void;
 }
 
+const noSubscription = (): (() => void) => () => undefined;
+
+/**
+ * Say why native refused the contract-2 screens, once per reason for one
+ * connection. The screens are sent again by themselves, so only a refused
+ * URL, which no retry can fix, is an error in every build.
+ *
+ * @returns The report `connectNativeScreens` calls.
+ */
+const reportScreenFailure = function reportScreenFailure(): (
+	failure: unknown
+) => void {
+	const said = new Set<string>();
+	return (failure) => {
+		const code =
+			typeof failure === 'object' && failure !== null && 'code' in failure
+				? String(failure.code)
+				: 'unknown';
+		if (said.has(code)) {
+			return;
+		}
+		said.add(code);
+		if (code === PRESENTER_INVALID_URL_CODE) {
+			// oxlint-disable-next-line no-console -- Consent screens that can never show must be visible in every build.
+			console.error(
+				'InthProvider: native refused the privacy-policy URL for the consent screens, so they cannot show. Pass an absolute HTTPS URL with a DNS host.',
+				failure
+			);
+		} else if (!isProduction()) {
+			console.warn(
+				`InthProvider: native could not show the consent screens yet (${code}). They are sent again after a short wait and when the app returns to the foreground.`,
+				failure
+			);
+		}
+	};
+};
+
 /**
  * Publish the native consent state to the tree below it.
  *
@@ -243,13 +354,17 @@ export const InthProvider = ({
 	autoPresent = true,
 	children,
 	client: clientProp,
+	presentation,
 	privacyPolicyUrl,
 	safeAreaInsets,
+	session: sessionProp,
 	trackingRequest = 'afterConsent',
 	trackingReprompt = 'never',
 	onTrackingAdditionalInformation,
 }: InthProviderProps): ReactNode => {
 	const inherited = useContext(ConsentClientContext);
+	const inheritedSession = useContext(ConsentSessionContext);
+	const session = sessionProp ?? inheritedSession;
 	const inheritedInsets = useConsentSafeAreaInsets();
 	// The handshake runs here, during render, on purpose. A binary that cannot
 	// speak this protocol is a configuration error, and the app should stop at
@@ -258,12 +373,45 @@ export const InthProvider = ({
 		() => clientProp ?? inherited ?? getConsentClient(),
 		[clientProp, inherited]
 	);
+	// A session held on contract 1 by an older binary leaves presenting to native.
+	const contract = useSyncExternalStore(
+		session === null ? noSubscription : sessionStore(session).subscribe,
+		() => session?.contract ?? 1
+	);
+
+	// Only the outermost provider presents, so a nested one cannot double it. A
+	// binary built without the stock native screens has nothing to present, so it
+	// needs no URL either: the app draws its own consent UI.
+	const presents =
+		autoPresent &&
+		inherited === null &&
+		contract === 1 &&
+		linksNativeUI(client);
+	// Under contract 2 the native screens render the session's envelope and
+	// record through it. A binary that predates them shows nothing native.
+	const presentsSession =
+		autoPresent &&
+		inherited === null &&
+		contract === 2 &&
+		session !== null &&
+		linksNativeUI(client);
+	// Checked before anything is registered below, so a render that throws here
+	// leaves nothing installed. The native screens refuse a screen without an
+	// HTTPS privacy policy, as the prompt does, so contract 2 needs it too.
+	if (presents || presentsSession) {
+		assertPrivacyPolicyUrl(privacyPolicyUrl);
+	}
+
 	// Mirror what native shows from the first render, before any child effect can
 	// open a session, whether or not this provider presents. Idempotent per client.
 	if (inherited === null) {
 		recordConsentPresenter(client);
 		// Before any child effect can call presentConsentPrompt, for the same reason.
 		syncBeforeConsentPrompt(client, trackingRequest === 'beforeConsent');
+		// The presentation too, so the first prompt a child opens draws with it.
+		if (linksNativeUI(client)) {
+			primeNativePresentation(client, presentation, privacyPolicyUrl);
+		}
 		setTrackingReprompt(client, trackingReprompt);
 		setTrackingInformationHandled(
 			client,
@@ -271,13 +419,40 @@ export const InthProvider = ({
 		);
 	}
 
-	// Only the outermost provider presents, so a nested one cannot double it. A
-	// binary built without the stock native screens has nothing to present, so it
-	// needs no URL either: the app draws its own consent UI.
-	const presents = autoPresent && inherited === null && linksNativeUI(client);
-	if (presents) {
-		assertPrivacyPolicyUrl(privacyPolicyUrl);
-	}
+	useEffect(() => {
+		if (session !== null) {
+			startSession(session);
+		}
+	}, [session]);
+
+	useEffect(() => {
+		if (!presentsSession || session === null) {
+			return;
+		}
+		const nativeModule = getNativeInth() as Partial<NativeScreensModule>;
+		if (
+			typeof nativeModule.showSessionScreen !== 'function' ||
+			typeof nativeModule.closeSessionScreen !== 'function' ||
+			typeof nativeModule.answerSessionIntent !== 'function'
+		) {
+			return;
+		}
+		const screens = connectNativeScreens(
+			session,
+			nativeModule as NativeScreensModule,
+			getNativeInthEvents(),
+			{
+				presentation,
+				privacyPolicyUrl: privacyPolicyUrl ?? null,
+				report: reportScreenFailure(),
+			}
+		);
+		const unroute = setSessionScreens(screens);
+		return () => {
+			unroute();
+			screens.stop();
+		};
+	}, [presentation, presentsSession, privacyPolicyUrl, session]);
 
 	// An inner provider that was given nothing keeps the ancestor's measurement
 	// rather than dropping the tree back to the reserved floor.
@@ -331,10 +506,13 @@ export const InthProvider = ({
 			return;
 		}
 		const off = (): void => {
-			configureAutoPresent(client, {
-				autoPresent: false,
-				privacyPolicyURL: privacyPolicyUrl ?? null,
-			});
+			configureAutoPresent(
+				client,
+				withPresentation(
+					{ autoPresent: false, privacyPolicyURL: privacyPolicyUrl ?? null },
+					presentation
+				)
+			);
 		};
 		if (!presents || privacyPolicyUrl === undefined) {
 			off();
@@ -342,13 +520,24 @@ export const InthProvider = ({
 		}
 		const token = createSequenceToken();
 		const sync = (): void => {
-			if (token.cancelled) {
+			if (!token.active) {
 				return;
 			}
-			configureAutoPresent(client, {
-				autoPresent: !holdsAutoPresent(client, trackingRequest, token, sync),
-				privacyPolicyURL: privacyPolicyUrl,
-			});
+			configureAutoPresent(
+				client,
+				withPresentation(
+					{
+						autoPresent: !holdsAutoPresent(
+							client,
+							trackingRequest,
+							token,
+							sync
+						),
+						privacyPolicyURL: privacyPolicyUrl,
+					},
+					presentation
+				)
+			);
 		};
 		sync();
 		// Only the ATT hold reads these; native follows the core by itself.
@@ -370,7 +559,14 @@ export const InthProvider = ({
 			}
 			off();
 		};
-	}, [client, inherited, presents, privacyPolicyUrl, trackingRequest]);
+	}, [
+		client,
+		inherited,
+		presentation,
+		presents,
+		privacyPolicyUrl,
+		trackingRequest,
+	]);
 
 	// With beforeConsent, a prompt the app opens itself waits for Apple's alert
 	// too. The wait was installed while rendering; this keeps it through strict
@@ -385,6 +581,13 @@ export const InthProvider = ({
 			releaseBeforeConsentPrompt(client);
 		};
 	}, [client, inherited, trackingRequest]);
+
+	// Read when Apple pauses, not as a dependency: a host that passes a fresh
+	// arrow on each render must not cancel a request Apple is still answering.
+	const informationHandler = useRef(onTrackingAdditionalInformation);
+	useLayoutEffect(() => {
+		informationHandler.current = onTrackingAdditionalInformation;
+	}, [onTrackingAdditionalInformation]);
 
 	// Ask for App Tracking Transparency after each prompt or settings session
 	// closes, and at a launch that owes no prompt. The native host reports the
@@ -409,7 +612,7 @@ export const InthProvider = ({
 		// Additional Information on Apple's EU sheet asks for the app's own
 		// controls. Closing them runs this rule again.
 		const openSettings = async (url: string): Promise<void> => {
-			if (token.cancelled) {
+			if (!token.active) {
 				return;
 			}
 			try {
@@ -421,8 +624,9 @@ export const InthProvider = ({
 		// The app's own controls when it passed a handler, the stock settings otherwise.
 		const showControls = async (url: string | undefined): Promise<void> => {
 			markAfterInformation(client);
-			if (onTrackingAdditionalInformation !== undefined) {
-				onTrackingAdditionalInformation();
+			const handler = informationHandler.current;
+			if (handler !== undefined) {
+				handler();
 			} else if (url !== undefined) {
 				await openSettings(url);
 			}
@@ -476,7 +680,6 @@ export const InthProvider = ({
 	}, [
 		client,
 		inherited,
-		onTrackingAdditionalInformation,
 		presents,
 		privacyPolicyUrl,
 		trackingReprompt,
@@ -485,9 +688,11 @@ export const InthProvider = ({
 
 	return (
 		<ConsentClientContext.Provider value={client}>
-			<ConsentSafeAreaContext.Provider value={insets}>
-				{children}
-			</ConsentSafeAreaContext.Provider>
+			<ConsentSessionContext.Provider value={session}>
+				<ConsentSafeAreaContext.Provider value={insets}>
+					{children}
+				</ConsentSafeAreaContext.Provider>
+			</ConsentSessionContext.Provider>
 		</ConsentClientContext.Provider>
 	);
 };

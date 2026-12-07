@@ -28,6 +28,18 @@ factory if you do not use `consentManifest()`.
 
 <include src="../../shared/vite-build-manifest-troubleshooting.mdx" />
 
+## `UnclaimedSandboxBuildError` stops `vite build`
+
+**Check.** `vite build` fails with `UnclaimedSandboxBuildError` because your
+project URL points to an unclaimed or expired temporary sandbox created by
+`npx @inth/cli init`.
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization
+before deploying. If the sandbox already expired (HTTP 410), run
+`npx @inth/cli init` to create a new project and `npx @inth/cli login` to claim it. For
+preview builds, set `INTH_ALLOW_UNCLAIMED=1`. See
+[troubleshoot consent](/docs/guides/troubleshooting).
+
 ## A composable throws "Kernel not found"
 
 **Check.** The component renders outside the `createApp()` instance that
@@ -108,11 +120,19 @@ as shown in
 | Plugin options `projectUrl`, `manifest`, `manifestSnapshot`, `manifestUrl`, `customFetch`, `domain` | `mode` factory from `@inth/vue/vue-plugin` |
 | Default `inth` export of `@inth/vue/vite` | `consentManifest` from `@inth/vue/vite` (`inth` remains the Vue plugin export) |
 | `@inth/vue/consent-root`, `@inth/vue/consent-widget` | Named exports from `@inth/vue/vue-plugin` |
-| `ConsentPreferencesLink`, `runtime/components/consent-preferences-link.vue` | `ConsentDialogLink`, `consent-dialog-link.vue` |
+| `ConsentPreferencesLink`, `runtime/components/consent-preferences-link.vue` | `PrivacyChoicesLink`, `privacy-choices-link.vue` |
 | `ConsentFrame` | `ConsentGate` |
-| `hosted({ url })` | `hosted({ projectUrl })`, or `VITE_INTH_PROJECT_URL` |
+| `hosted({ url })` | `mode: hosted()` with `projectUrl`, or `VITE_INTH_PROJECT_URL` |
 
 For shared package and API renames, see [migrate from c15t](/docs/migrate-from-c15t).
+
+## The banner or dialog fails to load
+
+**Check.** Open the console. A warning or error from Inth that says the banner, the dialog or the engine failed to load means the browser could not download one of Inth's chunks, for example during a dropped connection or a deploy that removed old files.
+
+After a failure the page stays as it is: Inth never reloads it, because a reload would discard what the visitor typed into your page. Nothing is recorded, and the banner stays or shows again. The next tap, open or snapshot tries the download again. Your bundler loads chunks with native `import()`. Firefox 155 or later, Chrome 156 or later, and Safari send a new request for a chunk that failed. Earlier Chromium and Firefox keep the failure for the life of the page; there Inth loads the chunk again from its URL with `inth-retry=<n>` added, which works unless another chunk imports it by its plain URL. A chunk whose own dependency failed stays failed in every browser.
+
+**Fix.** Nothing on the page. The next page load downloads the chunk again. If the failures follow a deploy, keep the previous build's chunk files available until cached pages that link to them expire. See [a consent chunk fails to load](/docs/guides/troubleshooting#a-consent-chunk-fails-to-load) for which browsers and builds can retry on the same page.
 
 ## More help
 

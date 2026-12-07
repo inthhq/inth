@@ -1,161 +1,130 @@
 ---
 title: Consent state reference
-description: Reference for Inth consent snapshots, save ordering, offline retries, storage sync across tabs, IAB TCF mapping, and server hydration.
+description: Reference for Inth consent snapshots, schema-3 commands and outbox retries, inth storage, cross-tab sync, IAB TCF mapping, and SSR hydration.
 group: concepts
 ---
 
-This reference documents the runtime state machine, storage rules, and edge cases behind [how consent works](/docs/concepts/how-consent-works). Use it when building custom UI, sharing consent across subdomains, or debugging state across tabs.
+This reference covers the runtime snapshot, schema-3 wire protocol, storage layout, and cross-tab sync behind [how consent works](/docs/concepts/how-consent-works).
 
-## Snapshot fields
+## Snapshot shape
 
-`getSnapshot()` and every `subscribe` listener return a frozen object. Unchanged fields keep reference equality with `===`.
+`getSnapshot()` and every `subscribe` listener return a frozen `ConsentSnapshot`. Unchanged fields keep reference equality with `===`.
+
+{/* example: fragment */}
+
+```ts
+const snapshot = runtime.kernel.getSnapshot();
+
+// Typical shape on a schema-3 policies session:
+// {
+//   contract: 2,
+//   effectivePermissions: { necessary: true, analytics: false, marketing: false, ... },
+//   explicitChoice: { version: '...', categories: { analytics: { value: false, confirmedAt: ... } } },
+//   firstLayer: 'none' | 'notice' | 'choice',
+//   activeUI: 'banner' | 'dialog' | 'none' | null, // 'dialog' opens settings inside ConsentBanner
+//   policyPending: false,
+//   resolution: { status: 'matched', policy: ... },
+//   signals: { gpc: false },
+//   subject: { subjectId: 'sub_...', externalId?: '...', identityProvider?: '...' },
+//   revision: 3,
+// }
+```
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `effectivePermissions` | `Record<category, boolean>` | Current allow/deny map. Gate scripts, embeds, and features on this. |
-| `restrictions` | Per-category list | Active denial reasons: `'explicit-denial'`, `'strict-scope'`, or `'gpc'`. |
-| `privacySignals.gpc` | `{ detected, override, active }` | Browser GPC signal, test override, and enforced live value. |
-| `explicitChoice` | `{ version, categories } \| null` | Visitor's recorded decisions with `value` and `confirmedAt`. `null` until accept, reject, or save. |
+| `gates` | `ReadonlyMap<string, SnapshotGate>` | Schema-3 operation gates with `open`, `reasons`, and `nextChangeAt`. |
+| `restrictions` | Per-category list | Active denial reasons: `'explicit-denial'`, `'strict-scope'`, `'gpc'`, or opt-out. |
+| `signals` / `privacySignals.gpc` | `{ gpc }` / `{ detected, override, active }` | Live browser GPC signal and enforced value. |
+| `explicitChoice` | `{ version, categories } \| null` | Visitor's recorded decisions. `null` until accept, reject, or save. |
+| `optOut` | `OptOutRecord \| null` | Active durable opt-out record, or `null`. |
 | `noticeDismissal` | `{ dismissedAt, fingerprint } \| null` | Recorded notice acknowledgement. Never grants optional categories. |
-| `vendorChoice` | `{ denied, confirmedAt } \| null` | Non-IAB vendors explicitly denied by the visitor. |
-| `subject` | `{ subjectId?, externalId?, identityProvider? } \| null` | Visitor identity. Present in browser memory before any choice, so alone it is not consent. |
-| `promptRequirement` | `{ kind, reason? }` | Owed interaction: `'choice'`, `'notice'`, or `'none'`, with reason `'missing'`, `'expired'`, or `'policy-changed'`. |
-| `resolution` | `{ status, policy }` | Policy status: `'matched'`, `'no-match'`, `'failed'`, or `'unconfigured'`. `policy` is set only when `'matched'`. |
-| `policyPending` | `boolean` | `true` until the first transport response. Stock UI stays hidden while `true`. |
-| `policyRule` | Resolved rule | Active rule, or strict opt-in fallback while pending or failed. |
-| `activeUI` | `'banner' \| 'dialog' \| 'none' \| null` | Active surface to render. |
-| `policySnapshotToken` | `string \| null` | Signed token sent with saves so Inth verifies the policy version. |
+| `subject` | `{ subjectId?, externalId?, identityProvider? } \| null` | Visitor identity. Lives in memory only until the first choice. |
+| `firstLayer` / `promptRequirement` | `'none' \| 'notice' \| 'choice'` | What the first layer still owes. |
+| `resolution` | `{ status, policy }` | Policy status (`'matched'`, `'no-match'`, `'failed'`, `'unconfigured'`). |
+| `policyPending` | `boolean` | `true` until first policy resolution completes. Stock UI stays hidden while `true`. |
+| `activeUI` | `'banner' \| 'dialog' \| 'none' \| null` | Active view. `'banner'` shows the first layer; `'dialog'` opens settings inside `ConsentBanner`. |
 | `iab` | Object or `null` | IAB TCF vendor list, TC string, and purpose/vendor choices under an IAB policy. |
-| `nextDeadline` | `number \| null` | Epoch milliseconds when the next choice or notice expires. |
+| `unclaimed` | `{ expiresAt } \| null` | Present while connected to an unclaimed 72-hour temporary sandbox. |
 | `revision` | `number` | Monotonic counter incremented on every state change. |
 
 ## Resolution lifecycle and subject ID
 
-Check `resolution.status === 'matched'` before treating `policyRule` as your project's policy. While `policyPending` is `true` or after failure, `policyRule` holds a strict opt-in fallback so optional code stays blocked.
+Check `resolution.status === 'matched'` before reading `policy` or `policyRule`. While `policyPending` is `true` or after failure, every optional category stays denied.
 
-Every browser runtime generates a `sub_...` subject ID in `snapshot.subject.subjectId`:
+Every browser session generates a `sub_...` subject ID in `snapshot.subject.subjectId`:
 
-- **Before the first save.** Lives in memory only. Inth writes no cookie or `localStorage` entry pre-choice, so reloads generate a new ID.
-- **After the first save.** Persists with the consent record across reloads and server renders.
-- **After clearing or revoking.** `clearRecords()` deletes stored records and keeps the ID in memory for the current page. Revoking consent is a save and keeps the ID. Call `set.subjectId(null)` to issue a new ID.
+- **Before the first choice.** Lives in memory only. Inth writes no consent or subject cookie or `localStorage` entry pre-choice. When a banner experiment is configured, its assigned arm is the exception and is written to `inth-experiment-v1` once the banner renders.
+- **After the first choice.** Persists in `inth` across reloads and server renders.
+- **After clearing.** `clearRecords()` drops stored records and bumps the outbox clear generation. Call `set.subjectId(null)` to issue a fresh subject ID.
 
 ## When a choice is saved
 
-Saves update the browser optimistically before sending to Inth. Stock surfaces and client methods `acceptAll()`, `rejectAll()`, and `save()` close without waiting on the network.
+Choices update local state in the click task, persist immediately, and queue in `inth-outbox-v2` before posting to `POST /v1/consent/commands`. Every consent act uses `/v1/consent/commands`: grants, refusals, withdrawals, notice acknowledgements, opt-outs, signal applications, and lifts.
 
 | Step | Timing | Action |
 | --- | --- | --- |
-| 1 | Click task | Updates `explicitChoice` and `effectivePermissions`, runs `onChoiceRecorded` and `onPermissionsChanged`, updates gated scripts, embeds, and network rules, and closes the surface while its exit animation plays. |
-| 2 | Next task | Writes the record to the consent cookie and `localStorage`. |
-| 3 | After write queues | Posts the consent payload to Inth. |
-| 4 | On network settle | Emits `command:save:completed` and settles promises from `kernel.commands.save()`, `performAction()`, and `saveConsents()`. |
-| 5 | Next task on revocation | If a previously allowed category or vendor turned off, runs `onBeforeConsentRevocationReload` and reloads the page after the last in-flight save settles. Set `reloadOnConsentRevoked: false` to handle revocation yourself. |
+| 1 | Click task | Updates `effectivePermissions` and `explicitChoice`, fires `onChoiceRecorded` and `onPermissionsChanged`, updates gated scripts/embeds/network rules, and closes `ConsentBanner`. |
+| 2 | Immediate write | Writes the schema-3 record to `inth` in `localStorage` and as a compact cookie (`<= 1,024` bytes). |
+| 3 | Outbox enqueue | Appends the command to `inth-outbox-v2` with a per-act `idempotencyKey`, `requestId`, `expectedRevision`, and `shown` coordinates (artifact, policy, territory, age, language, revisions). |
+| 4 | Network batch | One tab acquires the sender lock and posts up to 20 commands (`<= 32 KiB`) to `POST /v1/consent/commands` with `keepalive: true`. |
+| 5 | Settlement | Applies the server's confirmed `state` and JWS receipts, removes settled acts from `inth-outbox-v2`, and resolves pending save promises. |
+| 6 | Revocation reload | If a save or opt-out turned off a previously allowed category or vendor, reloads the page after in-flight commands settle (or after 1 second). Set `reloadOnConsentRevoked: false` to handle cleanup yourself. |
 
-### Surface transitions
+### Append-only outbox and retries (`inth-outbox-v2`)
 
-- After a save or closing the dialog without saving, stock UI shows the banner only while the policy still requires a choice or notice, and nothing once satisfied, pending, or failed.
-- Reopened banners and unchanged saves close on success unless another surface opened or another save started.
-- Under IAB, the surface closes in the click task, while the choice records once the TC string encodes. If local encoding fails, the surface reopens.
+`inth-outbox-v2` is append-only: queued acts are never merged, narrowed, or rewritten.
 
-### Offline retries and failed saves
+- **Cross-tab sender lock.** Browsers with Web Locks share one `inth-outbox-v2` document guarded by a store lock and a sender lock (10-second timeout). Without Web Locks, each tab writes `inth-outbox-v2:<tab>` with a heartbeat and coordinates via an advisory storage lease (`*-lease`).
+- **Backoff and retention.** Failed requests retry with exponential backoff from 1 second up to 1 hour and replay on the next page load or `online` event. Expanding acts (grants) stop retrying after 30 days. When the outbox reaches its cap (500 acts or 512 KiB), Inth drops the oldest expanding act first and never drops a restrictive act (refusals, withdrawals, opt-outs, objections).
+- **Restrictive priority.** A restrictive act may pass an older expanding act that is waiting on backoff so opt-outs and withdrawals never stall behind a failing grant.
+- **No snapshot tokens.** Schema-3 batches carry `shown` coordinates and `expectedRevision` instead of signed snapshot tokens. A `409 subject_conflict` moves the session to a replacement subject ID and resends.
 
-- Before sending, Inth queues the payload in `localStorage`, or in memory if storage is blocked.
-- Failed requests never roll back local state or reopen the banner. They emit `command:error`, reaching `onError`, and keep the payload queued.
-- Queued saves replay after the next successful init and on reconnect, up to 10 attempts over 7 days, keeping the original timestamp and `policySnapshotToken`. Duplicate replays resolve to the same record.
-- Transient replay failures emit `save:replayed` with `ok: false` without repeating `command:error`.
-- Permanent rejections like an expired snapshot token, 10 failed attempts, or 7 days elapsed drop the item, emit `command:error` once, and log a `[inth]` warning in development. The choice stays stored locally only.
+### Verified account state (`POST /v1/consent/state`)
 
-## Storage persistence and conflict rules
+When `user: { externalId, identityToken }` is present, Inth queries `POST /v1/consent/state` (3-second timeout) to load confirmed device and verified `known-person` state. Opt-outs on the account apply across every device while signed in. Lifting an account-held opt-out requires an explicit opt-in while signed in with a valid identity token, and rights marked `twoStepOptBackIn` require two confirmation steps.
 
-Inth writes consent records to both a cookie for SSR and `localStorage`.
+## Storage keys and persistence rules
 
-| Rule | Behavior |
-| --- | --- |
-| Cookie authority | A well-formed cookie wins even when expired, so a local copy cannot revive a grant the cookie dropped. |
-| Denials win | On same-millisecond conflicts, denial wins. If a cookie write fails, such as exceeding cookie size limits, while `localStorage` succeeds, newer local denials layer onto the cookie while newer local grants do not. `<storageKey>-cookie-miss` tracks dropped cookie writes until the next cookie write or clear. |
-| Storage full | If `localStorage` rejects a write that the cookie accepts, the stale `localStorage` copy is removed. |
-| Notice records | Stored in v1 format in `<key>-notice`, with subject bound in `<key>-notice-subject` by matching timestamp and fingerprint. Rewritten on subject ID changes and protected from wildcard cleanup. |
-| Vendor denials | A `localStorage` vendor copy at least as new as the cookie adds denials without lifting cookie denials. With `crossSubdomain`, a vendor-only visitor keeps the local subject ID until a later vendor save updates the shared cookie. |
+| Key | Location | Purpose |
+| --- | --- | --- |
+| `inth` | `localStorage` + Cookie | Full v4 JSON state (plus the cached `/v1/consent/init` policy view for returning visitors, used up to 7 days or `validUntil`) in `localStorage`; compact cookie (`v=4&r=&p=&g=&o=&x=&t=&s=`, max 1,024 bytes) for SSR first paint and cross-subdomain subject adoption. Configurable via `storageConfig.storageKey` and `cookieName`. Legacy v3 `inth`, `c15t`, `inth-init-policy`, and `privacy-consent-storage` records are read lazily only when present. |
+| `inth-outbox-v2` | `localStorage` | Transient append-only queue of unsent commands, stream watermarks, and clear generation. Removed automatically once settled and idle in browsers with Web Locks; kept while commands are queued or after `clear()`. |
+| `inth-experiment-v1` | `localStorage` (cookie fallback) | Assigned banner experiment `{ id, arm }` when Inth assigns the arm. |
+| `inth-journey-v1` | `sessionStorage` | Tab-scoped journey ID when `journey: 'tab'` is configured. |
 
-### Clearing records and clear epochs
-
-`clearRecords()` drops queued save retries, deletes stored records, and writes the clear timestamp to `inth-epoch`, or `<storageKey>-epoch`, in both `localStorage` and a cookie. Later records embed that epoch as `&e=<time>` in the cookie and `epoch` in `localStorage`.
-
-- Decisions confirmed before the epoch are void across tabs, hydration, and `readStoredRecordsFromCookieHeader`. A same-millisecond decision counts only if written by a tab that already saw the clear.
-- Each clear advances the epoch by at least 1 ms even if the device clock moved backward. Epochs cap at 1 hour ahead of the clock; epochs further ahead read as `0` so corrupt values never grant permission.
-- Pre-clear records read as epoch `0`. If cookie writes fail during `clearRecords()` or use a different `domain`, the browser applies the clear from `localStorage` while SSR sees the old cookie until the next cookie write succeeds.
-- Deploy the current SDK across every page before enabling clears. Older builds reject epoch-tagged records and treat visitors as undecided.
+If the `inth` cookie would exceed 1,024 bytes, the encoder falls back to `o=*` (per-operation deltas unanswered/closed), then `x=*` (all optional operations restricted), and then omits `s=` so SSR always fails closed.
 
 ## Keep open tabs in step
 
-Same-origin tabs share the consent cookie and `localStorage`. A rejection or clear in one tab updates `effectivePermissions`, notifies subscribers once, and fires `onPermissionsChanged` in every open tab without reloading.
+Same-origin tabs share `inth` and `inth-outbox-v2`. A choice, opt-out, or clear in one tab updates `effectivePermissions` and fires `onPermissionsChanged` in every open tab without reloading.
 
 | Event | Reconciliation action |
 | --- | --- |
-| `storage` | Reconciles stored records into memory on same-origin `localStorage` edits. |
-| `visibilitychange` | Reconciles stored records when the tab becomes visible. |
-| `focus` | Reconciles stored records when the window regains focus. |
-| `online` | No storage read. Retries failed init and queued saves only. |
+| `storage` | Reloads `inth` and `inth-outbox-v2` on same-origin `localStorage` changes. |
+| `visibilitychange` | Reconciles storage when the tab becomes visible. |
+| `focus` | Reconciles storage when the window regains focus. |
+| `online` | Retries failed init and drains queued outbox commands. |
 
-Rapid events coalesce into one reconciliation task. Cross-subdomain tabs sharing a cookie and browsers with `localStorage` blocked receive no `storage` event, so they sync on `focus`, `visibilitychange`, or a manual reconcile call. Inth does not poll cookies or use `BroadcastChannel`.
-
-### Merge and ordering rules
-
-- **Categories.** Merge per category by newer `confirmedAt`. Same-millisecond ties keep the first stored decision.
-- **Notice and vendor records.** Replace memory when the stored record is at least as new.
-- **Subject ID.** Considered only when its carrying record changes. Replaces a local startup ID and emits `subject:resolved` with `previousSubjectId`. A server-resolved ID changes only on a strictly newer stored choice; `identify()` is never replaced.
-- **Removals.** Records deleted from storage since this tab last saw them are cleared. Records never seen in storage, like an `identify()` merge, stay. Unreadable storage changes nothing.
-- **Pending writes.** Tabs flush queued writes before reading so reconciliation never undoes the latest click. Simultaneous writes from two tabs re-merge on the next reconciliation.
-- **Superseded saves.** When another tab updates while a local save is pending, unsent saves drop and responses to already-sent requests are ignored.
-
-### Manual reconciliation and disabling sync
-
-Call reconcile directly after a `Set-Cookie` update or cross-subdomain change:
-
-```ts
-// Runtime handle; returns true if any record changed
-runtime.reconcileStorage();
-
-// Persistence module handle
-persistence.reconcile();
-```
-
-Use `persistence: { sync: false }` to disable automatic listeners while keeping manual calls working, or `persistence: false` to disable storage entirely. `dispose()` removes listeners and cancels scheduled reconciliations.
+Call `runtime.reconcileStorage()` directly after a `Set-Cookie` update or cross-subdomain change. Set `persistence: { sync: false }` to disable automatic listeners, or `persistence: false` to keep state in memory only.
 
 ## Categories under an IAB policy
 
-Under an IAB TCF policy, visitors choose TCF purposes and Inth derives each category from purposes that listed vendors declare on a consent legal basis:
+Under an IAB TCF policy, visitors choose TCF purposes and Inth maps listed vendor consent purposes to categories:
 
 | Category | TCF purposes |
 | --- | --- |
 | `marketing` | 2, 3, 4 |
-| `measurement` | 7, 8, 9 |
+| `analytics` | 7, 8, 9 |
 | `experience` | 5, 6 |
 | `functionality` | 10, 11 |
 
-`necessary` is always granted. Purpose 1, device storage, maps to no category.
+`necessary` is always granted. Purpose 1 (device storage) maps to no category. Accept All grants only purposes declared by listed or `customVendors`, so any category with no declared consent purposes stays denied.
 
-### Accept All and uncovered categories
-
-TCF Policies prohibit signaling consent for purposes not shown to the visitor, so Accept All grants only purposes declared by listed or `customVendors`. Any category with no listed consent purposes stays denied after Accept All. For example, if vendors declare only purposes 1 to 4 and 7, `experience` and `functionality` stay denied.
-
-If your scripts need an uncovered category, declare a custom vendor with those purposes via `customVendors`, or gate the script on a covered category or `necessary`.
-
-### Gating IAB targets
-
-Any script, iframe, or network rule naming `vendorId` or IAB purposes runs only while a confirmed TC string grants its `iabPurposes`, `iabLegIntPurposes`, and `iabSpecialFeatures`, and every named category is free of restrictions like GPC or strict scope.
-
-Exception: a refused category does not block an IAB target processing solely on legitimate interest after publisher restrictions. Objection toggles control legitimate interest, while `effectivePermissions` stays `false` for non-LI targets.
-
-### Multi-tab TC string sync
-
-- `@inth/sdk/iab` adopts newer stored TC strings from `euconsent-v2` and `inth-iab-authority-v1` across same-origin tabs while keeping unsaved local drafts.
-- Conflicting, stale, or removed TC strings withdraw before `__tcfapi` publishes. Partial IAB selections keep their TC string.
-- On same-millisecond ties, the stricter TC string wins; if each grants something the other denies, both tabs withdraw and delete the stored receipt until the next save.
-- TC strings belong to one origin. After a save on a sibling subdomain sharing the consent cookie, this origin reports no consent through `__tcfapi` until it saves again.
+Any script, iframe, or network rule naming `vendorId` or IAB purposes runs only while a confirmed TC string grants its `iabPurposes`, `iabLegIntPurposes`, and `iabSpecialFeatures`, and its category has no active restriction. `@inth/sdk/iab` syncs `euconsent-v2` and `inth-iab-authority-v1` across same-origin tabs and withdraws conflicting TC strings before `__tcfapi` publishes.
 
 ## Server hydration
 
-- Forward server helper records, policy metadata, and evaluation timestamps intact. Copying an opt-out permission into a receipt invents a grant and loses confirmation time.
-- With default `skipHydration` on SSR seeds, the server cookie stays authoritative on mount and only newer or same-millisecond `localStorage` denials apply on top. Setting `persistence: { skipHydration: false }` reads storage over the seed and stops server HTML from starting gated scripts early.
-- Valid v2 records work without a startup rewrite; the visitor's next action writes v3. See [keeping visitors' existing choices](/docs/migrate-from-c15t#keep-visitors-existing-choices).
+- Forward server helper outputs unchanged to your provider. Copying an opt-out permission into a saved choice invents a grant.
+- When SSR reads `inth`, the cookie stays authoritative on first paint and unconfirmed legacy grants never open SSR gates.
+- Existing `c15t` v2 cookies work without a startup rewrite; legacy record readers load lazily only when a legacy record is present. See [keeping visitors' existing choices](/docs/migrate-from-c15t#keep-visitors-existing-choices).

@@ -7,7 +7,7 @@ icon: fathom-analytics
 group: integrations
 ---
 
-The `fathomAnalytics` helper keeps Fathom's `script.js` off the page until visitors grant `measurement` consent, then removes the loader and reloads the page on withdrawal.
+The `fathomAnalytics` helper keeps Fathom's `script.js` off the page until visitors grant `analytics` consent, then removes the loader and reloads the page on withdrawal.
 
 ## Configure Fathom Analytics
 
@@ -30,20 +30,20 @@ export const scripts = [fathomAnalytics({ site: 'YOUR_SITE_ID', spa: 'auto' })];
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `site` | Required | Site ID written to `data-site`. Trimmed automatically; blank values log an error and skip loading. |
-| `spa` | None | `'auto'`, `'history'`, or `'hash'`, written to `data-spa`. Omit to leave SPA route tracking off. |
-| `auto` | None | Sets `data-auto` to `'true'` or `'false'` for automatic page views. Omit to use Fathom's default. |
-| `canonical` | None | Sets `data-canonical` for canonical URL tracking. Omit to use Fathom's default. |
-| `honorDnt` | None | Sets `data-honor-dnt` to honor Do Not Track. Omit to use Fathom's default. |
+| `spa` | None | `'auto'`, `'history'`, or `'hash'`, written to `data-spa`. Omit it, or pass `'off'`, to leave SPA route tracking off. |
+| `auto` | None | `false` sets `data-auto="false"` and stops automatic page views. `true` is Fathom's default and writes nothing. |
+| `canonical` | None | `false` sets `data-canonical="false"` and tracks the page URL instead of the canonical URL. `true` is Fathom's default and writes nothing. |
+| `honorDnt` | None | `true` sets `data-honor-dnt="true"` to honor Do Not Track. `false` is Fathom's default and writes nothing. |
 | `scriptUrl` | `https://cdn.usefathom.com/script.js` | Loader URL override. Blank values use the default. |
 
 ## Loading and revocation
 
-Although Fathom states it sets no cookies, `fathomAnalytics` still waits for `measurement` consent and loads `script.js` with `defer` once allowed. On withdrawal, Inth removes the script element without calling `window.fathom.blockTrackingForMe` and reloads the page by default.
+Although Fathom states it sets no cookies, `fathomAnalytics` still waits for `analytics` consent and loads `script.js` with `defer` once allowed. On withdrawal, Inth removes the script element without calling `window.fathom.blockTrackingForMe` and reloads the page by default.
 
 ## Verify Fathom Analytics
 
-1. Allow `measurement` and confirm `cdn.usefathom.com/script.js` loads with your `data-site` and `data-spa` attributes.
+1. Allow `analytics` and confirm `cdn.usefathom.com/script.js` loads with your `data-site` and `data-spa` attributes.
 2. Navigate between routes and confirm each change sends one page view, not two.
-3. Guard your own `window.fathom?.trackEvent` calls on current `measurement` permission.
+3. Guard your own `window.fathom?.trackEvent` calls on current `analytics` permission.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

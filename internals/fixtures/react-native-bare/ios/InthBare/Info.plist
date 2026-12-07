@@ -53,6 +53,25 @@
 	<string></string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
+	<!-- iOS 27 launches an app only through the scene lifecycle. SceneDelegate, in
+	     AppDelegate.swift, makes the window and starts React Native in it. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
@@ -73,8 +92,6 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
 	<!-- #region docs:bare-ios-configuration title="Info.plist entries" -->
-	<key>com.inth.policy.resource</key>
-	<string>inth-policy.json</string>
 	<key>com.inth.backend.url</key>
 	<string>https://example-inth.inth.app/</string>
 	<!-- The same four categories apps/playground declares to its web provider as
@@ -85,7 +102,7 @@
 	<array>
 		<string>necessary</string>
 		<string>functionality</string>
-		<string>measurement</string>
+		<string>analytics</string>
 		<string>marketing</string>
 	</array>
 	<!-- #endregion docs:bare-ios-configuration -->

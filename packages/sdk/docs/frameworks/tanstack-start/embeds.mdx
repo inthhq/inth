@@ -21,9 +21,9 @@ Wrap the iframe in `ConsentGate` in any route rendered under `InthProvider`:
 
 <include src="../../shared/examples/tanstack-start/video-embed.mdx" />
 
-Server HTML renders the placeholder, never the iframe, while `measurement` is denied. The placeholder displays a message and a [`ConsentDialogLink`](/docs/frameworks/tanstack-start/components/consent-dialog-link) until the visitor allows `measurement`. If consent is later withdrawn, React unmounts the iframe.
+Server HTML renders the placeholder, never the iframe, while `analytics` is denied. The placeholder displays a message and a `ConsentGate.Button`, which reopens the banner in settings, until the visitor allows `analytics`. If consent is later withdrawn, React unmounts the iframe.
 
-Pick the category matching what the embed does: YouTube uses `measurement` because its player tracks views, while maps and chat widgets usually belong under `functionality` or `experience`. See [ConsentGate](/docs/frameworks/tanstack-start/components/consent-gate).
+Pick the category matching what the embed does: YouTube uses `analytics` because its player tracks views, while maps and chat widgets usually belong under `functionality` or `experience`. See [ConsentGate](/docs/frameworks/tanstack-start/components/consent-gate).
 
 ## Gate an iframe with the iframe blocker
 

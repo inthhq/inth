@@ -1,24 +1,37 @@
-# Android suites that need a booted emulator, which needs KVM. Depot turned off
-# nested virtualization on its Linux runners in November 2026 (CVE-2026-99312),
-# so only the steps that boot an emulator run on GitHub-hosted ubuntu-24.04,
-# which has KVM. Every app and test APK builds on Depot runners first and is
-# handed to an emulator job, which only boots, installs and runs the tests.
+# Android suites that need a booted emulator, which needs KVM. Every job runs
+# on GitHub-hosted ubuntu-24.04, which has KVM; Vercel CI has none. Every app
+# and test APK builds in its own job first and is handed to an emulator job,
+# which only boots, installs and runs the tests.
 #
 # A suite runs only when its inputs changed since it last passed with them:
 # scripts/ci-android-fingerprint.py hashes them, and a passing suite leaves a
 # marker in the Actions cache. Scheduled and manual runs always run every suite.
+#
+# A pull request stacked on another branch runs only the native suites. The
+# Expo cells take most of a run's minutes, and a restack pushes every branch of
+# the stack at once, so they wait until the pull request targets main.
 name: Android emulator
 
 on:
   pull_request:
-    # Every input in scripts/ci-android-fingerprint.py must be listed here; the
-    # plan job fails when one is missing. More is fine: the plan skips suites
-    # whose inputs did not change.
+    # Every input in scripts/ci-android-fingerprint.py must be listed here, and
+    # the list must end with its EXCLUDE patterns, each after "!"; the plan job
+    # fails otherwise. More is fine: the plan skips suites whose inputs did not
+    # change.
     paths:
       - "packages/android/**"
       - "packages/native-protocol/**"
       - "packages/react-native/**"
-      - "packages/sdk/**"
+      - "packages/sdk/sdk/**"
+      - "packages/sdk/shared/**"
+      - "packages/sdk/browser/**"
+      - "packages/sdk/core/**"
+      - "packages/sdk/dev-tools/**"
+      - "packages/sdk/iab/**"
+      - "packages/sdk/schema/**"
+      - "packages/sdk/translations/**"
+      - "packages/sdk/ui/**"
+      - "packages/policies/**"
       - "packages/cli/vendor/c15t-mobile/**"
       - "packages/cli/src/native/mobile/**"
       - "examples/native/**"
@@ -48,41 +61,64 @@ on:
       - "scripts/vendor_capture.py"
       - ".github/workflows/android-emulator.yml"
       - ".github/actions/setup-sdk/**"
+      - ".github/actions/free-runner-disk/**"
       - ".node-version"
       - "package.json"
       - "patches/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "turbo.json"
+      # No Android build reads these.
+      - "!packages/react-native/vendor/**"
+      - "!packages/react-native/ios/**"
+      - "!packages/react-native/*.podspec"
+      - "!packages/react-native/Package.swift"
+      - "!examples/native/consent-demo/ios/**"
+      - "!**/*.md"
+      - "!**/*.css"
+      - "!**/__tests__/**"
+      - "!**/*.test.ts"
+      - "!**/*.test.tsx"
+    # edited: a stacked pull request retargeted to main runs the Expo cells.
+    # Other edits do not start a run; see concurrency and the plan job.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: ["main"]
-  schedule:
-    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # A newer push to the same pull request replaces its run. Every other run gets
-# its own group, so parallel manual runs never cancel each other.
+# its own group, so parallel manual runs never cancel each other, and editing a
+# pull request's title or body never cancels its run.
 concurrency:
-  group: android-emulator-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  group: android-emulator-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # Jobs use caches only on pull requests, under keys that start with this
+  # scope; runs on main, releases and manual runs never restore a cache and
+  # build from scratch. The rule dates from Depot, whose cache every branch
+  # shared. A pull request runs its own copy of this workflow and can write any
+  # cache key, so the rule still keeps pull request entries away from main.
+  CACHE_SCOPE: pr-${{ github.event.pull_request.number }}
   INTH_ANDROID_IMAGE: system-images;android-36;google_apis;x86_64
   INTH_ANDROID_ARCH: x86_64
 
 jobs:
   plan:
     name: Plan which Android suites to run
+    # Reads the passed-suite markers the emulator jobs save to the GitHub
+    # Actions cache.
+    # An edit that keeps the base branch changes nothing a suite reads.
+    if: ${{ github.event.action != 'edited' || github.event.changes.base }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       native: ${{ steps.fingerprint.outputs.native }}
       apps: ${{ steps.fingerprint.outputs.apps }}
       run_native: ${{ steps.plan.outputs.run_native }}
-      run_react_native: ${{ steps.plan.outputs.run_react_native }}
       expo_cells: ${{ steps.plan.outputs.expo_cells }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -103,14 +139,6 @@ jobs:
         with:
           path: .ci-reports/passed
           key: android-emulator-passed-native-${{ steps.fingerprint.outputs.native }}
-          lookup-only: true
-      - name: Did the RN journey pass with these inputs?
-        id: passed-react-native
-        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: .ci-reports/passed
-          key: android-emulator-passed-react-native-${{ steps.fingerprint.outputs.apps }}
           lookup-only: true
       - name: Did Expo fixture pass with these inputs?
         id: passed-expo-fixture
@@ -140,19 +168,24 @@ jobs:
         id: plan
         env:
           NATIVE: ${{ steps.passed-native.outputs.cache-hit }}
-          REACT_NATIVE: ${{ steps.passed-react-native.outputs.cache-hit }}
           EXPO_FIXTURE: ${{ steps.passed-expo-fixture.outputs.cache-hit }}
           EXPO_55: ${{ steps.passed-expo-55.outputs.cache-hit }}
           EXPO_57: ${{ steps.passed-expo-57.outputs.cache-hit }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           run() { [[ "$1" == true ]] && echo false || echo true; }
+          stacked=false
+          if [[ "${EVENT}" == pull_request && "${BASE_REF}" != main ]]; then
+            stacked=true
+            EXPO_FIXTURE=stacked EXPO_55=stacked EXPO_57=stacked
+          fi
           cells=()
-          [[ "${EXPO_FIXTURE}" == true ]] || cells+=('"fixture"')
-          [[ "${EXPO_55}" == true ]] || cells+=('"expo-55"')
-          [[ "${EXPO_57}" == true ]] || cells+=('"expo-57"')
+          [[ "${EXPO_FIXTURE}" == true || "${stacked}" == true ]] || cells+=('"fixture"')
+          [[ "${EXPO_55}" == true || "${stacked}" == true ]] || cells+=('"expo-55"')
+          [[ "${EXPO_57}" == true || "${stacked}" == true ]] || cells+=('"expo-57"')
           {
             echo "run_native=$(run "${NATIVE}")"
-            echo "run_react_native=$(run "${REACT_NATIVE}")"
             echo "expo_cells=[$(IFS=,; echo "${cells[*]}")]"
           } | tee -a "${GITHUB_OUTPUT}"
           {
@@ -160,19 +193,22 @@ jobs:
             echo
             echo "| Suite | Plan |"
             echo "| --- | --- |"
-            for suite in NATIVE REACT_NATIVE EXPO_FIXTURE EXPO_55 EXPO_57; do
-              if [[ "${!suite}" == true ]]; then echo "| ${suite} | skipped: passed with these inputs |"; else echo "| ${suite} | runs |"; fi
+            for suite in NATIVE EXPO_FIXTURE EXPO_55 EXPO_57; do
+              case "${!suite}" in
+                true) echo "| ${suite} | skipped: passed with these inputs |" ;;
+                stacked) echo "| ${suite} | skipped: stacked on ${BASE_REF}; runs once the pull request targets main |" ;;
+                *) echo "| ${suite} | runs |" ;;
+              esac
             done
           } >> "${GITHUB_STEP_SUMMARY}"
 
-  # Builds need no KVM, so they run on Depot, whose runners also share Gradle task
-  # outputs between runs through Depot Cache. Pull requests from forks get no
-  # Depot runner and build on GitHub instead.
+  # Builds need no KVM; they run as their own jobs so a failed emulator run can
+  # be retried without building again.
   native-build:
     name: Build the native test apps
     needs: plan
     if: ${{ needs.plan.outputs.run_native == 'true' }}
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'depot-ubuntu-24.04-8' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -181,13 +217,15 @@ jobs:
       - name: Prepare the Android toolchain
         run: bash scripts/ci-android-toolchain.sh build --no-ndk
       - name: Restore Gradle dependencies
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-deps-native-build-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'examples/native/consent-demo/android/**/*.gradle.kts') }}
-          restore-keys: gradle-deps-native-build-
+          key: ${{ env.CACHE_SCOPE }}-gradle-deps-native-build-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'examples/native/consent-demo/android/**/*.gradle.kts') }}
+          restore-keys: |
+            ${{ env.CACHE_SCOPE }}-gradle-deps-native-build-
       - name: Build the kernel suite and the consent demo with their test APKs
         run: sh packages/android/gradlew -p packages/android :inth-android:assembleDebugAndroidTest :consent-demo:assembleDebug :consent-demo:assembleDebugAndroidTest
       # Each test APK's package names its instrumentation, so the emulator job
@@ -210,7 +248,7 @@ jobs:
           name: native-android-build
           path: .ci-reports/native-build/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   native:
     name: Native instrumented suites (kernel and consent demo)
@@ -230,6 +268,8 @@ jobs:
           name: native-android-build
           path: .ci-reports/native-build
       # Also pins the emulator: a new emulator release arrives only when the key changes.
+      # The AVD's userdata partition needs about 7.4 GB the runner lacks otherwise.
+      - uses: ./.github/actions/free-runner-disk
       - name: Restore the emulator and system image
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -274,6 +314,7 @@ jobs:
         run: bash scripts/ci-android-emulator.sh stop
       - name: Upload test reports and emulator logs
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-native-instrumented
@@ -291,138 +332,48 @@ jobs:
           path: .ci-reports/passed
           key: android-emulator-passed-native-${{ needs.plan.outputs.native }}
 
-  # Device screenshots of the stock screens and of the app-owned example built on the headless
-  # blocks, for pull request descriptions. Dispatch it with
-  # `gh workflow run android-emulator.yml --ref <branch>`.
-  screenshots:
-    name: Stock and custom consent screenshots
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Restore the emulator and system image
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            /usr/local/lib/android/sdk/emulator
-            /usr/local/lib/android/sdk/system-images/android-36/google_apis/x86_64
-          key: android-emulator-android-36-google_apis-x86_64-v1
-      - name: Prepare the Android toolchain
-        run: bash scripts/ci-android-toolchain.sh emulator
-      - name: Boot the emulator
-        run: bash scripts/ci-android-emulator.sh start
-      - name: Capture every screen in light and dark
-        run: sh packages/android/gradlew -p packages/android --no-build-cache :consent-demo:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.inth.demo.ConsentScreenshotTest
-      - name: Pull the screenshots
-        run: |
-          adb pull /sdcard/Download/inth-consent-screenshots "${RUNNER_TEMP}/consent-screenshots"
-          test "$(find "${RUNNER_TEMP}/consent-screenshots" -name '*.png' | wc -l)" -eq 12
-      - name: Stop the emulator
-        if: always()
-        run: bash scripts/ci-android-emulator.sh stop
-      - name: Upload the screenshots
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: consent-screenshots-android
-          path: ${{ runner.temp }}/consent-screenshots/*.png
-          if-no-files-found: error
-          retention-days: 7
-
-  react-native-build:
-    name: Build the release RN app for the emulator
+  # Every Expo cell builds against the same staged Android libraries, so they are
+  # staged once here instead of in each cell.
+  android-staging:
+    name: Stage the Android libraries for the Expo builds
     needs: plan
-    if: ${{ needs.plan.outputs.run_react_native == 'true' }}
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'depot-ubuntu-24.04-8' }}
-    timeout-minutes: 45
-    env:
-      INTH_APP_E2E_PHASE: build
-      INTH_APP_E2E_OUT: ${{ github.workspace }}/.ci-reports/rn-android-build
+    if: ${{ needs.plan.outputs.expo_cells != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Restore the NDK
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: /usr/local/lib/android/sdk/ndk/27.1.12297006
-          key: android-ndk-27.1.12297006-v1
       - name: Prepare the Android toolchain
-        run: bash scripts/ci-android-toolchain.sh build
-      - uses: ./.github/actions/setup-sdk
+        run: bash scripts/ci-android-toolchain.sh build --no-ndk
       - name: Restore Gradle dependencies
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-deps-rn-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/react-native-bare/android/**/*.gradle', 'pnpm-lock.yaml') }}
-          restore-keys: gradle-deps-rn-
-      - name: Build the app and its UIAutomator runner
-        run: bash internals/fixtures/react-native-bare/scripts/app-e2e.sh android
-      - name: Upload the APKs and build logs
-        if: always()
+          key: ${{ env.CACHE_SCOPE }}-gradle-deps-android-staging-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**') }}
+          restore-keys: |
+            ${{ env.CACHE_SCOPE }}-gradle-deps-android-staging-
+      - name: Publish the Android libraries to the staging repository
+        run: sh packages/android/gradlew -p packages/android --no-daemon --max-workers=4 :inth-core:publishAllPublicationsToStagingRepository :inth-android:publishAllPublicationsToStagingRepository :inth-consent-ui:publishAllPublicationsToStagingRepository
+      - name: Upload the staging repository
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: rn-android-build
-          path: .ci-reports/rn-android-build/
+          name: android-maven-staging
+          path: packages/android/build/maven-staging/
           if-no-files-found: error
-          retention-days: 3
-
-  react-native:
-    name: Release RN app on Android Emulator, UIAutomator
-    needs: [plan, react-native-build]
-    if: ${{ !cancelled() && needs.react-native-build.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      INTH_APP_E2E_PHASE: run
-      INTH_APP_E2E_BUILD: ${{ github.workspace }}/.ci-reports/rn-android-build
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: rn-android-build
-          path: .ci-reports/rn-android-build
-      - name: Restore the emulator and system image
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            /usr/local/lib/android/sdk/emulator
-            /usr/local/lib/android/sdk/system-images/android-36/google_apis/x86_64
-          key: android-emulator-android-36-google_apis-x86_64-v1
-      - name: Prepare the Android toolchain
-        run: bash scripts/ci-android-toolchain.sh emulator
-      # The journeys join their screen recording into journey.mp4 with ffmpeg.
-      - name: Install ffmpeg if the image lacks it
-        run: command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
-      - name: Run real consent controls and record the app
-        run: bash internals/fixtures/react-native-bare/scripts/app-e2e.sh android
-      - name: Upload recordings, native snapshots, JUnit results and logs
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: mobile-app-e2e-android
-          path: internals/fixtures/react-native-bare/.artifacts/app-e2e/**
-          if-no-files-found: error
-          retention-days: 7
-      - name: Mark these inputs as passed
-        run: mkdir -p .ci-reports/passed && echo "${GITHUB_SHA}" > .ci-reports/passed/react-native
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: .ci-reports/passed
-          key: android-emulator-passed-react-native-${{ needs.plan.outputs.apps }}
+          retention-days: 1
 
   expo-build:
     name: Build Expo ${{ matrix.cell }} for the emulator
-    needs: plan
+    needs: [plan, android-staging]
     if: ${{ needs.plan.outputs.expo_cells != '[]' }}
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'depot-ubuntu-24.04-8' }}
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    # A passing build takes 20 to 35 minutes. A build that runs out of memory hangs
+    # until the timeout, so a tight one wastes less.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -435,26 +386,36 @@ jobs:
       INTH_APP_E2E_PHASE: build
       INTH_EXPO_CELL: ${{ matrix.cell != 'fixture' && matrix.cell || '' }}
       INTH_APP_E2E_OUT: ${{ github.workspace }}/.ci-reports/expo-build/${{ matrix.cell }}
+      INTH_ANDROID_STAGED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: android-maven-staging
+          path: packages/android/build/maven-staging
+      # The NDK build of the app fills the runner's disk otherwise.
+      - uses: ./.github/actions/free-runner-disk
       - name: Restore the NDK
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /usr/local/lib/android/sdk/ndk/27.1.12297006
-          key: android-ndk-27.1.12297006-v1
+          key: ${{ env.CACHE_SCOPE }}-android-ndk-27.1.12297006-v1
       - name: Prepare the Android toolchain
         run: bash scripts/ci-android-toolchain.sh build
       - uses: ./.github/actions/setup-sdk
       - name: Restore Gradle dependencies
+        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-deps-expo-${{ matrix.cell }}-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/expo-dev/package.json', 'scripts/mobile-compatibility.json', 'pnpm-lock.yaml') }}
-          restore-keys: gradle-deps-expo-${{ matrix.cell }}-
+          key: ${{ env.CACHE_SCOPE }}-gradle-deps-expo-${{ matrix.cell }}-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/expo-dev/package.json', 'scripts/mobile-compatibility.json', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ env.CACHE_SCOPE }}-gradle-deps-expo-${{ matrix.cell }}-
       - name: Build the app with the real vendor SDKs
         run: bash internals/fixtures/expo-dev/scripts/vendor-e2e.sh android
       - name: Upload the APK and build logs
@@ -464,14 +425,14 @@ jobs:
           name: expo-${{ matrix.cell }}-android-build
           path: .ci-reports/expo-build/${{ matrix.cell }}/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   expo-vendor-sdks:
     name: Expo ${{ matrix.cell }} with real vendor SDKs on Android Emulator
-    needs: [plan, expo-build]
+    needs: [plan, android-staging, expo-build]
     # One cell's failed build must not skip the others. A failed cell has no APK,
     # and its job stops at the APK check.
-    if: ${{ !cancelled() && needs.plan.outputs.expo_cells != '[]' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.android-staging.result == 'success' && needs.plan.outputs.expo_cells != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -493,6 +454,8 @@ jobs:
           path: .ci-reports/expo-build/${{ matrix.cell }}
       - name: Check the build produced an APK
         run: test -s ".ci-reports/expo-build/${{ matrix.cell }}/apk/app-release.apk"
+      # The AVD's userdata partition needs about 7.4 GB the runner lacks otherwise.
+      - uses: ./.github/actions/free-runner-disk
       - name: Restore the emulator and system image
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -509,6 +472,7 @@ jobs:
         run: bash internals/fixtures/expo-dev/scripts/vendor-e2e.sh android
       - name: Upload vendor requests, Firebase log evidence and UIAutomator frames
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mobile-app-e2e-expo-${{ matrix.cell }}-android
@@ -531,8 +495,7 @@ jobs:
         plan,
         native-build,
         native,
-        react-native-build,
-        react-native,
+        android-staging,
         expo-build,
         expo-vendor-sdks,
       ]

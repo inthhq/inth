@@ -19,6 +19,15 @@ Clearing records from the panel deletes the stored choice through the
 provider's storage settings, so a custom `storageConfig` is respected.
 Location overrides from the panel change the current page only.
 
+## Unclaimed sandbox claim strip
+
+When your project URL points to an unclaimed temporary sandbox created by
+`npx @inth/cli init`, the panel displays a claim strip with the remaining expiry
+countdown (`Unclaimed sandbox · expires in ...`, or `Sandbox expired` once it
+lapses) and a button that copies `npx inth login` (or `npx inth init` after
+expiry; run `npx @inth/cli login` or `npx @inth/cli init` if `@inth/cli` is not
+installed globally) to your clipboard.
+
 ## Props
 
 | Prop | Type | Default | Behavior |
@@ -39,14 +48,12 @@ stylesheet in `<head>`.
 
 ## Open DevTools from the consent trigger
 
-While `ConsentDialogTrigger` is visible, it becomes a two-button toolbar with
+While `ConsentBannerTrigger` is visible, it becomes a two-button toolbar with
 a DevTools button, and DevTools hides its own floating launcher, so one
 control occupies the corner. The DevTools button sits at the end of the
 toolbar farthest from its corner. The panel opens just past the toolbar,
 aligned with its outer edge, and follows it when a visitor drags the toolbar
-to another corner. `position` applies again once no trigger is visible. The
-trigger that `ConsentDialog`'s `showTrigger` prop renders behaves the same
-way.
+to another corner. `position` applies again once no trigger is visible.
 
 DevTools brings its launcher back whenever no trigger is visible, for example
 with `showWhen="never"` or while the dialog is open. A production build that

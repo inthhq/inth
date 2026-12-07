@@ -1,4 +1,4 @@
-import type { ManifestStep } from '../../types';
+import type { ManifestStep } from '../../vendor-manifest.model';
 
 /**
  * The gtag.js snippet: a `{{dataLayer}}` queue and a `{{gtag}}` function
@@ -53,10 +53,10 @@ export type GoogleConsentType = (typeof GOOGLE_CONSENT_TYPES)[number];
  */
 export const GOOGLE_CONSENT_MODE_V2_DEFAULT_MAPPING: Record<string, string[]> =
 	{
+		analytics: ['analytics_storage'],
 		experience: ['personalization_storage'],
 		functionality: ['functionality_storage'],
 		marketing: ['ad_storage', 'ad_user_data', 'ad_personalization'],
-		measurement: ['analytics_storage'],
 		necessary: ['security_storage'],
 	};
 

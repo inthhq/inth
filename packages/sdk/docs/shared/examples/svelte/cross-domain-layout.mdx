@@ -1,0 +1,21 @@
+{/* Generated from internals/doc-snippets/svelte/src/cross-domain-layout.svelte (docs:cross-domain-layout) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```svelte title="+layout.svelte"
+<script lang="ts">
+	import { InthProvider, policies } from '@inth/svelte';
+	let { data, children } = $props();
+
+	const refreshIdentityToken = async (): Promise<string | undefined> => {
+		const res = await fetch('/api/user');
+		return res.ok ? (await res.json()).user?.identityToken : undefined;
+	};
+</script>
+
+<InthProvider
+	contract={policies({ onIdentityTokenExpired: refreshIdentityToken })}
+	projectUrl={import.meta.env.VITE_INTH_PROJECT_URL}
+	user={data.user}
+>
+	{@render children()}
+</InthProvider>
+```

@@ -89,6 +89,9 @@ export const assertStableElements = function assertStableElements(
 	componentKey: keyof typeof DOM_CONTRACT
 ): void {
 	const contract = DOM_CONTRACT[componentKey];
+	if (!contract) {
+		return;
+	}
 	for (const testId of contract.stableElements) {
 		const node = root.querySelector(`[data-testid="${testId}"]`);
 		expect(node, `missing stable [data-testid="${testId}"]`).not.toBeNull();

@@ -1,0 +1,64 @@
+---
+title: PrivacyChoicesLink
+description: Add a PrivacyChoicesLink to your Astro footer so visitors can reopen their privacy choices in ConsentBanner.
+group: frameworks
+---
+
+Add a footer link that reopens `ConsentBanner` in settings. Its label comes from the active policy. It renders the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it, as California's does.
+
+## Add the link to your footer
+
+Import `PrivacyChoicesLink` from `@inth/astro/components` and render it in your shared layout footer without child text:
+
+{/* example: fragment */}
+
+```astro title="src/layouts/base.astro (footer)"
+---
+import { PrivacyChoicesLink } from '@inth/astro/components';
+---
+<footer>
+	<nav aria-label="Legal">
+		<a href="/privacy">Privacy policy</a>
+		<a href="/terms">Terms</a>
+		<PrivacyChoicesLink class="footer-link" />
+	</nav>
+</footer>
+```
+
+You can also import the component file directly from `@inth/astro/components/privacy-choices-link.astro`.
+
+Use `as="a"` when your footer styles links instead of buttons:
+
+{/* example: fragment */}
+
+```astro title="src/layouts/base.astro (partial)"
+<PrivacyChoicesLink as="a" class="footer-link" />
+```
+
+## Props
+
+| Prop | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `as` | `'button' \| 'a'` | `'button'` | Renders `<button type="button">` or `<a href="#inth-preferences">`. |
+| `class` | `string` | None | Extra class names for your own footer styles. |
+| `noStyle` | `boolean` | `false` | Omits the bundled stylesheet class and default sizing on the trailing opt-out icon. |
+
+The active policy decides the link's label and icon.
+
+## Behavior
+
+`PrivacyChoicesLink` renders with `data-inth-action="customize"` and `data-inth-privacy-choices-link`, so clicking it reopens `ConsentBanner` in settings without recording an opt-out on its own. Under an IAB TCF policy it reopens `IABConsentBanner` instead; the link picks the IAB dialog by itself. Keep the banner mounted in the same layout.
+
+Under a US state opt-out policy, the link shows the active policy's opt-out right title, such as **Do Not Sell or Share My Personal Information** or **Your Privacy Choices**. Elsewhere it shows **Your Privacy Choices** or the policy's configured wording. The California Privacy Protection Agency opt-out icon renders after the label only when a right in the policy asks for it.
+
+The component renders with the `hidden` attribute when no policy is resolved yet or when the active policy offers no settings and no rights. If your CSS sets `display` on the link class, keep `[hidden]` hidden too (for example `.footer-link[hidden] { display: none; }`).
+
+<include src="../../../shared/privacy-choices-link.mdx" />
+
+## Accessibility
+
+`PrivacyChoicesLink` renders a real `<button type="button">` (or `<a href="#inth-preferences">`) with `data-testid="privacy-choices-link"`, reachable with Tab and activated with Enter. The trailing opt-out icon carries `aria-hidden="true"` so screen readers announce the visible label once.
+
+## Check it works
+
+Open a page under a US opt-out policy and check the footer. Confirm the link displays the active policy's right title, with the trailing opt-out icon when the right sets `icon: 'ca-privacy-options'`, as California's stock policy does, and clicking it reopens `ConsentBanner` in settings without recording an opt-out. Switch to an EU opt-in policy and confirm it displays the policy wording, with no icon unless a right asks for it, and reopens settings with your categories. Under a policy that owes nothing, confirm the element stays `hidden`.

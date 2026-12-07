@@ -34,13 +34,13 @@ export const scripts = [clearbit({ publishableKey: 'YOUR_PUBLISHABLE_KEY' })];
 
 ## Loading and revocation
 
-`clearbit` gates on `marketing` instead of `measurement` because Clearbit enriches visitor and company identity. When `marketing` is allowed, Inth loads `tags.js` with `referrerpolicy="strict-origin-when-cross-origin"`. On withdrawal, Inth removes the script element without calling a Clearbit API and reloads the page by default.
+`clearbit` gates on `marketing` instead of `analytics` because Clearbit enriches visitor and company identity. When `marketing` is allowed, Inth loads `tags.js` with `referrerpolicy="strict-origin-when-cross-origin"`. On withdrawal, Inth removes the script element without calling a Clearbit API and reloads the page by default.
 
 ## Verify Clearbit
 
 Filter DevTools Network by `clearbitscripts.com`:
 
-1. Allow only `measurement` and confirm nothing loads from Clearbit.
+1. Allow only `analytics` and confirm nothing loads from Clearbit.
 2. Allow `marketing` and confirm `tags.js` loads with your publishable key in its path.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

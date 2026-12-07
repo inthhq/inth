@@ -15,21 +15,35 @@
 import { compareCanonical } from '@inth/sdk-schema/canonical-order';
 import type { Vendor } from '@inth/sdk-schema/types';
 
-import type { AllConsentNames } from '../consent/consent-types';
 import type {
 	ConsentKernel,
 	ConsentSnapshot,
 	ResolvedVendor,
 	VendorSource,
-} from '../types';
+} from '../consent-kernel.model';
+import type { AllConsentNames } from '../consent/consent-types';
+import { legacyCategoryOf } from '../modules/script-loader/legacy-category';
 import type { HasCondition } from './has';
 import { extractConsentNamesFromCondition } from './has';
-import type { VendorDetails } from './script-loader/types';
+import type {
+	ScriptDeclaration,
+	VendorDetails,
+} from './script-loader/script.model';
 
-/** A script or network rule that names the vendor it belongs to. */
+/** A script, network rule, iframe or gated tag that names a vendor or service. */
 export interface VendorOwner {
 	vendor?: string;
-	category: HasCondition<AllConsentNames>;
+	/** Contract-2 service slug (`service` / `data-inth-service`). */
+	service?: string;
+	/** Contract-2 sub-operation slug (`operation` / `data-inth-operation`). */
+	operation?: string;
+	/**
+	 * The category the owner gates on under contract 1. A contract-2 owner
+	 * may name only `purpose`, which stands in for it; one with neither
+	 * names no category and owns no slug.
+	 */
+	category?: HasCondition<AllConsentNames>;
+	purpose?: AllConsentNames | string;
 	/** What the owner knows about the vendor, listed when nothing declares it. */
 	vendorDetails?: VendorDetails;
 }
@@ -51,6 +65,58 @@ export interface ResolveVendorsInput {
 	/** Called once per vendor that is dropped or has no presentable declaration. */
 	onWarn?: (message: string) => void;
 }
+const KNOWN_PURPOSES: ReadonlySet<string> = new Set<AllConsentNames>([
+	'necessary',
+	'functionality',
+	'experience',
+	'analytics',
+	'marketing',
+]);
+
+const CONTRACT_TWO_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+
+/** What an owner gates on: its `category`, else its `purpose` (when known). */
+const ownerCategoryOf = (
+	owner: VendorOwner
+): HasCondition<AllConsentNames> | undefined => {
+	if (owner.category !== undefined) {
+		return typeof owner.category === 'string' &&
+			!KNOWN_PURPOSES.has(owner.category)
+			? undefined
+			: owner.category;
+	}
+	return typeof owner.purpose === 'string' && KNOWN_PURPOSES.has(owner.purpose)
+		? (owner.purpose as AllConsentNames)
+		: undefined;
+};
+
+/**
+ * Contract-2 `service`-declared ids carried on a `ResolvedVendor[]` passed to
+ * `kernel.set.vendors`. Entries absent from this set came from legacy `vendor`.
+ */
+const serviceDeclaredIds = new WeakMap<
+	readonly ResolvedVendor[],
+	ReadonlySet<string>
+>();
+
+/** Ids in `declared` that came from modern `service` declarations rather than legacy `vendor`. @internal */
+export const serviceDeclaredIdsOf = (
+	declared: readonly ResolvedVendor[]
+): ReadonlySet<string> | undefined => serviceDeclaredIds.get(declared);
+
+type CategorisedOwner = VendorOwner & {
+	category: HasCondition<AllConsentNames>;
+};
+
+/** The owners that name a contract-1 category, with it in `category`. */
+const categorisedOwners = (
+	owners: readonly VendorOwner[] = []
+): CategorisedOwner[] =>
+	owners.flatMap((owner) => {
+		const category = ownerCategoryOf(owner);
+		return category === undefined ? [] : [{ ...owner, category }];
+	});
+
 const SOURCE_RANK: Record<VendorSource, number> = {
 	config: 0,
 	manifest: 1,
@@ -414,6 +480,7 @@ export const mergeDeclaredVendors = function mergeDeclaredVendors(
  * @param input - Declarations from config, manifest and owning integrations.
  * @returns Resolved vendors. Empty when nothing is declared.
  */
+// oxlint-disable-next-line complexity -- Handles config, manifest, and owner vendor declarations together.
 export const resolveVendors = function resolveVendors(
 	input: ResolveVendorsInput
 ): readonly ResolvedVendor[] {
@@ -451,7 +518,7 @@ export const resolveVendors = function resolveVendors(
 	// gate it, and the first owner's details so it is listed by name.
 	const ownerCategories = new Map<string, HasCondition<AllConsentNames>[]>();
 	const ownerDetails = new Map<string, VendorDetails>();
-	for (const owner of input.owners ?? []) {
+	for (const owner of categorisedOwners(input.owners)) {
 		if (!owner.vendor) {
 			continue;
 		}
@@ -591,6 +658,109 @@ export const withoutOwnedVendors = (
  * its own presentation and only its owners change. Without a `source` the
  * owners are merged in once and not remembered.
  */
+const contractTwoOwnerKey = (
+	owner: VendorOwner
+): { id: string; kind: 'service' | 'vendor' } | null => {
+	let kind: 'service' | 'vendor';
+	let name: string;
+	if (owner.service === undefined) {
+		if (owner.vendor === undefined) {
+			return null;
+		}
+		kind = 'vendor';
+		name = owner.vendor;
+	} else {
+		kind = 'service';
+		name = owner.service;
+	}
+	if (!CONTRACT_TWO_ID_PATTERN.test(name)) {
+		return null;
+	}
+	const { operation } = owner;
+	if (operation !== undefined && !CONTRACT_TWO_ID_PATTERN.test(operation)) {
+		return null;
+	}
+	return {
+		id: operation === undefined ? name : `${name}/${operation}`,
+		kind,
+	};
+};
+
+const declareContractTwoOwners = function declareContractTwoOwners(
+	kernel: Pick<ConsentKernel, 'getSnapshot' | 'set'>,
+	registry: Map<symbol, readonly VendorOwner[]>,
+	owners: readonly VendorOwner[],
+	source?: symbol
+): void {
+	const own = owners.filter(
+		(owner) =>
+			contractTwoOwnerKey(owner) !== null &&
+			ownerCategoryOf(owner) !== undefined
+	);
+	if (source !== undefined) {
+		if (own.length > 0) {
+			registry.set(source, own);
+		} else {
+			registry.delete(source);
+		}
+	}
+	const byId = new Map<
+		string,
+		{
+			categories: HasCondition<AllConsentNames>[];
+			details?: VendorDetails;
+			seenCategories: Set<string>;
+			hasVendor: boolean;
+		}
+	>();
+	const allOwners =
+		source === undefined
+			? [...[...registry.values()].flat(), ...own]
+			: [...registry.values()].flat();
+	for (const owner of allOwners) {
+		const identity = contractTwoOwnerKey(owner);
+		const category = ownerCategoryOf(owner);
+		if (identity === null || category === undefined) {
+			continue;
+		}
+		const group = byId.get(identity.id) ?? {
+			categories: [],
+			hasVendor: false,
+			seenCategories: new Set<string>(),
+		};
+		if (identity.kind === 'vendor') {
+			group.hasVendor = true;
+		}
+		if (
+			owner.vendorDetails &&
+			isPresentable(owner.vendorDetails) &&
+			group.details === undefined
+		) {
+			group.details = owner.vendorDetails;
+		}
+		const serialized = JSON.stringify(category);
+		if (!group.seenCategories.has(serialized)) {
+			group.seenCategories.add(serialized);
+			group.categories.push(copyCategory(category));
+		}
+		byId.set(identity.id, group);
+	}
+	const serviceIds = new Set<string>();
+	const declared: ResolvedVendor[] = [];
+	for (const [id, group] of [...byId.entries()].sort(([left], [right]) =>
+		compareCanonical(left, right)
+	)) {
+		if (!group.hasVendor) {
+			serviceIds.add(id);
+		}
+		declared.push(
+			scriptEntry(id, ownerCondition(group.categories), group.details)
+		);
+	}
+	serviceDeclaredIds.set(declared, serviceIds);
+	kernel.set.vendors({ declared }, { replaceSource: 'script' });
+};
+
 export const declareOwnedVendors = function declareOwnedVendors(
 	kernel: Pick<ConsentKernel, 'getSnapshot' | 'set'>,
 	owners: readonly VendorOwner[],
@@ -601,7 +771,13 @@ export const declareOwnedVendors = function declareOwnedVendors(
 		registry = new Map();
 		registries.set(kernel, registry);
 	}
-	const own = owners.filter((owner) => owner.vendor);
+	if (kernel.getSnapshot().contract === 2) {
+		declareContractTwoOwners(kernel, registry, owners, source);
+		return;
+	}
+	const own = owners.filter(
+		(owner) => owner.vendor && ownerCategoryOf(owner) !== undefined
+	);
 	const before = source === undefined ? [] : (registry.get(source) ?? []);
 	if (source !== undefined) {
 		if (own.length > 0) {
@@ -613,7 +789,7 @@ export const declareOwnedVendors = function declareOwnedVendors(
 	const seen = new Set<string>();
 	const union: VendorOwner[] = [];
 	for (const owner of [...[...registry.values()].flat(), ...own]) {
-		const key = `${owner.vendor}\u0000${JSON.stringify(owner.category)}\u0000${JSON.stringify(owner.vendorDetails ?? null)}`;
+		const key = `${owner.vendor}\u0000${JSON.stringify(ownerCategoryOf(owner))}\u0000${JSON.stringify(owner.vendorDetails ?? null)}`;
 		if (!seen.has(key)) {
 			seen.add(key);
 			union.push(owner);
@@ -644,6 +820,30 @@ export const forgetOwnedVendors = function forgetOwnedVendors(
 	if (registries.get(kernel)?.has(source)) {
 		declareOwnedVendors(kernel, [], source);
 	}
+};
+
+/**
+ * Declares `scripts` to `kernel` as the script loader does when it mounts
+ * them: registers their categories, and declares the vendors and services
+ * they name under `source`. A host that holds the loader back until one
+ * of its scripts may run calls this meanwhile, so the banner asks about
+ * the same categories and lists the same vendors. Take the vendors back
+ * with {@link forgetOwnedVendors}; the categories stay registered, as the
+ * loader's do.
+ *
+ * @internal
+ */
+export const declareScripts = function declareScripts(
+	kernel: Pick<ConsentKernel, 'getSnapshot' | 'set'>,
+	scripts: readonly (ScriptDeclaration & VendorOwner)[],
+	source: symbol
+): void {
+	kernel.set.registerConsentCategories(
+		scripts.flatMap((script) =>
+			extractConsentNamesFromCondition(legacyCategoryOf(script))
+		)
+	);
+	declareOwnedVendors(kernel, scripts, source);
 };
 
 /**

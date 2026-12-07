@@ -12,12 +12,23 @@ Diagnose and resolve common build, SSR, proxy, and script issues in TanStack Sta
 
 | Message | Fix |
 | --- | --- |
-| `no backend URL is set` | Set `VITE_INTH_PROJECT_URL` (falling back to `VITE_C15T_BACKEND_URL` if unset) in `.env` or build env, or pass `projectUrl` to `consentManifest()` |
+| `no backend URL is set` | Set `VITE_INTH_PROJECT_URL` (falling back to `VITE_C15T_BACKEND_URL` if unset) in `.env` or build env, set `projectUrl` in `inth.config.ts`, or pass `projectUrl` to `consentManifest()` |
 | `skipped the consent manifest fetch because ... is not an absolute http(s) URL` | Use your absolute Inth project URL such as `https://your-project.inth.app`, not `/api/inth`. With `onBuildError: 'fail'`, this raises `build-time manifests require an absolute upstream URL` |
 | `/v1/consent/manifest responded 404` | Copy the exact project URL from Inth, including any path prefix |
 | `/v1/consent/manifest responded` with another status | Confirm the Inth project exists and the build machine can reach it |
 | `/v1/consent/manifest returned an invalid consent manifest` | Verify the URL points to your Inth project rather than an HTML page or redirect |
 | `fetch failed` (`ENOTFOUND` or network error) or `no response within 10 seconds` | Allow outbound HTTPS from the build machine, override `onBuildError: 'fail'` with `INTH_ON_BUILD_ERROR=runtime`, or switch to [runtime fetching](/docs/frameworks/tanstack-start/rendering#await-consent-in-the-loader) |
+
+## `UnclaimedSandboxBuildError` during `vite build`
+
+**Cause.** `vite build` refuses an unclaimed or expired temporary sandbox created by `npx @inth/cli init` so a 72-hour sandbox never ships to production. You see one of these errors from `@inth/tanstack-start/build`:
+
+- `this Inth project is an unclaimed temporary sandbox (expires <timestamp>). Run \`npx inth login\` to claim it into your organization before deploying, or set \`INTH_ALLOW_UNCLAIMED=1\` for preview builds.`
+- `this temporary sandbox project has expired (HTTP 410). Run \`npx inth init\` to create a new project and \`npx inth login\` to claim it before deploying.`
+
+**Fix.** Run `npx @inth/cli login` to claim the sandbox into your organization (or run `npx @inth/cli init` then `npx @inth/cli login` if it expired), then rebuild. For throwaway preview builds, set `INTH_ALLOW_UNCLAIMED=1`.
+
+**Confirm.** Re-run `vite build` and confirm `UnclaimedSandboxBuildError` clears.
 
 ## snapshot is undefined
 
@@ -35,6 +46,7 @@ Diagnose and resolve common build, SSR, proxy, and script issues in TanStack Sta
 | Page is prerendered or app runs in SPA mode | Expected: the browser resolves consent after load |
 | Runtime fetch exceeded 500 ms on cold start | Server rendered without consent and the browser resolved it. Subsequent requests hit cache; increase `timeoutMs` on `createConsentStateHandler` if needed |
 | No country header reaches the server | Verify your host or CDN sends a geo header; see [Geography headers](/docs/frameworks/tanstack-start/geography-headers). Without one, your fallback policy applies |
+| `Server first paint resolved consent categories ...` warning in dev (banner missing on first visit or flashes after Reject All) | Move `scripts`, `vendors`, `networkBlocker`, and `consentCategories` into [`inth.config.ts`](/docs/frameworks/tanstack-start/rendering#share-config-with-inthconfigts), or pass the same declarations to both `createConsentStateHandler` and `InthProvider` |
 | Visitor already has a stored choice | Expected: the server reads the `inth` cookie and omits the banner |
 
 ## The server function fails to resolve at runtime
@@ -57,7 +69,7 @@ Diagnose and resolve common build, SSR, proxy, and script issues in TanStack Sta
 
 ## Saves through /api/inth fail with 403 or a challenge page
 
-**Check.** A WAF or bot challenge (such as Vercel Attack Challenge Mode or Cloudflare Super Bot Fight Mode) blocks the server-side proxied `POST /v1/consent/records`.
+**Check.** A WAF or bot challenge (such as Vercel Attack Challenge Mode or Cloudflare Super Bot Fight Mode) blocks the server-side proxied `POST /v1/consent/commands`.
 
 **Fix.** Exempt consent paths from browser challenges using the `x-inth-proxy: @inth/tanstack-start` header. If rate limits group all visitors behind one IP and your host overwrites `x-forwarded-for`, set `trustForwardedHeaders: true` on `createConsentRoute`.
 
@@ -136,7 +148,15 @@ export function ConsentPolicyDebug() {
 | Silent fallback to local mode when URL is unset | Pass `mode: testing()` explicitly for offline mode |
 | `hosted`, `offline`, and `manifest` as transport functions | Pass them as serializable mode data to `createConsentStateHandler({ mode })` |
 
-For shared package and API renames, see [Migrate from c15t](/docs/migrate-from-c15t). Replace deprecated `Frame` imports with `ConsentGate`.
+For shared package and API renames, see [Migrate from c15t](/docs/migrate-from-c15t). `Frame` is gone; use `ConsentGate`.
+
+## The banner or dialog fails to load
+
+**Check.** Open the console. A warning or error from Inth that says the banner, the dialog or the engine failed to load means the browser could not download one of Inth's chunks, for example during a dropped connection or a deploy that removed old files.
+
+After a failure the page stays as it is: Inth never reloads it, because a reload would discard what the visitor typed into your page. Nothing is recorded, and the banner stays or shows again. The next tap, open or snapshot tries the download again. Your bundler loads chunks with native `import()`. Firefox 155 or later, Chrome 156 or later, and Safari send a new request for a chunk that failed. Earlier Chromium and Firefox keep the failure for the life of the page; there Inth loads the chunk again from its URL with `inth-retry=<n>` added, which works unless another chunk imports it by its plain URL. A chunk whose own dependency failed stays failed in every browser.
+
+**Fix.** Nothing on the page. The next page load downloads the chunk again. If the failures follow a deploy, keep the previous build's chunk files available until cached pages that link to them expire. See [a consent chunk fails to load](/docs/guides/troubleshooting#a-consent-chunk-fails-to-load) for which browsers and builds can retry on the same page.
 
 ## More help
 

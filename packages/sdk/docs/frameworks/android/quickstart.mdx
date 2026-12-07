@@ -9,7 +9,7 @@ Add a native consent prompt and Privacy settings entry to a Kotlin Android app w
 ## Prerequisites
 
 - Android API 24+, compile SDK 36+, JDK 17, Jetpack Compose, and Material 3.
-- An [Inth project](https://inth.com) with regional policies, `measurement` category, and its HTTPS project URL (`https://your-project.inth.app`).
+- An [Inth project](https://inth.com) with regional policies, `analytics` category, and its HTTPS project URL (`https://your-project.inth.app`).
 - Your app's HTTPS privacy policy URL.
 - Private prerelease Maven access for `com.inth` (`3.0.0-alpha.1`); see [mobile availability](/docs/frameworks/android/availability).
 
@@ -51,7 +51,7 @@ Create `ConsentApplication.kt`, update the package name, and replace both placeh
 
 <include src="../../shared/examples/native/examples/consent-demo/android-quickstart.mdx" />
 
-`InthAndroid.install` hydrates saved choices synchronously and starts policy resolution before optional SDKs boot (disable vendor auto-initializers). `InthConsent` presents an owed prompt across rotations; place **Privacy settings** in your app settings calling `ConsentPrompt.of(core).presentPreferences()`. Enable [`dryRun`](/docs/frameworks/android/configuration#run-without-sending-records) in debug builds to drop outgoing records.
+`InthAndroid.install` hydrates saved choices synchronously and starts policy resolution before optional SDKs boot (disable vendor auto-initializers). `InthConsent` presents an owed prompt across rotations, as a full page by default or as a card at the bottom of the screen when you choose it ([Customize](/docs/frameworks/android/customize)). The policy decides only whether it blocks the app; place **Privacy settings** in your app settings calling `ConsentPrompt.of(core).presentPreferences()`. Enable [`dryRun`](/docs/frameworks/android/configuration#run-without-sending-records) in debug builds to drop outgoing records.
 
 For View-based Activities without Compose, call `attachConsent` after `setContentView`:
 
@@ -75,6 +75,23 @@ Add permissions and register your classes in `AndroidManifest.xml`:
 ## Gate analytics
 
 Wire each optional SDK to a retained [measurement gate](/docs/frameworks/android/headless#keep-analytics-in-sync) so collection starts on `GRANTED` and stops on withdrawal.
+
+## Add the opt-out link
+
+Under a US state opt-out policy, add `PrivacyChoicesLink` to your app's settings list, as the row after **Privacy settings**. It draws a full-width settings row, so place it in your list rather than in a bar over your content. Keep `InthConsent` on screen, since it draws Privacy settings:
+
+{/* example: fragment */}
+
+```kotlin
+LazyColumn {
+    item { PrivacySettingsRow() }
+    item { PrivacyChoicesLink() }
+}
+```
+
+The policy decides the link, as on the web: a right that carries the California privacy options icon names it; otherwise it reads the policy's "Your Privacy Choices". The CPPA opt-out icon shows after the title (before it in a right-to-left layout) in every region. A tap opens **Privacy settings**, where the person exercises the right. `variant` is ignored. The link shows nothing before a policy resolves, when settings would hold no choice, or under IAB.
+
+Privacy settings then show the right as exercised. Lifting it takes two steps where the policy asks for them: the lift action, then a confirmation (11 CCR §7028(a)). A save in settings that would end the opt-out asks the same question first.
 
 ## Check it works
 

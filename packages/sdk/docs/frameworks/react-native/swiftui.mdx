@@ -23,7 +23,7 @@ The app creates one `AppConsentModel` in `App.init` and shares it through `@Stat
 
 <include src="../../shared/examples/native/core-swift/swiftui-consent/swiftui-app.mdx" />
 
-`InthApple.install` checks Keychain and hydrates stored consent synchronously so optional SDKs can check gates immediately. A fresh install still resolves policy asynchronously (`decision(for: .measurement)` stays `.pending` until ready). On `protectedStorageUnavailable`, the model keeps optional work off and retries after unlock or scene activation without substituting memory or plaintext storage.
+`InthApple.install` checks Keychain and hydrates stored consent synchronously so optional SDKs can check gates immediately. A fresh install still resolves policy asynchronously (`decision(for: .analytics)` stays `.pending` until ready). On `protectedStorageUnavailable`, the model keeps optional work off and retries after unlock or scene activation without substituting memory or plaintext storage.
 
 To run against your hosted Inth project, set `INTH_PROJECT_URL` and `INTH_PRIVACY_POLICY_URL` in the app target build settings:
 

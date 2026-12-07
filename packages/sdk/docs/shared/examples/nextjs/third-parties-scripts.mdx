@@ -7,7 +7,7 @@ import type { Script } from '@inth/nextjs';
 
 export const scripts: Script[] = [
 	// Replaces <GoogleAnalytics gaId="G-XXXXXXXXXX" />
-	gtag({ category: 'measurement', id: 'G-XXXXXXXXXX' }),
+	gtag({ category: 'analytics', id: 'G-XXXXXXXXXX' }),
 	// Replaces <GoogleTagManager gtmId="GTM-XXXXXXX" />
 	googleTagManager({ id: 'GTM-XXXXXXX' }),
 ];

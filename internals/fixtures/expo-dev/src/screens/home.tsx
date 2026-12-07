@@ -98,10 +98,8 @@ const overrideLabel = (snapshot: Snapshot): string => {
 
 /** Actions card: one button per action, each reporting what came back. */
 const ActionsCard = ({
-	onOpenDialog,
 	onOpenPreferences,
 }: {
-	readonly onOpenDialog: () => void;
 	readonly onOpenPreferences: () => void;
 }) => {
 	const actions = useConsentActions();
@@ -207,10 +205,6 @@ const ActionsCard = ({
 					}}
 				/>
 				<Button
-					label="Open built-in dialog"
-					onPress={onOpenDialog}
-				/>
-				<Button
 					label="Open built-in preferences"
 					onPress={onOpenPreferences}
 				/>
@@ -238,7 +232,7 @@ const SamplerCard = ({
 					label={`${time(sample.at)} rev ${String(sample.revision)}`}
 					value={
 						<Text>
-							{`f:${Number(sample.allowed.functionality)} e:${Number(sample.allowed.experience)} m:${Number(sample.allowed.measurement)} k:${Number(sample.allowed.marketing)}`}
+							{`f:${Number(sample.allowed.functionality)} e:${Number(sample.allowed.experience)} m:${Number(sample.allowed.analytics)} k:${Number(sample.allowed.marketing)}`}
 						</Text>
 					}
 				/>
@@ -323,11 +317,9 @@ const FakeCoreCard = () => {
 
 /** The screen a runner lands on. */
 export const HomeScreen = ({
-	onOpenDialog,
 	onOpenPreferences,
 	tracking,
 }: {
-	readonly onOpenDialog: () => void;
 	readonly onOpenPreferences: () => void;
 	readonly tracking: TrackingRequest;
 }) => {
@@ -443,7 +435,7 @@ export const HomeScreen = ({
 			</Card>
 
 			<Card title="Gated loading">
-				<GatedVendor category="measurement" />
+				<GatedVendor category="analytics" />
 				<GatedVendor category="marketing" />
 			</Card>
 
@@ -451,10 +443,7 @@ export const HomeScreen = ({
 
 			<LifecycleCard />
 
-			<ActionsCard
-				onOpenDialog={onOpenDialog}
-				onOpenPreferences={onOpenPreferences}
-			/>
+			<ActionsCard onOpenPreferences={onOpenPreferences} />
 
 			<FakeCoreCard />
 		</Screen>

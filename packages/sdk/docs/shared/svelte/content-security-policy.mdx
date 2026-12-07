@@ -6,7 +6,7 @@ Your Content Security Policy must allow each resource Inth or your vendors add t
 
 | Inth does | Directive | Allow |
 | --- | --- | --- |
-| Requests the policy from `/v1/consent/init` and saves choices to `/v1/consent/records` | `connect-src` | Your Inth project origin. `'self'` covers a same-origin route such as `/api/inth`. |
+| Requests the policy from `/v1/consent/init`, reads synced state from `/v1/consent/state`, and saves choices to `/v1/consent/commands` | `connect-src` | Your Inth project origin. `'self'` covers a same-origin route such as `/api/inth`. |
 | Adds a `<script>` element for each allowed entry in `scripts` | `script-src` | Each vendor's script host, or the provider's `nonce`. |
 | Lets vendor scripts load more scripts, pixels and requests | `script-src`, `img-src`, `connect-src` | The hosts each vendor documents. |
 | Sets `src` on gated iframes, or mounts `ConsentGate` children | `frame-src` | Each embed's host, such as `https://www.youtube-nocookie.com`. |
@@ -37,7 +37,7 @@ The nonce covers only elements Inth creates. Scripts loaded dynamically by a ven
 
 Enforce the policy (not report-only) and open the console with site data cleared:
 
-1. The banner renders with its styles, and no `Refused to` message mentions an Inth element, a `<style data-inth-styles>` element, or `@inth/svelte/styles.css`. Open the preference dialog and check again.
+1. The banner renders with its styles, and no `Refused to` message mentions an Inth element, a `<style data-inth-styles>` element, or `@inth/svelte/styles.css`. Reopen `ConsentBanner` in settings and check again.
 2. Allow a category. Its vendor scripts load with no violations. A refused script from a vendor's host means that host is missing from `script-src`.
-3. Save a choice. The request to `/v1/consent/records` succeeds; a `connect-src` violation means your Inth project origin is missing.
+3. Save a choice. `POST /v1/consent/commands` succeeds; a `connect-src` violation means your Inth project origin is missing for direct requests, or `'self'` is missing when routing through `/api/inth`.
 4. Allow the category of a gated embed. It loads; a `frame-src` violation names the host to add.

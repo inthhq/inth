@@ -9,6 +9,9 @@ public enum StorageKey {
     public static let snapshot = "com.inth.snapshot"
     /// Consent saves persisted before they reached the backend.
     public static let pendingSaves = "com.inth.pending"
+    /// Withdrawals from ``pendingSaves`` that a reset kept because the backend has not
+    /// taken them yet. They carry their own subject, so they stay owed with no subject stored.
+    static let owedLegacyWithdrawals = "com.inth.pending.withdrawals"
 }
 
 /// A store could not establish whether a key exists.

@@ -1,8 +1,14 @@
 name: CI
 
-# One workflow for every product, so one job can report the whole result.
-# tools/ci/plan.ts reads the change and the workspace graph and selects the
-# jobs; .github/CI.md has the routing table.
+# The checks Vercel CI cannot run: the native CLI on macOS, Windows and Linux
+# arm64, and Swift. Vercel CI runs the rest, from the tasks turbo.json tags
+# `ci`. tools/ci/plan.ts reads the change and the workspace graph and selects
+# the jobs; .github/CI.md has the routing table.
+#
+# A release calls this workflow with `release: true`. Vercel CI does not run
+# for a workflow call, so a release run also runs the jobs Vercel CI covers,
+# here on GitHub-hosted runners, and builds the Linux x64 CLI package that
+# release.yml publishes. Pull requests and pushes skip those jobs.
 on:
   pull_request:
   push:
@@ -13,18 +19,34 @@ on:
         description: Comma-separated products to check (cli, sdk, mobile). Empty checks everything.
         type: string
         default: ""
+      release:
+        description: Run the checks a release runs, including those Vercel CI covers.
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       products:
         description: Comma-separated products to check (cli, sdk, mobile). Empty routes by the change.
         type: string
         default: ""
+      release:
+        description: Run the checks a release needs, including those Vercel CI covers, and upload every native CLI package.
+        type: boolean
+        default: false
 
 permissions: {}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+# Jobs use caches only on pull requests, under keys that start with this
+# scope; runs on main, releases and manual runs never restore a cache and build
+# from scratch. The rule dates from Depot, whose cache every branch shared. A
+# pull request runs its own copy of this workflow and can write any cache key,
+# so the rule still keeps pull request entries away from main.
+env:
+  CACHE_SCOPE: pr-${{ github.event.pull_request.number }}
 
 jobs:
   plan:
@@ -65,72 +87,51 @@ jobs:
           CI_PRODUCTS: ${{ inputs.products }}
         run: node tools/ci/plan.ts
 
-  # The six CLI jobs below are required checks on main under these exact names.
-  # They always run and report success when the change has no CLI work, so a
-  # required check is never left pending.
+  # Documentation, lint, types and unit tests run on Vercel CI. A release runs
+  # them here too, since Vercel CI does not run for a workflow call.
   docs:
     name: Documentation
     needs: plan
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    if: inputs.release && needs.plan.outputs.cli == 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-    env:
-      RUN: ${{ needs.plan.outputs.cli }}
     steps:
-      - if: env.RUN != 'true'
-        run: echo "No CLI changes; nothing to check."
-      - if: env.RUN == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - if: env.RUN == 'true'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version-file: .node-version
-      - if: env.RUN == 'true'
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
-          cache: true
-      - if: env.RUN == 'true'
-        run: pnpm install --frozen-lockfile
-      - if: env.RUN == 'true'
-        run: pnpm docs:lint --format github
-      - if: env.RUN == 'true'
-        run: pnpm docs:bundle
-      - if: env.RUN == 'true'
-        run: node packages/cli/scripts/verify-docs.ts
+          cache: ${{ github.event_name == 'pull_request' }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm docs:lint --format github
+      - run: pnpm docs:bundle
+      - run: node packages/cli/scripts/verify-docs.ts
 
   check:
     name: Lint, types, and unit tests
     needs: plan
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    if: inputs.release && needs.plan.outputs.cli == 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
-    env:
-      RUN: ${{ needs.plan.outputs.cli }}
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
-      - if: env.RUN != 'true'
-        run: echo "No CLI changes; nothing to check."
-      - if: env.RUN == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - if: env.RUN == 'true'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version-file: .node-version
-      - if: env.RUN == 'true'
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
-          cache: true
-      - if: env.RUN == 'true'
-        run: pnpm install --frozen-lockfile
-      - if: env.RUN == 'true'
-        run: |
+          cache: ${{ github.event_name == 'pull_request' }}
+      - run: pnpm install --frozen-lockfile
+      - run: |
           set -euo pipefail
           pnpm lint &
           pid_lint=$!
@@ -144,24 +145,17 @@ jobs:
           wait "$pid_test" || status=1
           exit "$status"
 
+  # macOS arm64, Linux arm64 and Windows x64 always run and report success
+  # when the change has no CLI work. Linux x64 runs on Vercel CI, so it is in
+  # the matrix only on release runs, which publish its package.
   native:
     name: Native CLI on ${{ matrix.platform }}
     needs: plan
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: macOS arm64
-            runner: blacksmith-6vcpu-macos-15
-          - platform: Linux x64
-            runner: blacksmith-4vcpu-ubuntu-2404
-            target: x86_64-linux-gnu.2.36
-          - platform: Linux arm64
-            runner: blacksmith-4vcpu-ubuntu-2404-arm
-            target: aarch64-linux-gnu.2.36
-          - platform: Windows x64
-            runner: blacksmith-4vcpu-windows-2025
-            target: x86_64-windows-gnu
+        include: >-
+          ${{ fromJSON(format('[ {{"platform":"macOS arm64","runner":"macos-15"}}, {0} {{"platform":"Linux arm64","runner":"ubuntu-24.04-arm","target":"aarch64-linux-gnu.2.36"}}, {{"platform":"Windows x64","runner":"windows-2025","target":"x86_64-windows-gnu"}} ]', inputs.release && '{"platform":"Linux x64","runner":"ubuntu-24.04","target":"x86_64-linux-gnu.2.36"},' || '')) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -175,6 +169,13 @@ jobs:
       - if: env.RUN != 'true'
         shell: bash
         run: echo "No CLI changes; nothing to check."
+      # Some test screenshot paths in the SDK are longer than the 260 characters
+      # Windows allows by default, and git does not allow longer paths unless
+      # core.longpaths is set.
+      - name: Allow long paths in git on Windows
+        if: env.RUN == 'true' && runner.os == 'Windows'
+        shell: bash
+        run: git config --system core.longpaths true
       - if: env.RUN == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -206,24 +207,41 @@ jobs:
       - if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
-          cache: true
+          cache: ${{ github.event_name == 'pull_request' }}
       - name: Install Linux and Windows toolchain
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'macOS'
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
+          use-cache: ${{ github.event_name == 'pull_request' }}
           version: 0.15.2
       - name: Install Linux credential service
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y clang cmake zlib1g-dev libsecret-1-0 gnome-keyring dbus-x11
       - if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
+        shell: bash
+        env:
+          TRUST_LOCKFILE: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+        run: |
+          if [[ "${TRUST_LOCKFILE}" == "true" ]]; then
+            pnpm install --frozen-lockfile --trust-lockfile
+          else
+            pnpm install --frozen-lockfile
+          fi
       - name: Native and package tests on Linux
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
+          export SCRIPTC_BUILD_JOBS="$(nproc)"
           dbus-run-session -- sh -c 'printf "test-only\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package'
       - name: Native and package tests on macOS and Windows
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'Linux'
-        run: pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package
+        shell: bash
+        run: |
+          if command -v sysctl >/dev/null 2>&1; then
+            export SCRIPTC_BUILD_JOBS="$(sysctl -n hw.ncpu)"
+          else
+            export SCRIPTC_BUILD_JOBS="${NUMBER_OF_PROCESSORS:-4}"
+          fi
+          pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package
       - name: Test Linux package on the oldest supported glibc
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: sh packages/cli/scripts/test-linux-baseline.sh packages/cli/artifacts/inth-cli-linux-*.tgz packages/cli/build/native-linux-*
@@ -236,6 +254,7 @@ jobs:
           key: cli-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-${{ steps.cli-key.outputs.hash }}
       - name: Upload native npm package
         if: env.RUN == 'true'
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           # Release signs the macOS package in its own job before publishing it as inth-macOS-ARM64.
@@ -243,13 +262,15 @@ jobs:
           path: packages/cli/artifacts/*.tgz
           if-no-files-found: error
 
+  # The SDK and mobile jobs below run on Vercel CI. A release runs the ones its
+  # products need here too, since Vercel CI does not run for a workflow call.
   # SDK web packages: packages/sdk/* and the apps, examples, benchmarks and
   # internals around them. Mobile sources are linted here too, because the SDK
   # lint and format configs cover them.
   sdk-lint:
     name: SDK lint and format
     needs: plan
-    if: needs.plan.outputs.sdk == 'true'
+    if: inputs.release && needs.plan.outputs.sdk == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -268,7 +289,7 @@ jobs:
   sdk-scripts:
     name: SDK repository tooling tests
     needs: plan
-    if: needs.plan.outputs.sdk == 'true'
+    if: inputs.release && needs.plan.outputs.sdk == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -283,7 +304,7 @@ jobs:
   sdk-build:
     name: SDK build and types
     needs: plan
-    if: needs.plan.outputs.sdkTypes != '[]' || needs.plan.outputs.sdkPackages != '[]'
+    if: inputs.release && (needs.plan.outputs.sdkTypes != '[]' || needs.plan.outputs.sdkPackages != '[]')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -292,8 +313,6 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=6144
       PACKAGES: ${{ needs.plan.outputs.sdkPackages }}
       TEST_TYPES: ${{ needs.plan.outputs.sdkTestTypes }}
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TYPES: ${{ needs.plan.outputs.sdkTypes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -320,7 +339,7 @@ jobs:
   sdk-tests:
     name: SDK package tests
     needs: plan
-    if: needs.plan.outputs.sdkPackageTests != '[]'
+    if: inputs.release && needs.plan.outputs.sdkPackageTests != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -328,8 +347,6 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=6144
       TESTS: ${{ needs.plan.outputs.sdkPackageTests }}
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -350,6 +367,7 @@ jobs:
           pnpm turbo run test --concurrency=2 --continue "${filters[@]}"
       - name: Save coverage
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sdk-package-coverage
@@ -360,7 +378,7 @@ jobs:
   sdk-workspace-tests:
     name: SDK workspace tests
     needs: plan
-    if: needs.plan.outputs.sdkWorkspaceTests != '[]'
+    if: inputs.release && needs.plan.outputs.sdkWorkspaceTests != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -368,8 +386,6 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=6144
       TESTS: ${{ needs.plan.outputs.sdkWorkspaceTests }}
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -388,7 +404,7 @@ jobs:
   sdk-browser:
     name: Browser integration (${{ matrix.kind }})
     needs: plan
-    if: needs.plan.outputs.browser != '[]'
+    if: inputs.release && needs.plan.outputs.browser != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -399,8 +415,6 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.browser) }}
     env:
       NODE_OPTIONS: --max-old-space-size=6144
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -419,6 +433,7 @@ jobs:
         run: bun scripts/ci-browser.ts
       - name: Save browser evidence
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: browser-${{ matrix.kind }}
@@ -435,14 +450,11 @@ jobs:
   react-native:
     name: React Native
     needs: plan
-    if: needs.plan.outputs.reactNative == 'true'
+    if: inputs.release && needs.plan.outputs.reactNative == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
-    env:
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -468,7 +480,7 @@ jobs:
   react-native-compat:
     name: React Native compatibility (${{ matrix.cell }})
     needs: plan
-    if: needs.plan.outputs.reactNative == 'true'
+    if: inputs.release && needs.plan.outputs.reactNative == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -477,9 +489,6 @@ jobs:
       fail-fast: false
       matrix:
         cell: [expo-55, rn-84, expo-56, expo-57, rn-87, expo-58]
-    env:
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -493,6 +502,7 @@ jobs:
         run: bun scripts/mobile-compatibility.ts --cell "$CELL" --output "${RUNNER_TEMP}/mobile-compatibility"
       - name: Save compatibility evidence
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: react-native-compat-${{ matrix.cell }}
@@ -539,12 +549,13 @@ jobs:
           echo "DEVELOPER_DIR=${target}/Contents/Developer" >> "${GITHUB_ENV}"
           DEVELOPER_DIR="${target}/Contents/Developer" xcodebuild -version
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: github.event_name == 'pull_request'
         with:
           path: |
             .build
             packages/swift/.build
             packages/react-native/.build
-          key: swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift', 'packages/swift/Package.swift', 'packages/react-native/Package.swift') }}
+          key: ${{ env.CACHE_SCOPE }}-swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift', 'packages/swift/Package.swift', 'packages/react-native/Package.swift') }}
       # The React Native package ships a byte-for-byte copy of these sources, and its
       # Swift tests below compile that copy, so a stale copy would still pass them.
       - name: Check the React Native copy of the Swift sources
@@ -554,6 +565,13 @@ jobs:
             diff -r "packages/swift/Sources/${module}" "packages/react-native/vendor/${module}" \
               || { echo "Run bun scripts/sync-vendored-core.ts and bun scripts/sync-vendored-apple.ts." >&2; exit 1; }
           done
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.11
+          no-cache: true
+      # NitroUI ships its own copy of the same sources, which no Swift test here compiles.
+      - name: Check the NitroUI copy of the Swift sources
+        run: bun packages/nitro-ui/scripts/sync-vendored-swift.ts --check
       - name: Build and test the Swift core
         run: |
           set -euxo pipefail
@@ -569,7 +587,7 @@ jobs:
   android:
     name: Android
     needs: plan
-    if: needs.plan.outputs.android == 'true'
+    if: inputs.release && needs.plan.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -578,6 +596,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: ./.github/actions/free-runner-disk
       - name: Use JDK 17
         run: |
           if [ -z "${JAVA_HOME_17_X64:-}" ]; then
@@ -586,11 +605,56 @@ jobs:
           fi
           echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "${GITHUB_ENV}"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: github.event_name == 'pull_request'
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('packages/android/gradle/wrapper/gradle-wrapper.properties', 'packages/android/gradle/libs.versions.toml', 'packages/react-native/android/gradle.properties') }}
+          key: ${{ env.CACHE_SCOPE }}-gradle-${{ runner.os }}-${{ hashFiles('packages/android/gradle/wrapper/gradle-wrapper.properties', 'packages/android/gradle/libs.versions.toml', 'packages/react-native/android/gradle.properties') }}
+      # The Robolectric version and the android-all jar per SDK level are listed in
+      # this build file; the tests run offline against the restored directory.
+      # The fetch task skips itself when every listed jar is already restored.
+      - name: Restore the Robolectric android-all jars
+        if: github.event_name == 'pull_request'
+        id: robolectric-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: packages/android/inth-consent-ui/build/robolectric-runtime
+          key: ${{ env.CACHE_SCOPE }}-robolectric-android-all-${{ hashFiles('packages/android/inth-consent-ui/build.gradle.kts') }}
+          restore-keys: |
+            ${{ env.CACHE_SCOPE }}-robolectric-android-all-
+      # Maven Central answers bursts with 429. Gradle retries those itself with
+      # a doubling backoff from initial.backoff; the loop covers what remains.
+      # The last attempt skips Google's mirror, in case the mirror is what failed.
+      - name: Fetch the Robolectric android-all jars
+        if: steps.robolectric-cache.outputs.cache-hit != 'true'
+        working-directory: packages/android
+        run: |
+          for attempt in 1 2 3; do
+            mirror=true
+            if [ "${attempt}" -eq 3 ]; then mirror=false; fi
+            if timeout 600 ./gradlew :inth-consent-ui:fetchRobolectricRuntime \
+              -Pinth.mavenCentralMirror="${mirror}" \
+              -Dorg.gradle.internal.repository.max.tentatives=6 \
+              -Dorg.gradle.internal.repository.initial.backoff=2000 \
+              --no-configuration-cache --console=plain; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "Robolectric fetch attempt ${attempt} failed; retrying." >&2
+              ./gradlew --stop || true
+              sleep $((attempt * 60))
+            fi
+          done
+          exit 1
+      # Save now rather than at job end, so a run whose tests fail still keeps
+      # the jars it fetched.
+      - name: Save the Robolectric android-all jars
+        if: github.event_name == 'pull_request' && (steps.robolectric-cache.outputs.cache-hit != 'true')
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: packages/android/inth-consent-ui/build/robolectric-runtime
+          key: ${{ env.CACHE_SCOPE }}-robolectric-android-all-${{ hashFiles('packages/android/inth-consent-ui/build.gradle.kts') }}
       - name: Test the Kotlin core and stage the Android libraries
         working-directory: packages/android
         run: |
@@ -616,6 +680,7 @@ jobs:
         run: ./gradlew :inth-react-native:testDebugUnitTest :inth-react-native:assembleRelease --console=plain
       - name: Save Android reports
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-reports
@@ -627,9 +692,11 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The one check that covers every product. It passes only when each job the
-  # plan selected passed; a job the plan skipped counts as passing. Branch rules
-  # can require this check alone instead of each job by name.
+  # The one check that covers the jobs in this workflow. It passes only when
+  # each job the plan selected passed; a job the plan skipped counts as
+  # passing. The release-only jobs are skipped on pull requests and pushes; on
+  # a release run they are skipped only when the plan did not select them.
+  # Vercel CI reports its tasks separately.
   result:
     name: CI result
     if: always()

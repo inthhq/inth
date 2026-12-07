@@ -1,0 +1,65 @@
+{
+	"state": {
+		"adapters": {
+			"device": [],
+			"known-person": []
+		},
+		"grants": [
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
+				"operation": "purpose:analytics",
+				"purpose": "analytics",
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
+			},
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
+				"operation": "purpose:experience",
+				"purpose": "experience",
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
+			},
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
+				"operation": "purpose:functionality",
+				"purpose": "functionality",
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
+			},
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
+				"operation": "purpose:marketing",
+				"purpose": "marketing",
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
+			}
+		],
+		"notices": [],
+		"objections": [],
+		"pendingOptBackIns": [],
+		"refusals": [],
+		"revision": "r1",
+		"revisions": {
+			"device": "r1",
+			"known-person": "root"
+		},
+		"rights": [],
+		"signals": []
+	}
+}

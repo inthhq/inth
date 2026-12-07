@@ -42,67 +42,20 @@ export interface ParityAllowEntry {
 	reason: string;
 }
 
-/**
- * The one IAB allowance left, shared by every entry that carries it.
- */
-const IAB_VENDOR_LIST_REASON =
-	"The IAB preference centre's vendor list. Every other IAB check is clean — geometry, pixel and a11y pass with no allowance on either surface, and the banner passes all five — so what is left is the markup inside the collapsed vendor rows, which the DOM snapshot compares byte for byte even while it is closed. Two known differences remain. React sizes several icons with inline `style` where Svelte and Vue use the `legitimateInterestIcon` class, and React's vendor purpose headings carry the `role` and `focusable` attributes its icons elsewhere do not; converging them is a `packages/sdk/react` icon pass, not an adapter fix. And Vue's `iab-vendor-list.vue` is a much thinner component than React's — flat rows with no expandable detail, no legitimate-interest or custom-vendor sections — so roughly 600 lines of it have no counterpart to compare. Porting it is its own change.";
-
 export const PARITY_ALLOWLIST: readonly ParityAllowEntry[] = [
 	// ---------------------------------------------------------------------
-	// Astro. Its banner is server-rendered and progressively enhanced, so the
-	// markup carries the hooks the client boot looks for.
+	// Astro. Its prompt is server-rendered and progressively enhanced. The
+	// hooks its client boot reads (`data-inth-action`, `data-inth-visible`
+	// and the like) are normalised in `diff-dom.ts`; what is left below is
+	// the server render's own output.
 	// ---------------------------------------------------------------------
 	{
 		check: 'dom',
 		framework: 'astro',
 		reason:
-			"Astro's server-rendered banner carries the attributes its client boot reads — `data-inth-visible` on the root, `data-inth-action` on each button — and the `lang` the server resolved. Nothing else renders them because nothing else needs them.",
-		slot: '*',
-		story: 'Core/Consent Banner/Default',
-	},
-	{
-		check: 'dom',
-		framework: 'astro',
-		reason:
-			"Astro's server-rendered IAB banner carries the attributes its client boot reads — `data-inth-visible` on the root — and the `lang` the server resolved, the same way the core banner does. Nothing else renders them because nothing else needs them.",
+			'Astro\'s server-rendered IAB banner carries the `lang` the server resolved. It also still differs from React\'s on markup the eye and the accessibility tree do not reach: its root carries `data-blocking="true"`, and its partners link the `data-inth-tab` hook its client boot reads.',
 		slot: '*',
 		story: 'IAB/IAB Consent Banner/Default',
-	},
-
-	// ---------------------------------------------------------------------
-	// IAB. The banner is converged on every check bar the one DOM entry
-	// above, for the boot attributes only Astro's server render carries. The
-	// preference centre is converged everywhere the eye can reach; what is
-	// left is the vendor list's collapsed internals.
-	// ---------------------------------------------------------------------
-	{
-		check: 'dom',
-		framework: 'svelte',
-		reason: IAB_VENDOR_LIST_REASON,
-		slot: '*',
-		story: 'IAB/IAB Consent Dialog/Overview',
-	},
-	{
-		check: 'dom',
-		framework: 'astro',
-		reason: IAB_VENDOR_LIST_REASON,
-		slot: '*',
-		story: 'IAB/IAB Consent Dialog/Overview',
-	},
-	{
-		check: 'dom',
-		framework: 'vue',
-		reason: IAB_VENDOR_LIST_REASON,
-		slot: '*',
-		story: 'IAB/IAB Consent Dialog/Overview',
-	},
-	{
-		check: 'dom',
-		framework: 'vue',
-		reason: IAB_VENDOR_LIST_REASON,
-		slot: '*',
-		story: 'IAB/IAB Consent Banner/Customize Flow',
 	},
 ];
 
@@ -145,6 +98,32 @@ export const findAllowEntry = function findAllowEntry(
 };
 
 /**
+ * The stories a sharded run compared, out of every paired story.
+ *
+ * A shard can only call an entry unused when it compared every story the
+ * entry matches. An entry that matches stories in several shards is not
+ * judged by any of them, and an entry that matches no story at all is
+ * judged by the shard holding the first one.
+ */
+export interface AllowlistStoryScope {
+	/** Every paired story key, in pair order. */
+	all: readonly string[];
+	/** The keys this run compared. */
+	compared: ReadonlySet<string>;
+}
+
+/** The scope of a run that compared `compared` out of `all`. */
+export const storyScopeOf = function storyScopeOf(
+	all: readonly { key: string }[],
+	compared: readonly { key: string }[]
+): AllowlistStoryScope {
+	return {
+		all: all.map((pair) => pair.key),
+		compared: new Set(compared.map((pair) => pair.key)),
+	};
+};
+
+/**
  * Entries for one check that matched nothing in a run.
  *
  * Scoped to a single check because each check runs in its own Playwright
@@ -158,22 +137,40 @@ export const findAllowEntry = function findAllowEntry(
  * one signal this check exists to give. A `'*'` entry is in scope whenever
  * any framework is.
  *
+ * @param stories - Limits the check to what a sharded run compared.
  * @returns Entries that can be deleted.
  */
 export const unusedAllowlistEntries = function unusedAllowlistEntries(
 	used: ReadonlySet<ParityAllowEntry>,
 	checks: readonly ParityCheck[],
 	frameworks: readonly string[],
-	allowlist: readonly ParityAllowEntry[] = PARITY_ALLOWLIST
+	allowlist: readonly ParityAllowEntry[] = PARITY_ALLOWLIST,
+	stories?: AllowlistStoryScope
 ): ParityAllowEntry[] {
 	const inScope = function inScope(entry: ParityAllowEntry): boolean {
 		return entry.framework === '*'
 			? frameworks.length > 0
 			: frameworks.includes(entry.framework);
 	};
+	const inStoryScope = function inStoryScope(entry: ParityAllowEntry): boolean {
+		if (!stories) {
+			return true;
+		}
+		const matched = stories.all.filter((key) =>
+			matches(entry.story, key, false)
+		);
+		if (matched.length === 0) {
+			const [first] = stories.all;
+			return first !== undefined && stories.compared.has(first);
+		}
+		return matched.every((key) => stories.compared.has(key));
+	};
 
 	return allowlist.filter(
 		(entry) =>
-			checks.includes(entry.check) && inScope(entry) && !used.has(entry)
+			checks.includes(entry.check) &&
+			inScope(entry) &&
+			inStoryScope(entry) &&
+			!used.has(entry)
 	);
 };

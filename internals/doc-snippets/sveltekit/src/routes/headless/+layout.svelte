@@ -1,9 +1,9 @@
 <!-- #region docs:headless-layout title="src/routes/+layout.svelte" -->
 <script lang="ts">
 	import {
-		ConsentDialog,
-		ConsentDialogLink,
+		ConsentBanner,
 		InthProvider,
+		PrivacyChoicesLink,
 		hosted,
 	} from '@inth/svelte';
 
@@ -21,9 +21,9 @@
 >
 	{@render children()}
 	<footer>
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</footer>
 	<CustomConsentBanner />
-	<ConsentDialog />
+	<ConsentBanner showPrompt={false} />
 </InthProvider>
 <!-- #endregion docs:headless-layout -->

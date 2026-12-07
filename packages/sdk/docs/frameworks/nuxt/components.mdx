@@ -12,15 +12,13 @@ component ships its own styles.
 
 | Component | In Nuxt | What it renders |
 | --- | --- | --- |
-| [`InthProvider`](/docs/frameworks/nuxt/components/inth-provider) | Global | Server-rendered banner and preference dialog (switches to IAB surfaces under an IAB policy when `iab` is set). |
+| [`InthProvider`](/docs/frameworks/nuxt/components/inth-provider) | Global | Server-rendered consent banner and optional floating trigger (switches to IAB surfaces under an IAB policy when `iab` is set). |
 | [`ConsentWidget`](/docs/frameworks/nuxt/components/consent-widget) | Global | Inline category switches and save buttons for a privacy page. |
-| [`ConsentDialogLink`](/docs/frameworks/nuxt/components/consent-dialog-link) | Global | Button that reopens preferences. |
-| [`ConsentDialogTrigger`](/docs/frameworks/nuxt/components/consent-dialog-trigger) | Global | Floating, draggable button that reopens preferences. |
+| [`PrivacyChoicesLink`](/docs/frameworks/nuxt/components/privacy-choices-link) | Global | Policy-labeled footer link with the opt-out icon that reopens `ConsentBanner` in settings. |
+| [`ConsentBannerTrigger`](/docs/frameworks/nuxt/components/consent-banner-trigger) | Global | Floating, draggable button that reopens `ConsentBanner` in settings. |
 | [`ConsentGate`](/docs/frameworks/nuxt/components/consent-gate) | Global | Default slot while a category is allowed, otherwise its `placeholder` slot. |
-| [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) | `@inth/nuxt/components/consent-banner` | First-layer banner on its own. |
-| [`ConsentManager`](/docs/frameworks/nuxt/components/consent-manager) | `@inth/nuxt/components/consent-manager` | Preference dialog on its own. |
-| [`IABConsentBanner`](/docs/frameworks/nuxt/components/iab-consent-banner) | `@inth/nuxt/components/iab-consent-banner` | IAB TCF first layer. |
-| [`IABConsentDialog`](/docs/frameworks/nuxt/components/iab-consent-dialog) | `@inth/nuxt/components/iab-consent-dialog` | IAB TCF preference center. |
+| [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) | `@inth/nuxt/components/consent-banner` | Consent banner and reopened settings on its own. |
+| [`IABConsentBanner`](/docs/frameworks/nuxt/components/iab-consent-banner) | `@inth/nuxt/components/iab-consent-banner` | Folding IAB TCF banner and preference center. |
 | [`ConsentDevTools`](/docs/frameworks/nuxt/components/dev-tools) | `@inth/nuxt/devtools` | Development inspection panel. |
 
 Import non-global components inside `<script setup>`:
@@ -33,12 +31,11 @@ import ConsentBanner from '@inth/nuxt/components/consent-banner';
 
 ## InthProvider or the parts
 
-`InthProvider` renders `ConsentBanner` and `ConsentManager` (or the IAB
-components when `iab` is enabled) automatically for each visitor's policy.
-Mount either `InthProvider` or individual surfaces, never both, so visitors do
-not see two banners. Always use the global Nuxt `InthProvider` rather than the
-plain Vue export from `@inth/vue/vue-plugin` so the banner renders on the
-server.
+`InthProvider` renders `ConsentBanner` (or the IAB components when `iab` is
+enabled) automatically for each visitor's policy. Mount either `InthProvider`
+or individual surfaces, never both, so visitors do not see two banners. Always
+use the global Nuxt `InthProvider` rather than the plain Vue export from
+`@inth/vue/vue-plugin` so the banner renders on the server.
 
 ## Use the components in Vue Vapor
 
@@ -48,7 +45,7 @@ Nuxt 4.6+ supports Vue Vapor with Vue 3.6 enabled via `vue.vapor`:
 
 In `<script setup vapor>` components, Nuxt renders Inth's virtual-DOM consent
 components through its interop layer. `InthProvider`, `ConsentGate`,
-`ConsentDialogLink`, and all composables work normally:
+`PrivacyChoicesLink`, and all composables work normally:
 
 <include src="../../shared/examples/nuxt/vapor-embed.mdx" />
 

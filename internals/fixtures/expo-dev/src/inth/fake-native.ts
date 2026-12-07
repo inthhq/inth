@@ -34,6 +34,7 @@
 import {
 	defaultNativeOverrides,
 	denyAllSnapshot,
+	EMPTY_OPT_OUT_STATE,
 	PROTOCOL_VERSION,
 } from '@inth/react-native';
 import type {
@@ -54,7 +55,7 @@ export const CATEGORIES = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 
@@ -68,7 +69,7 @@ export type OptionalCategory = Exclude<Category, 'necessary'>;
 export const OPTIONAL_CATEGORIES: readonly OptionalCategory[] = [
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 
@@ -115,7 +116,7 @@ const EU_COUNTRIES = new Set([
 
 /** The category the drift timer moves on each tick, in order. */
 const DRIFT_ORDER: readonly OptionalCategory[] = [
-	'measurement',
+	'analytics',
 	'marketing',
 	'experience',
 	'functionality',
@@ -244,10 +245,10 @@ const policyIdFor = (model: FakeModel): string => {
 };
 
 const emptyPermissions = (): Permissions => ({
+	analytics: false,
 	experience: false,
 	functionality: false,
 	marketing: false,
-	measurement: false,
 	necessary: true,
 });
 
@@ -388,7 +389,16 @@ class FakeCore {
 				// The emitter is in JavaScript here, so there is nothing to enable
 				// natively. The real module uses this to start and stop emitting.
 			},
+			answerSessionIntent: async (_id, _result) => {
+				await settle();
+			},
+			clearSessionGateState: async () => {
+				await settle();
+			},
 			closeConsentPresenter: () => Promise.resolve(),
+			closeSessionScreen: async () => {
+				await settle();
+			},
 			commit: (intent) => this.commit(intent),
 			// The fixtures draw their own JavaScript banner with autoPresent={false};
 			// the fake has no native prompt to configure.
@@ -397,6 +407,10 @@ class FakeCore {
 				this.dismissNotice();
 			},
 			getBootstrap: () => this.bootstrap(),
+			// The fake core's policy has no opt-out right: nothing to offer or hold.
+			// The fixtures declare no vendors in code.
+			getCodeVendors: () => JSON.stringify({ vendors: [] }),
+			getOptOutState: () => JSON.stringify(EMPTY_OPT_OUT_STATE),
 			getSnapshot: () => this.getSnapshot(),
 			getTrackingAuthorization: () =>
 				// The fake has no platform to read, which is the same answer Android
@@ -404,20 +418,42 @@ class FakeCore {
 				// arm is `unsupported` rather than a not-yet-answered `not-determined`.
 				JSON.stringify({ status: 'unsupported' }),
 			getWebViewConsent: () => this.webViewConsent(),
+			// A purpose reads the fake's permissions; it declares no service,
+			// operation, IAB vendor or ad tech provider, so those stay closed.
+			has: (target) => {
+				const { purpose } = JSON.parse(target) as { purpose?: string };
+				const permissions = this.snapshot.effectivePermissions as Record<
+					string,
+					boolean
+				>;
+				return JSON.stringify({
+					allowed: purpose !== undefined && permissions[purpose] === true,
+				});
+			},
 			identify: async (externalId) => {
 				this.identify(externalId);
 				await settle();
 			},
+			isAdTechProviderAllowed: () => JSON.stringify({ allowed: false }),
+			isIABAllowed: () => JSON.stringify({ allowed: false }),
 			logout: async () => {
 				this.logout();
 				await settle();
 			},
+			optIn: () =>
+				Promise.resolve(JSON.stringify({ ok: false, reason: 'not-opted-out' })),
+			optOut: () =>
+				Promise.resolve(JSON.stringify({ ok: false, reason: 'not-available' })),
 			presentConsentPrompt: () =>
 				Promise.reject(new Error('Native presenter requires native core')),
 			presentPreferences: () =>
 				Promise.reject(new Error('Native presenter requires native core')),
 			refresh: async () => {
 				await this.refresh();
+			},
+			registerConsentCategories: (_categories) => {
+				// The fixture only needs the spec method. The real module hands the
+				// categories to the native core, which offers them as choices.
 			},
 			removeListeners: () => {
 				// See `addListener`.
@@ -448,8 +484,16 @@ class FakeCore {
 				this.resetConsent();
 				await settle();
 			},
+			saveCodeVendors: () => Promise.resolve(JSON.stringify({ ok: true })),
+			setAge: () => Promise.resolve(),
 			setOverrides: async (overrides) => {
 				this.setOverrides(overrides);
+				await settle();
+			},
+			setSessionGateState: async (_state) => {
+				await settle();
+			},
+			showSessionScreen: async (_screen) => {
 				await settle();
 			},
 		};
@@ -949,7 +993,7 @@ export class FakeNativeSdk {
 
 		const core = new FakeCore(this, this.timings, {
 			rotateDriftTarget: () => {
-				const target = DRIFT_ORDER[this.driftCursor] ?? 'measurement';
+				const target = DRIFT_ORDER[this.driftCursor] ?? 'analytics';
 				this.driftCursor = (this.driftCursor + 1) % DRIFT_ORDER.length;
 				return target;
 			},

@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -19,7 +24,6 @@ declare global {
 	}
 }
 
-/** Appcues browser SDK, gated on experience consent. */
 export const appcuesManifest = {
 	...vendorManifestContract,
 	category: 'experience',
@@ -30,7 +34,11 @@ export const appcuesManifest = {
 			type: 'setGlobal',
 			value: '{{settings}}',
 		},
-		{ async: true, src: '{{scriptUrl}}', type: 'loadScript' },
+		{
+			async: true,
+			src: 'https://fast.appcues.com/{{accountPath}}.js',
+			type: 'loadScript',
+		},
 	],
 	onConsentDenied: [{ global: 'Appcues', method: 'reset', type: 'callGlobal' }],
 	vendor: 'appcues',
@@ -42,6 +50,18 @@ export const appcuesManifest = {
 	},
 } as const satisfies VendorManifest;
 
+const appcuesEuManifest = {
+	...appcuesManifest,
+	install: [
+		appcuesManifest.install[0],
+		{
+			async: true,
+			src: 'https://fast.eu.appcues.com/{{accountPath}}.js',
+			type: 'loadScript',
+		},
+	],
+} as const satisfies VendorManifest;
+
 export interface AppcuesOptions {
 	/** Account ID from the Appcues installation snippet. */
 	accountId: string;
@@ -51,13 +71,48 @@ export interface AppcuesOptions {
 	settings?: Record<string, unknown>;
 	/** Custom or proxied account loader URL. */
 	scriptUrl?: string;
-	/**
-	 * Runs synchronously once the account loader exposes Appcues, with consent.
-	 * Read the current visitor here before calling identify, group or track.
-	 * Revoked or removed loaders do not notify; a new grant can notify again.
-	 */
+	/** Runs synchronously once the account loader exposes Appcues, with consent. */
 	onReady?: () => void;
 }
+
+export const resolveAppcuesManifest = function resolveAppcuesManifest({
+	accountId,
+	region = 'us',
+	settings,
+}: Pick<
+	AppcuesOptions,
+	'accountId' | 'region' | 'settings'
+>): ResolvedManifest {
+	return getCompiledManifest(
+		region === 'eu' ? appcuesEuManifest : appcuesManifest,
+		{
+			accountPath: encodeURIComponent(accountId),
+			settings: { enableURLDetection: true, ...settings },
+		}
+	);
+};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'appcues',
+		{
+			accountId: {
+				example: '12345',
+				kind: 'id',
+				label: 'Account ID',
+				pattern: '^[A-Za-z0-9_-]+$',
+				required: true,
+			},
+			region: {
+				default: 'us',
+				kind: 'enum',
+				label: 'Data region',
+				values: ['us', 'eu'],
+			},
+		},
+		resolveAppcuesManifest
+	);
 
 /**
  * Loads Appcues after experience consent and resets its user on revocation.
@@ -65,9 +120,7 @@ export interface AppcuesOptions {
  * Keep `reloadOnConsentRevoked` enabled. Reset clears user state but does not
  * stop all SDK listeners or cancel a script download already in flight.
  *
- * @returns A consent-gated Appcues script, or a skipped script for a blank ID.
- * @example
- * appcues({ accountId: 'YOUR_APPCUES_ID' });
+ * @example appcues({ accountId: 'YOUR_APPCUES_ID' });
  * @see https://docs.appcues.com/install-appcues-web/install-the-appcues-sdk
  */
 export const appcues = function appcues(options: AppcuesOptions): Script {
@@ -78,20 +131,20 @@ export const appcues = function appcues(options: AppcuesOptions): Script {
 			manifest: appcuesManifest,
 		});
 	}
-	const domain =
-		options.region === 'eu' ? 'fast.eu.appcues.com' : 'fast.appcues.com';
-	const script = resolveManifest(appcuesManifest, {
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			`https://${domain}/${encodeURIComponent(accountId)}.js`
+	const script = withScriptUrl(
+		resolvedManifestToScript(
+			resolveAppcuesManifest({
+				accountId,
+				region: options.region,
+				settings: options.settings,
+			})
 		),
-		settings: { enableURLDetection: true, ...options.settings },
-	});
+		options.scriptUrl
+	);
 	const { onReady } = options;
 	if (onReady) {
 		const { onLoad } = script;
-		// Core checks current consent and ignores detached loader completions.
-		// Keep visitor callbacks out of the cached manifest and global queues.
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: calls the site's onReady function
 		script.onLoad = (info) => {
 			onLoad?.(info);
 			if (info.hasConsent && window.Appcues) {

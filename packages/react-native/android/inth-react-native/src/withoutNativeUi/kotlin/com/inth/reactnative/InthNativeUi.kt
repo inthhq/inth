@@ -14,6 +14,9 @@ internal object InthNativeUi {
 	/** Whether this build links the stock consent screens. */
 	const val AVAILABLE = false
 
+	/** There are no stock screens to draw, so there is no presentation to set. */
+	fun usePresentation(value: String?) = Unit
+
 	fun present(
 		activity: Activity,
 		core: ConsentCore,
@@ -38,4 +41,15 @@ internal object InthNativeUi {
 	fun close(sessionId: String) = Unit
 
 	fun detach(owner: Any) = Unit
+
+	fun showSession(
+		activity: Activity,
+		core: ConsentCore,
+		screen: String,
+		emit: (event: String, payload: String) -> Unit,
+	): Boolean = throw UnsupportedOperationException(InthPayload.MESSAGE_NATIVE_UI_EXCLUDED)
+
+	fun answerSession(id: String, result: String) = Unit
+
+	fun closeSession() = Unit
 }

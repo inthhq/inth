@@ -9,11 +9,11 @@
  * browser.
  */
 
-import type { ConsentJourneyOption } from '@inth/sdk/engine';
-import type { ConsentMode } from '@inth/sdk/modes';
-import { normalizeRoutePrefix, resolveServerMode } from '@inth/sdk/server';
+import type { InthProviderMode } from '@inth/react/provider';
 
-import type { ConsentClientOptions } from './types';
+import { assertConsentConfig } from '#assert-config';
+
+import type { ConsentClientOptions } from './consent-client-options.model';
 
 /**
  * Next.js replaces each exact `process.env.NEXT_PUBLIC_*` expression with
@@ -88,19 +88,11 @@ export interface ConsentConfig extends ConsentClientOptions {
 	 *
 	 * @default manifest()
 	 */
-	mode?: ConsentMode;
+	mode?: InthProviderMode;
 
 	/**
 	 * Where the app's catch-all consent route from `createConsentRoute` or
-	 * `createPagesConsentRoute` is mounted, such as `/api/inth` for
-	 * `pages/api/inth/[...inth].ts`. With it, a browser that resolves
-	 * consent itself asks `${routePrefix}/v1/consent/init`, which resolves the cached
-	 * manifest with the request's geo, instead of the backend's `/v1/consent/init`.
-	 * The server never fetches its own route.
-	 *
-	 * No default: without it there is no route to serve. Leave it unset
-	 * when every page resolves consent on the server. `/` is rejected: a
-	 * catch-all route at the site root would catch every page.
+	 * `createPagesConsentRoute` is mounted, such as `/api/inth`.
 	 */
 	routePrefix?: string;
 
@@ -108,112 +100,12 @@ export interface ConsentConfig extends ConsentClientOptions {
 	 * The route at {@link routePrefix} was created with
 	 * `createConsentRoute({ proxy: true })` (or `createPagesConsentRoute`),
 	 * so the browser sends saves through it instead of straight to
-	 * `projectUrl`. The server helpers
-	 * keep using those URLs, so keep them absolute. Needs `routePrefix`.
-	 * Same option as TanStack Start's `createConsentStateHandler({ proxy })`.
+	 * `projectUrl`. Needs `routePrefix`.
 	 *
 	 * @default false
 	 */
 	proxy?: boolean;
-
-	/**
-	 * The consent journey scope, read by both `resolveConsent` and
-	 * `InthProvider` so they agree.
-	 */
-	journey?: ConsentJourneyOption;
 }
-
-/**
- * Accepts `/`-relative paths (`/api/consent`) and absolute `http(s)` URLs.
- * Protocol-relative `//host` and bare `api/consent` are rejected: the
- * server helpers resolve relative values against the request host, and
- * both would resolve somewhere the author did not intend.
- */
-const isConsentURL = function isConsentURL(value: string): boolean {
-	if (value.startsWith('/')) {
-		return !value.startsWith('//');
-	}
-	try {
-		const url = new URL(value);
-		return url.protocol === 'http:' || url.protocol === 'https:';
-	} catch {
-		return false;
-	}
-};
-
-const assertConsentURL = function assertConsentURL(
-	field: string,
-	value: unknown
-): void {
-	if (value === undefined) {
-		return;
-	}
-	if (typeof value !== 'string' || !isConsentURL(value)) {
-		throw new TypeError(
-			`@inth/nextjs: defineConsentConfig \`${field}\` must be an absolute http(s) URL or a \`/\`-relative path, received ${JSON.stringify(value)}.`
-		);
-	}
-};
-
-/**
- * Checks a config's `routePrefix` and removes its trailing slashes. A
- * `/`-relative path goes through the shared check, which rejects `/`; an
- * absolute `http(s)` URL is kept; anything else is rejected.
- *
- * @throws {TypeError} When the prefix is `/`, or neither a path nor an
- * absolute `http(s)` URL.
- * @internal
- */
-export const checkRoutePrefix = function checkRoutePrefix(
-	routePrefix: string
-): string {
-	if (typeof routePrefix === 'string' && routePrefix.startsWith('/')) {
-		return normalizeRoutePrefix('@inth/nextjs', routePrefix);
-	}
-	assertConsentURL('routePrefix', routePrefix);
-	return routePrefix.replace(/\/+$/u, '');
-};
-
-/**
- * The checks `defineConsentConfig` runs on the server.
- *
- * @throws {TypeError} See {@link defineConsentConfig}.
- */
-const assertConsentConfig = function assertConsentConfig(
-	config: ConsentConfig
-): void {
-	if (typeof config !== 'object' || config === null) {
-		throw new TypeError('@inth/nextjs: defineConsentConfig expects an object.');
-	}
-	const projectUrl = config.projectUrl ?? readProjectUrlFromEnv();
-	const { mode } = resolveServerMode({
-		adapter: '@inth/nextjs',
-		backendHint: `Set ${BACKEND_URL_ENV} at build time, or \`projectUrl\` in inth.config.ts.`,
-		checkBackend: true,
-		mode: config.mode,
-		projectUrl,
-		proxy: config.proxy,
-		routePrefix:
-			config.routePrefix === undefined
-				? undefined
-				: checkRoutePrefix(config.routePrefix),
-	});
-	assertConsentURL('projectUrl', projectUrl);
-	if (mode?.type === 'manifest') {
-		assertConsentURL('mode.manifestUrl', mode.manifestUrl);
-		assertConsentURL('mode.geoUrl', mode.geoUrl);
-	}
-	if (
-		config.journey !== undefined &&
-		config.journey !== false &&
-		config.journey !== 'page' &&
-		config.journey !== 'tab'
-	) {
-		throw new TypeError(
-			"@inth/nextjs: defineConsentConfig `journey` must be 'page', 'tab' or false."
-		);
-	}
-};
 
 /**
  * Declare the app's consent setup in `inth.config.ts` at the project root.

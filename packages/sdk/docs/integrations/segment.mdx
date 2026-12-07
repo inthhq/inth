@@ -7,7 +7,7 @@ icon: segment
 group: integrations
 ---
 
-The `segment` helper keeps Segment Analytics.js off the page and `window.analytics` undefined until `measurement` is granted. On grant, it queues a `page()` call and loads Analytics.js. It sends no consent signal to Segment, and on withdrawal Inth removes the script element and reloads the page by default.
+The `segment` helper keeps Segment Analytics.js off the page and `window.analytics` undefined until `analytics` is granted. On grant, it queues a `page()` call and loads Analytics.js. It sends no consent signal to Segment, and on withdrawal Inth removes the script element and reloads the page by default.
 
 ## Configure Segment
 
@@ -36,13 +36,13 @@ export const scripts = [segment({ writeKey: 'YOUR_SOURCE_WRITE_KEY' })];
 
 ## Loading and revocation
 
-`segment` uses the `measurement` category. Before grant, Inth defines no `window.analytics` and makes no Segment requests. On grant, it creates the `window.analytics` queue with `track`, `page`, `identify`, `group`, `alias`, and `reset`, sets `_loadOptions`, queues the page view, and loads Analytics.js. On revocation, the helper removes the script element and calls no Segment API.
+`segment` uses the `analytics` category. Before grant, Inth defines no `window.analytics` and makes no Segment requests. On grant, it creates the `window.analytics` queue with `track`, `page`, `identify`, `group`, `alias`, and `reset`, sets `_loadOptions`, queues the page view, and loads Analytics.js. On revocation, the helper removes the script element and calls no Segment API.
 
-Segment forwards events to every destination enabled on the source. A `measurement` grant does not cover a destination that requires `marketing` permission. Configure destination consent in Segment, or load that vendor with its own Inth helper instead.
+Segment forwards events to every destination enabled on the source. A `analytics` grant does not cover a destination that requires `marketing` permission. Configure destination consent in Segment, or load that vendor with its own Inth helper instead.
 
 ## Guard your own Segment calls
 
-The helper sends only the initial page view. Because `window.analytics` remains defined after revocation, check `measurement` permission from your framework, such as `useConsent('measurement')` in React, before calling `track`, `identify`, or client-side router `page()` calls:
+The helper sends only the initial page view. Because `window.analytics` remains defined after revocation, check `analytics` permission from your framework, such as `useConsent('analytics')` in React, before calling `track`, `identify`, or client-side router `page()` calls:
 
 ```ts title="src/track-signup.ts"
 export function trackSignup(measurementAllowed: boolean, plan: string) {
@@ -53,8 +53,8 @@ export function trackSignup(measurementAllowed: boolean, plan: string) {
 
 ## Verify Segment
 
-1. Allow `measurement` and confirm `analytics.min.js` loads from `cdn.segment.com` with your write key in the path and sends a page call to `api.segment.io`.
+1. Allow `analytics` and confirm `analytics.min.js` loads from `cdn.segment.com` with your write key in the path and sends a page call to `api.segment.io`.
 2. Confirm each browser destination enabled on the source loads only under the permission it requires.
-3. Revoke `measurement` and confirm `trackSignup` sends nothing before the page reloads.
+3. Revoke `analytics` and confirm `trackSignup` sends nothing before the page reloads.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

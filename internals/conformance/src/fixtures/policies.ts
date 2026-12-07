@@ -31,7 +31,7 @@ export const MINIMAL_POLICIES: readonly PolicyFixture[] = [
 			de: 'Analyse und Leistungsmessung.',
 			en: 'Analytics and performance measurement.',
 		},
-		id: 'measurement',
+		id: 'analytics',
 		label: { ar: 'قياس', de: 'Messung', en: 'Measurement' },
 	},
 	{

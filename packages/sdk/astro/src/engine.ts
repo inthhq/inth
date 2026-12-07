@@ -1,29 +1,27 @@
 /**
  * `@inth/astro/engine` — engine helpers the guides use, such as
- * `defineExperiment`, `validateExperiment` and `webViewConsentSource`, so an
- * app imports them from `@inth/astro` instead of installing `@inth/sdk`.
- * They live in their own entry: the package root re-exports their types
- * only, so an app that does not use them keeps their modules out of its
- * first load.
+ * `policies`, `defineExperiment`, `validateExperiment`, `hasIn`, and
+ * `webViewConsentSource`, so an app imports them from `@inth/astro` instead
+ * of installing `@inth/sdk`.
  */
-// oxlint-disable-next-line oxc/no-barrel-file -- A public entry that mirrors part of `@inth/sdk/engine`.
+// oxlint-disable-next-line oxc/no-barrel-file -- A public entry that mirrors part of `@inth/sdk/engine` and `@inth/sdk/session`.
 export {
-	buildPrefetchScript,
 	defineExperiment,
-	isVendorAllowed,
-	vendorsListedUnder,
+	hasIn,
 	webViewConsentSource,
 } from '@inth/sdk/engine';
 export { validateExperiment } from '@inth/sdk/experiment';
+export { policies } from '@inth/sdk/session';
+export type { PoliciesOptions } from '@inth/sdk/session';
 export type {
 	CategoryDecision,
 	ExperimentArmName,
 	ExperimentAssignment,
-	PrefetchOptions,
+	HasTarget,
+	LegacyCondition,
 	ResolvedVendor,
 	Script,
 	ScriptCallbackInfo,
 	TCData,
 	TCDataOutsideTCF,
-	Vendor,
 } from '@inth/sdk/engine';

@@ -1,6 +1,6 @@
 ---
 title: Translations
-description: Configure language negotiation, per-language message overrides, and banner text props for Inth on an Astro site.
+description: Configure language negotiation and per-language message overrides for Inth on an Astro site.
 group: frameworks
 ---
 
@@ -88,7 +88,7 @@ groups and how to word each action.
 | `cookieBanner.noticeTitle`, `cookieBanner.noticeDescription` | Heading and body of a notice |
 | `common.acceptAll`, `common.rejectAll`, `common.customize` | The choice banner's buttons |
 | `common.acknowledge` | The button that acknowledges a notice |
-| `rights.optOut`, `rights.preferences` | "Do not sell or share my data" and "Manage preferences" |
+| `rights.optOut`, `rights.privacyChoices`, `rights.californiaPrivacyChoices`, `rights.preferences` | "Do Not Sell or Share My Personal Information", "Your Privacy Choices", "Your California Privacy Choices" and "Manage preferences" |
 | `common.securedBy` | The branding tag |
 
 The preference dialog reads the `consentManagerDialog`, `consentTypes` and
@@ -108,25 +108,8 @@ inth({ i18n: { locale: 'de' } });
 Set `i18n.detectLanguage: false` instead to ignore `Accept-Language` and use
 English unless `locale` says otherwise.
 
-## Change the copy of one banner
-
-`ConsentBanner` props win over the messages, for that banner only:
-
-{/* example: fragment */}
-
-```astro title="src/layouts/base.astro (partial)"
-<ConsentBanner
-  title="Your privacy"
-  acceptButtonText="Allow all"
-  rejectButtonText="Only necessary"
-/>
-```
-
-The props are `title`, `description`, `acceptButtonText`,
-`rejectButtonText`, `customizeButtonText` and `dismissButtonText`. They apply
-in every language, so use them only on a single-language site or with values
-you translate yourself. See
-[ConsentBanner props](/docs/frameworks/astro/components/consent-banner#props).
+Banner copy comes from your policy in the Inth Dashboard. To change the
+banner's words, edit your project's wording.
 
 ## Check the translations
 

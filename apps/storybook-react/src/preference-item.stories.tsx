@@ -122,9 +122,9 @@ export const WithTrailingSwitch: Story = {
 		<PreferenceItemCard
 			defaultChecked={true}
 			defaultOpen={true}
-			description={consentTypes.measurement.description}
+			description={consentTypes.analytics.description}
 			meta="4 partners"
-			title={consentTypes.measurement.title}
+			title={consentTypes.analytics.title}
 			withSwitch
 		/>
 	),

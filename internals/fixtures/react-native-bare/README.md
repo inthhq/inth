@@ -24,7 +24,7 @@ verify a new SDK revision.
   binary, with the mismatch error surfaced on screen instead of a red box.
 - The headless surface: `useSnapshot`, `useSaveConsents`, `useConsentActions`, `useInthBootstrap`,
   `useConsent`, `ConsentGate`, `ConsentReady`, `ConsentPrompt`.
-- The built-in `ConsentBanner`, `ConsentDialog`, and `ConsentPreferences`.
+- The built-in `ConsentBanner` (Customize unfolds the settings in place) and `ConsentPreferences`.
 - `useTrackingRequest`, the Apple tracking journey on the Privacy screen: the sheet, the
   centre that opens when the subject taps Additional Information, and the second sheet
   that follows while Marketing is still granted. The committed iOS project carries no
@@ -53,7 +53,7 @@ the package from the registry.
 ## Setup
 
 ```sh
-bun install                        # from the repository root
+pnpm install                       # from the repository root
 cp .env.example .env
 ```
 
@@ -63,11 +63,8 @@ value reaches a React Native bundle. A variable already in the real environment 
 so `INTH_FAKE_NATIVE=true bun run android` overrides the file.
 
 The app defaults to the public Inth demo, `https://example-inth.inth.app/`.
-It embeds a native policy resource for fresh offline startup. The checked-in demo
-resource expires on 5 November 2026. Re-export it before testing after that date.
-See [mobile policy resources](../../../packages/native-protocol/docs/mobile-policy-resources.md)
-for the export command, expiry semantics and native resource configuration.
-No hosted save has been verified against the public demo.
+Both SDKs take policy only from the backend, so a fresh install shows no prompt
+until it first reaches the project. No hosted save has been verified against the public demo.
 
 Use your Inth project URL for your app. Update the JS environment value and
 regenerate the resource when changing endpoints. Point the native core at it by editing the two files the core actually reads:
@@ -97,8 +94,8 @@ systems and outside those countries. Per-locale Markdown goes in
 for the identifier is usually linking data across apps, and that key currently says it
 does not. Leave it `false` only if you ask and then never track.
 
-The deterministic native E2E lane uses a task-owned loopback backend on port 3108
-and replaces only build artifacts. Its Release build reaches loopback through the
+The deterministic native E2E lane uses a task-owned loopback backend (port 39873
+by default) and replaces only build artifacts. Its Release build reaches loopback through the
 SDK's internal install API, which an app does not use. It does not change these
 hosted defaults.
 
@@ -129,9 +126,9 @@ SIMCTL_CHILD_INTH_DEMO_LINK='inth-demo://accept' \
   xcrun simctl launch --terminate-running-process <udid> org.reactjs.native.example.InthBare
 ```
 
-A valid stored or bundled policy lets these verbs operate offline. Without one,
-the app waits for hosted `/init` before it can show a consent prompt. The native
-E2E commands below start their own controlled backend and export their own resource.
+A stored policy lets these verbs operate offline. Without one, the app waits for
+hosted `/init` before it can show a consent prompt. The native E2E commands below
+start their own controlled backend.
 
 The grammar is `inth-demo://<verb>[/<argument>][?name=value[&name=value]]`. Quote the URL
 on Android: `?` and `&` belong to the shell otherwise.
@@ -142,7 +139,6 @@ on Android: `?` and `&` belong to the shell otherwise.
 | `reject` | `saveConsents('none')`, strictly necessary only |
 | `save?experience=1&marketing=0` | `saveConsents()` with one boolean per category named; unmentioned categories keep their receipts, and a `save` that names none writes experience on, marketing off |
 | `dismiss` | closes any open sheet, then `dismissNotice()` |
-| `customize` | opens `ConsentDialog`, the path the banner's Customize button takes |
 | `preferences` | opens `ConsentPreferences`, with no prompt owed |
 | `scheme/light`, `scheme/dark`, `scheme/system` | forces that palette on every surface, or gives the choice back to the platform |
 | `identify?id=runner-42` | `identify()` |
@@ -191,7 +187,7 @@ Evidence lands in `IOS_JOURNEY_OUT`, which defaults to `/tmp/ios-journey`. `IOS_
 `IOS_JOURNEY_DEVICE`, `IOS_JOURNEY_RUNTIME` and `IOS_JOURNEY_BACKEND` move the device and the
 backend it talks to.
 
-Without a usable stored or bundled policy, the core
+Without a usable stored policy, the core
 resolves nothing and no prompt is ever owed, which looks exactly like a banner that never ships.
 
 Four things it does that are easy to get wrong:
@@ -302,7 +298,7 @@ Run them from this directory, or from the root with `bun run --cwd internals/fix
 | `bun run pod-install` | `pod install` for `ios/` |
 | `bun run ios` / `bun run android` | Build and launch |
 | `bun run bundle` | Release bundle for both platforms into `.artifacts/` |
-| `bun run test` | Vitest over `src/`, which is the demo-link grammar and the verb table |
+| `bun run test` | Vitest over `src/**/*.test.ts`: the demo-link grammar and verb table, `.env` inlining, intent parsing and the vendor capture endpoints |
 | `bun run check-types` | `tsc --noEmit` |
 | `bun run lint` / `bun run fmt` | Oxlint and Oxfmt, from the repo presets |
 
@@ -360,8 +356,9 @@ Before the fix in [packages/react-native](../../../packages/react-native/android
 the first command exited 1 with `Failed to build the app: No package name found`, and with it
 this app's Gradle configuration died before compiling a single file; `pod install` only worked
 because the Podfile passed an iOS-scoped autolink command around it. Both workarounds are gone.
-`bun run check:react-native-autolink` re-runs that first command from this app's own install,
-and the mobile SDK CI group runs it.
+`bun scripts/react-native-autolink.ts`, run from the repository root, asks the unscoped
+`react-native config` from this app's own install, then again with the packed package in place
+of the workspace symlink. The `React Native` job in `.github/workflows/ci.yml` runs it.
 
 Two warnings from that `pod install` belong to the package too.
 `InthReactNative.podspec` declares `license => '../../LICENSE.md'`, which is this
@@ -372,7 +369,7 @@ checkout, not in a consumer's `node_modules`. And React Native notes that callin
 Two more notes for anyone building natively from a checkout:
 
 - `@react-native/gradle-plugin` is a devDependency of this app on purpose. The template
-  includes it at the literal path `../node_modules/@react-native/gradle-plugin`, and Bun's
+  includes it at the literal path `../node_modules/@react-native/gradle-plugin`, and pnpm's
   isolated install layout does not link a package that only `react-native` depends on into
   this directory, so the `includeBuild` would not resolve.
 
@@ -528,24 +525,6 @@ bun run --cwd internals/fixtures/react-native-bare e2e:ios
 bun run --cwd internals/fixtures/react-native-bare e2e:android
 ```
 
-To run the retained bundled-policy expiry scenario on either platform:
-
-```sh
-INTH_APP_E2E_SCENARIO=expiry INTH_APP_E2E_PORT=39883 \
-  bun run --cwd internals/fixtures/react-native-bare e2e:ios
-INTH_APP_E2E_SCENARIO=expiry INTH_APP_E2E_PORT=39884 \
-  bun run --cwd internals/fixtures/react-native-bare e2e:android
-```
-
-This scenario uses a fixed fixture clock and a separate authored policy resource.
-It accepts all four optional categories offline, restarts with only Necessary and
-Measurement declared, advances to the exact bundle expiry, then opens the shared
-native preferences. Accept and Save must be unavailable while Reject remains
-usable. Reject must durably deny all four optional categories, including those
-removed from the declaration. The test kills and relaunches the process, replays
-the exact denial body, refreshes the same policy fingerprint, then widens the
-declaration to prove earlier grants cannot return.
-
 Android also has an adapter regression scenario:
 
 ```sh
@@ -564,9 +543,8 @@ The IAB blocked-JS journey also correlates command and final event IDs.
 The clock and declaration controls belong to the loopback E2E artifact. They use
 the native installers' existing dependency injection. The normal app keeps the
 system clock and hosted configuration. This does not test live hosted receipts.
-The runner also checks captured raw delivery bodies, exact confirmation times
-and the final fingerprint in `expiry-verification.json`. A failed receipt check
-fails the E2E command. The E2E outcome observer subscribes for the lifetime of
+The runner also checks captured raw delivery bodies and exact confirmation times.
+A failed receipt check fails the E2E command. The E2E outcome observer subscribes for the lifetime of
 the JS runtime so Activity recreation cannot interrupt its subscription.
 
 These commands build Release apps with embedded JavaScript. XCUITest and
@@ -611,8 +589,9 @@ Set `INTH_APP_E2E_OUT` to a fresh absolute evidence directory. Optional device
 settings are `INTH_IOS_RUNTIME`, `INTH_IOS_DEVICE`, `INTH_ANDROID_IMAGE` and
 `INTH_ANDROID_ARCH`. Android defaults to an installed API 36 Google APIs arm64
 image. CI uses x86_64. A run fails if its selected backend port is occupied. Run platforms
-sequentially. `.github/workflows/mobile-app-e2e.yml` is callable and manually
-dispatchable, and has no publication dependency.
+sequentially. In CI, `.github/workflows/android-emulator.yml` builds the Android app in
+one job and runs the default journey on an emulator in another. No CI job runs the iOS
+E2E.
 
 ### Real vendor SDKs
 
@@ -638,14 +617,12 @@ host that resolves to loopback as ad-blocked and sends nothing. The iOS Podfile
 links pods as dynamic frameworks because React Native Firebase requires it.
 
 The main journey covers shared SwiftUI and Compose presenters, IAB and Additional
-Consent controls, and a native commit while Hermes is blocked. The separate
-expiry scenario covers the retained bundled policy boundary and narrowed
-declarations. Storage refusal, Expo installation, standalone native apps,
+Consent controls, and a native commit while Hermes is blocked. Storage refusal, Expo installation, standalone native apps,
 physical devices and minimum supported OS versions need separate acceptance.
 
 ## Monorepo notes
 
-Two things in `metro.config.js` are consequences of running an app inside a Bun
+Two things in `metro.config.js` are consequences of running an app inside a pnpm
 workspace, not SDK behaviour, and both are commented in the file:
 
 - `watchFolders` has to include the repository root, because the real files behind

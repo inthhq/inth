@@ -38,7 +38,7 @@ group: reference
   | --- | --- | --- |
   | `id` | Yes | Lowercase slug of up to 64 characters: letters, digits, `.`, `_` and `-`. |
   | `name` | Yes | Name shown in the preference dialog. |
-  | `category` | Yes | A category, or a condition such as `{ or: ['measurement', 'marketing'] }`. |
+  | `category` | Yes | A category, or a condition such as `{ or: ['analytics', 'marketing'] }`. |
   | `privacyPolicyUrl` | Yes | Link shown next to the vendor. |
   | `description`, `legalName`, `homepageUrl` | No | Extra detail shown on the vendor card. |
   | `disabled` | No | List the vendor without a switch. A stored denial for it no longer applies. |
@@ -87,11 +87,15 @@ group: reference
 </section>
 
 <section id="undeclared">
-  A vendor reads as allowed only when it is declared, its category is allowed
-  and the visitor has not switched it off. An id that nothing declares, in
-  `vendors`, on a script or iframe, or from Inth, reads as not allowed.
-  A typo such as `x-pixle` or a vendor you forgot to declare never looks like
-  consent. In development, Inth logs a console warning that names the id.
+  When the active policy declares a service, its gate decides. Otherwise, any
+  script, network rule, gated tag or iframe that names a `vendor` or `service`
+  together with a `purpose` or `category` (a single category or a condition
+  tree) declares that service in code and gates on that purpose or category.
+  `has({ service })` and `isVendorAllowed(id)` read the same code-declared map
+  for every registered script, rule, tag and iframe. A name that neither the
+  policy nor code declares reads as not allowed, stays blocked, and logs a
+  console warning in development. A typo such as `x-pixle` never looks like
+  consent.
 </section>
 
 <section id="dialog">

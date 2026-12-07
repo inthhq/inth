@@ -46,7 +46,7 @@ Measure your own deployment before trading streaming for an awaited banner.
 
 ## Keep browser consent requests on your origin
 
-By default, browsers post consent choices directly to `${projectUrl}/v1/consent/records`.
+By default, browsers post consent choices directly to `${projectUrl}/v1/consent/commands`.
 Routing those saves through your own Next.js app avoids a second DNS/TLS
 connection and lets `connect-src 'self'` cover every Inth request, at the cost
 of an extra server hop per save. Vendor scripts and iframes keep their own
@@ -89,7 +89,8 @@ export default createPagesConsentRoute({ proxy: true });
 | --- | --- |
 | `GET /api/inth/v1/consent/init` | Route handler using the bundled or cached manifest and request headers |
 | `GET /api/inth/v1/consent/manifest` | Route handler serving the manifest |
-| `POST /api/inth/v1/consent/records` and other consent paths | Forwarded to Inth because `proxy: true` |
+| `GET /api/inth/v1/consent/wording` | Route handler serving the translated policy wording bundle |
+| `POST /api/inth/v1/consent/commands`, `/v1/consent/state`, `/v1/consent/impressions`, and other allowlisted consent paths | Forwarded to Inth because `proxy: true` |
 | Any other path | `404` (never an open proxy) |
 
 Keep these rules in mind:
@@ -119,7 +120,7 @@ cache that supports ETag revalidation and honors upstream `s-maxage` and
 `stale-while-revalidate`). Visitor-specific `/v1/consent/init` calls always use
 `cache: 'no-store'`.
 
-Background refreshes and server-to-server `POST /v1/consent/sessions` reports run detached
+Background manifest refreshes and server-side reports run detached
 from the response. On serverless runtimes, wire `onBackgroundRevalidate` (on
 the route) and `waitUntil` (on `resolveConsent`) to `after` from `next/server`
 (Next 15.1+; `unstable_after` on 15.0) or your platform's `waitUntil`:
@@ -159,8 +160,8 @@ Taps before the engine loads still respond immediately:
   policies). A ~9 KB compressed chunk then persists the choice, queues the save
   and fires `onChoiceRecorded` and `onPermissionsChanged` before the full
   engine loads.
-- **Customize** prefetches the dialog chunk on pointer down, hides the banner
-  and opens the dialog without waiting for the engine. The floating trigger
+- **Customize** starts loading the engine on pointer down. Once it arrives,
+  the banner shows the choices in its own container. The floating trigger
   loads separately.
 
 | Visitor | When the engine loads |

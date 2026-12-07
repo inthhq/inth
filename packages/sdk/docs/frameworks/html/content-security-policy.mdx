@@ -15,7 +15,7 @@ allowlists.
 | `script-src` | Host serving `inth.js` (such as `https://your-project.inth.app`), plus `https://cdn.jsdelivr.net` for CDN bundles, `inth.gpp.js` or `inth.devtools.js`. | Inth script bundles. |
 | `script-src` | Nonce or hash for inline scripts | Queued `config`/`on` blocks and inline gated snippets. |
 | `script-src` | Each vendor script origin | Gated `<script src>` tags and `scripts` entries. |
-| `connect-src` | Your Inth project origin (`https://your-project.inth.app`) | `/v1/consent/init`, `/v1/consent/records`, and `/v1/consent/manifest` in manifest mode. |
+| `connect-src` | Your Inth project origin (`https://your-project.inth.app`) | `/v1/consent/init`, `/v1/consent/state`, `/v1/consent/commands`, `/v1/consent/impressions`, plus `/v1/consent/manifest` and `/v1/consent/wording` in manifest mode. |
 | `style-src` | Matching nonce or the host serving `inth.css` | Stock UI `<style>` element or external stylesheet. |
 | `frame-src` | Each embed origin (such as `https://www.youtube-nocookie.com`) | Gated iframes. |
 | `img-src`, `connect-src` | Vendor telemetry endpoints | Requests sent by vendors after consent. |
@@ -40,7 +40,7 @@ every gated `<script type="text/plain">`:
   src="https://your-project.inth.app/inth.js"
   defer
 ></script>
-<script nonce="RANDOM_PER_RESPONSE" type="text/plain" data-inth-category="measurement">
+<script nonce="RANDOM_PER_RESPONSE" type="text/plain" data-inth-category="analytics">
   // The vendor's snippet
 </script>
 ```

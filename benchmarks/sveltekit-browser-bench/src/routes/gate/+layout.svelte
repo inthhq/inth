@@ -2,19 +2,15 @@
 	/**
 	 * Consent gate page, after CookieBench's SvelteKit fixture
 	 * (`with-inth-sveltekit/src/routes/+layout.svelte`): `InthProvider` with
-	 * the server-resolved state, the stock banner and dialog, and the gated
-	 * scripts passed as `scripts`.
+	 * the server-resolved state, the stock banner, and the gated scripts
+	 * passed as `scripts`.
 	 */
 	import {
 		gateConsentCategories,
 		gatePageCSS,
 		gateScripts,
 	} from '@inth/benchmarking/consent-gate-page';
-	import {
-		ConsentBanner,
-		ConsentDialog,
-		ConsentDialogLink,
-	} from '@inth/svelte';
+	import { ConsentBanner, PrivacyChoicesLink } from '@inth/svelte';
 	import { InthProvider } from '@inth/svelte/kit';
 
 	import GateBridge from './gate-bridge.svelte';
@@ -35,7 +31,6 @@
 	{@render children()}
 	<GateBridge />
 	<ConsentBanner />
-	<ConsentDialog />
 	<!-- The gate reopens the choice here to replay a change of mind. -->
-	<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+	<PrivacyChoicesLink />
 </InthProvider>

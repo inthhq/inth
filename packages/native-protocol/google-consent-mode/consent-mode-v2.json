@@ -5,7 +5,7 @@
 				"necessary": true,
 				"functionality": false,
 				"experience": false,
-				"measurement": false,
+				"analytics": false,
 				"marketing": false
 			},
 			"expected": {
@@ -24,7 +24,7 @@
 				"necessary": true,
 				"functionality": true,
 				"experience": false,
-				"measurement": false,
+				"analytics": false,
 				"marketing": false
 			},
 			"expected": {
@@ -43,7 +43,7 @@
 				"necessary": true,
 				"functionality": false,
 				"experience": true,
-				"measurement": false,
+				"analytics": false,
 				"marketing": false
 			},
 			"expected": {
@@ -62,7 +62,7 @@
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": false,
+				"analytics": false,
 				"marketing": false
 			},
 			"expected": {
@@ -81,7 +81,7 @@
 				"necessary": true,
 				"functionality": false,
 				"experience": false,
-				"measurement": true,
+				"analytics": true,
 				"marketing": false
 			},
 			"expected": {
@@ -93,14 +93,14 @@
 				"personalization_storage": "denied",
 				"security_storage": "granted"
 			},
-			"id": "measurement"
+			"id": "analytics"
 		},
 		{
 			"consents": {
 				"necessary": true,
 				"functionality": true,
 				"experience": false,
-				"measurement": true,
+				"analytics": true,
 				"marketing": false
 			},
 			"expected": {
@@ -112,14 +112,14 @@
 				"personalization_storage": "denied",
 				"security_storage": "granted"
 			},
-			"id": "functionality+measurement"
+			"id": "functionality+analytics"
 		},
 		{
 			"consents": {
 				"necessary": true,
 				"functionality": false,
 				"experience": true,
-				"measurement": true,
+				"analytics": true,
 				"marketing": false
 			},
 			"expected": {
@@ -131,14 +131,14 @@
 				"personalization_storage": "granted",
 				"security_storage": "granted"
 			},
-			"id": "experience+measurement"
+			"id": "experience+analytics"
 		},
 		{
 			"consents": {
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": true,
+				"analytics": true,
 				"marketing": false
 			},
 			"expected": {
@@ -150,14 +150,14 @@
 				"personalization_storage": "granted",
 				"security_storage": "granted"
 			},
-			"id": "functionality+experience+measurement"
+			"id": "functionality+experience+analytics"
 		},
 		{
 			"consents": {
 				"necessary": true,
 				"functionality": false,
 				"experience": false,
-				"measurement": false,
+				"analytics": false,
 				"marketing": true
 			},
 			"expected": {
@@ -176,7 +176,7 @@
 				"necessary": true,
 				"functionality": true,
 				"experience": false,
-				"measurement": false,
+				"analytics": false,
 				"marketing": true
 			},
 			"expected": {
@@ -195,7 +195,7 @@
 				"necessary": true,
 				"functionality": false,
 				"experience": true,
-				"measurement": false,
+				"analytics": false,
 				"marketing": true
 			},
 			"expected": {
@@ -214,7 +214,7 @@
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": false,
+				"analytics": false,
 				"marketing": true
 			},
 			"expected": {
@@ -233,7 +233,7 @@
 				"necessary": true,
 				"functionality": false,
 				"experience": false,
-				"measurement": true,
+				"analytics": true,
 				"marketing": true
 			},
 			"expected": {
@@ -245,14 +245,14 @@
 				"personalization_storage": "denied",
 				"security_storage": "granted"
 			},
-			"id": "measurement+marketing"
+			"id": "analytics+marketing"
 		},
 		{
 			"consents": {
 				"necessary": true,
 				"functionality": true,
 				"experience": false,
-				"measurement": true,
+				"analytics": true,
 				"marketing": true
 			},
 			"expected": {
@@ -264,14 +264,14 @@
 				"personalization_storage": "denied",
 				"security_storage": "granted"
 			},
-			"id": "functionality+measurement+marketing"
+			"id": "functionality+analytics+marketing"
 		},
 		{
 			"consents": {
 				"necessary": true,
 				"functionality": false,
 				"experience": true,
-				"measurement": true,
+				"analytics": true,
 				"marketing": true
 			},
 			"expected": {
@@ -283,14 +283,14 @@
 				"personalization_storage": "granted",
 				"security_storage": "granted"
 			},
-			"id": "experience+measurement+marketing"
+			"id": "experience+analytics+marketing"
 		},
 		{
 			"consents": {
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": true,
+				"analytics": true,
 				"marketing": true
 			},
 			"expected": {
@@ -302,7 +302,7 @@
 				"personalization_storage": "granted",
 				"security_storage": "granted"
 			},
-			"id": "functionality+experience+measurement+marketing"
+			"id": "functionality+experience+analytics+marketing"
 		}
 	],
 	"description": "Google Consent Mode v2: the Inth category that grants each consent type, and the signals the web sends for every combination of optional categories.",
@@ -311,7 +311,7 @@
 		"experience": ["personalization_storage"],
 		"functionality": ["functionality_storage"],
 		"marketing": ["ad_storage", "ad_user_data", "ad_personalization"],
-		"measurement": ["analytics_storage"],
+		"analytics": ["analytics_storage"],
 		"necessary": ["security_storage"]
 	},
 	"oracle": "packages/sdk/integrations/src/vendors/_shared/google-consent.ts",
@@ -329,7 +329,7 @@
 			"type": "ad_personalization"
 		},
 		{
-			"category": "measurement",
+			"category": "analytics",
 			"type": "analytics_storage"
 		},
 		{

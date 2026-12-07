@@ -1,0 +1,103 @@
+'use client';
+
+import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+import {
+	createElement,
+	forwardRef as createForwardRef,
+	Fragment,
+	isValidElement,
+	useContext,
+} from 'react';
+import type { ReactElement, ReactNode, Ref } from 'react';
+
+import { ConsentButton } from '~/components/shared/primitives/consent-button';
+import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
+import { OptOutIcon } from '~/components/shared/ui/opt-out-icon';
+import {
+	useFirstPaintPrivacyChoicesLink,
+	useSessionSurface,
+} from '~/context/session-surface-context';
+import { DeferredSessionContext } from '~/deferred/deferred-session-context';
+import { useTheme } from '~/hooks/use-theme';
+
+import { sessionPrivacyChoicesLink } from './session-privacy-choices-link.model';
+
+/**
+ * Footer link for privacy choices and US state opt-out regions that opens the
+ * preference center, driven by the policies session's envelope.
+ */
+export interface PrivacyChoicesLinkProps extends Omit<
+	ConsentButtonProps,
+	'children' | 'variant'
+> {
+	/**
+	 * With `asChild`, the element to render as the link. The active policy
+	 * supplies its label and icon.
+	 */
+	children?: ReactNode;
+}
+
+const resolvePrivacyChoicesLink = (
+	session: ReturnType<typeof useSessionSurface>,
+	fallbackLink: ReturnType<typeof useFirstPaintPrivacyChoicesLink> | undefined
+) =>
+	(session ? sessionPrivacyChoicesLink(session) : null) ?? fallbackLink ?? null;
+
+export const PrivacyChoicesLink = createForwardRef<
+	HTMLButtonElement,
+	PrivacyChoicesLinkProps
+>(({ children, noStyle = true, asChild, ...props }, ref) => {
+	const { noStyle: themeNoStyle } = useTheme();
+	const session = useSessionSurface();
+	const deferredSession = useContext(DeferredSessionContext);
+	const firstPaintLink = useFirstPaintPrivacyChoicesLink();
+	const fallbackLink = deferredSession?.attached
+		? undefined
+		: (deferredSession?.privacyChoicesLink ?? firstPaintLink);
+
+	if (!session && !fallbackLink) {
+		return null;
+	}
+	const asChildElement =
+		asChild && isValidElement<{ children?: ReactNode }>(children)
+			? (children as ReactElement<{ children?: ReactNode }>)
+			: null;
+	const sessionLink = resolvePrivacyChoicesLink(session, fallbackLink);
+	if (!sessionLink) {
+		return null;
+	}
+
+	const icon = sessionLink.icon ? (
+		<OptOutIcon
+			className={themeNoStyle ? undefined : legalLinkStyles.optOutIcon}
+			sized={!themeNoStyle}
+		/>
+	) : null;
+
+	let buttonContent: ReactNode = sessionLink.label;
+	if (asChildElement) {
+		buttonContent = createElement(
+			asChildElement.type,
+			{ ...asChildElement.props, key: asChildElement.key },
+			sessionLink.label,
+			icon
+		);
+	} else if (icon) {
+		buttonContent = createElement(Fragment, null, sessionLink.label, icon);
+	}
+
+	return (
+		<ConsentButton
+			ref={ref as Ref<HTMLButtonElement>}
+			action="open-consent-dialog"
+			asChild={asChild}
+			noStyle={noStyle}
+			data-testid="privacy-choices-link"
+			{...props}
+		>
+			{buttonContent}
+		</ConsentButton>
+	);
+});
+
+PrivacyChoicesLink.displayName = 'PrivacyChoicesLink';

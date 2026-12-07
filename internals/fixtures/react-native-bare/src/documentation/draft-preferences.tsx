@@ -5,10 +5,10 @@ import { useState } from 'react';
 import { Button, Switch, Text, View } from 'react-native';
 
 const LABELS: Record<AllConsentNames, string> = {
+	analytics: 'Analytics',
 	experience: 'Personalization',
 	functionality: 'Preferences',
 	marketing: 'Marketing',
-	measurement: 'Analytics',
 	necessary: 'Required',
 };
 

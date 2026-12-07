@@ -40,7 +40,7 @@ class AdjustIntegration(
 	trackThirdPartySharing: (GoogleAdsConsent) -> Unit,
 	onError: (Exception) -> Unit,
 ) : AutoCloseable {
-	private val binding = ConsentBinding(core, category, onError, trackingAndAds(category)) { previous, (tracking), current ->
+	private val binding = ConsentBinding(core, category, onError, trackingAndAds(category), categories = trackingAndAdsCategories(category)) { previous, (tracking), current ->
 		if (tracking) {
 			if (previous?.first != true) enable()
 			// A withdrawal during enable is applied next, without sharing.

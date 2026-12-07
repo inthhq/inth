@@ -1,58 +1,87 @@
-import {
-	createConsentClientWith,
-	factoryMode,
-	hostedMode,
-} from './client-base';
-import type { CreateConsentClientContext, ResolvedMode } from './client-base';
-import type { ConsentClient, ConsentClientOptions } from './types';
+import type {
+	ConsentClient,
+	ConsentClientOptions,
+} from './consent-client.model';
+import { createConsentClientWith } from './create-consent-client-with';
+import type {
+	CreateConsentClientContext,
+	ResolvedMode,
+} from './create-consent-client-with';
+import type { BrowserManifestMode } from './transports/manifest';
 
-export { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './client-base';
-export type { CreateConsentClientContext, PageAction } from './client-base';
+export {
+	ACTION_ATTRIBUTE,
+	PREFERENCES_HASH,
+} from './create-consent-client-with';
+export type {
+	CreateConsentClientContext,
+	PageAction,
+} from './create-consent-client-with';
 
-/**
- * Read the transport from the options: a factory such as `manifest()`, a
- * `testing()` value, or the hosted backend at `projectUrl` for `hosted()`
- * and no mode. Mode names are a script-tag feature.
- */
+const isManifestMode = (value: unknown): value is BrowserManifestMode =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { type?: unknown }).type === 'manifest';
+
+const isTestingMode = (
+	value: unknown
+): value is {
+	type: 'testing';
+	sessionContract?: () => ResolvedMode['contract'];
+} =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { type?: unknown }).type === 'testing';
+
 const resolveMode = function resolveMode(
 	options: ConsentClientOptions,
 	pkg: string
 ): ResolvedMode {
 	const { mode } = options;
-	if (typeof mode === 'function') {
-		return factoryMode(mode);
+	if (mode === undefined) {
+		return { name: 'hosted' };
 	}
-	// A `testing()` value carries its transport, not enumerable.
-	if (typeof mode === 'object' && 'transport' in mode && mode.transport) {
-		return { factory: mode.transport, name: 'testing' };
-	}
-	if (mode !== undefined && mode.type !== 'hosted') {
-		throw new Error(
-			`${pkg}: \`mode\` must be hosted() or manifest() from ${pkg}, or testing() from @inth/sdk/testing. Mode names like ${JSON.stringify(mode)} work only in the script-tag builds.`
-		);
-	}
-	if (options.projectUrl === undefined && options.enabled === false) {
-		// Disabled: nothing inits until the page enables it.
+	if (
+		typeof mode === 'function' &&
+		(mode as { kind?: unknown }).kind === 'hosted'
+	) {
+		const factoryProjectUrl = (mode as { projectUrl?: unknown }).projectUrl;
 		return {
-			factory: Object.assign(
-				() => ({
-					init: () =>
-						Promise.reject(new Error(`${pkg}: \`projectUrl\` is required.`)),
-				}),
-				{ kind: 'hosted' as const }
-			),
 			name: 'hosted',
+			projectUrl:
+				typeof factoryProjectUrl === 'string' && factoryProjectUrl
+					? factoryProjectUrl
+					: undefined,
 		};
 	}
-	return hostedMode(options.projectUrl, pkg);
+	if (typeof mode === 'object' && mode !== null) {
+		if (mode.type === 'hosted') {
+			return { name: 'hosted' };
+		}
+		if (isManifestMode(mode)) {
+			return {
+				manifest: mode,
+				name: 'manifest',
+				projectUrl: mode.projectUrl,
+			};
+		}
+		if (isTestingMode(mode)) {
+			const { sessionContract } = mode as {
+				sessionContract?: () => ResolvedMode['contract'];
+			};
+			return {
+				contract: sessionContract?.(),
+				name: 'testing',
+			};
+		}
+	}
+	throw new Error(
+		`${pkg}: \`mode\` must be hosted() or manifest() from ${pkg}, or testing() from @inth/sdk/testing. Mode names like ${JSON.stringify(mode)} work only in the script-tag builds.`
+	);
 };
 
 /**
- * Create the page's consent client without starting it.
- *
- * @returns The client. Call `start()` to resolve the policy and mount.
- * @throws {Error} When there is no backend URL and `mode` is not
- *   `testing()`, or `mode` is not one this entry takes.
+ * Create the page's policies consent client without starting it.
  */
 export const createConsentClient = function createConsentClient(
 	options: ConsentClientOptions,

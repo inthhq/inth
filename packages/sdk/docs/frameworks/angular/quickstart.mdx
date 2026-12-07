@@ -4,9 +4,18 @@ description: Add a cookie consent banner to an Angular app and hold back analyti
 group: frameworks
 ---
 
-Add a consent banner and preference dialog to an Angular app. The browser
-resolves each visitor's policy after bootstrap, and analytics wait until
-consent allows them.
+Add a consent banner to an Angular app. The browser resolves each visitor's
+policy after bootstrap, and analytics wait until consent allows them.
+
+## Set up with the CLI
+
+Run `npx @inth/cli init` at the root of your Angular app:
+
+```sh
+npx @inth/cli init
+```
+
+When signed out, the CLI provisions a temporary 72-hour sandbox, writes your project URL to `.env.local`, and hands off to your coding agent. When signed in, it selects or creates a project and passes its URL to your agent or prompt. Pass `copy` or `prompt` on the first run (`npx @inth/cli init copy` / `npx @inth/cli init prompt`) if you prefer to paste the prompt manually. If you started with a temporary sandbox, run `npx @inth/cli login` to claim it before production builds.
 
 <Prompt title="Add Inth consent to this Angular app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this Angular app.
@@ -15,8 +24,8 @@ consent allows them.
   2. Install `@inth/angular` and `@inth/integrations`. Read `node_modules/@inth/angular/AGENTS.md`, then follow the Angular quickstart it links to, in order. Do not guess the API from memory.
   3. Create `src/scripts.ts`. Move every analytics and marketing script into it with the matching helper from `@inth/integrations`, carrying over each vendor's settings. Remove the old script tags from `index.html`, `angular.json` and SDK imports. If a vendor has no helper, tell me.
   4. In `src/app/app.config.ts`, add `provideInth({ projectUrl, scripts })`. Ask me for my Inth project URL. Keep `provideInth()` in `app.config.ts` so server configs inherit it.
-  5. In the root component (`src/app/app.ts`), render `<inth-consent-banner />`, `<inth-consent-dialog />` from `@inth/angular/consent-dialog`, and a footer button with `inthConsentDialogLink`.
-  6. Run `ng build` and serve `dist/<app>/browser`. In a private browser window, verify no vendor request fires before consent, rejecting survives a reload, and granting analytics from the footer button loads the vendor.
+  5. In the root component (`src/app/app.ts`), render `<inth-consent-banner />` and a footer `<inth-privacy-choices-link />`.
+  6. Run `ng build` and serve `dist/<app>/browser`. In a private browser window, verify no vendor request fires before consent, rejecting survives a reload, `POST /v1/consent/commands` succeeds on save, and granting analytics from the footer link loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
 </Prompt>
@@ -29,7 +38,7 @@ consent allows them.
   Angular? See the [framework list](/docs/frameworks).
 - An [Inth project](https://inth.com/dashboard/sign-up?framework=angular)
   with your app's origin (such as `http://localhost:4200`) in trusted
-  origins.
+  origins, or a temporary 72-hour sandbox created by `npx @inth/cli init`.
 
 ## Install the SDK
 
@@ -63,15 +72,17 @@ project URL.</ProjectUrlHint> `provideInth()` registers
 from Inth after first render. See
 [provideInth](/docs/frameworks/angular/provide-inth).
 
-## Render the banner and dialog
+## Render the banner
 
 Add the components to `src/app/app.ts`:
 
 <include src="../../shared/examples/angular/app-component.mdx" />
 
-`<inth-consent-banner>` renders when the policy requires a prompt,
-`<inth-consent-dialog>` lazy-loads during idle time, and
-`inthConsentDialogLink` wires a footer button to reopen preferences.
+`<inth-consent-banner>` renders when the policy requires a prompt and reopens
+in settings when visitors return to their choices.
+[`<inth-privacy-choices-link>`](/docs/frameworks/angular/components/privacy-choices-link)
+is the footer link that reopens it. The policy sets its label, and it shows
+the opt-out icon.
 
 ## Check it works
 
@@ -82,8 +93,8 @@ DevTools Network open:
    request fires.
 2. Click **Reject All** and reload. The banner stays closed and PostHog does
    not load.
-3. Click **Privacy settings**, turn on **Analytics** (`measurement`) and
-   save. PostHog loads.
+3. Click **Privacy settings**, turn on **Analytics** (`analytics`) and
+   save. `POST /v1/consent/commands` succeeds and PostHog loads.
 4. Turn **Analytics** off and save. The page reloads and PostHog stays
    absent.
 

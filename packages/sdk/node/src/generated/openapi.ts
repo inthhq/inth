@@ -216,6 +216,53 @@ export interface components {
 			categories: {
 				[key: string]: boolean;
 			};
+			/** @description Effective opt-out state across the person and their linked devices, or null when no opt-out is held. */
+			optOut: {
+				advertising: boolean;
+				limitSensitive: boolean;
+				recordedAt: number;
+				rights: string[];
+				sale: boolean;
+			} | null;
+			/** @description Cross-domain sync snapshot for the person, passed to the browser provider as userConsent. */
+			sync: {
+				/** @description Server clock when this snapshot was read, in epoch milliseconds. */
+				checkedAt: number;
+				choices: {
+					[key: string]: {
+						basis:
+							| {
+									fingerprint: string;
+									/** @constant */
+									kind: 'choice-v1';
+							  }
+							| {
+									/** @constant */
+									kind: 'legacy-v2';
+									materialFingerprint?: string;
+							  };
+						confirmedAt: number;
+						expiresAt?: number;
+						value: boolean;
+					};
+				};
+				externalId: string;
+				/** @description The latest time this person opted back in to each opt-out right, in epoch milliseconds on the server clock. A right with no opt-in is left out. */
+				optIn?: {
+					[key: string]: number;
+				};
+				optOut: {
+					method: string;
+					recordedAt: number;
+					rights: string[];
+				} | null;
+				vendors: {
+					[key: string]: {
+						confirmedAt: number;
+						value: boolean;
+					};
+				};
+			};
 		};
 		ConsentInitResponse: {
 			adTechProviders?: {
@@ -399,6 +446,8 @@ export interface components {
 							legacyMaterial?: string;
 							notice: string;
 							policy: string;
+							/** @description The rule's surface, hashed in the presentation domain. Present only when policy.surface is. */
+							presentation?: string;
 						};
 						/** @enum {string} */
 						matchedBy: 'region' | 'country' | 'default' | 'fallback';
@@ -420,7 +469,7 @@ export interface components {
 								| 'experience'
 								| 'functionality'
 								| 'marketing'
-								| 'measurement'
+								| 'analytics'
 							)[];
 							privacySignals: {
 								gpc: {
@@ -428,7 +477,7 @@ export interface components {
 										| 'experience'
 										| 'functionality'
 										| 'marketing'
-										| 'measurement'
+										| 'analytics'
 									)[];
 								};
 							};
@@ -444,10 +493,52 @@ export interface components {
 								| 'experience'
 								| 'functionality'
 								| 'marketing'
-								| 'measurement'
+								| 'analytics'
 							)[];
 							/** @enum {string} */
 							scopeMode: 'strict' | 'permissive';
+							/** @description Layout defaults and blocking constraint. Absent when the rule sets none. Never part of the policy, choice or notice fingerprints. */
+							surface?: {
+								/**
+								 * @description Hard constraint on blocking the page until a choice. required needs a choice prompt outside the opt-out model.
+								 * @enum {string}
+								 */
+								blocking?: 'forbidden' | 'allowed' | 'required';
+								/** @description Container the prompt uses when the host's presentation picks none. */
+								container?:
+									| {
+											/**
+											 * @description Defaults to start. start and end follow the page’s writing direction: on a right-to-left page start is the bottom-right corner.
+											 * @enum {string}
+											 */
+											position?: 'start' | 'end' | 'center';
+											/** @constant */
+											type: 'card';
+									  }
+									| {
+											/**
+											 * @description Defaults to bottom.
+											 * @enum {string}
+											 */
+											edge?: 'bottom' | 'top';
+											/** @constant */
+											type: 'banner';
+									  }
+									| {
+											/**
+											 * @description Defaults to bottom. start and end are the inline sides and follow the page’s writing direction.
+											 * @enum {string}
+											 */
+											side?: 'bottom' | 'top' | 'start' | 'end';
+											/** @constant */
+											type: 'drawer';
+									  };
+								/**
+								 * @description Edge style when the host's presentation picks none.
+								 * @enum {string}
+								 */
+								edgeStyle?: 'inset' | 'flush';
+							};
 							validity: {
 								choiceMs: number;
 								noticeMs: number;
@@ -501,7 +592,7 @@ export interface components {
 							description?: string;
 							title?: string;
 						};
-						measurement?: {
+						analytics?: {
 							description?: string;
 							title?: string;
 						};
@@ -593,6 +684,8 @@ export interface components {
 					legacyMaterial?: string;
 					notice: string;
 					policy: string;
+					/** @description The rule's surface, hashed in the presentation domain. Present only when policy.surface is. */
+					presentation?: string;
 				};
 				match: {
 					countries?: string[];
@@ -623,7 +716,7 @@ export interface components {
 						| 'experience'
 						| 'functionality'
 						| 'marketing'
-						| 'measurement'
+						| 'analytics'
 					)[];
 					privacySignals: {
 						gpc: {
@@ -631,7 +724,7 @@ export interface components {
 								| 'experience'
 								| 'functionality'
 								| 'marketing'
-								| 'measurement'
+								| 'analytics'
 							)[];
 						};
 					};
@@ -643,14 +736,51 @@ export interface components {
 						storeUserAgent: boolean;
 					};
 					rights: ('disclosure' | 'preferences' | 'opt-out')[];
-					scope: (
-						| 'experience'
-						| 'functionality'
-						| 'marketing'
-						| 'measurement'
-					)[];
+					scope: ('experience' | 'functionality' | 'marketing' | 'analytics')[];
 					/** @enum {string} */
 					scopeMode: 'strict' | 'permissive';
+					/** @description Layout defaults and blocking constraint. Absent when the rule sets none. Never part of the policy, choice or notice fingerprints. */
+					surface?: {
+						/**
+						 * @description Hard constraint on blocking the page until a choice. required needs a choice prompt outside the opt-out model.
+						 * @enum {string}
+						 */
+						blocking?: 'forbidden' | 'allowed' | 'required';
+						/** @description Container the prompt uses when the host's presentation picks none. */
+						container?:
+							| {
+									/**
+									 * @description Defaults to start. start and end follow the page’s writing direction: on a right-to-left page start is the bottom-right corner.
+									 * @enum {string}
+									 */
+									position?: 'start' | 'end' | 'center';
+									/** @constant */
+									type: 'card';
+							  }
+							| {
+									/**
+									 * @description Defaults to bottom.
+									 * @enum {string}
+									 */
+									edge?: 'bottom' | 'top';
+									/** @constant */
+									type: 'banner';
+							  }
+							| {
+									/**
+									 * @description Defaults to bottom. start and end are the inline sides and follow the page’s writing direction.
+									 * @enum {string}
+									 */
+									side?: 'bottom' | 'top' | 'start' | 'end';
+									/** @constant */
+									type: 'drawer';
+							  };
+						/**
+						 * @description Edge style when the host's presentation picks none.
+						 * @enum {string}
+						 */
+						edgeStyle?: 'inset' | 'flush';
+					};
 					validity: {
 						choiceMs: number;
 						noticeMs: number;
@@ -769,7 +899,7 @@ export interface components {
 						confirmedAt: number;
 						value: boolean;
 					};
-					measurement?: {
+					analytics?: {
 						basis:
 							| {
 									/** @description Choice prompt fingerprint (domain choice, version 1). */
@@ -794,7 +924,7 @@ export interface components {
 				| 'experience'
 				| 'functionality'
 				| 'marketing'
-				| 'measurement'
+				| 'analytics'
 			)[];
 			/**
 			 * @description User action that produced this consent state.
@@ -1110,7 +1240,7 @@ export interface components {
 					| 'necessary'
 					| 'functionality'
 					| 'experience'
-					| 'measurement'
+					| 'analytics'
 					| 'marketing'
 			  )
 			| {

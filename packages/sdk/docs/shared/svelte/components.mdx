@@ -9,15 +9,13 @@ in SvelteKit). A component outside it throws `inth: no v3 consent context`.
 
 | Component | Renders | Page |
 | --- | --- | --- |
-| `ConsentBanner` | The first-layer banner when the policy asks for one. | [ConsentBanner](./components/consent-banner) |
-| `ConsentDialog` | The preference dialog, loaded on first use. | [ConsentDialog](./components/consent-dialog) |
+| `ConsentBanner` | The consent banner when the policy asks for one, and the visitor's settings when something reopens it. | [ConsentBanner](./components/consent-banner) |
 | `ConsentWidget` | The preference controls inline, for a settings page. | [ConsentWidget](./components/consent-widget) |
-| `ConsentDialogLink` | An unstyled button that opens preferences, for your footer. | [ConsentDialogLink](./components/consent-dialog-link) |
-| `ConsentDialogTrigger` | A floating, draggable button that opens preferences. | [ConsentDialogTrigger](./components/consent-dialog-trigger) |
+| `PrivacyChoicesLink` | Policy-labeled footer link with the California Privacy Protection Agency opt-out icon that reopens `ConsentBanner` in settings. | [PrivacyChoicesLink](./components/privacy-choices-link) |
+| `ConsentBannerTrigger` | A floating, draggable button that reopens the banner in settings. | [ConsentBannerTrigger](./components/consent-banner-trigger) |
 | `ConsentGate` | Its children only while a category is allowed. | [ConsentGate](./components/consent-gate) |
 | `ConsentButton` | A button that accepts, rejects, saves or opens preferences. | [ConsentButton](./components/consent-button) |
-| `IABConsentBanner` | The IAB TCF banner, for visitors under an IAB policy. | [IABConsentBanner](./components/iab-consent-banner) |
-| `IABConsentDialog` | The IAB TCF preference center. | [IABConsentDialog](./components/iab-consent-dialog) |
+| `IABConsentBanner` | The folding IAB TCF banner and preference center, for visitors under an IAB policy. | [IABConsentBanner](./components/iab-consent-banner) |
 | `ConsentDevTools` | A development panel for the consent state. | [Dev tools](./components/dev-tools) |
 | `Dialog`, `Switch`, `Tabs` and others | Unstyled building blocks for your own UI. | [Primitives](./components/primitives) |
 
@@ -58,7 +56,6 @@ Several props mean the same thing on every component:
 | --- | --- |
 | `noStyle` | Renders the same markup and behavior without Inth's classes. Set it on the provider for every component, or on one component. |
 | `class` | Adds your class to the component's root element. |
-| `hideBranding` | Hides the "Secured by" tag on the banner, dialog and widget. |
 | `models` | The policy models a surface renders for: `opt-in`, `opt-out`, `iab` and `none`. |
 | `legalLinks` | Which of the provider's legal links a banner or dialog shows, or `null` for none. |
 

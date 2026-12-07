@@ -3,17 +3,14 @@ import {
 	recipeRejects,
 	recipeRenders,
 } from '@inth/conformance/play/docs-recipes';
-import { ConsentDialog } from '@inth/react';
+import { ConsentBanner } from '@inth/react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentType } from 'react';
 
 import { RecipePage } from './docs-recipe-page';
-import { CookieBanner as BottomBar } from './docs-recipes/bottom-bar';
 import { ConsentUI as BrandCard } from './docs-recipes/brand-card';
-import { CookieBanner as ChoiceWall } from './docs-recipes/choice-wall';
 import { brandTheme } from './docs-recipes/consent-theme';
 import { CookieBar as HeadlessBar } from './docs-recipes/headless-bar';
-import { CookieBanner as SlimBar } from './docs-recipes/slim-bar';
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
@@ -29,18 +26,19 @@ const themedOptions = { ...editableConsentOptions, theme: brandTheme };
 const Recipe = ({
 	recipe: RecipeComponent,
 	themed = false,
-	withDialog = true,
+	settingsBanner = false,
 }: {
 	recipe: ComponentType;
 	themed?: boolean;
-	withDialog?: boolean;
+	/** A headless recipe's Preferences reopens the stock banner, which shows no prompt. */
+	settingsBanner?: boolean;
 }) => (
 	<StorybookConsentProvider
 		options={themed ? themedOptions : editableConsentOptions}
 	>
 		<RecipePage>
 			<RecipeComponent />
-			{withDialog ? <ConsentDialog /> : null}
+			{settingsBanner ? <ConsentBanner showPrompt={false} /> : null}
 		</RecipePage>
 	</StorybookConsentProvider>
 );
@@ -54,40 +52,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const bottomBar = { recipe: BottomBar };
-const brandCard = { recipe: BrandCard, themed: true, withDialog: false };
-const choiceWall = { recipe: ChoiceWall };
-const slimBar = { recipe: SlimBar };
-const headlessBar = { recipe: HeadlessBar };
-
-/** Stock banner, `variant="bar"`. */
-export const BottomBarDesign: Story = { args: bottomBar, play: recipeRenders };
-export const BottomBarAccept: Story = { args: bottomBar, play: recipeAccepts };
-export const BottomBarReject: Story = { args: bottomBar, play: recipeRejects };
+const brandCard = { recipe: BrandCard, themed: true };
+const headlessBar = { recipe: HeadlessBar, settingsBanner: true };
 
 /** Stock banner and dialog with theme tokens. */
 export const BrandCardDesign: Story = { args: brandCard, play: recipeRenders };
 export const BrandCardAccept: Story = { args: brandCard, play: recipeAccepts };
 export const BrandCardReject: Story = { args: brandCard, play: recipeRejects };
-
-/** Stock banner, `variant="wall"`. */
-export const ChoiceWallDesign: Story = {
-	args: choiceWall,
-	play: recipeRenders,
-};
-export const ChoiceWallAccept: Story = {
-	args: choiceWall,
-	play: recipeAccepts,
-};
-export const ChoiceWallReject: Story = {
-	args: choiceWall,
-	play: recipeRejects,
-};
-
-/** Compound parts in a one-row bar. */
-export const SlimBarDesign: Story = { args: slimBar, play: recipeRenders };
-export const SlimBarAccept: Story = { args: slimBar, play: recipeAccepts };
-export const SlimBarReject: Story = { args: slimBar, play: recipeRejects };
 
 /** Own markup on `useHeadlessConsentUI`, stock dialog for preferences. */
 export const HeadlessBarDesign: Story = {

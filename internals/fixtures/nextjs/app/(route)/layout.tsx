@@ -1,0 +1,23 @@
+import type { ReactNode } from 'react';
+
+import { Consent } from '@/components/consent';
+
+import '@/styles/globals.css';
+
+// No resolveConsent: the browser asks the app's own consent route.
+const RootLayout = ({ children }: { children: ReactNode }) => (
+	<html lang="en">
+		<body>
+			<Consent
+				state={{}}
+				viaRoute
+			>
+				{children}
+			</Consent>
+		</body>
+	</html>
+);
+
+export default RootLayout;
+
+export { metadata } from '@/lib/metadata';

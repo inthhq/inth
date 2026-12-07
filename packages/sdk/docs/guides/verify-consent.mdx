@@ -1,10 +1,10 @@
 ---
 title: Verify consent
-description: Verify in a production build that tracking scripts wait for consent, rejections persist across reloads, preferences reopen, and GPC applies.
+description: Verify in a production build that tracking scripts wait for consent, rejections persist across reloads, ConsentBanner settings reopen, and GPC applies.
 group: guides
 ---
 
-Verify in a production build that optional scripts wait for permission, choices survive reloads, preferences reopen, and regional rules apply before you deploy.
+Verify in a production build that optional scripts wait for permission, choices survive reloads, `ConsentBanner` settings reopen, and regional rules apply before you deploy.
 
 Run every check against a production build (`next build && next start`, `vite preview`, or your framework's equivalent). Dev servers load modules differently and hide bundling or manifest issues.
 
@@ -20,12 +20,12 @@ Remove duplicate loaders before testing: raw `<script>` tags, framework analytic
 
 | Step | What to verify |
 | --- | --- |
-| Fresh opt-in visit | The banner appears. Filter **Network** by each optional vendor domain and confirm zero requests. |
-| Click Reject | The banner closes. Optional vendor domains still show zero requests. |
-| Reload and open a new tab | The banner stays closed and vendor domains stay silent. DevTools **Application** shows an `inth` cookie and an `inth` localStorage entry. |
-| Open preferences from your footer link | The dialog opens with rejected categories toggled off. |
-| Enable one category and save | Only vendors in that category make network requests. Other categories stay silent. |
-| Revoke that category and save | The page reloads (unless `reloadOnConsentRevoked: false`) and the revoked vendor does not load after the reload. |
+| Fresh opt-in visit | `ConsentBanner` appears. Filter **Network** by each optional vendor domain and confirm zero requests. |
+| Click Reject | `ConsentBanner` closes and a `POST /v1/consent/commands` request records the refusal. Optional vendor domains still show zero requests. |
+| Reload and open a new tab | `ConsentBanner` stays closed and vendor domains stay silent. DevTools **Application** shows an `inth` cookie and `inth` `localStorage` entry. |
+| Open preferences from your footer link | `ConsentBanner` reopens directly in its settings view with rejected categories toggled off. For a policy with an opt-out right, confirm the footer link shows that right's title. When the right sets `icon: 'ca-privacy-options'`, as California's stock policy does, confirm the opt-out icon follows the label text. For an opt-in policy with no opt-out right and no persistent right, confirm the footer link shows the generic privacy-choices label. For an opt-in policy with one persistent right and no opt-out right, confirm the footer link shows that right's title. |
+| Enable one category and save | `POST /v1/consent/commands` records the grant and only vendors in that category make network requests. Other categories stay silent. |
+| Revoke that category and save | `POST /v1/consent/commands` records the withdrawal, the page reloads (unless `reloadOnConsentRevoked: false`), and the revoked vendor does not load after reload. |
 | Navigate between pages | Each allowed vendor loads once, not once per client-side navigation. |
 
 Google Tag and Google Tag Manager load before consent by default to send Google Consent Mode signals. Verify their request parameters switch from denied to granted when a visitor consents, or set `loadMode: 'after-consent'` to block their requests until consent. See [Google Tag Manager](/docs/integrations/google-tag-manager).
@@ -34,13 +34,15 @@ Google Tag and Google Tag Manager load before consent by default to send Google 
 
 Test at least three visitor contexts:
 
-- **Opt-in region** (such as Germany or the UK): banner appears and optional vendors wait.
-- **No-prompt or opt-out region** (such as a US state matching your rules): policy behaves as configured.
+- **Opt-in region** (such as Germany or the UK): `ConsentBanner` appears and optional vendors wait.
+- **No-prompt or opt-out region** (such as a US state matching your rules): policy behaves as configured and the persistent privacy link displays the right's title, with the opt-out icon trailing the text when the right asks for it, as California's does.
 - **Unknown location** (no geo headers): your fallback rule applies.
 
 Use a VPN, your host's geolocation preview, or the `country` option on your server helper while testing, and remove test overrides before deploying.
 
-To verify Global Privacy Control, enable GPC in your browser (on by default in Brave and DuckDuckGo, or under Privacy settings in Firefox). Reload and confirm categories restricted for GPC are denied without clicking. Turn GPC off and confirm the restriction clears.
+To verify Global Privacy Control, enable GPC in your browser (on by default in Brave and DuckDuckGo, or under Privacy settings in Firefox). Reload and confirm categories restricted for GPC are denied without clicking. Open `ConsentBanner` settings and confirm the status line reads "Opt-out preference signal honored" and the restricted switches are off and disabled with the GPC notice below each row.
+
+Turn GPC off and reload. Under US presets, GPC maps to `marketing` only, so the recorded opt-out keeps `marketing` denied while leaving `analytics` unaffected unless your policy also maps GPC to `analytics`. If your policy restricts both, turning `analytics` on and saving while `marketing` stays off permits `analytics` and keeps the opt-out in place; turning `marketing` back on and saving lifts the opt-out once GPC is off. Under an opt-out policy, clicking the opt-out link (or a `data-inth-action="opt-out"` link) records an opt-out through `POST /v1/consent/commands` in one click and opens the confirmation view reading "Opt-out request honored".
 
 ## Check the production manifest and failure behavior
 
@@ -59,7 +61,7 @@ Confirm no banner appears and no consent-gated vendor makes a request. A missing
 
 ## Check keyboard access and layout
 
-- Tab through the banner and dialog with keyboard only. Focus stays trapped inside modal dialogs and returns to the trigger button on close.
+- Tab through `ConsentBanner` and its expanded settings view with keyboard only. Focus stays trapped inside blocking views and returns to the trigger or footer link on close.
 - Test at 375 px width in a language with long labels such as German.
 - Confirm text contrast and visible focus rings after applying your theme.
 

@@ -1,11 +1,11 @@
-{/* Generated from internals/doc-snippets/nuxt/app/components/VaporVideoEmbed.vue (docs:vapor-embed) by scripts/sync-example-docs.ts. Edit the source file. */}
+{/* Generated from internals/doc-snippets/nuxt/app/components/vapor-video-embed.vue (docs:vapor-embed) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```vue title="app/components/VideoEmbed.vue"
 <!-- A Vapor component passing both slots to ConsentGate. -->
 <script setup vapor lang="ts"></script>
 
 <template>
-	<ConsentGate category="measurement">
+	<ConsentGate category="analytics">
 		<iframe
 			src="https://www.youtube-nocookie.com/embed/czTksCF6X8Y"
 			title="YouTube video"
@@ -14,7 +14,7 @@
 		/>
 		<template #placeholder>
 			<p>Allow measurement to load this YouTube video.</p>
-			<ConsentDialogLink>Choose video permissions</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</template>
 	</ConsentGate>
 </template>

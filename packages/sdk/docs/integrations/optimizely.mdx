@@ -26,11 +26,11 @@ The default loader URL is `https://cdn.optimizely.com/js/<projectId>.js`.
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `projectId` | Required | Public project number as a string or safe integer. Inth trims surrounding whitespace; use a string above `Number.MAX_SAFE_INTEGER`. Missing, blank, nonnumeric, or unsafe values log an error and skip loading. |
-| `category` | `'experience'` | Consent category or condition required before loading, such as `'measurement'` or `{ and: ['experience', 'measurement'] }`. |
+| `category` | `'experience'` | Consent category or condition required before loading, such as `'analytics'` or `{ and: ['experience', 'analytics'] }`. |
 | `scriptSrc` | `https://cdn.optimizely.com/js/<projectId>.js` | Custom snippet or proxy URL. `projectId` is still required, blank overrides use the default, and this does not proxy the SDK's other requests. |
 | `nonce` | None | CSP nonce for the loader element, trimmed. You can also set the nonce on your consent provider. |
 
-Optimizely leaves cookie classification to the site owner. `optimizelyWeb` defaults to `experience` because the snippet alters page experiences. Pass `{ and: ['experience', 'measurement'] }` if your policy also requires measurement consent.
+Optimizely leaves cookie classification to the site owner. `optimizelyWeb` defaults to `experience` because the snippet alters page experiences. Pass `{ and: ['experience', 'analytics'] }` if your policy also requires measurement consent.
 
 ## Loading and revocation
 

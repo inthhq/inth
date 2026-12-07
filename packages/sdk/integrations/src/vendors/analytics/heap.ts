@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { joinUrlPath, resolveScriptUrl } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 /**
  * Default Heap config-loader base URL.
@@ -219,12 +224,12 @@ declare global {
  * Heap configuration script chain-loads the versioned heap.js runtime.
  *
  * Heap does not document a browser opt-out API that can make an already loaded
- * runtime inert for Inth's purposes, so Inth gates the load on `measurement`
+ * runtime inert for Inth's purposes, so Inth gates the load on `analytics`
  * consent and unloads the script when that consent is revoked.
  */
 export const heapManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			ifUndefined: true,
@@ -268,7 +273,7 @@ export const heapManifest = {
 		{
 			async: true,
 
-			src: '{{scriptUrl}}',
+			src: 'https://cdn.us.heap-api.com/config/{{envId}}/heap_config.js',
 			type: 'loadScript',
 		},
 	],
@@ -373,15 +378,39 @@ const normalizeClientConfig = function normalizeClientConfig(
 	};
 };
 
-const resolveHeapScriptUrl = function resolveHeapScriptUrl(
-	envId: string,
-	scriptUrl: string | undefined
-): string {
-	return resolveScriptUrl(
-		scriptUrl,
-		joinUrlPath(DEFAULT_HEAP_CONFIG_BASE_URL, `${envId}/heap_config.js`)
-	);
+/**
+ * Builds the serializable manifest behind {@link heap}.
+ */
+export const resolveHeapManifest = function resolveHeapManifest({
+	envId,
+	clientConfig,
+}: Omit<HeapOptions, 'scriptUrl'>): ResolvedManifest {
+	return getCompiledManifest(heapManifest, {
+		clientConfig: normalizeClientConfig(clientConfig),
+		envId,
+	});
 };
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'heap',
+		{
+			envId: {
+				example: '1234567890',
+				kind: 'id',
+				label: 'Environment ID',
+				pattern: '^[0-9]+$',
+				required: true,
+			},
+		},
+		resolveHeapManifest
+	);
 
 /**
  * Creates a Heap web analytics script.
@@ -396,7 +425,7 @@ const resolveHeapScriptUrl = function resolveHeapScriptUrl(
  * that never loads.
  *
  * Heap autocaptures interactions as soon as heap.js loads. Inth therefore
- * gates the config loader on `measurement` consent and unloads the script when
+ * gates the config loader on `analytics` consent and unloads the script when
  * that consent is revoked.
  *
  * @example
@@ -419,14 +448,15 @@ export const heap = function heap({
 	const normalizedEnvId = readId(envId);
 	if (normalizedEnvId === undefined) {
 		return skipMissingId('heap', 'envId', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: heapManifest,
 		});
 	}
 
-	return resolveManifest(heapManifest, {
-		clientConfig: normalizeClientConfig(clientConfig),
-		envId: normalizedEnvId,
-		scriptUrl: resolveHeapScriptUrl(normalizedEnvId, scriptUrl),
-	});
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveHeapManifest({ clientConfig, envId: normalizedEnvId })
+		),
+		scriptUrl
+	);
 };

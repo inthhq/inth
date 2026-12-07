@@ -3,48 +3,62 @@
  *
  * It wires these into an Astro app:
  *
- * 1. A `pre`-order middleware that resolves consent for every request into
- *    `Astro.locals.inth`, and the `App.Locals` type for it.
- * 2. A page-level boot script that starts the one consent client the page
- *    shares — Astro islands never share a component tree, so the client is
- *    a page singleton rather than a provider. The consent engine behind it
- *    is a virtual module (`virtual:inth/engine`) the client imports when
- *    it needs it.
+ * 1. A `pre`-order middleware that resolves first paint for every request
+ *    into `Astro.locals.inth`, and the `App.Locals` type for it.
+ * 2. A page-level boot script that starts the one policies session client the
+ *    page shares — Astro islands never share a component tree, so the client
+ *    is a page singleton rather than a provider. The consent engine behind it
+ *    is a virtual module (`virtual:inth/engine`) the client imports when it
+ *    needs it.
  * 3. In `manifest()` mode, one catch-all route under `routePrefix` that
- *    answers `init` and `manifest`, with the same semantics as the Next.js
- *    consent route.
+ *    answers schema-3 `manifest`, `wording`, and `init`.
  * 4. A virtual module (`virtual:inth/options`) carrying the serialized
  *    options to all of the above.
  * 5. The component stylesheet, on every page.
  */
 
-import { readBuildEnv } from '@inth/sdk/build';
+import {
+	assertManifestClaimedForBuild,
+	isTemporarySandboxUrl,
+	readBuildEnv,
+	UnclaimedSandboxBuildError,
+	verifyProjectClaimedForBuild,
+} from '@inth/sdk/build';
 import type { BuildEnvSource } from '@inth/sdk/build';
-import type { ConsentMode } from '@inth/sdk/modes';
 import { isIABConfigured } from '@inth/sdk/runtime';
+import { parseV3Manifest, V3_ROUTES } from '@inth/sdk/schema/v3';
+import type { V3Manifest } from '@inth/sdk/schema/v3';
 import {
 	DEFAULT_CONSENT_ROUTE_PREFIX,
 	normalizeRoutePrefix,
-	resolveServerMode,
 } from '@inth/sdk/server';
+import { assertRemovedOptionsAbsent as assertRemovedOptionsAbsentCore } from '@inth/sdk/session';
 import type { AstroIntegration } from 'astro';
 
-import { absoluteManifestUrl } from './libs/absolute-manifest-url';
-import { createClassMapPlugin } from './libs/class-map-plugin';
+import { toClientOptions } from './client-options.model';
 import type {
 	InthAstroOptions,
 	InthMiddlewareOptions,
 	InthResolvedOptions,
 	InthUIAdapterName,
-} from './types';
+} from './inth-options.model';
+import { createClassMapPlugin } from './libs/create-class-map-plugin';
+import type { AstroConsentMode } from './mode';
+
+export { toClientOptions };
 
 const VIRTUAL_ID = 'virtual:inth/options';
 const RESOLVED_VIRTUAL_ID = `\0${VIRTUAL_ID}`;
+const DECLARATIONS_ID = 'virtual:inth/client-declarations';
+const RESOLVED_DECLARATIONS_ID = `\0${DECLARATIONS_ID}`;
 const ENGINE_ID = 'virtual:inth/engine';
 const RESOLVED_ENGINE_ID = `\0${ENGINE_ID}`;
 
 /** The variable the top-level `projectUrl` defaults to. */
 const PROJECT_URL_ENV = 'PUBLIC_INTH_PROJECT_URL';
+const LEGACY_PROJECT_URL_ENV = 'PUBLIC_C15T_BACKEND_URL';
+const BUILD_ERROR_ENV = 'INTH_ON_BUILD_ERROR';
+const BUILD_MANIFEST_TIMEOUT_MS = 10_000;
 
 /** Files tried, in order, when `clientEntrypoint` is unset. */
 const CLIENT_ENTRYPOINT_CANDIDATES = [
@@ -58,15 +72,6 @@ export type EntryResolver = (specifier: string) => string;
 
 /**
  * Create a resolver for this package's own entry points.
- *
- * Astro and Vite resolve what the integration hands them from the site's
- * root. Under a strict package manager such as pnpm, a site sees only its
- * direct dependencies, not `@inth/sdk`, which this package depends on, so a
- * bare specifier would fail to resolve. A file path always does. `createRequire` resolves the package's own exports on every Node
- * version Astro supports. It is loaded here, from the async setup hook,
- * rather than imported at the top: the package root re-exports the
- * integration, and browser code importing it must not pull in a Node
- * built-in. A specifier that cannot be resolved is kept as it is.
  *
  * @returns The resolver.
  */
@@ -87,70 +92,20 @@ export const createOwnEntryResolver =
 		}
 	};
 
-/** The dialog and preference-widget rules, which no first paint needs. */
-const DIALOG_STYLESHEET = '@inth/sdk/ui/styles/sheets/dialog.css';
-const IAB_DIALOG_STYLESHEET = '@inth/sdk/ui/styles/sheets/iab-dialog.css';
-
-/**
- * What each `ui` adapter needs from the app, keyed by adapter name.
- *
- * `astroIntegration` is checked at `astro:config:done`; `packages` is only
- * ever printed, so the error names everything to install in one go rather
- * than one failed build per missing package.
- */
-const UI_ADAPTERS: Record<
-	InthUIAdapterName,
-	{
-		astroIntegration: string;
-		packages: string[];
-		adapterModule: string;
-		adapterExport: string;
-		surfaceModule: string;
-		/**
-		 * The stylesheets the island's dialog needs beyond the first-paint
-		 * rules the page inlines. The client links them when the dialog
-		 * opens.
-		 */
-		dialogStyles: string[];
-	}
-> = {
-	react: {
-		adapterExport: 'reactDialogAdapter',
-		adapterModule: '@inth/astro/ui/react',
-		astroIntegration: '@astrojs/react',
-		dialogStyles: [DIALOG_STYLESHEET],
-		packages: ['@astrojs/react', '@inth/react', 'react', 'react-dom'],
-		surfaceModule: '@inth/astro/islands/panel-surface.tsx',
-	},
-	svelte: {
-		adapterExport: 'svelteDialogAdapter',
-		adapterModule: '@inth/astro/ui/svelte',
-		astroIntegration: '@astrojs/svelte',
-		// The Svelte components also read the `@inth/sdk/ui/styles/primitives`
-		// class maps, whose rules live in their own stylesheet.
-		dialogStyles: [DIALOG_STYLESHEET, '@inth/sdk/ui/styles/primitives.css'],
-		packages: ['@astrojs/svelte', 'svelte'],
-		surfaceModule: '@inth/astro/islands/panel-surface.svelte',
-	},
-	vue: {
-		adapterExport: 'vueDialogAdapter',
-		adapterModule: '@inth/astro/ui/vue',
-		astroIntegration: '@astrojs/vue',
-		dialogStyles: [DIALOG_STYLESHEET],
-		packages: ['@astrojs/vue', '@inth/vue', 'vue'],
-		surfaceModule: '@inth/astro/islands/panel-surface.vue',
-	},
+const UI_ADAPTER_INTEGRATIONS: Record<InthUIAdapterName, string> = {
+	react: '@astrojs/react',
+	svelte: '@astrojs/svelte',
+	vue: '@astrojs/vue',
 };
 
-/** Every supported `ui` value, for the error a bad one produces. */
-const UI_ADAPTER_NAMES = Object.keys(UI_ADAPTERS) as InthUIAdapterName[];
+const UI_ADAPTER_NAMES = Object.keys(
+	UI_ADAPTER_INTEGRATIONS
+) as InthUIAdapterName[];
 
 /**
  * The `ui` adapter for a site that did not set one: the framework of the
- * one Astro UI integration it registers, so the dialog reuses a runtime
- * the site already loads. With none or several, Svelte, the smallest.
+ * one Astro UI integration it registers, else Svelte.
  *
- * @param installed - Names of the integrations the site registers.
  * @internal
  */
 export const inferUIAdapter = function inferUIAdapter(
@@ -158,7 +113,7 @@ export const inferUIAdapter = function inferUIAdapter(
 ): InthUIAdapterName {
 	const names = new Set(installed);
 	const registered = UI_ADAPTER_NAMES.filter((name) =>
-		names.has(UI_ADAPTERS[name].astroIntegration)
+		names.has(UI_ADAPTER_INTEGRATIONS[name])
 	);
 	return registered.length === 1 && registered[0] ? registered[0] : 'svelte';
 };
@@ -180,14 +135,6 @@ const resolveMiddleware = function resolveMiddleware(
 	return resolved;
 };
 
-/**
- * The injected route's prefix, without a trailing slash.
- *
- * @param routePrefix - The configured `routePrefix`.
- * @returns The prefix, or `undefined` for `routePrefix: false`.
- * @throws {TypeError} When the prefix is not a root-relative path, or is
- * `/`: a catch-all route at the site root would catch every page.
- */
 const resolveRoutePrefix = function resolveRoutePrefix(
 	routePrefix: InthAstroOptions['routePrefix']
 ): string | undefined {
@@ -200,38 +147,67 @@ const resolveRoutePrefix = function resolveRoutePrefix(
 	);
 };
 
-/**
- * Check the mode is plain data from `manifest()`, `hosted()` or
- * `testing()`, and that it has a backend to talk to: the browser saves
- * consent at `${projectUrl}/v1/consent/records`, and the injected route answers `GET`
- * only, whatever `routePrefix` is.
- *
- * @param mode - The configured mode, or `undefined` for the default.
- * @param projectUrl - The resolved top-level backend URL.
- * @throws {TypeError} When the mode is not mode data, or has nowhere to go.
- */
-const resolveMode = function resolveMode(
-	mode: InthAstroOptions['mode'],
-	projectUrl: string | undefined
-): ConsentMode {
-	return resolveServerMode({
-		adapter: '@inth/astro',
-		backendHint: `Set ${PROJECT_URL_ENV} in .env, or pass \`projectUrl\` to inth().`,
-		checkBackend: true,
-		mode,
-		projectUrl,
-	}).mode;
-};
+const MODE_TYPES: ReadonlySet<string> = new Set([
+	'manifest',
+	'hosted',
+	'testing',
+]);
 
 /**
- * Find a function in options that are serialized into the page, where it
- * would silently disappear.
+ * Reject removed contract-1 options (`prefetch`, `userConsent`) with the same
+ * replacement wording the browser client uses.
  *
- * @param value - The value to search.
- * @param path - Where `value` sits in the options, for the error.
- * @param seen - Objects already searched, so a cycle ends.
- * @returns The path of the first function, or `undefined`.
+ * @internal
  */
+export const assertRemovedOptionsAbsent = function assertRemovedOptionsAbsent(
+	options: Record<string, unknown>,
+	pkg = '@inth/astro'
+): void {
+	assertRemovedOptionsAbsentCore(options, pkg);
+};
+
+const resolveMode = function resolveMode(
+	rawMode: InthAstroOptions['mode'],
+	projectUrl: string | undefined
+): AstroConsentMode {
+	const mode: AstroConsentMode =
+		rawMode === undefined ? { type: 'manifest' } : rawMode;
+	if (
+		typeof mode !== 'object' ||
+		mode === null ||
+		typeof mode.type !== 'string' ||
+		!MODE_TYPES.has(mode.type)
+	) {
+		throw new TypeError(
+			'@inth/astro: `mode` must be manifest() or hosted() from @inth/astro, or testing() from @inth/astro/testing.'
+		);
+	}
+	if (mode.type === 'testing') {
+		return mode;
+	}
+	const hint = ` Set ${PROJECT_URL_ENV} in .env, or pass \`projectUrl\` to inth().`;
+	if (mode.type === 'hosted') {
+		if (projectUrl === undefined) {
+			throw new TypeError(
+				`@inth/astro: hosted() needs a project URL to ask for each visitor's policy.${hint}`
+			);
+		}
+		return mode;
+	}
+	const backend = mode.projectUrl ?? projectUrl;
+	if (backend === undefined && !mode.manifestUrl && !mode.snapshot) {
+		throw new TypeError(
+			`@inth/astro: manifest() needs a project URL to read /v1/consent/manifest and save consent.${hint}`
+		);
+	}
+	if (backend === '' && !mode.manifestUrl && !mode.snapshot) {
+		throw new TypeError(
+			"@inth/astro: `projectUrl: ''` gives the server no manifest URL to fetch. Pass manifest({ manifestUrl }) or manifest({ snapshot })."
+		);
+	}
+	return mode;
+};
+
 const findFunction = function findFunction(
 	value: unknown,
 	path: string,
@@ -258,16 +234,6 @@ const findFunction = function findFunction(
 	return undefined;
 };
 
-/**
- * Throw when an option the integration serializes holds a function.
- *
- * `JSON.stringify` drops functions without a word, so a `posthog()` helper
- * in `scripts` would lose its `onBeforeLoad` and an `onRequestBlocked`
- * would never run.
- *
- * @param options - The options passed to `inth()`.
- * @throws {Error} Naming the first function found and where it belongs.
- */
 const assertSerializable = function assertSerializable(
 	options: InthAstroOptions
 ): void {
@@ -275,38 +241,28 @@ const assertSerializable = function assertSerializable(
 	const found = findFunction(serialized, 'inth()', new Set());
 	if (found) {
 		throw new Error(
-			`@inth/astro: ${found} is a function. inth() options are serialized into the page as JSON, which drops functions. Move it to src/inth.client.ts, whose default export (an InthClientOptionsExtension) can hold scripts with callbacks, \`callbacks\` and \`networkBlocker.onRequestBlocked\`.`
+			`@inth/astro: ${found} is a function. inth() options are serialized into the page as JSON, which drops functions. Move it to src/inth.client.ts, whose default export (an InthClientOptionsExtension) can hold scripts with callbacks, \`callbacks\`, \`contract: policies({...})\` and \`networkBlocker.onRequestBlocked\`.`
 		);
 	}
 };
 
 /**
  * Normalize user options into the serializable shape every consumer reads.
- *
- * @param options - The options passed to `inth()`, with `projectUrl`
- * already defaulted from the environment.
- * @returns Options with defaults applied.
- * @throws {Error} When an option holds a function, `mode` is not mode data
- * or has no backend to talk to, `ui` or `routePrefix` is invalid, or
- * `experiment` has neither an `arm` nor a site-composed middleware to
- * resolve one.
  */
 export const resolveOptions = function resolveOptions(
 	options: InthAstroOptions = {}
 ): InthResolvedOptions {
+	assertRemovedOptionsAbsent(options as Record<string, unknown>, '@inth/astro');
 	assertSerializable(options);
 	const mode = resolveMode(options.mode, options.projectUrl);
-	// A JavaScript `astro.config.mjs` has no type checking, so `ui: 'solid'`
-	// reaches `buildBootScript()` and throws a bare `TypeError` on an
-	// undefined adapter entry. Name the supported values instead.
-	if (options.ui !== undefined && !Object.hasOwn(UI_ADAPTERS, options.ui)) {
+	if (
+		options.ui !== undefined &&
+		!Object.hasOwn(UI_ADAPTER_INTEGRATIONS, options.ui)
+	) {
 		throw new Error(
 			`@inth/astro: unknown \`ui\` ${JSON.stringify(options.ui)}. Supported adapters: ${UI_ADAPTER_NAMES.join(', ')}.`
 		);
 	}
-	// The banner is server-rendered HTML that the browser only shows or
-	// hides, so the arm has to be known on the server: a static `arm`,
-	// or `experimentArm` on a middleware the site composes itself.
 	if (
 		options.experiment &&
 		typeof options.experiment.arm !== 'string' &&
@@ -316,7 +272,7 @@ export const resolveOptions = function resolveOptions(
 	) {
 		throw new Error(
 			'@inth/astro: `experiment` needs an arm resolved on the server. ' +
-				'Set `middleware: false` and export `consentMiddleware({ experimentArm })` ' +
+				'Set `middleware: false` and export `inthMiddleware({ experimentArm })` ' +
 				'from src/middleware.ts to pick one per request, or pass a fixed `experiment.arm`.'
 		);
 	}
@@ -328,11 +284,6 @@ export const resolveOptions = function resolveOptions(
 	} = options;
 	const resolved: InthResolvedOptions = {
 		...rest,
-		// `null` is the other adapters' spelling of `'none'`. The default is
-		// `'system'`, not React's `.dark` mirroring: the banner is server
-		// HTML painted before any site script runs, and an Astro site has no
-		// shared `.dark` convention to mirror, so following the OS is the
-		// only scheme the pre-paint script can get right.
 		colorScheme:
 			options.colorScheme === null ? 'none' : (options.colorScheme ?? 'system'),
 		inlineStyles: options.styles !== false,
@@ -347,49 +298,14 @@ export const resolveOptions = function resolveOptions(
 	return resolved;
 };
 
-/**
- * The options the browser receives: everything but what only the server
- * and the build read, and the mode as core's `resolveServerMode` gives it
- * to the browser. Every byte here is in each page's
- * boot chunk.
- *
- * @returns The browser's copy.
- * @internal
- */
-export const toClientOptions = function toClientOptions(
-	resolved: InthResolvedOptions
-): Partial<InthResolvedOptions> {
-	// `inlineStyles` stays: the engine adds the first-paint rules a page
-	// left out when the dialog opens.
-	const {
-		clientEntrypoint: _clientEntrypoint,
-		middleware: _middleware,
-		onBuildError: _onBuildError,
-		styles: _styles,
-		...client
-	} = resolved;
-	client.mode = resolveServerMode({
-		adapter: '@inth/astro',
-		mode: client.mode,
-	}).browser.mode;
-	if (client.mode.type !== 'manifest') {
-		// Only `manifest()` calls the injected route.
-		delete client.routePrefix;
-	}
-	return client;
-};
+/** Matches Windows drive paths and URI/virtual module scheme prefixes (`C:`, `virtual:`). */
+const SCHEME_PREFIX = /^[a-z][a-z0-9+.-]*:/iu;
+/** Matches leading path/alias characters that must never be resolved from project root. */
+const NON_RELATIVE_SPECIFIER_PREFIX = /^[/\\@#~]/u;
 
 /**
  * Where the `clientEntrypoint` module is.
  *
- * A path starting with `.` resolves from the project root; an absolute path
- * or a package specifier is used as it is. Unset, the first of
- * `src/inth.client.ts`, `.js` and `.mjs` that exists.
- *
- * @param configured - The configured `clientEntrypoint`.
- * @param root - The Astro project root.
- * @returns The specifier the boot script imports, or `undefined`.
- * @throws {Error} When a configured relative path does not exist.
  * @internal
  */
 export const resolveClientEntrypoint = async function resolveClientEntrypoint(
@@ -397,8 +313,12 @@ export const resolveClientEntrypoint = async function resolveClientEntrypoint(
 	root: URL | undefined
 ): Promise<string | undefined> {
 	const { existsSync } = await import('node:fs');
-	const { fileURLToPath } = await import('node:url');
-	const rootURL = root ?? new URL(`file://${process.cwd()}/`);
+	const { isAbsolute } = await import('node:path');
+	const { fileURLToPath, pathToFileURL } = await import('node:url');
+	const rawRoot = root ?? pathToFileURL(process.cwd());
+	const rootURL = rawRoot.href.endsWith('/')
+		? rawRoot
+		: new URL(`${rawRoot.href}/`);
 	const fromRoot = (path: string): string =>
 		fileURLToPath(new URL(path, rootURL));
 	if (configured === undefined) {
@@ -406,24 +326,31 @@ export const resolveClientEntrypoint = async function resolveClientEntrypoint(
 			existsSync(path)
 		);
 	}
-	if (!configured.startsWith('.')) {
-		return configured;
+	if (configured.startsWith('.')) {
+		const path = fromRoot(configured);
+		if (!existsSync(path)) {
+			throw new Error(
+				`@inth/astro: clientEntrypoint ${JSON.stringify(configured)} resolves to ${path}, which does not exist. Relative paths start from the project root.`
+			);
+		}
+		return path;
 	}
-	const path = fromRoot(configured);
-	if (!existsSync(path)) {
-		throw new Error(
-			`@inth/astro: clientEntrypoint ${JSON.stringify(configured)} resolves to ${path}, which does not exist. Relative paths start from the project root.`
-		);
+	if (
+		!isAbsolute(configured) &&
+		!SCHEME_PREFIX.test(configured) &&
+		!NON_RELATIVE_SPECIFIER_PREFIX.test(configured)
+	) {
+		const candidate = fromRoot(configured);
+		if (existsSync(candidate)) {
+			return candidate;
+		}
 	}
-	return path;
+	return configured;
 };
 
 /**
  * Whether the site at `root` builds its CSS with Tailwind CSS 3.
  *
- * @param root - The Astro project root.
- * @returns Resolves `true` when `tailwindcss` resolves from the root at
- * major 3.
  * @internal
  */
 export const usesTailwind3 = async function usesTailwind3(
@@ -433,8 +360,6 @@ export const usesTailwind3 = async function usesTailwind3(
 		return false;
 	}
 	try {
-		// Dynamic, like `createOwnEntryResolver`: browser code may import the
-		// package root, and `node:module` has no browser build.
 		const { createRequire } = await import('node:module');
 		const require = createRequire(new URL('package.json', root));
 		const { version } = require('tailwindcss/package.json') as {
@@ -446,12 +371,10 @@ export const usesTailwind3 = async function usesTailwind3(
 	}
 };
 
-/** The one field every plugin this integration adds has in common. */
 interface VitePluginLike {
 	name: string;
 }
 
-/** Minimal Vite plugin shape, so the package does not depend on Vite types. */
 interface VirtualOptionsPlugin extends VitePluginLike {
 	name: string;
 	resolveId: (id: string) => string | undefined;
@@ -465,27 +388,32 @@ const createVirtualOptionsPlugin = function createVirtualOptionsPlugin(
 	const serializedClient = JSON.stringify(toClientOptions(resolved));
 	return {
 		load(id, options) {
+			if (id === RESOLVED_DECLARATIONS_ID) {
+				// The middleware reads the client entrypoint's scripts and
+				// network rules, so the server offers the categories the
+				// browser does. The browser never imports this module.
+				return options?.ssr && resolved.clientEntrypoint
+					? [
+							`import extension from ${JSON.stringify(resolved.clientEntrypoint)};`,
+							'export default { networkBlocker: extension.networkBlocker, scripts: extension.scripts };',
+						].join('\n')
+					: 'export default {};';
+			}
 			if (id !== RESOLVED_VIRTUAL_ID) {
 				return undefined;
 			}
-			// The browser initializes through /init. Only server middleware
-			// and routes need the snapshot, policy packs and the translation
-			// catalogue.
 			return `export default ${options?.ssr ? serialized : serializedClient};`;
 		},
 		name: 'inth:options',
 		resolveId(id: string) {
+			if (id === DECLARATIONS_ID) {
+				return RESOLVED_DECLARATIONS_ID;
+			}
 			return id === VIRTUAL_ID ? RESOLVED_VIRTUAL_ID : undefined;
 		},
 	};
 };
 
-/**
- * Serves `virtual:inth/engine`, the module the page's client imports to
- * load the consent engine (see {@link buildBootScript}).
- *
- * @param source - The module's source.
- */
 const createVirtualEnginePlugin = function createVirtualEnginePlugin(
 	source: string
 ): VirtualOptionsPlugin {
@@ -500,42 +428,21 @@ const createVirtualEnginePlugin = function createVirtualEnginePlugin(
 	};
 };
 
-/** A runtime module factory the engine module imports and registers. */
 interface PageRuntimeModule {
-	/** The `ConsentRuntimeModules` key it fills. */
 	name: 'connectConsentSource' | 'createNetworkBlocker' | 'createScriptLoader';
-	/** The export to import, when it differs from `name`. */
 	exportName?: string;
 	specifier: string;
 }
 
-/**
- * The runtime modules this site's pages mount, which the engine module
- * imports and registers.
- *
- * The client mounts none of the script loader, the network blocker and a
- * `consentSource` connection by itself, so a site that configures none of
- * them never downloads them. A site that does gets them in the engine's
- * chunk: loaded on demand, each would arrive only after the engine ran,
- * and for a returning visitor consented scripts and held requests would
- * wait one more round trip. None of them is in the page's first load: the
- * first-load shell starts the plain scripts a banner choice allows itself,
- * and loads the engine at once when a script may run before any choice. A
- * `clientEntrypoint` may add scripts or a `consentSource` the build cannot
- * see, so it keeps both, and it may add blocker rules, so it gets the
- * on-demand blocker when the site configures none.
- *
- * The engine module imports each on-demand factory on its own: an
- * `import()` of the statically imported script loader anywhere in the
- * page's graph would keep it in a chunk of its own.
- *
- * @returns The factories to import and register.
- */
 const pageRuntimeModules = function pageRuntimeModules(
 	resolved: InthResolvedOptions
 ): PageRuntimeModule[] {
 	const modules: PageRuntimeModule[] = [];
-	if ((resolved.scripts?.length ?? 0) > 0 || resolved.clientEntrypoint) {
+	if (
+		(resolved.scripts?.length ?? 0) > 0 ||
+		resolved.remoteScripts === true ||
+		resolved.clientEntrypoint
+	) {
 		modules.push({
 			name: 'createScriptLoader',
 			specifier: '@inth/sdk/modules/script-loader',
@@ -562,30 +469,16 @@ const pageRuntimeModules = function pageRuntimeModules(
 	return modules;
 };
 
-/**
- * The transport export of `@inth/astro/client` the page registers, so it
- * ships only the code its mode runs.
- *
- * - `testing()` loads its transport on the first init.
- * - `hosted()` on a site with no adapter: every page is prerendered and
- *   every first visit inits, so the whole hosted transport ships with it.
- * - Otherwise the server resolved the visitor, so only the save path ships
- *   and the init path loads when a page inits again.
- *
- * @param hasAdapter - Whether the site has a server adapter.
- * @returns The export name.
- */
 const transportExport = function transportExport(
-	resolved: InthResolvedOptions,
-	hasAdapter: boolean
-): 'hostedTransport' | 'lazyTransport' | 'testingTransport' {
+	resolved: InthResolvedOptions
+): 'hostedTransport' | 'manifestTransport' | 'testingTransport' {
 	if (resolved.mode.type === 'testing') {
 		return 'testingTransport';
 	}
-	if (resolved.mode.type === 'hosted' && !hasAdapter) {
-		return 'hostedTransport';
+	if (resolved.mode.type === 'manifest') {
+		return 'manifestTransport';
 	}
-	return 'lazyTransport';
+	return 'hostedTransport';
 };
 
 /** The two modules {@link buildBootScript} writes. */
@@ -599,66 +492,18 @@ export interface BootScripts {
 /**
  * Build the page script the integration injects, and the engine module it
  * loads.
- *
- * The page script is the first load: the options, the dialog loaders and
- * the first-load shell (`startDeferredClient`), which reads the snapshot
- * the server rendered the banner from, answers the delegated listener and
- * records a banner choice before the engine loads. The engine (the
- * runtime, its transport, persistence and the runtime modules) is
- * `virtual:inth/engine`, behind `import()`.
- *
- * The adapter and island specifiers are written here, not in `adapter.ts`
- * or the `.astro` components, because this is the one place that knows
- * `ui` before the app's bundler runs. A static reference to all three
- * would make a Svelte-only site's build resolve `@inth/react` and `vue`.
- * Both specifiers stay behind `import()`, so nothing loads until someone
- * opens a dialog. They are registered in the page script so that a tap on
- * Customize starts the adapter, the island and the engine together.
- *
- * @param resolveEntry - Maps this package's specifiers to what Astro loads.
- * @param hasAdapter - Whether the site has a server adapter.
- * @returns The page script and the engine module.
  */
 export const buildBootScript = function buildBootScript(
 	resolved: InthResolvedOptions,
-	resolveEntry: EntryResolver,
-	hasAdapter = false
+	resolveEntry: EntryResolver
 ): BootScripts {
-	const { ui } = resolved;
-	const adapter = UI_ADAPTERS[ui];
-	const serializedUI = JSON.stringify(ui);
 	const quote = (specifier: string): string =>
 		JSON.stringify(resolveEntry(specifier));
 	const client = quote('@inth/astro/client');
 	const page = [
 		`import options from '${VIRTUAL_ID}';`,
-		`import { registerDialogAdapter, registerDialogStyles, registerDialogSurface, startDeferredClient } from ${client};`,
-		`registerDialogAdapter(${serializedUI}, async () => (await import(${quote(adapter.adapterModule)})).${adapter.adapterExport});`,
-		`registerDialogSurface(${serializedUI}, () => import(${quote(adapter.surfaceModule)}));`,
+		`import { startDeferredClient } from ${client};`,
 	];
-	// `?url` makes each stylesheet an emitted file and the import a string,
-	// so none of its rules reach the page until the client links it. Pages
-	// that link `styles.css` already have the dialog's rules.
-	const dialogStyles = resolved.inlineStyles
-		? adapter.dialogStyles
-		: adapter.dialogStyles.filter(
-				(specifier) => specifier !== DIALOG_STYLESHEET
-			);
-	if (resolved.styles !== false && dialogStyles.length > 0) {
-		const names = dialogStyles.map((_, index) => `dialogStyle${index}`);
-		dialogStyles.forEach((specifier, index) => {
-			page.push(
-				`import ${names[index]} from ${JSON.stringify(`${resolveEntry(specifier)}?url`)};`
-			);
-		});
-		page.push(`registerDialogStyles([${names.join(', ')}]);`);
-	}
-	if (resolved.inlineStyles && isIABConfigured(resolved.iab)) {
-		page.push(
-			`import iabDialogStyle from ${JSON.stringify(`${resolveEntry(IAB_DIALOG_STYLESHEET)}?url`)};`,
-			"registerDialogStyles([iabDialogStyle], 'iab');"
-		);
-	}
 	const loadEngine = `() => import('${ENGINE_ID}')`;
 	if (resolved.clientEntrypoint) {
 		page.push(
@@ -669,7 +514,7 @@ export const buildBootScript = function buildBootScript(
 		page.push(`startDeferredClient(options, ${loadEngine});`);
 	}
 
-	const transport = transportExport(resolved, hasAdapter);
+	const transport = transportExport(resolved);
 	const engine = [
 		`import { boot, registerTransport, ${transport} } from ${client};`,
 		`registerTransport(${transport});`,
@@ -685,14 +530,12 @@ export const buildBootScript = function buildBootScript(
 			`registerRuntimeModules({ ${runtimeModules.map(({ name }) => name).join(', ')} });`
 		);
 	}
-	// Only a site that sets `iab` ships the CMP mount and the lazy factory,
-	// and `@inth/sdk/iab` itself stays behind the factory's `import()`.
 	if (isIABConfigured(resolved.iab)) {
 		engine.push(
 			`import { registerIAB } from ${client};`,
 			`import { createLazyIABFactory } from ${quote('@inth/sdk/runtime')};`,
 			`import { mountRuntimeIAB } from ${quote('@inth/sdk/runtime/on-demand')};`,
-			`registerIAB({ ...createLazyIABFactory(() => import(${quote('@inth/sdk/iab')})), mount: mountRuntimeIAB });`
+			`registerIAB({ ...createLazyIABFactory(async () => ({ createIAB: (await import(${quote('@inth/sdk/iab')})).createSessionIAB })), mount: mountRuntimeIAB });`
 		);
 	}
 	engine.push('export { boot };');
@@ -700,12 +543,7 @@ export const buildBootScript = function buildBootScript(
 };
 
 /**
- * Build the stylesheet imports for a Tailwind 3 site, where the host must
- * process the base and optional IAB rules instead of inlining them.
- *
- * @param resolveEntry - Maps this package's specifiers to what Astro loads.
- * @returns The module source, or an empty string when there is nothing to
- * add or with `styles: false`.
+ * Build the stylesheet imports for a Tailwind 3 site.
  */
 export const buildStylesImport = function buildStylesImport(
 	resolved: InthResolvedOptions,
@@ -716,12 +554,6 @@ export const buildStylesImport = function buildStylesImport(
 	if (resolved.styles === false) {
 		return '';
 	}
-	// The banner's rules are inlined into the HTML with its config (see
-	// `<ConsentScript />`), so no stylesheet link holds back the first
-	// paint. The dialog's rules are not here either: the boot script
-	// registers them and the client links them on the first open. A
-	// Tailwind 3 build has to process the rules itself, so it gets the
-	// whole stylesheet, linked as before.
 	const lines: string[] = [];
 	if (!resolved.inlineStyles) {
 		lines.push(`import ${quote('@inth/astro/styles.css')};`);
@@ -734,18 +566,6 @@ export const buildStylesImport = function buildStylesImport(
 
 /**
  * The Vite plugins the app needs for the configured `ui`.
- *
- * `@inth/vue` resolves its own runtime specifiers (`#imports`,
- * `#inth/composables`) through its package `imports`, but ships `.vue`
- * files, which Vite's dependency pre-bundling cannot load, so the `vue`
- * adapter keeps it out of pre-bundling.
- *
- * With the full stylesheet injected, the islands' own component CSS would
- * be a second copy, so their class maps resolve without it.
- *
- * @param engineSource - The `virtual:inth/engine` module from
- * {@link buildBootScript}. Without it the module is not served.
- * @returns Vite plugins to merge into the app config.
  */
 export const buildVitePlugins = function buildVitePlugins(
 	resolved: InthResolvedOptions,
@@ -773,26 +593,6 @@ export const buildVitePlugins = function buildVitePlugins(
 	return plugins;
 };
 
-/**
- * Whether `astro build` needs a server adapter for the injected route:
- * it renders on demand unless it is prerendered for browser resolution on
- * a site without one.
- */
-const routeIsPrerendered = function routeIsPrerendered(
-	resolved: InthResolvedOptions,
-	hasAdapter: boolean
-): boolean {
-	return (
-		!hasAdapter &&
-		resolved.mode.type === 'manifest' &&
-		resolved.mode.resolve === 'browser'
-	);
-};
-
-/**
- * Whether the integration injects its route: in `manifest()` mode, unless
- * `routePrefix: false`. Hosted and testing pages never call it.
- */
 const injectsRoute = function injectsRoute(
 	resolved: InthResolvedOptions
 ): resolved is InthResolvedOptions & { routePrefix: string } {
@@ -801,67 +601,232 @@ const injectsRoute = function injectsRoute(
 	);
 };
 
-/**
- * Explain why a build with the injected route needs an adapter.
- *
- * @param routePrefix - The injected route's prefix.
- */
 const missingAdapterMessage = function missingAdapterMessage(
 	routePrefix: string
 ): string {
-	return `@inth/astro: manifest() resolves each visitor on the server and injects an on-demand route at ${routePrefix}/[...path], which needs a server adapter to build. For a static site, use hosted() or manifest({ resolve: 'browser' }), or set \`routePrefix: false\`.`;
+	return `@inth/astro: manifest() injects an on-demand route at ${routePrefix}/[...path], which needs a server adapter to build. For a static site, use hosted(), or set \`routePrefix: false\`.`;
+};
+
+const resolveBuildErrorMode = function resolveBuildErrorMode(
+	onBuildError: InthAstroOptions['onBuildError'],
+	envSource: BuildEnvSource
+): 'fail' | 'runtime' {
+	const fromEnv = readBuildEnv([BUILD_ERROR_ENV], envSource);
+	if (fromEnv !== undefined) {
+		if (fromEnv !== 'fail' && fromEnv !== 'runtime') {
+			throw new Error(
+				`@inth/astro: ${BUILD_ERROR_ENV} must be 'runtime' or 'fail', received ${JSON.stringify(fromEnv)}.`
+			);
+		}
+		return fromEnv;
+	}
+	if (onBuildError !== undefined) {
+		if (onBuildError !== 'fail' && onBuildError !== 'runtime') {
+			throw new Error(
+				`@inth/astro: onBuildError must be 'runtime' or 'fail', received ${JSON.stringify(onBuildError)}.`
+			);
+		}
+		return onBuildError;
+	}
+	return 'runtime';
+};
+
+const verifySkippedAstroClaim = async (
+	resolved: InthResolvedOptions,
+	command: 'build' | 'dev',
+	logger: { info: (message: string) => void; warn: (message: string) => void },
+	envSource: BuildEnvSource
+): Promise<boolean> => {
+	const { mode } = resolved;
+	const claimCheckProjectUrl =
+		'projectUrl' in mode && mode.projectUrl
+			? mode.projectUrl
+			: resolved.projectUrl;
+	const rawManifestUrl = 'manifestUrl' in mode ? mode.manifestUrl : undefined;
+	const absoluteManifestUrl =
+		rawManifestUrl && /^https?:\/\//iu.test(rawManifestUrl)
+			? rawManifestUrl
+			: undefined;
+
+	if (mode.type !== 'manifest') {
+		if (command === 'build' && claimCheckProjectUrl) {
+			await verifyProjectClaimedForBuild(
+				{ projectUrl: claimCheckProjectUrl },
+				{
+					command: 'build',
+					label: '@inth/astro',
+					logger,
+					mode,
+					skipIfNoLocalBreadcrumb: { rootDir: envSource.root },
+				}
+			);
+		}
+		return true;
+	}
+	if (mode.snapshot) {
+		assertManifestClaimedForBuild(mode.snapshot, {
+			command,
+			label: '@inth/astro',
+		});
+		if (command === 'build' && claimCheckProjectUrl) {
+			await verifyProjectClaimedForBuild(
+				{ projectUrl: claimCheckProjectUrl },
+				{
+					command: 'build',
+					label: '@inth/astro',
+					logger,
+					mode,
+					skipIfNoLocalBreadcrumb: { rootDir: envSource.root },
+				}
+			);
+		}
+		logger.info(
+			'skipped the consent manifest fetch because manifest({ snapshot }) is already set.'
+		);
+		return true;
+	}
+	if (mode.source === 'runtime') {
+		if (command === 'build' && (claimCheckProjectUrl || absoluteManifestUrl)) {
+			await verifyProjectClaimedForBuild(
+				{
+					headers: mode.headers,
+					manifestUrl: absoluteManifestUrl,
+					projectUrl: claimCheckProjectUrl,
+				},
+				{
+					command: 'build',
+					label: '@inth/astro',
+					logger,
+					mode,
+					skipIfNoLocalBreadcrumb: { rootDir: envSource.root },
+				}
+			);
+		}
+		logger.info(
+			"skipped the consent manifest fetch because manifest({ source: 'runtime' }) is set."
+		);
+		return true;
+	}
+	return false;
 };
 
 /**
- * Fetch the manifest for `astro build` or `astro dev` and put it in the
- * resolved mode as its `snapshot`, for a mode that reads one
- * (`needsBuildSnapshot` in `@inth/sdk/server`) or has an absolute
- * `manifestUrl`. A relative `manifestUrl` is on the site's own origin,
- * which the build cannot fetch: the build bundles nothing, and the server
- * reads that URL at runtime.
- *
- * @param resolved - The resolved options; its mode gains the snapshot.
- * @param command - `build` or `dev`.
- * @param logger - Astro's integration logger.
- * @param envSource - Where `INTH_ON_BUILD_ERROR` is read.
- * @throws {Error} When the fetch fails in `'fail'` mode.
+ * Fetch the schema-3 manifest during `astro build` or `astro dev` and attach
+ * it as `mode.snapshot` unless `mode` is not `manifest()`, already has a
+ * `snapshot`, or sets `source: 'runtime'`.
  */
+const verifyAstroSandboxFallback = async (
+	mode: InthResolvedOptions['mode'],
+	base: string | undefined,
+	command: 'build' | 'dev',
+	logger: { info: (message: string) => void; warn: (message: string) => void },
+	envSource: BuildEnvSource
+): Promise<void> => {
+	if (command !== 'build') {
+		return;
+	}
+	const rawManifestUrl =
+		mode.type === 'manifest' ? mode.manifestUrl : undefined;
+	const absoluteManifestUrl =
+		rawManifestUrl && /^https?:\/\//iu.test(rawManifestUrl)
+			? rawManifestUrl
+			: undefined;
+	await verifyProjectClaimedForBuild(
+		{
+			headers: mode.type === 'manifest' ? mode.headers : undefined,
+			manifestUrl: absoluteManifestUrl,
+			projectUrl: base,
+		},
+		{
+			command,
+			label: '@inth/astro',
+			logger,
+			mode,
+			skipIfNoLocalBreadcrumb: { rootDir: envSource.root },
+		}
+	);
+};
+
+const manifestUrlForProject = (base: string | undefined): string | undefined =>
+	base
+		? `${base.endsWith('/') ? base.slice(0, -1) : base}${V3_ROUTES.manifest}`
+		: undefined;
+
 const bundleBuildManifest = async function bundleBuildManifest(
 	resolved: InthResolvedOptions,
 	command: 'build' | 'dev',
 	logger: { info: (message: string) => void; warn: (message: string) => void },
 	envSource: BuildEnvSource
 ): Promise<void> {
+	if (await verifySkippedAstroClaim(resolved, command, logger, envSource)) {
+		return;
+	}
 	const { mode } = resolved;
-	const manifestUrl = mode.type === 'manifest' ? mode.manifestUrl : undefined;
-	const { loadManifestForBuild } = await import('@inth/sdk/build');
-	const snapshot = await loadManifestForBuild(
-		{ manifestUrl, projectUrl: resolved.projectUrl },
-		{
-			command,
-			envNames: [PROJECT_URL_ENV],
-			envSource,
-			label: '@inth/astro',
-			logger,
-			// Core reads an absolute `manifestUrl` at runtime and skips it;
-			// Astro bundles it (see `absoluteManifestUrl`).
-			mode:
-				mode.type === 'manifest' && absoluteManifestUrl(mode)
-					? { ...mode, manifestUrl: undefined }
-					: mode,
-			onBuildError: resolved.onBuildError,
+	if (mode.type !== 'manifest') {
+		return;
+	}
+	const errorMode = resolveBuildErrorMode(resolved.onBuildError, envSource);
+	const base = mode.projectUrl ?? resolved.projectUrl;
+	const rawUrl = mode.manifestUrl ?? manifestUrlForProject(base);
+	if (!rawUrl || !/^https?:\/\//iu.test(rawUrl)) {
+		if (errorMode === 'fail') {
+			throw new Error(
+				`@inth/astro: cannot fetch the schema-3 consent manifest during ${command}: ${JSON.stringify(rawUrl ?? '')} is not an absolute http(s) URL.`
+			);
 		}
-	);
-	if (snapshot && mode.type === 'manifest') {
-		// A snapshot is its own source.
+		logger.info(
+			`skipped the consent manifest fetch because ${JSON.stringify(rawUrl ?? '')} is not an absolute http(s) URL; the server fetches it at runtime.`
+		);
+		await verifyAstroSandboxFallback(mode, base, command, logger, envSource);
+		return;
+	}
+	try {
+		const response = await globalThis.fetch(rawUrl, {
+			headers: { accept: 'application/json', ...mode.headers },
+			method: 'GET',
+			signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
+		});
+		if (response.status === 410 && command === 'build') {
+			const text = await response.text().catch(() => '');
+			if (isTemporarySandboxUrl(rawUrl) || text.includes('sandbox_expired')) {
+				assertManifestClaimedForBuild(
+					{ unclaimed: { expiresAt: 'expired' } },
+					{ command, label: '@inth/astro' }
+				);
+			}
+		}
+		if (!response.ok) {
+			throw new Error(`HTTP ${response.status}`);
+		}
+		const snapshot: V3Manifest = parseV3Manifest(await response.json());
+		assertManifestClaimedForBuild(snapshot, {
+			command,
+			label: '@inth/astro',
+		});
 		const { source: _source, ...rest } = mode;
 		resolved.mode = { ...rest, snapshot };
+	} catch (error) {
+		if (error instanceof UnclaimedSandboxBuildError) {
+			throw error;
+		}
+		if (errorMode !== 'fail') {
+			await verifyAstroSandboxFallback(mode, base, command, logger, envSource);
+		}
+		const reason = error instanceof Error ? error.message : String(error);
+		if (errorMode === 'fail') {
+			throw new Error(
+				`@inth/astro: could not fetch the schema-3 consent manifest from ${rawUrl} during ${command} (${reason}). Set \`${BUILD_ERROR_ENV}=runtime\` or \`onBuildError: 'runtime'\` to fetch at runtime.`,
+				{ cause: error }
+			);
+		}
+		logger.warn(
+			`could not fetch the schema-3 consent manifest from ${rawUrl} during ${command} (${reason}). The server fetches it at runtime instead.`
+		);
 	}
 };
 
 /**
- * The `App.Locals` declaration the integration adds to `.astro/types.d.ts`,
- * so a site types `Astro.locals.inth` without an `env.d.ts` line.
+ * The `App.Locals` declaration the integration adds to `.astro/types.d.ts`.
  *
  * @internal
  */
@@ -875,17 +840,6 @@ export const LOCALS_TYPES = [
 	'',
 ].join('\n');
 
-/**
- * Resolve the options for this site: the backend URL from the environment
- * or `.env` in the project root, the `ui` from the registered integrations,
- * and where the client entrypoint is.
- *
- * @param options - The options passed to `inth()`.
- * @param config - Astro's config, as `astro:config:setup` has it.
- * @param envSource - Where the backend URL variable is read.
- * @throws {Error} When {@link resolveOptions} or
- * {@link resolveClientEntrypoint} does.
- */
 const resolveSiteOptions = async function resolveSiteOptions(
 	options: InthAstroOptions,
 	config: { root?: URL; integrations?: { name: string }[] } | undefined,
@@ -893,7 +847,8 @@ const resolveSiteOptions = async function resolveSiteOptions(
 ): Promise<InthResolvedOptions> {
 	const root = config?.root;
 	const projectUrl =
-		options.projectUrl ?? readBuildEnv([PROJECT_URL_ENV], envSource);
+		options.projectUrl ??
+		readBuildEnv([PROJECT_URL_ENV, LEGACY_PROJECT_URL_ENV], envSource);
 	const site = resolveOptions(
 		projectUrl === undefined ? options : { ...options, projectUrl }
 	);
@@ -916,41 +871,18 @@ const resolveSiteOptions = async function resolveSiteOptions(
 
 /**
  * Create the Inth Astro integration.
- *
- * @param options - Consent configuration for the site. Everything here is
- * serialized into the page; callbacks belong in `src/inth.client.ts`.
- * @returns The Astro integration to list in `astro.config.mjs`.
- * @throws {Error} When an option holds a function, the mode has no backend
- * URL, the Astro integration for the dialog's `ui` is not listed in
- * `astro.config`, or `astro build` runs with the injected on-demand route
- * and no server adapter.
- * @example
- * ```js
- * import node from '@astrojs/node';
- * import svelte from '@astrojs/svelte';
- * import { defineConfig } from 'astro/config';
- * import Inth from '@inth/astro';
- *
- * // Reads PUBLIC_INTH_PROJECT_URL from .env.
- * export default defineConfig({
- *   adapter: node({ mode: 'standalone' }),
- *   integrations: [svelte(), inth()],
- *   output: 'server',
- * });
- * ```
  */
 export const inth = function inth(
 	options: InthAstroOptions = {}
 ): AstroIntegration {
-	// Checked here as well, so a bad option fails before Astro starts.
+	assertRemovedOptionsAbsent(options as Record<string, unknown>, '@inth/astro');
 	assertSerializable(options);
 	let resolved: InthResolvedOptions | undefined;
-	// Recorded at `astro:config:setup`, which runs before `astro:config:done`.
 	let command: string | undefined;
 
 	return {
 		hooks: {
-			'astro:config:done'({ config, injectTypes, logger }) {
+			'astro:config:done'({ config, injectTypes }) {
 				if (!resolved) {
 					return;
 				}
@@ -958,35 +890,9 @@ export const inth = function inth(
 					content: LOCALS_TYPES,
 					filename: 'locals.d.ts',
 				});
-				// Astro would stop the build on its own, with a generic
-				// "no adapter" error that never mentions the route Inth added.
-				// Only the build needs an adapter: `astro dev` and `astro sync`
-				// accept on-demand routes without one.
-				if (
-					command === 'build' &&
-					injectsRoute(resolved) &&
-					!config.adapter &&
-					!routeIsPrerendered(resolved, false)
-				) {
+				if (command === 'build' && injectsRoute(resolved) && !config.adapter) {
 					throw new Error(missingAdapterMessage(resolved.routePrefix));
 				}
-
-				if (options.requireUIIntegration === false) {
-					return;
-				}
-				const installed = new Set(
-					config.integrations.map((integration) => integration.name)
-				);
-				const adapter = UI_ADAPTERS[resolved.ui];
-				if (installed.has(adapter.astroIntegration)) {
-					return;
-				}
-				logger.error(
-					`the preference-centre and IAB dialogs render as ${resolved.ui} islands, so ${adapter.astroIntegration} must be installed and listed in astro.config before inth(). Install ${adapter.packages.join(', ')} and run \`npx astro add ${resolved.ui}\`, or pass \`requireUIIntegration: false\` if you only use the server-rendered banner.`
-				);
-				throw new Error(
-					`@inth/astro: ui: ${JSON.stringify(resolved.ui)} needs ${adapter.astroIntegration}. Install it, or set \`requireUIIntegration: false\` for a banner-only site.`
-				);
 			},
 
 			async 'astro:config:setup'({
@@ -1011,29 +917,24 @@ export const inth = function inth(
 					await bundleBuildManifest(site, command, logger, envSource);
 				}
 				const resolveEntry = await createOwnEntryResolver();
-				// Tailwind 3 unwraps Inth's cascade layer in the stylesheets it
-				// builds (`@inth/react/postcss-tailwind3`). Inlined rules skip that
-				// build and would lose to its preflight.
 				if (site.inlineStyles && (await usesTailwind3(root))) {
 					site.inlineStyles = false;
 				}
 
-				// With Astro's own CSP on, allow the inline code the components
-				// render, and hand the browser the policy's script hashes so it
-				// can name the `clientEntrypoint` scripts the policy lacks.
-				// Loaded here so the package root, which browser code may
-				// import, does not pull in the server renderers.
-				const { buildAstroCsp } = await import('./csp');
+				const { buildAstroCsp } = await import('./build-astro-csp');
 				const csp = await buildAstroCsp(config, site);
 				const serialized = csp?.browser ? { ...site, csp: csp.browser } : site;
-				const bootScripts = buildBootScript(
-					site,
-					resolveEntry,
-					Boolean(config?.adapter)
-				);
-				updateConfig({
-					vite: { plugins: buildVitePlugins(serialized, bootScripts.engine) },
-				});
+				const bootScripts = buildBootScript(site, resolveEntry);
+				const viteConfig: {
+					plugins: VitePluginLike[];
+					ssr?: { noExternal: RegExp[] };
+				} = {
+					plugins: buildVitePlugins(serialized, bootScripts.engine),
+				};
+				if (config?.vite?.ssr?.noExternal !== true) {
+					viteConfig.ssr = { noExternal: [/^@inth\//u] };
+				}
+				updateConfig({ vite: viteConfig });
 				if (csp) {
 					updateConfig(csp.update);
 				}
@@ -1045,13 +946,8 @@ export const inth = function inth(
 					});
 				}
 
-				// `page` starts the client on every page, before any island
-				// hydrates, so it exists before anything asks for it.
 				injectScript('page', bootScripts.page);
 
-				// `page-ssr` is Astro's hook for page-wide CSS. The components
-				// cannot import their own: the server build resolves the class
-				// maps through the `node` condition, which carries no CSS.
 				const styles = buildStylesImport(site, resolveEntry);
 				if (styles) {
 					injectScript('page-ssr', styles);
@@ -1061,7 +957,7 @@ export const inth = function inth(
 					injectRoute({
 						entrypoint: resolveEntry('@inth/astro/api'),
 						pattern: `${site.routePrefix}/[...path]`,
-						prerender: routeIsPrerendered(site, Boolean(config?.adapter)),
+						prerender: false,
 					});
 				}
 			},

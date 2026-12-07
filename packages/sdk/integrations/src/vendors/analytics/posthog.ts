@@ -1,10 +1,19 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { stripTrailingSlashes, trimToUndefined } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { loadModeOption } from '../_shared/remote-options';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import {
+	stripTrailingSlashes,
+	trimToUndefined,
+} from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -189,7 +198,7 @@ export const posthogManifest = {
 			type: 'defineGlobalMethods',
 		},
 	],
-	category: 'measurement',
+	category: 'analytics',
 	install: [
 		{
 			async: true,
@@ -199,6 +208,7 @@ export const posthogManifest = {
 				'data-ui-host': '{{uiHost}}',
 			},
 
+			// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the site's scriptUrl option can set the whole URL
 			src: '{{scriptUrl}}',
 			type: 'loadScript',
 		},
@@ -435,6 +445,64 @@ const resolveFeatureInitOptions = function resolveFeatureInitOptions(
 };
 
 /**
+ * Builds the serializable manifest behind {@link posthog}. `id` must already
+ * be a trimmed, non-empty project key.
+ */
+export const resolvePosthogManifest = function resolvePosthogManifest(
+	options: PosthogConsentOptions & {
+		loadMode?: Exclude<PosthogLoadMode, 'disabled'>;
+	}
+): ResolvedManifest {
+	const { apiHost, uiHost, scriptUrl } = resolvePosthogHosts(options);
+	const manifest =
+		options.loadMode === 'after-consent'
+			? posthogAfterConsentManifest
+			: posthogManifest;
+	return getCompiledManifest(manifest, {
+		apiHost,
+		id: options.id,
+		initOptions: {
+			cookieless_mode: 'on_reject',
+			defaults: DEFAULTS_DATE,
+			...resolveFeatureInitOptions(options.features),
+			...options.initOptions,
+			api_host: apiHost,
+			ui_host: uiHost,
+		},
+		scriptUrl,
+		uiHost,
+	});
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'posthog',
+		{
+			id: {
+				example: 'phc_abc123XYZ',
+				kind: 'id',
+				label: 'Project API key',
+				pattern: '^phc_[A-Za-z0-9]+$',
+				required: true,
+			},
+			loadMode: loadModeOption,
+			region: {
+				default: 'eu',
+				kind: 'enum',
+				label: 'Region',
+				values: ['eu', 'us'],
+			},
+		},
+		resolvePosthogManifest
+	);
+
+/**
  * Creates an Inth PostHog script helper.
  *
  * The `posthog()` helper uses `region` to resolve the PostHog API, UI, and
@@ -464,7 +532,7 @@ export const posthog = function posthog(
 	if (options.loadMode === 'disabled') {
 		return {
 			callbackOnly: true,
-			category: 'measurement',
+			category: 'analytics',
 			id: 'posthog',
 		};
 	}
@@ -472,28 +540,12 @@ export const posthog = function posthog(
 	const id = readId(options.id);
 	if (id === undefined) {
 		return skipMissingId('posthog', 'id', {
-			category: 'measurement',
+			category: 'analytics',
 			manifest: posthogManifest,
 		});
 	}
 
-	const { apiHost, uiHost, scriptUrl } = resolvePosthogHosts(options);
-	const manifest =
-		options.loadMode === 'after-consent'
-			? posthogAfterConsentManifest
-			: posthogManifest;
-	return resolveManifest(manifest, {
-		apiHost,
-		id,
-		initOptions: {
-			cookieless_mode: 'on_reject',
-			defaults: DEFAULTS_DATE,
-			...resolveFeatureInitOptions(options.features),
-			...options.initOptions,
-			api_host: apiHost,
-			ui_host: uiHost,
-		},
-		scriptUrl,
-		uiHost,
-	});
+	return resolvedManifestToScript(
+		resolvePosthogManifest({ ...options, id, loadMode: options.loadMode })
+	);
 };

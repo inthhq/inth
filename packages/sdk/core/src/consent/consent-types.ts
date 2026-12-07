@@ -32,7 +32,7 @@ import type {
  *     case 'marketing':
  *       hasConsent ? enableAds() : disableAds();
  *       break;
- *     case 'measurement':
+ *     case 'analytics':
  *       hasConsent ? enableAnalytics() : disableAnalytics();
  *       break;
  *     // ... handle other types
@@ -80,7 +80,7 @@ export type AllConsentNames = ConsentCategory;
  * @example
  * ```typescript
  * const analyticsConsent: ConsentType = {
- *   name: 'measurement',
+ *   name: 'analytics',
  *   gdprType: 4,
  *   defaultValue: false,
  *   description: 'Helps us understand how users interact with our site',
@@ -204,7 +204,7 @@ export const consentTypes: ConsentType[] = [
 			'These trackers help us to measure traffic and analyze your behavior to improve our service.',
 		display: false,
 		gdprType: 4,
-		name: 'measurement',
+		name: 'analytics',
 	},
 	{
 		defaultValue: false,
@@ -244,17 +244,17 @@ export const allConsentNames: AllConsentNames[] = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ];
 
 /** The permissions before any choice: `necessary` granted, the rest denied. */
 export const DENIED_CONSENTS: Readonly<Record<ConsentCategory, boolean>> =
 	Object.freeze({
+		analytics: false,
 		experience: false,
 		functionality: false,
 		marketing: false,
-		measurement: false,
 		necessary: true,
 	});
 

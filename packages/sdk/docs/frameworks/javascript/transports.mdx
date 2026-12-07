@@ -1,84 +1,86 @@
 ---
 title: Transports
-description: Configure hosted(), manifest(), and testing() transports in JavaScript with @inth/sdk, createConsentRuntime, and createConsentKernel.
+description: Configure hosted(), manifest(), and testing() modes and schema-3 transports in JavaScript with @inth/sdk, createConsentRuntime, and @inth/sdk/session.
 group: frameworks
 ---
 
-A transport tells the Inth consent kernel where to resolve a visitor's policy and where to record consent choices.
+A transport tells the Inth policies session where to resolve a visitor's policy, read verified state, and record consent commands.
 
-## Compare the transports
+## Compare the modes
 
-| Transport | Policy source | Choice destination | Use it when |
+| Mode | Policy source | Choice destination | Use it when |
 | --- | --- | --- | --- |
-| `manifest()` with build snapshot | Public policy bundled in Vite, resolved in browser | `${projectUrl}/v1/consent/records` | You use Vite and rebuild after policy edits. Regional rules may still need location. |
-| `hosted()` | `${projectUrl}/v1/consent/init`, per visit | `${projectUrl}/v1/consent/records` | Policy edits apply without rebuilding, or you want server resolution per visit. |
-| `manifest()` at runtime | Public `${projectUrl}/v1/consent/manifest`, resolved in browser | `${projectUrl}/v1/consent/records` | You want to avoid per-visit `/v1/consent/init` calls without bundling the policy. |
+| `hosted()` (default) | `GET ${projectUrl}/v1/consent/init`, per visit | `POST ${projectUrl}/v1/consent/commands` | Policy edits apply without rebuilding, or you want server resolution per visit. |
+| `manifest()` | `GET ${projectUrl}/v1/consent/manifest` and `GET ${projectUrl}/v1/consent/wording`, resolved in browser (with `/v1/consent/init` fallback) | `POST ${projectUrl}/v1/consent/commands` | You want cached manifest and wording lookups instead of per-visit `/v1/consent/init` calls. |
 | `testing()` | Local policy rules, resolved in browser | Browser storage only | Tests. Throws in production builds. |
 
-Every transport except `testing()` requires `projectUrl`, your Inth project URL. When you omit `mode`, a JavaScript app defaults to `hosted()` and calls `/v1/consent/init`. See [consent modes](/docs/concepts/modes) and [data fetching](/docs/concepts/data-fetching) for cross-framework defaults and request flows.
+Every mode except `testing()` requires `projectUrl`, your Inth project URL. When you omit `mode`, `@inth/sdk` defaults to `hosted()`. See [consent modes](/docs/concepts/modes) and [data fetching](/docs/concepts/data-fetching) for cross-framework defaults and request flows.
 
-## Pass a transport
+## Pass a mode or transport
 
-| Setup | How to pass the transport |
+| Setup | How to pass the mode or transport |
 | --- | --- |
-| `@inth/sdk` | `init({ projectUrl, mode })`. `mode` is optional: `manifest()` or `hosted()` from `@inth/sdk`, or `testing()` from `@inth/sdk/testing`. |
-| `createConsentRuntime` | `projectUrl` and optional `mode` from the same entries. |
+| `@inth/sdk` | `init({ projectUrl, mode })`. `mode` is optional: `hosted()` or `manifest()` from `@inth/sdk`, or `testing()` from `@inth/sdk/testing`. Pass `contract: policies({ transport })` for a custom schema-3 transport. |
+| `createConsentRuntime` | `projectUrl` and optional `mode` (or `contract: policies({ transport })`). |
 | Script tag | `data-project-url`, plus `data-mode="hosted"` or `"manifest"` on headless and IAB tags. Tests load `inth.testing.js`. |
-| `createConsentKernel` | `transport`, such as `createV1HostedTransport({ projectUrl })`. |
+| `createSessionKernel` / `createConsentSession` | `transport` from `@inth/sdk/session`, such as `createV2Transport({ backendURL })` or `createManifestTransport({ backendURL })`. |
 
-Transports are created once; dispose the client or runtime to switch transports. `init()` bundles only `hosted()` by default, loading manifest and testing code only when imported. Passing a string mode name throws:
+Transports are created once; dispose the client or runtime to switch modes. `@inth/sdk/hosted` excludes manifest code when you only need hosted mode. Passing a string mode name to `@inth/sdk` throws:
 
 ```txt
 @inth/sdk: `mode` must be hosted() or manifest() from @inth/sdk, or testing() from @inth/sdk/testing. Mode names like "hosted" work only in the script-tag builds.
 ```
 
-Omitting `projectUrl` outside `testing()` throws:
+Omitting `projectUrl` outside `testing()` or a custom `policies(...)` contract throws:
 
 ```txt
-@inth/sdk: `projectUrl` is required. Set it to your Inth project URL (data-project-url on a script tag), or use testing() from @inth/sdk/testing in tests.
+@inth/sdk: `projectUrl` is required. Set it to your Inth project URL (data-project-url on a script tag), or use policies({ transport | policy | backendURL }) or testing() in tests.
 ```
 
 ## Hosted
 
-With `projectUrl` and no `mode`, or with `mode: hosted()`, the runtime resolves policies from `${projectUrl}/v1/consent/init` and posts choices to `${projectUrl}/v1/consent/records`:
+With `projectUrl` and no `mode`, or with `mode: hosted()`, the session calls schema-3 endpoints on your Inth project:
+
+- `GET ${projectUrl}/v1/consent/init` to resolve the visitor's policy and wording.
+- `POST ${projectUrl}/v1/consent/state` to restore verified state for returning or signed-in visitors.
+- `POST ${projectUrl}/v1/consent/commands` to record consent grants, refusals, opt-outs, and lifts.
+- `POST ${projectUrl}/v1/consent/impressions` to report first-layer experiment impressions.
 
 <include src="../../shared/examples/javascript/runtime.mdx" />
 
-`hosted()` takes no options and reads `projectUrl` from the client or runtime. When building a kernel directly, `createV1HostedTransport({ projectUrl })` from `@inth/sdk/transports` accepts:
+`hosted()` takes no options and reads `projectUrl` from the client or runtime. When building a custom session transport directly, `createV2Transport({ backendURL })` from `@inth/sdk/session` accepts:
 
 | Option | Behavior |
 | --- | --- |
-| `projectUrl` | Your Inth project URL. Relative paths such as `/api/inth` work behind a same-origin consent route. |
-| `headers` | Forwarded init headers, `accept-language`, geo headers, and `sec-gpc`, when server code forwards a visitor request. |
+| `backendURL` | Your Inth project URL. Relative paths such as `/api/inth` work behind a same-origin consent route. |
+| `initBaseURL` | Alternate base URL for `GET /v1/consent/init`, such as a same-origin route prefix, while `/state`, `/commands`, and `/impressions` still go to `backendURL`. |
+| `initUrl` | Explicit URL for `GET /v1/consent/init`, overriding `initBaseURL`. |
+| `initHeaders` | Extra headers sent only on `GET /v1/consent/init` (for example territory headers forwarded to a same-origin route). |
+| `headers` | Extra headers sent on every transport request (for example `Accept-Language` on the server). |
+| `testContext` | Signed test context sent in `x-inth-test-context` on `/init` and `/state`. |
 | `fetch` | Custom `fetch` implementation for tests or non-standard runtimes. |
-| `property` | Hostname or app ID recorded with each save. Defaults to the page hostname. |
-| `initUrl` | Alternate URL for `/v1/consent/init`, such as a same-origin route, while saves still post to `projectUrl`. |
-| `assertDecisionInputs` | Sends resolved policy inputs with each save so Inth rejects saves against a stale policy. Defaults to `false`; `hosted()` enables it when `initUrl` is set. |
 
-Add your app's origin to your Inth project's trusted origins, or browsers block consent saves with a CORS error. Cross-origin `/v1/consent/init` requests pass overrides and experiment arms in the query string without cookies, avoiding an `OPTIONS` preflight; saves include cookies and require the trusted origin.
+Add your app's origin to your Inth project's trusted origins, or browsers block consent writes with a CORS error. Requests to `/v1/consent/commands` and `/v1/consent/impressions` pass `keepalive: true` to `fetch` so a revocation reload or tab close does not drop them; failed commands stay in the localStorage outbox and replay on the next page load.
 
 ## Manifest
 
-`manifest()` from `@inth/sdk` resolves policies in the browser from your project's public manifest. With no options, it uses the build snapshot and project URL from `consentManifest()`. Without a snapshot, it fetches `${projectUrl}/v1/consent/manifest` once and falls back to `/v1/consent/init` with a warning if unavailable:
+`manifest()` from `@inth/sdk` resolves policies in the browser from your project's public schema-3 manifest (`GET /v1/consent/manifest`) and wording (`GET /v1/consent/wording`), falling back to `GET /v1/consent/init` when a territory, age range, or wording bundle cannot be answered from the manifest table. Writes still post to `POST /v1/consent/commands` (and `/v1/consent/state` and `/v1/consent/impressions` go to your project URL):
 
 <include src="../../shared/examples/javascript/transport-manifest.mdx" />
 
+`manifest()` from `@inth/sdk` accepts:
+
 | Option | Behavior |
 | --- | --- |
-| `manifestUrl` | Runtime manifest URL. Ignores the build snapshot; derives `projectUrl` when ending in `/v1/consent/manifest`. |
-| `snapshot` | Inlined manifest object with zero manifest requests. Defaults to the build snapshot unless `manifestUrl` is set. |
-| `source` | `'runtime'` ignores the build snapshot and fetches `/v1/consent/manifest` at runtime. Mutually exclusive with `snapshot`. |
-| `projectUrl` | Save destination. Defaults to the build's project URL, or the base of `manifestUrl`. Pass `''` for the current origin. |
-| `inputs` | `{ country, region }` known ahead of time, such as edge-injected values. |
-| `geoUrl` | Same-origin endpoint returning `{ country, region }`, queried when the policy needs a location. |
-| `initFallback` | Set `false` to resolve for an unknown location instead of calling `/v1/consent/init`. Defaults to `true`. |
+| `projectUrl` | Project URL serving `/v1/consent/manifest`, `/v1/consent/wording`, and write routes. Defaults to the client's `projectUrl`. |
+| `inputs` | Known visitor location (`{ country?, region? }`) for manifest table lookups. |
+| `territory` | Explicit ISO territory code such as `'DE'` or `'US-CA'`, or `null` for the fallback row. |
+| `headers` | Extra headers sent with manifest, wording, and fallback init requests. |
 | `fetch` | Custom `fetch` implementation. |
 
-When rules vary by region and neither `inputs` nor `geoUrl` supplies a country, the transport calls `/v1/consent/init` to match the visitor's region. Regional rules with identical banners resolve locally when the manifest has a default rule and region fallback. Unknown-location IAB policies and pages with IAB GPP, via `gpp`, `<ConsentGPP>`, `mountGPP()`, or the script tag without `gpp: false`, still call `/v1/consent/init`. Check ahead of time with `manifestNeedsLocation(manifest)` from `@inth/sdk`.
+When policy rules vary by territory and neither `territory` nor `inputs` supplies one, the manifest transport calls `GET /v1/consent/init` so Inth resolves the visitor's territory.
 
-The browser bundle includes English base copy and lazy-loads other languages before applying manifest translations. Without location inputs, `getSnapshot().location` and `useLocation()` report `null` for country and region.
-
-Server code uses `createV1ManifestTransport` from `@inth/sdk/transports/manifest` with all languages bundled. Browser code uses `manifest()` or `createBrowserManifestTransport` from `@inth/sdk/transports/manifest-browser`.
+For lower-level session control, `createManifestTransport` from `@inth/sdk/session` accepts `backendURL`, `manifestBaseURL`, `manifestUrl`, `initBaseURL`, `geoUrl`, `territory`, `snapshot`, `headers`, `testContext`, `fetch`, `now`, `cache`, and `wordingCache`. Pass the returned transport to `policies({ transport })` from `@inth/sdk` or `@inth/sdk/session`. For fully offline bundled tables, use `offlinePolicyFromManifest` from `@inth/sdk/session`.
 
 ### Bundle the manifest during Vite builds
 
@@ -114,6 +116,6 @@ The recommended pack uses opt-in for Europe, the UK, Quebec, and unknown locatio
 
 ## Check it works
 
-1. In hosted mode, DevTools Network shows one `/v1/consent/init` request per fresh visit and a `POST` to `/v1/consent/records` after a choice.
-2. With a build-time manifest, DevTools Network shows zero `/v1/consent/manifest` requests; with runtime manifest mode, it shows one `/v1/consent/manifest` request. Neither calls `/v1/consent/init` unless the policy needs a location the page did not supply.
+1. In hosted mode, DevTools Network shows `GET /v1/consent/init` on a fresh visit and `POST /v1/consent/commands` after a choice.
+2. In manifest mode, DevTools Network shows `GET /v1/consent/manifest` and `GET /v1/consent/wording` from your `projectUrl`. It calls `GET /v1/consent/init` only when the manifest cannot answer, such as when the policy needs a territory the page did not supply, the age range has no table row, or the wording bundle cannot be read.
 3. With `testing()`, DevTools Network shows zero Inth requests and saved choices survive a reload.

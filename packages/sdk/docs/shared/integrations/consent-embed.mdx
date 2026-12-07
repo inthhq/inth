@@ -87,7 +87,7 @@ Create `src/embed-config.ts` with the values from this page, then pick your fram
   </Tab>
 
   <Tab value="Nuxt">
-    The Nuxt module auto-registers `ConsentGate` and `ConsentDialogLink`, so this component imports only `embed-config.ts`:
+    The Nuxt module auto-registers `ConsentGate` and `PrivacyChoicesLink`, so this component imports only `embed-config.ts`:
 
     ```vue title="app/components/ConsentEmbed.vue"
     <script setup lang="ts">
@@ -105,7 +105,7 @@ Create `src/embed-config.ts` with the values from this page, then pick your fram
         />
         <template #placeholder>
           <p>Allow {{ embedCategory }} to load this content.</p>
-          <ConsentDialogLink>Open privacy settings</ConsentDialogLink>
+          <PrivacyChoicesLink />
         </template>
       </ConsentGate>
     </template>
@@ -119,7 +119,7 @@ Create `src/embed-config.ts` with the values from this page, then pick your fram
 
     ```vue title="src/ConsentEmbed.vue"
     <script setup lang="ts">
-    import { ConsentDialogLink, ConsentGate } from '@inth/vue/vue-plugin';
+    import { ConsentGate, PrivacyChoicesLink } from '@inth/vue/vue-plugin';
     import { embedCategory, embedURL, embedTitle, embedAspectRatio } from './embed-config';
     </script>
 
@@ -134,7 +134,7 @@ Create `src/embed-config.ts` with the values from this page, then pick your fram
         />
         <template #placeholder>
           <p>Allow {{ embedCategory }} to load this content.</p>
-          <ConsentDialogLink>Open privacy settings</ConsentDialogLink>
+          <PrivacyChoicesLink />
         </template>
       </ConsentGate>
     </template>

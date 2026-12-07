@@ -9,6 +9,12 @@ import {
 } from '../shared/rslib-modules';
 import { getRsdoctorPlugins } from '../shared/rslib-utils';
 
+// `compactModuleMinify` is typed as rsbuild's `Minify`, which may be a boolean.
+const compactJsOptions =
+	typeof compactModuleMinify === 'object'
+		? compactModuleMinify.jsOptions
+		: undefined;
+
 /**
  * Chunks `clientMode()` loads with `import()`, and the server start a
  * framework root imports on the server from a component the browser also
@@ -19,9 +25,8 @@ import { getRsdoctorPlugins } from '../shared/rslib-utils';
  * language it needs.
  */
 const selfContainedEntries = {
-	'runtime/lazy-hosted': './src/runtime/lazy-hosted.ts',
-	'runtime/lazy-manifest-browser': './src/runtime/lazy-manifest-browser.ts',
-	'runtime/lazy-offline': './src/runtime/lazy-offline.ts',
+	'agent/mount': './src/agent/mount.ts',
+	'agent/tool-stubs': './src/agent/tool-stubs.ts',
 	'runtime/script-server-start': './src/runtime/script-server-start.ts',
 };
 
@@ -97,7 +102,7 @@ export default defineConfig({
 					'runtime.js': './runtime/index.js',
 					'script-loader.js': './modules/script-loader/index.js',
 					'server.js': './server/index.js',
-					'transport-manifest-cache.js': './transports/manifest-cache.js',
+					'session.js': './session/index.js',
 					'transport-manifest.js': './transports/v1/manifest.js',
 					'transports.js': './transports/index.js',
 					'window-debug.js': './modules/window-debug/index.js',
@@ -121,7 +126,17 @@ export default defineConfig({
 	],
 	output: {
 		cleanDistPath: true,
-		minify: compactModuleMinify,
+		minify: {
+			...compactModuleMinify,
+			jsOptions: {
+				...compactJsOptions,
+				// The minifier keeps `@vite-ignore` but drops `webpackIgnore`,
+				// and without it webpack and Turbopack warn about a host's
+				// build: `importChunk`'s `import()` of a URL must reach the
+				// host's bundler with both.
+				exclude: /runtime\/import-chunk\.js$/u,
+			},
+		},
 		target: 'web',
 	},
 	performance: {

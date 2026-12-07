@@ -18,7 +18,16 @@ import type {
 	ConsentSnapshot,
 	KernelActiveUI,
 	KernelEvent,
-} from '../types';
+} from '../consent-kernel.model';
+import { runFSM } from '../libs/run-fsm';
+import {
+	commitDeferredFirstPaintTap,
+	getKernelSession,
+	onKernelSession,
+	registerSessionKernel,
+	wakeKernelSession,
+} from '../session/session-kernel-bridge';
+import { createFSM } from '../vendor/xstate-fsm';
 
 /** @internal */
 export interface StandInKernelOptions {
@@ -35,6 +44,12 @@ export interface StandInKernelOptions {
 	 * never settle.
 	 */
 	requestEngine: () => void;
+	/**
+	 * The runtime's `webMCP` option, on when omitted. Where the browser
+	 * offers WebMCP, stand-in tools register at once and the first call
+	 * starts the engine; elsewhere nothing loads.
+	 */
+	webMCP?: unknown;
 	/**
 	 * Runs a command called before the engine attached without waiting for
 	 * it, such as a save the shell can commit at once. Returns `undefined`
@@ -76,7 +91,8 @@ export interface StandInKernelHandle {
 	 * Take a choice recorded without the engine: reads return `snapshot`
 	 * and listeners hear it, then `events` go to the stand-in's event
 	 * listeners. The snapshot already committed is not announced again.
-	 * Refused (`false`) once the engine has attached.
+	 * Refused (`false`) once the engine has attached or the stand-in was
+	 * disposed.
 	 */
 	commit: (
 		snapshot: ConsentSnapshot,
@@ -90,9 +106,76 @@ export interface StandInKernelHandle {
 	setSnapshot: (snapshot: ConsentSnapshot) => void;
 	/** Setter calls waiting for the engine, in order. */
 	readonly pending: () => readonly { name: string; args: unknown[] }[];
-	/** Stops forwarding the engine's notifications. */
+	/**
+	 * Stops forwarding the engine's notifications and drops the event
+	 * subscriptions made through the stand-in. Commands waiting for the
+	 * engine reject, and so do later ones while no engine attached; an
+	 * engine that attaches after it is ignored.
+	 */
 	dispose: () => void;
+	/**
+	 * Unregister the stand-in consent tools, for a host that keeps its
+	 * stand-in across a remount and drops the tools when it unmounts.
+	 * `dispose` does this too.
+	 */
+	releaseTools: () => void;
 }
+
+/**
+ * The key of a stand-in's `() => Promise<void>` that waits for its engine,
+ * global so every copy of the SDK on the page finds it.
+ *
+ * @internal
+ */
+export const WHEN_ENGINE: unique symbol = Symbol.for('inth.kernel.whenEngine');
+
+/**
+ * Whether stand-in consent tools register before the engine: `webMCP` is on
+ * (the default) and the browser offers WebMCP.
+ *
+ * @internal
+ */
+export const toolStubsWanted = function toolStubsWanted(
+	webMCP: unknown
+): boolean {
+	const offers = (host: unknown) =>
+		typeof (host as { modelContext?: { registerTool?: unknown } } | undefined)
+			?.modelContext?.registerTool === 'function';
+	return (
+		webMCP !== false &&
+		(offers(globalThis.document) || offers(globalThis.navigator))
+	);
+};
+
+/**
+ * Register stand-in consent tools when {@link toolStubsWanted}, loading
+ * them on demand; `wake` starts the deferred engine on the first call and
+ * resolves with the kernel the tools mount on.
+ *
+ * @returns Unregister.
+ * @internal
+ */
+export const mountToolStubsOnDemand = function mountToolStubsOnDemand(
+	webMCP: unknown,
+	wake: () => Promise<ConsentKernel>
+): () => void {
+	if (!toolStubsWanted(webMCP)) {
+		return () => undefined;
+	}
+	let stop: (() => void) | undefined;
+	let stopped = false;
+	const mount = async () => {
+		const { mountConsentToolStubs } = await import('../agent/tool-stubs');
+		if (!stopped) {
+			stop = mountConsentToolStubs({ wake });
+		}
+	};
+	void mount();
+	return () => {
+		stopped = true;
+		stop?.();
+	};
+};
 
 /** Commands that answer the prompt: the banner hides when one is called. */
 const ANSWERS: ReadonlySet<string> = new Set(['save', 'dismissNotice']);
@@ -109,6 +192,63 @@ const QUIET_SETTERS: ReadonlySet<string> = new Set([
 ]);
 
 type AnyFunction = (...args: unknown[]) => unknown;
+
+const NOTHING = (): void => undefined;
+
+const disposedError = (): Error =>
+	new Error('The consent runtime was disposed.');
+
+const toDisposed = { target: 'disposed' } as const;
+
+/**
+ * Where the stand-in is in its handover. `preEngine` and `failed` read the
+ * server's snapshot and queue setters; a command in `failed` asks for the
+ * engine again. `attached` routes to the engine's kernel, and `attach`
+ * there swaps it. `disposed` is final and keeps the engine, if one came.
+ */
+const standInMachine = createFSM<
+	{ engine: ConsentKernel | null; error: unknown },
+	| { type: 'request' }
+	| { type: 'fail'; error: unknown }
+	| { type: 'attach'; engine: ConsentKernel }
+	| { type: 'dispose' },
+	Record<'attached' | 'disposed' | 'failed' | 'preEngine', unknown>
+>({
+	context: { engine: null, error: undefined },
+	initial: 'preEngine',
+	states: {
+		attached: {
+			on: {
+				attach: ({ event }) => ({ context: { engine: event.engine } }),
+				dispose: toDisposed,
+			},
+		},
+		disposed: {},
+		failed: {
+			on: {
+				attach: ({ event }) => ({
+					context: { engine: event.engine },
+					target: 'attached',
+				}),
+				dispose: toDisposed,
+				request: { target: 'preEngine' },
+			},
+		},
+		preEngine: {
+			on: {
+				attach: ({ event }) => ({
+					context: { engine: event.engine },
+					target: 'attached',
+				}),
+				dispose: toDisposed,
+				fail: ({ event }) => ({
+					context: { error: event.error },
+					target: 'failed',
+				}),
+			},
+		},
+	},
+});
 
 /** An object whose every property is a function made by `make`, cached. */
 const functionTable = function functionTable<Table extends object>(
@@ -154,7 +294,6 @@ export const createStandInKernel = function createStandInKernel(
 ): StandInKernelHandle {
 	const serverSnapshot = options.serverSnapshot ?? options.snapshot;
 	let base = options.snapshot;
-	let engine: ConsentKernel | null = null;
 	let resolveReady: () => void = () => undefined;
 	const ready = new Promise<void>((resolve) => {
 		resolveReady = resolve;
@@ -182,7 +321,11 @@ export const createStandInKernel = function createStandInKernel(
 		type: string;
 		listener: (event: KernelEvent) => void;
 	}>();
+	/** Every `events.on` made through the stand-in, so dispose can end it. */
+	const subscriptions = new Set<() => void>();
 	let committed: ConsentSnapshot | null = null;
+	// The events object listeners were last moved from (`kernel-events-swaps`).
+	let lastEvents: ConsentKernel['events'] | undefined;
 	// A surface shown before the engine, over the snapshot reads return.
 	// The same object for the same input, as `useSyncExternalStore` compares.
 	let shown: KernelActiveUI | undefined;
@@ -191,7 +334,6 @@ export const createStandInKernel = function createStandInKernel(
 		shown === undefined || snapshot.activeUI === shown
 			? snapshot
 			: showing(snapshot, shown);
-	let unsubscribeEngine: (() => void) | undefined;
 	// Answers called before the engine attached, still running. While any
 	// is, a snapshot that still shows the banner reads as dismissed: the
 	// tap hid it, and the engine has not applied the choice yet.
@@ -201,9 +343,83 @@ export const createStandInKernel = function createStandInKernel(
 		answering === 0 || snapshot.activeUI !== 'banner'
 			? snapshot
 			: dismissing(snapshot, 'none');
+	const handover = runFSM(standInMachine, {
+		attached: ({ context: { engine } }, scope) => {
+			if (!engine) {
+				return;
+			}
+			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
+			scope.onExit(engine.subscribe(notify));
+			// Forward live session creation from the attached engine kernel to
+			// any optional module (such as IABProvider) registered on the stand-in.
+			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
+			scope.onExit(onKernelSession(engine, notifySessionCreated));
+			// The page's `kernel-events-swaps` set (`surface-session/session.ts`),
+			// read off the global without an import: one would split a shared
+			// module into its own first-load chunk.
+			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
+			const from = lastEvents ?? stub.events;
+			lastEvents = engine.events;
+			const swaps = (
+				globalThis as unknown as Record<
+					symbol,
+					| Set<
+							(
+								from: ConsentKernel['events'],
+								to: ConsentKernel['events']
+							) => void
+					  >
+					| undefined
+				>
+			)[Symbol.for('inth.kernel-events-swaps')];
+			for (const swap of [...(swaps ?? [])]) {
+				swap(from, engine.events);
+			}
+			// The handover itself: a no-op when an engine replaces another.
+			eventListeners.clear();
+			pending.length = 0;
+			for (const call of queued.splice(0)) {
+				call(engine);
+			}
+			if (shown !== undefined) {
+				if (engine.getSnapshot().activeUI !== shown) {
+					engine.set.activeUI(shown);
+				}
+				shown = undefined;
+			}
+			resolveReady();
+			settleWaiting();
+			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
+			notify();
+		},
+		disposed: ({ context: { engine } }) => {
+			listeners.clear();
+			for (const unsubscribe of [...subscriptions]) {
+				unsubscribe();
+			}
+			queued.length = 0;
+			pending.length = 0;
+			if (!engine) {
+				settleWaiting(disposedError());
+			}
+		},
+		failed: ({ context: { error } }) => {
+			settleWaiting(error ?? new Error('The consent engine failed to load.'));
+		},
+	});
+	const engineOf = (): ConsentKernel | null =>
+		handover.getSnapshot().context.engine;
+	/** Ask for the engine; a command after a failed load asks again. */
+	const requestEngine = (): void => {
+		handover.send({ type: 'request' });
+		options.requestEngine();
+	};
+
 	const beforeEngine = (): ConsentSnapshot => withShown(committed ?? base);
-	const read = (): ConsentSnapshot =>
-		dismissed(engine ? engine.getSnapshot() : beforeEngine());
+	const read = (): ConsentSnapshot => {
+		const engine = engineOf();
+		return dismissed(engine ? engine.getSnapshot() : beforeEngine());
+	};
 	let last = read();
 	const notify = (): void => {
 		const snapshot = read();
@@ -219,21 +435,29 @@ export const createStandInKernel = function createStandInKernel(
 	const later = async function later<Result>(
 		run: (attached: ConsentKernel) => Result
 	): Promise<Awaited<Result>> {
-		if (!engine) {
+		if (!engineOf()) {
+			if (handover.matches('disposed')) {
+				throw disposedError();
+			}
+			// Wait before asking: an engine already loaded attaches at once.
 			const attached = new Promise<void>((resolve, reject) => {
 				waiting.add({ reject, resolve });
 			});
-			options.requestEngine();
+			requestEngine();
 			await attached;
 		}
-		return (await run(engine as ConsentKernel)) as Awaited<Result>;
+		return (await run(engineOf() as ConsentKernel)) as Awaited<Result>;
 	};
 
 	const set = functionTable<ConsentKernel['set']>((name) => (...args) => {
 		const call = (kernel: ConsentKernel) =>
 			(kernel.set as unknown as Record<string, AnyFunction>)[name]?.(...args);
+		const engine = engineOf();
 		if (engine) {
 			return call(engine);
+		}
+		if (handover.matches('disposed')) {
+			return undefined;
 		}
 		if (name === 'activeUI' && options.localSurfaces !== false) {
 			shown = args[0] as KernelActiveUI;
@@ -244,7 +468,7 @@ export const createStandInKernel = function createStandInKernel(
 		queued.push(call);
 		pending.push({ args, name });
 		if (!QUIET_SETTERS.has(name)) {
-			options.requestEngine();
+			requestEngine();
 		}
 		return undefined;
 	});
@@ -255,6 +479,7 @@ export const createStandInKernel = function createStandInKernel(
 				...args
 			);
 		const run = (...args: unknown[]) => {
+			const engine = engineOf();
 			if (engine) {
 				return call(engine, args);
 			}
@@ -265,7 +490,7 @@ export const createStandInKernel = function createStandInKernel(
 			return run;
 		}
 		return async (...args: unknown[]) => {
-			if (engine && answering === 0) {
+			if (engineOf() && answering === 0) {
 				return run(...args);
 			}
 			answering += 1;
@@ -284,6 +509,9 @@ export const createStandInKernel = function createStandInKernel(
 		dispose: () => undefined,
 		events: {
 			on(type, listener) {
+				if (handover.matches('disposed')) {
+					return NOTHING;
+				}
 				let live = true;
 				let off: (() => void) | undefined;
 				const local = {
@@ -294,14 +522,17 @@ export const createStandInKernel = function createStandInKernel(
 				// oxlint-disable-next-line promise/prefer-await-to-then -- Subscribes once the engine attaches.
 				void ready.then(() => {
 					if (live) {
-						off = engine?.events.on(type, listener);
+						off = engineOf()?.events.on(type, listener);
 					}
 				});
-				return () => {
+				const unsubscribe = () => {
 					live = false;
 					eventListeners.delete(local);
+					subscriptions.delete(unsubscribe);
 					off?.();
 				};
+				subscriptions.add(unsubscribe);
+				return unsubscribe;
 			},
 		},
 		getRecordsGeneration: () => 0,
@@ -315,10 +546,74 @@ export const createStandInKernel = function createStandInKernel(
 				listeners.delete(listener);
 			};
 		},
+		// Written like `set`'s calls, so the first load compresses the two together.
+		syncUserConsent(...args) {
+			const call = (kernel: ConsentKernel) => kernel.syncUserConsent(...args);
+			const engine = engineOf();
+			if (engine) {
+				return call(engine);
+			}
+			if (handover.matches('disposed')) {
+				return false;
+			}
+			queued.push(call);
+			pending.push({ args, name: 'syncUserConsent' });
+			requestEngine();
+			return false;
+		},
 	};
+
+	// Asks for the engine and settles once it attaches, or rejects when it
+	// fails to load. Attached, reads go to the engine, which has no such key.
+	Object.defineProperty(stub, WHEN_ENGINE, {
+		configurable: true,
+		value: () => later(() => undefined),
+	});
+
+	// Stand-in consent tools while the engine waits: the first tool call
+	// wakes it, as a visitor's first tap does.
+	const stopToolStubs = mountToolStubsOnDemand(options.webMCP, async () => {
+		await later(() => undefined);
+		// oxlint-disable-next-line no-use-before-define -- Runs on a tool call, after construction.
+		return kernel;
+	});
+
+	const SESSION_BRIDGE_SYMBOL = Symbol.for('inth.sessionKernelBridge');
+	const notifySessionCreated = registerSessionKernel(
+		stub,
+		() => {
+			const engine = engineOf();
+			return engine ? getKernelSession(engine) : null;
+		},
+		async () => {
+			const engine = engineOf();
+			if (engine) {
+				return wakeKernelSession(engine);
+			}
+			if (handover.matches('disposed')) {
+				return null;
+			}
+			try {
+				await later(() => undefined);
+			} catch {
+				return null;
+			}
+			const attached = engineOf();
+			return attached ? wakeKernelSession(attached) : null;
+		},
+		(action, actionAt) => {
+			const engine = engineOf();
+			return engine
+				? commitDeferredFirstPaintTap(engine, action, actionAt)
+				: false;
+		}
+	);
 
 	const kernel = new Proxy(stub, {
 		get(target, key) {
+			if (key === SESSION_BRIDGE_SYMBOL) {
+				return (target as unknown as Record<symbol, unknown>)[key];
+			}
 			// Subscribers stay on the stand-in, which forwards the engine's
 			// notifications, so they survive the engine swapping kernels.
 			// The server snapshot stays the one the server rendered with.
@@ -331,39 +626,17 @@ export const createStandInKernel = function createStandInKernel(
 			) {
 				return target[name];
 			}
-			return (engine ?? target)[name];
+			return (engineOf() ?? target)[name];
 		},
 	});
 
 	return {
-		attach(next) {
-			if (engine === next) {
-				return;
-			}
-			const first = !engine;
-			engine = next;
-			unsubscribeEngine?.();
-			unsubscribeEngine = next.subscribe(notify);
-			if (first) {
-				eventListeners.clear();
-				pending.length = 0;
-				for (const call of queued.splice(0)) {
-					call(next);
-				}
-				if (shown !== undefined) {
-					if (next.getSnapshot().activeUI !== shown) {
-						next.set.activeUI(shown);
-					}
-					shown = undefined;
-				}
-				resolveReady();
-				settleWaiting();
-			}
-			notify();
+		attach(engine) {
+			handover.send({ engine, type: 'attach' });
 		},
-		attached: () => engine !== null,
+		attached: () => engineOf() !== null,
 		commit(snapshot, events) {
-			if (engine) {
+			if (!handover.matches('preEngine', 'failed')) {
 				return false;
 			}
 			// The commit's snapshot carries the surface a choice leaves, even
@@ -383,23 +656,19 @@ export const createStandInKernel = function createStandInKernel(
 			return true;
 		},
 		dispose() {
-			unsubscribeEngine?.();
-			listeners.clear();
-			if (!engine) {
-				settleWaiting(new Error('The consent runtime was disposed.'));
-			}
+			stopToolStubs();
+			handover.send({ type: 'dispose' });
 		},
-		engine: () => engine ?? undefined,
+		engine: () => engineOf() ?? undefined,
 		fail(error) {
-			if (!engine) {
-				settleWaiting(error ?? new Error('The consent engine failed to load.'));
-			}
+			handover.send({ error, type: 'fail' });
 		},
 		kernel,
 		pending: () => pending,
 		ready,
+		releaseTools: stopToolStubs,
 		setSnapshot(next) {
-			if (!engine && next !== base) {
+			if (handover.matches('preEngine', 'failed') && next !== base) {
 				base = next;
 				notify();
 			}

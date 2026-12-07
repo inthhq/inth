@@ -51,11 +51,11 @@ class BranchIntegration(
 	private val binding = ConsentBinding(core, ConsentCategory.MARKETING, onError, read = { isAllowed ->
 		val level = when {
 			isAllowed(ConsentCategory.MARKETING) -> BranchAttribution.FULL
-			isAllowed(ConsentCategory.MEASUREMENT) -> BranchAttribution.MINIMAL
+			isAllowed(ConsentCategory.ANALYTICS) -> BranchAttribution.MINIMAL
 			else -> BranchAttribution.NONE
 		}
 		level to googleAds(isAllowed)
-	}) { _, (level, ads), current ->
+	}, categories = listOf(ConsentCategory.MARKETING, ConsentCategory.ANALYTICS)) { _, (level, ads), current ->
 		// Lower the level before sending denials; send grants before raising it.
 		if (level == BranchAttribution.FULL) {
 			setDMAParamsForEEA(ads)

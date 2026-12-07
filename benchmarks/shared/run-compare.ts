@@ -330,6 +330,25 @@ const baseIncludesCommit = function baseIncludesCommit(
 	return ancestry.get(key);
 };
 
+/** A miss the budget says is known is reported as such, not as a failure. */
+const withKnownFailure = function withKnownFailure(
+	budget: MetricBudget,
+	result: MetricBudgetResult
+): MetricBudgetResult {
+	if (
+		!budget.knownFailure ||
+		result.pass ||
+		(result.status ?? 'evaluated') !== 'evaluated'
+	) {
+		return result;
+	}
+	return {
+		...result,
+		message: `${result.message}; known failure: ${budget.knownFailure}`,
+		status: 'known-failure',
+	};
+};
+
 const evaluateBudgets = function evaluateBudgets(
 	headResult: BenchmarkResult,
 	baseResult: BenchmarkResult | undefined,
@@ -381,11 +400,9 @@ const evaluateBudgets = function evaluateBudgets(
 					(commit) => baseIncludesCommit(commit, baseResult?.commitSha)
 				);
 			}
-			return applyDialogCssTarballAllowance(
+			return withKnownFailure(
 				budget,
-				result,
-				headResult,
-				baseResult
+				applyDialogCssTarballAllowance(budget, result, headResult, baseResult)
 			);
 		});
 };
@@ -544,6 +561,7 @@ const buildSummary = function buildSummary(
 	let missingBaseMetric = 0;
 	let unevaluatedArm = 0;
 	let newOnHeadBudgets = 0;
+	let knownFailures = 0;
 	for (const result of comparison.results) {
 		for (const budget of result.budgets) {
 			const status = budget.status ?? 'evaluated';
@@ -572,6 +590,10 @@ const buildSummary = function buildSummary(
 				newOnHeadBudgets += 1;
 				continue;
 			}
+			if (status === 'known-failure') {
+				knownFailures += 1;
+				continue;
+			}
 			unevaluatedArm += 1;
 			failures.push(
 				`unevaluated ${budget.baseArm ?? 'arm'} budget ${label}: supply the arm through BENCHMARK_ARM_BASE_DIRS`
@@ -586,6 +608,7 @@ const buildSummary = function buildSummary(
 			evaluated,
 			expected: expectedBudgets,
 			failed,
+			knownFailures,
 			missingBaseMetric,
 			missingDefinitions,
 			missingHeadMetric,

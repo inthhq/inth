@@ -8,9 +8,9 @@
 	let lastRecorded = $state<string | null>(null);
 
 	$effect(() =>
-		kernel.events.on('choice:recorded', ({ snapshot }) => {
-			const { measurement } = snapshot.effectivePermissions;
-			lastRecorded = measurement ? 'measurement allowed' : 'measurement denied';
+		kernel.events.on('permissions:changed', ({ snapshot }) => {
+			const { analytics } = snapshot.effectivePermissions;
+			lastRecorded = analytics ? 'analytics allowed' : 'analytics denied';
 		})
 	);
 </script>

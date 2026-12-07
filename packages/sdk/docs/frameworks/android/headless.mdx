@@ -67,6 +67,16 @@ Edits stay in the draft until `save()`. The draft seeds from recorded choices (n
 
 Each save passes the snapshot revision the draft read. The core rejects stale writes with `concurrent-change` and keeps edits visible for review. A successful save confirms durable device storage and queues backend delivery. Hardware Back routes through `requestClose()`, asking before discarding edits and never interrupting a running save.
 
+### Opt out of sale and sharing
+
+Under an opt-out policy, `draft.privacyChoicesLink(variant)` gives the link's title, whether it carries the CPPA icon, and whether a tap opts out or opens your settings. `draft.optOut()` records the opt-out in one step. `draft.optOutReceipt()` gives what to show once one is held: the heading, the honored status, where it holds, and when it was recorded.
+
+Opting back in takes two steps (11 CCR §7028(a)). Ask with `draft.optOutCopy.optInTitle` and `optInSentence(rights)`, and call `draft.optIn()` only from the confirm button. `draft.optOutCopy` holds the rest of the opt-out copy in the served language. When the person's account holds the opt-out, the lift waits for the backend. A lift that does not reach the backend stays queued and replays, and the opt-out stays until the backend answers. `draft.isChangingOptOut` is `true` while either runs.
+
+Without a draft, call `Inth.optOut()` and `Inth.optIn()`. They behave like the web SDK's: `optOut()` exercises every right the policy offers that is not exercised yet, and `optIn()` lifts them all or none. `optIn()` answers `GPC_ACTIVE` while Global Privacy Control holds a right, and `HELD_BY_ACCOUNT` when a right is still exercised after the lift, such as one the account holds that the backend did not lift. Pass `uiSource` (`ActSource.BANNER`, `DIALOG` or `WIDGET`) to name the surface the person used; by default the acts name the open banner, or `custom-ui`.
+
+`ConsentCore.optOutState()` answers what to show for the opt-out: `available`, `honored` (also `optedOut`), `via`, `lock`, `categories`, `decidingCategory` and `optInPromptAllowedAt`, plus the receipt web and Swift show. `scope` is `ACCOUNT` when the person's account holds the opt-out and `BROWSER` when only this device does. `source` is `CLICK`, `GPC`, `ACCOUNT` or `API`. `at` and `reference` are when it was recorded and the request id this device sent. `rights` names the refused rights: `SALE`, `SHARE`, `TARGETED_ADS`.
+
 ## Build your own IAB screen
 
 Under a TCF policy, `iab` on the scope (or `draft.iab`) exposes an `IabDraftHandle` with disclosure rows and draft commands:
@@ -134,7 +144,7 @@ Size text in `sp`, let rows expand, and test at font scale 2.
 
 ## Read the current permission
 
-`Inth.isAllowed(ConsentCategory.MEASUREMENT)` performs a synchronous memory read returning `false` for both refusals and unresolved policies. Use `Inth.decision(ConsentCategory.MEASUREMENT)` to distinguish all three states:
+`Inth.isAllowed(ConsentCategory.ANALYTICS)` performs a synchronous memory read returning `false` for both refusals and unresolved policies. Use `Inth.decision(ConsentCategory.ANALYTICS)` to distinguish all three states:
 
 | Decision | Integration action |
 | --- | --- |
@@ -152,7 +162,55 @@ Retain a gate for the lifetime of each analytics integration so it receives the 
 
 Construct `MeasurementConsentGate` after installation, passing the vendor's enable/disable function as `setCollectionEnabled`. Hold the handle in your app-wide owner and call `close()` only when that owner ends (not on Activity rotation). Ensure the vendor starts disabled; Inth does not intercept network traffic or cancel already-queued work.
 
-Use `gateDecision` when you need `PENDING` vs `DENIED`. Every observer (`gate`, `gateDecision`, `onChange`, `onError`) returns a `Subscription` that keeps firing until `close()` is called. Marshal UI updates from worker callbacks onto the main thread.
+Use `gateDecision` when you need `PENDING` vs `DENIED`. Every observer (`gate`, `gateDecision`, `onChange`, `onError` and the event listeners below) returns a `Subscription` that keeps firing until `close()` is called. Marshal UI updates from worker callbacks onto the main thread.
+
+## Listen for consent events
+
+The core emits the same consent events as the web SDK. Each arrives after the snapshot change it belongs to has reached `onChange`.
+
+| Listener | Web event | Fires when |
+| --- | --- | --- |
+| `onChoiceRecorded` | `choice:recorded` | An accept, reject, save or dismissal took effect and decided at least one optional category. |
+| `onSurfaceShown` | `surface:shown` | The banner is first owed after the policy resolves, once per core. |
+| `onPermissionsChanged` | `permissions:changed` | `effectivePermissions` changed: a choice, a policy, an expiry, a privacy signal or a restored record. |
+
+```kotlin
+val choices = Inth.onChoiceRecorded { event ->
+    analytics.track(
+        "consent_choice",
+        mapOf(
+            "action" to event.consentAction.wireName, // all, necessary or custom
+            "categories" to event.confirmed.map { it.wireName },
+            "source" to event.uiSource, // banner, dialog, widget or none
+            "timeToDecisionMs" to event.timeToDecisionMs,
+        ),
+    )
+}
+```
+
+`ChoiceRecordedEvent.timeToDecisionMs` is set when the choice came from a surface the core saw shown. Events are not replayed to a listener added later: read `snapshot.surfaceShownAt.banner` for an impression that happened before you subscribed. The core does not see your preferences screen, so it never reports a dialog impression. Opt-out and opt-in do not emit `onChoiceRecorded`; watch `onPermissionsChanged` or `optOutState()` for them.
+
+## Declare vendors in code
+
+Declare a vendor the policy does not list, and it gets a gate and a per-vendor switch, as with the web SDK's `vendors` option. `NativeConfig.vendors` is the IAB vendor list, so Android takes these as `codeVendors`:
+
+```kotlin
+NativeConfig(
+    backendUrl = "https://your-project.inth.app",
+    codeVendors = listOf(
+        CodeVendor(
+            id = "meta-pixel",
+            category = ConsentCategory.MARKETING,
+            name = "Meta Pixel",
+            privacyPolicyUrl = "https://www.facebook.com/privacy/policy/",
+        ),
+    ),
+)
+```
+
+`Inth.gateOperation("meta-pixel").open` follows the vendor's category, with two exceptions. A vendor the policy lists keeps the policy's gate. When `/init` reports your build's code registration (`NativeConfig.registration`) as `known`, a declared vendor the policy does not list stays closed, even with its category on. Ids are lowercase slugs of up to 64 characters; the core drops any other id and logs `invalid-vendor-id`.
+
+To switch one vendor off while its category stays on, save `CommitIntent.Custom(emptyMap(), vendors = mapOf("meta-pixel" to false))`. The switch is stored on the device and is not sent to Inth, as on the web; `snapshot.refusedServices` lists the vendors switched off. Accept all, reject all and `reset()` clear these switches. List `core.codeVendors()` where `switchable` is `true` in your preferences screen. The stock consent screens do not show these switches yet.
 
 ## Show consent state in Compose
 

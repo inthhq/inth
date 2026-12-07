@@ -40,7 +40,7 @@ import {
 	Text,
 	View,
 } from 'react-native';
-import type { ViewStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
 
 import type { ConsentResolvedParts } from '../theme/consent-theme-parts';
 import type {
@@ -58,9 +58,25 @@ import { useModalA11y } from './use-modal-a11y';
 import type { ModalA11y } from './use-modal-a11y';
 import { usePromptMotion } from './use-prompt-motion';
 import { useReducedMotion } from './use-reduced-motion';
+import {
+	createVisibilitySignal,
+	useVisibleOnce,
+	VisibilityContext,
+} from './use-visible-once';
 
 /** Fills the screen so the sheet can sit at its bottom edge. */
 const FILL: ViewStyle = { flex: 1 };
+
+/** A full page's first-layer header: the logo over the title, centred. */
+const CENTRED_HEADER: ViewStyle = { alignItems: 'center' };
+
+/** The × at the top end of the sheet, over whatever it shows. */
+const CLOSE_SLOT: ViewStyle = {
+	end: 4,
+	position: 'absolute',
+	top: 4,
+	zIndex: 1,
+};
 
 /**
  * What a full-page body asks for instead of a measured height.
@@ -74,20 +90,22 @@ const FILL: ViewStyle = { flex: 1 };
 const BODY_GROW: ViewStyle = { flexGrow: 1, minHeight: 0 };
 
 /**
- * Which of the four presentations is being rendered.
+ * Which of the five presentations is being rendered.
  *
- * `banner` is the absolutely positioned layer over the app. `dialog`, `drawer`,
- * and `sheet` all mount in a `Modal` and differ only in how the card sits inside
- * it: a dialog is centred, the way the web surface is; a sheet is anchored to the
- * bottom edge with a grab handle above the card; and a drawer is the whole page.
- * It fills the safe area and slides in from the trailing edge, and it keeps
- * neither the corner radius, the hairline, nor the width cap, because a page has
- * no screen edge to keep off and no dimmed app left to peer through.
+ * `banner` is the first layer's bottom card, an absolutely positioned layer over
+ * the app. `dialog`, `drawer`, `page` and `sheet` all mount in a `Modal` and
+ * differ only in how the card sits inside it: a dialog is centred, the way the
+ * web surface is; a sheet is anchored to the bottom edge with a grab handle above
+ * the card; a drawer and a page are the whole screen. A drawer slides in from
+ * the trailing edge; a page is the first layer's full page. Neither keeps the
+ * corner radius, the hairline, nor the width cap, because a page has no screen
+ * edge to keep off and no dimmed app left to peer through.
  */
 export type ConsentSurfacePresentation =
 	| 'banner'
 	| 'dialog'
 	| 'drawer'
+	| 'page'
 	| 'sheet';
 
 /** The layout a surface hands to its own content. */
@@ -102,6 +120,24 @@ export interface ConsentSurfaceFrame {
 	readonly parts: ConsentResolvedParts;
 	/** Which presentation this surface mounted as, for the chrome that differs. */
 	readonly presentation: ConsentSurfacePresentation;
+	/**
+	 * The "Consent by" tag a full page floats above its footer, or `null`: the
+	 * footer draws it, so it follows whichever footer the page shows.
+	 */
+	readonly footerBranding: ReactNode;
+	/**
+	 * The first layer of a full page: its header is centred, with the app's
+	 * logo above the title, as the native pages draw it. `null` elsewhere.
+	 */
+	readonly page: {
+		/** The logo above the title, or `null` when there is none to show. */
+		readonly logo: ReactNode;
+	} | null;
+	/**
+	 * Room the title leaves for the × at the top end: on both sides when the
+	 * title is centred, at its end otherwise.
+	 */
+	readonly titleRoom: number;
 	/** Theme in force, for the controls that need raw values. */
 	readonly theme: ConsentTheme;
 }
@@ -110,6 +146,20 @@ export interface ConsentSurfaceFrame {
 export interface ConsentSurfaceSlotProps {
 	/** Content of the slot. */
 	readonly children: ReactNode;
+}
+
+/** Props for {@link ConsentSurfaceBody}. */
+export interface ConsentSurfaceBodyProps extends ConsentSurfaceSlotProps {
+	/**
+	 * Run once the body itself is half on screen for a frame after the
+	 * surface finished presenting; `null` to wait. What it shows counts as
+	 * delivered then.
+	 */
+	readonly onVisible?: (() => void) | null;
+	/** What the body shows; a change measures again. */
+	readonly visibleKey?: string;
+	/** Locates the body, and lets a test place it in the window. */
+	readonly testID?: string;
 }
 
 /** `null` outside a surface, which is what makes the accessor throw. */
@@ -127,7 +177,7 @@ export const useConsentSurfaceFrame =
 
 		if (frame === null) {
 			throw new Error(
-				'@inth/react-native: this component has to be rendered inside ConsentBanner, ConsentDialog, or ConsentPreferences, so that it can read the theme in force.'
+				'@inth/react-native: this component has to be rendered inside ConsentBanner or ConsentPreferences, so that it can read the theme in force.'
 			);
 		}
 
@@ -143,9 +193,16 @@ export const useConsentSurfaceFrame =
 export const ConsentSurfaceHeader = ({
 	children,
 }: ConsentSurfaceSlotProps): ReactNode => {
-	const { parts } = useConsentSurfaceFrame();
+	const { page, parts } = useConsentSurfaceFrame();
 
-	return <View style={parts.header}>{children}</View>;
+	return page === null ? (
+		<View style={parts.header}>{children}</View>
+	) : (
+		<View style={[parts.header, CENTRED_HEADER]}>
+			{page.logo}
+			{children}
+		</View>
+	);
 };
 
 /**
@@ -157,14 +214,24 @@ export const ConsentSurfaceHeader = ({
 export const ConsentSurfaceTitle = ({
 	children,
 }: ConsentSurfaceSlotProps): ReactNode => {
-	const { headingRef, parts } = useConsentSurfaceFrame();
+	const { headingRef, page, parts, titleRoom } = useConsentSurfaceFrame();
+	let room: TextStyle | undefined;
+	if (page !== null) {
+		room = {
+			alignSelf: 'stretch',
+			paddingHorizontal: titleRoom,
+			textAlign: 'center',
+		};
+	} else if (titleRoom > 0) {
+		room = { paddingEnd: titleRoom };
+	}
 
 	return (
 		<Text
 			accessible
 			accessibilityRole="header"
 			ref={headingRef}
-			style={parts.title}
+			style={[parts.title, room]}
 		>
 			{children}
 		</Text>
@@ -179,8 +246,23 @@ export const ConsentSurfaceTitle = ({
  */
 export const ConsentSurfaceBody = ({
 	children,
-}: ConsentSurfaceSlotProps): ReactNode => {
+	onVisible = null,
+	testID,
+	visibleKey = '',
+}: ConsentSurfaceBodyProps): ReactNode => {
 	const { maxBodyHeight, parts, presentation } = useConsentSurfaceFrame();
+	const surface = useContext(VisibilityContext);
+	const [bodyRef, handleBodyLayout] = useVisibleOnce(
+		onVisible,
+		visibleKey,
+		surface
+	);
+	// The rows inside are clipped to the body as it scrolls, inside the window.
+	const signal = useMemo(
+		() => createVisibilitySignal({ clipped: true, parent: surface }),
+		[surface]
+	);
+	const handleScroll = signal.notify;
 	// What the list asks for, as the list itself reports it. Nothing above this
 	// point can know it: the card is content-sized, and a scroll view that is
 	// asked to size itself reports something other than what it draws.
@@ -191,7 +273,7 @@ export const ConsentSurfaceBody = ({
 	// a scroll view that never scrolls still takes part in measuring the card,
 	// which came back 135pt taller than its own bands on a 411x914 device and
 	// left that much empty card under the last action.
-	const fullPage = presentation === 'drawer';
+	const fullPage = presentation === 'drawer' || presentation === 'page';
 	const scrolling = fullPage || contentHeight > maxBodyHeight;
 	// Before the first layout pass there is nothing to size from, and the list is
 	// left to its own height for that frame.
@@ -204,8 +286,19 @@ export const ConsentSurfaceBody = ({
 	return (
 		<ScrollView
 			keyboardShouldPersistTaps="handled"
+			onLayout={() => {
+				handleBodyLayout();
+				signal.notify();
+			}}
+			onScroll={handleScroll}
+			ref={(host: unknown) => {
+				bodyRef.current = host as typeof bodyRef.current;
+				signal.setHost(host);
+			}}
 			scrollEnabled={scrolling}
+			scrollEventThrottle={16}
 			style={[parts.scroll, fullPage ? BODY_GROW : { height: bodyHeight }]}
+			testID={testID}
 		>
 			{/*
 			 * The wrapper doubles as the measure. It is a plain `View` rather than
@@ -222,7 +315,9 @@ export const ConsentSurfaceBody = ({
 				}}
 				style={parts.scrollContent}
 			>
-				{children}
+				<VisibilityContext.Provider value={signal}>
+					{children}
+				</VisibilityContext.Provider>
 			</View>
 		</ScrollView>
 	);
@@ -283,6 +378,7 @@ const footerChrome = function footerChrome(
 	const banner = presentation === 'banner';
 	const dialog = presentation === 'dialog';
 	const drawer = presentation === 'drawer';
+	const page = presentation === 'page';
 	// The rule and the band travel together: a footer with a fill needs the edge
 	// to stop the list above it, and one that sits on the card needs neither.
 	const banded = banner || drawer;
@@ -294,9 +390,11 @@ const footerChrome = function footerChrome(
 
 	if (banner) {
 		paddingHorizontal = BANNER_FOOTER_PADDING_HORIZONTAL;
-	} else if (dialog) {
+	} else if (dialog || page) {
+		// A full page keeps its 24 gutter, as the native pages do, and 16 above
+		// and below its actions.
 		paddingHorizontal = spacing.lg;
-		paddingVertical = spacing.lg;
+		paddingVertical = page ? spacing.md : spacing.lg;
 	} else if (drawer) {
 		paddingHorizontal = IAB_BANDS.footerPaddingHorizontal;
 		paddingVertical = IAB_BANDS.footerPaddingVertical;
@@ -321,7 +419,23 @@ const footerChrome = function footerChrome(
 };
 
 /**
- * The actions row, kept out of the scroll so it is always reachable.
+ * Where a full page's tag sits: 8 above the footer's top edge, at its end
+ * side (the right in a left-to-right layout, the left in a right-to-left one),
+ * in from the page edge by the page's gutter, as the native pages place it.
+ *
+ * It is a band of its own between the body and the footer, not floated over
+ * the body: the body's last line then scrolls clear of the pill, and the pill
+ * lies inside its parent's bounds, which is where React Native delivers touches.
+ */
+const pageTagSlot = (gutter: number): ViewStyle => ({
+	alignItems: 'flex-end',
+	paddingBottom: 8,
+	paddingEnd: gutter,
+});
+
+/**
+ * The actions row, kept out of the scroll so it is always reachable. On a full
+ * page the "Consent by" tag floats above it.
  *
  * @param props - Slot content.
  * @returns The footer container.
@@ -329,9 +443,10 @@ const footerChrome = function footerChrome(
 export const ConsentSurfaceFooter = ({
 	children,
 }: ConsentSurfaceSlotProps): ReactNode => {
-	const { parts, presentation, theme } = useConsentSurfaceFrame();
+	const { footerBranding, parts, presentation, theme } =
+		useConsentSurfaceFrame();
 
-	return (
+	const footer = (
 		<View
 			style={[
 				footerChrome(theme.colors, presentation, theme.spacing),
@@ -341,16 +456,51 @@ export const ConsentSurfaceFooter = ({
 			{children}
 		</View>
 	);
+	return footerBranding === null ? (
+		footer
+	) : (
+		<View>
+			<View
+				pointerEvents="box-none"
+				style={pageTagSlot(theme.spacing.lg)}
+				testID="inth.footer.branding"
+			>
+				{footerBranding}
+			</View>
+			{footer}
+		</View>
+	);
+};
+
+/**
+ * Where a drawer's tag sits: centred 14 from the page's bottom edge, over the
+ * body, as the web's `.tagSlot` on side drawers.
+ */
+const TAG_SLOT: ViewStyle = {
+	alignItems: 'center',
+	bottom: 14,
+	left: 0,
+	position: 'absolute',
+	right: 0,
+	zIndex: 1,
 };
 
 /** Props for {@link ConsentSurface}. */
 export interface ConsentSurfaceProps {
 	/**
-	 * The branding tab, rendered against the card rather than inside it.
+	 * Whether the first layer blocks the app until a choice. A blocking bottom
+	 * card dims the app behind it and takes its touches; one that does not
+	 * leaves the app usable around it. Read by the bottom card only: every
+	 * other presentation is a `Modal`.
+	 */
+	readonly blocking?: boolean;
+	/**
+	 * The "Consent by" tag, rendered beside the card rather than inside it.
 	 *
-	 * Both cards clip, so a tab passed as ordinary content would be cut off at the
-	 * edge it is supposed to merge into. The surface puts it above the card for a
-	 * banner and below it for a sheet, which is what the two web variants do.
+	 * Both cards clip, so a tag passed as ordinary content would be cut off. The
+	 * surface puts it where the web's `.tag` goes: above the bottom card, the
+	 * sheet and the centred dialog, near the bottom of a drawer's page, and
+	 * above a full page's footer.
 	 */
 	readonly branding?: ReactNode;
 	/**
@@ -360,8 +510,19 @@ export interface ConsentSurfaceProps {
 	 * to is live during that time.
 	 */
 	readonly children: ReactNode;
+	/**
+	 * The × at the sheet's top end, drawn over its content, or nothing. The
+	 * title leaves {@link ConsentSurfaceProps.titleRoom} for it.
+	 */
+	readonly close?: ReactNode;
 	/** Label for the tap-outside control. */
 	readonly dismissLabel?: string;
+	/**
+	 * Leave on the render that closes it, with no exit animation. The prompt
+	 * does, whichever container it draws in, as the web banner does since
+	 * #212; the preference centre keeps its exit.
+	 */
+	readonly instantExit?: boolean;
 	/** Platform test identifier for the tap-outside control. */
 	readonly dismissTestID?: string;
 	/** Name of the surface, announced and used as its accessibility label. */
@@ -374,7 +535,191 @@ export interface ConsentSurfaceProps {
 	readonly presentation: ConsentSurfacePresentation;
 	/** Styles in force, including the body height cap. */
 	readonly styles: ConsentStyles;
+	/** Room the title leaves for {@link ConsentSurfaceProps.close}. */
+	readonly titleRoom?: number;
+	/**
+	 * The first layer of a full page: a centred header with this logo, or
+	 * `null` for none, above the title. Leave it out everywhere else.
+	 */
+	readonly pageHeader?: { readonly logo: ReactNode };
 }
+
+/**
+ * The × slot over the sheet's top end, or nothing.
+ *
+ * @param props - The ×, if any.
+ * @returns The slot.
+ */
+const CloseSlot = ({ close }: { readonly close: ReactNode }): ReactNode =>
+	close === undefined || close === null ? null : (
+		<View style={CLOSE_SLOT}>{close}</View>
+	);
+
+interface BottomCardProps {
+	readonly blocking: boolean;
+	readonly branding: ReactNode;
+	readonly layer: ViewStyle;
+	readonly motionStyle: ReturnType<typeof usePromptMotion>['motionStyle'];
+	readonly overlay: ViewStyle;
+	readonly sheet: ReactNode;
+}
+
+/**
+ * The first layer's bottom card, in its absolute layer over the app. A
+ * blocking card dims the app and takes its touches; the card alone leaves the
+ * app usable around it.
+ *
+ * @param props - The card and what dresses it.
+ * @returns The card's layer.
+ */
+const BottomCard = ({
+	blocking,
+	branding,
+	layer,
+	motionStyle,
+	overlay,
+	sheet,
+}: BottomCardProps): ReactNode => {
+	const card = (
+		<View
+			pointerEvents="box-none"
+			style={layer}
+		>
+			<Animated.View style={motionStyle}>
+				{branding}
+				{sheet}
+			</Animated.View>
+		</View>
+	);
+	return blocking ? (
+		<View
+			style={StyleSheet.absoluteFill}
+			testID="inth.first-layer.scrim"
+		>
+			<View
+				accessibilityElementsHidden
+				importantForAccessibility="no-hide-descendants"
+				style={[StyleSheet.absoluteFill, overlay]}
+			/>
+			{card}
+		</View>
+	) : (
+		card
+	);
+};
+
+/**
+ * What a full page's first layer adds to the frame: the tag its footer
+ * floats, and the centred header with its logo. Both are `null` on every other
+ * surface.
+ *
+ * @param presentation - The surface being built.
+ * @param branding - The surface's tag, if any.
+ * @param pageHeader - The page's header, on its first layer only.
+ * @returns The frame's `footerBranding` and `page`.
+ */
+const pageFrameOf = function pageFrameOf(
+	presentation: ConsentSurfacePresentation,
+	branding: ReactNode,
+	pageHeader: ConsentSurfaceProps['pageHeader']
+): Pick<ConsentSurfaceFrame, 'footerBranding' | 'page'> {
+	if (presentation !== 'page') {
+		return { footerBranding: null, page: null };
+	}
+	return {
+		footerBranding: branding ?? null,
+		page: pageHeader === undefined ? null : { logo: pageHeader.logo },
+	};
+};
+
+interface ModalSurfaceProps {
+	readonly branding: ReactNode;
+	readonly dismissTestID: string | undefined;
+	readonly motionStyle: ReturnType<typeof usePromptMotion>['motionStyle'];
+	readonly onRequestClose: (() => void) | undefined;
+	readonly presentation: Exclude<ConsentSurfacePresentation, 'banner'>;
+	readonly scrimLabel: string;
+	readonly sheet: ReactNode;
+	readonly styles: ConsentStyles;
+}
+
+/**
+ * A surface in a `Modal`: a centred dialog, a bottom sheet, a drawer, or the
+ * first layer's full page.
+ *
+ * @param props - The sheet and where it sits.
+ * @returns The modal.
+ */
+const ModalSurface = ({
+	branding,
+	dismissTestID,
+	motionStyle,
+	onRequestClose,
+	presentation,
+	scrimLabel,
+	sheet,
+	styles,
+}: ModalSurfaceProps): ReactNode => {
+	const { parts, sheetLayer, theme } = styles;
+	const drawer = presentation === 'drawer';
+	const page = presentation === 'page';
+	// A page and a drawer each fill the screen: the wrapper stretches over the layer.
+	const fills = drawer || page;
+	// A page runs under the bands in its own colour; nothing of the app shows, and
+	// there is no dimmed app to tap.
+	const backdrop = page
+		? { backgroundColor: theme.colors.surface }
+		: parts.overlay;
+	const tapsOut = onRequestClose !== undefined && !page;
+	return (
+		<Modal
+			animationType="none"
+			onRequestClose={onRequestClose}
+			transparent
+			visible
+		>
+			<KeyboardAvoidingView style={[backdrop, FILL]}>
+				{tapsOut ? (
+					<Pressable
+						accessibilityLabel={scrimLabel}
+						testID={dismissTestID}
+						accessibilityRole="button"
+						onPress={onRequestClose}
+						style={StyleSheet.absoluteFill}
+					/>
+				) : null}
+				<View style={sheetLayer}>
+					{/*
+					 * A drawer's wrapper has to be stretched over the layer for the card
+					 * inside it to have anything to fill: the layer parks its children at
+					 * its top edge, and a wrapper sized by its own content would leave the
+					 * page as tall as its rows and its footer floating in the middle of the
+					 * screen.
+					 */}
+					<Animated.View style={fills ? [motionStyle, FILL] : motionStyle}>
+						{/*
+						 * Only a sheet earns a handle. It is the affordance that says the
+						 * card can be dragged, and a centred dialog cannot be dragged, so
+						 * the web surface that this one is measured against has no bar
+						 * above its card. A page's footer floats its own tag.
+						 */}
+						{fills ? null : branding}
+						{presentation === 'sheet' ? <View style={parts.handle} /> : null}
+						{sheet}
+						{drawer && branding !== null ? (
+							<View
+								pointerEvents="box-none"
+								style={TAG_SLOT}
+							>
+								{branding}
+							</View>
+						) : null}
+					</Animated.View>
+				</View>
+			</KeyboardAvoidingView>
+		</Modal>
+	);
+};
 
 /**
  * Render one consent surface.
@@ -384,28 +729,39 @@ export interface ConsentSurfaceProps {
  */
 export const ConsentSurface = (props: ConsentSurfaceProps) => {
 	const {
-		branding,
+		blocking = false,
+		branding = null,
 		children,
+		close,
 		dismissLabel,
 		dismissTestID,
+		instantExit = false,
 		label,
 		onRequestClose,
 		open,
+		pageHeader,
 		presentation,
 		styles,
+		titleRoom = 0,
 	} = props;
-	const { bannerLayer, drawerTravel, maxBodyHeight, parts, sheetLayer, theme } =
-		styles;
+	const { bannerLayer, drawerTravel, maxBodyHeight, parts, theme } = styles;
 	const reducedMotion = useReducedMotion();
 	const drawer = presentation === 'drawer';
+	// Nothing on the surface counts as shown while it is still entering.
+	const visibility = useMemo(
+		() => createVisibilitySignal({ ready: false }),
+		[]
+	);
 	const { contentKey, motionStyle, rendered } = usePromptMotion(open, {
-		// A page arrives from the trailing edge and every other surface lifts from
+		// A drawer arrives from the trailing edge and every other surface lifts from
 		// below. One reveal and one reduced-motion collapse either way, which is the
 		// reason a drawer is a presentation and not a second sheet component.
 		axis: drawer ? 'x' : 'y',
 		distance: drawer ? drawerTravel : theme.motion.enterDistance,
 		enterDuration: theme.motion.enterDuration,
 		exitDuration: theme.motion.exitDuration,
+		instantExit,
+		onPresented: visibility.setReady,
 		reducedMotion,
 	});
 	const currentPresentation = useRef(contentKey);
@@ -434,17 +790,39 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 
 	// Memoized so a surface rerender alone does not push every slot down a new
 	// value and rerender content that reads the frame.
+	const { footerBranding, page } = pageFrameOf(
+		presentation,
+		branding,
+		pageHeader
+	);
+	// `page` is rebuilt each render; whether there is one, and its logo, are what change.
+	const centred = page !== null;
+	const logo = page?.logo;
 	const frame = useMemo(
 		() => ({
+			footerBranding,
 			headingRef,
 			isCurrentPresentation: () =>
 				mounted.current && currentPresentation.current === contentKey,
 			maxBodyHeight,
+			page: centred ? { logo } : null,
 			parts,
 			presentation,
 			theme,
+			titleRoom,
 		}),
-		[headingRef, contentKey, maxBodyHeight, parts, presentation, theme]
+		[
+			centred,
+			contentKey,
+			footerBranding,
+			headingRef,
+			logo,
+			maxBodyHeight,
+			parts,
+			presentation,
+			theme,
+			titleRoom,
+		]
 	);
 
 	if (!rendered) {
@@ -456,6 +834,7 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 	// two identical stops and no way to tell which is which.
 	const scrimLabel =
 		dismissLabel === undefined ? label : `${label}: ${dismissLabel}`;
+	const banner = presentation === 'banner';
 
 	// `role`, not `accessibilityRole`. The two props name different lists: `accessibilityRole`
 	// is Android's TalkBack enum, which has no region and no dialog, and a value outside it
@@ -466,70 +845,40 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 			{...containerProps}
 			accessibilityLabel={label}
 			ref={containerRef}
-			role={presentation === 'banner' ? 'region' : 'dialog'}
-			style={presentation === 'banner' ? parts.banner : parts.sheet}
+			role={banner ? 'region' : 'dialog'}
+			style={banner ? parts.banner : parts.sheet}
 		>
 			<FrameContext.Provider
 				key={contentKey}
 				value={frame}
 			>
-				{children}
+				<VisibilityContext.Provider value={visibility}>
+					{children}
+				</VisibilityContext.Provider>
+				<CloseSlot close={close} />
 			</FrameContext.Provider>
 		</View>
 	);
 
-	if (presentation === 'banner') {
-		return (
-			<View
-				pointerEvents="box-none"
-				style={bannerLayer}
-			>
-				<Animated.View style={motionStyle}>
-					{branding ?? null}
-					{sheet}
-				</Animated.View>
-			</View>
-		);
-	}
-
-	return (
-		<Modal
-			animationType="none"
+	return banner ? (
+		<BottomCard
+			blocking={blocking}
+			branding={branding}
+			layer={bannerLayer}
+			motionStyle={motionStyle}
+			overlay={parts.overlay}
+			sheet={sheet}
+		/>
+	) : (
+		<ModalSurface
+			branding={branding}
+			dismissTestID={dismissTestID}
+			motionStyle={motionStyle}
 			onRequestClose={onRequestClose}
-			transparent
-			visible={rendered}
-		>
-			<KeyboardAvoidingView style={[parts.overlay, FILL]}>
-				{onRequestClose === undefined ? null : (
-					<Pressable
-						accessibilityLabel={scrimLabel}
-						testID={dismissTestID}
-						accessibilityRole="button"
-						onPress={onRequestClose}
-						style={StyleSheet.absoluteFill}
-					/>
-				)}
-				<View style={sheetLayer}>
-					{/*
-					 * A drawer's wrapper has to be stretched over the layer for the card
-					 * inside it to have anything to fill: the layer parks its children at
-					 * its top edge, and a wrapper sized by its own content would leave the
-					 * page as tall as its rows and its footer floating in the middle of the
-					 * screen.
-					 */}
-					<Animated.View style={drawer ? [motionStyle, FILL] : motionStyle}>
-						{/*
-						 * Only a sheet earns a handle. It is the affordance that says the
-						 * card can be dragged, and a centred dialog cannot be dragged, so
-						 * the web surface that this one is measured against has no bar
-						 * above its card.
-						 */}
-						{presentation === 'sheet' ? <View style={parts.handle} /> : null}
-						{sheet}
-						{branding ?? null}
-					</Animated.View>
-				</View>
-			</KeyboardAvoidingView>
-		</Modal>
+			presentation={presentation}
+			scrimLabel={scrimLabel}
+			sheet={sheet}
+			styles={styles}
+		/>
 	);
 };

@@ -28,24 +28,27 @@ export const GATE_STATE_GLOBAL = '__cookiebench';
 /** Categories every gate page configures, as CookieBench's fixtures do. */
 export const gateConsentCategories = [
 	'necessary',
-	'measurement',
+	'analytics',
 	'marketing',
 ] as const;
 
 /** Optional categories an Accept must grant before consent is effective. */
-export const gateAcceptCategories = ['measurement', 'marketing'] as const;
+export const gateAcceptCategories = ['analytics', 'marketing'] as const;
 
 /** Selectors the runner taps and watches on every stock Inth banner. */
 export const gateSelectors = {
 	accept: '[data-testid="consent-banner-accept-button"]',
 	banner: '[data-testid="consent-banner-root"]',
-	customize: '[data-testid="consent-banner-customize-button"]',
 	overlay:
 		'[data-testid="consent-dialog-overlay"], [data-testid="consent-banner-overlay"]',
+	// The page's PrivacyChoicesLink opens the dialog. Customize on the
+	// banner expands it in place and opens no dialog.
 	preferencesLink:
-		'[data-testid="consent-dialog-link"], [data-testid="consent-dialog-trigger"]',
-	preferencesPanel: '[data-testid="consent-dialog-root"]',
-	preferencesReject: '[data-testid="consent-widget-reject-button"]',
+		'[data-testid="privacy-choices-link"], [data-testid="consent-dialog-trigger"]',
+	preferencesPanel:
+		'[data-testid="consent-banner-root"][data-reopened="true"], [data-testid="consent-dialog-root"]',
+	preferencesReject:
+		'[data-testid="consent-banner-reject-button"], [data-testid="consent-dialog-reject-all"], [data-testid="consent-widget-reject-button"]',
 	primaryContent: '#primary-content',
 	ready: 'html[data-consent-ready="true"]',
 } as const;

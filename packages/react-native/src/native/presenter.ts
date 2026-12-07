@@ -1,4 +1,5 @@
-import { getNativeInth, getNativeInthEvents } from './module';
+import type { NativePresentation } from '../protocol/consent-snapshot.model';
+import { getNativeInth, getNativeInthEvents } from './get-native-inth';
 
 /** What an open native session shows: the owed prompt or standing settings. */
 export type ConsentPresenterPresentation = 'prompt' | 'preferences';
@@ -56,6 +57,11 @@ export interface ConsentPresenterUnavailable {
 export interface NativeAutoPresentSettings {
 	/** Native presents an owed prompt by itself. */
 	readonly autoPresent: boolean;
+	/**
+	 * How the native screens draw the first layer and the notice: the
+	 * provider's `presentation`. Absent when the app set none.
+	 */
+	readonly presentation?: NativePresentation;
 	/** The HTTPS privacy policy an automatic prompt links to; `null` while off. */
 	readonly privacyPolicyURL: string | null;
 }
@@ -280,20 +286,65 @@ export const presentConsentPrompt = async (
 	return announce(await callNativePrompt(privacyPolicyUrl), 'prompt');
 };
 
+/** The session id `presentPreferences` answers with while the contract-2 screens show settings. */
+const SESSION_SCREEN_ID = 'session-screen';
+
+/** The contract-2 native screens the provider connected, or `null`. */
+let sessionScreens: { readonly showSettings: () => void } | null = null;
+
+/**
+ * Route `presentPreferences` to the contract-2 native screens while they
+ * are connected, so it opens the session's settings rather than the
+ * contract-1 ones.
+ *
+ * @internal
+ * @param screens - The connected screens.
+ * @returns Stop routing, if these are still the screens.
+ */
+export const setSessionScreens = (screens: {
+	readonly showSettings: () => void;
+}): (() => void) => {
+	sessionScreens = screens;
+	return () => {
+		if (sessionScreens === screens) {
+			sessionScreens = null;
+		}
+	};
+};
+
+/**
+ * Whether the provider connected the contract-2 native screens, so
+ * `presentPreferences` opens the session's settings.
+ *
+ * @internal
+ * @returns `true` while they are connected.
+ */
+export const hasSessionScreens = (): boolean => sessionScreens !== null;
+
 /** Open native standing preferences, including when no prompt is owed.
+ * Under contract 2 they are the session's settings on the native screens.
  * @param privacyPolicyUrl - The app's HTTPS privacy-policy URL.
  * @returns The existing or newly opened session.
  */
 export const presentPreferences = async (
 	privacyPolicyUrl: string
-): Promise<ConsentPresenterSession> =>
-	announce(
+): Promise<ConsentPresenterSession> => {
+	if (sessionScreens !== null) {
+		sessionScreens.showSettings();
+		return {
+			presentation: 'preferences',
+			sessionId: SESSION_SCREEN_ID,
+			status: 'presented',
+		};
+	}
+	return announce(
 		remember(
 			parseSession(await getNativeInth().presentPreferences(privacyPolicyUrl)),
 			privacyPolicyUrl
 		),
 		'preferences'
 	);
+};
 
 /** Request closing one native session. Dirty drafts require native confirmation.
  * @param sessionId - Identity returned when the session opened. Obsolete IDs do nothing.
@@ -332,7 +383,16 @@ export const onConsentPresenterPresented = (
 ): (() => void) => {
 	const subscription = getNativeInthEvents().addListener(
 		'onConsentPresenterPresented',
-		(payload) => listener(parsePresented(payload))
+		(payload) => {
+			let presented: ConsentPresenterPresented;
+			try {
+				presented = parsePresented(payload);
+			} catch {
+				// A payload this bundle cannot read names no screen it could wait on.
+				return;
+			}
+			listener(presented);
+		}
 	);
 	return () => subscription.remove();
 };
@@ -349,21 +409,42 @@ export const onConsentPresenterUnavailable = (
 ): (() => void) => {
 	const subscription = getNativeInthEvents().addListener(
 		'onConsentPresenterUnavailable',
-		(payload) => listener(parseUnavailable(payload))
+		(payload) => {
+			let unavailable: ConsentPresenterUnavailable;
+			try {
+				unavailable = parseUnavailable(payload);
+			} catch {
+				unavailable = { code: 'INTH_PRESENTER_UNAVAILABLE', message: '' };
+			}
+			listener(unavailable);
+		}
 	);
 	return () => subscription.remove();
 };
 
 /** Subscribe before presenting. Native interaction continues while JS is busy.
+ * An outcome this bundle cannot read, such as a kind a newer native build
+ * added, never reaches `listener` and never throws into the native emitter.
  * @param listener - Receives one final outcome per session, no draft toggle events.
+ * @param onUnreadable - Told about an outcome that could not be read.
  * @returns Remove the subscription. Runtime teardown does not undo native commits.
  */
 export const onConsentPresenterOutcome = (
-	listener: (outcome: ConsentPresenterOutcome) => void
+	listener: (outcome: ConsentPresenterOutcome) => void,
+	onUnreadable?: (payload: string, error: unknown) => void
 ): (() => void) => {
 	const subscription = getNativeInthEvents().addListener(
 		'onConsentPresenterOutcome',
-		(payload) => listener(parseConsentPresenterOutcome(payload))
+		(payload) => {
+			let outcome: ConsentPresenterOutcome;
+			try {
+				outcome = parseConsentPresenterOutcome(payload);
+			} catch (error) {
+				onUnreadable?.(payload, error);
+				return;
+			}
+			listener(outcome);
+		}
 	);
 	return () => subscription.remove();
 };

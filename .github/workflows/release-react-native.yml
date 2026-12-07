@@ -27,6 +27,8 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       products: react-native
+      # Also runs the checks Vercel CI covers; it does not run for a workflow call.
+      release: true
     permissions:
       contents: read
 

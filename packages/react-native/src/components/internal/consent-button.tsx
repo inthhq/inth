@@ -8,11 +8,14 @@
  */
 
 import type { ReactNode } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Image, PixelRatio, Pressable, Text, View } from 'react-native';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 import { MIN_TAP_TARGET } from '../theme/consent-theme-parts';
 import type { ConsentResolvedParts } from '../theme/consent-theme-parts';
+import type { ConsentThemeColors } from '../theme/create-consent-theme';
+import type { ConsentActionLook } from '../theme/policy-appearance';
+import { OPT_OUT_ICON_SIZE, selectOptOutIcon } from './opt-out-icon';
 
 /**
  * The share of a row a control takes when it sits in one.
@@ -28,6 +31,13 @@ export const CONSENT_BUTTON_ROW_ITEM: ViewStyle = {
 	flexBasis: 0,
 	flexGrow: 1,
 	flexShrink: 1,
+};
+
+/** A label with the opt-out icon after it, on one line. */
+const ICON_ROW: ViewStyle = {
+	alignItems: 'center',
+	columnGap: 6,
+	flexDirection: 'row',
 };
 
 /** How a button is dressed. */
@@ -114,6 +124,52 @@ const hitSlopFor = function hitSlopFor(
 	return { bottom: inset, left: inset, right: inset, top: inset };
 };
 
+/** Nothing behind the label and no edge: the web's `ghost` mode. */
+const GHOST: ViewStyle = {
+	backgroundColor: 'transparent',
+	borderColor: 'transparent',
+	boxShadow: 'none',
+};
+
+/** How a {@link ConsentActionLook} is drawn on this surface's parts. */
+export interface ConsentButtonLook {
+	readonly kind: ConsentButtonKind;
+	readonly labelStyle?: TextStyle;
+	readonly style?: ViewStyle;
+}
+
+/**
+ * Draw an action look on the stock parts. `stroke` is the part itself: the
+ * accent outline for `primary`, the hairline for `neutral`. `filled` fills
+ * the box with the variant's colour, `ghost` drops the box. A host's own
+ * part styles still dress the button underneath.
+ *
+ * @param look - The action's look.
+ * @param colors - The palette in force.
+ * @returns The kind to draw and what goes over it.
+ */
+export const consentButtonLook = function consentButtonLook(
+	look: ConsentActionLook,
+	colors: ConsentThemeColors
+): ConsentButtonLook {
+	const kind = look.variant === 'primary' ? 'primary' : 'secondary';
+	if (look.mode === 'ghost') {
+		return { kind, style: GHOST };
+	}
+	if (look.mode === 'filled') {
+		const fill = look.variant === 'primary' ? colors.primary : colors.text;
+		return {
+			kind,
+			labelStyle: {
+				color:
+					look.variant === 'primary' ? colors.textOnPrimary : colors.surface,
+			},
+			style: { backgroundColor: fill, borderColor: fill },
+		};
+	}
+	return { kind };
+};
+
 /** Props for {@link ConsentButton}. */
 export interface ConsentButtonProps {
 	/** Parts in force for this surface. */
@@ -125,12 +181,19 @@ export interface ConsentButtonProps {
 	/** Disable the control, which also stops the press. */
 	readonly disabled?: boolean;
 	/**
+	 * The CPPA opt-out icon after the label, for a right link whose control
+	 * asks for it. Decorative: the label is what is announced.
+	 */
+	readonly icon?: 'ca-privacy-options';
+	/**
 	 * Announced instead of {@link ConsentButtonProps.label}, for a button whose
 	 * visible text is shorter than what it acts on.
 	 */
 	readonly accessibilityLabel?: string;
 	/** Extra style merged over the part style. */
 	readonly style?: StyleProp<ViewStyle | TextStyle>;
+	/** Extra style merged over the label part, such as text on a filled look. */
+	readonly labelStyle?: StyleProp<TextStyle>;
 	/**
 	 * Platform test id for the control.
 	 *
@@ -167,8 +230,10 @@ export interface ConsentButtonProps {
 export const ConsentButton = ({
 	accessibilityLabel,
 	disabled = false,
+	icon,
 	kind = 'primary',
 	label,
+	labelStyle,
 	onPress,
 	parts,
 	style,
@@ -184,6 +249,19 @@ export const ConsentButton = ({
 		style={[parts[CONTAINER_PART[kind]], CONTAINER_EXTRA[kind], style]}
 		testID={testID}
 	>
-		<Text style={parts[LABEL_PART[kind]]}>{label}</Text>
+		{icon === undefined ? (
+			<Text style={[parts[LABEL_PART[kind]], labelStyle]}>{label}</Text>
+		) : (
+			<View style={ICON_ROW}>
+				<Text style={[parts[LABEL_PART[kind]], labelStyle]}>{label}</Text>
+				<Image
+					accessible={false}
+					importantForAccessibility="no"
+					source={{ uri: selectOptOutIcon(PixelRatio.get()) }}
+					style={OPT_OUT_ICON_SIZE}
+					testID="inth.opt-out-icon"
+				/>
+			</View>
+		)}
 	</Pressable>
 );

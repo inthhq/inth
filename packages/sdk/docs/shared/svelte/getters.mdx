@@ -20,120 +20,82 @@ from event handlers later. The same getters are exported from
 
 | Getter | Returns | Use it to |
 | --- | --- | --- |
-| `getConsentManager()` | `ConsentManagerState` | Read permissions and choices, and record choices. Start here. |
+| `getConsentStore()` | `ConsentManagerState` | Read permissions, session state, and control surfaces. Start here. |
+| `getConsentSession()` | `ConsentSessionStore` or `null` | Read the live policies session envelope, controls, wording, and `has()`. |
 | `getHeadlessConsent()` | Surface state and actions | Build your own banner. See [headless](./headless). |
 | `getIAB()` | `SvelteIABState` or `null` | Read or change IAB TCF consent. |
 | `getConsentKernel()` | `ConsentKernel` | Subscribe to raw events or call low-level commands. |
 | `getSnapshot()` | `ConsentSnapshot` | Read the full kernel snapshot once. |
 
-## Read a permission or a recorded choice
+## Read a permission
 
-A permission answers "may this run now?" A recorded choice answers "what did
-the visitor decide?" They differ. Under an opt-out policy a category can be
-allowed before the visitor chooses anything, and Global Privacy Control can
-deny a category the visitor allowed. Load scripts and render optional
-features from permissions; use the recorded choice only to show or report
-what the visitor decided.
+A permission answers "may this run now?" Under an opt-out policy a purpose can
+be allowed before the visitor chooses anything, and Global Privacy Control can
+deny a purpose the visitor allowed. Always gate features and scripts from
+`has(...)` or `effectivePermissions`.
 
 <include src="../examples/storybook-svelte/consent-status.mdx" />
 
-Before the visitor chooses, this component shows "No" and "Not chosen".
-[How consent works](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice)
-explains the difference.
-
 | Property or method | Answers |
 | --- | --- |
-| `has(condition)` | Whether a category, or a condition such as `{ and: ['measurement', 'marketing'] }` or `{ or: [...] }`, is allowed now. |
-| `effectivePermissions` | Every category's permission, such as `effectivePermissions.measurement`. |
-| `explicitChoice` | The visitor's recorded choice, or `null` before they choose. `explicitChoice.categories.measurement.value` is one category's answer. |
-| `noticeDismissal` | Whether and when a notice was dismissed. Dismissing a notice is not consent. |
+| `has(target)` | Whether a purpose, service (`{ service }`), operation (`{ service, operation }`), or legacy condition is allowed now. |
+| `isVendorAllowed(vendorId)` | Shorthand for `has({ service: vendorId })`. |
+| `effectivePermissions` | Every purpose's permission, such as `effectivePermissions.analytics`. |
+| `gates` | Full per-operation gate results from the policies session. |
+| `firstLayer` | `'choice'`, `'notice'`, or `'none'`. |
 | `privacySignals` | Signals from the browser, such as `privacySignals.gpc.detected`. |
-| `restrictions` | Per category, the reasons a recorded grant is overridden, such as GPC. |
-| `vendorChoice`, `selectedVendors` | Recorded and draft grants for individual vendors outside IAB. |
+| `restrictions` | Per purpose, the reasons a grant is restricted (such as GPC). |
 
 ## Read the policy and the UI state
 
 | Property | Value |
 | --- | --- |
-| `hasPolicy` | `true` once a policy resolved for the visitor. Optional categories stay denied until then. |
+| `hasPolicy` | `true` once a policy resolved for the visitor. Optional purposes stay denied until then. |
 | `policyPending` | `true` while the policy request is in flight. |
-| `policyRule` | The resolved rule: `model`, `prompt`, `scope`, `rights` and more. |
-| `resolution` | The resolution outcome, with `status` of `matched`, `failed` or another state. |
-| `model` | `'opt-in'`, `'opt-out'`, `'iab'` or `'none'`. |
-| `promptRequirement` | Whether the visitor owes a choice, a notice acknowledgement or nothing. |
-| `hasConsentUi` | Whether the policy calls for any consent surface. |
-| `hasConsentPreferences` | Whether a way back to preferences should show. `ConsentDialogLink` renders on this. |
+| `policy` | The resolved client policy, or `null` before resolution. |
+| `session` | The session view summary (`status`, `firstLayer`, `revision`, `pending`, `held`). |
+| `wording` | The resolved wording bundle from `/v1/consent/init` or `/v1/consent/wording`. |
+| `model` | `'policies'` (or `'iab'` when the `iab-tcf` adapter is active). |
+| `promptRequirement` | Derived first-layer requirement (`choice`, `notice`, or `none`). |
+| `hasConsentUI` | Whether the policy calls for any consent surface. |
+| `hasConsentPreferences` | Whether a way back to preferences should show. |
 | `activeUI` | `'banner'`, `'dialog'` or `'none'`. |
-| `location` | The country and region the policy resolved for. |
 | `overrides` | The forced country, region, language or GPC value, if any. |
 | `consentCategories`, `consentTypes` | The categories the preference UI offers, as names and as full definitions. |
-| `translationConfig`, `translations` | The active copy and language. |
 | `legalLinks`, `presentation` | The provider's `legalLinks` and `presentation` props. |
 | `user`, `subject` | The identified user and the backend's subject for this visitor. |
 
 ## Record a choice
 
-Call the methods from event handlers. Save methods return a promise.
+Call the methods from event handlers, or press envelope controls directly via
+`getConsentSession().control(id).press()`.
 
 <include src="../examples/storybook-svelte/privacy-controls.mdx" />
-
-Clicking **Allow analytics** records measurement as allowed and leaves the
-other categories as they were. **Privacy settings** opens the dialog.
 
 | Method | Effect |
 | --- | --- |
 | `setActiveUI(surface)` | `'dialog'` opens preferences, `'banner'` shows the banner, `'none'` closes the open surface. Closing preferences brings the banner back while the policy still owes a choice. Records nothing. |
-| `setConsent(category, value)` | Changes one category in the unsaved draft. `setSelectedConsent` is the same method. |
-| `setSelectedVendor(vendorId, granted)` | Changes one vendor in the draft. Ignored for undeclared or disabled vendors. |
-| `saveConsents('custom')` | Records the draft. Throws when the policy changed since the draft started; see [the draft](#work-with-the-draft). |
-| `saveConsents('all')` | Records every category in scope as allowed. |
-| `saveConsents('necessary')` | Records only `necessary`, rejecting the rest. |
-| `dismissNotice()` | Records that the visitor dismissed a notice. Only works while a notice is due. |
-| `setLanguage(code)` | Switches the language and resolves the policy again for it. |
+| `saveConsents('all' \| 'necessary' \| 'custom')` | Records a choice through the policies session. Prefer `getConsentSession().control(id).press()` in custom UI. |
+| `dismissNotice()` | Acknowledges the active notice. Only works while a notice is due. |
+| `requestOptOut()` | Exercises the policy's opt-out right or opens the preference dialog. |
+| `setLanguage(code)` | Switches the language and loads wording for it. |
 | `getDisplayedConsents()` | The categories to render in your own preference UI. |
-| `getDisplayedVendors(category)` | The vendors to list under one category. Empty under an IAB policy. |
-| `isVendorAllowed(vendorId)` | `true` while a declared vendor's category is allowed and the visitor has not switched it off. `false` for an id nothing declares. |
 | `subscribeToConsentChanges(listener)` | Calls `listener` with the permissions after every snapshot change. Returns an unsubscribe function. |
 
 A save updates permissions in the same task, so registered scripts and
 `ConsentGate` react before the backend request finishes. A failed request is
-kept and retried; it does not undo the choice, and the provider's `onError`
-callback reports it. When a save withdraws a category that was granted, the
-provider reloads the page by default so code that already ran is gone. Set
-`reloadOnConsentRevoked={false}` on the provider to handle that yourself.
+kept in the append-only outbox and retried; it does not undo the choice, and
+the provider's `onError` callback reports it. When a save withdraws a granted
+purpose, the provider reloads the page by default so code that already ran is
+gone. Set `reloadOnConsentRevoked={false}` on the provider to handle that
+yourself.
 
 Only call save methods from a visitor's action. Saving on page load records a
 choice the visitor never made.
 
-## Work with the draft
-
-`consent.draft` is the unsaved state every preference surface on the page
-shares: the dialog, `ConsentWidget` and your own UI.
-
-| Member | Behavior |
-| --- | --- |
-| `values` | Each category's draft value. Starts from the recorded choice, or from the policy's defaults before a choice. A choice saved elsewhere moves the values the visitor has not touched. Categories outside `consentCategories` read `false`. `selectedConsents` is the same object. |
-| `vendors` | Each declared vendor's draft grant. |
-| `isStale` | `true` when the policy, the displayed categories or the vendor list changed while the draft held an unsaved change. A draft with no unsaved change follows the policy and is never stale. |
-| `set(category, value)`, `setVendor(id, granted)` | The same as `setConsent` and `setSelectedVendor`. |
-| `reset()` | Discards unsaved changes. |
-
-The draft's code loads with the first preference surface, so a page that
-only shows the banner does not ship it. `ConsentWidget` and `ConsentDialog`
-bring it with them, and their switches render seeded on the first render,
-on the server too. Headless code that reads or writes the draft without
-either one starts the load itself: until it lands, `values` and `vendors`
-are empty objects and `isStale` is `false`, and they update reactively once
-it does. Writes made before then apply in order, `draft.reset()` drops
-them, and `saveConsents('custom')` waits for the draft before it records.
-
-When `isStale` is `true`, `saveConsents('custom')` throws "The policy changed.
-Review your preferences before saving." Show the visitor the current
-categories, call `draft.reset()`, and let them save again.
-
 ## Read and change IAB TCF consent
 
-`getConsentManager().iab` is the live IAB state, or `null` when IAB is off.
+`getConsentStore().iab` is the live IAB state, or `null` when IAB is off.
 `getIAB()` returns the same object at the moment you call it; read `.iab` on
 the manager for values that update.
 
@@ -143,13 +105,14 @@ the manager for values that update.
 | `gvl`, `isLoadingGVL` | The Global Vendor List, and whether it is still loading. |
 | `purposeConsents`, `vendorConsents`, `specialFeatureOptIns` | The visitor's TCF choices, staged or saved. |
 | `tcString` | The saved TC String, or `null`. |
+| `askAgain` | `true` when a returning visitor has to be asked again because the publisher restrictions changed. The saved TC String is withdrawn until they save, and the active UI opens as the banner. |
 | `nonIABVendors` | Custom vendors outside the IAB list. |
 | `acceptAll()`, `rejectAll()` | Accept All sets vendor and purpose consent for declared consent purposes, separate vendor and purpose legitimate-interest signals for declared legitimate-interest purposes, and opt-ins for declared special features. Reject All clears these signals. |
 | `setPurposeConsent(id, value)`, `setPurposeLegitimateInterest(id, value)` | Change one purpose. |
 | `setVendorConsent(id, value)`, `setVendorLegitimateInterest(id, value)` | Change one vendor. |
 | `setSpecialFeatureOptIn(id, value)` | Change one special feature. |
 | `save()` | Writes the TC String and records the choice. |
-| `preferenceCenterTab`, `setPreferenceCenterTab(tab)` | The tab `IABConsentDialog` shows. |
+| `preferenceCenterTab`, `setPreferenceCenterTab(tab)` | The tab `IABConsentBanner` shows when expanded. |
 
 Until the TCF add-on finishes loading, the action methods queue and replay.
 See [IAB TCF](./iab) for setup.
@@ -180,8 +143,8 @@ call it and does not update.
 | Export | Purpose |
 | --- | --- |
 | `manifest()` | The `mode` that resolves the policy in the browser from the manifest `consentManifest()` downloaded. |
-| `hosted({ projectUrl })` | The `mode` that asks Inth's `/v1/consent/init` for every visitor. |
-| `testing({ policy })` | The `mode` that resolves policies in the browser with no backend. Not recommended for production environments. |
-| `createConsentRuntime(options)` | Creates a runtime to share between providers, through their `runtime` prop. |
-| `resolveConsentPresentation(input)` | Resolves the banner or dialog shape and actions a policy asks for, as `getHeadlessConsent()` does. |
+| `hosted()` | The `mode` that asks Inth's `/v1/consent/init` for every visitor (reads `projectUrl` from the provider or `consentManifest()`). |
+| `testing(options?)` | The `mode` that resolves default policies in memory with no backend (`territory` / `country` / `region`, `iab`). Throws in production builds. |
+| `policies(options?)` | Passes advanced policies session options (`transport`, `policy`, `onIdentityTokenExpired`) to `InthProvider`'s `contract` prop. |
+| `createConsentRuntime(options)` | Creates a policies session runtime to share between providers, through their `runtime` prop. |
 | `defaultTranslationConfig`, `mergeTranslationConfigs`, `prepareTranslationConfig`, `detectBrowserLanguage` | Translation helpers. |

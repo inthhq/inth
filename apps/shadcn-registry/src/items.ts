@@ -98,7 +98,7 @@ export const uiItems: UiItem[] = [
 	},
 	{
 		description:
-			'The "Secured by" tag on the banner, dialog and sheet, and the mark on the dialog trigger.',
+			'The "Consent by" tag on the banner, dialog and sheet, and the mark on the dialog trigger.',
 		files: [component('consent-branding.tsx')],
 		name: 'consent-branding',
 		title: 'Consent branding',
@@ -119,9 +119,9 @@ export const uiItems: UiItem[] = [
 	{
 		description:
 			'Floating button that reopens the consent dialog after the banner closes.',
-		files: [component('consent-dialog-trigger.tsx')],
-		name: 'consent-dialog-trigger',
-		title: 'Consent dialog trigger',
+		files: [component('consent-banner-trigger.tsx')],
+		name: 'consent-banner-trigger',
+		title: 'Consent banner trigger',
 	},
 	{
 		description: 'Inline consent preferences for a privacy or settings page.',

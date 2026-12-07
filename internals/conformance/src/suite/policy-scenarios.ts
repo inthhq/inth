@@ -343,7 +343,7 @@ const assertPolicyTransition = function assertPolicyTransition(
 		api.expect(snapshot.policyRule.model).toBe('opt-in');
 		api.expect(snapshot.policyRule.prompt).toBe('choice');
 		api.expect(snapshot.effectivePermissions.marketing).toBe(false);
-		api.expect(snapshot.effectivePermissions.measurement).toBe(false);
+		api.expect(snapshot.effectivePermissions.analytics).toBe(false);
 	}
 	if (expected.iabAuthority === 'absent') {
 		api.expect(snapshot.iab?.authority ?? null).toBe(null);

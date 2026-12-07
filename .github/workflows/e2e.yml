@@ -9,7 +9,7 @@ permissions:
 jobs:
   agent-mock:
     name: Auth.md sign-in against the mock API
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -20,7 +20,7 @@ jobs:
           node-version-file: .node-version
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
-          cache: true
+          cache: ${{ github.event_name == 'pull_request' }}
       - name: Install Linux credential service
         run: sudo apt-get update -qq && sudo apt-get install -y clang cmake zlib1g-dev libsecret-1-0 gnome-keyring dbus-x11
       - run: pnpm install --frozen-lockfile

@@ -1,7 +1,7 @@
 'use client';
 
 import {
-	ConsentDialogLink,
+	PrivacyChoicesLink,
 	useConsent,
 	useConsentDraft,
 	useEffectivePermissions,
@@ -18,7 +18,7 @@ const CATEGORIES: AllConsentNames[] = [
 	'necessary',
 	'functionality',
 	'marketing',
-	'measurement',
+	'analytics',
 	'experience',
 ];
 
@@ -281,7 +281,7 @@ const LoadedScripts = ({ scripts }: HarnessDiagnosticsProps) => {
 };
 const SnapshotDebug = () => {
 	const marketing = useConsent('marketing');
-	const measurement = useConsent('measurement');
+	const measurement = useConsent('analytics');
 	const functionality = useConsent('functionality');
 
 	return (
@@ -318,7 +318,7 @@ const Diagnostics = ({ scripts }: HarnessDiagnosticsProps) => (
 		<LoadedScripts scripts={scripts} />
 		<SnapshotDebug />
 		<div style={{ color: '#64748b', fontSize: 13, marginTop: '2rem' }}>
-			<ConsentDialogLink>Change your privacy preferences</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</div>
 	</>
 );

@@ -1,9 +1,9 @@
 import { createClearOnRevocationWith } from './clear';
-import { clearOnRevocationTools } from './tools';
 import type {
 	ClearOnRevocationHandle,
 	ClearOnRevocationOptions,
-} from './types';
+} from './clear-on-revocation.model';
+import { clearOnRevocationTools } from './tools';
 
 export type {
 	ClearOnRevocationConfig,
@@ -11,7 +11,7 @@ export type {
 	ClearOnRevocationHandle,
 	ClearOnRevocationOptions,
 	ClearOnRevocationTargets,
-} from './types';
+} from './clear-on-revocation.model';
 
 /**
  * Remove configured browser data for denied optional consent categories.
@@ -24,7 +24,7 @@ export type {
  * ```ts
  * const cleanup = createClearOnRevocation({
  *   kernel,
- *   config: { measurement: { cookies: ['_ga', '_ga_*'] } },
+ *   config: { analytics: { cookies: ['_ga', '_ga_*'] } },
  * });
  * ```
  */

@@ -9,6 +9,15 @@ import {
 } from "../../src/agent-environment.ts";
 import { parseArguments } from "../../src/arguments.ts";
 import type { CliArguments } from "../../src/arguments.ts";
+import {
+  AUTH_TIMEOUT_MINUTES,
+  authAudience,
+  hasInteractiveTty,
+  notSignedInMessage,
+  planBrowserLogin,
+  signInStartedMessage,
+} from "../../src/auth-context.ts";
+import type { AuthAudience } from "../../src/auth-context.ts";
 import { chatRetryDiagnostic, requireChatPerson } from "../../src/chat.ts";
 import { CliError } from "../../src/cli-error.ts";
 import { selectCommandConnection } from "../../src/connection-selection.ts";
@@ -53,16 +62,26 @@ import type { DeviceAuthorization } from "./protocol.ts";
 import { formatResource } from "./resource-output.ts";
 import { OrganizationContext, stateDirectory } from "./state.ts";
 
+const DEFAULT_AUDIENCE: AuthAudience = { kind: "terminal" };
+
 export const showDevice = async (
   device: DeviceAuthorization,
-  noBrowser: boolean
+  noBrowser: boolean,
+  audience: AuthAudience = DEFAULT_AUDIENCE,
+  timeoutSeconds: number = AUTH_TIMEOUT_MINUTES * 60
 ): Promise<void> => {
   const approvalUrl = httpsUrl.parse(device.verification_uri_complete);
   // Restrict terminal output to printable ASCII; codes are issued for humans to transcribe.
-  const code = device.user_code.replaceAll(/[^\u0020-\u007E]/gu, "");
-  console.log(`Your code: ${code}`);
-  console.log(`Approve sign-in: ${approvalUrl}`);
-  if (!noBrowser) {
+  const userCode = device.user_code.replaceAll(/[^\u0020-\u007E]/gu, "");
+  console.log(
+    signInStartedMessage({
+      approvalUrl,
+      audience,
+      timeoutSeconds: Math.min(device.expires_in, timeoutSeconds),
+      userCode,
+    })
+  );
+  if (!noBrowser && audience.kind !== "remote") {
     try {
       await openBrowser(approvalUrl);
     } catch {
@@ -71,7 +90,6 @@ export const showDevice = async (
       );
     }
   }
-  console.log("Waiting for approval. Press Ctrl+C to cancel.");
 };
 
 const runAuthCommand = async (
@@ -79,7 +97,8 @@ const runAuthCommand = async (
   key: string | undefined,
   getStore: () => Promise<CredentialStore>,
   getAuth: () => Promise<Auth>,
-  context: OrganizationContext
+  context: OrganizationContext,
+  audience: AuthAudience
 ): Promise<void> => {
   if (key) {
     if (options.argument === "refresh") {
@@ -113,10 +132,7 @@ const runAuthCommand = async (
   const store = await getStore();
   const saved = await store.exclusive(() => store.read());
   if (!saved) {
-    throw new CliError(
-      "authentication_required",
-      "Not signed in. Run inth login."
-    );
+    throw new CliError("authentication_required", notSignedInMessage(audience));
   }
   printResult(
     options.json,
@@ -143,10 +159,23 @@ export const selectLoginOrganization = async (
     );
     return;
   }
+  const currentDefault = await context.defaultOrganization();
+  if (
+    organizations.length > 1 &&
+    !options.organization &&
+    (!currentDefault ||
+      !organizations.some((org) => org.id === currentDefault)) &&
+    !ui.interactive
+  ) {
+    console.log(
+      "Choose a default organization with inth switch <organization-id>, or pass --organization <organization-id>."
+    );
+    return;
+  }
   const selected = await chooseOrganization(
     organizations,
     options.organization,
-    await context.defaultOrganization(),
+    currentDefault,
     ui
   );
   await context.select(selected);
@@ -177,8 +206,6 @@ const runLogout = async (
     JSON.stringify({ apiKeyStillActive: Boolean(key), signedOut: true })
   );
 };
-const canLogin = (allowed: boolean): boolean =>
-  allowed && Boolean(process.stdin.isTTY && process.stdout.isTTY);
 const terminalColumns = (): number => process.stdout.columns || 80;
 const runUploadCommand = async (
   options: CliArguments,
@@ -408,7 +435,8 @@ export const run = async (
     const { platformStore } = await import("./store.ts");
     return platformStore(directory);
   };
-  const getAuth = async () => new Auth(http, await getStore());
+  const audience = authAudience();
+  const getAuth = async () => new Auth(http, await getStore(), audience);
   const createPlatformAgent = async () => {
     const { agentAuth } = await import("./agent-auth.ts");
     return agentAuth(
@@ -432,7 +460,8 @@ export const run = async (
       options,
       getAgent,
       () => context.selectConnection("agent"),
-      () => context.selectedConnection()
+      () => context.selectedConnection(),
+      audience
     )
   ) {
     return;
@@ -458,11 +487,26 @@ export const run = async (
         );
         return;
       }
-      requireInteractiveLogin(canLogin(allowInteractive));
+      const plan = planBrowserLogin(
+        allowInteractive,
+        hasInteractiveTty(),
+        options.noBrowser,
+        audience
+      );
+      requireInteractiveLogin(plan.allowed, plan.audience, !allowInteractive);
       const auth = await getAuth();
-      await auth.login({
-        show: (device) => showDevice(device, options.noBrowser),
-      });
+      await auth.login(
+        {
+          show: (device) =>
+            showDevice(
+              device,
+              !plan.openBrowser,
+              plan.audience,
+              plan.timeoutSeconds
+            ),
+        },
+        plan.timeoutSeconds
+      );
       await context.selectConnection("browser");
       console.log("Signed in.");
       await selectLoginOrganization(
@@ -478,7 +522,7 @@ export const run = async (
       return;
     }
     case "auth": {
-      await runAuthCommand(options, key, getStore, getAuth, context);
+      await runAuthCommand(options, key, getStore, getAuth, context, audience);
       return;
     }
     case "whoami": {

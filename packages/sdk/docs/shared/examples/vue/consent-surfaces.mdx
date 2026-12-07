@@ -1,18 +1,13 @@
-{/* Generated from internals/doc-snippets/vue/src/ConsentSurfaces.vue (docs:consent-surfaces) by scripts/sync-example-docs.ts. Edit the source file. */}
+{/* Generated from internals/doc-snippets/vue/src/consent-surfaces.vue (docs:consent-surfaces) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```vue title="src/ConsentSurfaces.vue"
 <script setup lang="ts">
-import {
-	ConsentBanner,
-	ConsentDialogTrigger,
-	ConsentManager,
-} from '@inth/vue/vue-plugin';
+import { ConsentBanner, ConsentBannerTrigger } from '@inth/vue/vue-plugin';
 </script>
 
 <template>
 	<!-- Render these in place of InthProvider, not next to it. -->
-	<ConsentBanner variant="bar" position="bottom" />
-	<ConsentManager />
-	<ConsentDialogTrigger />
+	<ConsentBanner />
+	<ConsentBannerTrigger />
 </template>
 ```

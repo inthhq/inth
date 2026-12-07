@@ -17,17 +17,18 @@ not already installed:
 
 ## Write a test
 
-This test mounts the banner and dialog under `provideInth()` with `testing()`
-so no network requests fire, then drives them with `ConsentBannerHarness` and
-`ConsentDialogHarness`:
+This test mounts the banner under `provideInth()` with `testing()` so no
+network requests fire, then drives the banner with `ConsentBannerHarness`.
+Customize opens the categories inside the banner:
 
 <include src="../../shared/examples/angular/harness-banner-test.mdx" />
 
 Three setup details matter:
 
-- **A policy rule.** Without `policy`, `testing()` uses the recommended rule
-  pack. The explicit rule in the example requires opt-in for every visitor so
-  the banner always renders.
+- **A territory.** `testing({ territory: 'DE' })` compiles policies in memory
+  for the requested territory (`'DE'` by default, which requires opt-in so the
+  banner always renders). Pass `territory: 'US-CA'` for a California notice or
+  `territory: 'JP'` for an exempt policy with no banner.
 - **`await fixture.whenStable()` before querying.** The runtime starts after
   the first render; waiting once lets the banner mount.
 - **`disableAnimation: true`.** Removes entrance transitions so assertions
@@ -35,26 +36,25 @@ Three setup details matter:
   right after a choice.
 
 Assert on `ConsentManager` as well as the DOM. Checking `has('marketing')`
-after `acceptAll()` proves the choice was recorded.
+after `acceptAll()` proves the choice was recorded, not only that the banner
+closed.
 
-## Find surfaces that render into the body
+## Choose a loader
 
-The banner, dialog, floating trigger and both IAB surfaces portal to `<body>`
-outside your component, so query them with
+The banner, `<inth-iab-consent-banner>`, widget, consent gate,
+`inth-consent-button` buttons and `inthSwitch` switches render in place inside
+your component, so `TestbedHarnessEnvironment.loader(fixture)` finds them.
+The floating trigger portals to `<body>`, outside your component, and needs
 `TestbedHarnessEnvironment.documentRootLoader(fixture)`.
-
-The widget, consent gate, `inth-consent-button` buttons and `inthSwitch`
-switches stay inside your component and use
-`TestbedHarnessEnvironment.loader(fixture)`.
+The document root loader finds every surface, so using it everywhere keeps a
+test working wherever you render each one.
 
 | Harness | Drives | Loader |
 | --- | --- | --- |
-| `ConsentBannerHarness` | `<inth-consent-banner>` and the banner in `<inth-provider>` | document root |
-| `ConsentDialogHarness` | `<inth-consent-dialog>` | document root |
-| `ConsentDialogTriggerHarness` | `<inth-consent-dialog-trigger>` | document root |
-| `IABConsentBannerHarness` | `<inth-iab-consent-banner>` | document root |
-| `IABConsentDialogHarness` | `<inth-iab-consent-dialog>` | document root |
-| `ConsentWidgetHarness` | `<inth-consent-widget>` and the widget inside the dialog | fixture, or `ConsentDialogHarness.getWidget()` |
+| `ConsentBannerHarness` | `<inth-consent-banner>` and the banner in `<inth-provider>` | fixture or document root |
+| `ConsentBannerTriggerHarness` | `<inth-consent-banner-trigger>` | document root |
+| `IABConsentBannerHarness` | `<inth-iab-consent-banner>` | fixture or document root |
+| `ConsentWidgetHarness` | `<inth-consent-widget>` | fixture |
 | `ConsentGateHarness` | `<inth-consent-gate>` | fixture |
 | `ConsentButtonHarness` | `<button inth-consent-button>` | fixture |
 | `SwitchHarness` | `[inthSwitch]` | fixture, or a surface harness |
@@ -69,20 +69,27 @@ throw if the active policy does not expose that action.
 
 | Harness | Methods |
 | --- | --- |
-| `ConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPrompt()`, `isBlocking()`, `getVariant()`, `getPosition()`, `getActions()`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `dismiss()` |
-| `ConsentDialogHarness` | `getTitle()`, `getDescription()`, `isBlocking()`, `getWidget()`, `close()`, `acceptAll()`, `rejectAll()`, `save()` |
+| `ConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPrompt()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `getActions()`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `isCategoryEnabled(category)`, `setCategory(category, enabled)`, `save()`, `dismiss()` |
 | `ConsentWidgetHarness` | `getCategories()`, `getCategoryTitle(category)`, `getCategorySwitch(category)`, `isCategoryChecked(category)`, `isCategoryDisabled(category)`, `toggleCategory(category)`, `setCategory(category, allowed)`, `getActions()`, `acceptAll()`, `rejectAll()`, `save()` |
-| `ConsentDialogTriggerHarness` | `getLabel()`, `openPreferences()` |
+| `ConsentBannerTriggerHarness` | `getLabel()`, `openPreferences()` |
 | `ConsentGateHarness` | `isPlaceholderShown()`, `getPlaceholderText()`, `canOpenPreferences()`, `openPreferences()`, `getText()`, plus container loader methods |
 | `ConsentButtonHarness` | `getText()`, `getAction()`, `isDisabled()`, `click()` |
-| `IABConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPurposes()`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `openVendors()` |
-| `IABConsentDialogHarness` | `getTitle()`, `getDescription()`, `isBlocking()`, `getSelectedTab()`, `selectTab(tab)`, `getSwitches(filters)`, `close()`, `acceptAll()`, `rejectAll()`, `save()` |
+| `IABConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPurposes()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `isReopened()`, `getSelectedTab()`, `selectTab(tab)`, `getSwitches(filters)`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `openVendors()`, `save()`, `close()` |
 | `SwitchHarness` | `isChecked()`, `isDisabled()`, `getLabel()`, `toggle()`, `check()`, `uncheck()`, `focus()`, `blur()`, `isFocused()` |
 
-`ConsentDialogHarness.close()` presses Escape without recording a choice.
-`setCategory()` and `toggleCategory()` edit the draft only until `save()`
-runs. `isCategoryChecked()` reads the draft, which can differ from
-`ConsentManager.has()` before saving.
+The banner harness follows the UI, so it differs by region:
+
+- `ConsentBannerHarness.openPreferences()` expands the choices inside the
+  banner. Under a notice it clicks the rights link. `setCategory()` opens the
+  choices first (and Preferences under a US policy), and the switch stays
+  staged until `save()`.
+- `getPlacement()` returns the banner's `data-placement`, such as
+  `card-start` or `banner-bottom`. `getPrompt()` returns `'notice'` or
+  `'choice'`.
+
+`ConsentWidgetHarness.setCategory()` and `toggleCategory()` edit the widget's
+draft only until `save()` runs. `isCategoryChecked()` reads the draft, which
+can differ from `ConsentManager.has()` before saving.
 
 ## Filter harnesses
 
@@ -92,8 +99,8 @@ Each harness provides `with()` returning a `HarnessPredicate`. All accept
 | Harness | Filters |
 | --- | --- |
 | `ConsentBannerHarness` | `title`, `prompt` (`'choice'` or `'notice'`) |
-| `ConsentDialogHarness`, `IABConsentBannerHarness`, `IABConsentDialogHarness` | `title` |
-| `ConsentDialogTriggerHarness` | `label` |
+| `IABConsentBannerHarness` | `title` |
+| `ConsentBannerTriggerHarness` | `label` |
 | `ConsentButtonHarness` | `text`, `action` |
 | `SwitchHarness` | `label`, `checked`, `disabled` |
 
@@ -141,5 +148,5 @@ await vi.waitFor(() => expect(consent.iab()?.purposeConsents[1]).toBe(true));
 
 The TC string encodes asynchronously after the click, so wait for
 `ConsentManager.iab()` to update before asserting.
-`IABConsentDialogHarness.getSwitches({ label })` finds a purpose, stack or
-special feature switch by label.
+`IABConsentBannerHarness.getSwitches({ label })` finds a purpose, stack or
+special feature switch by label once expanded.

@@ -4,23 +4,24 @@ description: Overview of the consent surfaces and HTML hooks provided by the Int
 group: frameworks
 ---
 
-The Inth script tag (`inth.js`) renders three UI surfaces automatically and
-wires four HTML attribute hooks you can place anywhere in your markup.
+The Inth script tag (`inth.js`) renders the banner, the preference dialog and
+any links the policy requires. It also wires four HTML attribute hooks you can
+place anywhere in your markup.
 
 ## What the script tag puts on your page
 
 | Component | What it is | Page |
 | --- | --- | --- |
-| Banner | First prompt: card or bar with the actions the policy requires. | [Banner](/docs/frameworks/html/components/banner) |
+| Banner | First prompt: a Card, Banner or Drawer with the actions the policy requires. | [Banner](/docs/frameworks/html/components/banner) |
 | Preference dialog | Category and vendor list where visitors adjust choices. | [Preference dialog](/docs/frameworks/html/components/dialog) |
-| Floating trigger | Optional corner button that reopens the dialog. | [Floating trigger](/docs/frameworks/html/components/trigger) |
+| Policy links | Links the policy requires, such as a settings link, fixed to a bottom corner. | [Reopen settings](/docs/frameworks/html/components/trigger) |
 | `data-inth-action` buttons | Custom buttons that accept, reject, open the dialog or show the banner. | [Action buttons](/docs/frameworks/html/components/action-buttons) |
 | `#inth-preferences` links | Links that reopen the preference dialog with no JavaScript. | [Preferences link](/docs/frameworks/html/components/preferences-link) |
 | `<script type="text/plain">` | Vendor script held until its category is allowed. | [Gated scripts](/docs/frameworks/html/components/gated-script) |
 | `<iframe data-src>` | Embed held until its category is allowed. | [Embeds](/docs/frameworks/html/embeds) |
 | DevTools panel | Debugging panel loaded via a second script tag. | [DevTools](/docs/frameworks/html/dev-tools) |
 
-`inth.headless.js` keeps the four HTML hooks and omits the three stock
+`inth.headless.js` keeps the four HTML hooks and omits the stock
 surfaces so your page renders its own UI; see
 [headless](/docs/frameworks/html/headless). `inth.iab.js` swaps in IAB TCF
 banner and dialog surfaces under an IAB policy; see
@@ -28,7 +29,7 @@ banner and dialog surfaces under an IAB policy; see
 
 ## Where the surfaces render
 
-The banner, dialog and trigger mount inside a single `<div data-inth-ui>`
+The banner, dialog and policy links mount inside a single `<div data-inth-ui>`
 element appended to `<body>`. By default it uses a shadow root with its own
 stylesheet so site CSS does not interfere with the consent UI. See
 [customize](/docs/frameworks/html/customize) to configure tokens, shadow CSS
@@ -44,9 +45,8 @@ Inth picks the active surface from the resolved policy and stored choice:
 - **Banner.** Renders when the policy requires a choice or notice and the
   visitor has not answered it.
 - **Dialog.** Opens only when triggered by the banner's Customize button, an
-  action button, a `#inth-preferences` link, the floating trigger or
+  action button, a `#inth-preferences` link, a policy settings link or
   `inth.openDialog()`.
-- **Trigger.** Appears while neither the banner nor the dialog is open.
 
 Saving a choice closes the active surface immediately. Listen to the `ui`
 event to observe surface transitions; see

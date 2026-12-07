@@ -1,26 +1,34 @@
-import type { Script, ScriptCallbackInfo } from '@inth/sdk/engine';
+import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId, skipScript } from '../_shared/required-id';
-import { createScriptReuse } from '../_shared/reuse-script';
-import { resolveScriptUrl } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { isHostname } from '../_shared/hostname';
+import {
+	readId,
+	skipMissingId,
+	skipScript,
+} from '../_shared/required-id.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
-		piAId?: string;
-		piCId?: string;
+		piAId?: string | number;
+		piCId?: string | number;
 		piHostname?: string;
 		piDomain?: string;
 		pdt?: ((...args: unknown[]) => void) & { cq?: IArguments[] };
 	}
 }
 
-/** Account Engagement tracking with its consent queue. */
 export const pardotTrackingManifest = {
 	...vendorManifestContract,
-	category: 'marketing',
+	category: '{{category}}',
 	install: [
 		{
 			ifUndefined: false,
@@ -53,10 +61,18 @@ export const pardotTrackingManifest = {
 		},
 		{ args: ['hideConsentBanner', null], global: 'pdt', type: 'callGlobal' },
 		{ args: ['setOptIn', false], global: 'pdt', type: 'callGlobal' },
-		{ async: true, src: '{{scriptUrl}}', type: 'loadScript' },
+		{
+			async: true,
+			src: 'https://{{piDomain}}/pdt.js?aid={{piAId}}',
+			type: 'loadScript',
+		},
 	],
 	onConsentDenied: [
 		{ args: ['revokeConsent'], global: 'pdt', type: 'callGlobal' },
+	],
+	onConsentGranted: [
+		{ args: ['setOptIn', true], global: 'pdt', type: 'callGlobal' },
+		{ args: ['sendPageView'], global: 'pdt', type: 'callGlobal' },
 	],
 	onLoadGranted: [
 		{ args: ['setOptIn', true], global: 'pdt', type: 'callGlobal' },
@@ -70,6 +86,35 @@ export const pardotTrackingManifest = {
 		name: 'Salesforce Account Engagement',
 		privacyPolicyUrl: 'https://www.salesforce.com/company/privacy/',
 	},
+} as const satisfies VendorManifest;
+
+const pardotClassicManifest = {
+	...pardotTrackingManifest,
+	install: [
+		{
+			ifUndefined: false,
+			name: 'piAId',
+			type: 'setGlobal',
+			value: '{{piAId}}',
+		},
+		{
+			ifUndefined: false,
+			name: 'piCId',
+			type: 'setGlobal',
+			value: '{{piCId}}',
+		},
+		{
+			ifUndefined: false,
+			name: 'piHostname',
+			type: 'setGlobal',
+			value: '{{piDomain}}',
+		},
+		{ async: true, src: 'https://pi.pardot.com/pd.js', type: 'loadScript' },
+	],
+	onConsentDenied: [],
+	onConsentGranted: [],
+	onLoadGranted: [],
+	persistAfterConsentRevoked: undefined,
 } as const satisfies VendorManifest;
 
 export interface PardotTrackingOptions {
@@ -89,20 +134,69 @@ export interface PardotTrackingOptions {
 	scriptUrl?: string;
 }
 
-const reusePardotTracking = createScriptReuse<PardotTrackingOptions>();
+export const resolvePardotTrackingManifest =
+	function resolvePardotTrackingManifest({
+		category = 'marketing',
+		mode = 'consent',
+		piAId,
+		piCId,
+		piDomain,
+	}: {
+		category?: Script['category'];
+		mode?: 'consent' | 'classic';
+		piAId: string;
+		piCId: string;
+		piDomain: string;
+	}): ResolvedManifest {
+		return getCompiledManifest(
+			mode === 'classic' ? pardotClassicManifest : pardotTrackingManifest,
+			{
+				category,
+				piAId: Number(piAId),
+				piCId: Number(piCId),
+				piDomain: piDomain.toLowerCase(),
+			}
+		);
+	};
 
-interface PardotSdkLifecycle {
-	queue: IArguments[];
-	queueConsumed: boolean;
-	restoreConsent?: () => void;
-}
-
-const sdkLifecycles = new WeakMap<Document, PardotSdkLifecycle>();
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'pardotTracking',
+		{
+			mode: {
+				default: 'consent',
+				kind: 'enum',
+				label: 'Tracking mode',
+				values: ['consent', 'classic'],
+			},
+			piAId: {
+				example: '123456',
+				kind: 'id',
+				label: 'Account ID (piAId)',
+				pattern: '^[1-9][0-9]{0,14}$',
+				required: true,
+			},
+			piCId: {
+				example: '654321',
+				kind: 'id',
+				label: 'Campaign ID (piCId)',
+				pattern: '^[1-9][0-9]{0,14}$',
+				required: true,
+			},
+			piDomain: {
+				example: 'go.example.com',
+				kind: 'hostname',
+				label: 'Tracker hostname',
+				required: true,
+			},
+		},
+		resolvePardotTrackingManifest
+	);
 
 /**
- * Loads Account Engagement after the mapped consent is granted.
- * @param options - Account, campaign and tracker configuration.
- * @returns A gated script, or an inactive script for missing configuration.
+ * Loads Salesforce Account Engagement (Pardot) after marketing consent.
+ *
  * @example pardotTracking({ piAId: '123456', piCId: '654321', piDomain: 'go.example.com' });
  * @see https://developer.salesforce.com/docs/marketing/pardot/guide/tracking-and-consent-getting-started.html
  */
@@ -139,143 +233,28 @@ export const pardotTracking = function pardotTracking(
 	}
 	const domain = readId(
 		mode === 'classic'
-			? (options.piHostname ?? 'pi.pardot.com')
+			? (options.piHostname ?? options.piDomain ?? 'pi.pardot.com')
 			: options.piDomain
 	)?.toLowerCase();
 	if (!domain) {
 		return skipMissingId('pardotTracking', 'piDomain', skipped);
 	}
-	if (!/^[a-z\d](?:[a-z\d.-]*[a-z\d])?$/iu.test(domain)) {
+	if (!isHostname(domain)) {
 		return skipScript(
 			'pardotTracking: tracker domain must be a hostname',
 			skipped
 		);
 	}
-	const scriptUrl = resolveScriptUrl(
-		options.scriptUrl,
-		mode === 'classic'
-			? 'https://pi.pardot.com/pd.js'
-			: `https://${domain}/pdt.js?aid=${Number(piAId)}`
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolvePardotTrackingManifest({
+				category,
+				mode,
+				piAId,
+				piCId,
+				piDomain: domain,
+			})
+		),
+		options.scriptUrl
 	);
-	const create = (config: PardotTrackingOptions): Script => {
-		const manifest: VendorManifest =
-			mode === 'classic'
-				? {
-						...pardotTrackingManifest,
-						install: [
-							{
-								ifUndefined: false,
-								name: 'piAId',
-								type: 'setGlobal',
-								value: '{{piAId}}',
-							},
-							{
-								ifUndefined: false,
-								name: 'piCId',
-								type: 'setGlobal',
-								value: '{{piCId}}',
-							},
-							{
-								ifUndefined: false,
-								name: 'piHostname',
-								type: 'setGlobal',
-								value: '{{piDomain}}',
-							},
-							{ async: true, src: '{{scriptUrl}}', type: 'loadScript' },
-						],
-						onConsentDenied: [],
-						onLoadGranted: [],
-						persistAfterConsentRevoked: undefined,
-					}
-				: pardotTrackingManifest;
-		const script = resolveManifest(manifest, {
-			piAId: Number(piAId),
-			piCId: Number(piCId),
-			piDomain: domain,
-			scriptUrl,
-		});
-		if (mode === 'classic') {
-			return { ...script, category: config.category ?? 'marketing' };
-		}
-		let hasConsent = false;
-		let loaded = false;
-		let started = false;
-		let sdkLifecycle: PardotSdkLifecycle | undefined;
-		const restoreConsent = () => {
-			if (loaded && hasConsent && started) {
-				window.pdt?.('setOptIn', true);
-			}
-		};
-		const grant = (info: ScriptCallbackInfo): void => {
-			if (loaded && hasConsent && info.element?.isConnected && !started) {
-				started = true;
-				script.onLoad?.(info);
-			}
-		};
-		return {
-			...script,
-			category: config.category ?? 'marketing',
-			onBeforeLoad(info) {
-				({ hasConsent } = info);
-				if (hasConsent) {
-					script.onBeforeLoad?.(info);
-					sdkLifecycle = sdkLifecycles.get(document);
-					if (!sdkLifecycle) {
-						sdkLifecycle = { queue: [], queueConsumed: false };
-						sdkLifecycles.set(document, sdkLifecycle);
-					}
-					sdkLifecycle.queue = window.pdt?.cq?.slice() ?? [];
-					sdkLifecycle.queueConsumed = false;
-					sdkLifecycle.restoreConsent = restoreConsent;
-					const lifecycle = sdkLifecycle;
-					// A disposed download can still execute after a replacement loads.
-					// Every execution after the first needs its own tracker configuration.
-					info.element?.addEventListener(
-						'load',
-						() => {
-							if (lifecycle.queueConsumed) {
-								for (const args of lifecycle.queue) {
-									window.pdt?.(...Array.from(args));
-								}
-							}
-							lifecycle.queueConsumed = true;
-							lifecycle.restoreConsent?.();
-						},
-						{ once: true }
-					);
-				}
-			},
-			onConsentChange(info) {
-				({ hasConsent } = info);
-				if (!hasConsent) {
-					started = false;
-				}
-				script.onConsentChange?.(info);
-				grant(info);
-			},
-			onDispose() {
-				if (sdkLifecycle?.restoreConsent === restoreConsent) {
-					sdkLifecycle.restoreConsent = undefined;
-				}
-			},
-			onLoad(info) {
-				loaded = true;
-				if (info.hasConsent) {
-					grant(info);
-				}
-			},
-		};
-	};
-	return mode === 'classic'
-		? create(options)
-		: reusePardotTracking(
-				{
-					category,
-					piAId: Number(piAId),
-					piCId: Number(piCId),
-					piDomain: domain,
-					scriptUrl,
-				},
-				create
-			);
 };

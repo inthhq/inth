@@ -26,7 +26,6 @@
                                       false only when the app starts the core
                                       itself before React Native initializes -->
       <!-- #region docs:bare-android-configuration title="AndroidManifest.xml application entries" -->
-      <meta-data android:name="com.inth.POLICY_RESOURCE" android:value="inth-policy.json" />
       <meta-data
         android:name="com.inth.BACKEND_URL"
         android:value="https://example-inth.inth.app/" />
@@ -35,7 +34,7 @@
            four dialog rows on web and on mobile. -->
       <meta-data
         android:name="com.inth.CATEGORIES"
-        android:value="necessary, functionality, measurement, marketing" />
+        android:value="necessary, functionality, analytics, marketing" />
       <!-- #endregion docs:bare-android-configuration -->
       <activity
         android:name=".MainActivity"

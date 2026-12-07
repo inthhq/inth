@@ -7,7 +7,7 @@ icon: chart-line
 group: integrations
 ---
 
-The `luckyOrange` helper waits for `measurement` consent before creating `window.LOQ`, loading Lucky Orange, and calling `LO.privacy.setConsentStatus(true)`. On withdrawal, it calls `setConsentStatus(false)` and relies on Inth's default page reload to stop active recording code.
+The `luckyOrange` helper waits for `analytics` consent before creating `window.LOQ`, loading Lucky Orange, and calling `LO.privacy.setConsentStatus(true)`. On withdrawal, it calls `setConsentStatus(false)` and relies on Inth's default page reload to stop active recording code.
 
 ## Configure Lucky Orange
 
@@ -24,7 +24,7 @@ Turn on **Require Consent** in your Lucky Orange dashboard so Lucky Orange waits
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `siteId` | Required | Site ID, trimmed and URL-encoded into the default loader URL. Missing or blank values log an error and skip loading. |
-| `category` | `measurement` | Consent category or condition required before the loader runs. |
+| `category` | `analytics` | Consent category or condition required before the loader runs. |
 | `scriptUrl` | `https://tools.luckyorange.com/core/lo.js?site-id=<siteId>` | Custom or proxied loader URL. Blank values use the default. |
 
 A proxied `scriptUrl` must keep `lo.js` in its path because Lucky Orange finds the site ID from script URLs containing that filename. Renamed proxy paths are untested.
@@ -45,7 +45,7 @@ Lucky Orange writes `lo-domain-check`, `lo-opt-out`, `lo-uid`, and `lo-visits` c
 
 ## Verify Lucky Orange
 
-Filter DevTools Network by `luckyorange.com`. Before consent, and with only an unrelated category allowed, confirm no loader, `LOQ`, `LO`, cookies, or storage entries appear. Allow `measurement`, wait for the privacy module, and check that `LO.privacy.getConsentStatus()` returns `true`. Withdraw consent and confirm the page reloads with Lucky Orange blocked.
+Filter DevTools Network by `luckyorange.com`. Before consent, and with only an unrelated category allowed, confirm no loader, `LOQ`, `LO`, cookies, or storage entries appear. Allow `analytics`, wait for the privacy module, and check that `LO.privacy.getConsentStatus()` returns `true`. Withdraw consent and confirm the page reloads with Lucky Orange blocked.
 
 With `reloadOnConsentRevoked: false`, withdraw while the loader downloads to confirm no late callback grants consent, and check recording state after withdrawal and re-grant with **Require Consent** enabled. If the console logs `luckyOrange: privacy initialization failed.`, Lucky Orange received no consent status.
 

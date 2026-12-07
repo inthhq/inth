@@ -4,10 +4,12 @@ import {
 	useConsents,
 	useLocation,
 	useModel,
-	usePolicyRule,
-	usePolicyResolution,
 	useSetActiveUI,
 } from '@inth/tanstack-start';
+import {
+	useConsentSession,
+	useFirstLayer,
+} from '@inth/tanstack-start/headless';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { IabSurfaces } from '../demo/iab-surfaces';
@@ -20,8 +22,8 @@ const HomePage = () => {
 	const location = useLocation();
 	const marketingAllowed = useConsent('marketing');
 	const model = useModel();
-	const policy = usePolicyRule();
-	const policyDecision = usePolicyResolution();
+	const session = useConsentSession();
+	const firstLayer = useFirstLayer();
 	const setActiveUI = useSetActiveUI();
 
 	const granted = Object.entries(consents)
@@ -61,12 +63,10 @@ const HomePage = () => {
 							{location?.regionCode ? ` / ${location.regionCode}` : ''}
 						</code>
 					</dd>
-					<dt>Policy pack</dt>
+					<dt>Policy</dt>
 					<dd>
 						<code data-testid="policy-id">
-							{policyDecision.status === 'matched'
-								? policyDecision.policyId
-								: policyDecision.status}
+							{session?.view?.policy.hash ?? 'pending'}
 						</code>
 					</dd>
 					<dt>Policy model</dt>
@@ -75,7 +75,7 @@ const HomePage = () => {
 					</dd>
 					<dt>Consent surface</dt>
 					<dd>
-						<code data-testid="ui-mode">{policy.prompt}</code>
+						<code data-testid="ui-mode">{firstLayer}</code>
 					</dd>
 				</dl>
 			</section>

@@ -1,0 +1,43 @@
+---
+title: ConsentBannerTrigger
+description: Show a floating, draggable button in Nuxt that reopens Inth preferences and configure its corner, size, and icon.
+group: frameworks
+---
+
+Enable a persistent floating button in Nuxt so visitors can reopen privacy
+preferences from any page.
+
+## Turn on the trigger in `nuxt.config.ts`
+
+Enable `showTrigger` under `inth` in `nuxt.config.ts` so `InthProvider` renders
+the trigger automatically:
+
+{/* example: fragment */}
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+	inth: { showTrigger: true, triggerDefaultPosition: 'bottom-left' },
+});
+```
+
+`@inth/nuxt` also registers `ConsentBannerTrigger` globally, so you can render
+it directly when composing surfaces without `InthProvider`:
+
+<include src="../../../shared/examples/nuxt/consent-surfaces.mdx" />
+
+<import src="../../../shared/vue/components/consent-banner-trigger.mdx#behavior" />
+
+<import src="../../../shared/vue/components/consent-banner-trigger.mdx#options" />
+
+Configure trigger options under `inth` in `nuxt.config.ts` or
+`app/app.config.ts`.
+
+<import src="../../../shared/vue/components/consent-banner-trigger.mdx#accessibility" />
+
+<import src="../../../shared/vue/components/consent-banner-trigger.mdx#verify" />
+
+## Next steps
+
+- [PrivacyChoicesLink](/docs/frameworks/nuxt/components/privacy-choices-link):
+  render an inline footer link instead.
+- [Nuxt module](/docs/frameworks/nuxt/module): inspect every module option.

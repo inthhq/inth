@@ -3294,10 +3294,204 @@
 							"type": "boolean"
 						},
 						"description": "Each consent category the person answered, and whether they grant it now. A category they never answered, or whose grant has run out, is left out: your policy’s default applies to it."
+					},
+					"optOut": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"advertising": {
+										"type": "boolean"
+									},
+									"limitSensitive": {
+										"type": "boolean"
+									},
+									"recordedAt": {
+										"type": "integer",
+										"minimum": 0,
+										"maximum": 8640000000000000
+									},
+									"rights": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										}
+									},
+									"sale": {
+										"type": "boolean"
+									}
+								},
+								"required": [
+									"advertising",
+									"limitSensitive",
+									"recordedAt",
+									"rights",
+									"sale"
+								]
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Effective opt-out state across the person and their linked devices, or null when no opt-out is held."
+					},
+					"sync": {
+						"type": "object",
+						"properties": {
+							"checkedAt": {
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 8640000000000000,
+								"description": "Server clock when this snapshot was read, in epoch milliseconds."
+							},
+							"choices": {
+								"type": "object",
+								"propertyNames": {
+									"type": "string"
+								},
+								"additionalProperties": {
+									"type": "object",
+									"properties": {
+										"basis": {
+											"oneOf": [
+												{
+													"type": "object",
+													"properties": {
+														"fingerprint": {
+															"type": "string",
+															"minLength": 1
+														},
+														"kind": {
+															"const": "choice-v1"
+														}
+													},
+													"required": [
+														"fingerprint",
+														"kind"
+													]
+												},
+												{
+													"type": "object",
+													"properties": {
+														"kind": {
+															"const": "legacy-v2"
+														},
+														"materialFingerprint": {
+															"type": "string",
+															"minLength": 1
+														}
+													},
+													"required": [
+														"kind"
+													]
+												}
+											]
+										},
+										"confirmedAt": {
+											"type": "integer",
+											"minimum": 0,
+											"maximum": 8640000000000000
+										},
+										"expiresAt": {
+											"type": "integer",
+											"minimum": 0,
+											"maximum": 8640000000000000
+										},
+										"value": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"basis",
+										"confirmedAt",
+										"value"
+									]
+								}
+							},
+							"externalId": {
+								"type": "string"
+							},
+							"optIn": {
+								"type": "object",
+								"propertyNames": {
+									"type": "string"
+								},
+								"additionalProperties": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 8640000000000000
+								},
+								"description": "The latest time this person opted back in to each opt-out right, in epoch milliseconds on the server clock. A right with no opt-in is left out."
+							},
+							"optOut": {
+								"anyOf": [
+									{
+										"type": "object",
+										"properties": {
+											"method": {
+												"type": "string"
+											},
+											"recordedAt": {
+												"type": "integer",
+												"minimum": 0,
+												"maximum": 8640000000000000
+											},
+											"rights": {
+												"type": "array",
+												"items": {
+													"type": "string"
+												}
+											}
+										},
+										"required": [
+											"method",
+											"recordedAt",
+											"rights"
+										]
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"vendors": {
+								"type": "object",
+								"propertyNames": {
+									"type": "string"
+								},
+								"additionalProperties": {
+									"type": "object",
+									"properties": {
+										"confirmedAt": {
+											"type": "integer",
+											"minimum": 0,
+											"maximum": 8640000000000000
+										},
+										"value": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"confirmedAt",
+										"value"
+									]
+								}
+							}
+						},
+						"required": [
+							"checkedAt",
+							"choices",
+							"externalId",
+							"optOut",
+							"vendors"
+						],
+						"description": "Cross-domain sync snapshot for the person, passed to the browser provider as userConsent."
 					}
 				},
 				"required": [
-					"categories"
+					"categories",
+					"optOut",
+					"sync"
 				]
 			},
 			"ConsentInitResponse": {
@@ -4030,6 +4224,11 @@
 											"policy": {
 												"type": "string",
 												"minLength": 1
+											},
+											"presentation": {
+												"type": "string",
+												"minLength": 1,
+												"description": "The rule's surface, hashed in the presentation domain. Present only when policy.surface is."
 											}
 										},
 										"required": [
@@ -4144,7 +4343,7 @@
 														"experience",
 														"functionality",
 														"marketing",
-														"measurement"
+														"analytics"
 													],
 													"type": "string"
 												}
@@ -4162,7 +4361,7 @@
 																		"experience",
 																		"functionality",
 																		"marketing",
-																		"measurement"
+																		"analytics"
 																	],
 																	"type": "string"
 																}
@@ -4225,7 +4424,7 @@
 														"experience",
 														"functionality",
 														"marketing",
-														"measurement"
+														"analytics"
 													],
 													"type": "string"
 												}
@@ -4236,6 +4435,99 @@
 													"permissive"
 												],
 												"type": "string"
+											},
+											"surface": {
+												"type": "object",
+												"properties": {
+													"blocking": {
+														"enum": [
+															"forbidden",
+															"allowed",
+															"required"
+														],
+														"type": "string",
+														"description": "Hard constraint on blocking the page until a choice. required needs a choice prompt outside the opt-out model."
+													},
+													"container": {
+														"oneOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"position": {
+																		"enum": [
+																			"start",
+																			"end",
+																			"center"
+																		],
+																		"type": "string",
+																		"description": "Defaults to start. start and end follow the page’s writing direction: on a right-to-left page start is the bottom-right corner."
+																	},
+																	"type": {
+																		"const": "card"
+																	}
+																},
+																"required": [
+																	"type"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "object",
+																"properties": {
+																	"edge": {
+																		"enum": [
+																			"bottom",
+																			"top"
+																		],
+																		"type": "string",
+																		"description": "Defaults to bottom."
+																	},
+																	"type": {
+																		"const": "banner"
+																	}
+																},
+																"required": [
+																	"type"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "object",
+																"properties": {
+																	"side": {
+																		"enum": [
+																			"bottom",
+																			"top",
+																			"start",
+																			"end"
+																		],
+																		"type": "string",
+																		"description": "Defaults to bottom. start and end are the inline sides and follow the page’s writing direction."
+																	},
+																	"type": {
+																		"const": "drawer"
+																	}
+																},
+																"required": [
+																	"type"
+																],
+																"additionalProperties": false
+															}
+														],
+														"description": "Container the prompt uses when the host's presentation picks none."
+													},
+													"edgeStyle": {
+														"enum": [
+															"inset",
+															"flush"
+														],
+														"type": "string",
+														"description": "Edge style when the host's presentation picks none."
+													}
+												},
+												"required": [],
+												"additionalProperties": false,
+												"description": "Layout defaults and blocking constraint. Absent when the rule sets none. Never part of the policy, choice or notice fingerprints."
 											},
 											"validity": {
 												"type": "object",
@@ -4423,7 +4715,7 @@
 												},
 												"required": []
 											},
-											"measurement": {
+											"analytics": {
 												"type": "object",
 												"properties": {
 													"description": {
@@ -4772,6 +5064,11 @@
 										"policy": {
 											"type": "string",
 											"minLength": 1
+										},
+										"presentation": {
+											"type": "string",
+											"minLength": 1,
+											"description": "The rule's surface, hashed in the presentation domain. Present only when policy.surface is."
 										}
 									},
 									"required": [
@@ -4920,7 +5217,7 @@
 													"experience",
 													"functionality",
 													"marketing",
-													"measurement"
+													"analytics"
 												],
 												"type": "string"
 											}
@@ -4938,7 +5235,7 @@
 																	"experience",
 																	"functionality",
 																	"marketing",
-																	"measurement"
+																	"analytics"
 																],
 																"type": "string"
 															}
@@ -5001,7 +5298,7 @@
 													"experience",
 													"functionality",
 													"marketing",
-													"measurement"
+													"analytics"
 												],
 												"type": "string"
 											}
@@ -5012,6 +5309,99 @@
 												"permissive"
 											],
 											"type": "string"
+										},
+										"surface": {
+											"type": "object",
+											"properties": {
+												"blocking": {
+													"enum": [
+														"forbidden",
+														"allowed",
+														"required"
+													],
+													"type": "string",
+													"description": "Hard constraint on blocking the page until a choice. required needs a choice prompt outside the opt-out model."
+												},
+												"container": {
+													"oneOf": [
+														{
+															"type": "object",
+															"properties": {
+																"position": {
+																	"enum": [
+																		"start",
+																		"end",
+																		"center"
+																	],
+																	"type": "string",
+																	"description": "Defaults to start. start and end follow the page’s writing direction: on a right-to-left page start is the bottom-right corner."
+																},
+																"type": {
+																	"const": "card"
+																}
+															},
+															"required": [
+																"type"
+															],
+															"additionalProperties": false
+														},
+														{
+															"type": "object",
+															"properties": {
+																"edge": {
+																	"enum": [
+																		"bottom",
+																		"top"
+																	],
+																	"type": "string",
+																	"description": "Defaults to bottom."
+																},
+																"type": {
+																	"const": "banner"
+																}
+															},
+															"required": [
+																"type"
+															],
+															"additionalProperties": false
+														},
+														{
+															"type": "object",
+															"properties": {
+																"side": {
+																	"enum": [
+																		"bottom",
+																		"top",
+																		"start",
+																		"end"
+																	],
+																	"type": "string",
+																	"description": "Defaults to bottom. start and end are the inline sides and follow the page’s writing direction."
+																},
+																"type": {
+																	"const": "drawer"
+																}
+															},
+															"required": [
+																"type"
+															],
+															"additionalProperties": false
+														}
+													],
+													"description": "Container the prompt uses when the host's presentation picks none."
+												},
+												"edgeStyle": {
+													"enum": [
+														"inset",
+														"flush"
+													],
+													"type": "string",
+													"description": "Edge style when the host's presentation picks none."
+												}
+											},
+											"required": [],
+											"additionalProperties": false,
+											"description": "Layout defaults and blocking constraint. Absent when the rule sets none. Never part of the policy, choice or notice fingerprints."
 										},
 										"validity": {
 											"type": "object",
@@ -5402,7 +5792,7 @@
 										],
 										"additionalProperties": false
 									},
-									"measurement": {
+									"analytics": {
 										"type": "object",
 										"properties": {
 											"basis": {
@@ -5479,7 +5869,7 @@
 								"experience",
 								"functionality",
 								"marketing",
-								"measurement"
+								"analytics"
 							],
 							"type": "string"
 						}
@@ -6403,7 +6793,7 @@
 							"necessary",
 							"functionality",
 							"experience",
-							"measurement",
+							"analytics",
 							"marketing"
 						],
 						"type": "string"

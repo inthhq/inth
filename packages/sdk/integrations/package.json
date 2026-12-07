@@ -1,7 +1,7 @@
 {
 	"name": "@inth/integrations",
-	"version": "0.0.0-alpha.0",
-	"description": "Consent-aware integrations for Inth: 40+ analytics, advertising and chat tools, including GTM, GA4 and Meta Pixel, with Google Consent Mode v2 and script gating.",
+	"version": "1.0.0",
+	"description": "Consent-aware integrations for Inth: 70+ analytics, advertising and chat tools, including GTM, GA4 and Meta Pixel, with Google Consent Mode v2 and script gating.",
 	"keywords": [
 		"adobe-analytics",
 		"adroll",
@@ -42,6 +42,7 @@
 		"posthog",
 		"privacy",
 		"rb2b",
+		"revnu",
 		"rudderstack",
 		"script-loader",
 		"sentry",
@@ -66,10 +67,14 @@
 	"files": [
 		"dist",
 		"dist-types",
-		"!dist-types/**/__tests__/**",
 		"AGENTS.md",
 		"docs",
-		"SKILL.md"
+		"SKILL.md",
+		"!**/__tests__/**",
+		"!**/__mocks__/**",
+		"!**/*.test.*",
+		"!**/*.spec.*",
+		"!**/*.stories.*"
 	],
 	"type": "module",
 	"sideEffects": false,
@@ -187,6 +192,11 @@
 			"types": "./dist-types/vendors/analytics/promptwatch.d.ts",
 			"import": "./dist/vendors/analytics/promptwatch.js",
 			"default": "./dist/vendors/analytics/promptwatch.js"
+		},
+		"./revnu": {
+			"types": "./dist-types/vendors/analytics/revnu.d.ts",
+			"import": "./dist/vendors/analytics/revnu.js",
+			"default": "./dist/vendors/analytics/revnu.js"
 		},
 		"./sentry": {
 			"types": "./dist-types/vendors/analytics/sentry.d.ts",
@@ -312,6 +322,11 @@
 			"types": "./dist-types/events.d.ts",
 			"import": "./dist/events.js",
 			"default": "./dist/events.js"
+		},
+		"./remote": {
+			"types": "./dist-types/remote.d.ts",
+			"import": "./dist/remote.js",
+			"default": "./dist/remote.js"
 		},
 		"./hubspot": {
 			"types": "./dist-types/vendors/analytics/hubspot.d.ts",
@@ -455,8 +470,7 @@
 		}
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "rslib build && node ../../../scripts/normalize-dist-types.mjs",

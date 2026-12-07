@@ -1,153 +1,68 @@
-import type { InitOutput, PolicyRule } from '@inth/sdk/schema/types';
+import { policies } from '@inth/sdk/session';
+import { createSessionTestingTransport } from '@inth/sdk/testing';
 import type { App } from 'vue';
-import { onUnmounted, provide } from 'vue';
-
-// The hosted transport itself, with a fetch that answers from the fixtures.
-import { hosted } from '../../../packages/sdk/core/src/transports/mode';
-import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 import {
-	resolvePolicyRules,
-	writePolicyResolutionWire,
-} from '../../../packages/sdk/schema/src/types';
-import { enTranslations } from '../../../packages/sdk/translations/src';
+	getCurrentInstance,
+	h,
+	onUnmounted,
+	provide,
+	render,
+	watch,
+} from 'vue';
+
+import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 import { consentConfigKey } from '../../../packages/sdk/vue/src/runtime/composables/config';
 import type { ConsentConfig } from '../../../packages/sdk/vue/src/runtime/config';
-import { createVueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/kernel';
-import type { VueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/kernel';
+import { createVueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/create-vue-consent-kernel-context';
+import { SessionRequiredLinks } from '../../../packages/sdk/vue/src/runtime/session-parts';
 import {
 	symbolActiveUI,
 	symbolConsent,
 	symbolInit,
 	symbolKernel,
 	symbolKernelContext,
+	symbolSessionPromptPending,
+	symbolSessionSurface,
 	symbolSnapshot,
-} from '../../../packages/sdk/vue/src/runtime/utils/symbols';
+} from '../../../packages/sdk/vue/src/runtime/utils/consent-symbols.model';
+import type { VueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/vue-consent-kernel-context.model';
 import {
-	storybookChoiceRecord,
-	storybookIABPolicy,
 	storybookIABPresentation,
-	storybookPolicy,
 	storybookPresentation,
 } from '../../storybook-consent-policy';
+import {
+	createStorybookSessionFactory,
+	isAccountOptOutSeed,
+	seedStorybookSessionKernel,
+	STORYBOOK_ACCOUNT_USER,
+} from '../../storybook-session-policy';
+import type {
+	StorybookOptOutSeedKind,
+	StorybookSessionOptions,
+} from '../../storybook-session-policy';
 
-type StoryActiveUI = 'banner' | 'manager' | null;
+const sessionFactory = createStorybookSessionFactory({
+	createSessionTestingTransport,
+	policies,
+});
 
-export const storybookInit: InitOutput = {
-	branding: 'inth',
-	location: {
-		countryCode: 'DE',
-		regionCode: null,
-	},
-	policyResolution: writePolicyResolutionWire(
-		resolvePolicyRules({
-			countryCode: 'DE',
-			regionCode: null,
-			rules: [storybookPolicy],
-		})
-	),
-	translations: {
-		language: 'en',
-		translations: enTranslations,
-	},
-};
+export const createStorybookSessionContract = sessionFactory.createContract;
 
-/**
- * The IAB variant of {@link storybookInit}.
- *
- * Same policy shape with `model: 'iab'` and the vendor list the React and
- * Svelte IAB stories mount, so the three surfaces have identical data to
- * render and the parity gate compares content, not fixtures.
- */
-export const storybookIABInit: InitOutput = {
-	...storybookInit,
-	cmpId: 160,
-	gvl: mockGVL,
-	policyResolution: writePolicyResolutionWire(
-		resolvePolicyRules({
-			countryCode: 'DE',
-			iabEnabled: true,
-			regionCode: null,
-			rules: [storybookIABPolicy],
-		})
-	),
-} as InitOutput;
-
-/**
- * The backend's answer to a save: the subject ID it went out under, or a
- * UUID for a c15t `sub_` ID, which the backend replaces.
- */
-export const storybookRecordAnswer = function storybookRecordAnswer(
-	request?: RequestInit
-): { recordId: string; subjectId: string } {
-	const { subjectId = '' } = JSON.parse(String(request?.body ?? '{}')) as {
-		subjectId?: string;
-	};
-	return {
-		recordId: '0193e5a8-8a00-7d3a-9b1c-6e3f8a0b1c2d',
-		subjectId: /^[\da-f]{8}-[\da-f]{4}-7/u.test(subjectId)
-			? subjectId
-			: '0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c',
-	};
-};
-
-const storybookFetch = function storybookFetch(): typeof fetch {
-	return ((input: RequestInfo | URL, request?: RequestInit) => {
-		const { pathname } = new URL(String(input), 'http://storybook.test');
-		if (pathname.endsWith('/v1/consent/init')) {
-			return new Response(JSON.stringify(storybookInit), {
-				headers: {
-					'content-type': 'application/json',
-				},
-				status: 200,
-			});
-		}
-		if (pathname.endsWith('/v1/consent/records')) {
-			return new Response(JSON.stringify(storybookRecordAnswer(request)), {
-				headers: {
-					'content-type': 'application/json',
-				},
-				status: 200,
-			});
-		}
-		return new Response('not found', { status: 404 });
-	}) as typeof fetch;
-};
+type StoryActiveUI = 'banner' | 'dialog' | null;
 
 export const storybookConsentConfig: ConsentConfig = {
 	consentCategories: [
 		'necessary',
 		'functionality',
-		'measurement',
+		'analytics',
 		'experience',
 		'marketing',
 	],
-	hideBranding: false,
+	iframeBlocker: false,
+	persistence: false,
 	presentation: storybookPresentation,
-	projectUrl: 'https://consent.example',
-
-	// Animations left ON to match the React/Svelte storybooks (their fixtures
-	// don't disable them) so the Vue stories showcase the real dialog +
-	// accordion motion. The parity-runner freezes animations itself via
-	// Playwright's `animations: 'disabled'`, so screenshots stay stable.
-	// No global `trapFocus`: the default banner is non-blocking in every
-	// adapter, and stories that need a blocking banner opt in themselves.
+	reloadOnConsentRevoked: false,
 } as ConsentConfig;
-
-/**
- * The stories' `hosted()` mode, answering from the story fixtures instead of
- * a backend.
- *
- * @param fetch - Answers the transport's requests.
- * @returns The mode a story's kernel context runs.
- */
-export const storybookMode = (
-	fetch: typeof globalThis.fetch = storybookFetch()
-) =>
-	hosted({
-		fetch,
-		projectUrl: 'https://consent.example',
-		property: 'consent.example',
-	});
 
 export const provideStorybookConsentContext =
 	function provideStorybookConsentContext(
@@ -163,6 +78,8 @@ export const provideStorybookConsentContext =
 			app.provide(symbolInit, context.init);
 			app.provide(symbolActiveUI, context.activeUI);
 			app.provide(symbolConsent, context.storedConsent);
+			app.provide(symbolSessionSurface, context.sessionSurface);
+			app.provide(symbolSessionPromptPending, context.promptPending);
 			return;
 		}
 
@@ -173,67 +90,182 @@ export const provideStorybookConsentContext =
 		provide(symbolInit, context.init);
 		provide(symbolActiveUI, context.activeUI);
 		provide(symbolConsent, context.storedConsent);
+		provide(symbolSessionSurface, context.sessionSurface);
+		provide(symbolSessionPromptPending, context.promptPending);
 	};
 
-/**
- * The notice variant of {@link storybookInit}: an opt-out rule whose first
- * layer only informs, so the banner renders dismiss plus the rights links.
- */
-const storybookNoticePolicy: PolicyRule = {
-	...storybookPolicy,
-	id: 'storybook-notice',
-	model: 'opt-out',
-	prompt: 'notice',
+const syncInitialState = function syncInitialState(
+	context: VueConsentKernelContext,
+	activeUI: StoryActiveUI,
+	seedOptions?: Pick<
+		StorybookSessionOptions,
+		'consents' | 'optOut' | 'withServices'
+	>
+): () => void {
+	let applied = false;
+	const stop = watch(
+		() => context.snapshot.value.policyPending,
+		(pending) => {
+			if (pending || applied) {
+				return;
+			}
+			applied = true;
+			stop();
+			void (async () => {
+				if (seedOptions) {
+					await seedStorybookSessionKernel(context.kernel, seedOptions);
+				}
+				if (activeUI === 'dialog') {
+					context.kernel.set.activeUI('dialog');
+				} else if (activeUI === null) {
+					context.sessionSurface.value?.controller.hideBanner();
+					context.kernel.set.activeUI('none');
+				}
+			})();
+		},
+		{ immediate: true }
+	);
+	return stop;
 };
 
-export const storybookNoticeInit: InitOutput = {
-	...storybookInit,
-	location: { countryCode: 'US', regionCode: 'CA' },
-	policyResolution: writePolicyResolutionWire(
-		resolvePolicyRules({
-			countryCode: 'US',
-			regionCode: 'CA',
-			rules: [storybookNoticePolicy],
-		})
-	),
+const placeLinksInOrder = function placeLinksInOrder(host: HTMLElement): void {
+	if (!host.firstElementChild || host.contains(document.activeElement)) {
+		return;
+	}
+	const trigger =
+		[...document.body.children].find(
+			(child) =>
+				child !== host &&
+				(child.matches('[data-inth-trigger]') ||
+					child.querySelector('[data-inth-trigger]') !== null)
+		) ?? null;
+	if (!host.isConnected || host.nextElementSibling !== trigger) {
+		document.body.insertBefore(host, trigger);
+	}
+};
+
+const mountStorybookRequiredLinks = function mountStorybookRequiredLinks(
+	context: VueConsentKernelContext,
+	config: ConsentConfig
+): () => void {
+	if (typeof document === 'undefined') {
+		return () => undefined;
+	}
+	const appContext = getCurrentInstance()?.appContext ?? null;
+	const host = document.createElement('div');
+	const vnode = h(SessionRequiredLinks, {
+		nonce: config.nonce,
+		surface: context.sessionSurface,
+	});
+	vnode.appContext = appContext;
+	render(vnode, host);
+	let mounted = false;
+	const observer = new MutationObserver(() => {
+		if (mounted) {
+			placeLinksInOrder(host);
+		}
+	});
+	const stop = watch(
+		context.promptPending,
+		(pending) => {
+			if (!pending && !mounted) {
+				mounted = true;
+				placeLinksInOrder(host);
+				observer.observe(document.body, { childList: true });
+			}
+		},
+		{ flush: 'post', immediate: true }
+	);
+	return () => {
+		stop();
+		observer.disconnect();
+		render(null, host);
+		host.remove();
+	};
+};
+
+export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
+	kind: StorybookOptOutSeedKind,
+	options: {
+		activeUI?: StoryActiveUI;
+		configOverrides?: Partial<ConsentConfig>;
+		sessionOptions?: StorybookSessionOptions;
+	} = {}
+) {
+	const gpc = kind === 'gpc' || kind === 'signal';
+	const isAccount = isAccountOptOutSeed(kind);
+	const sessionOpts: StorybookSessionOptions = {
+		gpc,
+		optOut: kind,
+		place: 'US-CA',
+		...options.sessionOptions,
+	};
+	const baseConfig: Record<string, unknown> = {
+		...storybookConsentConfig,
+		contract: createStorybookSessionContract(sessionOpts),
+	};
+	if (gpc) {
+		baseConfig.overrides = { gpc: true };
+	}
+	if (isAccount) {
+		baseConfig.user = STORYBOOK_ACCOUNT_USER;
+	}
+	const config: ConsentConfig = {
+		...baseConfig,
+		...options.configOverrides,
+	} as ConsentConfig;
+	const context = createVueConsentKernelContext({ config });
+	provideStorybookConsentContext(null, context, config);
+	const unmountLinks = mountStorybookRequiredLinks(context, config);
+	// A first layer the session still owes stays up, as React's provider
+	// leaves it: `null` would put it away before the story starts.
+	const stopWatch = syncInitialState(context, options.activeUI ?? 'banner', {
+		optOut: kind,
+	});
+	context.start();
+	onUnmounted(() => {
+		stopWatch();
+		unmountLinks();
+		context.dispose();
+	});
+	return context;
 };
 
 export const useStorybookConsent = function useStorybookConsent(
 	activeUI: StoryActiveUI,
 	configOverrides?: Partial<ConsentConfig>,
-	prefetch: InitOutput = storybookInit,
+	sessionOptions?: StorybookSessionOptions,
 	storedConsent?: Record<string, boolean>
 ) {
-	const config = configOverrides
-		? ({ ...storybookConsentConfig, ...configOverrides } as ConsentConfig)
-		: storybookConsentConfig;
-	// The story never starts the runtime, so persistence is not read; a
-	// stored choice goes in as initial records instead, the way a server
-	// prefetch would carry it.
-	const context = createVueConsentKernelContext({
-		config,
-		mode: storybookMode(),
-		prefetch,
-		producerContract: 1,
-		...(storedConsent && {
-			initialRecords: {
-				choice: storybookChoiceRecord(storedConsent),
-				now: Date.now(),
-			},
-		}),
-	});
-	context.activeUI.value = activeUI;
+	const consents = storedConsent ?? sessionOptions?.consents;
+	const sessionOpts: StorybookSessionOptions = {
+		consents,
+		place: 'DE',
+		...sessionOptions,
+	};
+	const config: ConsentConfig = {
+		...storybookConsentConfig,
+		contract: createStorybookSessionContract(sessionOpts),
+		...configOverrides,
+	} as ConsentConfig;
+	const context = createVueConsentKernelContext({ config });
 	provideStorybookConsentContext(null, context, config);
-	onUnmounted(() => context.dispose());
+	const unmountLinks = mountStorybookRequiredLinks(context, config);
+	const stopWatch = syncInitialState(context, activeUI, {
+		consents,
+		withServices: sessionOptions?.withServices,
+	});
+	context.start();
+	onUnmounted(() => {
+		stopWatch();
+		unmountLinks();
+		context.dispose();
+	});
 	return context;
 };
 
 /**
- * Provide an IAB kernel context to a story.
- *
- * @param activeUI - Which surface to open: `'banner'` or `'manager'`.
- * @param configOverrides - Config fields to override for this story.
- * @returns The kernel context, disposed when the story unmounts.
+ * Provide an IAB policies-session kernel context to a story.
  */
 export const useStorybookIABConsent = function useStorybookIABConsent(
 	activeUI: StoryActiveUI,
@@ -241,17 +273,18 @@ export const useStorybookIABConsent = function useStorybookIABConsent(
 ) {
 	const config: ConsentConfig = {
 		...storybookConsentConfig,
+		contract: createStorybookSessionContract({ iab: true, territory: 'DE' }),
 		iab: { cmpId: 160, gvl: mockGVL },
 		presentation: storybookIABPresentation,
 		...configOverrides,
-	};
-	const context = createVueConsentKernelContext({
-		config,
-		mode: storybookMode(),
-		prefetch: storybookIABInit,
-	});
-	context.activeUI.value = activeUI;
+	} as ConsentConfig;
+	const context = createVueConsentKernelContext({ config });
 	provideStorybookConsentContext(null, context, config);
-	onUnmounted(() => context.dispose());
+	const stopWatch = syncInitialState(context, activeUI);
+	context.start();
+	onUnmounted(() => {
+		stopWatch();
+		context.dispose();
+	});
 	return context;
 };

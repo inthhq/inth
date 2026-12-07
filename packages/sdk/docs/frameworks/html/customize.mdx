@@ -9,7 +9,7 @@ root CSS, layout options, legal links or your own HTML.
 
 ## See the designs
 
-See the [design gallery](/docs/customization/recipes) for five tested banner
+See the [design gallery](/docs/customization/recipes) for tested banner
 designs, including a custom bottom bar built on the headless script tag.
 
 ## Change colors, radius and fonts
@@ -21,7 +21,7 @@ Queue a `config` call with `ui.theme` before `inth.js`:
 Place the block in `<head>`. Because `inth.js` uses `defer`, inline scripts
 run before it starts. `theme` uses the same token object as every Inth
 package; [theme tokens](/docs/customization/tokens) lists every token. The
-banner, preference dialog and floating trigger all share these tokens.
+banner and preference dialog share these tokens.
 
 ## Add CSS inside the shadow root
 
@@ -70,38 +70,22 @@ to serve `dist/inth.css` as an external stylesheet.
 
 ## Change the banner's shape and position
 
-Configure `presentation.prompt`:
+Configure the banner's container, position, edge style, and blocking per
+region or as the site default in your policy in the Inth Dashboard. Host
+`presentation.prompt.container`, `edgeStyle`, and `blockUntilChoice` options
+are ignored by the policies session.
 
-{/* example: fragment */}
+<import src="../../shared/browser/client-options.mdx#containers" />
 
-```html
-<script>
-  window.inth = window.inth || [];
-  inth.push(['config', {
-    presentation: { prompt: { variant: 'bar', position: 'bottom' } },
-  }]);
-</script>
-```
-
-| `variant` | Positions |
-| --- | --- |
-| `floating` (default) | `bottom-left` (default), `bottom-right`, `top-left`, `top-right`, `bottom-center`, `top-center` |
-| `bar` | `bottom` (default), `top` |
-| `widget` | `bottom-right` (default), `bottom-left`, `top-left`, `top-right` |
-| `wall` | `center` |
-
-See [banner layout](/docs/frameworks/html/components/banner#change-the-layout)
-for button grouping. Where presentation conflicts with policy rules, the
-policy wins; see
-[keep behavior and appearance separate](/docs/customization/overview#keep-behavior-and-appearance-separate).
+See [keep behavior and appearance separate](/docs/customization/overview#keep-behavior-and-appearance-separate).
 
 ## Change the copy and language
 
-Override single banner strings with `ui.banner.title`, `description`,
-`acceptButtonText`, `rejectButtonText` or `customizeButtonText`; see
-[banner text](/docs/frameworks/html/components/banner#change-the-text). For
-shared wording and languages, see
-[translations](/docs/frameworks/html/translations).
+Banner copy comes from your policy in the Inth Dashboard. Host `ui.banner` text
+fields (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
+`customizeButtonText`) apply to the IAB banner only; the policies banner
+ignores them. For shared wording
+and languages, see [translations](/docs/frameworks/html/translations).
 
 The script bundles English only; other languages load from your Inth project,
 manifest or `i18n` messages. Add `data-language="de"` on the tag to force a
@@ -110,12 +94,10 @@ language.
 ## Show legal links
 
 Add `data-privacy-policy-url`, `data-cookie-policy-url` or `data-terms-url`
-to the tag to display links on both surfaces. To pick different links per
-surface, configure `legalLinks` in `config` and pass arrays to
-`ui.banner.legalLinks` and `ui.dialog.legalLinks` (`null` or `[]` hides
-them).
-
-Add `data-hide-branding` to remove the "Secured by" tag from both surfaces.
+to the tag to display links on both surfaces. To pick which links the banner
+shows, configure `legalLinks` in `config` and pass an array to
+`ui.banner.legalLinks` (`null` or `[]` hides them). `ui.dialog.legalLinks`
+applies to the IAB dialog only.
 
 ## Set dark mode and animation
 
@@ -123,8 +105,9 @@ Add `data-hide-branding` to remove the "Secured by" tag from both surfaces.
 (follows a `dark` or `inth-dark` class on `<html>`). See
 [dark mode](/docs/customization/dark-mode) for `ui.theme.dark` tokens.
 
-`data-disable-animation` disables banner and dialog transitions. By default,
-Inth respects `prefers-reduced-motion`; see
+`data-disable-animation` disables banner and dialog transitions in the IAB UI
+(`inth.iab.js`). The policies UI ignores it with a development warning. By
+default, Inth respects `prefers-reduced-motion`; see
 [motion and animation](/docs/customization/motion).
 
 ## Build your own banner
@@ -136,7 +119,6 @@ buttons. See [headless](/docs/frameworks/html/headless).
 ## Check it works
 
 1. Open the page in a private window and verify your colors and radius apply.
-2. Open the preference dialog (and floating trigger if enabled) to confirm
-   shared tokens apply.
+2. Open the preference dialog to confirm shared tokens apply.
 3. Toggle OS light/dark mode and confirm `data-color-scheme="system"`
    updates.

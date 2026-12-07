@@ -9,24 +9,32 @@ group: reference
 <section id="behavior">
   ## What IABConsentBanner renders
 
-  `IABConsentBanner` renders the IAB TCF first layer while `activeUI` is
-  `'banner'`, `iab` is enabled, and the visitor's policy uses the `iab` model
-  with a vendor list. `InthProvider` renders it automatically in place of
-  `ConsentBanner` under an IAB policy, so import it only when composing
-  surfaces yourself.
+  `IABConsentBanner` is the unified folding IAB TCF 2.4 consent surface. It
+  renders while `activeUI` is `'banner'` or `'dialog'`, `iab` is enabled, and
+  the visitor's policy uses the `iab` model with a vendor list. `InthProvider`
+  renders it automatically in place of `ConsentBanner` under an IAB policy, so
+  import it only when composing surfaces yourself.
 
-  The banner lists the purposes, stacks, and special features your vendors
-  use, with the vendor count as a link. Its footer shows Reject All, Accept
-  All, and Customize.
+  The collapsed banner lists the purposes, stacks, and special features your
+  vendors use, with the vendor count as a link. Its footer shows Reject All,
+  Accept All, and Customize.
 
   - Accept All and Reject All save an IAB choice and write the TC String after
     the Global Vendor List finishes loading. If the list fails to load, the
     banner stays open and grants nothing.
-  - Customize opens the IAB preference center on the Purposes tab.
-  - The vendor count link opens the Vendors tab.
+  - Customize unfolds the IAB preference center in place on the Purposes tab
+    (listing purposes, stacks, special features, and legitimate-interest
+    objections).
+  - The vendor count link unfolds the preference center on the Vendors tab
+    (listing every vendor, including custom vendors, with search and
+    per-vendor switches).
+  - Reopening preferences (`activeUI === 'dialog'`, such as via
+    `PrivacyChoicesLink` or `ConsentBannerTrigger`) opens the same banner
+    already expanded with a close control.
 
   Copy comes from the resolved IAB translations, and the component ships its
-  own styles.
+  own styles. To build a custom preference center, read and edit selections
+  with `useConsentIABSelection()` and persist them with `useConsentIABSave()`.
 </section>
 
 <section id="props">
@@ -35,6 +43,9 @@ group: reference
   | Prop | Type | Default | Behavior |
   | --- | --- | --- | --- |
   | `primaryButton` | `'reject' \| 'accept' \| 'customize'` | `'customize'` | Sets which action receives the primary button style. |
+  | `initialTab` | `'purposes' \| 'vendors'` | `'purposes'` | Initial active tab when the preference center expands. |
+  | `scrollLock`, `trapFocus` | `boolean` | the config's `scrollLock` and `trapFocus`, then `presentation` | Block the page while the banner is up: backdrop, scroll lock and focus trap. `false` in either turns blocking off. `presentation.prompt.blockUntilChoice` (or `presentation.preferences.blocking` when reopened) wins over both. |
+  | `disableAnimation` | `boolean` | the config's `disableAnimation` | Skips enter and exit animations. |
 
   Keep Accept All and Reject All at equal prominence unless legal review
   specifies otherwise.
@@ -43,10 +54,12 @@ group: reference
 <section id="accessibility">
   ## Accessibility and styling
 
-  The banner renders in `document.body`. When blocking, it renders as a
-  `dialog` with `aria-modal="true"` and traps focus; otherwise it renders as a
-  `region`. `components['iab-banner']` binds attributes to parts including
-  `root`, `card`, `title`, `purposeList`, `partnersLink`, and `footer`.
-  `iabBannerHideBranding` hides the "Secured by" tag, and `iabBannerModels`
+  The banner renders in `document.body`. When blocking or reopened as
+  preferences, it renders as a `dialog` (with `aria-modal="true"` while
+  blocking) and traps focus; otherwise it renders as a `region`.
+  `components['iab-banner']` binds attributes to parts including `root`,
+  `card`, `title`, `purposeList`, `partnersLink`, and `footer`.
+  `components['iab-purpose-item']`, `components['iab-stack-item']`, and
+  `components['iab-vendor-list']` target expanded row parts. `iabBannerModels`
   limits which policy models display it.
 </section>

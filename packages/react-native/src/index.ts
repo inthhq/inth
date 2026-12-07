@@ -32,7 +32,7 @@
  * } from '@inth/react-native';
  *
  * function Analytics() {
- *     const allowed = useConsent('measurement');
+ *     const allowed = useConsent('analytics');
  *
  *     return allowed ? <VendorInit /> : null;
  * }
@@ -41,12 +41,13 @@
 
 export {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentIabDrawer,
 	ConsentPreferences,
+	OptOutConfirmation,
+	PrivacyChoicesLink,
 	CONSENT_APPEARANCES,
 	CONSENT_COLOR_SCHEMES,
 	CONSENT_FIRST_LAYERS,
+	CONSENT_PRESENTATIONS,
 	CONSENT_SAVE_PLACEMENTS,
 	CONSENT_THEME_PARTS,
 	consentColorsFor,
@@ -55,7 +56,6 @@ export {
 	isConsentThemePart,
 	resolveConsentColorScheme,
 	resolveConsentTypeRoles,
-	seedConsentIabSelection,
 	useConsentStyles,
 } from './components';
 export type {
@@ -63,29 +63,12 @@ export type {
 	ConsentAppearance,
 	ConsentColorScheme,
 	ConsentFirstLayer,
+	ConsentPresentation,
 	ConsentSavePlacement,
-	ConsentDialogProps,
 	ConsentPartStyles,
 	ConsentPreferencesProps,
-	ConsentIabCopy,
-	ConsentIabCopyOverrides,
-	ConsentIabDialogData,
-	ConsentIabDisplayConsentRow,
-	ConsentIabDisplayModel,
-	ConsentIabDrawerRootProps,
-	ConsentIabDisplayRow,
-	ConsentIabDisplayRowKind,
-	ConsentIabDisplayStackRow,
-	ConsentIabDisplayToggle,
-	ConsentIabInitialSelection,
-	ConsentIabProcessedFeature,
-	ConsentIabProcessedPurpose,
-	ConsentIabProcessedSpecialFeature,
-	ConsentIabProcessedStack,
-	ConsentIabProcessedVendor,
-	ConsentIabSelection,
-	ConsentIabTab,
-	ConsentIabVendorId,
+	OptOutConfirmationProps,
+	PrivacyChoicesLinkProps,
 	ConsentStyles,
 	ConsentTheme,
 	ConsentNativeSlot,
@@ -127,7 +110,27 @@ export {
 	useSaveConsents,
 	useSetOverrides,
 } from './hooks';
-export type { ConsentActions, SaveConsentsInput } from './hooks';
+export type {
+	ConsentActions,
+	SaveConsentsInput,
+	SaveConsentsOptions,
+} from './hooks';
+export {
+	useConsentSession,
+	useContinue,
+	useControl,
+	useEnvelope,
+	useHas,
+	useSessionText,
+} from './hooks';
+export type { ConsentControl, ContinueOptions } from './hooks';
+export type {
+	ConsentSession,
+	HasTarget,
+	PressOptions,
+	SessionGateResult,
+} from './session/types';
+export type { SessionSlotText, SessionText } from './session/session-text';
 export { ConsentDraftProvider, useConsentDraft } from './draft';
 export {
 	useAdTechProviderConsent,
@@ -150,6 +153,16 @@ export { useConsentStatus } from './hooks';
 export { useConsentSafeArea } from './hooks';
 export type { ConsentSafeArea } from './hooks';
 export { useConsent, useConsentDecision } from './hooks';
+export { useConsentEvents } from './hooks';
+export { useOptIn, useOptOut, useOptOutState } from './hooks';
+export {
+	useAdTechProviderAllowed,
+	useCodeVendors,
+	useIABVendorAllowed,
+	useSetAge,
+} from './hooks';
+export type { CodeVendorsHandle } from './hooks';
+export type { ConsentEventHandlers } from './hooks';
 export { useIsTrackingAllowed, useTrackingAuthorization } from './hooks';
 export { useTrackingRequest } from './hooks';
 export type {
@@ -162,7 +175,7 @@ export {
 	isAdditionalInformationPause,
 	MAX_TRACKING_REQUEST_TURNS,
 	mayAskPlatformAgain,
-} from './lib/tracking-journey';
+} from './tracking/tracking-journey.model';
 export {
 	denyAllSnapshot,
 	INVALID_NATIVE_SNAPSHOT_CODE,
@@ -170,7 +183,7 @@ export {
 export {
 	isPlatformTrackingSatisfied,
 	isTrackingPermitted,
-} from './lib/tracking';
+} from './tracking/tracking-permission.model';
 export {
 	categoryDecision,
 	isCategoryAllowed,
@@ -180,8 +193,11 @@ export {
 	isStatusPromptOwed,
 	selectConsentStatus,
 	shallowEqual,
-} from './lib/selectors';
-export type { ConsentDecision, ConsentStatus } from './lib/selectors';
+} from './lib/consent-selectors.model';
+export type {
+	ConsentDecision,
+	ConsentStatus,
+} from './lib/consent-selectors.model';
 export {
 	InthProtocolMismatchError,
 	createConsentClient,

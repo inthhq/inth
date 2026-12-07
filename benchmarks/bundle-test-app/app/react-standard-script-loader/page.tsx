@@ -2,7 +2,6 @@
 
 import { benchPolicy } from '@inth/benchmarking/bench-policy';
 import { ConsentBanner } from '@inth/react/consent-banner';
-import { ConsentDialog } from '@inth/react/consent-dialog';
 import { ConsentWidget } from '@inth/react/consent-widget';
 import { ConsentDraftProvider, useConsentDraft } from '@inth/react/draft';
 import {
@@ -17,13 +16,13 @@ import type { Script } from '@inth/sdk/modules/script-loader';
 const DEMO_SCRIPTS: Script[] = [
 	{
 		async: true,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'gtm',
 		src: 'https://www.googletagmanager.com/gtm.js?id=GTM-DEMO',
 	},
 	{
 		async: true,
-		category: 'measurement',
+		category: 'analytics',
 		id: 'ga',
 		src: 'https://www.google-analytics.com/analytics.js',
 	},
@@ -45,7 +44,7 @@ const CATEGORIES: AllConsentNames[] = [
 	'necessary',
 	'functionality',
 	'marketing',
-	'measurement',
+	'analytics',
 	'experience',
 ];
 
@@ -110,7 +109,6 @@ const ReactStandardScriptLoaderPage = () => (
 				<TestComponent />
 			</main>
 			<ConsentBanner />
-			<ConsentDialog />
 			<ConsentWidget />
 		</ConsentDraftProvider>
 	</InthProvider>

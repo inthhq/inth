@@ -37,11 +37,13 @@ Pass the theme to `.inth` from the [Swift quickstart](/docs/frameworks/swift/qui
 | `typography.fontFamily` | Bundled font for every text role except the headline |
 | `typography.headlineFont` | System sans, serif, rounded, or a bundled headline font |
 | `slots` | Overrides for `.consentBannerTitle`, `.consentBannerDescription`, `.buttonPrimary`, or `.buttonSecondary` |
-| `branding` | `.inth` (default), `.c15t`, or `.custom(name:markImageName:)` provider attribution |
-| `showsBranding` | Toggle provider attribution visibility |
-| `firstLayer` | `.page`, `.sheet`, or `.prompt` container for the initial choice |
+| `presentation` | `.fullPage` (default) or `.card` for the first layer and the notice |
 | `appearance` | `.system` (default) or `.c15t` stock color palette |
 | `savePlacement` | `.top` (default) or `.bottom` position for Save in Privacy Settings |
+
+## Policy appearance
+
+A policy published from the Inth dashboard can carry its own look: a light and dark palette, card and button corners, a button style and an emphasis. The stock screens draw it under your theme, as the web SDK does. Any color or radius you set in your `ConsentTheme` wins; every field you leave at its stock value takes the policy's. The policy's button style applies to Accept all, Reject all and the notice's acknowledge button; Customize stays the outlined secondary button.
 
 ## Place Save Settings
 
@@ -51,23 +53,30 @@ ConsentTheme.current = ConsentTheme(savePlacement: .bottom)
 
 Privacy Settings pins Reject All and Accept All together at the bottom. By default, Save sits in the trailing navigation bar to leave more room for the list. Setting `.bottom` places a full-width Save Settings button below the other two actions. At accessibility text sizes, Save always moves to the bottom.
 
-## Choose a first-layer layout
+## The first layer
+
+The first layer is a full page under every policy. Banners and floating cards suit a web page, not a phone. The page shows your brand, a large title, the policy's description and any first-layer content, which scrolls. A sticky footer holds Customize, outlined, and then Reject all and Accept all at equal weight. Customize unfolds Privacy Settings in place under the same title, under every policy; Back folds them closed. A notice gets the same page, with its actions in the footer and always a close button. In Privacy Settings, Reject all and Accept all keep the first layer's look, over Save.
+
+### Show a card instead
+
+Your app chooses the presentation in code. The full page is the default. To draw the first layer and the notice as a card at the bottom of the screen instead, set `presentation`:
 
 ```swift
-ConsentTheme.current = ConsentTheme(firstLayer: .sheet)
+ConsentTheme.current = ConsentTheme(presentation: .card)
 ```
 
-Every container renders the same copy, partner link, and equal Accept all and Reject all actions:
+The card has your logo and name, the title, the description, any first-layer content and the privacy policy link, over the same footer as the page. The "Consent by" pill floats above the card's top edge. Customize still opens Privacy Settings over the whole screen; closing them returns to the card. In `Info.plist`, set `com.inth.consent.presentation` to `card`. The retired `com.inth.consent.firstLayer` key still reads: `page` as the full page, `sheet` and `prompt` as the card.
 
-| Layout | Behavior |
-| --- | --- |
-| `page` | Full-screen page (default). |
-| `sheet` | Floating bottom sheet over a dimmed app background. |
-| `prompt` | Centered alert-style card over a dimmed app background. |
+### What the policy decides
 
-Privacy Settings opened from Customize always fills the screen. At accessibility text sizes, every layout switches to `page` so decisions scroll naturally after the text. Under an IAB TCF policy on wide windows such as iPad, `sheet` and `prompt` expand to `page`.
+On mobile, a policy's layout settings (its container, position and edge style) do not apply: the app chooses the presentation. The policy still decides whether the first layer blocks the app:
 
-`appearance` picks the base palette. `system` (default) uses platform backgrounds, text colors, and your app's `AccentColor` bundle asset (falling back to system blue), centers the page, and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent color until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. `sheet` and `prompt` always use system colors and draw Accept all and Reject all as tinted surfaces rather than `buttonPrimary` fills. Explicit colors you set always win.
+- A policy that does not block gives the page, and the card, a close button at the top end, and the card leaves your app usable behind it. The close button closes the first layer without recording a choice. The prompt stays owed but does not open again by itself; call `presentPrompt()` to show it again. When the policy's presentation adds a Close control, the button uses it, and the policy decides what closing records.
+- A policy that blocks has no close button. The card dims your app behind it and closes only with a choice.
+
+A policy rule's `surface` still reaches the snapshot as `snapshot.resolution.surface` and `snapshot.resolution.layout`; read them if you present your own UI.
+
+`appearance` picks the base palette. `system` (default) uses platform backgrounds, text colors, and your app's `AccentColor` bundle asset (falling back to system blue), centers the page, and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent color until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. Explicit colors you set always win.
 
 Token names match web tokens (`primary` maps to `--inth-primary`, `radius.md` maps to `--inth-radius-md`). `typography.fontSize` scales grouped styles (`sm` for subheadline/footnote/caption, `base` for body/headline, `lg` for large title) while preserving Dynamic Type scaling. `spacing` leaves control padding untouched to protect tap targets. Slot fields (`color`, `backgroundColor`, `borderRadius`, `fontSize`) override one part; `buttonPrimary` falls back to stock decision colors if contrast drops below 5:1.
 
@@ -87,13 +96,15 @@ Without an explicit modifier theme, the presenter reads `ConsentTheme.current` o
 | `com.inth.consent.buttonPrimary.borderRadius` | Slot override as `<slot>.<field>` |
 | `com.inth.consent.headline` | First-layer headline |
 | `com.inth.consent.introduction` | First-layer introduction |
-| `com.inth.consent.firstLayer` | `page`, `sheet`, or `prompt` |
+| `com.inth.consent.presentation` | `fullPage` or `card` |
 | `com.inth.consent.appearance` | `system` or `c15t` |
 | `com.inth.consent.savePlacement` | `top` or `bottom` |
-| `com.inth.consent.brandingProvider` | `inth` or `c15t` |
-| `com.inth.consent.branding` | Native Boolean controlling provider attribution |
 
-Use a native Boolean for `com.inth.consent.branding`, not the string `"false"`. See `ConsentTheme.InfoPlistKey` for the complete list of keys.
+See `ConsentTheme.InfoPlistKey` for the complete list of keys.
+
+## The "Consent by" tag
+
+The tag is a small pill that floats 8 points above the sticky footer, at its end side, as the web's tag does. It names the consent provider and opens its site. It always draws the Inth mark. The Inth backend decides whether it shows: your project's branding setting `none` hides it, and every other value shows it. Under `none`, the page also shows no logo above the title unless you set a brand mark or your app has an icon. No theme field or `Info.plist` key changes it. The retired `branding`, `brandingProvider`, `brandingName` and `brandingMark` keys are ignored.
 
 ## Account for language and screen size
 

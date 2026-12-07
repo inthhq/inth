@@ -4,7 +4,9 @@ Add the plugin before `tanstackStart()`:
 
 <include src="../examples/tanstack-start/vite-config.mdx" />
 
-The plugin reads the project URL from `projectUrl`, or from `VITE_INTH_PROJECT_URL` when you omit `projectUrl` (`VITE_C15T_BACKEND_URL` is read as a fallback if unset). When `VITE_INTH_PROJECT_URL` is unset, the plugin populates it with the URL it used so app code can read `import.meta.env.VITE_INTH_PROJECT_URL` without repeating the URL.
+The plugin also loads `inth.config.ts` (or `.mts`, `.js`, `.mjs`) at the project root for both server and browser builds so `resolveConsent()`, `createConsentStateHandler()`, `createConsentRoute()`, and `InthProvider` share one `defineConsentConfig()` definition.
+
+The plugin resolves the build-time URL in this order: its `projectUrl` option, an absolute `projectUrl` in `inth.config.ts`, then `VITE_INTH_PROJECT_URL` (falling back to `VITE_C15T_BACKEND_URL`). A relative `projectUrl` in `inth.config.ts` such as `/api/inth` keeps the upstream environment URL so the build still fetches the manifest and `createConsentRoute()` can proxy writes. When `VITE_INTH_PROJECT_URL` is unset, the plugin populates `import.meta.env.VITE_INTH_PROJECT_URL` with the URL it used.
 
 The plugin fetches the policy during `vite build`, or in `vite dev` when the server first loads it, and exposes it to server code as `snapshot` from `@inth/tanstack-start/generated`. In the browser bundle, `snapshot` is `undefined`, so the policy never ships to the browser. `createConsentStateHandler()` reads the snapshot and project URL from there, as the [quickstart root route](/docs/frameworks/tanstack-start/quickstart#resolve-consent-in-the-root-route) shows:
 

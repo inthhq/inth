@@ -30,11 +30,11 @@ import com.inth.core.model.ConsentDecision
 fun installConsent(context: Context) {
     InthAndroid.install(context, NativeConfig(
         backendUrl = "https://your-project.inth.app",
-        consentCategories = listOf(ConsentCategory.NECESSARY, ConsentCategory.MEASUREMENT, ConsentCategory.MARKETING),
+        consentCategories = listOf(ConsentCategory.NECESSARY, ConsentCategory.ANALYTICS, ConsentCategory.MARKETING),
     ))
 }
 
-fun measurementMayStart(): Boolean = Inth.isAllowed(ConsentCategory.MEASUREMENT)
+fun measurementMayStart(): Boolean = Inth.isAllowed(ConsentCategory.ANALYTICS)
 // #endregion docs:android-install
 
 class ConsentApplication : Application() {
@@ -52,7 +52,7 @@ class ConsentActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 // Recomposes when the decision changes, on the main thread.
-                val measurement by core.decisionFlow(ConsentCategory.MEASUREMENT).collectAsState()
+                val measurement by core.decisionFlow(ConsentCategory.ANALYTICS).collectAsState()
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Column {
                         Text(if (measurement == ConsentDecision.GRANTED) "Measurement allowed" else "Measurement off")

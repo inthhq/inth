@@ -9,7 +9,9 @@ The [quickstart](/docs/frameworks/sveltekit/quickstart) wires this up across fou
 | `src/routes/+layout.server.ts` | `export { loadConsent as load }` resolves each visitor on the server. |
 | `src/routes/+layout.svelte` | `InthProvider state={data.consent}` renders the result. |
 
-The plugin's position in `plugins` does not matter. It fetches the policy once Vite resolves its config, before compilation starts. Without a `projectUrl` option, it reads `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset) from the environment or `.env`.
+The plugin's position in `plugins` does not matter. It loads `inth.config.ts` (or `.mts`, `.js`, `.mjs`) at the project root for `inthHandle()`, `createConsentRoute()`, and `InthProvider`, and fetches the policy once Vite resolves its config.
+
+The plugin resolves the build-time URL in this order: its `projectUrl` option, an absolute `projectUrl` in `inth.config.ts`, then `PUBLIC_INTH_PROJECT_URL` or `VITE_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` and `VITE_C15T_BACKEND_URL`). A relative `projectUrl` in `inth.config.ts` such as `/api/inth` keeps the upstream environment URL for manifest fetches and proxying.
 
 The plugin detects `sveltekit()` and keeps the snapshot on the server. `loadConsent` and `createConsentRoute()` read it with no extra import. The browser bundle never holds the snapshot; `InthProvider` receives the resolved policy from `loadConsent` instead.
 

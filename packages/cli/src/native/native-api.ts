@@ -3,6 +3,7 @@ import type {
   RequestDispatchObserver,
 } from "../agent-types.ts";
 import { apiUrl } from "../api-options.ts";
+import { authAudience, notSignedInMessage } from "../auth-context.ts";
 import { API_ORIGIN } from "../auth-types.ts";
 import type { OAuthResponse } from "../auth-types.ts";
 import { CliError } from "../cli-error.ts";
@@ -118,6 +119,32 @@ export class NativeApi {
       false,
       once,
       observeDispatch
+    );
+    return result.response;
+  }
+  async executeAllowError(
+    path: string,
+    method: string,
+    body?: string,
+    organization?: string,
+    accept = "application/json",
+    once = false,
+    observeDispatch?: RequestDispatchObserver
+  ): Promise<OAuthResponse> {
+    const url = apiUrl(path, organization, this.origin);
+    downloadAccept(accept);
+    const result = await this.request(
+      url,
+      this.key ? undefined : this.auth(),
+      undefined,
+      body,
+      method,
+      accept,
+      false,
+      false,
+      once,
+      observeDispatch,
+      true
     );
     return result.response;
   }
@@ -249,14 +276,18 @@ export class NativeApi {
     download = false,
     upload = false,
     once = false,
-    observeDispatch?: RequestDispatchObserver
+    observeDispatch?: RequestDispatchObserver,
+    allowNonOk = false
   ): Promise<AuthorizedResponse> {
     let token = providedToken || this.key;
     if (auth && !token) {
       token = await auth.accessToken(undefined, false);
     }
     if (!token) {
-      throw new Error("Not signed in. Run inth login.");
+      throw new CliError(
+        "authentication_required",
+        notSignedInMessage(authAudience())
+      );
     }
     observeDispatch?.(true);
     let response = await this.send(
@@ -285,7 +316,7 @@ export class NativeApi {
         once
       );
     }
-    if (!response.ok) {
+    if (!response.ok && !allowNonOk) {
       throw await responseError(response);
     }
     return { response, token };

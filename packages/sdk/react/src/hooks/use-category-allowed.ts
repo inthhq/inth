@@ -1,7 +1,6 @@
 import type { AllConsentNames } from '@inth/sdk/engine';
-import { evaluateConsent } from '@inth/sdk/engine';
 
-import { useGateSelector } from '../kernel-selector';
+import { useHas } from './use-has';
 
 /**
  * Whether content gated on one category may render, with the kernel's gate
@@ -13,7 +12,5 @@ import { useGateSelector } from '../kernel-selector';
 export const useCategoryAllowed = function useCategoryAllowed(
 	category: AllConsentNames
 ): boolean {
-	return useGateSelector((snap, now) =>
-		evaluateConsent({ category }, snap, now)
-	);
+	return useHas(category);
 };

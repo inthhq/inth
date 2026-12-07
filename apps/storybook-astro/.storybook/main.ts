@@ -50,9 +50,9 @@ const config: StorybookConfig = {
 					// to come from the same sources as the root, or the dialog reads
 					// another copy of the consent context.
 					{
-						find: /^@inth\/svelte\/dialog-panel$/u,
+						find: /^@inth\/svelte\/runtime-provider$/u,
 						replacement: workspace(
-							'packages/sdk/svelte/src/lib/dialog-panel.ts'
+							'packages/sdk/svelte/src/lib/runtime-provider.ts'
 						),
 					},
 					// The Vue island reaches the Nuxt auto-import shims through
@@ -82,6 +82,16 @@ const config: StorybookConfig = {
 					{
 						find: /^@inth\/react$/u,
 						replacement: workspace('packages/sdk/react/src/index.ts'),
+					},
+					// The React island's contract-2 provider, from the same sources.
+					{
+						find: /^@inth\/react\/headless$/u,
+						replacement: workspace('packages/sdk/react/src/headless.ts'),
+					},
+					// The contract-2 session stories build sessions on mocked v2 routes.
+					{
+						find: /^@inth\/sdk-core\/session$/u,
+						replacement: workspace('packages/sdk/core/src/session/index.ts'),
 					},
 					// `@inth/react`'s index reaches its provider and banner through the
 					// package's `imports` map, which Vite resolves to `dist`: a second

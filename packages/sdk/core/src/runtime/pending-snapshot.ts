@@ -9,13 +9,20 @@
  * @internal
  */
 
+import type {
+	ConsentSnapshot,
+	KernelBranding,
+	KernelConfig,
+	KernelOverrides,
+} from '../consent-kernel.model';
+import { DEFAULT_BRANDING } from '../consent-kernel.model';
 import type { EvaluationPolicy } from '../consent-record/types';
-import { deepFreeze } from '../libs/freeze-data';
-import type { ConsentSnapshot, KernelConfig, KernelOverrides } from '../types';
-import { DEFAULT_BRANDING } from '../types';
+import { deepFreeze } from '../libs/freeze-data.model';
 
 /** The provider options a pending snapshot depends on. @internal */
 export interface PendingSnapshotOptions {
+	/** Server-resolved branding when first paint already carries it. */
+	branding?: KernelBranding;
 	consentCategories?: KernelConfig['consentCategories'];
 	overrides?: KernelOverrides;
 	/** The browser's Global Privacy Control signal, as the engine reads it. */
@@ -29,10 +36,10 @@ const UNCONFIGURED = Object.freeze({
 
 /** Categories the safe fallback asks about, in canonical order. */
 const FALLBACK_SCOPE = [
+	'analytics',
 	'experience',
 	'functionality',
 	'marketing',
-	'measurement',
 ] as const;
 
 /** A year, the safe fallback's validity for a choice and a notice. */
@@ -50,7 +57,7 @@ const fallbackRule = (): ConsentSnapshot['policyRule'] => ({
 		required: ['accept', 'reject'],
 	},
 	copyRevision: null,
-	id: 'inth_safe_fallback',
+	id: 'inth_fallback',
 	model: 'opt-in',
 	preselectedCategories: [],
 	privacySignals: { gpc: { denyCategories: [] } },
@@ -74,7 +81,7 @@ const fallbackEvaluationPolicy = (
 	} = {
 		choice: {
 			fingerprint:
-				'145fd951c0967e210d905acf5859a93cd03095c0291816b9c424d740048b7a47',
+				'd169d76d5a2089f5014b12710174cf6c0003c0007d864f5c5344c33d9913fc6a',
 			maxAgeMs: FALLBACK_VALIDITY_MS,
 		},
 		choiceScope: consentCategories
@@ -87,7 +94,7 @@ const fallbackEvaluationPolicy = (
 		model: 'opt-in',
 		notice: {
 			fingerprint:
-				'4b563e76133c49a5e14cffd9c0a0cc16885b811d9ff77548165cc01ee94996d7',
+				'225bfd4968084006c76c6cf002aa1b15d3b39a5d923324eb53822bf675f23aff',
 			maxAgeMs: FALLBACK_VALIDITY_MS,
 		},
 		prompt: 'choice',
@@ -119,15 +126,15 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 	const detected = options.gpc === true;
 	const snapshot: ConsentSnapshot = {
 		activeUI: 'none',
-		branding: DEFAULT_BRANDING,
+		branding: options.branding ?? DEFAULT_BRANDING,
 		consentCategories,
 		// Not DENIED_CONSENTS: importing it would list one more chunk in
 		// every first-load preload map.
 		effectivePermissions: {
+			analytics: false,
 			experience: false,
 			functionality: false,
 			marketing: false,
-			measurement: false,
 			necessary: true,
 		},
 		evaluatedAt: 0,
@@ -142,6 +149,7 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 		model: 'opt-in',
 		nextDeadline: null,
 		noticeDismissal: null,
+		optOut: null,
 		overrides: { ...options.overrides },
 		policyPending: true,
 		policyRule: fallbackRule(),
@@ -157,7 +165,9 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 		subject: null,
 		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
+		unclaimed: null,
 		user: null,
+		userConsentPending: false,
 		vendorChoice: null,
 		vendors: null,
 	} as ConsentSnapshot;

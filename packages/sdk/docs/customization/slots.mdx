@@ -1,6 +1,6 @@
 ---
 title: Component parts
-description: Reference every Inth banner, dialog, widget, trigger, and ConsentGate part key across frameworks, plus data state attributes and noStyle.
+description: Reference every Inth banner, reopened settings, widget, confirmation, trigger, and ConsentGate part key across frameworks, plus data state attributes and noStyle.
 group: customization
 ---
 
@@ -19,7 +19,7 @@ Frameworks use nested `components` keys or flat `theme.slots` keys. Keys do not 
 | Svelte, SvelteKit | `theme.slots` on `InthProvider` | String or `className` |
 | HTML, JavaScript | `ui.theme.slots` | String or `className` |
 
-React and Vue also map `theme.slots` onto `components`, combining classes and merging inline styles with `components` winning per property. Vue and Nuxt bind objects via `v-bind`, so use `class` instead of `className`. Svelte stock components and Astro's `ConsentBanner`, `IABConsentBanner`, and `ConsentDialogTrigger` also accept a root `class` prop.
+React and Vue also map `theme.slots` onto `components`, combining classes and merging inline styles with `components` winning per property. Vue and Nuxt bind objects via `v-bind`, so use `class` instead of `className`. Svelte stock components, and Astro's `ConsentBanner` and `IABConsentBanner`, also accept a root `class` prop.
 
 {/* example: fragment */}
 
@@ -37,46 +37,59 @@ See [Class names and CSS-in-JS](/docs/customization/class-names) and [Tailwind C
 
 ## Banner parts
 
+`ConsentBanner` renders in a Card, a Banner, or a Drawer as your policy configures. Every container uses the same parts, both for the initial prompt and when preferences reopen in place.
+
 | Part | `components` | `theme.slots` | `data-testid` |
 | --- | --- | --- | --- |
 | Positioning root | `banner.root` | `consentBanner` | `consent-banner-root` |
-| Card shell | `banner.cardShell` | None | |
+| Backdrop, when blocking | `banner.overlay` | `consentBannerOverlay` | `consent-banner-overlay` |
+| Shell around the tag and card | `banner.cardShell` | None | `consent-banner-shell` |
 | Visible card | `banner.card` | `consentBannerCard` | `consent-banner-card` |
-| Header | `banner.header` | `consentBannerHeader` | |
-| Title | `banner.title` | `consentBannerTitle` | |
-| Description | `description.banner` | `consentBannerDescription` | |
-| Footer | `banner.footer` | `consentBannerFooter` | |
-| Actions wrapper | `banner.actions` | None | |
-| Action group | `banner.actionGroup` | `consentBannerFooterSubGroup` | |
-| Rights group | `banner.rights` | `consentBannerRights` | |
-| Right link | `banner.rightLink` | `consentBannerRightLink` | |
-| Backdrop | `banner.overlay` | `consentBannerOverlay` | |
-| Branding tag | `tag.banner` | `consentBannerTag` | `consent-banner-branding` |
+| Header | `banner.header` | `consentBannerHeader` | `consent-banner-header` |
+| Title | `banner.title` | `consentBannerTitle` | `consent-banner-title` |
+| Description | `description.banner` | `consentBannerDescription` | `consent-banner-description` |
+| Options Customize opens, and a side Drawer's scroll area | `banner.expand` | `consentBannerExpand` | `consent-banner-expand-panel` |
+| Rights row (sale and sharing) | `banner.rightsRow` | `consentBannerRightsRow` | `consent-banner-rights-row-sale` |
+| Save choices | `banner.saveButton` | `consentBannerSaveButton` | `consent-banner-save-button` |
+| Footer | `banner.footer` | `consentBannerFooter` | `consent-banner-footer` |
+| Action group | `banner.actionGroup` | `consentBannerFooterSubGroup` | `consent-banner-footer-sub-group` |
+| Notice opt-out link | `banner.rightLink` | `consentBannerRightLink` | `consent-banner-right-link-opt-out` |
+| Rights links in `ConsentWidget` (React, Vue) | `banner.rights` | None | `consent-dialog-links` |
 | Buttons | `button.primary`, `button.secondary` | `buttonPrimary`, `buttonSecondary` | |
 
-Button parts apply across banner and dialog. The script tag banner omits the rights group.
+Button parts apply across the initial prompt and reopened settings. The notice's opt-out link opens the rights row inside `ConsentBanner`.
 
-## Preference dialog parts
+## Reopened settings and dialog parts
+
+`dialog.*` parts and `consentDialog*` slots style the dialog surface and nested phone sheets where a framework's reopened view reads them. In Svelte, the reopened `ConsentBanner` card reads `consentBannerCard` rather than `consentDialogCard`.
 
 | Part | `components` | `theme.slots` | `data-testid` |
 | --- | --- | --- | --- |
-| Positioner | `dialog.root` | None | |
-| Container | `dialog.container` | `consentDialog` | `consent-dialog-root` |
-| Card | `dialog.card` | `consentDialogCard` | |
-| Header | `dialog.header` | `consentDialogHeader` | |
-| Title | `dialog.title` | `consentDialogTitle` | |
-| Description | `description.dialog` | `consentDialogDescription` | |
-| Content | `dialog.content` | `consentDialogContent` | |
-| Backdrop | `dialog.overlay` | `consentDialogOverlay` | |
-| Branding tag | `tag.dialog` | `consentDialogTag` | |
+| Backdrop and root | `dialog.root`, `dialog.container`, `dialog.overlay` | `consentDialog`, `consentDialogOverlay` | `consent-dialog-root` |
+| Card | `dialog.card` | `consentDialogCard` | `consent-dialog-card` |
+| Phone sheet over the card | `dialog.sheet` | `consentDialogSheet` | `consent-dialog-sheet` |
+| Header | `dialog.header` | `consentDialogHeader` | `consent-dialog-header` |
+| Title | `dialog.title` | `consentDialogTitle` | `consent-dialog-title` |
+| Intro | `description.dialog` | `consentDialogDescription` | `consent-dialog-intro` |
+| Scrolling body | `dialog.content` | `consentDialogContent` | `consent-dialog-content` |
+| Rights row (sale and sharing) | `dialog.rightsRow` | `consentDialogRightsRow` | `consent-dialog-rights-row-sale` |
+| Receipt | `dialog.receipt` | `consentDialogReceipt` | `consent-dialog-receipt` |
+| Preferences row | `dialog.preferencesRow` | `consentDialogPreferencesRow` | `consent-dialog-preferences-row` |
+| Category group | `dialog.categoryGroup` | `consentDialogCategoryGroup` | `consent-dialog-category-group` |
+| Vendor table | `dialog.vendorTable` | `consentDialogVendorTable` | `consent-dialog-vendor-table-<category>` |
+| Footer | `dialog.footer` | `consentDialogFooter` | `consent-dialog-footer` |
+| Done | `dialog.doneButton` | `consentDialogDoneButton` | `consent-dialog-done` |
+| Save choices | `dialog.saveButton` | `consentDialogSaveButton` | `consent-dialog-save-button` |
 
-Style the dialog footer with `consentWidgetFooter`; there is no `consentDialogFooter` slot.
+The backdrop is the settings overlay root, so `dialog.root`, `dialog.container`, and `dialog.overlay` all style the same element. Every framework and the script tag merge `consentDialogOverlay` onto that root with `consentDialog`. The Preferences row is an accordion on desktop and opens a sheet on phones.
 
 ## Preference widget parts
 
 | Part | `components` | `theme.slots` |
 | --- | --- | --- |
 | Root | `manager.root` | `consentWidget` |
+| Opt-out block | `manager.optOut` | `consentWidgetOptOut` |
+| Opt-out status line | `manager.optOutStatus` | `consentWidgetOptOutStatus` |
 | Footer | `manager.footer` | `consentWidgetFooter` |
 | Actions wrapper | `manager.actions` | None |
 | Action group | `manager.actionGroup` | `consentWidgetFooterSubGroup` |
@@ -84,27 +97,43 @@ Style the dialog footer with `consentWidgetFooter`; there is no `consentDialogFo
 | Accordion item | `accordion-item.root`, `accordion-item.trigger`, `accordion-item.content` | None |
 | Category switch | `switch.root`, `switch.track`, `switch.thumb` | `toggle` |
 | Vendor list | `vendor-list.root`, `vendor-list.trigger`, `vendor-list.content`, `vendor-list.item`, `vendor-list.header`, `vendor-list.name`, `vendor-list.description`, `vendor-list.link`, `vendor-list.control` | None |
-| Branding tag | `tag.manager` in React, `tag.dialog` in Vue | `consentWidgetTag` |
+
+## Opt-out confirmation parts
+
+| Part | `components` | `theme.slots` | `data-testid` |
+| --- | --- | --- | --- |
+| Positioning root | `opt-out-confirmation.root` | `optOutConfirmation` | `opt-out-confirmation-root` |
+| Backdrop | `opt-out-confirmation.overlay` | `optOutConfirmationOverlay` | `opt-out-confirmation-overlay` |
+| Card | `opt-out-confirmation.card` | `optOutConfirmationCard` | `opt-out-confirmation-card` |
+| Header | `opt-out-confirmation.header` | `optOutConfirmationHeader` | `opt-out-confirmation-header` |
+| Title | `opt-out-confirmation.title` | `optOutConfirmationTitle` | `opt-out-confirmation-title` |
+| Status | `opt-out-confirmation.status` | `optOutConfirmationStatus` | `opt-out-confirmation-status` |
+| Description | `opt-out-confirmation.description` | `optOutConfirmationDescription` | `opt-out-confirmation-description` |
+| Footer | `opt-out-confirmation.footer` | `optOutConfirmationFooter` | `opt-out-confirmation-footer` |
+| Done button | `opt-out-confirmation.doneButton` | `optOutConfirmationDoneButton` | `opt-out-confirmation-done-button` |
+| Preferences link | `opt-out-confirmation.preferencesLink` | `optOutConfirmationPreferencesLink` | `opt-out-confirmation-preferences-link` |
 
 ## Floating trigger parts
 
 | Part | `components` | `theme.slots` |
 | --- | --- | --- |
-| Button | `trigger.root` | `consentDialogTrigger` |
-| Icon | `trigger.icon` | `consentDialogTriggerIcon` |
+| Button | `trigger.root` | `consentBannerTrigger` |
+| Icon | `trigger.icon` | `consentBannerTriggerIcon` |
 | Label | `trigger.text` | None |
-| Toolbar | `trigger.toolbar`, `trigger.toolbarItem`, `trigger.toolbarIcon` | `consentDialogTriggerToolbar`, `consentDialogTriggerToolbarItem`, `consentDialogTriggerToolbarIcon` |
+| Toolbar | `trigger.toolbar`, `trigger.toolbarItem`, `trigger.toolbarIcon` | `consentBannerTriggerToolbar`, `consentBannerTriggerToolbarItem`, `consentBannerTriggerToolbarIcon` |
 
-React renders the toolbar from `ConsentDialogTriggerToolbar` or `ConsentDevTools`; Vue only with `ConsentDevTools`; Astro passes toolbar slots to the React dialog island.
+React renders the toolbar from `ConsentBannerTriggerToolbar` or `ConsentDevTools`; Vue only with `ConsentDevTools`; Astro passes toolbar slots to the React island.
 
 ## Legal links and IAB TCF parts
+
+`IABConsentBanner` folds its TCF preferences in place. `iab-banner.*` / `iabConsentBanner*` parts style the first-layer shell, and `iab-dialog.*` / `iabConsentDialog*` parts style the unfolded view inside `IABConsentBanner`.
 
 | Component | `components` | `theme.slots` |
 | --- | --- | --- |
 | Legal links | `legal-links.root`, `link.banner`, `link.dialog`, `link.manager` | None |
-| IAB banner | `iab-banner.root`, `cardShell`, `card`, `header`, `title`, `description`, `partnersLink`, `purposeList`, `purposeMore`, `legitimateInterestNotice`, `footer`, `actions`, `actionGroup`, `overlay` | `iabConsentBanner`, `iabConsentBannerCard`, `iabConsentBannerHeader`, `iabConsentBannerFooter`, `iabConsentBannerTag`, `iabConsentBannerOverlay` |
-| IAB dialog | `iab-dialog.root`, `card`, `header`, `headerContent`, `title`, `description`, `closeButton`, `body`, `content`, `loading`, `footer`, `tabs`, `tabsList`, `tabTrigger`, `tabIndicator`, `tabPanel`, `specialPurposes`, `consentNotice`, `actions`, `actionGroup`, `overlay` | `iabConsentDialog`, `iabConsentDialogCard`, `iabConsentDialogHeader`, `iabConsentDialogFooter`, `iabConsentDialogTag`, `iabConsentDialogOverlay` |
-| IAB rows | `iab-purpose-item.*`, `iab-stack-item.*`, `iab-vendor-list.*` | None |
+| IAB banner | `iab-banner.root`, `cardShell`, `card`, `header`, `title`, `description`, `partnersLink`, `purposeList`, `purposeMore`, `legitimateInterestNotice`, `footer`, `actions`, `actionGroup`, `overlay` | `iabConsentBanner`, `iabConsentBannerCard`, `iabConsentBannerHeader`, `iabConsentBannerFooter`, `iabConsentBannerOverlay` |
+| IAB unfolded view | `iab-dialog.root`, `card`, `header`, `footer`, `overlay` | `iabConsentDialog`, `iabConsentDialogCard`, `iabConsentDialogHeader`, `iabConsentDialogFooter`, `iabConsentDialogOverlay` |
+| IAB rows (expanded) | `iab-purpose-item.*`, `iab-stack-item.*`, `iab-vendor-list.*` | None |
 
 ## ConsentGate placeholder parts
 
@@ -130,16 +159,16 @@ In the script tag and `init()`, every `theme.slots` key is exposed via `part`:
 
 | Element | Attributes |
 | --- | --- |
-| Banner root | `data-prompt`, `data-model`, `data-variant`, `data-position`, `data-blocking` |
+| Banner root | `data-variant` with `choice`, `us-consent`, or `notice`; `data-placement`, such as `card-start`, `banner-bottom`, or `drawer-end`; `data-flow` with `expand-in-place` or `all-in-one`; `data-edge-style` with `inset` or `flush`; `data-blocking`; `data-expanded`; `data-reopened`; `data-entry` with `immediate` or `late`; `data-state`, always `open`; `data-animation="off"` |
 | Action buttons | `data-action` with `accept`, `reject`, `customize`, `dismiss`, or `save`; `data-variant`; `data-mode` |
-| Footer, groups | `data-direction`, `data-fill`, `data-split` |
-| Right links | `data-action="right"`, `data-right` |
-| Dialog | `data-state` with `open` or `closed`, see [motion](/docs/customization/motion#animate-your-own-rules-on-dialog-state) |
+| Rights row options | `data-right-option` |
+| Settings sheet root | `data-regime` with `eu` or `us`; `data-layout` with `desktop` or `phone`; `data-edge-style`; `data-animation="off"` |
+| Settings sheet card | `data-state` with `open` or `closed`, see [motion](/docs/customization/motion#animate-your-own-rules-on-dialog-state); `data-nested` on a phone sheet |
 | Switch | `data-state`, `data-disabled` |
 
-The script tag banner root exposes only `data-variant`, `data-position`, and `data-blocking`, and its right links use `data-action="customize"`. Notice prompts render `data-action="dismiss"`.
+`data-placement` names the container and where it sits, so one selector covers every Card or every Drawer: `[data-placement^='drawer-']`. Notice banners render `data-action="dismiss"`.
 
-The banner card does not inherit root attributes. In Tailwind, add `group` to `banner.root` and style children with `group-data-[variant=bar]:rounded-none`.
+The banner card does not inherit root attributes. In Tailwind, add `group` to `banner.root` and style children with `group-data-[placement=banner-bottom]:rounded-none`.
 
 ## Do not target generated class names
 
@@ -149,6 +178,8 @@ Stock CSS Module classes end in a build hash like `inth-ui-card-lgjVq` that chan
 
 `noStyle` strips stock classes while keeping markup, behavior, part classes, `data-testid`, and `data-*` attributes. You own all layout, spacing, focus, and responsive CSS.
 
+The server-controlled "Consent by" attribution tag has no slot and keeps its own styles even when `noStyle` is set.
+
 | Framework | Where to set `noStyle` |
 | --- | --- |
 | Next.js, TanStack Start, React | Provider options or component `noStyle` prop including IAB |
@@ -157,4 +188,4 @@ Stock CSS Module classes end in a build hash like `inth-ui-card-lgjVq` that chan
 | HTML, JavaScript | `ui.noStyle`, which also drops the bundled stylesheet |
 | Vue, Nuxt | `noStyle` prop on `ConsentWidget`, `PreferenceItemRoot`, `PreferenceItemContent` |
 
-Per-slot `{ noStyle: true }` in `theme.slots` works in Svelte, Astro's banner, and the script tag; React and Vue ignore it. Use compound components or the headless API to change markup.
+Per-slot `{ noStyle: true }` in `theme.slots` works in every framework and drops that part's stock classes. To change markup, build your own UI on the headless API.

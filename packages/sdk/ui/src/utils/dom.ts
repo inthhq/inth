@@ -97,6 +97,7 @@ export const getFocusableElements = function getFocusableElements(
 
 let scrollLockCount = 0;
 let scrollLockRestore: (() => void) | null = null;
+const activeFocusTraps: HTMLElement[] = [];
 
 const hasVisibleOverflow = (style: CSSStyleDeclaration): boolean =>
 	[style.overflowX, style.overflowY].every(
@@ -302,8 +303,8 @@ const containsComposed = function containsComposed(
 };
 
 /** Read focus inside nested shadow roots as well as the document. */
-const readActiveElement = (): Element | null => {
-	let active = document.activeElement;
+const readActiveElement = (doc: Document = document): Element | null => {
+	let active = doc.activeElement;
 	while (active?.shadowRoot?.activeElement) {
 		active = active.shadowRoot.activeElement;
 	}
@@ -363,13 +364,20 @@ export const setupFocusTrap = function setupFocusTrap(
 	container: HTMLElement,
 	options: FocusTrapOptions = {}
 ) {
-	const activeElement = readActiveElement() as HTMLElement | null;
-	const previousFocus =
+	// A container drawn into another document, such as a frame the page
+	// portals a preview into, keeps its trap there. The page around the frame
+	// keeps its own focus and its own Tab key.
+	const doc = container.ownerDocument;
+	const framed = doc !== document;
+	const activeElement = readActiveElement(doc) as HTMLElement | null;
+	let previousFocus: HTMLElement | null = framed ? null : lastFocusedElement;
+	if (
 		activeElement &&
-		activeElement !== document.body &&
-		activeElement !== document.documentElement
-			? activeElement
-			: lastFocusedElement;
+		activeElement !== doc.body &&
+		activeElement !== doc.documentElement
+	) {
+		previousFocus = activeElement;
+	}
 
 	// The container stays focusable so the trap can land on it when nothing
 	// inside is tabbable, and so a blocking banner can start there without
@@ -378,16 +386,21 @@ export const setupFocusTrap = function setupFocusTrap(
 	if (container.tabIndex < 0) {
 		container.tabIndex = -1;
 	}
+	activeFocusTraps.push(container);
 	const initialTarget = () =>
 		(options.initialFocus === 'first-tabbable'
 			? firstTabbable(container)
 			: undefined) ?? container;
 	const focusTimer = setTimeout(() => {
 		try {
-			const activeElementLocal = readActiveElement();
+			// A frame takes focus once it has it, never from the page around it
+			if (framed && !doc.hasFocus()) {
+				return;
+			}
+			const activeElementLocal = readActiveElement(doc);
 			if (
-				activeElementLocal instanceof HTMLElement &&
-				activeElementLocal !== document.body &&
+				activeElementLocal &&
+				activeElementLocal !== doc.body &&
 				container.contains(activeElementLocal)
 			) {
 				return;
@@ -400,7 +413,7 @@ export const setupFocusTrap = function setupFocusTrap(
 			// so containment is checked across shadow boundaries.
 			if (
 				target !== container &&
-				!containsComposed(target, readActiveElement())
+				!containsComposed(target, readActiveElement(doc))
 			) {
 				container.focus({ preventScroll: true });
 			}
@@ -409,8 +422,17 @@ export const setupFocusTrap = function setupFocusTrap(
 		}
 	}, 0);
 
+	const ensureFocusableContainer = () => {
+		if (!container.hasAttribute('tabindex') && container.tabIndex < 0) {
+			container.tabIndex = -1;
+		}
+	};
+
 	const handleKeyDown = (e: KeyboardEvent) => {
-		if (e.key !== 'Tab') {
+		if (
+			e.key !== 'Tab' ||
+			activeFocusTraps[activeFocusTraps.length - 1] !== container
+		) {
 			return;
 		}
 
@@ -418,13 +440,16 @@ export const setupFocusTrap = function setupFocusTrap(
 		// are the real first and last sequential stops.
 		const elements = tabbableElements(container);
 		if (elements.length === 0) {
+			e.preventDefault();
+			ensureFocusableContainer();
+			container.focus({ preventScroll: true });
 			return;
 		}
 
 		// oxlint-disable-next-line prefer-destructuring -- Preserve declaration order, interface shape, and public compatibility.
 		const firstElement = elements[0];
 		const lastElement = elements[elements.length - 1];
-		const active = readActiveElement() as HTMLElement | null;
+		const active = readActiveElement(doc) as HTMLElement | null;
 		const inside = active
 			? active === container || container.contains(active)
 			: false;
@@ -461,13 +486,21 @@ export const setupFocusTrap = function setupFocusTrap(
 		}
 	};
 
-	document.addEventListener('keydown', handleKeyDown);
+	doc.addEventListener('keydown', handleKeyDown);
 
 	return () => {
 		clearTimeout(focusTimer);
-		document.removeEventListener('keydown', handleKeyDown);
+		doc.removeEventListener('keydown', handleKeyDown);
+		const trapIndex = activeFocusTraps.lastIndexOf(container);
+		if (trapIndex !== -1) {
+			activeFocusTraps.splice(trapIndex, 1);
+		}
 
-		if (previousFocus && typeof previousFocus.focus === 'function') {
+		if (
+			previousFocus &&
+			typeof previousFocus.focus === 'function' &&
+			!(framed && !doc.hasFocus())
+		) {
 			setTimeout(() => {
 				findFocusRestoreEquivalent(previousFocus)?.focus({
 					preventScroll: true,

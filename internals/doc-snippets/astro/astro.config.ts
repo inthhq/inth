@@ -10,31 +10,6 @@ export default defineConfig({
 		svelte(),
 		inth({
 			mode: testing(),
-			// #region docs:vendors-option title="astro.config.mjs (partial)"
-			vendors: [
-				{
-					category: 'measurement',
-					description: 'Product analytics and session insights.',
-					id: 'posthog',
-					name: 'PostHog',
-					privacyPolicyUrl: 'https://posthog.com/privacy',
-				},
-				{
-					category: 'measurement',
-					description: 'Embedded videos.',
-					id: 'youtube',
-					name: 'YouTube',
-					privacyPolicyUrl: 'https://policies.google.com/privacy',
-				},
-				{
-					category: 'marketing',
-					description: 'Ad conversion tracking.',
-					id: 'x-pixel',
-					name: 'X Pixel',
-					privacyPolicyUrl: 'https://x.com/en/privacy',
-				},
-			],
-			// #endregion docs:vendors-option
 		}),
 	],
 	output: 'server',

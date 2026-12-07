@@ -1,7 +1,8 @@
 <!--
 	@component
-	The SvelteKit root: renders the consent provider from the state
-	`loadConsent` returned, so the banner is in the server HTML.
+	The SvelteKit root: renders the policies session provider from the state
+	`loadConsent` returned, so the banner is in the server HTML for visitors who
+	owe a choice and never flashes for returning visitors.
 
 	```svelte
 	<script lang="ts">
@@ -16,25 +17,11 @@
 		<ConsentBanner />
 	</InthProvider>
 	```
-
-	The state names the mode `inthHandle()` was given, as data. The root
-	turns it into a transport that loads each init path only when it runs:
-	a page the server resolved saves through a small record transport and
-	ships no resolver, policy pack, snapshot or other language.
-
-	The consent engine is not in the browser's first-load JavaScript. The
-	server render leaves the snapshot it rendered with after the children;
-	the browser hydrates from it, and components read it until the engine
-	loads. For a visitor the banner asks to choose, the engine loads after
-	the page's priority images, at the first input or scroll outside the
-	banner, or when page code needs it; an Accept or Reject before then is
-	recorded in the tap's own task. Every other visitor's engine loads at
-	once, and the server render preloads it. A render without server HTML
-	(`ssr = false`) renders the children once the engine has loaded.
 -->
 <script lang="ts">
-	import type { ProviderTransportFactory } from '@inth/sdk/engine';
-	import type { ConsentProviderRuntime } from '@inth/sdk/runtime/provider';
+	import type { ConsentProviderRuntime } from '@inth/sdk/runtime';
+	import { importChunk } from '@inth/sdk/runtime/import-chunk';
+	import userConfig from '@inth/svelte/user-config';
 	import { BROWSER } from 'esm-env';
 	import type { Snippet } from 'svelte';
 	import { onDestroy, untrack } from 'svelte';
@@ -43,94 +30,148 @@
 	import { createServerRoot } from '#server-root';
 
 	import ProviderView from '../components/provider-view.svelte';
-	import { readConsentBoot } from '../deferred/boot';
-	import { createDeferredRuntime } from '../deferred/runtime';
-	import type { EngineFactory } from '../deferred/runtime';
-	import { modulePreloadMarker } from '../module-preload';
+	import type { ConsentConfig } from '../config';
+	import { createDeferredRuntime } from '../deferred/create-deferred-runtime';
+	import type { EngineFactory } from '../deferred/create-deferred-runtime';
+	import type * as EngineModule from '../deferred/engine';
+	import { readConsentBoot } from '../deferred/read-consent-boot';
+	import { createFirstPaintSession } from '../first-paint-session';
+	import type {
+		ConsentManagerOptions,
+		InthProviderState,
+	} from '../manager-options.model';
+	import { modulePreloadMarker } from '../module-preload-marker';
 	import {
 		resolveProviderOptions,
 		runtimeOptionsFor,
-	} from '../provider-options';
-	import type { ProviderOptionsInput } from '../provider-options';
-	import type { ConsentManagerOptions, InthProviderState } from '../types';
+	} from '../resolve-provider-options';
+	import type { ProviderOptionsInput } from '../resolve-provider-options';
+	import { assertRemovedOptionsAbsent } from '../selected-mode';
+	import type { SvelteConsentSession } from '../session-binding';
 
-	type InthProviderProps = Omit<ConsentManagerOptions, 'mode' | 'prefetch'> & {
+	type InthProviderProps = Omit<ConsentManagerOptions, 'mode'> & {
 		children?: Snippet;
 		/**
-		 * A transport of your own, instead of the mode `inthHandle()` was given. Read once, when the
-		 * root mounts.
+		 * Shared consent config to use instead of `inth.config.ts` (found
+		 * automatically by `consentManifest()`).
 		 */
-		mode?: ProviderTransportFactory;
+		config?: ConsentConfig;
 		/** `data.consent`, from `loadConsent` in `+layout.server.ts`. */
 		state: InthProviderState;
 	};
 
 	let props: InthProviderProps = $props();
 
-	// The transport is built once, when the root mounts, like `mode` on
-	// `InthProvider` from `@inth/svelte`. In the browser the engine builds it.
-	let transport = $state.raw<ProviderTransportFactory | undefined>();
+	untrack(() =>
+		assertRemovedOptionsAbsent(
+			props as unknown as Record<string, unknown>,
+			'@inth/svelte/kit'
+		)
+	);
+
 	const options = $derived.by((): ProviderOptionsInput => {
-		const { mode: _mode, state, ...rest } = props;
-		return {
-			...resolveProviderOptions(rest),
-			mode: transport,
-			prefetch: state.prefetch,
+		const { config: explicitConfig, state, ...rest } = props;
+		const shared = explicitConfig ?? userConfig;
+		const sharedProviderOptions: ProviderOptionsInput = shared
+			? (({
+					cookieName: _cookieName,
+					country: _country,
+					language: _language,
+					mode: _mode,
+					projectUrl: _projectUrl,
+					proxy: _proxy,
+					region: _region,
+					routePrefix: _routePrefix,
+					snapshot: _snapshot,
+					...providerFields
+				}) => providerFields)(shared)
+			: {};
+		const base = resolveProviderOptions({
+			...rest,
+			options: {
+				...sharedProviderOptions,
+				...(rest as { options?: ProviderOptionsInput }).options,
+			},
+		});
+		const sharedBrowserUrl =
+			shared?.proxy && shared.routePrefix
+				? shared.routePrefix
+				: shared?.projectUrl;
+		const merged: ProviderOptionsInput = {
+			...base,
+			firstPaint: base.firstPaint ?? state.firstPaint,
+			initialPrivacySignals:
+				base.initialPrivacySignals ?? state.initialPrivacySignals,
+			mode: state.mode,
+			projectUrl:
+				base.projectUrl ??
+				state.projectUrl ??
+				state.routePrefix ??
+				sharedBrowserUrl,
+			routePrefix: base.routePrefix ?? state.routePrefix ?? shared?.routePrefix,
 		};
+		if (state.overrides || base.overrides) {
+			merged.overrides = { ...state.overrides, ...base.overrides };
+		}
+		return merged;
 	});
 	const readOptions = () => untrack(() => options);
 	const readRuntimeOptions = () => runtimeOptionsFor(readOptions());
 
-	/** What this render starts with. */
 	interface RootPlan {
 		runtime?: ConsentProviderRuntime;
-		/** The boot data's markup, rendered after the children. */
+		initialSession: SvelteConsentSession | null;
 		boot: string;
 		preloadMarker: string;
 	}
 
-	/** Loads the engine chunk, for the browser. */
+	const loadEngineChunk = (): Promise<typeof EngineModule> =>
+		importChunk(
+			() => import('../deferred/engine'),
+			(module) =>
+				typeof module.createRootEngine === 'function' ? module : undefined
+		);
+
 	const loadEngine = async (): Promise<EngineFactory> => {
-		const engine = await import('../deferred/engine');
-		return (committed) => {
+		const engine = await loadEngineChunk();
+		return () => {
 			const built = engine.createRootEngine({
-				committed,
-				mode: untrack(() => props.mode),
 				options: readRuntimeOptions(),
 				state: untrack(() => props.state),
 			});
 			return {
-				preloadSavePath: engine.preloadSavePath,
 				runtime: built.runtime,
-				updateOptions: (next) => ({ ...next, mode: built.transport }),
+				updateOptions: (next) => next,
 			};
 		};
 	};
 
 	const planRoot = (): RootPlan => {
+		const { firstPaint } = props.state;
 		if (!BROWSER) {
-			// The server renders with the engine, and leaves the snapshot it
-			// rendered with for the browser.
 			const server = createServerRoot({
-				mode: props.mode,
 				options: readOptions(),
-				runtimeOptions: (built) =>
-					runtimeOptionsFor({ ...readOptions(), mode: built }),
+				runtimeOptions: readRuntimeOptions(),
 				state: props.state,
 			});
-			({ transport } = server);
 			return {
 				boot: server.boot,
+				initialSession: firstPaint ? createFirstPaintSession(firstPaint) : null,
 				preloadMarker: server.preloadMarker,
 				runtime: server.runtime,
 			};
 		}
-		const read = readConsentBoot(props.state.prefetch.initialIab?.gvl);
+		const read = readConsentBoot();
 		if (!read) {
-			return { boot: '', preloadMarker: '' };
+			return {
+				boot: '',
+				initialSession: firstPaint ? createFirstPaintSession(firstPaint) : null,
+				preloadMarker: '',
+			};
 		}
 		return {
 			boot: read.html,
+			initialSession: createFirstPaintSession(read.boot.f),
 			preloadMarker: read.boot.d
 				? ''
 				: modulePreloadMarker(readOptions(), { engine: true }),
@@ -146,22 +187,20 @@
 	let runtime = $state.raw(plan.runtime);
 
 	if (!plan.runtime) {
-		// No server HTML to hydrate: render once the engine is in.
 		let active = true;
 		onDestroy(() => {
 			active = false;
 		});
 		void (async () => {
-			const engine = await import('../deferred/engine');
+			const engine = await loadEngineChunk();
 			if (!active) {
 				return;
 			}
 			const built = engine.createRootEngine({
-				mode: untrack(() => props.mode),
 				options: readRuntimeOptions(),
 				state: untrack(() => props.state),
 			});
-			({ runtime, transport } = built);
+			({ runtime } = built);
 		})();
 	}
 </script>
@@ -172,6 +211,7 @@
 		{options}
 		{runtime}
 		owned={runtime}
+		initialSession={plan.initialSession}
 		preloadMarker={plan.preloadMarker}
 		boot={plan.boot}
 	/>

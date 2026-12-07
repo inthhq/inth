@@ -7,88 +7,52 @@ import Foundation
 
 // MARK: - Canned backend
 
-/// A backend that answers the same way every time, without a socket.
-struct StubHTTP: HTTPTransport {
-    let body: Data
-    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-        HTTPResponse(status: 200, body: body)
+/// The `/v1/consent/init` answer of the first case in
+/// `packages/native-protocol/session/cases.json`: an opt-in policy owing a choice.
+func loadInitOutput() -> SessionInitOutput {
+    var directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    while true {
+        let candidate = directory.appendingPathComponent("packages/native-protocol/session/cases.json")
+        if FileManager.default.fileExists(atPath: candidate.path) {
+            let root = (try? JSONSerialization.jsonObject(with: Data(contentsOf: candidate))) as? [String: Any]
+            let first = (root?["cases"] as? [[String: Any]])?.first
+            let step = (first?["steps"] as? [[String: Any]])?.first
+            let exchange = (step?["exchanges"] as? [[String: Any]])?.first
+            let body = (exchange?["response"] as? [String: Any])?["body"]
+            guard let body,
+                let data = try? JSONSerialization.data(withJSONObject: body),
+                let output = try? JSONDecoder().decode(SessionInitOutput.self, from: data)
+            else { fatalError("InthCoreBench: \(candidate.path) has no readable first /init answer") }
+            return output
+        }
+        let parent = directory.deletingLastPathComponent()
+        if parent.path == directory.path {
+            fatalError("InthCoreBench: run from inside the repository, so packages/native-protocol is found")
+        }
+        directory = parent
     }
 }
 
-/// Fails every delivery, which is the case the 50 ms commit budget is about.
-struct DeadTransport: InthTransport {
-    let property: String = "com.example.app"
-    func performInit(_ context: InitContext) async -> Result<InitResponse, InthError> {
-        .failure(.offline)
-    }
+let initOutput = loadInitOutput()
 
-    func sendSave(_ body: Data) async -> Result<String?, InthError> {
-        .failure(.offline)
-    }
+struct BenchOffline: Error {}
 
-    func linkSubject(
-        subjectId: String,
-        externalId: String,
-        identityProvider: String?,
-        identityToken: String
-    ) async -> Result<String?, InthError> {
-        .failure(.offline)
+/// Answers `/init` from the fixture. With `online` false it fails every request,
+/// which is the case the 50 ms commit budget is about.
+struct BenchTransport: SessionTransport {
+    let online: Bool
+    func fetchInit(_ query: SessionInitQuery) async throws -> SessionInitOutput {
+        guard online else { throw BenchOffline() }
+        return initOutput
+    }
+    func fetchState(_ request: SessionStateRequest) async throws -> SessionWireState {
+        guard online else { throw BenchOffline() }
+        return .empty()
+    }
+    func sendCommands(_ batch: SessionCommandBatch) async throws -> SessionCommandsResponse {
+        throw BenchOffline()
     }
 }
-
-/// A realistic opt-out policy for Germany, with the fields a real `/init` sends.
-let policyWire = """
-{
-  "version": 1,
-  "status": "matched",
-  "policyId": "de-optout",
-  "matchedBy": "country",
-  "fingerprints": {
-    "policy": "b4e1a2c3d5f60718293a4b5c6d7e8f9012345678901234567890123456789abcd",
-    "choice": "9f2c6d1e0a3b7c5d8e4f2a1b6c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d",
-    "notice": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091"
-  },
-  "policy": {
-    "id": "de-optout",
-    "model": "opt-out",
-    "prompt": "choice",
-    "scope": ["experience", "functionality", "marketing", "measurement"],
-    "scopeMode": "strict",
-    "preselectedCategories": ["functionality"],
-    "actions": {
-      "allowed": ["accept", "customize", "reject"],
-      "equivalent": [["accept", "reject"]],
-      "required": ["accept", "reject"]
-    },
-    "rights": ["disclosure", "opt-out", "preferences"],
-    "validity": { "choiceMs": 31536000000, "noticeMs": 31536000000 },
-    "privacySignals": { "gpc": { "denyCategories": ["marketing"] } },
-    "proof": { "storeIp": false, "storeUserAgent": false, "storeLanguage": true },
-    "copyRevision": "2026-09-01"
-  }
-}
-"""
-
-let initBody = """
-{
-  "policyResolution": \(policyWire),
-  "location": { "country": "DE", "region": "BE", "language": "de" },
-  "policySnapshotToken": "pst_01J9ZQ8H7G6F5E4D3C2B1A098765",
-  "resolvedOverrides": { "country": "DE", "region": "BE", "language": "de", "gpc": false },
-  "resolvedPrivacySignals": { "gpc": false },
-  "translations": {
-    "language": "de",
-    "translations": {
-      "banner": {
-        "title": "Ihre Privatsphäre",
-        "message": "Wir verwenden Cookies, um diese Website bereitzustellen.",
-        "accept": "Alle akzeptieren",
-        "reject": "Notwendige nur"
-      }
-    }
-  }
-}
-""".data(using: .utf8)!
 
 let clock = TestClock(milliseconds: 1_758_100_000_000)
 
@@ -186,32 +150,38 @@ func section(_ title: String) {
 
 // MARK: - Setup
 
-/// Run one real bootstrap against a canned backend so a store holds exactly the
-/// envelope a shipped app would have written.
+/// Run one real bootstrap against the canned backend so a store holds exactly the
+/// record and cached `/init` answer a shipped app would have written.
 ///
 /// Every section that measures a consent action needs this: with an empty store
-/// there is no policy, `save` refuses before the queue write, and the number
-/// printed is the cost of a rejection.
+/// there is no policy, `save` refuses, and the number printed is the cost of a
+/// rejection.
 @discardableResult
 func seed(_ store: any ConsentStore) -> any ConsentStore {
     let seeder = ConsentCore()
-    seeder.bootstrap(CoreConfig(
-        store: store,
-        transport: HostedTransport(
-            baseURL: URL(string: "https://consent.example.com")!,
-            client: StubHTTP(body: initBody)
-        ),
-        now: clock.reading
-    ))
-    // Wait for init, so the stored envelope carries a resolved policy.
-    wait { seeder.snapshot().resolution.status == .matched }
+    seeder.bootstrap(config(store, online: true))
+    // Wait for `/init`, so the store carries a resolved policy.
+    wait { !seeder.snapshot().policyPending }
+    seeder.dispose()
     return store
+}
+
+func config(_ store: any ConsentStore, online: Bool = false) -> CoreConfig {
+    CoreConfig(
+        store: store, now: clock.reading,
+        sessionTransport: BenchTransport(online: online), property: "app.example")
 }
 
 func makeStore() -> InMemoryStore {
     let store = InMemoryStore()
     seed(store)
     return store
+}
+
+/// The record and the cached `/init` answer a launch reads.
+func storedBytes(_ store: InMemoryStore) -> Int {
+    [SessionStorageKey.recordV4, SessionStorageKey.cachedInit]
+        .reduce(0) { $0 + (store.data(for: $1)?.count ?? 0) }
 }
 
 func wait(
@@ -226,15 +196,16 @@ print("InthCore benchmarks")
 print("reference: Apple silicon, in-process; budgets from packages/native-protocol/CONTRACT.md")
 
 let seedStore = makeStore()
-let seededEnvelopeBytes = seedStore.data(for: "com.inth.snapshot").map { Double($0.count) } ?? 0
-print("stored envelope: \(Int(seededEnvelopeBytes)) bytes")
+print("stored envelope: \(storedBytes(seedStore)) bytes")
 
 // MARK: - hydrate-from-store
 
 section("hydrate-from-store  (budget 3 ms for a realistic payload)")
 let hydrateTiming = measure(iterations: 300, warmup: 20) { _ in
     let core = ConsentCore()
-    core.bootstrap(CoreConfig(store: seedStore, now: clock.reading, initRetry: .disabled))
+    core.bootstrap(config(seedStore))
+    blackHole(core.snapshot().policyPending)
+    core.dispose()
 }
 report("bootstrap + hydrate, stored envelope", hydrateTiming, unit: "µs", budget: 3_000)
 
@@ -242,7 +213,7 @@ section("bootstrap() to first synchronous snapshot()")
 let cold = ConsentCore()
 let coldStore = makeStore()
 let coldTiming = measure(iterations: 1) { _ in
-    cold.bootstrap(CoreConfig(store: coldStore, now: clock.reading, initRetry: .disabled))
+    cold.bootstrap(config(coldStore))
     _ = cold.snapshot()
 }
 report("cold (first touch this process)", coldTiming, unit: "µs", budget: 15_000)
@@ -260,55 +231,22 @@ print(
         + "marketing=\(coldSnapshot.effectivePermissions.marketing)"
 )
 
-// MARK: - policy evaluation
+// MARK: - snapshot() / isAllowed() / gates
 
-section("policy evaluation  (wire already parsed, records in, permissions out)")
-// The fingerprints the canned policy declares. Written down rather than read off
-// the resolved value, so a receipt here is built the way a real one is: against
-// the prompt currency the subject saw.
-let choiceFingerprint =
-    "9f2c6d1e0a3b7c5d8e4f2a1b6c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d"
-let noticeFingerprint =
-    "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091"
-let resolved = resolvedPolicyForBench(
-    choiceFingerprint: choiceFingerprint,
-    noticeFingerprint: noticeFingerprint
-)
-let choice = ExplicitChoice(categories: [
-    .functionality: CategoryDecision(
-        value: true,
-        confirmedAt: clock.now - 86_400_000,
-        basis: .choiceV1(fingerprint: choiceFingerprint)
-    ),
-    .marketing: CategoryDecision(
-        value: false,
-        confirmedAt: clock.now - 86_400_000,
-        basis: .choiceV1(fingerprint: choiceFingerprint)
-    ),
-])
-let evaluationTiming = measure(iterations: 20_000, warmup: 500) { _ in
-    let outcome = PolicyEvaluator.evaluate(
-        resolved,
-        choice: choice,
-        noticeDismissal: nil,
-        gpcActive: false,
-        now: clock.now
-    )
-    blackHole(outcome.permissions.marketing)
+section("snapshot(), isAllowed() and policy gates  (must be synchronous reads)")
+let readCore = ConsentCore()
+readCore.bootstrap(config(seedStore))
+let purposes = Policy.Purpose.allCases.map { SessionHasTarget.purpose($0) }
+let gateTiming = measure(iterations: 20_000, warmup: 500) { _ in
+    for target in purposes { blackHole(readCore.policyGate(target).open) }
 }
 report(
-    "evaluate, 4 categories + receipts",
-    evaluationTiming,
+    "gate every purpose, stored policy",
+    gateTiming,
     unit: "µs",
     budget: 50,
-    use: "excludes wire parsing, which the hydrate number above already pays for"
+    use: "\(purposes.count) purposes against the policy in force; no network"
 )
-
-// MARK: - snapshot() / isAllowed()
-
-section("snapshot() and isAllowed()  (must be synchronous reads)")
-let readCore = ConsentCore()
-readCore.bootstrap(CoreConfig(store: seedStore, now: clock.reading, initRetry: .disabled))
 let snapshotTiming = measure(iterations: 500_000, warmup: 10_000) { _ in
     blackHole(readCore.snapshot().effectivePermissions.marketing)
 }
@@ -327,100 +265,59 @@ report("isAllowed(.marketing)", allowedTiming, unit: "µs")
 
 section("consent action to native commit acknowledged, no network  (budget 50 ms)")
 let memorySaveCore = ConsentCore()
-memorySaveCore.bootstrap(CoreConfig(
-    store: seedStore,
-    transport: DeadTransport(),
-    now: clock.reading,
-    initRetry: .disabled
-))
-let memorySaveTiming = measure(iterations: 500, warmup: 25) { _ in
-    let result = memorySaveCore.save(.all)
-    blackHole(result.status)
+memorySaveCore.bootstrap(config(seedStore))
+var memoryCommits = 0
+let memorySaveTiming = measure(iterations: 500, warmup: 25) { index in
+    // Alternate, so every save is a change and none is a no-op.
+    let result = memorySaveCore.save(.custom([.analytics: index % 2 == 0]))
+    if result.status == .committed { memoryCommits += 1 }
 }
-report("save(.all), in-memory store", memorySaveTiming, unit: "µs", budget: 50_000)
+report("save(.custom), in-memory store", memorySaveTiming, unit: "µs", budget: 50_000)
+print("  committed: \(memoryCommits) of 525, the rest no-ops; every act stays queued, so later saves write a longer outbox")
 
 let directory = FileManager.default.temporaryDirectory
     .appendingPathComponent("inth-bench-\(UUID().uuidString)", isDirectory: true)
 let fileStore = FileStore(directory: directory)
 seed(fileStore)
 let fileSaveCore = ConsentCore()
-fileSaveCore.bootstrap(CoreConfig(
-    store: fileStore,
-    transport: DeadTransport(),
-    now: clock.reading,
-    initRetry: .disabled
-))
-let fileSaveTiming = measure(iterations: 200, warmup: 10) { _ in
-    let result = fileSaveCore.save(.custom([.measurement: true]))
-    blackHole(result.status)
+fileSaveCore.bootstrap(config(fileStore))
+var fileCommits = 0
+let fileSaveTiming = measure(iterations: 200, warmup: 10) { index in
+    let result = fileSaveCore.save(.custom([.analytics: index % 2 == 0]))
+    if result.status == .committed { fileCommits += 1 }
 }
 report(
     "save(.custom), FileStore + dead transport",
     fileSaveTiming,
     unit: "µs",
     budget: 50_000,
-    use: "includes the persist-before-send write, which is the cost being budgeted"
+    use: "includes the durable write before any send, which is the cost being budgeted"
 )
-wait { fileSaveCore.pendingSaveCount() == 20 }
-print(
-    "  queued payloads after the run: \(fileSaveCore.pendingSaveCount()) of 200 actions "
-        + "(cap 20, oldest dropped), all still waiting on the dead transport"
-)
+print("  committed: \(fileCommits) of 210; queued acts: \(fileSaveCore.pendingSaveCount()), waiting on the dead transport")
 try? FileManager.default.removeItem(at: directory)
 
-// MARK: - queue replay
+// MARK: - queue read
 
-section("pending queue replay, transport already failed once")
+section("pending queue, transport already failed")
 let queueCore = ConsentCore()
-let queueStore = makeStore()
-queueCore.bootstrap(CoreConfig(
-    store: queueStore,
-    transport: DeadTransport(),
-    now: clock.reading,
-    initRetry: .disabled
-))
-for _ in 0..<10 {
-    queueCore.save(.all)
+queueCore.bootstrap(config(makeStore()))
+for index in 0..<10 {
+    queueCore.save(.custom([.analytics: index % 2 == 0]))
 }
-wait { queueCore.pendingSaveCount() == 10 }
 let replayTiming = measure(iterations: 200, warmup: 10) { _ in
-    blackHole(queueCore.pendingSaveBodies().count)
+    blackHole(queueCore.pendingSaveCount())
 }
 report(
-    "read 10 queued bodies",
+    "read queued acts",
     replayTiming,
     unit: "µs",
-    use: "replay sends these bytes verbatim; nothing is re-encoded"
+    use: "replay sends the stored acts; nothing is rebuilt"
 )
-print("  bodies held: \(queueCore.pendingSaveBodies().count), cap 20, oldest dropped first")
+print("  acts held: \(queueCore.pendingSaveCount())")
 
 print("\nDone.")
 
 /// Keeps a measured value from being optimized away.
 func blackHole<T>(_ value: T) {
     withExtendedLifetime(value) {}
-}
-
-func resolvedPolicyForBench(
-    choiceFingerprint: String,
-    noticeFingerprint: String
-) -> ResolvedPolicy {
-    ResolvedPolicy(
-        resolution: PolicyResolutionInfo(
-            status: .matched,
-            policyId: "de-optout",
-            fingerprint: "b4e1a2c3d5f60718293a4b5c6d7e8f9012345678901234567890123456789abcd"
-        ),
-        policy: EvaluationPolicy(
-            model: .optOut,
-            prompt: .choice,
-            scope: [.experience, .functionality, .marketing, .measurement],
-            scopeMode: .strict,
-            gpcDenyCategories: [.marketing],
-            choiceMaxAgeMs: 31_536_000_000,
-            noticeMaxAgeMs: 31_536_000_000
-        ),
-        choiceFingerprint: choiceFingerprint,
-        noticeFingerprint: noticeFingerprint
-    )
 }

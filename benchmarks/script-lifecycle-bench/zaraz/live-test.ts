@@ -12,7 +12,7 @@ declare global {
 			apiReadyAtMount: boolean;
 			dispose: () => void;
 			events: string[];
-			save: (measurement: boolean, marketing: boolean) => Promise<unknown>;
+			save: (analytics: boolean, marketing: boolean) => Promise<unknown>;
 		};
 		zaraz: {
 			consent: ZarazConsentApi;

@@ -1,9 +1,7 @@
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
-	consentPrefetchHead,
+	PrivacyChoicesLink,
 } from '@inth/tanstack-start';
 import {
 	createRootRoute,
@@ -31,9 +29,8 @@ const RootComponent = () => (
 			>
 				<Outlet />
 				<ConsentBanner />
-				<ConsentDialog />
 				<footer>
-					<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+					<PrivacyChoicesLink />
 				</footer>
 			</InthProvider>
 			<Scripts />
@@ -48,10 +45,5 @@ export const Route = createRootRoute({
 			{ charSet: 'utf-8' },
 			{ content: 'width=device-width, initial-scale=1', name: 'viewport' },
 		],
-		// Optional: start the /init request while the browser parses <head>.
-		...consentPrefetchHead({
-			projectUrl,
-			...testBackend('projectUrl'),
-		}),
 	}),
 });

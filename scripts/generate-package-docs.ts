@@ -42,6 +42,7 @@ export interface PackageDocsConfig {
 	outDir: string;
 	summary: string;
 	include: string[];
+	exclude?: readonly string[];
 	/** Replaces leadtype's generic SKILL.md with Inth guidance. */
 	skill: PackageSkill;
 	/**
@@ -58,6 +59,19 @@ export interface PackageDocsConfig {
 	 */
 	usingTheseDocs?: string;
 }
+
+/** Mobile-only vendor guides with no web helper; excluded from web packages. */
+export const MOBILE_ONLY_INTEGRATION_DOCS = [
+	'integrations/adjust.mdx',
+	'integrations/admob.mdx',
+	'integrations/appsflyer.mdx',
+	'integrations/branch.mdx',
+	'integrations/braze.mdx',
+	'integrations/expo-observe.mdx',
+	'integrations/firebase-analytics.mdx',
+	'integrations/meta-app-events.mdx',
+	'integrations/singular.mdx',
+] as const;
 
 export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 	{
@@ -92,6 +106,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'Build consent into React Native, Expo, SwiftUI, UIKit and Android apps. Follow a platform quickstart, keep optional SDKs behind consent gates, customize native screens or supply your own UI.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -110,6 +125,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		summary: 'React consent components, hooks, Inth setup and customization.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -130,6 +146,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'Next.js App Router, Pages Router, static export and hydration with Inth.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -148,6 +165,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		summary: 'Vue plugin, Vite setup and server rendering with Inth.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -166,6 +184,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		summary: 'Nuxt module, SSR, static hosting and components with Inth.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -186,6 +205,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'Svelte and SvelteKit providers, request loading and static hosting with Inth.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -206,6 +226,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'Angular provider, standalone components, signals, headless directives and server rendering with Inth.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -225,6 +246,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'Astro static and server integration, dialog adapters and runtime ownership with Inth.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -244,6 +266,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'TanStack Start server functions, request middleware and consent boundaries with Inth.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -267,6 +290,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'Consent-aware vendor integrations and Consent Mode loading contracts for Inth.',
 	},
 	{
+		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',
 			'migrate-from-c15t.mdx',
@@ -374,6 +398,9 @@ const runLeadtype = async function runLeadtype(config: PackageDocsConfig) {
 
 	for (const include of config.include) {
 		command.push('--include', include);
+	}
+	for (const exclude of config.exclude ?? []) {
+		command.push('--exclude', exclude);
 	}
 
 	const proc = Bun.spawn(command, {

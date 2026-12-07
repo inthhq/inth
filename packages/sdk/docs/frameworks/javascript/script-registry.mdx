@@ -1,0 +1,209 @@
+---
+title: Inth script registry (experimental)
+description: Load @inth/integrations scripts and their loader downloads from the Inth script registry with Subresource Integrity and algorithm-agile release signatures.
+group: frameworks
+---
+
+`experimentalScriptRegistry` loads `@inth/integrations` scripts from copies recorded in the Inth script registry, each verified by an integrity hash and release signatures (required by default). The option is experimental and may change in a minor release. Every framework package accepts it alongside `createConsentRuntime` options and reads it once at startup.
+
+{/* example: fragment */}
+
+```ts
+createConsentRuntime({ projectUrl, scripts, experimentalScriptRegistry: true });
+```
+
+## Where a script loads from
+
+Your project's consent manifest carries the registry list in `scriptRegistry`, and every `/v1/consent/init` resolved from that manifest includes it with no extra request. `sources` maps each script `id` to its recorded copy:
+
+```json
+{
+  "scriptRegistry": {
+    "sources": {
+      "posthog": {
+        "src": "https://acme.inth.app/scripts/posthog@0123456789abcdef.js",
+        "integrity": "sha384-…"
+      },
+      "plausible-analytics": {
+        "src": "https://acme.inth.app/scripts/plausible-analytics@fedcba9876543210.js",
+        "integrity": "sha384-…",
+        "attributes": { "data-api": "https://plausible.io/api/event" }
+      }
+    }
+  }
+}
+```
+
+Inth ignores unknown fields in `scriptRegistry` and reads the list from `snapshot.scriptRegistry`. With a prefetched init, scripts apply the list immediately; otherwise `@inth/integrations` scripts wait for init:
+
+- **Valid entry:** loads from `src` with `integrity`, `crossorigin="anonymous"`, and any `attributes`. The browser rejects mismatched bytes. Integrations that inject their own tag (such as HubSpot) receive `src` and `integrity` without `attributes`.
+- **No entry:** loads from the vendor's normal URL.
+- **Unusable entry:** loads nothing from either URL. This includes `null`, a missing `sha256-`/`sha384-`/`sha512-` hash, a non-HTTPS `src`, or an attribute value that is neither a string nor `null`. `onDebug` reports an `error`.
+
+When init returns no list, scripts load from their vendor URLs. When init fails, Inth falls back to the last remembered list ([When init fails](#when-init-fails)). Runtimes with `enabled: false` or a `consentSource` never call `/v1/consent/init` and only read a prefetched list.
+
+If a registry copy fails to load (hash mismatch or HTTP error), Inth calls `onError` and does not fall back to the vendor URL because the registry may have withheld that release.
+
+Your own `scriptLoader.sources` entry always wins over the registry list and applies without waiting for init. Copy an entry's `src` and `integrity` there to pin a version in your own code. A script declaring its own `integrity` keeps it and loads from the registry only if the entry matches that hash.
+
+Server-started tags stay untouched on hydration so vendor setup runs once (`onDebug` reports `already_loaded` with `serverSrc` if the URL differs). Deferred framework roots and the script-tag build leave integrations to the script loader, though a plain script with your own `scriptLoader.sources` entry can still start from its own URL before the engine loads for returning visitors.
+
+## When init fails
+
+Inth caches the last received `scriptRegistry` list in `localStorage` and reuses it when init fails or returns `"scriptRegistry": { "unavailable": true }`. Cached lists undergo the same validation (`sources`, `files`, `null` entries, `refuseIfSet`). Without a cached list, scripts fall back to vendor URLs.
+
+On a failed init, optional categories stay denied so only `necessary` scripts run. Necessary `@inth/integrations` scripts wait for init to settle before loading (unless signed-in account consent is still pending). After an `unavailable` response, existing visitor choices still apply.
+
+- **Storage key and timing:** stored under `inth-script-registry:v1:<backendUrl>` once the visitor records a choice, and disabled when `persistence: false`. Pages with only `necessary` scripts record no choice and cache nothing.
+- **Scoped per backend:** one project's cache is never read for another backend on the same origin.
+- **Updated on every answer:** each init response replaces the cached list; an answer without `scriptRegistry` deletes it; `unavailable: true` keeps the previous cache.
+- **Limits:** cached lists expire after 7 days and are capped at 256 KB (a full integration list is ~30 KB). In private browsing or when storage is full or blocked, nothing is cached.
+- **Threat model:** `localStorage` is writable by scripts on your origin. Caching preserves pins across honest network failures, not against compromised page code.
+
+The runtime reads the list once when init first answers or fails. A later retry updates the cache for future page loads without unloading scripts already on the page.
+
+## Release signatures
+
+Integrity hashes stop a script file from changing after publication, but they come from the same backend that serves the list. Release signatures let the SDK verify that Inth's signing keys actually approved the `(vendor URL, integrity)` pair before loading it. By default, an entry without a current signature does not load.
+
+Inth checks signatures in WebCrypto with no external library using the `inth-script-registry-v2` format. Each signed statement binds the format identifier, `'released'`, the normalized vendor URL, the entry's `integrity`, its `sha256` hex digest, `signedAt`, and `expiresAt`. Signatures are valid for at most 14 days (allowing up to 24 hours of clock skew), so a withdrawn release stops verifying once its signature expires.
+
+```json
+{
+  "scriptRegistry": {
+    "keys": {
+      "pq-key-id": "<base64-encoded SPKI public key>"
+    },
+    "sources": {
+      "posthog": {
+        "src": "https://acme.inth.app/scripts/posthog@0123456789abcdef.js",
+        "integrity": "sha384-…",
+        "signature": {
+          "algorithm": "ecdsa-p256",
+          "keyId": "c8a6463e-b429-4962-a93c-1e81f9b9ea1a",
+          "value": "<base64 raw signature>",
+          "sha256": "<lowercase hex sha256>",
+          "signedAt": "2026-06-01T00:00:00.000Z",
+          "expiresAt": "2026-06-15T00:00:00.000Z"
+        },
+        "signatures": [
+          {
+            "algorithm": "ml-dsa-65",
+            "keyId": "pq-key-id",
+            "value": "<base64 3309-byte signature>",
+            "sha256": "<lowercase hex sha256>",
+            "signedAt": "2026-06-01T00:00:00.000Z",
+            "expiresAt": "2026-06-15T00:00:00.000Z"
+          }
+        ]
+      }
+    }
+  }
+}
+```
+
+### Algorithm agility, hash-pinned keys, and hybrid stripping
+
+- **Supported algorithms:** `ecdsa-p256` (64-byte raw signature) and post-quantum `ml-dsa-65` (3,309-byte raw signature). An entry carries `signature` plus up to 8 additional entries in `signatures`. The authoritative algorithm always comes from the pinned key in `@inth/sdk`, not from the wire payload.
+- **Inline and hash-pinned keys:** compact keys (`ecdsa-p256`) ship their SubjectPublicKeyInfo (`spki`) inline inside `@inth/sdk`. Large post-quantum keys (`ml-dsa-65`) can be pinned by the standard-base64 SHA-256 digest of their SPKI (`spkiSha256`) so the full public key travels in `scriptRegistry.keys[keyId]` instead of inflating every SDK bundle. Before trusting a wire key, Inth hashes its decoded bytes with WebCrypto SHA-256 and verifies the digest matches the pinned `spkiSha256`.
+- **Hybrid verification and `required` protection:** every signature whose `keyId` is pinned and whose algorithm the browser's WebCrypto supports must verify. Unknown keys (such as future rotations) and unsupported algorithms (such as `ml-dsa-65` in browsers without WebCrypto post-quantum support) are skipped only if at least one pinned, supported signature verifies. When a pinned key sets `required: true`, any runtime whose WebCrypto supports that algorithm refuses signed entries that omit a valid signature for it, stopping hybrid-stripping downgrades.
+
+### Configure verification
+
+{/* example: fragment */}
+
+```ts
+experimentalScriptRegistry: { requireSignatures: true, signingKeys: 'production' }
+```
+
+| Entry | `requireSignatures: true` (default) | `requireSignatures: false` |
+| --- | --- | --- |
+| Valid current signature(s) | Loads from the registry. | Loads from the registry. |
+| Invalid, malformed, or stripped required signature | Refused; loads from neither URL. | Refused; loads from neither URL. |
+| Expired or missing signature | Refused; loads from neither URL. | Loads on its integrity hash; `onDebug` reports it. |
+
+With `requireSignatures: false`, a backend that sends a list can drop an entry's signature, and the script still loads on the hash that backend chose.
+
+`@inth/sdk` pins separate active and standby keys for `signingKeys: 'production'` (default) and `signingKeys: 'preview'`. Each set trusts only its own environment.
+
+Signatures only add trust when the verifier and its pinned keys ship independently of the backend serving the list (for example, `@inth/sdk` installed from npm). A page loading the SDK itself from that same backend gains no extra protection from signatures.
+
+## Files a loader downloads
+
+Some vendor scripts are small loaders that fetch larger files at runtime (for example, LogRocket's `LogRocket.min.js` inserts `https://cdn.logrocket.io/logger-1.min.js`). `scriptRegistry.files` pins those secondary downloads, keyed by exact absolute URL:
+
+```json
+{
+  "scriptRegistry": {
+    "sources": {
+      "logrocket": {
+        "src": "https://acme.inth.app/scripts/logrocket@0123456789abcdef.js?logger=fedcba9876543210",
+        "integrity": "sha384-…"
+      }
+    },
+    "files": {
+      "https://cdn.logrocket.io/logger-1.min.js": {
+        "src": "https://acme.inth.app/scripts/logrocket/logger@fedcba9876543210.js",
+        "integrity": "sha384-…"
+      }
+    }
+  }
+}
+```
+
+Once a list containing `files` arrives, Inth patches DOM insertion methods (`appendChild`, `insertBefore`, `append`, `before`, `replaceWith`, `insertAdjacentElement`, `Range.insertNode`) and script `src`/`setAttribute` writes so matching `<script>` elements are rewritten before the browser fetches them:
+
+- **Valid entry:** loads from `src` with `integrity` and `crossorigin="anonymous"`, without falling back to the vendor URL. Existing element `integrity` must match the entry.
+- **Unusable or `null` entry:** rewrites to an empty `data:` script with a mismatched hash so the browser fetches nothing and fires `error`.
+- **Unlisted URL:** left unchanged.
+
+URLs resolve against the page with fragments removed, and query strings must match exactly. On `dispose()`, Inth restores each DOM method it still wraps directly. When no `files` are present, Inth patches nothing.
+
+### What `files` does not cover
+
+DOM patching only intercepts script elements inserted after init in the current realm. It does not cover:
+
+- Files inserted before init answers, or tags rendered in initial HTML.
+- `document.write`, `eval`, or `new Function`.
+- Static `import`, dynamic `import()`, or workers (`importScripts`).
+- Iframes (`srcdoc` or cross-frame DOM helpers) and scripts inside newly inserted shadow roots.
+- Code that cached references to DOM prototypes before the patch ran.
+- `setAttributeNS`, `setAttributeNode`, `attributes.setNamedItem`, or inline SVG `<script>` elements.
+- Loader URLs overridden by page globals (such as `window.__SDKCONFIG__.loggerURL` or `window._lrAsyncScript`) that `files` does not list.
+
+Pages enforcing Trusted Types for scripts are not supported yet. Secondary files carry integrity hashes only, not release signatures.
+
+## Options that move a loader's downloads
+
+Some integration options redirect a loader to another host that `files` cannot pin (for LogRocket: `asyncScriptUrl`, `initOptions.sdkServer`, `initOptions.enterpriseServer`). A `sources` entry can list those dotted option paths in `refuseIfSet`:
+
+```json
+{
+  "logrocket": {
+    "src": "https://acme.inth.app/scripts/logrocket@0123456789abcdef.js?logger=fedcba9876543210",
+    "integrity": "sha384-…",
+    "refuseIfSet": [
+      "asyncScriptUrl",
+      "initOptions.sdkServer",
+      "initOptions.enterpriseServer"
+    ]
+  }
+}
+```
+
+If your integration options set any listed path (values other than `undefined`, `null`, `''`, `false`, `0`, or blank `asyncScriptUrl`), the script does not load from either URL and `onDebug` reports an `error` with `data.refuseIfSet`. Use your own `scriptLoader.sources` entry if you need to override a loader's download host.
+
+## Close the gaps with a Content Security Policy
+
+Enforce a Content Security Policy that allows only your origin and the registry host, excluding vendor hosts:
+
+```http
+Content-Security-Policy: script-src 'self' https://acme.inth.app; worker-src blob:
+```
+
+- List only `'self'` and your registry host in `script-src` so the browser blocks unpinned vendor fetches.
+- Omit `'strict-dynamic'` (it lets trusted scripts load any URL) and `'unsafe-eval'`.
+- Keep `worker-src blob:` for loaders that start blob workers (such as LogRocket) without allowing remote vendor workers.
+- Keep vendor code out of nonced inline scripts, since browsers extend a script's nonce to its `import()` calls.
+
+Add `frame-src` to restrict third-party iframes. See [Content Security Policy](/docs/frameworks/javascript/content-security-policy) for the remaining directives Inth needs.

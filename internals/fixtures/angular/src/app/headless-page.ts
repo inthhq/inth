@@ -6,9 +6,9 @@ import {
 } from '@angular/core';
 import {
 	ConsentManager,
+	ConsentSession,
 	HeadlessConsent,
 	resolveActionLabels,
-	resolvePromptCopy,
 } from '@inth/angular';
 import type { AllConsentNames } from '@inth/angular';
 
@@ -27,9 +27,9 @@ import { ExamplePage } from './example-page';
 		@if (headless.banner().isVisible) {
 			<section
 				class="consent-prompt"
-				[attr.aria-label]="copy().title"
+				[attr.aria-label]="bannerTitle()"
 			>
-				<p>{{ copy().description }}</p>
+				<p>{{ bannerDescription() }}</p>
 				@for (group of headless.banner().actionGroups; track $index) {
 					@for (action of group; track action) {
 						<button
@@ -79,11 +79,15 @@ import { ExamplePage } from './example-page';
 export class HeadlessPage {
 	protected readonly headless = inject(HeadlessConsent);
 	protected readonly consent = inject(ConsentManager);
+	readonly #session = inject(ConsentSession);
 
 	// The active language, with English for any missing key.
 	readonly #bundle = computed(() => this.consent.translations()?.translations);
-	protected readonly copy = computed(() =>
-		resolvePromptCopy(this.#bundle(), this.consent.policyRule().prompt)
+	protected readonly bannerTitle = computed(
+		() => this.#session.text('banner.title')?.text ?? ''
+	);
+	protected readonly bannerDescription = computed(
+		() => this.#session.text('banner.body')?.text ?? ''
 	);
 	protected readonly labels = computed(() =>
 		resolveActionLabels(this.#bundle())

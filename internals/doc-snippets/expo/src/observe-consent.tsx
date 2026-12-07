@@ -10,7 +10,7 @@ const observeConfig: ObserveConfig = {};
 
 export const ObserveConsent = (): null => {
 	// pending until stored consent has loaded and the policy has resolved.
-	const decision = useConsentDecision('measurement');
+	const decision = useConsentDecision('analytics');
 	// Whether this install has saved consent from an earlier launch.
 	const { hasStoredSnapshot } = useInthBootstrap();
 	// Whether a decision has been read this session. Pending after that means

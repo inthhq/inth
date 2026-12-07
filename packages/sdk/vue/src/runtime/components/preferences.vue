@@ -1,195 +1,256 @@
 <script setup lang="ts">
-import type { CONSENT_CATEGORY } from '@inth/sdk/consent-record';
 /**
- * Inline consent-management widget for settings and privacy pages.
- *
- * Renders the shared consent-widget DOM contract (see
- * `@inth/conformance` — `DOM_CONTRACT.consentWidget` and
- * `TEST_IDS.consentWidget`): a single-open category accordion with
- * per-category switches and a policy-driven action footer. The markup,
- * class names, and ARIA attributes intentionally mirror the React and
- * Svelte `ConsentWidget` implementations so the cross-framework parity
- * runner sees identical DOM.
+ * Inline consent-management widget for settings and privacy pages, rendered
+ * purely from the policies session's envelope.
  */
 import type { PresentationAction } from '@inth/sdk/engine';
-import { vendorsListedUnder } from '@inth/sdk/engine';
-import {
-	resolveActionLabels,
-	resolveCategoryTitle,
-} from '@inth/sdk/surface-state';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 
 import '@inth/sdk/ui/styles/components/accordion.css';
+import brandingStyles from '@inth/sdk/ui/styles/components/branding';
+
+import '@inth/sdk/ui/styles/components/branding.css';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 
 import '@inth/sdk/ui/styles/components/button.css';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 
 import '@inth/sdk/ui/styles/components/consent-actions.css';
-import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 
-import '@inth/sdk/ui/styles/components/consent-manager.css';
+import '@inth/sdk/ui/styles/components/consent-dialog.css';
+import managerStyles from '@inth/sdk/ui/styles/components/consent-widget';
+
+import '@inth/sdk/ui/styles/components/consent-widget.css';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-import { getTextDirection } from '@inth/sdk/ui/utils/dom';
-import { computed, inject, mergeProps, ref, useId } from 'vue';
+import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
+import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
+import { computed, h, mergeProps } from 'vue';
+import type { VNode } from 'vue';
 
-import {
-	useConsentConfig,
-	useConsentInit,
-	useConsentSave,
-	useHasConsentUi,
-} from '../composables';
-import { useConsentDraft } from '../composables/draft';
-import { useConsentSnapshot } from '../composables/kernel';
+import { useConsentConfig } from '../composables';
 import { useConsentPolicyActions } from '../composables/use-consent-policy-actions';
 import { switchVariants } from '../primitives/switch-variants';
+import { useSessionRefs } from '../session-adapter';
+import { useSessionSurface } from '../session-surface';
+import type { SessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
-import { consentWidgetManagerKey } from './preferences-manager-context';
 import ConsentTag from './tag.vue';
-import ConsentWidgetVendorList from './vendor-list.vue';
+import WidgetOptOut from './widget-opt-out.vue';
 
 const props = withDefaults(
 	defineProps<{
-		/** Hide the "Secured by" branding tag. Defaults to true. */
-		hideBranding?: boolean;
 		/** Drop the built-in widget styling. */
 		noStyle?: boolean;
-		/** Language override used for text direction. */
-		language?: string;
 	}>(),
 	{
-		hideBranding: true,
-		language: undefined,
 		noStyle: false,
 	}
 );
 
-const init = useConsentInit();
 const config = useConsentConfig();
-// No resolved policy means nothing to manage: render no surface at all.
-const hasConsentUi = useHasConsentUi();
-
-const manager = inject(consentWidgetManagerKey, null);
-const save = useConsentSave();
+const session = useSessionSurface();
+const refs = useSessionRefs();
+const hasConsentUI = computed(
+	() => session.value?.settings !== null && session.value !== null
+);
 
 const sw = switchVariants();
 
-/**
- * One stable id per mounted widget; per-category ids append the category
- * index. React/Svelte derive these from `useId()`-style auto ids — the
- * parity normalizer masks the auto suffix on both sides.
- */
-const uid = useId();
-
-const {
-	presentation: surface,
-	actionGroups,
-	direction,
-	primaryActions,
-	shouldFillActions,
-} = useConsentPolicyActions('preferences');
-
-const textDirection = computed(() =>
-	getTextDirection(props.language ?? init.value?.translations?.language)
+const { direction, shouldFillActions } = useConsentPolicyActions('preferences');
+const actionGroups = computed<PresentationAction[][]>(
+	() => (session.value?.settings?.actionGroups as PresentationAction[][]) ?? []
+);
+const primaryActions = computed<PresentationAction[]>(
+	() => (session.value?.settings?.primaryActions as PresentationAction[]) ?? []
 );
 
-const consentTypeTranslations = computed(
-	() =>
-		(init.value?.translations?.translations?.consentTypes ?? {}) as Record<
-			string,
-			{ title?: string; description?: string }
-		>
+const labels = computed<Partial<Record<PresentationAction, string>>>(
+	() => session.value?.labels ?? {}
 );
 
-const consentTitle = function consentTitle(category: CONSENT_CATEGORY): string {
-	return resolveCategoryTitle(
-		init.value?.translations?.translations as
-			| Parameters<typeof resolveCategoryTitle>[0]
-			| undefined,
-		category
+const actionControl = function actionControl(action: PresentationAction) {
+	const control = session.value?.settings?.controls[action];
+	return control === SAVE_CONTROL ? undefined : control;
+};
+
+const SessionLinks = () =>
+	session.value?.parts.links(
+		{
+			// React's widget lists its rights in the dialog's rows.
+			classes: props.noStyle
+				? undefined
+				: {
+						confirm: dialogStyles.confirm,
+						note: dialogStyles.note,
+						right: dialogStyles.right,
+						textButton: dialogStyles.textButton,
+					},
+			components: config.value.components,
+			refs,
+			rights: session.value.rightEntries.map((entry) => entry.right),
+			surface: session.value,
+		},
+		'settings'
+	) ?? null;
+
+const equalWeight = computed(() =>
+	session.value?.parts.equalWeight(session.value.settings, config.value.theme)
+);
+
+const sessionStyle = (name: string | undefined) =>
+	props.noStyle ? undefined : name;
+
+const sessionSwitch = function sessionSwitch(
+	current: SessionSurface,
+	row: SurfaceRowView
+): VNode {
+	const { components } = config.value;
+	return h(
+		'button',
+		mergeProps(slotAttrs(components?.switch?.root, sessionStyle(sw.root())), {
+			'aria-checked': row.checked ? 'true' : 'false',
+			'aria-label': row.title,
+			'data-disabled': row.disabled ? '' : undefined,
+			'data-inth-control': row.id,
+			'data-size': sessionStyle('small'),
+			'data-slot': 'switch',
+			'data-state': row.checked ? 'checked' : 'unchecked',
+			'data-testid': `consent-widget-switch-${row.id}`,
+			disabled: row.disabled,
+			onClick: () => current.actions.toggle(row.id, !row.checked),
+			ref: refs.bind(row.id),
+			role: 'switch',
+			type: 'button',
+		}),
+		[
+			h(
+				'span',
+				mergeProps(
+					{ class: sessionStyle(sw.track()) },
+					{ ...components?.switch?.track },
+					{ 'data-slot': 'switch-track' }
+				),
+				[
+					h(
+						'span',
+						mergeProps(
+							{ class: sessionStyle(sw.thumb()) },
+							{ ...components?.switch?.thumb },
+							{ 'data-slot': 'switch-thumb' }
+						)
+					),
+				]
+			),
+		]
 	);
 };
 
-const consentDescription = function consentDescription(
-	category: CONSENT_CATEGORY
-): string {
-	return consentTypeTranslations.value[category]?.description ?? '';
-};
-
-/** Draft selection, saved only when the user hits the save action. */
-const {
-	values: draft,
-	displayedCategories: draftCategories,
-	isStale,
-	reset: resetDraft,
-	save: saveDraft,
-	setVendor,
-	vendors: draftVendors,
-} = manager?.draft ?? useConsentDraft();
-const categories = draftCategories;
-
-/** Vendors to list under each category; none under an `iab` policy. */
-const snapshot = useConsentSnapshot();
-const displayedVendors = function displayedVendors(category: CONSENT_CATEGORY) {
-	return vendorsListedUnder(snapshot.value, category);
-};
-
-/** Single-open accordion state (opening one category closes the rest). */
-const openItems = ref<Record<string, boolean>>({});
-
-const isOpen = function isOpen(category: CONSENT_CATEGORY): boolean {
-	return openItems.value[category] ?? false;
-};
-
-/**
- * Categories opened at least once. A collapsed body, with its vendor list,
- * mounts on first open and then stays, so the close transition keeps its
- * content. The React and Svelte primitives do the same.
- */
-const openedItems = ref<ReadonlySet<string>>(new Set());
-
-const hasOpened = function hasOpened(category: CONSENT_CATEGORY): boolean {
-	return openedItems.value.has(category);
-};
-
-const toggleOpenItem = function toggleOpenItem(category: CONSENT_CATEGORY) {
-	const nextOpen = !isOpen(category);
-	openItems.value = Object.fromEntries(
-		categories.value.map((current) => [
-			current,
-			nextOpen && current === category,
-		])
+const sessionRow = function sessionRow(row: SurfaceRowView): VNode | null {
+	const current = session.value;
+	if (!current) {
+		return null;
+	}
+	const { components } = config.value;
+	const nested =
+		row.description !== undefined ||
+		row.note !== undefined ||
+		row.children.length > 0;
+	const textLang = (lang: string | undefined) =>
+		lang === undefined || lang === current.text.language ? undefined : lang;
+	return h(
+		'div',
+		mergeProps(
+			{ ...components?.['accordion-item']?.root },
+			{
+				class: sessionStyle(accordionStyles.item),
+				'data-disabled': row.disabled ? '' : undefined,
+				'data-slot': 'preference-item-root',
+				'data-state': 'closed',
+				'data-testid': `consent-widget-accordion-item-${row.id}`,
+				key: row.id,
+			}
+		),
+		[
+			h(
+				'div',
+				mergeProps(
+					{ ...components?.accordion?.triggerRow },
+					{ class: sessionStyle(accordionStyles.triggerRow) }
+				),
+				[
+					h(
+						'div',
+						mergeProps(
+							{ ...components?.accordion?.header },
+							{ 'data-slot': 'preference-item-header' }
+						),
+						[
+							h(
+								'h3',
+								mergeProps(
+									{ ...components?.accordion?.title },
+									{
+										class: sessionStyle(accordionStyles.title),
+										'data-slot': 'preference-item-title',
+										lang:
+											row.lang === current.text.language ? undefined : row.lang,
+									}
+								),
+								row.title
+							),
+						]
+					),
+					h(
+						'div',
+						mergeProps(
+							{ ...components?.accordion?.control },
+							{
+								class: sessionStyle(accordionStyles.control),
+								'data-slot': 'preference-item-control',
+							}
+						),
+						[sessionSwitch(current, row)]
+					),
+				]
+			),
+			nested
+				? h(
+						'div',
+						{
+							class: sessionStyle(accordionStyles.list),
+							'data-testid': `consent-widget-nested-${row.id}`,
+						},
+						[
+							row.description === undefined
+								? null
+								: h(
+										'p',
+										{
+											'data-testid': `consent-widget-description-${row.id}`,
+											lang: textLang(row.descriptionLang),
+										},
+										row.description
+									),
+							row.note === undefined
+								? null
+								: h(
+										'p',
+										{
+											'data-testid': `consent-widget-note-${row.id}`,
+											lang: textLang(row.noteLang),
+										},
+										row.note
+									),
+							...row.children.map(sessionRow),
+						]
+					)
+				: null,
+		]
 	);
-	if (nextOpen && !hasOpened(category)) {
-		openedItems.value = new Set([...openedItems.value, category]);
-	}
 };
 
-const toggleConsent = function toggleConsent(category: CONSENT_CATEGORY) {
-	if (category === 'necessary') {
-		return;
-	}
-	draft.value = {
-		...draft.value,
-		[category]: !(draft.value[category] ?? false),
-	};
-};
-
-const triggerId = function triggerId(index: number): string {
-	return `inth-preference-item-trigger-${uid}-${index}`;
-};
-
-const contentId = function contentId(index: number): string {
-	return `inth-preference-item-content-${uid}-${index}`;
-};
-
-const labels = computed(() =>
-	resolveActionLabels(
-		init.value?.translations?.translations as
-			| Parameters<typeof resolveActionLabels>[0]
-			| undefined
-	)
-);
+const SessionRows = () => session.value?.rowViews.map(sessionRow) ?? [];
 
 const ACTION_TEST_IDS: Partial<Record<PresentationAction, string>> = {
 	accept: 'consent-widget-footer-accept-all-button',
@@ -205,6 +266,10 @@ const actionClass = function actionClass(): string | undefined {
 };
 
 const actionAppearance = function actionAppearance(action: PresentationAction) {
+	const equal = equalWeight.value?.shared(action);
+	if (equal) {
+		return equal;
+	}
 	return resolveActionAppearance(
 		config.value.theme,
 		action,
@@ -224,47 +289,27 @@ const footerSubGroupClass = computed(() =>
 	props.noStyle ? undefined : actionStyles.actionGroup
 );
 
-const onAction = async function onAction(action: PresentationAction) {
-	if (manager) {
-		await manager.onAction(action);
-		return;
-	}
-	if (action === 'accept' || action === 'reject') {
-		save(action === 'accept' ? 'all' : 'none');
-		// A bulk choice supersedes every staged edit, even one that records
-		// nothing new.
-		resetDraft();
-	} else if (action === 'save') {
-		await saveDraft();
-	}
+const onAction = function onAction(action: PresentationAction) {
+	session.value?.actions.act(action, session.value.host);
 };
 </script>
 
 <template>
 	<div
-		v-if="hasConsentUi && isStale && !manager"
-		role="status"
-	>
-		Privacy choices have changed.
-		<button
-			type="button"
-			@click="resetDraft"
-		>
-			Review updated choices
-		</button>
-	</div>
-	<div
-		v-if="hasConsentUi"
+		v-if="hasConsentUI && session"
 		v-bind="
 			slotAttrs(
 				config.components?.manager?.root,
 				noStyle ? undefined : managerStyles.manager
 			)
 		"
-		:dir="textDirection"
+		:ref="refs.bind('surface')"
+		:dir="session.text.dir"
+		:lang="session.text.language"
 		data-testid="consent-widget-root"
 		:data-disable-animation="config.disableAnimation ? true : undefined"
 	>
+		<WidgetOptOut :no-style="noStyle" />
 		<div
 			v-bind="
 				slotAttrs(
@@ -274,139 +319,7 @@ const onAction = async function onAction(action: PresentationAction) {
 			"
 			data-testid="consent-widget-accordion"
 		>
-			<div
-				v-for="(category, index) in categories"
-				:key="category"
-				v-bind="config.components?.['accordion-item']?.root"
-				:class="noStyle ? undefined : accordionStyles.item"
-				data-slot="preference-item-root"
-				:data-state="isOpen(category) ? 'open' : 'closed'"
-				:data-testid="`consent-widget-accordion-item-${category}`"
-			>
-				<div
-					v-bind="config.components?.accordion?.triggerRow"
-					:class="noStyle ? undefined : accordionStyles.triggerRow"
-				>
-					<button
-						:id="triggerId(index)"
-						type="button"
-						:aria-controls="contentId(index)"
-						:aria-expanded="isOpen(category) ? 'true' : 'false'"
-						v-bind="config.components?.['accordion-item']?.trigger"
-						:class="noStyle ? undefined : accordionStyles.trigger"
-						data-slot="preference-item-trigger"
-						:data-state="isOpen(category) ? 'open' : 'closed'"
-						:data-testid="`consent-widget-accordion-trigger-${category}`"
-						@click="toggleOpenItem(category)"
-					>
-						<div
-							v-bind="config.components?.accordion?.arrow"
-							:class="noStyle ? undefined : accordionStyles.arrow"
-							data-slot="preference-item-leading"
-							:data-testid="`consent-widget-accordion-arrow-${category}`"
-						>
-							<svg
-								fill="none"
-								height="16"
-								width="16"
-								stroke="currentColor"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								stroke-width="2"
-								viewBox="0 0 24 24"
-								aria-hidden="true"
-							>
-								<path :d="isOpen(category) ? 'M5 12h14' : 'M5 12h14M12 5v14'" />
-							</svg>
-						</div>
-						<div
-							v-bind="config.components?.accordion?.header"
-							data-slot="preference-item-header"
-						>
-							<h3
-								v-bind="config.components?.accordion?.title"
-								:class="noStyle ? undefined : accordionStyles.title"
-								data-slot="preference-item-title"
-							>
-								{{ consentTitle(category) }}
-							</h3>
-						</div>
-					</button>
-					<div
-						v-bind="config.components?.accordion?.control"
-						:class="noStyle ? undefined : accordionStyles.control"
-						data-slot="preference-item-control"
-					>
-						<button
-							type="button"
-							role="switch"
-							:aria-checked="draft[category] ? 'true' : 'false'"
-							:aria-label="consentTitle(category)"
-							v-bind="
-								slotAttrs(
-									config.components?.switch?.root,
-									noStyle ? undefined : sw.root()
-								)
-							"
-							:data-disabled="category === 'necessary' ? '' : undefined"
-							:data-size="noStyle ? undefined : 'small'"
-							data-slot="switch"
-							:data-state="draft[category] ? 'checked' : 'unchecked'"
-							:data-testid="`consent-widget-switch-${category}`"
-							:disabled="category === 'necessary'"
-							@click="toggleConsent(category)"
-						>
-							<span
-								:class="noStyle ? undefined : sw.track()"
-								v-bind="config.components?.switch?.track"
-								data-slot="switch-track"
-							>
-								<span
-									:class="noStyle ? undefined : sw.thumb()"
-									v-bind="config.components?.switch?.thumb"
-									data-slot="switch-thumb"
-								/>
-							</span>
-						</button>
-					</div>
-				</div>
-				<div
-					v-bind="config.components?.['accordion-item']?.content"
-					:id="contentId(index)"
-					:aria-hidden="isOpen(category) ? 'false' : 'true'"
-					:aria-labelledby="triggerId(index)"
-					:class="noStyle ? undefined : accordionStyles.content"
-					data-slot="preference-item-content"
-					:data-state="isOpen(category) ? 'open' : 'closed'"
-					:data-testid="`consent-widget-accordion-content-${category}`"
-					:inert="!isOpen(category)"
-				>
-					<div
-						:class="noStyle ? undefined : accordionStyles.contentViewport"
-						v-bind="config.components?.accordion?.contentViewport"
-						data-slot="preference-item-content-viewport"
-					>
-						<div
-							:class="noStyle ? undefined : accordionStyles.contentInner"
-							v-bind="config.components?.accordion?.contentInner"
-							data-slot="preference-item-content-inner"
-						>
-							<template v-if="hasOpened(category)">
-								{{ consentDescription(category) }}
-								<ConsentWidgetVendorList
-									v-if="displayedVendors(category).length > 0"
-									:category="category"
-									:category-on="draft[category] === true"
-									:granted="draftVendors"
-									:no-style="noStyle"
-									:vendors="displayedVendors(category)"
-									@toggle="setVendor"
-								/>
-							</template>
-						</div>
-					</div>
-				</div>
-			</div>
+			<SessionRows />
 		</div>
 		<div
 			v-bind="
@@ -423,6 +336,7 @@ const onAction = async function onAction(action: PresentationAction) {
 			:data-fill="shouldFillActions ? true : undefined"
 			:data-split="isSplitLayout && !shouldFillActions ? true : undefined"
 		>
+			<SessionLinks />
 			<div
 				v-for="(group, groupIndex) in actionGroups"
 				:key="`group-${group.join('-') || groupIndex}`"
@@ -432,6 +346,7 @@ const onAction = async function onAction(action: PresentationAction) {
 						footerSubGroupClass
 					)
 				"
+				:class="equalWeight?.groupClass(group)"
 				data-testid="consent-widget-footer-sub-group"
 				:data-direction="direction"
 				:data-fill="shouldFillActions ? true : undefined"
@@ -439,6 +354,11 @@ const onAction = async function onAction(action: PresentationAction) {
 				<button
 					v-for="action in group"
 					:key="action"
+					:ref="
+						actionControl(action)
+							? refs.bind(actionControl(action) as string)
+							: undefined
+					"
 					type="button"
 					v-bind="
 						slotAttrs(
@@ -448,8 +368,9 @@ const onAction = async function onAction(action: PresentationAction) {
 							actionClass()
 						)
 					"
-					:disabled="isStale"
 					:data-action="action"
+					:data-inth-control="actionControl(action)"
+					data-early-tap="off"
 					:data-mode="noStyle ? undefined : actionAppearance(action).mode"
 					:data-size="noStyle ? undefined : 'small'"
 					:data-testid="ACTION_TEST_IDS[action]"
@@ -460,9 +381,6 @@ const onAction = async function onAction(action: PresentationAction) {
 				</button>
 			</div>
 		</div>
-		<ConsentTag
-			v-if="!hideBranding"
-			surface="widget"
-		/>
+		<ConsentTag :class="brandingStyles.widgetTag" />
 	</div>
 </template>

@@ -1,21 +1,22 @@
 'use client';
 
+import brandingStyles from '@inth/sdk/ui/styles/components/branding';
 import { useState } from 'react';
 
 import type { AccordionRootProps } from '~/components/shared/ui/accordion';
-import { BrandingTag } from '~/components/shared/ui/branding';
+import { BrandingTag } from '~/components/shared/ui/branding-tag';
 import { useTheme } from '~/hooks/use-theme';
 
 import {
 	ConsentWidgetAccordion,
 	ConsentWidgetAccordionItems,
 } from './atoms/accordion';
+import { ConsentWidgetOptOut } from './atoms/opt-out';
 import { ConsentWidgetRoot } from './atoms/root';
 import { ConsentWidgetPolicyActions } from './policy-actions';
-import type { ConsentWidgetProps } from './types';
+import type { ConsentWidgetProps } from './preferences.model';
 
 export const ConsentWidget = ({
-	hideBranding,
 	noStyle: localNoStyle,
 	disableAnimation: localDisableAnimation,
 	scrollLock: localScrollLock,
@@ -36,6 +37,7 @@ export const ConsentWidget = ({
 
 	return (
 		<ConsentWidgetRoot {...mergedProps}>
+			<ConsentWidgetOptOut />
 			<ConsentWidgetAccordion
 				type="single"
 				value={openItem}
@@ -46,10 +48,7 @@ export const ConsentWidget = ({
 				<ConsentWidgetAccordionItems />
 			</ConsentWidgetAccordion>
 			<ConsentWidgetPolicyActions />
-			<BrandingTag
-				surface="widget"
-				hideBranding={hideBranding ?? true}
-			/>
+			<BrandingTag className={brandingStyles.widgetTag} />
 		</ConsentWidgetRoot>
 	);
 };

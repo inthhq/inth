@@ -22,7 +22,7 @@ Your app then renders any owed prompt and keeps Privacy settings reachable (`pre
 
 ## Read one permission
 
-Call `useConsent('measurement')` to read a category permission without rerendering on unrelated snapshot changes (returns `false` while unresolved or denied). Use `useConsentDecision('measurement')` when you need to distinguish `pending` from `denied`.
+Call `useConsent('analytics')` to read a category permission without rerendering on unrelated snapshot changes (returns `false` while unresolved or denied). Use `useConsentDecision('analytics')` when you need to distinguish `pending` from `denied`.
 
 ## Add an app-owned setting
 
@@ -30,7 +30,7 @@ This settings switch saves each Analytics toggle immediately under `InthProvider
 
 <include src="../../shared/examples/react-native-bare/category-preferences.mdx" />
 
-The switch binds to native effective permission without optimistic updates, leaves the previous value intact on save errors, hides out-of-scope categories, and updates only `measurement`.
+The switch binds to native effective permission without optimistic updates, leaves the previous value intact on save errors, hides out-of-scope categories, and updates only `analytics`.
 
 ## Build a preferences screen with a draft
 
@@ -93,6 +93,59 @@ The native core satisfies IAB Europe signal checks from `packages/native-protoco
 | P30 | Render `iab.app.consentStorage` with `disclosure.consentStorageMaxDays`. |
 | P31 | Keep a standing Privacy settings entry in your app's settings. |
 
+## Offer an opt-out link
+
+Under a policy with opt-out rights, such as California's, show a "Do Not Sell or Share" link. `useOptOutState()` reads what to show and `useOptOut()` records the opt-out in one step, as in `@inth/react`:
+
+<include src="../../shared/examples/expo/rn-do-not-sell-link.mdx" />
+
+`optOut()` answers `{ ok: true, optOut, changed }`, or `{ ok: false, reason: 'not-available' }` when no policy is ready or it has no opt-out right; open your preferences then. Once the opt-out is honored it opens the opt-out confirmation, which `ConsentBanner` or an `OptOutConfirmation` you mount draws (see [React-rendered components](/docs/frameworks/react-native/customize#react-rendered-components)).
+
+To opt back in, show your own confirmation first and call `useOptIn()` from its confirm button: California asks for two steps. It refuses with `gpc-active` while Global Privacy Control holds the right and `held-by-account` while the person's account holds it. Don't ask before `state.optInPromptAllowedAt`, 366 days after the opt-out.
+
+| `useOptOutState()` field | Meaning |
+| --- | --- |
+| `available` | The policy offers an opt-out right. |
+| `honored`, `optedOut` | A right is exercised, or a privacy signal holds one. |
+| `via` | `request` when the person opted out, `signal` when a signal holds it. |
+| `lock` | `gpc-active` or `held-by-account` when this device cannot lift it. |
+| `categories`, `decidingCategory` | The categories the opt-out switches off, the deciding one first. |
+| `optInPromptAllowedAt` | Earliest time to ask the person to opt back in. |
+| `scope` | `account` when the person's account holds it, `browser` when only this device does. |
+| `source` | `click`, `gpc`, `account` or `api`: how it reached this device. |
+| `at`, `reference` | When it was recorded, and the request id this device sent. |
+| `rights` | The refused rights: `sale`, `share`, `targeted_ads`. |
+
+The hooks answer the same way on both paths. Under `<InthProvider session>` they read and press the session's right links, as web does under the policy session. Otherwise the native core answers; a native build from before these methods reads `available: false`, and `optOut()` and `optIn()` reject with a message to rebuild.
+
+## Gate a service, an IAB vendor or an ad tech provider
+
+`useHas` reads a category, a service or one of a service's operations, as on the web. A service or operation reads the native core's gate: the policy's, else a vendor you declared in code:
+
+```tsx
+const replay = useHas({ service: 'posthog', operation: 'replay' });
+const pixel = useIABVendorAllowed(755, 1); // vendor 755, purpose 1, consent basis
+const partner = useAdTechProviderAllowed(89); // Google Additional Consent provider
+```
+
+`useIABVendorAllowed(vendorId, purposeId, basis?)` reads the committed TC String with the publisher's restrictions and expiry applied; `basis` is `consent` (the default) or `legitimateInterest`. `useAdTechProviderAllowed(id)` reads the committed Additional Consent string. Both are `false` outside an IAB policy. `useVendorConsent` and `useAdTechProviderConsent` read the unsaved draft of your own IAB screen; gate SDKs with the committed answer.
+
+## Vendors declared in code
+
+Vendors your native install passes as `codeVendors` (web's `vendors` option) get a device-local switch. `useCodeVendors()` lists them, gives the ones switched off as `refusedServices`, and saves switches. `useHas({ service: id })` reads each one, and `snapshot.refusedServices` lists the switched-off ids. Saving sends nothing to the backend.
+
+```tsx
+const { vendors, refusedServices, save } = useCodeVendors();
+<Switch
+	value={!refusedServices.includes('hotjar')}
+	onValueChange={(on) => save({ hotjar: on })}
+/>;
+```
+
+## Tell the core the person's age
+
+`useSetAge()` returns a function that takes `'unknown'` or `{ atLeast?, below? }` in whole years, as web's `set.age`. The core asks for the policy for that age, and gates read closed until it arrives. The age is never stored.
+
 ## Handle accept, reject, and save failures
 
 Check `CommitResult.ok` before dismissing your UI after calling `useSaveConsents()`:
@@ -134,6 +187,12 @@ Pass a stable module-level `start` callback. For native SDKs that launch before 
 | `useSetOverrides()` | Set QA country, region, language, or GPC overrides. |
 | `useConsentActions()` | Stable `refresh`, `logout`, `reset`, and `requestTrackingAuthorization` actions. |
 | `useInthBootstrap()` | Native protocol, subject bootstrap, and `nativeUI` availability flag. |
+| `useConsentEvents(handlers)` | Hear `onChoiceRecorded`, `onSurfaceShown` and `onPermissionsChanged`, as on the web. |
+| `useOptOutState()`, `useOptOut()`, `useOptIn()` | Read the opt-out and its receipt, opt out in one step, and opt back in after your confirmation. |
+| `useHas(target)` | A category, `{ service }` or `{ service, operation }` gate. |
+| `useIABVendorAllowed(vendorId, purposeId, basis?)`, `useAdTechProviderAllowed(id)` | The committed IAB vendor and Additional Consent answers. |
+| `useCodeVendors()` | Code-declared vendors, the ones switched off, and `save`. |
+| `useSetAge()` | Tell the core the person's age. |
 | `ConsentGate` | Render children while a category is allowed (with optional fallback). |
 | `ConsentReady` | Render children once native consent and policy resolve. |
 | `ConsentPrompt` | Render your initial prompt while an interaction is owed. |

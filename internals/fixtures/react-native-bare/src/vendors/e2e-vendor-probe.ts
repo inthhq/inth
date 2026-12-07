@@ -76,7 +76,7 @@ const runProbe = async (reason: ProbeReason): Promise<void> => {
 	await report({
 		...result,
 		errors: { ...integrationErrors, ...result.errors },
-		measurementAllowed: getConsentClient().isAllowed('measurement'),
+		measurementAllowed: getConsentClient().isAllowed('analytics'),
 		reason,
 		started: true,
 	});

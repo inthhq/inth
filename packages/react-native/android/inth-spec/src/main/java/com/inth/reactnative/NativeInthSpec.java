@@ -65,6 +65,36 @@ public abstract class NativeInthSpec extends ReactContextBaseJavaModule implemen
 	public abstract void dismissNotice();
 
 	@ReactMethod
+	public abstract void registerConsentCategories(String categories);
+
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String getOptOutState();
+
+	@ReactMethod
+	public abstract void optOut(String request, Promise promise);
+
+	@ReactMethod
+	public abstract void optIn(String request, Promise promise);
+
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String has(String target);
+
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String isIABAllowed(double vendorId, double purposeId, String basis);
+
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String isAdTechProviderAllowed(double providerId);
+
+	@ReactMethod
+	public abstract void setAge(String age, Promise promise);
+
+	@ReactMethod(isBlockingSynchronousMethod = true)
+	public abstract String getCodeVendors();
+
+	@ReactMethod
+	public abstract void saveCodeVendors(String decisions, Promise promise);
+
+	@ReactMethod
 	public abstract void refresh(Promise promise);
 
 	@ReactMethod
@@ -93,6 +123,16 @@ public abstract class NativeInthSpec extends ReactContextBaseJavaModule implemen
 	public abstract void closeConsentPresenter(String sessionId, Promise promise);
 	@ReactMethod
 	public abstract void configureAutoPresent(String settings, Promise promise);
+	@ReactMethod
+	public abstract void setSessionGateState(String state, Promise promise);
+	@ReactMethod
+	public abstract void clearSessionGateState(Promise promise);
+	@ReactMethod
+	public abstract void showSessionScreen(String screen, Promise promise);
+	@ReactMethod
+	public abstract void closeSessionScreen(Promise promise);
+	@ReactMethod
+	public abstract void answerSessionIntent(String id, String result, Promise promise);
 
 
 	@ReactMethod

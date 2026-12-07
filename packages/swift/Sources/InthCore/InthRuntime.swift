@@ -16,6 +16,9 @@ import Foundation
 /// rather than making it a second one.
 public final class Inth: @unchecked Sendable {
     private static let lock = Lock()
+    /// Serializes ``bootstrap(_:)`` callers, so a core is started before it is
+    /// published and two launch hooks cannot both build one.
+    private static let bootstrapLock = NSLock()
     private static var installed: ConsentCore?
     private static var uninstallListeners: [@Sendable (ConsentCore) -> Void] = []
 
@@ -58,17 +61,30 @@ public final class Inth: @unchecked Sendable {
     /// Internal API. Apps install through `InthApple.install(InthAppleConfiguration(backendURL:))`.
     @discardableResult
     @_spi(InthInternal) public static func bootstrap(_ config: CoreConfig) -> ConsentCore {
-        let core = lock.withLock { () -> ConsentCore in
-            if installed == nil, config.dryRun, !InthBuild.isDebug { return ConsentCore() }
-            if let installed {
-                return installed
-            }
-            let created = ConsentCore()
+        bootstrapLock.lock()
+        defer { bootstrapLock.unlock() }
+        if let running = current {
+            running.bootstrap(config)
+            return running
+        }
+        let created = ConsentCore()
+        if config.dryRun, !InthBuild.isDebug {
+            created.bootstrap(config)
+            return created
+        }
+        // Started before it is published: a reader that finds it through `current`
+        // never sees a core that is installed but not yet bootstrapped.
+        created.bootstrap(config)
+        let published = lock.withLock { () -> ConsentCore in
+            if let installed { return installed }
             installed = created
             return created
         }
-        core.bootstrap(config)
-        return core
+        if published !== created {
+            // ``install(_:)`` adopted a host core meanwhile. That one runs.
+            created.dispose()
+        }
+        return published
     }
 
     /// The running core, or `nil` before anything installed one.
@@ -123,16 +139,71 @@ public final class Inth: @unchecked Sendable {
         current?.hasStoredSnapshot ?? false
     }
 
-    /// Drop the installed core.
+    /// The running core's underlying policies session, or `nil` when none is running.
+    public static var session: ConsentSession? {
+        current?.session
+    }
+
+    /// The running core's current policy envelope, or `nil` while pending or with no core.
+    public static var envelope: Policy.Envelope? {
+        current?.envelope
+    }
+
+    /// The first layer currently owed by the running core's policy, or `.none`.
+    public static var firstLayer: Policy.FirstLayer {
+        current?.firstLayer ?? .none
+    }
+
+    /// Pending step-1 two-step opt-out lifts waiting for confirmation.
+    public static var pendingOptBackIns: [SessionPendingOptBackIn] {
+        current?.pendingOptBackIns ?? []
+    }
+
+    /// The assigned experiment arm on the running core, or `nil` when none is running.
+    public static var experiment: SessionExperimentAssignment? {
+        current?.experiment
+    }
+
+    /// Theme overrides of the assigned experiment arm on the running core, or `nil`.
+    public static var experimentTheme: SessionExperimentArmTheme? {
+        current?.experimentTheme
+    }
+
+    /// Whether the policy gate for `target` is open on the running core.
+    public static func has(_ target: SessionHasTarget) -> Bool {
+        current?.has(target) ?? false
+    }
+
+    /// Evaluates the policy gate for `target` on the running core.
+    public static func policyGate(_ target: SessionHasTarget) -> SessionGateResult {
+        current?.policyGate(target)
+            ?? SessionGateResult(open: false, reasons: [.policyPending], nextChangeAt: nil)
+    }
+
+    /// Whether `activity` is permitted by the running core's policy.
+    public static func allows(_ activity: Policy.Activity) -> Bool {
+        current?.allows(activity) ?? false
+    }
+
+    /// Sets the handler invoked once when the backend rejects the current identity
+    /// token with HTTP 401 (`identity_token_invalid`) on the running core.
+    public static func setOnIdentityTokenExpired(_ handler: (@Sendable () async throws -> String?)?) {
+        current?.setOnIdentityTokenExpired(handler)
+    }
+
+    /// Drop the installed core and dispose it.
     ///
     /// Tests only. A production app installs once at launch and never needs this,
     /// and calling it mid-session strands any observer still holding the old core.
+    /// The dropped core starts nothing more, so its retries and timers cannot write
+    /// the shared storage bus beside the next one.
     public static func resetForTests() {
         let (dropped, listeners) = lock.withLock { () -> (ConsentCore?, [@Sendable (ConsentCore) -> Void]) in
             defer { installed = nil }
             return (installed, uninstallListeners)
         }
         guard let dropped else { return }
+        dropped.dispose()
         for listener in listeners { listener(dropped) }
     }
 

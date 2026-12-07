@@ -24,6 +24,34 @@ The [quickstart](/docs/frameworks/tanstack-start/quickstart) and `examples/tanst
 
 <include src="../../shared/build-manifests/tanstack-start.mdx" />
 
+## Share config with `inth.config.ts`
+
+Declare `scripts`, `vendors`, `networkBlocker`, `consentCategories`, `routePrefix`, `proxy`, and `mode` once in `inth.config.ts` at the project root:
+
+{/* example: fragment */}
+
+```ts title="inth.config.ts"
+import { posthog } from '@inth/integrations/posthog';
+import { defineConsentConfig } from '@inth/tanstack-start';
+
+export default defineConsentConfig({
+	routePrefix: '/api/inth',
+	proxy: true,
+	scripts: [
+		posthog({
+			id: 'phc_your_project_key',
+			initOptions: { cookieless_mode: 'never' },
+			loadMode: 'after-consent',
+		}),
+	],
+});
+```
+
+`consentManifest()` shares `inth.config.ts` with `createConsentStateHandler()`, `resolveConsent()`, `createConsentRoute()`, and `<InthProvider state={consent}>`. Keep secrets out of `inth.config.ts` because it ships to the browser as well as the server.
+
+- Setting `proxy: true` requires `routePrefix` and throws ``@inth/tanstack-start: `proxy: true` requires `routePrefix`.`` without it. Passing `{ config }` to `createConsentRoute({ config })` preserves literal `proxy: true` typing so `POST` and the other write handlers are typed automatically.
+- Explicit options passed to `createConsentStateHandler()`, `resolveConsent()`, `createConsentRoute()`, or `<InthProvider>` override matching keys from `inth.config.ts`.
+
 ## Await consent in the loader
 
 The [quickstart](/docs/frameworks/tanstack-start/quickstart) root loader awaits the consent server function. The server reads the visitor's cookie and location headers, resolves their policy from the build-time snapshot, and renders the banner into the HTML. To apply policy updates without rebuilding, pass `mode: manifest({ source: 'runtime' })` to `createConsentStateHandler` using `manifest` from `@inth/tanstack-start`. The server then fetches and caches the manifest in memory while `consentManifest()` continues supplying the project URL.
@@ -63,14 +91,15 @@ Pass `routePrefix` and `proxy: true` to `createConsentStateHandler`:
 | --- | --- |
 | `GET /api/inth/v1/consent/init` or `GET /api/inth` | The route, resolving the bundled manifest for the request's location, language, and GPC header |
 | `GET /api/inth/v1/consent/manifest` | The route, serving the bundled manifest |
-| `POST /api/inth/v1/consent/records` and other consent paths | Forwarded to your Inth project when `proxy: true` |
+| `GET /api/inth/v1/consent/wording` | The route, serving the translated policy wording bundle |
+| `POST /api/inth/v1/consent/commands`, `/api/inth/v1/consent/state`, `/api/inth/v1/consent/impressions`, and other allowlisted consent paths | Forwarded to your Inth project when `proxy: true` |
 | Any other path | `404`, preventing an open proxy |
 
 Keep these details in mind:
 
 - `createConsentStateHandler` keeps the absolute project URL from `consentManifest()` for its own requests and never fetches under `routePrefix`.
 - `routePrefix` routes browser `/v1/consent/init` and IAB vendor lists through `/api/inth`. It has no default, and passing `'/'` or an empty string throws at handler creation: ``@inth/tanstack-start: `routePrefix` can't be '/': a consent route at the site root would catch every page. Use a path such as '/api/inth'.``
-- `proxy: true` routes saves through the same-origin route and requires `routePrefix`, throwing ``@inth/tanstack-start: `proxy` sends saves through the consent route, so it needs `routePrefix`.`` without it. With `hosted({ projectUrl })`, pass the same `projectUrl` to `createConsentRoute({ projectUrl })`. Drop `proxy: true` from both to route only `/v1/consent/init` through your origin while sending saves directly to Inth.
+- `proxy: true` routes saves through the same-origin route and requires `routePrefix`, throwing ``@inth/tanstack-start: `proxy` sends saves through the consent route, so it needs `routePrefix`.`` without it. With `mode: hosted()` and a top-level `projectUrl`, pass the same `projectUrl` to `createConsentRoute({ projectUrl })`. Drop `proxy: true` from both to route only `/v1/consent/init` through your origin while sending saves directly to Inth.
 - The proxy forwards user agent, language, origin, and location headers. Set `trustForwardedHeaders: true` on `createConsentRoute` only when your host overwrites `x-forwarded-for`, such as Vercel or Cloudflare.
 
 ## SPA mode, prerendered pages and static hosts
@@ -80,12 +109,11 @@ Prerendered HTML is shared across all visitors, so it cannot embed one visitor's
 <include src="../../shared/examples/tanstack-start/static-root.mdx" />
 
 - `state={{}}` renders without consent UI and denies optional categories until the browser resolves the policy. Without `consentManifest()`, an empty state throws unless you pass `state={{ mode: testing() }}`.
-- The browser calls `/v1/consent/init` and `/v1/consent/records` directly on your Inth project URL, requiring no server routes. Add your site's origin to your Inth project's trusted origins.
-- `consentPrefetchHead` is optional: it injects an inline script in `<head>` that starts `/v1/consent/init` before app JavaScript downloads. If Inth assigns a banner experiment arm, pass `consentPrefetchHead({ projectUrl, experiment })` so `InthProvider` does not send a second `/v1/consent/init`.
+- The browser calls `/v1/consent/init`, `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions` directly on your Inth project URL, requiring no server routes. Add your site's origin to your Inth project's trusted origins.
 
 If a root loader remains during `tanstackStart({ prerender: { enabled: true } })`, `resolveConsent` detects `TSS_PRERENDERING` and treats the render as shared, reading no cookies or geo headers and baking no visitor state into static HTML. Pass `shared: true` to force the same behavior for any cached HTML response.
 
-`@inth/tanstack-start/static` provides lower-level build-time manifest helpers such as `createStaticConsentResolver({ manifest, geoUrl })` if you need custom browser-side resolution backed by a `geoUrl` endpoint.
+`@inth/tanstack-start/static` provides lower-level schema-3 manifest helpers (`loadStaticManifest` and `createStaticManifestModule`) for build-time snapshots.
 
 ## Know when InthProvider loads its engine
 
@@ -93,8 +121,8 @@ If a root loader remains during `tanstackStart({ prerender: { enabled: true } })
 
 Until the engine loads, hooks return the server-rendered state and actions such as `useSetActiveUI()` queue until the engine arrives. Taps on the server-rendered banner work immediately:
 
-- **Accept or Reject** hides the banner immediately, inserts plain allowed `scripts` entries during the tap, then loads a small chunk to persist the choice, queue `/v1/consent/records`, and fire callbacks before the full engine loads.
-- **Customize** hides the banner immediately and opens the dialog from its own chunk, preloaded on pointer down. With `consentManifest()` in Vite, dialog code bundles cleanly into a minimal round trip, and the engine loads once the dialog opens.
+- **Accept or Reject** hides the banner immediately, inserts plain allowed `scripts` entries during the tap, then loads a small chunk to persist the choice, queue `/v1/consent/commands`, and fire callbacks before the full engine loads.
+- **Customize** starts loading the engine. Once it arrives, the banner shows the choices in its own container.
 
 | Visitor | Engine loads |
 | --- | --- |
@@ -115,5 +143,5 @@ After rendering, the server function reports session data and refreshes stale ru
 ## Check the rendering path
 
 1. View page source in a private window under an opt-in policy. Confirm `data-testid="consent-banner-root"` appears for awaited and streamed loaders, and is absent on prerendered pages.
-2. Filter DevTools Network by `records` and reject. Confirm `POST` goes to `/api/inth/v1/consent/records` with the same-origin route, or directly to your Inth project URL otherwise.
+2. Filter DevTools Network by `commands` and reject. Confirm `POST` goes to `/api/inth/v1/consent/commands` with the same-origin route, or directly to your Inth project URL otherwise.
 3. Confirm vendor requests stay absent until their category is allowed.

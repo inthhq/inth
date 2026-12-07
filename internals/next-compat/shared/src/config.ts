@@ -1,4 +1,5 @@
 import { defineConsentConfig, hosted } from '@inth/nextjs';
+import type { ConsentConfig } from '@inth/nextjs';
 
 /**
  * Backend URL every fixture app proxies to its in-process stub.
@@ -22,6 +23,15 @@ export const COMPAT_ROUTE_PREFIX = '/api/consent';
 export const COMPAT_MANIFEST_URL = `${COMPAT_ROUTE_PREFIX}/v1/consent/manifest`;
 
 /**
+ * The categories every cell's consent UI offers: the stub policy's
+ * measurement and marketing. The server's first paint reads them from the
+ * config as the browser does, so both offer the same choices.
+ */
+export const COMPAT_CONSENT_OPTIONS: NonNullable<ConsentConfig['options']> = {
+	consentCategories: ['necessary', 'analytics', 'marketing'],
+};
+
+/**
  * Hosted mode against the stub: the server helpers and the browser call
  * the backend `/init`.
  *
@@ -32,6 +42,7 @@ export const COMPAT_MANIFEST_URL = `${COMPAT_ROUTE_PREFIX}/v1/consent/manifest`;
  */
 export const COMPAT_HOSTED_CONFIG = defineConsentConfig({
 	mode: hosted(),
+	options: COMPAT_CONSENT_OPTIONS,
 	projectUrl: COMPAT_BACKEND_URL,
 });
 
@@ -42,6 +53,7 @@ export const COMPAT_HOSTED_CONFIG = defineConsentConfig({
  * request's geo headers. The route files read the same config.
  */
 export const COMPAT_CONSENT_CONFIG = defineConsentConfig({
+	options: COMPAT_CONSENT_OPTIONS,
 	projectUrl: COMPAT_BACKEND_URL,
 	routePrefix: COMPAT_ROUTE_PREFIX,
 });
@@ -51,5 +63,5 @@ export const COMPAT_CONSENT_CONFIG = defineConsentConfig({
  * `network-beacons.tsx`.
  */
 export const COMPAT_TRACKER_RULES = [
-	{ category: 'measurement' as const, domain: 'tracker.test' },
+	{ category: 'analytics' as const, domain: 'tracker.test' },
 ];

@@ -5,18 +5,12 @@
  * pack itself. This module carries the outcome types, the contract version,
  * the safe fallback, and `readPolicyResolutionWire`, and depends only on the
  * resolved-rule invariants. Resolving and hashing a pack live in
- * `policy-resolution.ts`, which a client bundle then never needs.
+ * `policy/policy-resolution.model.ts`, which a client bundle then never needs.
  */
 
 import { compareCanonical } from './canonical-order';
-import { POLICY_CONTRACT_VERSION } from './policy-contract';
-import type {
-	PolicyOptionalCategory,
-	PolicyPromptAction,
-	PolicyRight,
-	ResolvedPolicyRule,
-} from './policy-rule';
-import type { PolicyFingerprints } from './policy-rule-fingerprint';
+import { POLICY_CONTRACT_VERSION } from './policy/policy-contract';
+import type { PolicyFingerprints } from './policy/policy-rule-fingerprint.model';
 import {
 	collectResolvedPolicyRuleIssues,
 	isPlainPolicyObject,
@@ -25,15 +19,36 @@ import {
 	isPolicyRight,
 	isPolicyRuleModel,
 	POLICY_PROMPT_ACTIONS,
-} from './policy-rule-invariants';
-import type { PolicyMatchedBy } from './policy-runtime';
+} from './policy/policy-rule-invariants';
+import type {
+	PolicyOptionalCategory,
+	PolicyPromptAction,
+	PolicyRight,
+	ResolvedPolicyRule,
+} from './policy/policy-rule.model';
+import type { PolicyMatchedBy } from './policy/policy-runtime.model';
+import {
+	CONSENT_BANNER_EDGES,
+	CONSENT_BLOCKING_CONSTRAINTS,
+	CONSENT_CARD_POSITIONS,
+	CONSENT_CONTAINER_TYPES,
+	CONSENT_DRAWER_SIDES,
+	CONSENT_EDGE_STYLES,
+	canonicalizePolicySurface,
+	isPolicySurfaceUnfingerprinted,
+	POLICY_SURFACE_KEYS,
+} from './policy/policy-surface';
+import type {
+	ConsentContainer,
+	ResolvedPolicySurface,
+} from './policy/policy-surface';
 
 // In a module of their own, so code that only names the contract, such as
 // the `/v1/consent/init` request a page sends first, does not carry the wire reader.
 export {
 	POLICY_CONTRACT_HEADER,
 	POLICY_CONTRACT_VERSION,
-} from './policy-contract';
+} from './policy/policy-contract';
 
 /** Why a resolution failed. */
 export type PolicyResolutionFailure =
@@ -67,7 +82,7 @@ export interface PolicyResolutionMatched {
 	fingerprints: PolicyFingerprints;
 }
 
-/** Result of resolving a v3 policy pack for one request. */
+/** Result of resolving a v3 policy for one request. */
 export type PolicyResolution =
 	| PolicyResolutionUnconfigured
 	| PolicyResolutionNoMatch
@@ -105,10 +120,13 @@ export const FAILED_CONFIGURATION: PolicyResolutionFailed = {
 };
 
 /** Identifier of the runtime fallback rule. Never a matched policy. */
-export const SAFE_FALLBACK_POLICY_ID = 'inth_safe_fallback';
+export const FALLBACK_POLICY_ID = 'inth_fallback';
+
+/** @deprecated Use {@link FALLBACK_POLICY_ID}. Kept for c15t backwards compatibility. */
+export const SAFE_FALLBACK_POLICY_ID = FALLBACK_POLICY_ID;
 
 /**
- * The safe opt-in choice fallback used whenever resolution did not match.
+ * The opt-in choice fallback used whenever resolution did not match.
  *
  * @remarks
  * Strict scope over every optional category, accept and reject required,
@@ -117,8 +135,8 @@ export const SAFE_FALLBACK_POLICY_ID = 'inth_safe_fallback';
  * explicit choice exists. The resolution status remains observable and the
  * fallback is never reported as a matched policy.
  */
-export const safeFallbackPolicyRule =
-	function safeFallbackPolicyRule(): ResolvedPolicyRule {
+export const fallbackPolicyRule =
+	function fallbackPolicyRule(): ResolvedPolicyRule {
 		return {
 			actions: {
 				allowed: ['accept', 'customize', 'reject'],
@@ -126,47 +144,59 @@ export const safeFallbackPolicyRule =
 				required: ['accept', 'reject'],
 			},
 			copyRevision: null,
-			id: SAFE_FALLBACK_POLICY_ID,
+			id: FALLBACK_POLICY_ID,
 			model: 'opt-in',
 			preselectedCategories: [],
 			privacySignals: { gpc: { denyCategories: [] } },
 			prompt: 'choice',
 			proof: { storeIp: false, storeLanguage: false, storeUserAgent: false },
 			rights: ['disclosure', 'preferences'],
-			scope: ['experience', 'functionality', 'marketing', 'measurement'],
+			scope: ['analytics', 'experience', 'functionality', 'marketing'],
 			scopeMode: 'strict',
 			validity: { choiceMs: 31_536_000_000, noticeMs: 31_536_000_000 },
 		};
 	};
 
+/** @deprecated Use {@link fallbackPolicyRule}. Kept for c15t backwards compatibility. */
+export const safeFallbackPolicyRule = fallbackPolicyRule;
+
 /**
- * Precomputed fingerprints of {@link safeFallbackPolicyRule}.
+ * Precomputed fingerprints of {@link fallbackPolicyRule}.
  *
  * @remarks
  * Constants, not runtime hashes: a kernel can adopt the fallback during
  * construction or hydration without touching the hash implementation. A test
- * pins them to `createPolicyRuleFingerprints(safeFallbackPolicyRule())`.
+ * pins them to `createPolicyRuleFingerprints(fallbackPolicyRule())`.
  */
-export const SAFE_FALLBACK_POLICY_FINGERPRINTS: Readonly<PolicyFingerprints> = {
-	choice: '145fd951c0967e210d905acf5859a93cd03095c0291816b9c424d740048b7a47',
-	notice: '4b563e76133c49a5e14cffd9c0a0cc16885b811d9ff77548165cc01ee94996d7',
-	policy: 'caadd5bcf45bf76cbc279b3dfe765f2dcd165c510f489c38994e4c9264d9314f',
+export const FALLBACK_POLICY_FINGERPRINTS: Readonly<PolicyFingerprints> = {
+	choice: 'd169d76d5a2089f5014b12710174cf6c0003c0007d864f5c5344c33d9913fc6a',
+	notice: '225bfd4968084006c76c6cf002aa1b15d3b39a5d923324eb53822bf675f23aff',
+	policy: '90054c1fa9d4d340f5c13e20bad17d18b2c039e759e931440cc0229f1069c78b',
 };
 
+/** @deprecated Use {@link FALLBACK_POLICY_FINGERPRINTS}. Kept for c15t backwards compatibility. */
+export const SAFE_FALLBACK_POLICY_FINGERPRINTS = FALLBACK_POLICY_FINGERPRINTS;
+
 /** Rule and fingerprints the kernel adopts for every non-matched outcome. */
-export interface SafeFallbackPolicyInput {
+export interface FallbackPolicyInput {
 	policy: ResolvedPolicyRule;
 	fingerprints: PolicyFingerprints;
 }
 
+/** @deprecated Use {@link FallbackPolicyInput}. Kept for c15t backwards compatibility. */
+export type SafeFallbackPolicyInput = FallbackPolicyInput;
+
 /** Fresh copy of the fallback rule with its precomputed fingerprints. */
-export const safeFallbackPolicyInput =
-	function safeFallbackPolicyInput(): SafeFallbackPolicyInput {
+export const fallbackPolicyInput =
+	function fallbackPolicyInput(): FallbackPolicyInput {
 		return {
-			fingerprints: { ...SAFE_FALLBACK_POLICY_FINGERPRINTS },
-			policy: safeFallbackPolicyRule(),
+			fingerprints: { ...FALLBACK_POLICY_FINGERPRINTS },
+			policy: fallbackPolicyRule(),
 		};
 	};
+
+/** @deprecated Use {@link fallbackPolicyInput}. Kept for c15t backwards compatibility. */
+export const safeFallbackPolicyInput = fallbackPolicyInput;
 
 /** Adds the contract version to a resolution for transport. */
 export const writePolicyResolutionWire = function writePolicyResolutionWire(
@@ -213,6 +243,7 @@ const RULE_WIRE_KEYS = [
 	'copyRevision',
 	'i18n',
 	'proof',
+	'surface',
 ] as const;
 const ACTION_KEYS = ['allowed', 'required', 'equivalent'] as const;
 const VALIDITY_KEYS = ['choiceMs', 'noticeMs'] as const;
@@ -225,6 +256,7 @@ const FINGERPRINT_KEYS = [
 	'choice',
 	'notice',
 	'legacyMaterial',
+	'presentation',
 ] as const;
 
 class WireProblem extends Error {
@@ -462,6 +494,97 @@ const readI18n = function readI18n(value: unknown): ResolvedPolicyRule['i18n'] {
 	};
 };
 
+const readMember = function readMember<ValueType extends string>(
+	value: unknown,
+	field: string,
+	members: readonly ValueType[]
+): ValueType | undefined {
+	if (value === undefined) {
+		return undefined;
+	}
+	if (typeof value !== 'string') {
+		throw invalid(`${field} must be a string`);
+	}
+	if (!(members as readonly string[]).includes(value)) {
+		throw unsupported(`${field} has unknown value "${value}"`);
+	}
+	return value as ValueType;
+};
+
+const readContainer = function readContainer(value: unknown): ConsentContainer {
+	const field = 'policy.surface.container';
+	if (!isPlainPolicyObject(value)) {
+		throw invalid(`${field} must be a plain object`);
+	}
+	const type = readMember(
+		own(value, 'type'),
+		`${field}.type`,
+		CONSENT_CONTAINER_TYPES
+	);
+	switch (type) {
+		case 'card': {
+			readObject(value, field, ['type', 'position']);
+			const position = readMember(
+				own(value, 'position'),
+				`${field}.position`,
+				CONSENT_CARD_POSITIONS
+			);
+			return { type, ...(position !== undefined && { position }) };
+		}
+		case 'banner':
+		case 'pill': {
+			readObject(value, field, ['type', 'edge']);
+			const edge = readMember(
+				own(value, 'edge'),
+				`${field}.edge`,
+				CONSENT_BANNER_EDGES
+			);
+			return { type, ...(edge !== undefined && { edge }) };
+		}
+		case 'drawer': {
+			readObject(value, field, ['type', 'side']);
+			const side = readMember(
+				own(value, 'side'),
+				`${field}.side`,
+				CONSENT_DRAWER_SIDES
+			);
+			return { type, ...(side !== undefined && { side }) };
+		}
+		default:
+			throw invalid(`${field}.type is required`);
+	}
+};
+
+/**
+ * `policy.surface`, which a producer leaves out when the rule sets no
+ * layout. Strict like every other field: an unknown container type, edge
+ * style or blocking constraint is `unsupported-contract`.
+ */
+const readSurface = function readSurface(
+	value: unknown
+): ResolvedPolicySurface | undefined {
+	if (value === undefined) {
+		return undefined;
+	}
+	const surface = readObject(value, 'policy.surface', POLICY_SURFACE_KEYS);
+	const container = own(surface, 'container');
+	const edgeStyle = readMember(
+		own(surface, 'edgeStyle'),
+		'policy.surface.edgeStyle',
+		CONSENT_EDGE_STYLES
+	);
+	const blocking = readMember(
+		own(surface, 'blocking'),
+		'policy.surface.blocking',
+		CONSENT_BLOCKING_CONSTRAINTS
+	);
+	return {
+		...(container !== undefined && { container: readContainer(container) }),
+		...(edgeStyle !== undefined && { edgeStyle }),
+		...(blocking !== undefined && { blocking }),
+	};
+};
+
 const readResolvedPolicyRule = function readResolvedPolicyRule(
 	value: unknown
 ): ResolvedPolicyRule {
@@ -494,6 +617,15 @@ const readResolvedPolicyRule = function readResolvedPolicyRule(
 	if (i18n) {
 		rule.i18n = i18n;
 	}
+	// Canonical, so `{}` and a surface the rule already implies read as no
+	// surface at all.
+	const surface = canonicalizePolicySurface(
+		readSurface(own(raw, 'surface')),
+		rule
+	);
+	if (surface) {
+		rule.surface = surface;
+	}
 	const issues = collectResolvedPolicyRuleIssues(rule);
 	if (issues.length > 0) {
 		throw invalid(`policy: ${issues[0]}`);
@@ -516,11 +648,19 @@ const readFingerprints = function readFingerprints(
 		own(raw, 'legacyMaterial'),
 		'fingerprints.legacyMaterial'
 	);
+	const presentation = readOptionalString(
+		own(raw, 'presentation'),
+		'fingerprints.presentation'
+	);
+	if (presentation === '') {
+		throw invalid('fingerprints.presentation must be a non-empty string');
+	}
 	return {
 		choice: read('choice'),
 		notice: read('notice'),
 		policy: read('policy'),
 		...(legacyMaterial !== undefined && { legacyMaterial }),
+		...(presentation !== undefined && { presentation }),
 	};
 };
 
@@ -539,8 +679,14 @@ const readMatched = function readMatched(
 	if (policy.id !== policyId) {
 		throw invalid('policyId must equal policy.id');
 	}
+	const fingerprints = readFingerprints(own(input, 'fingerprints'));
+	if (isPolicySurfaceUnfingerprinted(policy, fingerprints)) {
+		throw invalid(
+			'fingerprints.presentation is required when policy.surface is set'
+		);
+	}
 	return {
-		fingerprints: readFingerprints(own(input, 'fingerprints')),
+		fingerprints,
 		matchedBy: matchedBy as PolicyMatchedBy,
 		policy,
 		policyId,
@@ -598,7 +744,13 @@ const readWire = function readWire(input: unknown): PolicyResolution {
  * Strict by design. A missing or malformed wire is `failed` with
  * `invalid-payload`; an unknown contract version, status, model, prompt,
  * action, right, category, or any unknown own field is `failed` with
- * `unsupported-contract`. Only own fields of plain objects are read. The
+ * `unsupported-contract`. Only own fields of plain objects are read.
+ * `policy.surface` and `fingerprints.presentation` are optional, so a
+ * resolution without them reads as it always has, but a `surface` with
+ * anything in its canonical form needs the presentation fingerprint, and
+ * `surface: {}` reads as no surface. Readers older than them
+ * refuse a resolution that carries them, so a producer sends them only to
+ * clients that read them. The
  * matched rule must satisfy the same semantic invariants as an authored rule
  * ({@link collectResolvedPolicyRuleIssues}). Never throws; needs no valibot.
  *

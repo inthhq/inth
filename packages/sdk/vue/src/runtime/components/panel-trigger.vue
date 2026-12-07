@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ConsentDialogTriggerSize } from '@inth/sdk/schema/config';
+import type { ConsentBannerTriggerSize } from '@inth/sdk/schema/config';
 import { resolveTriggerLabels } from '@inth/sdk/surface-state';
-import triggerStyles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
+import triggerStyles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 import { followDevToolsDock } from '@inth/sdk/ui/utils/devtools-launcher';
 import {
 	createInitialDragState,
@@ -18,8 +18,8 @@ import type {
 	TriggerToolbarItem,
 } from '@inth/sdk/ui/utils/trigger-utils';
 
-import '@inth/sdk/ui/styles/components/consent-dialog-trigger.css';
-import { computed, onMounted, ref, watch } from 'vue';
+import '@inth/sdk/ui/styles/components/consent-banner-trigger.css';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 
 import {
 	useConsentActiveUI,
@@ -30,45 +30,49 @@ import {
 import {
 	useConsentKernel,
 	useHasConsentPreferences,
-	usePolicyRule,
+	useOptOutConfirmationOpen,
 	usePromptRequirement,
-} from '../composables/kernel';
+} from '../composables/use-consent-kernel';
 import { useDevToolsLauncher } from '../composables/use-devtools-launcher';
 import { useMounted } from '../composables/use-mounted';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
+import { useSessionSurface } from '../session-surface';
+import { symbolSessionPromptPending } from '../utils/consent-symbols.model';
 import { slotAttrs } from '../utils/slot-attrs';
 import TriggerIcon from './trigger-icon.vue';
 
+const kernel = useConsentKernel();
 const activeUI = useConsentActiveUI();
 const config = useConsentConfig();
-const policy = usePolicyRule();
 const init = useConsentInit();
 const translations = useSurfaceTranslations();
 
 const mounted = useMounted();
+const promptPending = inject(symbolSessionPromptPending, null);
+const afterPrompt = computed(() => promptPending?.value !== true);
 const triggerRef = ref<HTMLElement | null>(null);
 
 const labels = computed(() => resolveTriggerLabels(translations.value));
+const sessionSurface = useSessionSurface();
 const triggerLabel = computed(
-	() => config.value.triggerAriaLabel ?? labels.value.label
+	() => sessionSurface.value?.slots['trigger.label'] || labels.value.label
 );
 
 const hasConsentPreferences = useHasConsentPreferences();
+const confirmationOpen = useOptOutConfirmationOpen();
 const promptRequirement = usePromptRequirement();
 const isVisible = computed(
 	() =>
 		mounted.value &&
 		isTriggerVisible({
-			dialogOpen: activeUI.value === 'manager',
+			dialogOpen: activeUI.value === 'dialog' || confirmationOpen.value,
 			hasConsentPreferences: hasConsentPreferences.value,
 			promptOwed: promptRequirement.value.kind !== 'none',
 			showWhen: config.value.triggerShowWhen ?? 'after-consent',
 		})
 );
 
-// With <ConsentDevTools> mounted, the trigger becomes a two-item toolbar
-// that carries the DevTools launcher, so one control occupies the corner.
-const devTools = useDevToolsLauncher(useConsentKernel(), isVisible);
+const devTools = useDevToolsLauncher(kernel, isVisible);
 const showToolbar = devTools.available;
 const devToolsOpen = devTools.isOpen;
 
@@ -107,7 +111,6 @@ const onPointerDown = function onPointerDown(event: PointerEvent) {
 	drag.pointerDown(event);
 };
 
-// The snapping class stays on until the move to the new corner ends.
 watch(
 	[isSnapping, triggerRef],
 	([snapping, element], _previous, onCleanup) => {
@@ -147,12 +150,14 @@ const motionClasses = computed(() => [
 
 const openDialog = function openDialog(event: MouseEvent) {
 	if (!drag.endsDrag(event)) {
-		activeUI.value = 'manager';
+		if (sessionSurface.value) {
+			sessionSurface.value.openSettings();
+		} else {
+			activeUI.value = 'dialog';
+		}
 	}
 };
 
-// Keep a docked DevTools panel beside the toolbar as it moves corners or
-// changes size. Skip mid-drag; the drop re-runs this.
 watch(
 	[devTools.instance, triggerRef, corner, isDragging],
 	([instance, element, nextCorner, dragging], _previous, onCleanup) => {
@@ -173,18 +178,20 @@ const toolbarItems = computed<readonly TriggerToolbarItem[]>(() =>
 );
 
 const preferencesRight = computed(() =>
-	policy.value.rights.includes('opt-out') ? 'opt-out' : 'preferences'
+	(sessionSurface.value?.rightEntries.length ?? 0) > 0
+		? 'opt-out'
+		: 'preferences'
 );
 
 const sizeClassMap = {
 	lg: triggerStyles.lg,
 	md: triggerStyles.md,
 	sm: triggerStyles.sm,
-} as const satisfies Record<ConsentDialogTriggerSize, string>;
+} as const satisfies Record<ConsentBannerTriggerSize, string>;
 
 const sizeClass = computed(
 	() =>
-		sizeClassMap[(config.value.triggerSize ?? 'md') as ConsentDialogTriggerSize]
+		sizeClassMap[(config.value.triggerSize ?? 'md') as ConsentBannerTriggerSize]
 );
 
 const activeItem = ref<TriggerToolbarItem>('preferences');
@@ -235,7 +242,7 @@ const selectItem = function selectItem(
 
 <template>
 	<Teleport
-		v-if="mounted"
+		v-if="mounted && afterPrompt"
 		to="body"
 	>
 		<div
@@ -278,12 +285,12 @@ const selectItem = function selectItem(
 				type="button"
 				:aria-label="kind === 'devtools' ? labels.devToolsLabel : triggerLabel"
 				:aria-expanded="kind === 'devtools' ? devToolsOpen : undefined"
-				:data-inth-rights="
-					kind === 'preferences' ? policy.rights.join(' ') : undefined
-				"
 				:data-inth-trigger-action="kind"
 				:data-inth-trigger-item="kind"
 				:data-right="kind === 'preferences' ? preferencesRight : undefined"
+				:data-testid="
+					kind === 'preferences' ? 'consent-dialog-trigger' : undefined
+				"
 				:tabindex="kind === focusedItem ? 0 : -1"
 				@click="selectItem(kind, $event)"
 				@focus="activeItem = kind"
@@ -331,7 +338,6 @@ const selectItem = function selectItem(
 			type="button"
 			data-testid="consent-dialog-trigger"
 			data-inth-trigger="true"
-			:data-inth-rights="policy.rights.join(' ')"
 			:data-size="config.triggerSize"
 			:data-dragging="isDragging ? true : undefined"
 			:data-snapping="isSnapping ? true : undefined"

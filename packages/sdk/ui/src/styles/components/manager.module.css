@@ -1,37 +1,16 @@
 @import url('./animations/enter-exit.css');
 
 :root {
-	--consent-manager-background-color: var(--inth-surface);
-	--consent-manager-background-color-dark: var(--inth-surface);
-	--consent-manager-border-color: var(--inth-border);
-	--consent-manager-border-color-dark: var(--inth-border);
-	--consent-manager-text-color: var(--inth-text);
-	--consent-manager-text-color-dark: var(--inth-text);
-	--consent-manager-text-muted-color: var(--inth-text-muted);
-	--consent-manager-text-muted-color-dark: var(--inth-text-muted);
 	--consent-manager-footer-background-color: transparent;
 	--consent-manager-footer-background-color-dark: transparent;
-	--consent-manager-link-text-color: var(--inth-text);
-	--consent-manager-link-text-color-dark: var(--inth-text);
-	--consent-manager-branding-link-color: var(--inth-primary);
 
 	--consent-manager-padding: 0;
 	--consent-manager-radius: 0;
-	--consent-manager-gap: var(--inth-space-xs);
 	--consent-manager-border-width: 0;
 	--consent-manager-max-width: 32rem;
 	--consent-manager-z-index: 50;
-	--consent-manager-footer-padding: var(--inth-space-lg) 0 0 0;
-
-	--consent-manager-title-size: var(--inth-font-size-sm);
-	--consent-manager-title-line-height: var(--inth-line-height-tight);
 	--consent-manager-title-tracking: -0.006em;
-	--consent-manager-title-weight: var(--inth-font-weight-semibold);
 
-	--consent-manager-entry-animation: var(--inth-enter-animation);
-	--consent-manager-exit-animation: var(--inth-exit-animation);
-
-	--consent-manager-font-family: var(--inth-font-family);
 	--consent-manager-line-height: 1.15;
 }
 
@@ -39,7 +18,7 @@
 	.manager:not(:global(.headless)) {
 		position: relative;
 		width: 100%;
-		font-family: var(--consent-manager-font-family);
+		font-family: var(--consent-manager-font-family, var(--inth-font-family));
 		line-height: var(--consent-manager-line-height);
 		-webkit-font-smoothing: antialiased;
 	}
@@ -50,15 +29,165 @@
 		margin-bottom: calc(1.5rem * var(--space-y-reverse));
 	}
 
+	.optOut:not(:global(.headless)) {
+		--_cm-bg: var(--consent-manager-background-color, var(--inth-surface));
+		--_cm-border: var(--consent-manager-border-color, var(--inth-border));
+		--_cm-text: var(--consent-manager-text-color, var(--inth-text));
+		--_cm-muted: var(
+			--consent-manager-text-muted-color,
+			var(--inth-text-muted)
+		);
+		display: flex;
+		flex-direction: column;
+		gap: var(--inth-space-sm);
+		padding: var(--inth-space-md);
+		border-radius: var(--inth-radius-md);
+		border: 1px solid
+			var(--_cm-border, var(--consent-manager-border-color, var(--inth-border)));
+		background-color: var(
+			--_cm-bg,
+			var(--consent-manager-background-color, var(--inth-surface))
+		);
+		color: var(--_cm-text, var(--consent-manager-text-color, var(--inth-text)));
+	}
+
+	:global(.dark) .optOut:not(:global(.headless)) {
+		--_cm-bg: var(--consent-manager-background-color-dark, var(--inth-surface));
+		--_cm-border: var(--consent-manager-border-color-dark, var(--inth-border));
+		--_cm-text: var(--consent-manager-text-color-dark, var(--inth-text));
+		--_cm-muted: var(
+			--consent-manager-text-muted-color-dark,
+			var(--inth-text-muted)
+		);
+	}
+
+	:global(.inth-dark) .optOut:not(:global(.headless)) {
+		--_cm-bg: var(--consent-manager-background-color-dark, var(--inth-surface));
+		--_cm-border: var(--consent-manager-border-color-dark, var(--inth-border));
+		--_cm-text: var(--consent-manager-text-color-dark, var(--inth-text));
+		--_cm-muted: var(
+			--consent-manager-text-muted-color-dark,
+			var(--inth-text-muted)
+		);
+	}
+
+	:global(:host(.dark)) .optOut:not(:global(.headless)) {
+		--_cm-bg: var(--consent-manager-background-color-dark, var(--inth-surface));
+		--_cm-border: var(--consent-manager-border-color-dark, var(--inth-border));
+		--_cm-text: var(--consent-manager-text-color-dark, var(--inth-text));
+		--_cm-muted: var(
+			--consent-manager-text-muted-color-dark,
+			var(--inth-text-muted)
+		);
+	}
+
+	:global(:host(.inth-dark)) .optOut:not(:global(.headless)) {
+		--_cm-bg: var(--consent-manager-background-color-dark, var(--inth-surface));
+		--_cm-border: var(--consent-manager-border-color-dark, var(--inth-border));
+		--_cm-text: var(--consent-manager-text-color-dark, var(--inth-text));
+		--_cm-muted: var(
+			--consent-manager-text-muted-color-dark,
+			var(--inth-text-muted)
+		);
+	}
+
+	.optOutHeading:not(:global(.headless)) {
+		margin: 0;
+		font-size: var(--consent-manager-title-size, var(--inth-font-size-sm));
+		font-weight: var(
+			--consent-manager-title-weight,
+			var(--inth-font-weight-semibold)
+		);
+		line-height: var(
+			--consent-manager-title-line-height,
+			var(--inth-line-height-tight)
+		);
+		letter-spacing: var(--consent-manager-title-tracking);
+		color: var(--_cm-text, var(--consent-manager-text-color, var(--inth-text)));
+	}
+
+	.optOutDescription:not(:global(.headless)) {
+		margin: 0;
+		color: var(
+			--_cm-muted,
+			var(--consent-manager-text-muted-color, var(--inth-text-muted))
+		);
+		font-size: var(--inth-font-size-sm);
+		line-height: var(--inth-line-height-normal);
+	}
+
+	.optOutActions:not(:global(.headless)) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--inth-space-sm);
+	}
+
+	.optInLink:not(:global(.headless)) {
+		align-self: flex-start;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(
+			--_cm-muted,
+			var(--consent-manager-text-muted-color, var(--inth-text-muted))
+		);
+		font-family: inherit;
+		font-size: var(--inth-font-size-sm);
+		line-height: var(--inth-line-height-normal);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		border-radius: var(--inth-radius-sm);
+		cursor: pointer;
+	}
+
+	.optInLink:not(:global(.headless)):hover {
+		color: var(--_cm-text, var(--consent-manager-text-color, var(--inth-text)));
+	}
+
+	.optInLink:not(:global(.headless)):focus-visible {
+		outline: 2px solid var(--inth-primary);
+		outline-offset: 2px;
+	}
+
+	.optOutStatus:not(:global(.headless)) {
+		margin: 0;
+		padding: var(--inth-space-xs) var(--inth-space-sm);
+		border-radius: var(--inth-radius-md);
+		border: 1px solid
+			color-mix(in srgb, var(--inth-primary) 28%, var(--inth-border));
+		background-color: color-mix(
+			in srgb,
+			var(--inth-primary) 10%,
+			var(--inth-surface)
+		);
+		color: var(--_cm-text, var(--consent-manager-text-color, var(--inth-text)));
+		font-size: var(--inth-font-size-sm);
+		font-weight: var(--inth-font-weight-medium);
+		line-height: var(--inth-line-height-normal);
+	}
+
 	.footer:not(:global(.headless)) {
 		display: flex;
 		justify-content: space-between;
 		gap: 1rem;
-		padding: var(--consent-manager-footer-padding);
+		padding: var(--consent-manager-footer-padding, var(--inth-space-lg) 0 0 0);
 		background-color: var(--consent-manager-footer-background-color);
 	}
 
+	:global(.dark) .footer:not(:global(.headless)) {
+		background-color: var(--consent-manager-footer-background-color-dark);
+	}
+
 	:global(.inth-dark) .footer:not(:global(.headless)) {
+		background-color: var(--consent-manager-footer-background-color-dark);
+	}
+
+	:global(:host(.dark)) .footer:not(:global(.headless)) {
+		background-color: var(--consent-manager-footer-background-color-dark);
+	}
+
+	:global(:host(.inth-dark)) .footer:not(:global(.headless)) {
 		background-color: var(--consent-manager-footer-background-color-dark);
 	}
 

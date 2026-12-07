@@ -1,0 +1,84 @@
+---
+title: ConsentHead
+description: Add Inth's ConsentHead to an Astro layout head to inline the server decision, color scheme, banner styles and theme tokens, and to preload what the browser reads.
+group: frameworks
+---
+
+## Render `ConsentHead` in the layout head
+
+Render `ConsentHead` once in the `<head>` of the layout that wraps every
+page:
+
+<include src="../../../shared/examples/astro/layout.mdx" />
+
+`ConsentHead` takes no props and ships no bundled JavaScript. Everything it
+renders is inline or a preload link, so it works before any module script has
+loaded.
+
+## What it renders
+
+`ConsentHead` renders what consent needs in `<head>`, from `Astro.locals.inth`:
+
+| Element | When | Does |
+| --- | --- | --- |
+| `<link rel="preload" as="fetch">` | In `manifest()` mode, on a page with no server first paint, unless the mode sets `headers` | Starts the browser's reads while the page's JavaScript loads: the manifest; the geo route, when `geoUrl` is set and the territory is unknown; the wording, when the build's snapshot fixes its URL |
+| Color-scheme `<script>` | `colorScheme` is `'system'` or `'dark'` | Sets the `inth-dark` class on `<html>` before first paint |
+| Banner `<style>` elements | When the server shows a banner or privacy links, or IAB is on, unless `styles: false` or the site uses Tailwind CSS 3 | Inline the rules the banner the server shows needs before first paint |
+| `<style id="inth-policy-appearance">` | The policy sets an appearance | Holds the policy's fallback colors and button styles, which apply when your theme sets none |
+| `<style id="inth-theme">` | The integration sets `theme` | Holds the `--inth-*` custom properties for your tokens |
+| Boot payload `<script type="application/json" data-inth-config>` and `data-inth-boot` | Always | Hands the browser the consent decision the server resolved |
+
+The boot payload is a JSON data block holding the resolved consent
+configuration: the policy, the visitor's stored consent and the translations
+for the negotiated language. The browser starts from it, so a page rendered on
+the server needs no `/v1/consent/init` request and the banner does not flicker. The
+payload escapes `<`, so translated text cannot close the script tag.
+
+With `colorScheme: 'light'` or `'none'`, there is no color-scheme script.
+Light is the absence of the class, and `'none'` leaves the class to your site.
+See [set light or dark mode](/docs/frameworks/astro/customize#set-light-or-dark-mode).
+
+## Rendered once per request
+
+`ConsentBanner`, `IABConsentBanner` and `ConsentHead` all need the boot
+payload, and a page often contains more than one of them. The first of these
+components to render on a request emits the elements. The rest emit nothing.
+
+Keep `ConsentHead` in `<head>` even though the banner would emit the boot
+payload and the color-scheme script without it. In `<head>`, the color-scheme
+script runs before the browser paints anything, so a visitor whose system is
+dark never sees a light banner for a frame. Only `ConsentHead` emits the
+preloads.
+
+## On prerendered and skipped routes
+
+On a prerendered page, the boot payload carries no visitor state: no stored
+consent, no clock and no privacy signal. The browser reads the visitor's own
+cookie instead. See
+[prerender pages in a server build](/docs/frameworks/astro/rendering#prerender-pages-in-a-server-build).
+
+On a route listed in `middleware.skip`, `Astro.locals.inth` is unset and
+`ConsentHead` renders nothing. The page then starts without a server
+decision, and the browser requests one.
+
+## Content Security Policy
+
+The color-scheme script, the banner `<style>` elements and the theme `<style>`
+are inline code. They carry `Astro.locals.inth.nonce` when your middleware sets
+it, and under Astro's `security.csp` the integration adds their hashes to the
+policy. The policy-appearance `<style>` depends on the policy, so it carries
+the nonce but has no hash. The boot
+payload is a data block that the browser never runs, so a policy does not
+need to allow it. See
+[Content Security Policy](/docs/frameworks/astro/content-security-policy).
+
+## Next steps
+
+- [ConsentBanner](/docs/frameworks/astro/components/consent-banner) renders the
+  boot payload, color-scheme script and styles when `ConsentHead` is missing,
+  but not the preloads.
+- [Integration options](/docs/frameworks/astro/integration) covers `theme` and
+  `colorScheme`.
+- [Server API](/docs/frameworks/astro/server) documents `buildConfigJSON`,
+  `buildThemeCSS` and `buildColorSchemeScript`, the helpers behind these
+  elements.

@@ -43,7 +43,7 @@ class AppsFlyerIntegration(
 	start: () -> Unit,
 	onError: (Exception) -> Unit,
 ) : AutoCloseable {
-	private val binding = ConsentBinding(core, category, onError, trackingAndAds(category)) { previous, (tracking, ads), current ->
+	private val binding = ConsentBinding(core, category, onError, trackingAndAds(category), categories = trackingAndAdsCategories(category)) { previous, (tracking, ads), current ->
 		if (tracking) {
 			setConsentData(ads)
 			if (previous?.first != true && current().first) {

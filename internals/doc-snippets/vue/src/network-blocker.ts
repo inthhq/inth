@@ -6,7 +6,7 @@ export const networkBlocker = {
 		console.info('Blocked until consent', info.method, info.url);
 	},
 	rules: [
-		{ category: 'measurement', domain: 'google-analytics.com' },
+		{ category: 'analytics', domain: 'google-analytics.com' },
 		{
 			category: 'marketing',
 			domain: 'facebook.com',

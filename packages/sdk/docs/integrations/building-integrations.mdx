@@ -15,7 +15,7 @@ import type { Script } from '@inth/react';
 
 const exampleAnalytics: Script = {
 	id: 'example-analytics',
-	category: 'measurement',
+	category: 'analytics',
 	src: 'https://analytics.example.com/sdk.js',
 	onLoad() {
 		// Initialize the vendor here.
@@ -28,14 +28,14 @@ const exampleAnalytics: Script = {
 export const scripts = [exampleAnalytics];
 ```
 
-Inth appends `<script>` only while `measurement` is allowed. Register `scripts` with your provider using any vendor guide, such as [Ahrefs Analytics](/docs/integrations/ahrefs-analytics).
+Inth appends `<script>` only while `analytics` is allowed. Register `scripts` with your provider using any vendor guide, such as [Ahrefs Analytics](/docs/integrations/ahrefs-analytics).
 
 ## Script fields
 
 | Field | Default | Behavior |
 | --- | --- | --- |
 | `id` | Required | Stable identifier tracking the script across renders. |
-| `category` | Required | Category name, or boolean condition such as `{ or: ['measurement', 'marketing'] }`, `{ and: [...] }`, or `{ not: '...' }`. |
+| `category` | Required | Category name, or boolean condition such as `{ or: ['analytics', 'marketing'] }`, `{ and: [...] }`, or `{ not: '...' }`. |
 | `src` / `textContent` | None | Provide one, unless `callbackOnly` is `true` or returns `true`. |
 | `vendor` | None | Vendor slug for per-vendor switches inside an allowed category. |
 | `callbackOnly` | `false` | `true` or a predicate returning `true` runs callbacks without inserting `<script>`. |
@@ -98,7 +98,7 @@ Set `callbackOnly: true` when your app bundles and initializes the SDK itself an
 ```ts
 const existingSdkConsent = {
 	id: 'existing-sdk-consent',
-	category: 'measurement',
+	category: 'analytics',
 	callbackOnly: true,
 	alwaysLoad: true,
 	onBeforeLoad({ hasConsent }) {

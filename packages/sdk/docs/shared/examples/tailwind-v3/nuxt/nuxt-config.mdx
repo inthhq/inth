@@ -4,7 +4,12 @@
 import { hosted } from '@inth/nuxt';
 
 export default defineNuxtConfig({
-	inth: { projectUrl: '/api/inth', mode: hosted() },
+	inth: {
+		// The banner offers the categories the site declares.
+		consentCategories: ['analytics', 'marketing'],
+		projectUrl: '/api/inth',
+		mode: hosted(),
+	},
 	compatibilityDate: '2026-07-04',
 	css: ['~/assets/css/main.css'],
 	modules: ['@inth/nuxt'],

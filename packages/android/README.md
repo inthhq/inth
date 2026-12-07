@@ -56,6 +56,12 @@ backend. The token is sent once and never stored.
 storage, gating and consent signals work as normal, and consent records and
 identity calls are dropped. An app that is not debuggable refuses it.
 
+An app that is not debuggable also refuses a temporary sandbox project URL
+(`sandbox-…-inth-sandbox.inth.app`, from `npx inth init` without an account):
+`install` throws `UnclaimedSandboxInReleaseBuildException`. Claim the project with
+`npx inth login`, or set `NativeConfig.allowUnclaimedSandbox` (or
+`com.inth.ALLOW_UNCLAIMED_SANDBOX`) for a preview build.
+
 `InthAndroid.install` installs and hydrates the process's native engine. Read
 `Inth.current` to access it. The facade's `snapshot`, `isAllowed`, `decision` and
 `isReady` methods read cached state without network or storage work.

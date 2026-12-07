@@ -1,7 +1,8 @@
-import type { Script } from './libs/script-loader/types';
+import type { ConsentSnapshot } from './consent-kernel.model';
+import type { Script } from './libs/script-loader/script.model';
+import { namedServiceRefusal } from './modules/gate-key';
 import { evaluateConsent, getEffectiveGateState } from './modules/has';
-import type { ConsentRuntime } from './runtime/types';
-import type { ConsentSnapshot } from './types';
+import type { ConsentRuntime } from './runtime/consent-runtime.model';
 
 /** Flat event metadata accepted by the shared dispatcher. */
 export type EventProperties = Record<string, string | number | boolean>;
@@ -63,12 +64,19 @@ const dispatcher = (options: DispatcherInputs) => {
 	const permitted = () => {
 		const snapshot = options.getSnapshot();
 		// These are analytics events, even if the loader is strictly necessary (GTM).
-		if (!getEffectiveGateState(snapshot).effectivePermissions.measurement) {
+		if (!getEffectiveGateState(snapshot).effectivePermissions.analytics) {
 			return [];
 		}
-		return options
-			.getScripts()
-			.filter((script) => evaluateConsent(script, snapshot));
+		return options.getScripts().filter(
+			(script) =>
+				evaluateConsent(script, snapshot) &&
+				// A vendor the visitor switched off, or whose own gate the policy
+				// holds closed, gets no event while its category is open.
+				!(
+					snapshot.contract === 2 &&
+					namedServiceRefusal(script, snapshot) !== undefined
+				)
+		);
 	};
 	return {
 		/**

@@ -8,7 +8,7 @@ Embed category switches and Save, Accept All, and Reject All actions directly in
 
 ## Embed the preference center inline
 
-`ConsentWidget` renders the preference center in page flow without a modal, title, backdrop, or portal. Render it inside `InthProvider` from the [quickstart](../quickstart), and keep `ConsentDialog` mounted so the banner's Customize button and footer links still open the modal:
+`ConsentWidget` renders the preference center in page flow without a modal, title, backdrop, or portal. Render it inside `InthProvider` from the [quickstart](../quickstart), and keep `ConsentBanner` mounted so footer links still reopen it in settings:
 
 ```tsx title="src/pages/privacy.tsx"
 import { ConsentWidget } from '@inth/react';

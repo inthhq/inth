@@ -1,0 +1,455 @@
+{
+	"description": "A stored device-held button opt-out with marketing and measurement refused under the CCPA opt-out rule followed by a save that grants measurement alone. Granting a non-deciding category does not lift the opt-out; marketing stays denied with explicit-denial and opt-out while measurement becomes permitted.",
+	"expected": {
+		"request": {
+			"body": {
+				"consentAction": "custom",
+				"givenAt": 1770000000000,
+				"model": "opt-out",
+				"policySnapshotToken": "tok-california-opt-out",
+				"subjectId": "019c1c38-a400-7100-8000-000000000001",
+				"uiSource": "none",
+				"answer": {
+					"categories": {
+						"analytics": {
+							"basis": {
+								"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+								"kind": "choice-v1"
+							},
+							"confirmedAt": 1770000000000,
+							"value": true
+						},
+						"marketing": {
+							"basis": {
+								"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+								"kind": "choice-v1"
+							},
+							"confirmedAt": 1770000000000,
+							"value": false
+						}
+					}
+				},
+				"confirmed": ["analytics"],
+				"idempotencyKey": "019c1c38-a400-7100-8000-000000000110",
+				"property": "com.example.app"
+			},
+			"headers": {},
+			"method": "POST",
+			"path": "/v1/consent/records"
+		},
+		"savePayload": {
+			"choice": {
+				"categories": {
+					"analytics": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": true
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
+					}
+				},
+				"version": 3
+			},
+			"confirmed": {
+				"actionAt": 1770000000000,
+				"categories": {
+					"analytics": true
+				}
+			},
+			"consentAction": "custom",
+			"consents": {
+				"necessary": true,
+				"functionality": true,
+				"experience": true,
+				"analytics": true,
+				"marketing": false
+			},
+			"decisionInputs": {
+				"country": "US",
+				"fingerprint": "e7049a78045bc1708e8889e49ba400dc66191edb3dff57afced53ba7c1374c5f",
+				"gpc": false,
+				"language": "en",
+				"policyId": "california_opt_out",
+				"region": "CA"
+			},
+			"givenAt": 1770000000000,
+			"idempotencyKey": "019c1c38-a400-7100-8000-000000000110",
+			"model": "opt-out",
+			"overrides": {
+				"language": "en",
+				"country": "US",
+				"region": "CA"
+			},
+			"policySnapshotToken": "tok-california-opt-out",
+			"subject": {
+				"subjectId": "019c1c38-a400-7100-8000-000000000001"
+			},
+			"subjectId": "019c1c38-a400-7100-8000-000000000001",
+			"tcString": null,
+			"uiSource": "none",
+			"user": null
+		},
+		"snapshotAfter": {
+			"activeUI": "none",
+			"consentCategories": [
+				"necessary",
+				"analytics",
+				"experience",
+				"functionality",
+				"marketing"
+			],
+			"effectivePermissions": {
+				"necessary": true,
+				"functionality": true,
+				"experience": true,
+				"analytics": true,
+				"marketing": false
+			},
+			"error": null,
+			"evaluatedAt": 1770000000000,
+			"explicitChoice": {
+				"categories": {
+					"analytics": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": true
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
+					}
+				},
+				"version": 3
+			},
+			"gppString": null,
+			"iab": null,
+			"location": {
+				"countryCode": "US",
+				"regionCode": "CA"
+			},
+			"model": "opt-out",
+			"nextDeadline": null,
+			"optOut": {
+				"heldBy": "device",
+				"method": "button",
+				"recordedAt": 1770000000000,
+				"rights": ["sale", "share"]
+			},
+			"overrides": {
+				"country": "US",
+				"gpc": null,
+				"language": "en",
+				"region": "CA"
+			},
+			"policyPending": false,
+			"policySnapshotToken": "tok-california-opt-out",
+			"privacySignals": {
+				"gpc": {
+					"active": false,
+					"detected": false,
+					"override": null
+				}
+			},
+			"promptRequirement": {
+				"kind": "none"
+			},
+			"ready": true,
+			"resolution": {
+				"fingerprint": "e7049a78045bc1708e8889e49ba400dc66191edb3dff57afced53ba7c1374c5f",
+				"policyId": "california_opt_out",
+				"status": "matched"
+			},
+			"restrictions": {
+				"marketing": ["explicit-denial", "opt-out"]
+			},
+			"revision": 2,
+			"subject": {
+				"subjectId": "019c1c38-a400-7100-8000-000000000001"
+			},
+			"translations": {
+				"language": "en",
+				"translations": {
+					"common": {
+						"acceptAll": "Accept all",
+						"customize": "Customize",
+						"rejectAll": "Reject all",
+						"save": "Save"
+					},
+					"consentManagerDialog": {},
+					"consentTypes": {},
+					"cookieBanner": {},
+					"rights": {}
+				}
+			}
+		},
+		"snapshotBefore": {
+			"activeUI": "none",
+			"consentCategories": [
+				"necessary",
+				"analytics",
+				"experience",
+				"functionality",
+				"marketing"
+			],
+			"effectivePermissions": {
+				"necessary": true,
+				"functionality": true,
+				"experience": true,
+				"analytics": false,
+				"marketing": false
+			},
+			"error": null,
+			"evaluatedAt": 1770000000000,
+			"explicitChoice": {
+				"categories": {
+					"analytics": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
+					}
+				},
+				"version": 3
+			},
+			"gppString": null,
+			"iab": null,
+			"location": {
+				"countryCode": "US",
+				"regionCode": "CA"
+			},
+			"model": "opt-out",
+			"nextDeadline": null,
+			"optOut": {
+				"heldBy": "device",
+				"method": "button",
+				"recordedAt": 1770000000000,
+				"rights": ["sale", "share"]
+			},
+			"overrides": {
+				"country": "US",
+				"gpc": null,
+				"language": "en",
+				"region": "CA"
+			},
+			"policyPending": false,
+			"policySnapshotToken": "tok-california-opt-out",
+			"privacySignals": {
+				"gpc": {
+					"active": false,
+					"detected": false,
+					"override": null
+				}
+			},
+			"promptRequirement": {
+				"kind": "none"
+			},
+			"ready": true,
+			"resolution": {
+				"fingerprint": "e7049a78045bc1708e8889e49ba400dc66191edb3dff57afced53ba7c1374c5f",
+				"policyId": "california_opt_out",
+				"status": "matched"
+			},
+			"restrictions": {
+				"analytics": ["explicit-denial"],
+				"marketing": ["explicit-denial", "opt-out"]
+			},
+			"revision": 1,
+			"subject": {
+				"subjectId": "019c1c38-a400-7100-8000-000000000001"
+			},
+			"translations": {
+				"language": "en",
+				"translations": {
+					"common": {
+						"acceptAll": "Accept all",
+						"customize": "Customize",
+						"rejectAll": "Reject all",
+						"save": "Save"
+					},
+					"consentManagerDialog": {},
+					"consentTypes": {},
+					"cookieBanner": {},
+					"rights": {}
+				}
+			}
+		}
+	},
+	"id": "save-body-ccpa-opt-out-measurement-grant",
+	"input": {
+		"hydrated": true,
+		"now": 1770000000000,
+		"overrides": {
+			"country": null,
+			"gpc": null,
+			"language": "en",
+			"region": null
+		},
+		"privacySignals": {
+			"gpc": {
+				"detected": false,
+				"override": null
+			}
+		},
+		"storedRecords": {
+			"choice": {
+				"categories": {
+					"analytics": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": false
+					}
+				},
+				"version": 3
+			},
+			"noticeDismissal": null,
+			"optOut": {
+				"categories": ["marketing"],
+				"heldBy": "device",
+				"method": "button",
+				"recordedAt": 1770000000000,
+				"rights": ["sale", "share"]
+			},
+			"subject": {
+				"subjectId": "019c1c38-a400-7100-8000-000000000001"
+			}
+		},
+		"transport": {
+			"body": {
+				"branding": "c15t",
+				"location": {
+					"countryCode": "US",
+					"regionCode": "CA"
+				},
+				"policyResolution": {
+					"fingerprints": {
+						"choice": "38893b60fb2b1b36b86e7bf83e4f38f000dca24b058bc83ce2a681bc18ef2618",
+						"notice": "ca94f41617be952f2ffad5337de691291c0b7f636c82709ed4d19e18b46f66b6",
+						"policy": "e7049a78045bc1708e8889e49ba400dc66191edb3dff57afced53ba7c1374c5f",
+						"legacyMaterial": "policy-changed:e7049a78045bc1708e8889e49ba400dc66191edb3dff57afced53ba7c1374c5f"
+					},
+					"matchedBy": "region",
+					"policy": {
+						"actions": {
+							"allowed": [],
+							"equivalent": [],
+							"required": []
+						},
+						"copyRevision": null,
+						"id": "california_opt_out",
+						"model": "opt-out",
+						"preselectedCategories": [],
+						"privacySignals": {
+							"gpc": {
+								"denyCategories": ["marketing"]
+							}
+						},
+						"prompt": "none",
+						"proof": {
+							"storeIp": true,
+							"storeLanguage": true,
+							"storeUserAgent": true
+						},
+						"rights": ["disclosure", "opt-out", "preferences"],
+						"scope": ["analytics", "experience", "functionality", "marketing"],
+						"scopeMode": "permissive",
+						"validity": {
+							"choiceMs": 31536000000,
+							"noticeMs": 31536000000
+						}
+					},
+					"policyId": "california_opt_out",
+					"status": "matched",
+					"version": 1
+				},
+				"translations": {
+					"language": "en",
+					"translations": {
+						"common": {
+							"acceptAll": "Accept all",
+							"customize": "Customize",
+							"rejectAll": "Reject all",
+							"save": "Save"
+						},
+						"consentManagerDialog": {},
+						"consentTypes": {},
+						"cookieBanner": {},
+						"rights": {}
+					}
+				},
+				"policySnapshotToken": "tok-california-opt-out"
+			},
+			"headers": {
+				"x-request-id": "req_fixture_init"
+			},
+			"status": 200
+		},
+		"user": null,
+		"actionAt": 1770000000000,
+		"idempotencyKey": "019c1c38-a400-7100-8000-000000000110",
+		"intent": {
+			"action": "explicit",
+			"consents": {
+				"analytics": true
+			}
+		},
+		"property": "com.example.app"
+	},
+	"kind": "save-body",
+	"notes": [
+		"Compare parsed values, not serialized bytes: object key order is not part of the contract.",
+		"transport is the /init response to serve, headers included. Answer it once, before any save.",
+		"storedRecords is what protected storage holds before the core starts. A null member means nothing is stored for it. The subject id is always supplied, never generated, so no fixture depends on a random uuid.",
+		"input.overrides and input.privacySignals are what the device reports. expected.overrides and expected.privacySignals are what the kernel settled: init.location sets country and region, init.translations sets language, and privacySignals.gpc.active is the override when set, otherwise the detection.",
+		"there is no test override and no msa signal. Overrides are country, region, language, and gpc; gpc is a detected / override / active triple. See \"Corrections to this contract\" in packages/native-protocol/CONTRACT.md.",
+		"revision is a monotonic counter that starts at 0 and bumps once per committed mutation. It is not a count of the steps a runner took. Compare it as a number, and read the pinned value rather than deriving it.",
+		"The gpc restriction applies while privacySignals.gpc.active is true and the matched rule maps GPC. The first time a live kernel sees an active GPC signal under a matched rule that maps GPC, it records a durable opt-out on snapshot.optOut with method gpc, and marketing and measurement in scope carry the opt-out restriction even after the signal stops. No snapshot carries the retired optOutDirectives field.",
+		"evaluatedAt equals input.now. Both it and ready are native lifecycle facts, not kernel output: ready is latched by a hydrate() that found a stored envelope and by the first /init that lands a definitive answer, which on /v1 is any 200 body. Nothing stored plus a resolved init is therefore ready true, and only an init that failed or never arrived leaves it false.",
+		"error is null in every fixture: no fixture exercises a transport failure or an unreadable wire.",
+		"Any field this file does not mention must not be invented. Unknown wire values fail closed.",
+		"savePayload is what the pending queue must persist before the request, byte-for-byte, and a replay must resend it unchanged after a later init changes policy.",
+		"request.headers is empty: these fixtures pin no request header. transport/cases.json pins the headers every request carries.",
+		"request.body is the POST /v1/consent/records body. answer holds every receipt the subject has after the action, confirmed names the categories this action confirmed, and property is input.property. tcString is absent because IAB is out of scope: never add the key.",
+		"input.idempotencyKey is the key the core makes once for this action. It is part of savePayload and of the body, and a replay sends it unchanged.",
+		"the commit happens at input.now, so givenAt, every confirmedAt, and snapshotAfter.evaluatedAt all equal it.",
+		"snapshotBefore is the snapshot after init and before the commit, and snapshotAfter is the snapshot the commit leaves behind. Both are asserted.",
+		"consentAction and uiSource come from the kernel, not from the intent name: a partial save is custom even when the user turned everything on."
+	],
+	"protocolVersion": 1
+}

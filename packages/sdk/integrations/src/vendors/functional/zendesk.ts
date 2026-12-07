@@ -1,14 +1,17 @@
-import type { Script, ScriptCallbackInfo } from '@inth/sdk/engine';
+import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { runtimeTimestampValue, vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { permitted } from '../_shared/permitted';
-import { readId, skipMissingId } from '../_shared/required-id';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import {
-	createScriptReuse,
-	getScriptRegistrations,
-} from '../_shared/reuse-script';
+	runtimeTimestampValue,
+	vendorManifestContract,
+} from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
 
 interface ZendeskWidgetApi {
 	(...args: unknown[]): void;
@@ -24,11 +27,19 @@ declare global {
 	}
 }
 
-/** Zendesk Messaging loader and the vendor's pre-load command queue. */
 export const zendeskWidgetManifest = {
 	...vendorManifestContract,
-	category: 'functionality',
+	category: '{{category}}',
 	install: [
+		{
+			async: true,
+			// Zendesk's snippet looks up `#ze-snippet` to find its script element.
+			attributes: { id: 'ze-snippet' },
+			src: 'https://static.zdassets.com/ekr/snippet.js?key={{encodedKey}}',
+			type: 'loadScript',
+		},
+	],
+	onBeforeLoadGranted: [
 		{
 			aliases: ['zEmbed'],
 			name: 'zE',
@@ -38,9 +49,23 @@ export const zendeskWidgetManifest = {
 			type: 'defineStubFunction',
 		},
 		{
-			async: true,
-			src: '{{scriptSrc}}',
-			type: 'loadScript',
+			args: ['messenger:set', 'cookies', 'functional'],
+			global: 'zE',
+			type: 'callGlobal',
+		},
+	],
+	onConsentDenied: [
+		{
+			args: ['messenger:set', 'cookies', 'none'],
+			global: 'zE',
+			type: 'callGlobal',
+		},
+	],
+	onConsentGranted: [
+		{
+			args: ['messenger:set', 'cookies', 'functional'],
+			global: 'zE',
+			type: 'callGlobal',
 		},
 	],
 	vendor: 'zendesk',
@@ -51,88 +76,48 @@ export const zendeskWidgetManifest = {
 		privacyPolicyUrl:
 			'https://www.zendesk.com/company/agreements-and-terms/privacy-notice/',
 	},
-} satisfies VendorManifest;
+} as const satisfies VendorManifest;
 
 export interface ZendeskWidgetOptions {
-	/** Public widget key from the selected Messaging widget's Installation panel. */
+	/** Public widget key from the Messaging widget's Installation panel. */
 	key: string;
 	/** Consent condition required to load the widget. @default 'functionality' */
 	category?: Script['category'];
 }
 
-const createZendeskScript = (options: ZendeskWidgetOptions): Script => {
-	const category = options.category ?? 'functionality';
-	const script = resolveManifest(zendeskWidgetManifest, {
-		scriptSrc: `https://static.zdassets.com/ekr/snippet.js?key=${encodeURIComponent(options.key)}`,
-	});
-	let installed = false;
-
-	const grantedRegistrations = (info: ScriptCallbackInfo) =>
-		getScriptRegistrations(info).filter(
-			// Configuration removal reports hasConsent: false even while granted.
-			(state) => permitted(state, category)
-		);
-
-	const updateCookieRange = (info: ScriptCallbackInfo): void => {
-		if (!installed || typeof window === 'undefined') {
-			return;
-		}
-		const granted = grantedRegistrations(info);
-		let range: 'all' | 'functional' | 'none' = 'none';
-		if (granted.length > 0) {
-			range = granted.every((state) => state.consents.measurement)
-				? 'all'
-				: 'functional';
-		}
-		window.zE?.('messenger:set', 'cookies', range);
+export const resolveZendeskWidgetManifest =
+	function resolveZendeskWidgetManifest({
+		category = 'functionality',
+		key,
+	}: ZendeskWidgetOptions): ResolvedManifest {
+		return getCompiledManifest(zendeskWidgetManifest, {
+			category,
+			encodedKey: encodeURIComponent(key),
+		});
 	};
 
-	return {
-		...script,
-		category,
-		onBeforeLoad(info) {
-			if (
-				grantedRegistrations(info).length === 0 ||
-				!info.element ||
-				typeof window === 'undefined'
-			) {
-				return;
-			}
-			script.onBeforeLoad?.(info);
-			if (typeof window.zE !== 'function') {
-				return;
-			}
-
-			// The official loader reads zE.s when no ze-snippet element exists.
-			// Preserve core's DOM ID so load tracking and removal keep working.
-			window.zE.s = info.element;
-			installed = true;
-			updateCookieRange(info);
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'zendeskWidget',
+		{
+			key: {
+				example: '0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d',
+				kind: 'id',
+				label: 'Widget key',
+				pattern: '^[A-Za-z0-9-]{1,64}$',
+				required: true,
+			},
 		},
-		onConsentChange: updateCookieRange,
-		onDispose() {
-			installed = false;
-		},
-		resourceKey: `zendesk:${options.key}`,
-	};
-};
-
-const reuseZendeskScript = createScriptReuse<ZendeskWidgetOptions>();
+		resolveZendeskWidgetManifest
+	);
 
 /**
- * Loads Zendesk Messaging after its mapped consent is granted.
- *
- * Queues `functional` storage before the loader runs, or `all` when
- * measurement is also allowed. Revocation sends the documented `none` range
- * once no shared registration permits the widget. Removing a configuration
- * or disposing its loader does not clear a granted conversation. Equal
- * configurations share the active lifecycle across rerenders.
+ * Loads Zendesk Messaging after consent with functional cookies enabled and
+ * sets cookies to `none` on revocation.
  * Keep `reloadOnConsentRevoked` enabled to unload code already running.
  *
- * @remarks A missing or blank key logs an error and returns a script that
- * never loads. This helper targets Messaging, not Web Widget Classic.
- * @example
- * zendeskWidget({ key: 'YOUR_ZENDESK_WIDGET_KEY' });
+ * @example zendeskWidget({ key: 'YOUR_ZENDESK_WIDGET_KEY' });
  * @see https://developer.zendesk.com/api-reference/widget-messaging/web/core/#set-cookies
  */
 export const zendeskWidget = function zendeskWidget(
@@ -146,5 +131,7 @@ export const zendeskWidget = function zendeskWidget(
 			manifest: zendeskWidgetManifest,
 		});
 	}
-	return reuseZendeskScript({ category, key }, createZendeskScript);
+	return resolvedManifestToScript(
+		resolveZendeskWidgetManifest({ category, key })
+	);
 };

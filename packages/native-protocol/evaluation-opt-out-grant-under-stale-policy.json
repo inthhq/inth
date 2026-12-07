@@ -5,37 +5,37 @@
 			"activeUI": "none",
 			"consentCategories": [
 				"necessary",
+				"analytics",
 				"experience",
 				"functionality",
-				"marketing",
-				"measurement"
+				"marketing"
 			],
 			"effectivePermissions": {
 				"necessary": true,
 				"functionality": true,
 				"experience": true,
-				"measurement": false,
+				"analytics": false,
 				"marketing": true
 			},
 			"error": null,
 			"evaluatedAt": 1770000000000,
 			"explicitChoice": {
 				"categories": {
-					"marketing": {
+					"analytics": {
 						"basis": {
-							"fingerprint": "534668ccfe92d933b9093e39863ab9b67d4214828cdaa61b005fcf0a09a0a435",
-							"kind": "choice-v1"
-						},
-						"confirmedAt": 1770000000000,
-						"value": true
-					},
-					"measurement": {
-						"basis": {
-							"fingerprint": "534668ccfe92d933b9093e39863ab9b67d4214828cdaa61b005fcf0a09a0a435",
+							"fingerprint": "ce7731746e77b668a3110f019cfbe4a617799789bb17f1eeeeae87dd7628dc43",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
 						"value": false
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "ce7731746e77b668a3110f019cfbe4a617799789bb17f1eeeeae87dd7628dc43",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": true
 					}
 				},
 				"version": 3
@@ -48,6 +48,7 @@
 			},
 			"model": "opt-out",
 			"nextDeadline": null,
+			"optOut": null,
 			"overrides": {
 				"country": "US",
 				"gpc": null,
@@ -68,12 +69,12 @@
 			},
 			"ready": true,
 			"resolution": {
-				"fingerprint": "95c5965ca5e28268b5a03d8380379c7cf5fdd0fe1f8431241396ce76124a4bf4",
+				"fingerprint": "1b406584deee37d99219dd9855600920f4f7ec4f159b28b5dc59889d5a593303",
 				"policyId": "fixture_california_opt_out",
 				"status": "matched"
 			},
 			"restrictions": {
-				"measurement": ["explicit-denial"]
+				"analytics": ["explicit-denial"]
 			},
 			"revision": 1,
 			"subject": {
@@ -115,26 +116,27 @@
 		"storedRecords": {
 			"choice": {
 				"categories": {
-					"marketing": {
+					"analytics": {
 						"basis": {
-							"fingerprint": "534668ccfe92d933b9093e39863ab9b67d4214828cdaa61b005fcf0a09a0a435",
-							"kind": "choice-v1"
-						},
-						"confirmedAt": 1770000000000,
-						"value": true
-					},
-					"measurement": {
-						"basis": {
-							"fingerprint": "534668ccfe92d933b9093e39863ab9b67d4214828cdaa61b005fcf0a09a0a435",
+							"fingerprint": "ce7731746e77b668a3110f019cfbe4a617799789bb17f1eeeeae87dd7628dc43",
 							"kind": "choice-v1"
 						},
 						"confirmedAt": 1770000000000,
 						"value": false
+					},
+					"marketing": {
+						"basis": {
+							"fingerprint": "ce7731746e77b668a3110f019cfbe4a617799789bb17f1eeeeae87dd7628dc43",
+							"kind": "choice-v1"
+						},
+						"confirmedAt": 1770000000000,
+						"value": true
 					}
 				},
 				"version": 3
 			},
 			"noticeDismissal": null,
+			"optOut": null,
 			"subject": {
 				"subjectId": "019c1c38-a400-7100-8000-000000000001"
 			}
@@ -148,9 +150,9 @@
 				},
 				"policyResolution": {
 					"fingerprints": {
-						"choice": "8b7671a176aa4750b0b34c45a92603cf50ccd2ade9073d30d3614e17760649be",
-						"notice": "9513125a7ec7401a5c6da7f683bb7f7b362c1f503733ea1e79598828c88048bd",
-						"policy": "95c5965ca5e28268b5a03d8380379c7cf5fdd0fe1f8431241396ce76124a4bf4"
+						"choice": "48af5c48f755347f2fe3cddbac43573d4dec27abd29c62a011b041476618172d",
+						"notice": "7b08e2811b7cd6a191bfac19622adf8c8250b62b0cc380f2baf9ff43993f63c4",
+						"policy": "1b406584deee37d99219dd9855600920f4f7ec4f159b28b5dc59889d5a593303"
 					},
 					"matchedBy": "country",
 					"policy": {
@@ -175,12 +177,7 @@
 							"storeUserAgent": false
 						},
 						"rights": ["disclosure", "opt-out", "preferences"],
-						"scope": [
-							"experience",
-							"functionality",
-							"marketing",
-							"measurement"
-						],
+						"scope": ["analytics", "experience", "functionality", "marketing"],
 						"scopeMode": "permissive",
 						"validity": {
 							"choiceMs": 2592000000,
@@ -223,7 +220,7 @@
 		"input.overrides and input.privacySignals are what the device reports. expected.overrides and expected.privacySignals are what the kernel settled: init.location sets country and region, init.translations sets language, and privacySignals.gpc.active is the override when set, otherwise the detection.",
 		"there is no test override and no msa signal. Overrides are country, region, language, and gpc; gpc is a detected / override / active triple. See \"Corrections to this contract\" in packages/native-protocol/CONTRACT.md.",
 		"revision is a monotonic counter that starts at 0 and bumps once per committed mutation. It is not a count of the steps a runner took. Compare it as a number, and read the pinned value rather than deriving it.",
-		"GPC is a live signal only. Nothing records it: the gpc restriction applies while privacySignals.gpc.active is true and lifts when it is not, and no snapshot carries a stored directive for it.",
+		"The gpc restriction applies while privacySignals.gpc.active is true and the matched rule maps GPC. The first time a live kernel sees an active GPC signal under a matched rule that maps GPC, it records a durable opt-out on snapshot.optOut with method gpc, and marketing and measurement in scope carry the opt-out restriction even after the signal stops. No snapshot carries the retired optOutDirectives field.",
 		"evaluatedAt equals input.now. Both it and ready are native lifecycle facts, not kernel output: ready is latched by a hydrate() that found a stored envelope and by the first /init that lands a definitive answer, which on /v1 is any 200 body. Nothing stored plus a resolved init is therefore ready true, and only an init that failed or never arrived leaves it false.",
 		"error is null in every fixture: no fixture exercises a transport failure or an unreadable wire.",
 		"Any field this file does not mention must not be invented. Unknown wire values fail closed."

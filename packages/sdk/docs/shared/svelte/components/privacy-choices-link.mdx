@@ -1,0 +1,41 @@
+{/* Shared by the Svelte and SvelteKit PrivacyChoicesLink pages, after each page's usage section. */}
+
+## Props
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `noStyle` | `boolean` | `true` | Unstyled by default so your footer CSS controls its appearance. Set `false` for Inth button styles. |
+| `onclick` | `(event: MouseEvent) => void` | none | Runs before `ConsentBanner` reopens in settings. Call `event.preventDefault()` to keep it closed. |
+| any button attribute | | | Passed to the `<button>`, including `class`, `id`, and `aria-*`. |
+
+The link's label and icon come from the active policy.
+
+## Behavior
+
+- Under a US opt-out policy that grants an opt-out right with the opt-out
+  icon, the link shows the right's title, such as "Do Not Sell or Share My
+  Personal Information". Elsewhere it reads "Your Privacy Choices" (or the
+  active policy's wording). It shows the California Privacy Protection Agency
+  opt-out icon only when a right in the policy asks for it.
+- Clicking it reopens `ConsentBanner` in settings and never records an opt-out
+  on its own. Under an IAB TCF policy it reopens `IABConsentBanner` instead.
+  Keep the banner mounted in the same `InthProvider`.
+- It renders nothing before a policy resolves, when an external consent source
+  owns consent, or when the policy offers no settings and no rights.
+
+<include src="../../privacy-choices-link.mdx" />
+
+## Accessibility
+
+The component renders a native `<button type="button">` with
+`data-testid="privacy-choices-link"`, activating with Enter and Space. The
+opt-out icon is decorative, so screen readers announce the visible label once.
+
+## Verify
+
+Open the page under a US opt-out policy and check the footer. Confirm the link
+shows the policy's opt-out title, with the opt-out icon under a California
+policy. Click it and confirm
+`ConsentBanner` reopens in settings without recording an opt-out. Switch to an
+EU opt-in region and confirm the link reads "Your Privacy Choices", shows no
+icon, and reopens `ConsentBanner` in settings.

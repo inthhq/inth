@@ -7,7 +7,7 @@ icon: promptwatch
 group: integrations
 ---
 
-The `promptwatch` helper keeps the Promptwatch client script off the page until `measurement` is granted. It sends no consent signal to Promptwatch. On withdrawal, Inth removes the script element and reloads the page by default.
+The `promptwatch` helper keeps the Promptwatch client script off the page until `analytics` is granted. It sends no consent signal to Promptwatch. On withdrawal, Inth removes the script element and reloads the page by default.
 
 ## Configure Promptwatch
 
@@ -34,12 +34,12 @@ export const scripts = [promptwatch({ projectId: 'YOUR_PROJECT_ID' })];
 
 ## Loading and revocation
 
-`promptwatch` uses the `measurement` category and loads only while measurement is allowed. On revocation, the helper removes the script element and calls no Promptwatch API.
+`promptwatch` uses the `analytics` category and loads only while measurement is allowed. On revocation, the helper removes the script element and calls no Promptwatch API.
 
-The helper gates only the browser client. If your server also sends events to Promptwatch, check the visitor's `measurement` permission on the server too.
+The helper gates only the browser client. If your server also sends events to Promptwatch, check the visitor's `analytics` permission on the server too.
 
 ## Verify Promptwatch
 
-Allow `measurement` and confirm `client.min.js` loads from `ingest.promptwatch.com` with your `data-project-id` attribute on the script element.
+Allow `analytics` and confirm `client.min.js` loads from `ingest.promptwatch.com` with your `data-project-id` attribute on the script element.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

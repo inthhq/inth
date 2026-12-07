@@ -1,11 +1,6 @@
 'use client';
 
-import {
-	ConsentBanner,
-	ConsentDialog,
-	InthProvider,
-	hosted,
-} from '@inth/react';
+import { ConsentBanner, InthProvider, hosted } from '@inth/react';
 import type { InthProviderOptions } from '@inth/react';
 import type { ReactNode } from 'react';
 
@@ -43,7 +38,7 @@ const consentCategories = [
 	'necessary',
 	'functionality',
 	'experience',
-	'measurement',
+	'analytics',
 	'marketing',
 ] satisfies NonNullable<InthProviderOptions['consentCategories']>;
 
@@ -74,6 +69,5 @@ export const ConsentManager = ({
 		<ConsumerProbe />
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );

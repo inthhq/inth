@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl, trimToUndefined } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { trimToUndefined, withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -12,17 +17,13 @@ declare global {
 	}
 }
 
-const FRONT_CHAT_SCRIPT_SRC =
-	'https://chat-assets.frontapp.com/v1/chat.bundle.js';
-
-/** Front Chat loader and consent-gated widget initialisation. */
 export const frontChatManifest = {
 	...vendorManifestContract,
 	category: 'functionality',
 	install: [
 		{
 			async: true,
-			src: '{{scriptSrc}}',
+			src: 'https://chat-assets.frontapp.com/v1/chat.bundle.js',
 			type: 'loadScript',
 		},
 	],
@@ -33,6 +34,7 @@ export const frontChatManifest = {
 			type: 'callGlobal',
 		},
 	],
+	target: 'body',
 	vendor: 'front-chat',
 	vendorDetails: {
 		homepageUrl: 'https://front.com/',
@@ -54,18 +56,50 @@ export interface FrontChatOptions {
 	nonce?: string;
 }
 
+export const resolveFrontChatManifest = function resolveFrontChatManifest({
+	chatId,
+	nonce,
+	useDefaultLauncher = true,
+}: Omit<FrontChatOptions, 'scriptSrc'>): ResolvedManifest {
+	const initOptions: Record<string, unknown> = {
+		chatId,
+		useDefaultLauncher,
+	};
+	const trimmedNonce = trimToUndefined(nonce);
+	if (trimmedNonce) {
+		initOptions.nonce = trimmedNonce;
+	}
+	return getCompiledManifest(frontChatManifest, { initOptions });
+};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'frontChat',
+		{
+			chatId: {
+				example: '0123456789abcdef0123456789abcdef',
+				kind: 'id',
+				label: 'Chat ID',
+				pattern: '^[A-Za-z0-9_-]+$',
+				required: true,
+			},
+			useDefaultLauncher: {
+				default: true,
+				kind: 'boolean',
+				label: "Show Front's default launcher",
+			},
+		},
+		resolveFrontChatManifest
+	);
+
 /**
  * Creates a Front Chat script gated on functionality consent.
  *
  * Keep Inth's default reload-on-revocation behaviour enabled to stop an
  * already-running widget. Removing its loader cannot unload the SDK.
  *
- * @remarks When `chatId` is missing or blank, the helper logs
- *   `frontChat: missing or invalid chatId` with `console.error` and returns
- *   a script that never loads. Copy the public ID from the Front channel's
- *   installation snippet.
- * @example
- * frontChat({ chatId: 'YOUR_FRONT_CHAT_ID' });
+ * @example frontChat({ chatId: 'YOUR_FRONT_CHAT_ID' });
  * @see https://help.front.com/en/articles/2049
  */
 export const frontChat = function frontChat(options: FrontChatOptions): Script {
@@ -77,54 +111,24 @@ export const frontChat = function frontChat(options: FrontChatOptions): Script {
 		});
 	}
 
-	const scriptSrc = resolveScriptUrl(options.scriptSrc, FRONT_CHAT_SCRIPT_SRC);
 	const nonce = trimToUndefined(options.nonce);
-	const initOptions: Record<string, unknown> = {
-		chatId,
-		useDefaultLauncher: options.useDefaultLauncher ?? true,
-	};
-	if (nonce) {
-		initOptions.nonce = nonce;
-	}
-	const script = resolveManifest(frontChatManifest, {
-		initOptions,
-		scriptSrc,
-	});
-
-	return {
-		...script,
-		nonce,
-		onLoad(info) {
-			// Consent is captured when core inserts the loader.
-			if (!info.hasConsent) {
-				return;
-			}
-
-			// Core can also supply the nonce from provider configuration. Front
-			// needs the same nonce in init for its dynamically generated scripts.
-			const loadedNonce = info.element?.nonce;
-			const resolved = loadedNonce
-				? resolveManifest(frontChatManifest, {
-						initOptions: { ...initOptions, nonce: loadedNonce },
-						scriptSrc,
-					})
-				: script;
-			resolved.onLoad?.(info);
-		},
-		target: 'body',
-	};
+	const script = withScriptUrl(
+		resolvedManifestToScript(
+			resolveFrontChatManifest({
+				chatId,
+				nonce,
+				useDefaultLauncher: options.useDefaultLauncher,
+			})
+		),
+		options.scriptSrc
+	);
+	return nonce ? { ...script, nonce } : script;
 };
 
 /**
  * Requests widget removal and session cleanup through Front's SDK.
  *
- * Optionally call it from `onBeforeConsentRevocationReload`. Front does not
- * provide a completion promise, so this does not guarantee cleanup before
- * navigation.
- * Safe to call during SSR or before the SDK loads.
- *
- * @example
- * shutdownFrontChat();
+ * @example shutdownFrontChat();
  * @see https://dev.frontapp.com/docs/chat-sdk-reference
  */
 export const shutdownFrontChat = function shutdownFrontChat(): void {

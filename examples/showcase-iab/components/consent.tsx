@@ -2,11 +2,7 @@
 
 import { InthProvider } from '@inth/nextjs';
 import { ConsentGPP } from '@inth/react/gpp';
-import {
-	IABConsentBanner,
-	IABConsentDialog,
-	IABProvider,
-} from '@inth/react/iab';
+import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 import type { ReactNode } from 'react';
 
 import { brandTheme } from '@/lib/consent-theme';
@@ -42,7 +38,6 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 			gvlUrl={GVL_URL}
 		>
 			<IABConsentBanner />
-			<IABConsentDialog />
 		</IABProvider>
 		{/* The same TC string, as the tcfeuv2 section of a GPP string, for ad
 		    tech that reads window.__gpp instead of window.__tcfapi. */}

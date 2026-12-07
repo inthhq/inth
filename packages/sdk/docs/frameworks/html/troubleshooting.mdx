@@ -29,6 +29,11 @@ gated scripts, events and test other countries; see
   [Content Security Policy](/docs/frameworks/html/content-security-policy).
 - **Stored choice exists.** Open a private window or clear the `inth` cookie
   and `localStorage` key.
+- **Expired temporary sandbox (`HTTP 410` or `sandbox_expired`).** Temporary
+  sandboxes from `npx @inth/cli init` expire after 72 hours unless claimed. Run
+  `npx @inth/cli init` to create a new project and `npx @inth/cli login` to claim it into
+  your organization, then update the `<script>` URL. See
+  [Troubleshoot consent](/docs/guides/troubleshooting).
 
 ## Why does a vendor script run before a choice?
 
@@ -108,6 +113,28 @@ and run `config` before the tag (or pass options to `inth.init()` with
 
 **Fix.** Pin an exact `@inth/sdk@<version>` in the CDN URL so updates happen
 only when you deploy.
+
+## Why does the banner or dialog fail to load?
+
+**Check.** Open the console. `@inth/sdk: the consent UI failed to load`
+means the browser could not download `inth.session.js`, for example
+during a dropped connection, or because the file is not served where
+`inth.js` looks for it. In DevTools Network, look for the file's
+request and its status.
+
+After a failed download the page stays as it is and nothing is recorded. The
+next time the page needs the UI (the next banner, Customize, or dialog open)
+Inth requests it again at a URL of its own, with `inth-retry=<n>` in its
+query, so an error response the browser cached does not answer the retry.
+These files are classic scripts, so every retry is a new request in every
+browser. Inth never reloads the page to recover, because a reload would
+discard what the visitor typed into your page.
+
+**Fix.** If every request fails, serve `inth.session.js` next to
+`inth.js`, or set `data-session-src`; see
+[load the files from your own server](/docs/frameworks/html/attributes-and-api#how-inthjs-loads-the-stock-ui).
+Allow the files in `script-src` under CSP. A server or CDN that rejects
+unknown query parameters must accept `v` and `inth-retry`.
 
 ## More help
 

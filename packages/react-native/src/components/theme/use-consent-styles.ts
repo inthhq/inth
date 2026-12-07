@@ -19,6 +19,7 @@ import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 import { useConsentSafeArea } from '../../hooks/use-consent-safe-area';
 import type { ConsentSafeArea } from '../../hooks/use-consent-safe-area';
+import { usePolicyAppearance } from '../../hooks/use-consent-session';
 import { isConsentThemePart, MIN_TAP_TARGET } from './consent-theme-parts';
 import type {
 	ConsentPartStyles,
@@ -36,6 +37,7 @@ import type {
 	ConsentTheme,
 	ConsentTypeStyle,
 } from './create-consent-theme';
+import { mergePolicyAppearance } from './policy-appearance';
 
 /** What {@link useConsentStyles} hands a surface. */
 export interface ConsentStyles {
@@ -97,7 +99,7 @@ const LARGE_TEXT_SCALE = 1.6;
 const MIN_BODY_HEIGHT = 148;
 
 /**
- * The height of the "Secured by c15t" tab, which shares the wrapper a card is
+ * The height of the "Consent by" tag, which shares the wrapper a card is
  * mounted in rather than the card itself.
  *
  * `min-height: 1.75rem` on `.brandingTag`. It has to come off the height a card
@@ -252,14 +254,14 @@ const BUTTON_PADDING_HORIZONTAL = 12;
  *
  * Web writes `letter-spacing` in `em` and React Native only takes an absolute
  * length, so `track` multiplies the figure by the size the same rule draws it at:
- * `-0.011em` on a 16pt banner heading is `-0.176`, `-0.025em` on the 14pt dialog
- * heading is `-0.35`. The product is taken per render rather than written out as
+ * `-0.011em` on a 16pt banner heading is `-0.176`, `-0.015em` on the 17pt dialog
+ * heading is `-0.255`. The product is taken per render rather than written out as
  * a literal so a host that scales its type keeps the same relative squeeze.
  *
  * A role missing from this table is tracked at nothing, which is also a measured
  * choice. `.trigger` and `.content` in the consent accordion both say
  * `letter-spacing: inherit` under a card that never sets it, and the dialog's own
- * `.description` declares none, so a category row and the dialog's supporting copy
+ * `.intro` declares none, so a category row and the dialog's supporting copy
  * run at the platform default. Only the banner's small copy declares `-0.006em` of
  * its own, and it belongs to the banner alone.
  */
@@ -267,8 +269,7 @@ const TRACKING_EM = {
 	bannerBody: -0.006,
 	bannerTitle: -0.011,
 	brandingLabel: 0.01,
-	brandingWordmark: -0.03,
-	dialogTitle: -0.025,
+	dialogTitle: -0.015,
 } as const;
 
 /**
@@ -288,6 +289,12 @@ const TRACKING_EM = {
  * deliberately has no entry for.
  */
 const IAB_TITLE = { fontSize: 18, lineHeight: 22.5, weight: '600' } as const;
+
+/**
+ * The full page's heading: a large title, as the stock SwiftUI and Compose
+ * first layers set theirs.
+ */
+const PAGE_TITLE = { fontSize: 28, lineHeight: 34, weight: '600' } as const;
 
 /** The supporting line under {@link IAB_TITLE}. */
 const IAB_DESCRIPTION = {
@@ -525,8 +532,11 @@ const withFonts = function withFonts(
 	return parts;
 };
 
-/** The four surfaces a host can ask for, as the `presentation` option takes them. */
-type SurfacePresentation = 'banner' | 'dialog' | 'drawer' | 'sheet';
+/**
+ * The surfaces a component can ask for, as the `presentation` option takes
+ * them. `banner` is the first layer's bottom card and `page` its full page.
+ */
+type SurfacePresentation = 'banner' | 'dialog' | 'drawer' | 'page' | 'sheet';
 
 /**
  * How a presentation sits in its layer, in the facts that depend on neither a
@@ -607,6 +617,19 @@ const SURFACE_LAYOUTS: Record<SurfacePresentation, SurfaceLayout> = {
 		justifyContent: 'flex-start',
 		page: true,
 		switchGeometry: CONSENT_IAB_SWITCH_GEOMETRY,
+		tagged: false,
+	},
+	// The first layer's full page: the drawer's page geometry, without its
+	// slide from the trailing edge, and with the consent controls' own switch.
+	page: {
+		alignItems: 'stretch',
+		centered: false,
+		disclosureGeometry: CONSENT_DISCLOSURE_GEOMETRY,
+		gutterSteps: 0,
+		handled: false,
+		justifyContent: 'flex-start',
+		page: true,
+		switchGeometry: CONSENT_SWITCH_GEOMETRY,
 		tagged: false,
 	},
 	sheet: {
@@ -701,7 +724,8 @@ const cardMaxHeightFor = function cardMaxHeightFor(
 		MIN_BODY_HEIGHT,
 		safeHeight -
 			layout.gutterSteps * gutter -
-			(layout.tagged ? BRANDING_TAG_HEIGHT : 0) -
+			// The tag floats 8 off the card: `calc(100% - 2.25rem)` on the web card.
+			(layout.tagged ? BRANDING_TAG_HEIGHT + 8 : 0) -
 			(layout.handled ? SHEET_HANDLE_HEIGHT : 0)
 	);
 };
@@ -768,7 +792,7 @@ export const useConsentStyles = function useConsentStyles(
 		 * bands, and the same footer, and drops the border, the corner radius, the
 		 * width cap, and the 16pt gutter, because a page has no edge to keep off.
 		 */
-		readonly presentation?: 'banner' | 'dialog' | 'drawer' | 'sheet';
+		readonly presentation?: SurfacePresentation;
 		readonly styles?: ConsentPartStyles;
 		readonly theme?: ConsentTheme;
 	} = {}
@@ -781,7 +805,13 @@ export const useConsentStyles = function useConsentStyles(
 	// A theme carries both palettes, so a host theme follows the platform scheme
 	// the same way the stock one does. Built in a memo because a fresh object per
 	// render would invalidate every style memo downstream of it.
-	const baseTheme = theme ?? defaultConsentTheme;
+	// Under contract 2 the policy's appearance is laid under the app's theme:
+	// every field the app moved off its stock value stays the app's.
+	const appearance = usePolicyAppearance();
+	const baseTheme = useMemo(
+		() => mergePolicyAppearance(theme ?? defaultConsentTheme, appearance),
+		[appearance, theme]
+	);
 	const resolvedTheme = useMemo<ConsentTheme>(
 		() => ({ ...baseTheme, colors: consentColorsFor(baseTheme, scheme) }),
 		[baseTheme, scheme]
@@ -883,6 +913,27 @@ export const useConsentStyles = function useConsentStyles(
 				listGap: IAB_ROWS.listGap,
 				titleTracking: undefined,
 				titleType: IAB_TITLE,
+			},
+			// The full page: no card edge, the page's 24 gutter, and the large title
+			// over the text, both centred by the banner.
+			page: {
+				bodyTracking: undefined,
+				bodyType: typography.body,
+				cardBorderWidth: 0,
+				cardFlex: 1,
+				cardMaxWidth: undefined,
+				cardPadding: spacing.lg,
+				cardRadius: 0,
+				cardShadow: undefined,
+				contentPaddingTop: 0,
+				headerGap: spacing.sm,
+				headerPaddingBottom: spacing.md,
+				headerPaddingHorizontal: spacing.lg,
+				headerPaddingTop: spacing.xl,
+				headerRuleWidth: 0,
+				listGap: CATEGORY_STACK_GAP,
+				titleTracking: undefined,
+				titleType: PAGE_TITLE,
 			},
 			sheet: {
 				bodyTracking: undefined,
@@ -995,21 +1046,19 @@ export const useConsentStyles = function useConsentStyles(
 				flexDirection: 'column',
 				overflow: 'hidden',
 			},
-			// The "Secured by c15t" tab. Every measurement here is `.brandingTag`:
+			// The "Consent by" tab. Every measurement here is `.brandingTag`:
 			// `min-height 1.75rem`, `padding .28125rem .625rem`, `gap .375rem`, and a
 			// `0.6875rem` label at `line-height: 1`, which is why the line height is the
-			// size rather than a step on the type scale. Which corners stay round, and
-			// which edge loses its border, depends on the card it is welded to, so that
-			// half lives with the tab.
+			// size rather than a step on the type scale. Where it sits beside each
+			// surface lives with the tag (`consent-branding-tag.tsx`).
+			// It sits on the card's own surface with a hairline and muted words, as
+			// the web tag does since #238; the mark carries `--inth-text`.
 			branding: {
 				alignItems: 'center',
-				backgroundColor: colors.primary,
-				borderColor: colors.primaryBorder,
-				borderRadius: radius.lg,
-				// React Native cannot draw an inset shadow. At this size a 1px
-				// translucent white top border reads the same as the web's
-				// `inset 0 1px 0 rgb(255 255 255 / 0.16)`, so that is what stands in.
-				borderTopColor: 'rgba(255, 255, 255, 0.16)',
+				backgroundColor: colors.surface,
+				borderColor: colors.border,
+				// `--inth-radius-nested`: the tag's own corner, whatever the card's.
+				borderRadius: 8,
 				borderWidth: HAIRLINE,
 				boxShadow: TAG_SHADOW,
 				flexDirection: 'row',
@@ -1018,35 +1067,15 @@ export const useConsentStyles = function useConsentStyles(
 				paddingBottom: TAG_PADDING_VERTICAL,
 				paddingHorizontal: 10,
 				paddingTop: TAG_PADDING_VERTICAL,
-				// Above the card, so the card's own fill cannot paint over the 1px the
-				// tab overlaps it by. The web rule carries the same value.
-				zIndex: 2,
 			},
-			// The two runs of the tag are not the same size, which is the only reason
-			// they are two parts. Both ask for `--consent-dialog-branding-label-size`,
-			// 11pt, but the `max-width: 480px` query every phone matches restates
-			// `.brandingWordmarkLabel` as `0.625rem`, and it wins on specificity: it
-			// carries the same `:not(.headless)` as the rule it displaces and comes
-			// later. Its own sibling `.brandingCopy` is spelled without the `:not()`
-			// in that query, so it loses, and stays at 11. The live banner at 411 wide
-			// measures "Secured by" at 11 and `c15t` at 10, and the crop shows the
-			// brand sitting visibly smaller than the words in front of it -- a single
-			// part for both cannot draw that. Both carry a line of their own size,
-			// which is `.brandingText`'s and `.brandingWordmarkLabel`'s `line-height: 1`.
-			// They also part company on tracking, which is how the brand hugs its mark:
-			// `.brandingTag .brandingCopy` opens by `.01em`, +0.11 at 11pt, and the
-			// wordmark closes by `.03em`, -0.3 at 10.
+			// The tag's "Consent by": 11pt at `line-height: 1`, opened by `.01em`,
+			// as `.brandingTag .brandingCopy` sets it. The INTH mark beside it is
+			// its own wordmark.
 			brandingLabel: {
-				color: colors.textOnPrimary,
+				color: colors.textMuted,
 				fontSize: 11,
 				letterSpacing: Number((TRACKING_EM.brandingLabel * 11).toFixed(4)),
 				lineHeight: 11,
-			},
-			brandingWordmark: {
-				color: colors.textOnPrimary,
-				fontSize: 10,
-				letterSpacing: Number((TRACKING_EM.brandingWordmark * 10).toFixed(4)),
-				lineHeight: 10,
 			},
 			caption: textStyle(typography.caption, colors.textMuted),
 			captionLink: textStyle(typography.caption, colors.text),
@@ -1200,7 +1229,7 @@ export const useConsentStyles = function useConsentStyles(
 				paddingTop: facts.headerPaddingTop,
 			},
 			label: {
-				...textStyle(typography.label, colors.primary),
+				...textStyle(typography.label, colors.primaryText),
 				textAlign: 'center',
 			},
 			// The Object / Objected control on a partner's legitimate-interest leg.
@@ -1248,7 +1277,7 @@ export const useConsentStyles = function useConsentStyles(
 				paddingVertical: BUTTON_PADDING_VERTICAL - HAIRLINE,
 			},
 			primaryLabel: {
-				...textStyle(typography.label, colors.primary),
+				...textStyle(typography.label, colors.primaryText),
 				textAlign: 'center',
 			},
 			row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
@@ -1434,7 +1463,7 @@ export const useConsentStyles = function useConsentStyles(
 				padding: 8,
 			},
 			switch: {
-				backgroundColor: colors.switchTrack,
+				backgroundColor: colors.switchTrackOff,
 				borderRadius: switchGeometry.height / 2,
 				height: switchGeometry.height,
 				justifyContent: 'center',

@@ -1,32 +1,18 @@
 {
 	"compilerOptions": {
-		"target": "ES2017",
-		"lib": ["dom", "esnext"],
-		"allowJs": true,
-		"skipLibCheck": true,
-		"strict": false,
+		"target": "ES2022",
+		"lib": ["ES2022", "DOM", "DOM.Iterable"],
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"jsx": "react-jsx",
+		"strict": true,
 		"noEmit": true,
-		"incremental": false,
-		"types": ["node"],
-		"module": "esnext",
+		"skipLibCheck": true,
 		"esModuleInterop": true,
-		"moduleResolution": "bundler",
 		"resolveJsonModule": true,
 		"isolatedModules": true,
-		"jsx": "react-jsx",
-		"plugins": [
-			{
-				"name": "next"
-			}
-		]
+		"types": ["node", "vite/client"]
 	},
-	"include": [
-		"next-env.d.ts",
-		".next/types/**/*.ts",
-		".next/dev/types/**/*.ts",
-		"**/*.mts",
-		"**/*.ts",
-		"**/*.tsx"
-	],
-	"exclude": ["node_modules"]
+	"include": ["src/**/*", "mock/**/*", "vite.config.ts"],
+	"exclude": ["node_modules", "dist", ".output", ".nitro", ".tanstack"]
 }

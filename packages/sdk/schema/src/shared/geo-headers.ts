@@ -119,13 +119,18 @@ export const extractConsentRequestInputs = function extractConsentRequestInputs(
 	overrides: Partial<ConsentRequestHeaderInputs> = {}
 ): ConsentRequestHeaderInputs {
 	const acceptLanguage = getHeader(headers, 'accept-language');
+	const explicitCountry = getHeader(headers, 'x-inth-country');
 	return {
 		country: overrides.country ?? pickHeader(headers, COUNTRY_HEADERS),
 		gpc:
 			overrides.gpc ??
 			parseGlobalPrivacyControl(pickHeader(headers, GPC_HEADERS)),
 		language: overrides.language ?? parseAcceptLanguage(acceptLanguage)[0],
-		region: overrides.region ?? pickHeader(headers, REGION_HEADERS),
+		region:
+			overrides.region ??
+			(explicitCountry
+				? getHeader(headers, 'x-inth-region')
+				: pickHeader(headers, REGION_HEADERS)),
 	};
 };
 
@@ -174,13 +179,17 @@ export const consentInputsToOverrides = function consentInputsToOverrides(
 
 // Client IP derivation lives alongside geo: both recover request metadata
 // from proxy headers, and both are shared so two backends cannot disagree.
-export { getIpAddress, type IpAddressConfig, maskIpAddress } from './client-ip';
+export {
+	getIpAddress,
+	type IpAddressConfig,
+	maskIpAddress,
+} from './client-ip.model';
 
 // Origin allowlisting: shared for the same reason as the rest of this
 // module — a security decision that two live backends must not disagree on.
-export { getAppScheme } from './app-scheme';
+export { getAppScheme } from './get-app-scheme';
 export {
 	isOriginTrusted,
 	type LoggerLike,
 	matchesWildcard,
-} from './trusted-origin';
+} from './trusted-origin.model';

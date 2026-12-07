@@ -1,0 +1,45 @@
+---
+title: PrivacyChoicesLink
+description: Add a PrivacyChoicesLink to your React footer so visitors can reopen their privacy choices in ConsentBanner.
+group: frameworks
+---
+
+Add a footer link that reopens `ConsentBanner` in settings. Its label comes from the visitor's policy. It shows the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it, as California's does.
+
+## Add the link to your footer
+
+Mount `PrivacyChoicesLink` inside the same `InthProvider` as `ConsentBanner`:
+
+{/* example: fragment */}
+
+```tsx title="src/site-footer.tsx"
+import { PrivacyChoicesLink } from '@inth/react';
+
+export function SiteFooter() {
+	return (
+		<footer>
+			<nav aria-label="Legal">
+				<a href="/privacy">Privacy policy</a>
+				<a href="/terms">Terms</a>
+				<PrivacyChoicesLink className="footer-link" />
+			</nav>
+		</footer>
+	);
+}
+```
+
+Pass `asChild` to render your own element. It keeps the policy's label and icon:
+
+```tsx
+<PrivacyChoicesLink asChild>
+	<a href="#privacy-choices" className="footer-link" />
+</PrivacyChoicesLink>;
+```
+
+<import src="../../../shared/react/components/privacy-choices-link.mdx#props" />
+
+<import src="../../../shared/react/components/privacy-choices-link.mdx#behavior" />
+
+<import src="../../../shared/react/components/privacy-choices-link.mdx#accessibility" />
+
+<import src="../../../shared/react/components/privacy-choices-link.mdx#verify" />

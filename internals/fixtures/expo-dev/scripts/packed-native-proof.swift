@@ -8,7 +8,7 @@ private enum PackedNativeProof {
     source.schedule(deadline: .now(), repeating: .milliseconds(250))
     source.setEventHandler {
       guard let snapshot = try? JSONSerialization.jsonObject(with: Data(InthPayload.snapshot(Inth.snapshot()).utf8)) else { return }
-      let gates = ["necessary": Inth.isAllowed(.necessary), "functionality": Inth.isAllowed(.functionality), "experience": Inth.isAllowed(.experience), "measurement": Inth.isAllowed(.measurement), "marketing": Inth.isAllowed(.marketing)]
+      let gates = ["necessary": Inth.isAllowed(.necessary), "functionality": Inth.isAllowed(.functionality), "experience": Inth.isAllowed(.experience), "analytics": Inth.isAllowed(.analytics), "marketing": Inth.isAllowed(.marketing)]
       let body: [String: Any] = ["snapshot": snapshot, "gates": gates, "process": ProcessInfo.processInfo.processIdentifier, "source": "installed-native-core"]
       let data = try! JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
       let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("packed-native-proof.jsonl")

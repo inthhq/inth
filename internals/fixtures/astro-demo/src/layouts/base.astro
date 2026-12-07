@@ -1,9 +1,8 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import ConsentBanner from '@inth/astro/components/consent-banner.astro';
-import ConsentDialog from '@inth/astro/components/consent-dialog.astro';
-import ConsentDialogLink from '@inth/astro/components/consent-dialog-link.astro';
-import ConsentScript from '@inth/astro/components/consent-script.astro';
+import ConsentHead from '@inth/astro/components/consent-head.astro';
+import PrivacyChoicesLink from '@inth/astro/components/privacy-choices-link.astro';
 
 interface Props {
 	title: string;
@@ -17,15 +16,14 @@ const { title } = Astro.props;
 		<meta charset="utf-8" />
 		<meta content="width=device-width, initial-scale=1" name="viewport" />
 		<title>{title}</title>
-		<ConsentScript />
+		<ConsentHead />
 		<ClientRouter />
 	</head>
 	<body>
 		<slot />
 		<footer>
-			<ConsentDialogLink>Cookie preferences</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 		<ConsentBanner />
-		<ConsentDialog />
 	</body>
 </html>

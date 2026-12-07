@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve';
-import { vendorManifestContract } from '../../types';
-import type { VendorManifest } from '../../types';
-import { readId, skipMissingId } from '../_shared/required-id';
-import { resolveScriptUrl } from '../_shared/script-url';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
+import { vendorManifestContract } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { readId, skipMissingId } from '../_shared/required-id.model';
+import { resolveScriptUrl } from '../_shared/script-url.model';
 
 export interface LinkedInInsightsConversionEvent {
 	conversion_id: string | number;
@@ -68,6 +73,7 @@ export const linkedinInsightsManifest = {
 		{
 			async: true,
 
+			// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the site's scriptSrc option can set the whole URL
 			src: '{{scriptSrc}}',
 			type: 'loadScript',
 		},
@@ -96,6 +102,45 @@ export interface LinkedInInsightsOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link linkedinInsights}. `id` must
+ * already be a trimmed, non-empty partner ID.
+ */
+export const resolveLinkedinInsightsManifest =
+	function resolveLinkedinInsightsManifest({
+		id,
+		scriptSrc,
+	}: LinkedInInsightsOptions): ResolvedManifest {
+		return getCompiledManifest(linkedinInsightsManifest, {
+			id,
+			scriptSrc: resolveScriptUrl(
+				scriptSrc,
+				'https://snap.licdn.com/li.lms-analytics/insight.min.js'
+			),
+		});
+	};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'linkedinInsights',
+		{
+			id: {
+				example: '1234567',
+				kind: 'id',
+				label: 'Partner ID',
+				pattern: '^[0-9]+$',
+				required: true,
+			},
+		},
+		resolveLinkedinInsightsManifest
+	);
+
+/**
  * LinkedIn Insight Tag script.
  *
  * @remarks When `id` is missing or blank, the
@@ -111,11 +156,10 @@ export interface LinkedInInsightsOptions {
  *
  * @see {@link https://www.linkedin.com/help/lms/answer/a418880} Add the LinkedIn Insight Tag to your website
  */
-export const linkedinInsights = function linkedinInsights({
-	id,
-	scriptSrc,
-}: LinkedInInsightsOptions): Script {
-	const normalizedId = readId(id);
+export const linkedinInsights = function linkedinInsights(
+	options: LinkedInInsightsOptions
+): Script {
+	const normalizedId = readId(options.id);
 	if (normalizedId === undefined) {
 		return skipMissingId('linkedinInsights', 'id', {
 			category: 'marketing',
@@ -123,13 +167,7 @@ export const linkedinInsights = function linkedinInsights({
 		});
 	}
 
-	const resolved = resolveManifest(linkedinInsightsManifest, {
-		id: normalizedId,
-		scriptSrc: resolveScriptUrl(
-			scriptSrc,
-			'https://snap.licdn.com/li.lms-analytics/insight.min.js'
-		),
-	});
-
-	return resolved;
+	return resolvedManifestToScript(
+		resolveLinkedinInsightsManifest({ ...options, id: normalizedId })
+	);
 };

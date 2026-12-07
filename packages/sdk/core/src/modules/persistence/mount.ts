@@ -1,60 +1,143 @@
+import type {
+	ConsentSnapshot,
+	ConsentSubject,
+	HydrationRecords,
+} from '../../consent-kernel.model';
 /**
  * Persistence's first-load half: hydration, event wiring and lifecycle.
  * `index.ts` is the public entry; see it for the invariants.
  *
  * @internal
  */
-import { clearKernelRecords } from '../../kernel/clear-records';
-import type { InternalKernel } from '../../kernel/internals';
+import { carryOptOutCategories } from '../../consent-record/opt-out-rules.model';
+import { shouldAdoptAccountLayer } from '../../kernel/account-layer';
+import { clearKernelRecords } from '../../kernel/clear-records.model';
+import type { InternalKernel } from '../../kernel/kernel-internals.model';
 import {
 	readLegacySubjectId,
 	removeLegacySubjectId,
-} from '../../libs/legacy-subject-id';
+} from '../../libs/legacy-subject-id.store';
+import { runFSM } from '../../libs/run-fsm';
 import {
 	storageKeyFamilies,
 	resolveStorageKeys,
 } from '../../libs/storage-keys';
-import { generateUuidV7 } from '../../libs/subject-uuid';
-import type {
-	ConsentSnapshot,
-	ConsentSubject,
-	HydrationRecords,
-} from '../../types';
-import { clearStoredRecords } from './clear';
+import { generateUuidV7 } from '../../libs/subject-uuid.model';
 import {
 	choiceSinceEpoch,
 	noticeSinceEpoch,
+	optOutSinceEpoch,
 	vendorChoiceSinceEpoch,
-} from './epoch';
-import {
-	hydrateFromStorage,
-	readStoredRecordsForReconcile,
-	readStoredRecordsFromCookieHeader,
-} from './hydrate';
-import type { StoredRecords } from './hydrate';
+} from '../../session/legacy-read/epoch.model';
 import {
 	isNewerDenial,
 	readLegacyClearEpoch,
 	readStoredConsentRecordFromCookieHeader,
 	readStoredNoticeDismissal,
 	readStoredNoticeDismissalFromCookieHeader,
+	readStoredOptOutRecord,
+	readStoredOptOutRecordFromCookieHeader,
 	readStoredVendorChoice,
 	readStoredVendorChoiceFromCookieHeader,
-} from './record-storage';
+} from '../../session/legacy-read/record-storage.store';
+import { createFSM } from '../../vendor/xstate-fsm';
+import { accountStorageKeysFor } from './account-keys';
+import {
+	clearStoredAccountLayer,
+	clearStoredRecords,
+} from './persistence-clear.store';
+import {
+	hydrateFromStorage,
+	readStoredRecordsForReconcile,
+	readStoredRecordsFromCookieHeader,
+} from './persistence-hydrate.store';
+import type { StoredRecords } from './persistence-hydrate.store';
+import type {
+	PersistenceHandle,
+	PersistenceOptions,
+} from './persistence.model';
 import { persistenceTools } from './tools';
-import type { PersistenceHandle, PersistenceOptions } from './types';
 import { pageWriterLoader, preloadWriter } from './writer-loader';
 import type { WriterLoader, WriterModule } from './writer-loader';
 import type {
 	PersistenceContext,
 	PersistenceWriter,
 	WriteKind,
-} from './writer/types';
+} from './writer/persistence-writer.model';
 
 // A write waits for the write code: after a failed load, try again after
-// 1, 4 and 16 seconds. Later events, focus and visibility changes try too.
+// 1, 4 and 16 seconds. Later events, focus and visibility changes try too,
+// each with a new round of these retries.
 const RETRY_BASE_MS = 1000;
 const RETRIES = 3;
+
+type LandingEvent =
+	| { type: 'load' }
+	| { type: 'failed'; waiting: boolean }
+	| { type: 'due' }
+	| { type: 'landed' }
+	| { type: 'idle' };
+
+/** After a failed load: retry while a write waits, until the round is spent. */
+const afterFailure = function afterFailure({
+	context,
+	event,
+}: {
+	context: { retries: number };
+	event: Extract<LandingEvent, { type: 'failed' }>;
+}):
+	| { context: { retries: number }; target: 'notLoaded' | 'retryScheduled' }
+	| { target: 'loadFailed' } {
+	if (!event.waiting) {
+		return { context: { retries: 0 }, target: 'notLoaded' };
+	}
+	return context.retries < RETRIES
+		? { context: { retries: context.retries + 1 }, target: 'retryScheduled' }
+		: { target: 'loadFailed' };
+};
+
+/**
+ * Where one handle's writer is. `loading` owns one load of the write code.
+ * A failed load with a write waiting moves to `retryScheduled`, whose timer
+ * loads again; once the round of retries is spent, `loadFailed` waits for
+ * the next request, focus or visibility change, which starts a new round.
+ * `idle` (a clear, or a disposed handle) drops a wait nothing needs.
+ */
+const landingMachine = createFSM<
+	{ retries: number },
+	LandingEvent,
+	Record<
+		'landed' | 'loadFailed' | 'loading' | 'notLoaded' | 'retryScheduled',
+		unknown
+	>
+>({
+	context: { retries: 0 },
+	initial: 'notLoaded',
+	states: {
+		landed: {},
+		loadFailed: {
+			on: {
+				idle: { context: { retries: 0 }, target: 'notLoaded' },
+				landed: { target: 'landed' },
+				load: { context: { retries: 0 }, target: 'loading' },
+			},
+		},
+		loading: {
+			on: { failed: afterFailure, landed: { target: 'landed' } },
+		},
+		notLoaded: {
+			on: { landed: { target: 'landed' }, load: { target: 'loading' } },
+		},
+		retryScheduled: {
+			on: {
+				due: { target: 'loading' },
+				idle: { context: { retries: 0 }, target: 'notLoaded' },
+				landed: { target: 'landed' },
+				load: { target: 'loading' },
+			},
+		},
+	},
+});
 
 // By consent key, the kernel whose writes wait for the write code, while
 // they wait. A handle mounted meanwhile (a provider remounted right after a
@@ -102,6 +185,23 @@ const sameSubject = function sameSubject(
 		left?.subjectId === right?.subjectId &&
 		left?.externalId === right?.externalId &&
 		left?.identityProvider === right?.identityProvider
+	);
+};
+
+/**
+ * Whether two opt-out records carry the same fields and rights. Their
+ * withheld categories are compared apart, by `patchSeededOptOut`.
+ */
+const sameOptOut = function sameOptOut(
+	left: NonNullable<ConsentSnapshot['optOut']>,
+	right: NonNullable<ConsentSnapshot['optOut']>
+): boolean {
+	return (
+		left.heldBy === right.heldBy &&
+		left.method === right.method &&
+		left.recordedAt === right.recordedAt &&
+		left.rights.length === right.rights.length &&
+		left.rights.every((entry, index) => entry === right.rights[index])
 	);
 };
 
@@ -156,11 +256,29 @@ export const mountPersistence = function mountPersistence(
 	options: PersistenceOptions,
 	loader: WriterLoader = pageWriterLoader
 ): PersistenceHandle {
+	if (options.kernel.getSnapshot().contract === 2) {
+		return {
+			clear() {
+				const session = (
+					options.kernel as {
+						getSession?: () => { clear?: () => Promise<void> } | null;
+					}
+				).getSession?.();
+				void session?.clear?.();
+			},
+			dispose() {
+				// Policies sessions own their own persistence lifecycle.
+			},
+			hydrate: () => false,
+			reconcile: () => false,
+		};
+	}
 	const { storageConfig } = options;
 	const kernel = options.kernel as InternalKernel;
 	const now = options.now ?? (() => Date.now());
 	const state: PersistenceContext['state'] = {
 		choiceRecorded: false,
+		optOutRecorded: false,
 		vendorsRecorded: false,
 	};
 	const browser = typeof document !== 'undefined';
@@ -181,13 +299,19 @@ export const mountPersistence = function mountPersistence(
 	const requested = new Set<WriteKind>();
 	let reconcileRequested = false;
 	let hydrateRequested = false;
-	// Settles once the writer has landed: what a held save waits for.
+	// Settles once the writer has landed.
 	let markLanded: () => void = () => undefined;
 	const landing = new Promise<void>((resolve) => {
 		markLanded = resolve;
 	});
-	let retries = 0;
-	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+	// Releases the hold the waiting writes put on saves: once they are
+	// stored, or once `clear()` drops them.
+	let releaseSaves: (() => void) | undefined;
+	const letSavesGo = function letSavesGo(): void {
+		const release = releaseSaves;
+		releaseSaves = undefined;
+		release?.();
+	};
 	// The subject ID the kernel holds, as this handle last saw it.
 	let subjectId: string | undefined;
 	// An ID this runtime generated that no save or `identify()` has used
@@ -206,7 +330,6 @@ export const mountPersistence = function mountPersistence(
 		if (writer) {
 			return;
 		}
-		clearTimeout(retryTimer);
 		const handed = handedOver.has(kernel);
 		writer = module.createPersistenceWriter(
 			{
@@ -232,6 +355,9 @@ export const mountPersistence = function mountPersistence(
 			queuedWrites.delete(consentKey);
 		}
 		markLanded();
+		letSavesGo();
+		// oxlint-disable-next-line no-use-before-define -- Runs only after assembly.
+		landingRunner.send({ type: 'landed' });
 		if (hydrateRequested && !disposed) {
 			hydrateRequested = false;
 			// oxlint-disable-next-line no-use-before-define -- Runs only after assembly.
@@ -251,30 +377,52 @@ export const mountPersistence = function mountPersistence(
 		return writer;
 	};
 
-	/** Land the writer once its code has loaded. Never rejects on a failed load. */
-	const withWriter = async function withWriter(): Promise<void> {
-		let module: WriterModule;
-		try {
-			module = await loader.load();
-		} catch {
-			// Not loaded: what was requested stays requested, and a save held
-			// for it stays held, so nothing that waits for the save (its
-			// request, a revocation reload) runs while storage holds the old
-			// record. The next request tries again, and so does a timer while
-			// a write waits.
-			if (requested.size > 0 && retries < RETRIES && !retryTimer) {
-				retryTimer = setTimeout(
-					() => {
-						retryTimer = undefined;
-						void withWriter();
-					},
-					RETRY_BASE_MS * 4 ** retries
-				);
-				retries += 1;
+	/**
+	 * Load the write code and land the writer. Each load runs in `loading`;
+	 * a failed one leaves what was requested requested, and a save held for
+	 * it held, so nothing that waits for the save (its request, a revocation
+	 * reload) runs while storage holds the old record.
+	 */
+	const landingRunner = runFSM(landingMachine, {
+		loadFailed: (_snapshot, scope) => {
+			if (!listenable || disposed) {
+				return;
 			}
-			return;
-		}
-		land(module);
+			const retry = () => landingRunner.send({ type: 'load' });
+			scope.listen(window, 'focus', retry);
+			scope.listen(window, 'online', retry);
+			scope.listen(document, 'visibilitychange', () => {
+				if (document.visibilityState !== 'hidden') {
+					retry();
+				}
+			});
+		},
+		loading: (_snapshot, scope) => {
+			const run = async () => {
+				let module: WriterModule;
+				try {
+					module = await loader.load();
+				} catch {
+					if (scope.active) {
+						landingRunner.send({ type: 'failed', waiting: requested.size > 0 });
+					}
+					return;
+				}
+				land(module);
+			};
+			void run();
+		},
+		retryScheduled: ({ context }, scope) => {
+			scope.setTimeout(
+				() => landingRunner.send({ type: 'due' }),
+				RETRY_BASE_MS * 4 ** (context.retries - 1)
+			);
+		},
+	});
+
+	/** Start landing the writer. A load already under way is not repeated. */
+	const withWriter = function withWriter(): void {
+		landingRunner.send({ type: 'load' });
 	};
 
 	const request = function request(...kinds: WriteKind[]): void {
@@ -294,8 +442,14 @@ export const mountPersistence = function mountPersistence(
 		}
 		// The write must land before the save request this event belongs to
 		// leaves, and before the save completes.
-		kernel.holdSaves(landing);
-		void withWriter();
+		if (!releaseSaves) {
+			kernel.holdSaves(
+				new Promise<void>((resolve) => {
+					releaseSaves = resolve;
+				})
+			);
+		}
+		withWriter();
 	};
 
 	const scheduleReconcile = function scheduleReconcile(): void {
@@ -305,7 +459,7 @@ export const mountPersistence = function mountPersistence(
 			return;
 		}
 		reconcileRequested = true;
-		void withWriter();
+		withWriter();
 	};
 
 	// Set from a save's start to its completion. The records it commits are
@@ -324,21 +478,25 @@ export const mountPersistence = function mountPersistence(
 		}
 	};
 
-	/** Writes the stored records again under the kernel's subject ID. */
+	/** Writes the stored browser records again under the kernel's subject ID. */
 	const rekeyRecords = function rekeyRecords(snapshot: ConsentSnapshot): void {
 		// The vendor record carries the subject only once a vendor decision
 		// exists. Scheduling without one would run the writer's clear branch
 		// and delete a stored denial this kernel never hydrated. The notice
 		// record carries it for a visitor who only acknowledged a notice.
 		// Without any of them, the subject lives in memory only.
+		const browserRecords = kernel.getBrowserRecords();
 		const kinds: WriteKind[] = [];
-		if (snapshot.explicitChoice) {
+		if (browserRecords.choice) {
 			kinds.push('choice');
 		}
 		if (snapshot.noticeDismissal) {
 			kinds.push('notice');
 		}
-		if (snapshot.vendorChoice) {
+		if (browserRecords.optOut) {
+			kinds.push('optOut');
+		}
+		if (browserRecords.vendorChoice) {
 			kinds.push('vendors');
 		}
 		if (kinds.length > 0) {
@@ -415,6 +573,76 @@ export const mountPersistence = function mountPersistence(
 				request('vendors');
 			}
 		}),
+		kernel.events.on('opt-out:recorded', ({ actionAt, snapshot }) => {
+			if (saving) {
+				noteGeneratedSubject(snapshot, actionAt);
+			}
+			state.optOutRecorded = true;
+			if (
+				snapshot.noticeDismissal &&
+				snapshot.noticeDismissal.dismissedAt === actionAt
+			) {
+				state.noticeRecorded = true;
+				request('optOut', 'notice');
+			} else {
+				request('optOut');
+			}
+			// Without a network opt-out endpoint, the ID stops being provisional
+			// once the stored opt-out record carries it.
+			const id = snapshot.subject?.subjectId;
+			void (async () => {
+				await landing;
+				writer?.flush();
+				if (
+					id !== undefined &&
+					kernel.getSnapshot().subject?.subjectId === id &&
+					readStoredRecordsForReconcile(storageConfig, now())
+						.recordedSubjectId === id
+				) {
+					kernel.markProvisionalSubject(null);
+					provisionalSubjectId = undefined;
+				}
+			})();
+		}),
+		kernel.events.on('opt-out:lifted', () => {
+			state.optOutRecorded = true;
+			request('optOut');
+		}),
+		kernel.events.on('opt-out:synced', () => {
+			state.optOutRecorded = true;
+			state.optOutSynced = true;
+			request('optOut');
+		}),
+		kernel.onOptOutGpcReportedChange(() => {
+			if (kernel.getBrowserRecords().optOut !== null) {
+				state.optOutRecorded = true;
+				state.optOutSynced = true;
+				request('optOut');
+			}
+		}),
+		kernel.onOptOutReceiptDataChange((_data, fromHydration) => {
+			if (!fromHydration && kernel.getBrowserRecords().optOut !== null) {
+				state.optOutRecorded = true;
+				state.optOutSynced = true;
+				request('optOut');
+			}
+		}),
+		kernel.onAccountLayerChange((layer, fromHydration) => {
+			if (fromHydration) {
+				return;
+			}
+			if (layer === null) {
+				// Logout / user switch deletes account cookies and localStorage
+				// synchronously and cancels any queued lazy-writer account write.
+				requested.delete('account');
+				landedWriter()?.cancelAccountWrite();
+				if (browser) {
+					clearStoredAccountLayer(storageConfig);
+				}
+				return;
+			}
+			request('account');
+		}),
 	];
 
 	/**
@@ -424,11 +652,27 @@ export const mountPersistence = function mountPersistence(
 	const withQueued = function withQueued(
 		records: HydrationRecords
 	): HydrationRecords {
-		const snapshot = queuedWrites.get(consentKey)?.getSnapshot();
-		// The snapshot's subject, notice and vendor records under their
+		const queued = queuedWrites.get(consentKey);
+		const snapshot = queued?.getSnapshot();
+		const receipt = queued?.getOptOutReceiptData();
+		const queuedBrowser = queued?.getBrowserRecords();
+		// The snapshot's subject, notice and browser records under their
 		// hydration names; hydration ignores every other field.
-		return snapshot
-			? { ...records, ...snapshot, choice: snapshot.explicitChoice }
+		return snapshot && queued && receipt && queuedBrowser
+			? {
+					...records,
+					...snapshot,
+					accountLayer: queued.getAccountLayer(),
+					choice: queuedBrowser.choice,
+					optOut: queuedBrowser.optOut,
+					optOutGpcReported: queued.isOptOutGpcReported(),
+					optOutLocalAct: receipt.localAct,
+					optOutReference: receipt.reference,
+					optOutRightsConfirmed: receipt.rightsConfirmed,
+					vendorChoice: queuedBrowser.vendorChoice,
+					vendorDeclared: queuedBrowser.vendorDeclared,
+					vendorTimes: queuedBrowser.vendorTimes,
+				}
 			: records;
 	};
 
@@ -436,8 +680,14 @@ export const mountPersistence = function mountPersistence(
 	const configuredFamilyHolds = function configuredFamilyHolds(
 		read: StoredRecords,
 		at: number
-	): { choice: boolean; notice: boolean; vendors: boolean } {
+	): { choice: boolean; notice: boolean; optOut: boolean; vendors: boolean } {
 		const notice = readStoredNoticeDismissal(storageConfig, at);
+		const optOut = readStoredOptOutRecord(
+			storageConfig,
+			at,
+			undefined,
+			read.epoch
+		);
 		const vendors = readStoredVendorChoice(
 			storageConfig,
 			at,
@@ -450,6 +700,7 @@ export const mountPersistence = function mountPersistence(
 					candidate.status === 'valid' && !candidate.source.startsWith('legacy')
 			),
 			notice: notice?.ok === true && !notice.legacy,
+			optOut: optOut?.ok === true && !optOut.legacy,
 			vendors: vendors?.ok === true && !vendors.legacy,
 		};
 	};
@@ -464,29 +715,44 @@ export const mountPersistence = function mountPersistence(
 	 *   kind in its cookie, since a seed no cookie holds any more may be a
 	 *   legacy family's that a legacy clear removed.
 	 */
+	const readSeedCookies = function readSeedCookies(at: number) {
+		const header = readCookieHeader();
+		if (header === null) {
+			return null;
+		}
+		return {
+			choice: readStoredConsentRecordFromCookieHeader(header, storageConfig, at)
+				.selected,
+			notice: readStoredNoticeDismissalFromCookieHeader(
+				header,
+				storageConfig,
+				at
+			),
+			optOut: readStoredOptOutRecordFromCookieHeader(header, storageConfig, at),
+			vendors: readStoredVendorChoiceFromCookieHeader(
+				header,
+				storageConfig,
+				at
+			),
+		};
+	};
+
 	const weighSeed = function weighSeed(
-		held: { choice: boolean; notice: boolean; vendors: boolean },
+		held: {
+			choice: boolean;
+			notice: boolean;
+			optOut: boolean;
+			vendors: boolean;
+		},
 		epoch: number,
 		at: number
 	) {
-		const header = readCookieHeader();
-		const choice =
-			header === null
-				? undefined
-				: readStoredConsentRecordFromCookieHeader(header, storageConfig, at)
-						.selected;
-		const vendors =
-			header === null
-				? undefined
-				: readStoredVendorChoiceFromCookieHeader(header, storageConfig, at);
-		const notice =
-			header === null
-				? undefined
-				: readStoredNoticeDismissalFromCookieHeader(header, storageConfig, at);
+		const cookies = readSeedCookies(at);
 		const gone = {
-			choice: header !== null && !choice,
-			notice: header !== null && notice?.ok !== true,
-			vendors: header !== null && !vendors,
+			choice: cookies !== null && !cookies.choice,
+			notice: cookies !== null && cookies.notice?.ok !== true,
+			optOut: cookies !== null && cookies.optOut?.ok !== true,
+			vendors: cookies !== null && !cookies.vendors,
 		};
 		const legacyEpoch = Math.max(
 			epoch,
@@ -494,16 +760,20 @@ export const mountPersistence = function mountPersistence(
 		);
 		const epochOf = (kind: keyof typeof held) =>
 			held[kind] && !gone[kind] ? epoch : legacyEpoch;
+		const isLegacyRead = (read: { ok?: boolean; legacy?: true } | null) =>
+			read?.ok === true && read.legacy === true;
 		return {
 			epochs: {
 				choice: epochOf('choice'),
 				notice: epochOf('notice'),
+				optOut: epochOf('optOut'),
 				vendors: epochOf('vendors'),
 			},
 			outranks: {
-				choice: held.choice && choice?.source === 'legacy-cookie',
-				notice: held.notice && notice?.ok === true && notice.legacy === true,
-				vendors: held.vendors && vendors?.legacy === true,
+				choice: held.choice && cookies?.choice?.source === 'legacy-cookie',
+				notice: held.notice && isLegacyRead(cookies?.notice ?? null),
+				optOut: held.optOut && isLegacyRead(cookies?.optOut ?? null),
+				vendors: held.vendors && cookies?.vendors?.legacy === true,
 			},
 		};
 	};
@@ -555,35 +825,242 @@ export const mountPersistence = function mountPersistence(
 	 * grant left out here stays out until another runtime writes storage.
 	 * Returns the subject the stored records carry, `null` for none.
 	 */
+	const patchSeededChoice = function patchSeededChoice(
+		snapshot: ConsentSnapshot,
+		records: HydrationRecords,
+		epoch: number,
+		outranks: boolean
+	): HydrationRecords['choice'] {
+		const choice = choiceSinceEpoch(snapshot.explicitChoice, epoch, true);
+		const seeded = choice?.categories ?? {};
+		const denials = Object.entries(records.choice?.categories ?? {}).filter(
+			([category, decision]) =>
+				isNewerDenial(decision, seeded[category as keyof typeof seeded])
+		);
+		if (choice !== snapshot.explicitChoice) {
+			return records.choice === undefined ? choice : records.choice;
+		}
+		if (records.choice && outranks) {
+			return records.choice;
+		}
+		if (denials.length > 0) {
+			return {
+				categories: { ...seeded, ...Object.fromEntries(denials) },
+				version: 3,
+			};
+		}
+		return undefined;
+	};
+
+	const copySeededOptOutMeta = function copySeededOptOutMeta(
+		records: HydrationRecords,
+		patch: HydrationRecords
+	): void {
+		if (records.optOutGpcReported) {
+			patch.optOutGpcReported = true;
+		}
+		if (records.optOutReference) {
+			patch.optOutReference = records.optOutReference;
+		}
+		if (records.optOutLocalAct) {
+			patch.optOutLocalAct = records.optOutLocalAct;
+		}
+		if (records.optOutRightsConfirmed) {
+			patch.optOutRightsConfirmed = true;
+		}
+	};
+
+	/**
+	 * Restates the receipt and GPC mark the kernel holds, so hydrating a
+	 * widened copy of the same record does not reset them.
+	 */
+	const keepKernelOptOutMeta = function keepKernelOptOutMeta(
+		patch: HydrationRecords
+	): void {
+		const receipt = kernel.getOptOutReceiptData();
+		patch.optOutGpcReported = kernel.isOptOutGpcReported();
+		patch.optOutLocalAct = receipt.localAct;
+		patch.optOutReference = receipt.reference;
+		patch.optOutRightsConfirmed = receipt.rightsConfirmed;
+	};
+
+	const mergeSeededOptOutMeta = function mergeSeededOptOutMeta(
+		records: HydrationRecords,
+		patch: HydrationRecords
+	): void {
+		if (records.optOutGpcReported === true && !kernel.isOptOutGpcReported()) {
+			patch.optOutGpcReported = true;
+		}
+		const currentReceipt = kernel.getOptOutReceiptData();
+		if (
+			records.optOutReference &&
+			currentReceipt.reference !== records.optOutReference
+		) {
+			patch.optOutReference = records.optOutReference;
+		}
+		if (
+			records.optOutLocalAct &&
+			currentReceipt.localAct !== records.optOutLocalAct
+		) {
+			patch.optOutLocalAct = records.optOutLocalAct;
+		}
+		if (
+			records.optOutRightsConfirmed === true &&
+			!currentReceipt.rightsConfirmed
+		) {
+			patch.optOutRightsConfirmed = true;
+		}
+	};
+
+	const patchSeededOptOut = function patchSeededOptOut(
+		snapshot: ConsentSnapshot,
+		records: HydrationRecords,
+		epoch: number,
+		outranks: boolean,
+		patch: HydrationRecords
+	): void {
+		const keptOptOut = optOutSinceEpoch(snapshot.optOut, epoch);
+		const optOut = seededRecordPatch(
+			snapshot.optOut,
+			keptOptOut,
+			records.optOut,
+			outranks ||
+				(records.optOut?.recordedAt ?? -1) > (keptOptOut?.recordedAt ?? -1)
+		);
+		// Only a seed the clear epoch keeps, from the family storage was read
+		// from, is a second copy of the visitor's opt-out. A legacy family's
+		// seed yields whole, as the browser reader picks one family.
+		const seededCopy = keptOptOut === snapshot.optOut && !outranks;
+		if (optOut) {
+			patch.optOut =
+				seededCopy && optOut.value !== null
+					? carryOptOutCategories(optOut.value, keptOptOut, false)
+					: optOut.value;
+			if (optOut.value !== null) {
+				copySeededOptOutMeta(records, patch);
+			}
+			return;
+		}
+		if (keptOptOut === null || !records.optOut) {
+			return;
+		}
+		if (sameOptOut(keptOptOut, records.optOut)) {
+			// The seed came from the cookies alone; localStorage can hold the
+			// act's categories when the cookie companion was dropped. The kept
+			// record withholds what either copy does.
+			// A patched opt-out is applied with the patch's receipt and GPC
+			// mark, so start from the kernel's before merging the stored ones.
+			const held = carryOptOutCategories(keptOptOut, records.optOut, false);
+			if (held !== keptOptOut) {
+				patch.optOut = held;
+				keepKernelOptOutMeta(patch);
+			}
+			mergeSeededOptOutMeta(records, patch);
+			return;
+		}
+		if (seededCopy) {
+			// The seed is the newer act, but the older stored one may withhold
+			// a category the seed does not; the seed never lifts it.
+			const held = carryOptOutCategories(keptOptOut, records.optOut, false);
+			if (held !== keptOptOut) {
+				patch.optOut = held;
+				keepKernelOptOutMeta(patch);
+			}
+		}
+	};
+
+	const shouldAdoptStoredAccount = function shouldAdoptStoredAccount(
+		storedAccount: HydrationRecords['accountLayer'],
+		currentAccount: ReturnType<InternalKernel['getAccountLayer']>,
+		user: ConsentSnapshot['user']
+	): storedAccount is NonNullable<HydrationRecords['accountLayer']> {
+		return (
+			storedAccount !== undefined &&
+			storedAccount !== null &&
+			shouldAdoptAccountLayer({
+				current: currentAccount,
+				currentSource: kernel.getAccountLayerSource(),
+				incoming: storedAccount,
+				incomingSource: 'stored',
+				userExternalId: user?.externalId ?? null,
+			})
+		);
+	};
+
+	const patchSeededVendors = function patchSeededVendors(
+		snapshot: ConsentSnapshot,
+		browserRecords: ReturnType<InternalKernel['getBrowserRecords']>,
+		records: HydrationRecords,
+		epoch: number,
+		outranks: boolean,
+		patch: HydrationRecords
+	): void {
+		const keptVendors = vendorChoiceSinceEpoch(snapshot.vendorChoice, epoch);
+		const vendors = seededRecordPatch(
+			snapshot.vendorChoice,
+			keptVendors,
+			records.vendorChoice,
+			outranks ||
+				(records.vendorChoice?.confirmedAt ?? -1) >
+					(keptVendors?.confirmedAt ?? -1)
+		);
+		if (vendors) {
+			patch.vendorChoice = vendors.value;
+			patch.vendorDeclared = records.vendorDeclared ?? null;
+			patch.vendorTimes = records.vendorTimes ?? null;
+			return;
+		}
+		if (
+			keptVendors === null ||
+			records.vendorChoice?.confirmedAt !== keptVendors.confirmedAt
+		) {
+			return;
+		}
+		if (
+			(browserRecords.vendorDeclared === null ||
+				browserRecords.vendorDeclared === undefined) &&
+			records.vendorDeclared !== undefined &&
+			records.vendorDeclared !== null
+		) {
+			patch.vendorDeclared = records.vendorDeclared;
+		}
+		if (
+			(browserRecords.vendorTimes === null ||
+				browserRecords.vendorTimes === undefined) &&
+			records.vendorTimes !== undefined &&
+			records.vendorTimes !== null
+		) {
+			patch.vendorTimes = records.vendorTimes;
+		}
+	};
+
 	const applyNewerStoredRecords =
 		function applyNewerStoredRecords(): ConsentSubject | null {
 			const at = now();
 			const read = readStoredRecordsForReconcile(storageConfig, at);
-			baseline = [read, false];
 			const records = withQueued(read.records);
-			const snapshot = kernel.getSnapshot();
-			const held = configuredFamilyHolds(read, at);
-			const { epochs, outranks } = weighSeed(held, read.epoch, at);
+			const rawSnapshot = kernel.getSnapshot();
+			const browserRecords = kernel.getBrowserRecords();
+			const snapshot: ConsentSnapshot = {
+				...rawSnapshot,
+				explicitChoice: browserRecords.choice,
+				optOut: browserRecords.optOut,
+				vendorChoice: browserRecords.vendorChoice,
+			};
+			const { epochs, outranks } = weighSeed(
+				configuredFamilyHolds(read, at),
+				read.epoch,
+				at
+			);
 			const patch: HydrationRecords = {};
-			const choice = choiceSinceEpoch(
-				snapshot.explicitChoice,
+			const nextChoice = patchSeededChoice(
+				snapshot,
+				records,
 				epochs.choice,
-				true
+				outranks.choice
 			);
-			const seeded = choice?.categories ?? {};
-			const denials = Object.entries(records.choice?.categories ?? {}).filter(
-				([category, decision]) =>
-					isNewerDenial(decision, seeded[category as keyof typeof seeded])
-			);
-			if (choice !== snapshot.explicitChoice) {
-				patch.choice = records.choice === undefined ? choice : records.choice;
-			} else if (records.choice && outranks.choice) {
-				patch.choice = records.choice;
-			} else if (denials.length > 0) {
-				patch.choice = {
-					categories: { ...seeded, ...Object.fromEntries(denials) },
-					version: 3,
-				};
+			if (nextChoice !== undefined) {
+				patch.choice = nextChoice;
 			}
 			const notice = seededRecordPatch(
 				snapshot.noticeDismissal,
@@ -594,23 +1071,36 @@ export const mountPersistence = function mountPersistence(
 			if (notice) {
 				patch.noticeDismissal = notice.value;
 			}
-			const kept = vendorChoiceSinceEpoch(
-				snapshot.vendorChoice,
-				epochs.vendors
+			patchSeededVendors(
+				snapshot,
+				browserRecords,
+				records,
+				epochs.vendors,
+				outranks.vendors,
+				patch
 			);
-			const vendors = seededRecordPatch(
-				snapshot.vendorChoice,
-				kept,
-				records.vendorChoice,
-				outranks.vendors ||
-					(records.vendorChoice?.confirmedAt ?? -1) > (kept?.confirmedAt ?? -1)
+			patchSeededOptOut(
+				snapshot,
+				records,
+				epochs.optOut,
+				outranks.optOut,
+				patch
 			);
-			if (vendors) {
-				patch.vendorChoice = vendors.value;
+			const storedAccount = records.accountLayer;
+			const currentAccount = kernel.getAccountLayer();
+			if (
+				shouldAdoptStoredAccount(
+					storedAccount,
+					currentAccount,
+					rawSnapshot.user
+				)
+			) {
+				patch.accountLayer = storedAccount;
 			}
 			if (Object.keys(patch).length > 0) {
 				kernel.hydrate({ ...patch, now: at });
 			}
+			baseline = [read, false];
 			return recordedSubjectOf(read);
 		};
 
@@ -659,7 +1149,7 @@ export const mountPersistence = function mountPersistence(
 			landed.flush();
 		} else if (requested.size > 0) {
 			hydrateRequested = true;
-			void withWriter();
+			withWriter();
 			return null;
 		}
 		// What another handle queued wins over what storage holds; the
@@ -707,6 +1197,7 @@ export const mountPersistence = function mountPersistence(
 			unusedSubjectId =
 				snapshot.explicitChoice ||
 				snapshot.vendorChoice ||
+				snapshot.optOut ||
 				snapshot.noticeDismissal
 					? undefined
 					: next;
@@ -723,6 +1214,7 @@ export const mountPersistence = function mountPersistence(
 		if (
 			(snapshot.explicitChoice ||
 				snapshot.vendorChoice ||
+				snapshot.optOut ||
 				snapshot.noticeDismissal) &&
 			readStoredRecordsForReconcile(storageConfig, now()).recordedSubjectId !==
 				id
@@ -814,6 +1306,7 @@ export const mountPersistence = function mountPersistence(
 				legacy &&
 				(snapshot.explicitChoice ||
 					snapshot.vendorChoice ||
+					snapshot.optOut ||
 					snapshot.noticeDismissal)
 			) {
 				return [{ ...subject, subjectId: legacy }, false, 'legacy'];
@@ -860,7 +1353,11 @@ export const mountPersistence = function mountPersistence(
 			// runtime stored.
 			state.freshSubjectId = id;
 			state.freshSubjectAt = now();
-			if (!snapshot.explicitChoice && !snapshot.vendorChoice) {
+			if (
+				!snapshot.explicitChoice &&
+				!snapshot.vendorChoice &&
+				!snapshot.optOut
+			) {
 				unusedSubjectId = id;
 			}
 		}
@@ -943,9 +1440,11 @@ export const mountPersistence = function mountPersistence(
 				...storageKeyFamilies(keys).flatMap((family) => [
 					family.consent,
 					family.notice,
+					family.optOut,
 					family.vendors,
 					family.epoch,
 				]),
+				accountStorageKeysFor(keys.consent).accountState,
 				// Another page called `localStorage.clear()`.
 				null,
 			]);
@@ -1044,7 +1543,7 @@ export const mountPersistence = function mountPersistence(
 		unsubscribers.push(
 			preloadWriter(kernel, () => {
 				if (!disposed) {
-					void withWriter();
+					withWriter();
 				}
 			})
 		);
@@ -1058,6 +1557,8 @@ export const mountPersistence = function mountPersistence(
 			queuedWrites.delete(consentKey);
 			state.choiceRecorded = false;
 			state.noticeRecorded = false;
+			state.optOutRecorded = false;
+			state.optOutSynced = false;
 			state.vendorsRecorded = false;
 			// The cleared records' identity is gone, and the ID stays: an ID
 			// a save already under way generates is a new local one, not one
@@ -1074,6 +1575,10 @@ export const mountPersistence = function mountPersistence(
 				// code that never loads cannot bring a cleared record back.
 				requested.clear();
 				hydrateRequested = false;
+				// Nothing waits for the write code any more: a save it held,
+				// and a revocation reload behind that save, can go.
+				letSavesGo();
+				landingRunner.send({ type: 'idle' });
 				clearStoredRecords(storageConfig, at, baseline?.[0].epoch ?? 0);
 				baseline = [readStoredRecordsForReconcile(storageConfig, at), false];
 			}
@@ -1090,10 +1595,17 @@ export const mountPersistence = function mountPersistence(
 			}
 			// A write queued in the current tick must not fire after dispose.
 			// Flushing synchronously keeps the last change durable without
-			// leaving a timer behind. Writes requested before the writer landed
-			// still land with it, and their `queuedWrites` entry stays until then.
+			// leaving a timer behind, except the retries of a write storage
+			// refused (see `writer/create-write-scheduler.ts`). Writes requested
+			// before the writer landed still land with it, and their
+			// `queuedWrites` entry stays until then.
 			landedWriter()?.dispose();
 			writer?.flush();
+			// Retries already scheduled still land the writes; a spent round
+			// stops listening for another try.
+			if (landingRunner.matches('loadFailed')) {
+				landingRunner.send({ type: 'idle' });
+			}
 		},
 		hydrate,
 		reconcile() {
@@ -1105,7 +1617,7 @@ export const mountPersistence = function mountPersistence(
 				return landed.reconcile();
 			}
 			reconcileRequested = true;
-			void withWriter();
+			withWriter();
 			return false;
 		},
 	};

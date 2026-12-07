@@ -5,7 +5,8 @@
 		"Explicit ConsentKernel binding with no global store discovery",
 		"Isolated state and event history for multiple providers",
 		"Framework-neutral DOM panel for consent, location, policy, IAB, events, and actions",
-		"Typed kernel event capture without callback instrumentation"
+		"Typed kernel event capture without callback instrumentation",
+		"Unclaimed sandbox claim strip showing remaining expiry time and one-click command copy to claim (`npx inth login`) or create a new sandbox (`npx inth init`)"
 	],
 	"prerequisites": [
 		"Node.js 20.19 or later",
@@ -24,7 +25,7 @@
 		"Use the framework adapter when the kernel is held in framework context",
 		"Load DevTools only during development"
 	],
-	"docsLink": "https://inth.com/docs/frameworks/react/components/dev-tools",
-	"quickStartLink": "https://inth.com/docs/frameworks/react/components/dev-tools",
+	"docsLink": "https://inth.com/docs/sdk/react/components/dev-tools",
+	"quickStartLink": "https://inth.com/docs/sdk/react/components/dev-tools",
 	"showCLIGeneration": false
 }

@@ -24,12 +24,12 @@ from `@inth/vue/vue-plugin`:
 
 <include src="../../shared/examples/vue/embed.mdx" />
 
-The iframe stays out of the DOM until the visitor allows `measurement`. Until
+The iframe stays out of the DOM until the visitor allows `analytics`. Until
 then, the `placeholder` slot displays a message and a
-[`ConsentDialogLink`](/docs/frameworks/vue/components/consent-dialog-link).
-When the visitor withdraws `measurement`, Vue removes the iframe.
+[`PrivacyChoicesLink`](/docs/frameworks/vue/components/privacy-choices-link).
+When the visitor withdraws `analytics`, Vue removes the iframe.
 
-Match the category to what the embed does: use `measurement` for YouTube's
+Match the category to what the embed does: use `analytics` for YouTube's
 player, or `functionality` or `experience` for maps and chat widgets.
 
 ## Gate an iframe with the iframe blocker
