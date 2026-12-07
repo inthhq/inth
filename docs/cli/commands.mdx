@@ -310,16 +310,13 @@ These commands require a person's approved connection. Chat uploads and discards
 
 ## How do I set up the Inth SDK in my app?
 
-Run `inth init` from your app directory to choose or create an Inth project and set up the `@inth/*` packages. It works like `inth c15t` below: agent setup is recommended, `prompt` prints a setup prompt for another agent, and `scaffold` writes the framework's quickstart files. Scaffold installs the latest `@inth` release and writes the project URL to `.env` under the `*_INTH_PROJECT_URL` name for your framework.
+Run `inth init` from your app directory to choose or create an Inth project and set up the `@inth/*` packages. When signed out, it provisions a temporary 72-hour sandbox. Agent setup is recommended: `inth init` starts an installed coding agent with the setup prompt, `copy` copies the prompt, and `prompt` prints it for another agent. Add `--dry-run` to preview the prompt without creating a project. Unlike `inth c15t`, `inth init` has no `scaffold` action.
 
 ```sh
 inth init
 inth init --codex --project Website --organization org_123
 inth init prompt --project Website --organization org_123 --json
-inth init scaffold --project Website --organization org_123 --dry-run --json
 ```
-
-In an existing Vite React app, scaffold keeps your `src/main.*` and `vite.config.*` and lists the lines to add. `--dry-run`, `--yes`, `--skip-install` and `--resume` choose scaffold when you give no action.
 
 ## How do I set up c15t in my app?
 
