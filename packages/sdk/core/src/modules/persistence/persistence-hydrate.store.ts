@@ -10,13 +10,17 @@ import type { HydrationRecords } from '../../consent-kernel.model';
  * and everything is applied through `kernel.hydrate()`, which
  * validates again and never emits a choice event.
  */
-import type { ConsentSubject } from '../../consent-record/types';
+import type {
+	CategoryDecision,
+	ConsentSubject,
+	ExplicitChoice,
+	OptionalConsentCategory,
+} from '../../consent-record/types';
 import type { InternalKernel } from '../../kernel/kernel-internals.model';
 import { readCookieValueFromHeader } from '../../libs/cookie/read-cookie-value-from-header';
 import {
 	isRecordV4CookieValue,
 	resolveRecordKey,
-	v4CookieSubjectOf,
 } from '../../libs/storage-keys';
 import {
 	noticeSinceEpoch,
@@ -447,6 +451,311 @@ export const readStoredRecordsForReconcile =
 		return readRecords(storageConfig, now, true);
 	};
 
+const V4_COOKIE_MAX_BYTES = 1024;
+const V4_MAX_DATE_MS = 8_640_000_000_000_000;
+const V4_REQUIRED_FIELDS: readonly string[] = [
+	'v',
+	'r',
+	'p',
+	'g',
+	'o',
+	'x',
+	't',
+];
+const V4_POLICY_FIELD = /^[0-9a-f]{0,16}$/u;
+const V4_MASK_FIELD = /^(?:0|[1-9a-f][0-9a-f]*)$/u;
+const V4_DELTA_FIELD = /^[0-9a-f]{8}[01]$/u;
+const V4_CODES_FIELD = /^[0-9a-f]{8}(?:\.[0-9a-f]{8})*$/u;
+const V4_TIME_FIELD = /^[0-9a-z]+$/u;
+const V4_OPTIONAL_CATEGORIES: readonly {
+	bit: number;
+	category: OptionalConsentCategory;
+}[] = [
+	// Bit 0 is `necessary`; optional categories follow `PURPOSES` order.
+	// oxlint-disable-next-line no-bitwise
+	{ bit: 1 << 1, category: 'functionality' },
+	// oxlint-disable-next-line no-bitwise
+	{ bit: 1 << 2, category: 'experience' },
+	// oxlint-disable-next-line no-bitwise
+	{ bit: 1 << 3, category: 'analytics' },
+	// oxlint-disable-next-line no-bitwise
+	{ bit: 1 << 4, category: 'marketing' },
+];
+
+/**
+ * First 8 hex characters of `sha256("purpose:<q>|<q>||<actor>|<scope>")` for
+ * every optional category, actor (`subject`/`guardian`/`agent`) and scope
+ * (`device`/`known-person`). Keeps `readRequestConsent()` zero-dependency on
+ * `@inth/policies` while decoding purpose-level deltas from a v4 cookie.
+ */
+const V4_PURPOSE_DELTA_HASHES: Readonly<
+	Record<string, OptionalConsentCategory>
+> = {
+	'06e28b0a': 'marketing',
+	'0ca431f9': 'experience',
+	'17b5fb51': 'marketing',
+	'20078c5a': 'analytics',
+	'24e2b777': 'functionality',
+	'268e805c': 'functionality',
+	'28ddc35e': 'functionality',
+	'3d61ceb7': 'marketing',
+	'5100dc20': 'analytics',
+	'59cd8cc3': 'marketing',
+	'6751844a': 'experience',
+	'9324cdd9': 'experience',
+	'938d0b00': 'functionality',
+	'95abe861': 'functionality',
+	'9b15da75': 'experience',
+	b360754d: 'analytics',
+	c8952441: 'analytics',
+	cc5f32e7: 'experience',
+	e35c0494: 'analytics',
+	e42362fe: 'experience',
+	e6cf3cbd: 'marketing',
+	e9cba156: 'marketing',
+	ef0d49d1: 'analytics',
+	fe96f812: 'functionality',
+};
+
+const decodeV4Component = (raw: string): string | null => {
+	if (raw.length === 0) {
+		return null;
+	}
+	try {
+		const decoded = decodeURIComponent(raw);
+		return decoded.length > 0 ? decoded : null;
+	} catch {
+		return null;
+	}
+};
+
+const parseV4Deltas = (
+	raw: string
+): readonly [string, boolean][] | null | undefined => {
+	if (raw === '*') {
+		return null;
+	}
+	if (raw === '') {
+		return [];
+	}
+	const deltas: [string, boolean][] = [];
+	const seen = new Set<string>();
+	for (const part of raw.split('.')) {
+		if (!V4_DELTA_FIELD.test(part)) {
+			return undefined;
+		}
+		const hash = part.slice(0, 8);
+		if (seen.has(hash)) {
+			return undefined;
+		}
+		seen.add(hash);
+		deltas.push([hash, part[8] === '1']);
+	}
+	return deltas;
+};
+
+const parseV4Timestamp = (raw: string): number | null | undefined => {
+	if (raw === '') {
+		return null;
+	}
+	if (!V4_TIME_FIELD.test(raw)) {
+		return undefined;
+	}
+	const parsed = Number.parseInt(raw, 36);
+	return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= V4_MAX_DATE_MS
+		? parsed
+		: undefined;
+};
+
+const parseV4CookieFields = function parseV4CookieFields(
+	raw: string
+): Map<string, string> | null {
+	const encoder = new TextEncoder();
+	if (raw === '' || encoder.encode(raw).length > V4_COOKIE_MAX_BYTES * 3) {
+		return null;
+	}
+	let value = raw.trim();
+	if (!value.startsWith('v=') && value.includes('%')) {
+		try {
+			value = decodeURIComponent(value);
+		} catch {
+			return null;
+		}
+	}
+	if (
+		!value.startsWith('v=4&') ||
+		encoder.encode(value).length > V4_COOKIE_MAX_BYTES
+	) {
+		return null;
+	}
+	const fields = new Map<string, string>();
+	for (const part of value.split('&')) {
+		const index = part.indexOf('=');
+		const name = part.slice(0, index);
+		if (
+			index < 1 ||
+			fields.has(name) ||
+			(name !== 's' && name !== 'e' && !V4_REQUIRED_FIELDS.includes(name))
+		) {
+			return null;
+		}
+		fields.set(name, part.slice(index + 1));
+	}
+	return fields.get('v') === '4' &&
+		V4_REQUIRED_FIELDS.every((name) => fields.has(name))
+		? fields
+		: null;
+};
+
+const parseV4Mask = (raw: string): number | null => {
+	if (!V4_MASK_FIELD.test(raw)) {
+		return null;
+	}
+	const mask = Number.parseInt(raw, 16);
+	// oxlint-disable-next-line no-bitwise
+	return mask < 1 << 5 ? mask : null;
+};
+
+const collectV4Deltas = (
+	deltas: readonly [string, boolean][]
+): {
+	granted: Set<OptionalConsentCategory>;
+	refused: Set<OptionalConsentCategory>;
+	hasUnknownRefusal: boolean;
+} => {
+	const granted = new Set<OptionalConsentCategory>();
+	const refused = new Set<OptionalConsentCategory>();
+	let hasUnknownRefusal = false;
+	for (const [hash, allowed] of deltas) {
+		const category = V4_PURPOSE_DELTA_HASHES[hash];
+		if (category !== undefined) {
+			(allowed ? granted : refused).add(category);
+		} else if (!allowed) {
+			hasUnknownRefusal = true;
+		}
+	}
+	return { granted, hasUnknownRefusal, refused };
+};
+
+const buildV4CookieChoice = function buildV4CookieChoice(
+	mask: number,
+	deltas: readonly [string, boolean][],
+	allowGrants: boolean,
+	lastActAt: number,
+	grantAt: number,
+	now: number
+): ExplicitChoice | null {
+	const { granted, hasUnknownRefusal, refused } = collectV4Deltas(deltas);
+	const grantsAllowed = allowGrants && !hasUnknownRefusal;
+	if (grantsAllowed) {
+		for (const { bit, category } of V4_OPTIONAL_CATEGORIES) {
+			// oxlint-disable-next-line no-bitwise
+			if ((mask & bit) !== 0) {
+				granted.add(category);
+			}
+		}
+	}
+	const categories: Partial<Record<OptionalConsentCategory, CategoryDecision>> =
+		{};
+	const refusalConfirmedAt = Math.min(lastActAt, now);
+	const grantConfirmedAt = Math.min(grantAt, now);
+	// Match `session-storage.ts`'s v3 projection: a v4 cookie carries a
+	// truncated schema-3 policy hash rather than a contract-1 `choice-v1`
+	// fingerprint, so use `{ kind: 'legacy-v2' }` for compatibility with the
+	// contract-1 evaluator.
+	const basis = { kind: 'legacy-v2' as const };
+	let anyCategory = false;
+	for (const { category } of V4_OPTIONAL_CATEGORIES) {
+		if (refused.has(category)) {
+			categories[category] = {
+				basis,
+				confirmedAt: refusalConfirmedAt,
+				value: false,
+			};
+			anyCategory = true;
+		} else if (grantsAllowed && granted.has(category)) {
+			categories[category] = {
+				basis,
+				confirmedAt: grantConfirmedAt,
+				value: true,
+			};
+			anyCategory = true;
+		}
+	}
+	return anyCategory ? { categories, version: 3 } : null;
+};
+
+const isValidV4Restrictions = (raw: string): boolean =>
+	raw === '*' || raw === '' || V4_CODES_FIELD.test(raw);
+
+const parseV4EarliestGrant = (
+	fields: Map<string, string>,
+	lastActAt: number | null | undefined
+): number | null | undefined => {
+	if (!fields.has('e')) {
+		return undefined;
+	}
+	const parsed = parseV4Timestamp(fields.get('e') ?? '');
+	if (
+		typeof parsed !== 'number' ||
+		typeof lastActAt !== 'number' ||
+		parsed > lastActAt
+	) {
+		return null;
+	}
+	return parsed;
+};
+
+const parseV4SubjectId = (
+	fields: Map<string, string>
+): string | null | undefined =>
+	fields.has('s') ? decodeV4Component(fields.get('s') ?? '') : undefined;
+
+const readV4CookieRecord = function readV4CookieRecord(
+	raw: string,
+	now: number
+): { choice: ExplicitChoice | null; subjectId: string | undefined } {
+	const empty = { choice: null, subjectId: undefined };
+	const fields = parseV4CookieFields(raw);
+	if (fields === null) {
+		return empty;
+	}
+	const policy = fields.get('p') ?? '';
+	const rawX = fields.get('x') ?? '';
+	const mask = parseV4Mask(fields.get('g') ?? '');
+	const revision = decodeV4Component(fields.get('r') ?? '');
+	const deltas = parseV4Deltas(fields.get('o') ?? '');
+	const lastActAt = parseV4Timestamp(fields.get('t') ?? '');
+	const earliestGrantAt = parseV4EarliestGrant(fields, lastActAt);
+	const subjectId = parseV4SubjectId(fields);
+	const invalid =
+		mask === null ||
+		revision === null ||
+		!V4_POLICY_FIELD.test(policy) ||
+		deltas === undefined ||
+		lastActAt === undefined ||
+		earliestGrantAt === null ||
+		subjectId === null ||
+		!isValidV4Restrictions(rawX);
+	if (invalid) {
+		return empty;
+	}
+	if (deltas === null || rawX === '*' || lastActAt === null) {
+		return { choice: null, subjectId };
+	}
+	return {
+		choice: buildV4CookieChoice(
+			mask,
+			deltas,
+			rawX === '',
+			lastActAt,
+			earliestGrantAt ?? lastActAt,
+			now
+		),
+		subjectId,
+	};
+};
+
 const composeFromCookieHeader = function composeFromCookieHeader(
 	cookieHeader: string | undefined,
 	storageConfig: StorageConfig | undefined,
@@ -457,13 +766,16 @@ const composeFromCookieHeader = function composeFromCookieHeader(
 		resolveRecordKey(storageConfig)
 	);
 	if (rawRecordCookie !== undefined && isRecordV4CookieValue(rawRecordCookie)) {
-		const v4SubjectId = v4CookieSubjectOf(rawRecordCookie);
+		const { choice: v4Choice, subjectId: v4SubjectId } = readV4CookieRecord(
+			rawRecordCookie,
+			now
+		);
 		const accountLayer = readStoredAccountLayerFromCookieHeader(
 			cookieHeader,
 			storageConfig
 		);
 		const records: HydrationRecords = {
-			choice: null,
+			choice: v4Choice,
 			noticeDismissal: null,
 			optOut: null,
 			subject: v4SubjectId === undefined ? null : { subjectId: v4SubjectId },
@@ -475,7 +787,8 @@ const composeFromCookieHeader = function composeFromCookieHeader(
 		return {
 			candidates: [],
 			epoch: 0,
-			found: v4SubjectId !== undefined || accountLayer !== null,
+			found:
+				v4Choice !== null || v4SubjectId !== undefined || accountLayer !== null,
 			iab: null,
 			noticeSubject: null,
 			optOutSubject: null,

@@ -27,7 +27,7 @@ Move an existing `c15t` or `@c15t/*` app onto `@inth/*` packages while keeping v
 
 ## Run the CLI codemods
 
-Run the codemods before removing `c15t` or `@c15t/*` from `package.json` so they can inspect your current dependencies and Tailwind CSS version.
+The codemods move a c15t 1.x or 2.x app to the c15t 3 APIs that `@inth/*` keeps. They do not switch imports to `@inth/*`, and they change nothing in an app already on c15t 3, so skip to [Replace packages](#replace-packages) in that case. Run them before removing `c15t` or `@c15t/*` from `package.json` so they can inspect your current dependencies and Tailwind CSS version.
 
 ```bash
 npm install -g @inth/cli

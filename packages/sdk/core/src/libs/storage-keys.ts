@@ -271,6 +271,10 @@ const V4_REQUIRED_FIELDS: readonly string[] = [
 	'x',
 	't',
 ];
+const V4_OPTIONAL_FIELDS: readonly string[] = ['e', 's'];
+
+const isAllowedV4Field = (name: string): boolean =>
+	V4_REQUIRED_FIELDS.includes(name) || V4_OPTIONAL_FIELDS.includes(name);
 
 /**
  * The subject ID from a compact v4 consent cookie (`v=4&…&s=<id>`), or
@@ -304,11 +308,7 @@ export const v4CookieSubjectOf = function v4CookieSubjectOf(
 	for (const part of value.split('&')) {
 		const index = part.indexOf('=');
 		const name = part.slice(0, index);
-		if (
-			index < 1 ||
-			fields.has(name) ||
-			(name !== 's' && !V4_REQUIRED_FIELDS.includes(name))
-		) {
+		if (index < 1 || fields.has(name) || !isAllowedV4Field(name)) {
 			return undefined;
 		}
 		fields.set(name, part.slice(index + 1));

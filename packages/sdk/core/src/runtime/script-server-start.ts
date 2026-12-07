@@ -1122,6 +1122,7 @@ const firstPaintScriptsNeedEngine = (
 	return scripts.some((script) => {
 		if (isFirstPaintScriptOpen(script, view)) {
 			return (
+				firstPaintObservesConsent(script) ||
 				hasFirstPaintEngineField(script) ||
 				(!(
 					serverStart &&

@@ -10,10 +10,10 @@ group: frameworks
 
 Getters run in components. On the server there is no browser session; `loadConsent`
 resolves first paint with `resolveFirstPaint()` and returns `{ consent }`
-containing `firstPaint`, `mode`, `projectUrl`, and request `overrides`. Pass
-`firstPaintInput: { state }` from `readVerifiedState()` when the server should
-open gates on verified grants for a signed-in or known visitor; otherwise the
-unsigned record v4 cookie only restricts gates and suppresses the first-layer
-banner for returning visitors.
+containing `firstPaint`, `mode`, `projectUrl`, and request `overrides`. For
+returning visitors on the same host, the record v4 cookie opens the gates they
+granted and suppresses the first-layer banner. Pass `firstPaintInput: { state }`
+from `readVerifiedState()` when the server should also restore signed-in or
+cross-domain grants that the cookie on this host does not carry yet.
 [Rendering and deployment](/docs/frameworks/sveltekit/rendering#resolve-request-context-once-with-inthhandle)
 covers `inthHandle`.

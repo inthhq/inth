@@ -43,7 +43,9 @@ export interface SurfacePresentation {
 /**
  * Presentation of the first interaction required by a policy: its Card,
  * Banner or Drawer (`container`), `edgeStyle` and `blockUntilChoice`.
- * `blockUntilChoice` is the prompt's one blocking option.
+ * `blockUntilChoice` is the prompt's one blocking option. The policies
+ * session's stock banner takes all three from the policy and ignores them
+ * here; the IAB prompt reads them.
  */
 export interface PromptPresentation
 	extends SurfacePresentation, ConsentLayoutOptions {}
@@ -61,9 +63,11 @@ export interface PreferencesPresentation extends SurfacePresentation {
 }
 
 /**
- * Application-owned presentation; never part of a policy fingerprint. It
- * overrides the policy's `surface` layout defaults, but not its blocking
- * constraint.
+ * Application-owned presentation; never part of a policy fingerprint. On the
+ * policies session, the stock banner's layout comes from the policy, so
+ * `prompt.container`, `prompt.edgeStyle` and `prompt.blockUntilChoice` do
+ * not change it; set them on the policy in the Inth Dashboard. The IAB prompt
+ * still reads them.
  */
 export interface ConsentPresentation {
 	prompt?: PromptPresentation;
