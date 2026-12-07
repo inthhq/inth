@@ -66,7 +66,9 @@ The runtime reads the list once when init first answers or fails. A later retry 
 
 Integrity hashes stop a script file from changing after publication, but they come from the same backend that serves the list. Release signatures let the SDK verify that Inth's signing keys actually approved the `(vendor URL, integrity)` pair before loading it. By default, an entry without a current signature does not load.
 
-Inth checks signatures in WebCrypto with no external library using the `inth-script-registry-v2` format. Each signed statement binds the format identifier, `'released'`, the normalized vendor URL, the entry's `integrity`, its `sha256` hex digest, `signedAt`, and `expiresAt`. Signatures are valid for at most 14 days (allowing up to 24 hours of clock skew), so a withdrawn release stops verifying once its signature expires.
+Inth checks signatures in WebCrypto with no external library using the `inth-script-registry-v3` format. Each signed statement binds the format identifier, `'released'`, the normalized vendor URL, the entry's `integrity`, its `sha256` hex digest, and `signedAt`. These signatures do not expire, so a build-time manifest snapshot keeps loading its scripts for as long as it lives. Inth withdraws a release by no longer serving its file. A release dated more than 24 hours ahead of the visitor's clock is refused.
+
+Legacy `inth-script-registry-v2` signatures also carry `expiresAt`, which ends the statement. Inth still verifies them, for at most 14 days and only before `expiresAt`.
 
 ```json
 {
@@ -83,8 +85,7 @@ Inth checks signatures in WebCrypto with no external library using the `inth-scr
           "keyId": "c8a6463e-b429-4962-a93c-1e81f9b9ea1a",
           "value": "<base64 raw signature>",
           "sha256": "<lowercase hex sha256>",
-          "signedAt": "2026-06-01T00:00:00.000Z",
-          "expiresAt": "2026-06-15T00:00:00.000Z"
+          "signedAt": "2026-06-01T00:00:00.000Z"
         },
         "signatures": [
           {
@@ -92,8 +93,7 @@ Inth checks signatures in WebCrypto with no external library using the `inth-scr
             "keyId": "pq-key-id",
             "value": "<base64 3309-byte signature>",
             "sha256": "<lowercase hex sha256>",
-            "signedAt": "2026-06-01T00:00:00.000Z",
-            "expiresAt": "2026-06-15T00:00:00.000Z"
+            "signedAt": "2026-06-01T00:00:00.000Z"
           }
         ]
       }
@@ -120,7 +120,7 @@ experimentalScriptRegistry: { requireSignatures: true, signingKeys: 'production'
 | --- | --- | --- |
 | Valid current signature(s) | Loads from the registry. | Loads from the registry. |
 | Invalid, malformed, or stripped required signature | Refused; loads from neither URL. | Refused; loads from neither URL. |
-| Expired or missing signature | Refused; loads from neither URL. | Loads on its integrity hash; `onDebug` reports it. |
+| Missing signature, or an expired legacy one | Refused; loads from neither URL. | Loads on its integrity hash; `onDebug` reports it. |
 
 With `requireSignatures: false`, a backend that sends a list can drop an entry's signature, and the script still loads on the hash that backend chose.
 

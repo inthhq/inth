@@ -329,7 +329,11 @@ const earliestSignatureExpiry = (
 	}
 	let earliest: number | undefined;
 	for (const signature of signatures) {
-		if (!isRegistrySignatureCurrent(signature, now)) {
+		// A signature with no `expiresAt` does not expire
+		if (
+			signature.expiresAt === undefined ||
+			!isRegistrySignatureCurrent(signature, now)
+		) {
 			continue;
 		}
 		const time = Date.parse(signature.expiresAt);

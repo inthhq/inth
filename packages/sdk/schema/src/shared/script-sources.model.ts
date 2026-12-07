@@ -50,15 +50,17 @@ export interface ScriptSourceWire {
 /**
  * The Inth script registry's `released` signature over one version.
  *
- * The signed bytes are, joined by `\n`: `inth-script-registry-v2`,
+ * The signed bytes are, joined by `\n`: `inth-script-registry-v3`,
  * `released`, the vendor URL as a parsed URL's `href` (without a fragment
- * or a trailing dot on the host), `integrity`, `sha256`, `signedAt` and
- * `expiresAt`. Inth builds them itself, so a signature over another
- * statement, URL, hash or time does not verify.
+ * or a trailing dot on the host), `integrity`, `sha256` and `signedAt`.
+ * Inth builds them itself, so a signature over another statement, URL,
+ * hash or time does not verify. Such a signature does not expire, so a
+ * long-lived build-time manifest keeps verifying; the registry withdraws a
+ * release by no longer serving its file.
  *
- * A signature is used only before `expiresAt`, and only when it is valid
- * for at most 14 days. The registry signs each version it still serves
- * again before that, so one it withdraws stops verifying within 14 days.
+ * A legacy signature also carries `expiresAt`. Its bytes start with
+ * `inth-script-registry-v2` and end with `expiresAt`, and it is used only
+ * before `expiresAt` and only when valid for at most 14 days.
  */
 export interface ScriptSignatureWire {
 	/**
@@ -79,8 +81,12 @@ export interface ScriptSignatureWire {
 	sha256: string;
 	/** When the release was signed, ISO 8601 with milliseconds in UTC. */
 	signedAt: string;
-	/** When the signature stops being valid, ISO 8601 with milliseconds in UTC. */
-	expiresAt: string;
+	/**
+	 * When a legacy (`inth-script-registry-v2`) signature stops being valid,
+	 * ISO 8601 with milliseconds in UTC. Absent on a signature that does not
+	 * expire.
+	 */
+	expiresAt?: string;
 }
 
 /**
