@@ -1,5 +1,25 @@
 // swift-tools-version:5.9
+import Foundation
 import PackageDescription
+
+let manifestDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+
+var targets: [Target] = [
+    .target(name: "InthCore", resources: [.copy("Resources/PrivacyInfo.xcprivacy")]),
+    .target(name: "InthApple", dependencies: ["InthCore"]),
+    .target(name: "InthConsentUI", dependencies: ["InthCore", "InthApple"]),
+    .executableTarget(name: "InthCoreBench", dependencies: ["InthCore"]),
+]
+
+if FileManager.default.fileExists(atPath: manifestDir.appendingPathComponent("Tests/InthConsentUITests").path) {
+    targets.append(.testTarget(name: "InthConsentUITests", dependencies: ["InthConsentUI", "InthCore", "InthApple"]))
+}
+if FileManager.default.fileExists(atPath: manifestDir.appendingPathComponent("Tests/InthAppleTests").path) {
+    targets.append(.testTarget(name: "InthAppleTests", dependencies: ["InthApple", "InthCore"]))
+}
+if FileManager.default.fileExists(atPath: manifestDir.appendingPathComponent("Tests/InthCoreTests").path) {
+    targets.append(.testTarget(name: "InthCoreTests", dependencies: ["InthCore"]))
+}
 
 // InthCore is the native consent kernel for mobile. It owns consent state and
 // depends on nothing outside the OS: no UIKit, no AppKit, no React Native, no
@@ -19,13 +39,5 @@ let package = Package(
         .library(name: "InthConsentUI", targets: ["InthConsentUI"]),
         .executable(name: "InthCoreBench", targets: ["InthCoreBench"]),
     ],
-    targets: [
-        .target(name: "InthCore", resources: [.copy("Resources/PrivacyInfo.xcprivacy")]),
-        .target(name: "InthApple", dependencies: ["InthCore"]),
-        .target(name: "InthConsentUI", dependencies: ["InthCore", "InthApple"]),
-        .testTarget(name: "InthConsentUITests", dependencies: ["InthConsentUI", "InthCore", "InthApple"]),
-        .testTarget(name: "InthAppleTests", dependencies: ["InthApple", "InthCore"]),
-        .executableTarget(name: "InthCoreBench", dependencies: ["InthCore"]),
-        .testTarget(name: "InthCoreTests", dependencies: ["InthCore"]),
-    ]
+    targets: targets
 )

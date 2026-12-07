@@ -81,13 +81,16 @@ if includeReact {
     )
 }
 
-targets.append(
-    .testTarget(
-        name: "InthReactNativeTests",
-        dependencies: ["InthReactNativeBridge", coreProduct],
-        path: "ios/Tests/InthReactNativeTests"
+let manifestDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+if FileManager.default.fileExists(atPath: manifestDir.appendingPathComponent("ios/Tests/InthReactNativeTests").path) {
+    targets.append(
+        .testTarget(
+            name: "InthReactNativeTests",
+            dependencies: ["InthReactNativeBridge", coreProduct],
+            path: "ios/Tests/InthReactNativeTests"
+        )
     )
-)
+}
 
 let package = Package(
     name: "InthReactNative",
