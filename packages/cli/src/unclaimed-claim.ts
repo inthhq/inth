@@ -146,9 +146,14 @@ const atomicWriteFile = (
   mkdirSync(dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.tmp.${randomBytes(6).toString("hex")}`;
   try {
-    writeFileSync(tempPath, content, { encoding: "utf-8", mode });
-    if (mode !== undefined && process.platform !== "win32") {
-      chmodSync(tempPath, mode);
+    // Scriptc rejects `mode: undefined` in fs options, so omit the key.
+    if (mode === undefined) {
+      writeFileSync(tempPath, content, "utf-8");
+    } else {
+      writeFileSync(tempPath, content, { encoding: "utf-8", mode });
+      if (process.platform !== "win32") {
+        chmodSync(tempPath, mode);
+      }
     }
     renameSync(tempPath, filePath);
   } catch (error) {
