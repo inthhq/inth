@@ -24,8 +24,8 @@ import { createSessionRuntimeWith } from '@inth/sdk-core/runtime/session';
 export const createBrowserRuntime = function createBrowserRuntime(
 	options: ConsentRuntimeOptions,
 	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {},
-	// On-demand modules a build adds, such as the script tag's consent tools.
-	extra?: Pick<ConsentRuntimeModules, 'mountAgent'>
+	// On-demand modules a build adds, such as the script tag's consent tools or IAB mounter.
+	extra?: Pick<ConsentRuntimeModules, 'mountAgent' | 'mountIAB'>
 ): ConsentRuntime {
 	const runtimeOptions: ConsentRuntimeOptions = {
 		...options,
@@ -37,7 +37,7 @@ export const createBrowserRuntime = function createBrowserRuntime(
 		createIframeBlocker,
 		createWindowDebug,
 		mountAgent: extra?.mountAgent ?? onDemandRuntimeModules.mountAgent,
-		mountIAB: mountRuntimeIAB,
+		mountIAB: extra?.mountIAB ?? mountRuntimeIAB,
 		watchRevocationReload,
 	});
 };

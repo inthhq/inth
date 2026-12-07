@@ -1,3 +1,10 @@
+import {
+	createManifestTransport,
+	policies,
+	resolveManifestTerritory,
+} from '@inth/sdk-core/session';
+import type { FetchLike } from '@inth/sdk-core/session';
+
 import type {
 	ConsentClient,
 	ConsentClientOptions,
@@ -81,6 +88,33 @@ const resolveMode = function resolveMode(
 };
 
 /**
+ * Builds a manifest-backed policies contract. Kept out of
+ * `create-consent-client-with.ts` so hosted-only `inth.js` / `inth.hosted.js`
+ * never bundle `@inth/sdk-core/session`'s manifest transport.
+ *
+ * @internal
+ */
+export const createManifestContract: NonNullable<
+	CreateConsentClientContext['createManifestContract']
+> = (manifest, projectUrl, onIdentityTokenExpired) => {
+	const territory = resolveManifestTerritory(manifest);
+	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
+		backendURL: projectUrl,
+		fetch: manifest.fetch as FetchLike | undefined,
+		headers: manifest.headers,
+	};
+	if (territory !== undefined) {
+		manifestOptions.territory = territory;
+	}
+	const transport = createManifestTransport(manifestOptions);
+	const sessionOptions: Parameters<typeof policies>[0] = { transport };
+	if (onIdentityTokenExpired) {
+		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
+	}
+	return policies(sessionOptions);
+};
+
+/**
  * Create the page's policies consent client without starting it.
  */
 export const createConsentClient = function createConsentClient(
@@ -90,6 +124,6 @@ export const createConsentClient = function createConsentClient(
 	return createConsentClientWith(
 		options,
 		resolveMode(options, context.pkg ?? '@inth/sdk'),
-		context
+		{ createManifestContract, ...context }
 	);
 };

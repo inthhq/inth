@@ -9,13 +9,23 @@
 import { join } from 'node:path';
 
 import type { ConsentManifest, InitOutput } from '@inth/sdk-schema/types';
+import type { V3InitOutput, V3Manifest } from '@inth/sdk-schema/v3';
+import {
+	expandManifestWording,
+	resolveManifestWordingLanguage,
+	V3_FALLBACK_TERRITORY,
+} from '@inth/sdk-schema/v3-wire';
 
+import type { FirstPaintPayload } from './consent-kernel.model';
 import {
 	buildStaticBannerScript,
+	buildV3StaticBannerScript,
 	STATIC_BANNER_ATTR,
 	staticBannerCopyHash,
 } from './libs/static-banner.model';
 import { storedChoiceNames } from './libs/storage-keys';
+import { firstPaintPayload, resolveFirstPaint } from './session/server';
+import type { V2Transport } from './session/transport';
 import { resolveManifestInit } from './transports/manifest-cache';
 
 /** A stylesheet from `@inth/sdk/ui/styles/sheets/*`. */
@@ -29,10 +39,13 @@ export interface StaticBannerRenderer {
 	/** The banner's stylesheets, in cascade order. */
 	STATIC_BANNER_SHEETS: readonly StaticBannerSheet[];
 	/**
-	 * The stock banner's markup for a `/v1/consent/init` answer, or `undefined` when
-	 * that answer shows no choice banner the static one can stand in for.
+	 * The stock banner's markup for a `/v1/consent/init` answer or schema-3
+	 * first-paint payload, or `undefined` when that answer shows no choice
+	 * banner the static one can stand in for.
 	 */
-	renderStaticBanner: (init: InitOutput) => string | undefined;
+	renderStaticBanner: (
+		init: InitOutput | FirstPaintPayload
+	) => string | undefined;
 	/**
 	 * The sheets a page needs for `markup`: the shared ones and the
 	 * container it shows. A client banner in another container loads that
@@ -269,6 +282,135 @@ export const renderStaticBannerHtml = function renderStaticBannerHtml(
 			html: `<div ${STATIC_BANNER_ATTR} hidden>${markup}</div><script>${script}</script>`,
 			policyId: (init.policyResolution as { policyId?: string } | undefined)
 				?.policyId,
+		};
+	}
+	return undefined;
+};
+
+/**
+ * Candidate policies in a schema-3 manifest ordered by how many non-fallback
+ * territory rows in `manifest.table` map to each hash, so the most common
+ * choice policy (such as `europe-opt-in`) is rendered into `index.html`.
+ */
+const rankedV3Policies = function rankedV3Policies(manifest: V3Manifest) {
+	const counts = new Map<string, number>();
+	const sampleTerritory = new Map<string, string>();
+	for (const [territory, , hash] of manifest.table) {
+		if (territory === V3_FALLBACK_TERRITORY) {
+			continue;
+		}
+		counts.set(hash, (counts.get(hash) ?? 0) + 1);
+		if (!sampleTerritory.has(hash)) {
+			sampleTerritory.set(hash, territory);
+		}
+	}
+	return Object.values(manifest.policies)
+		.filter((policy) => policy.settings.firstLayerFloor === 'choice')
+		.sort((left, right) => {
+			const leftActive = left.coverage.status === 'active' ? 1 : 0;
+			const rightActive = right.coverage.status === 'active' ? 1 : 0;
+			if (leftActive !== rightActive) {
+				return rightActive - leftActive;
+			}
+			return (counts.get(right.hash) ?? 0) - (counts.get(left.hash) ?? 0);
+		})
+		.map((policy) => ({
+			policy,
+			territory: sampleTerritory.get(policy.hash) ?? null,
+		}));
+};
+
+/**
+ * Renders the stock banner for the primary choice policy in a schema-3
+ * manifest, hidden, followed by the schema-3 reveal script that shows it
+ * when the page's prefetched `/v1/consent/init` answers with the same policy,
+ * wording templateSet, language and branding.
+ *
+ * @internal
+ */
+export const renderV3StaticBannerHtml = async function renderV3StaticBannerHtml(
+	renderer: StaticBannerRenderer,
+	manifest: V3Manifest,
+	options: { language: string; storageKey?: string }
+): Promise<StaticBanner | undefined> {
+	const resolvedLang = resolveManifestWordingLanguage(
+		manifest.wording,
+		options.language
+	);
+	const wording = expandManifestWording(
+		manifest.wording,
+		manifest.wording.templateSet,
+		resolvedLang
+	);
+	if (!wording) {
+		return undefined;
+	}
+	const branding = manifest.branding ?? 'inth';
+	const issuedAtMs = Date.parse(manifest.issuedAt);
+	const now = Number.isFinite(issuedAtMs) ? issuedAtMs : Date.now();
+	const candidates = await Promise.all(
+		rankedV3Policies(manifest).map(async ({ policy, territory }) => {
+			const view: V3InitOutput = {
+				ageBounds: manifest.ageBounds,
+				artifact: manifest.artifact,
+				branding,
+				envelopeInputs: manifest.envelopeInputs,
+				policy: {
+					...policy,
+					coverage:
+						policy.coverage.status === 'active'
+							? { ...policy.coverage, territory }
+							: policy.coverage,
+				},
+				resolution: {
+					age: { input: 'unknown', source: 'none' },
+					at: manifest.issuedAt,
+					packs: [],
+					place: { source: 'cdn', territory },
+					registration: 'none',
+				},
+				schema: 3,
+				scriptRegistry: manifest.scriptRegistry,
+				serverTime: manifest.issuedAt,
+				wording,
+			};
+			const transport: V2Transport = {
+				commands: () => Promise.reject(new Error('unused')),
+				init: () => Promise.resolve(view),
+				state: () => Promise.reject(new Error('unused')),
+			};
+			try {
+				const resolved = await resolveFirstPaint({
+					headers: {},
+					now,
+					transport,
+				});
+				return { paint: firstPaintPayload(resolved), policy };
+			} catch {
+				return undefined;
+			}
+		})
+	);
+	for (const candidate of candidates) {
+		if (!candidate || candidate.paint.firstLayer !== 'choice') {
+			continue;
+		}
+		const markup = renderer.renderStaticBanner(candidate.paint);
+		if (!markup) {
+			continue;
+		}
+		const script = buildV3StaticBannerScript(
+			{
+				branding: branding ?? null,
+				language: wording.language,
+				policy: candidate.policy.hash,
+				templateSet: wording.templateSet,
+			},
+			storedNames(options.storageKey)
+		);
+		return {
+			html: `<div ${STATIC_BANNER_ATTR} hidden>${markup}</div><script>${script}</script>`,
+			policyId: candidate.policy.hash,
 		};
 	}
 	return undefined;

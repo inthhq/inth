@@ -6,7 +6,7 @@ import {
 } from '@inth/sdk-schema/types';
 
 import type { InitContext } from '../../consent-kernel.model';
-import { inthVersionHeaders } from '../../libs/inth-version-header';
+import { initVersionHeaders } from '../../libs/inth-version-header';
 import {
 	browserInitCredentials,
 	buildRequestContextHeaders,
@@ -93,7 +93,7 @@ export const createV1InitRequest = function createV1InitRequest(options: {
 				: (options.credentials ?? DEFAULT_INIT_CREDENTIALS),
 			headers: {
 				accept: 'application/json',
-				...inthVersionHeaders(),
+				...initVersionHeaders(url),
 				...(!inBrowser && options.headers),
 				...(acceptLanguage && { 'accept-language': acceptLanguage }),
 				...buildRequestContextSentHeaders(overrides),

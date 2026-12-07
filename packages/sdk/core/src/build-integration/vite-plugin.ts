@@ -17,6 +17,7 @@ import {
 	injectStaticBanner,
 	renderStaticBannerHtml,
 	renderStaticBannerSheets,
+	renderV3StaticBannerHtml,
 } from '../build-static-banner.model';
 import type { StaticBannerChunk } from '../build-static-banner.model';
 import {
@@ -39,7 +40,7 @@ import { manifestNeedsLocation } from '../transports/manifest-browser-location';
 import { GENERATED_MODULE_ID, renderGeneratedModule } from './cache-module';
 import {
 	buildsHtml,
-	CONSENT_CHUNK_GROUP,
+	CONSENT_CHUNK_GROUPS,
 	consentChunkGroupsConfig,
 	dropConsentChunkGroup,
 	shouldGroupConsentChunks,
@@ -65,7 +66,11 @@ import type {
 	ManifestBuildLogger,
 	ManifestBuildPolicy,
 } from './env';
-import { loadManifestForBuild, loadV3ManifestForBuild } from './manifest-fetch';
+import {
+	loadBannerManifestForBuild,
+	loadManifestForBuild,
+	loadV3ManifestForBuild,
+} from './manifest-fetch';
 import type { ConsentManifestPluginOptions } from './manifest-fetch';
 
 /**
@@ -491,10 +496,14 @@ export const createConsentManifestPlugin = (
 			!runtimeOnly
 		);
 	};
-	let manifestForBanner: Promise<ConsentManifest | undefined> | undefined;
-	const loadManifestForBanner = (): Promise<ConsentManifest | undefined> => {
+	let manifestForBanner:
+		| Promise<V3Manifest | ConsentManifest | undefined>
+		| undefined;
+	const loadManifestForBanner = (): Promise<
+		V3Manifest | ConsentManifest | undefined
+	> => {
 		manifestChecked = true;
-		manifestForBanner ??= loadManifestForBuild(
+		manifestForBanner ??= loadBannerManifestForBuild(
 			{ fetch: options.fetch, projectUrl },
 			{
 				...policy(),
@@ -531,15 +540,24 @@ export const createConsentManifestPlugin = (
 				.slice(-3)
 				.replace(/^[^a-z]/iu, '')
 				.toLowerCase() ?? 'en';
-		const banner = manifest
-			? renderStaticBannerHtml(renderer, manifest, {
-					language,
-					storageKey:
-						typeof options.initPrefetch === 'object'
-							? options.initPrefetch.storageKey
-							: undefined,
-				})
-			: undefined;
+		const bannerOptions = {
+			language,
+			storageKey:
+				typeof options.initPrefetch === 'object'
+					? options.initPrefetch.storageKey
+					: undefined,
+		};
+		let banner: Awaited<ReturnType<typeof renderV3StaticBannerHtml>>;
+		if (manifest) {
+			banner =
+				'schema' in manifest && manifest.schema === 3
+					? await renderV3StaticBannerHtml(renderer, manifest, bannerOptions)
+					: renderStaticBannerHtml(
+							renderer,
+							manifest as ConsentManifest,
+							bannerOptions
+						);
+		}
 		return injectStaticBanner(html, {
 			banner: banner?.html,
 			// Only the container the banner shows, when the renderer can say.
@@ -602,7 +620,7 @@ export const createConsentManifestPlugin = (
 			}
 			return {
 				...base,
-				...consentChunkGroupsConfig(userConfig, [CONSENT_CHUNK_GROUP]),
+				...consentChunkGroupsConfig(userConfig, [...CONSENT_CHUNK_GROUPS]),
 			};
 		},
 		configResolved: (config: ManifestPluginConfig) => {

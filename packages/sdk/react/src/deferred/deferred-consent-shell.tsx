@@ -206,6 +206,17 @@ export interface DeferredConsentShellProps<EngineModule> {
 		attach: DeferredKernelHandle['attach'],
 		committed: DeferredCommitted | undefined
 	) => ReactNode;
+	/**
+	 * Optional custom renderer for the engine slot (used by client-only SPAs to
+	 * mount `DeferredEngineHost` via state/effect instead of `<Suspense>`,
+	 * avoiding React 19's 300ms Suspense commit throttle).
+	 */
+	renderSlot?: (slot: {
+		attach: DeferredKernelHandle['attach'];
+		committed: () => DeferredCommitted | undefined;
+		engine: () => Recorded<EngineModule>;
+		renderEngine: DeferredConsentShellProps<EngineModule>['renderEngine'];
+	}) => ReactNode;
 	children?: ReactNode;
 }
 
@@ -1307,6 +1318,7 @@ export const DeferredConsentShell = <EngineModule,>(
 		options,
 		prefetch,
 		renderEngine,
+		renderSlot,
 		schedule = scheduleOnTrigger,
 		startScripts = false,
 		slotAfterMount = false,
@@ -1502,7 +1514,14 @@ export const DeferredConsentShell = <EngineModule,>(
 		}),
 		[boot.p, engineAttached, session]
 	);
-	const slot = (
+	const slot = renderSlot ? (
+		renderSlot({
+			attach: session.handle.attach,
+			committed: session.committed,
+			engine: () => session.engine() as Recorded<EngineModule>,
+			renderEngine,
+		})
+	) : (
 		<Suspense fallback={null}>
 			<EngineSlot
 				render={renderEngine}

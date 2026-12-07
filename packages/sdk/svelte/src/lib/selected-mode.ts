@@ -148,6 +148,31 @@ const modeProjectUrlOf = (
  *
  * @internal
  */
+const buildTestingContract = function buildTestingContract(
+	testingMode: SvelteTestingMode,
+	pkg: string
+): RuntimeContract {
+	// A descriptor serialized from `loadConsent` has no factory. Load the
+	// testing transport on first use so production bundles never include it.
+	if (testingMode.sessionContract) {
+		return testingMode.sessionContract();
+	}
+	if (
+		typeof process !== 'undefined' &&
+		process.env?.NODE_ENV === 'production'
+	) {
+		throw new Error(
+			`${pkg}/testing: testing() cannot be used in production builds.`
+		);
+	}
+	return policies({
+		transport: lazyTransport(async () => {
+			const { transportForTesting } = await import('./testing');
+			return transportForTesting(testingMode);
+		}),
+	});
+};
+
 export const resolveSessionMode = function resolveSessionMode(
 	options: ResolveSessionModeInput
 ): ResolvedSessionMode {
@@ -169,18 +194,10 @@ export const resolveSessionMode = function resolveSessionMode(
 	}
 
 	if (mode && typeof mode === 'object' && mode.type === 'testing') {
-		const testingMode = mode as SvelteTestingMode;
-		// A descriptor serialized from `loadConsent` has no factory. Load the
-		// testing transport on first use so production bundles never include it.
-		const resolved = testingMode.sessionContract
-			? testingMode.sessionContract()
-			: policies({
-					transport: lazyTransport(async () => {
-						const { transportForTesting } = await import('./testing');
-						return transportForTesting(testingMode);
-					}),
-				});
-		return { contract: resolved, projectUrl };
+		return {
+			contract: buildTestingContract(mode as SvelteTestingMode, pkg),
+			projectUrl,
+		};
 	}
 
 	if (mode && typeof mode === 'object' && mode.type === 'manifest') {
