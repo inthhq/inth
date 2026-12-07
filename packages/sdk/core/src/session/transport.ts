@@ -21,6 +21,7 @@ import {
 	V3_ROUTES,
 } from '@inth/sdk-schema/v3-wire';
 
+import { inthVersionHeaders } from '../libs/inth-version-header';
 import { trimTrailingSlash } from '../libs/trim-slash';
 import { readRequestError } from './consent-request-error';
 
@@ -184,6 +185,7 @@ export const createV2Transport = function createV2Transport(
 	const testHeaders: Record<string, string> = options.testContext
 		? { [TEST_CONTEXT_HEADER]: options.testContext }
 		: {};
+	const versionHeaders = inthVersionHeaders();
 	const json = { 'content-type': 'application/json' };
 	return {
 		commands: (batch) =>
@@ -191,7 +193,7 @@ export const createV2Transport = function createV2Transport(
 				const response = await doFetch(`${base}${V3_ROUTES.commands}`, {
 					body: JSON.stringify(batch),
 					credentials: 'same-origin',
-					headers: { ...options.headers, ...json },
+					headers: { ...versionHeaders, ...options.headers, ...json },
 					keepalive: true,
 					method: 'POST',
 					signal,
@@ -206,7 +208,7 @@ export const createV2Transport = function createV2Transport(
 				const response = await doFetch(`${base}${V3_ROUTES.impressions}`, {
 					body: JSON.stringify(body),
 					credentials: 'same-origin',
-					headers: { ...options.headers, ...json },
+					headers: { ...versionHeaders, ...options.headers, ...json },
 					keepalive: true,
 					method: 'POST',
 					signal,
@@ -221,6 +223,7 @@ export const createV2Transport = function createV2Transport(
 				const response = await doFetch(initUrlFor(qs), {
 					credentials: 'same-origin',
 					headers: {
+						...versionHeaders,
 						...options.headers,
 						...options.initHeaders,
 						...testHeaders,
@@ -242,7 +245,12 @@ export const createV2Transport = function createV2Transport(
 				const response = await doFetch(`${base}${V3_ROUTES.state}`, {
 					body: JSON.stringify(body),
 					credentials: 'same-origin',
-					headers: { ...options.headers, ...testHeaders, ...json },
+					headers: {
+						...versionHeaders,
+						...options.headers,
+						...testHeaders,
+						...json,
+					},
 					method: 'POST',
 					signal,
 				});

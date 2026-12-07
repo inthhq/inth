@@ -55,6 +55,10 @@ import type {
 import { markResponsePrivate } from '../libs/identity-headers.model';
 import { inthProtocolHeaders } from '../libs/inth-protocol-headers';
 import {
+	INTH_VERSION_HEADER,
+	inthVersionHeaders,
+} from '../libs/inth-version-header';
+import {
 	createManifestFetchUrl,
 	getManifestAge,
 	MANIFEST_PASSTHROUGH_HEADERS,
@@ -806,6 +810,7 @@ export const createConsentRouteHandler = function createConsentRouteHandler(
 			const fetchImpl = source.fetch ?? configuredFetch();
 			const upstreamHeaders: Record<string, string> = {
 				accept: 'application/json',
+				...inthVersionHeaders(),
 				...credentials,
 				[TEST_CONTEXT_HEADER]: testContext,
 			};
@@ -970,7 +975,11 @@ export const createConsentRouteHandler = function createConsentRouteHandler(
 		}
 		warnManifestFallback(manifestUrl, cause);
 		const backend = resolveBackend(request, context, options.projectUrl);
-		const forward: Record<string, string> = {};
+		const forward: Record<string, string> = { ...inthVersionHeaders() };
+		const incomingVersion = request.headers.get(INTH_VERSION_HEADER);
+		if (incomingVersion) {
+			forward[INTH_VERSION_HEADER] = incomingVersion;
+		}
 		for (const name of CONSENT_REQUEST_HEADER_NAMES) {
 			const value = request.headers.get(name);
 			if (value) {

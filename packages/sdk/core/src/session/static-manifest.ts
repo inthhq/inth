@@ -11,6 +11,8 @@ import {
 	V3_ROUTES,
 } from '@inth/sdk-schema/v3-wire';
 
+import { inthVersionHeaders } from '../libs/inth-version-header';
+
 export interface StaticManifestModuleOptions {
 	manifestUrl: string;
 	fetch?: typeof globalThis.fetch;
@@ -81,7 +83,7 @@ export const loadStaticV3Manifest = async function loadStaticV3Manifest(
 		throw new Error(`${pkg}: no fetch available.`);
 	}
 	const response = await fetchImpl(options.manifestUrl, {
-		headers: { accept: 'application/json' },
+		headers: { accept: 'application/json', ...inthVersionHeaders() },
 		method: 'GET',
 	});
 	if (!response.ok) {

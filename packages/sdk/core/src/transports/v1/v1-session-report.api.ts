@@ -16,6 +16,7 @@ import type {
 } from '@inth/sdk-schema/types';
 
 import { readHeader } from '../../libs/http-headers.model';
+import { inthVersionHeaders } from '../../libs/inth-version-header';
 import {
 	forwardSessionReportHeaders,
 	isSpeculativeRequest,
@@ -158,6 +159,7 @@ export const reportV1ConsentSession = function reportV1ConsentSession(
 				body: JSON.stringify(body),
 				headers: {
 					'content-type': 'application/json',
+					...inthVersionHeaders(),
 					...forwardSessionReportHeaders(options.headers),
 				},
 				method: 'POST',

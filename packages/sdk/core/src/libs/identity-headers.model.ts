@@ -8,6 +8,8 @@
  */
 import { CONSENT_REQUEST_HEADER_NAMES } from '@inth/sdk-schema/types';
 
+import { INTH_VERSION_HEADER } from './inth-version-header';
+
 /** Headers that carry credentials and must never cross a cleartext link. */
 export const CREDENTIAL_HEADERS: ReadonlySet<string> = new Set([
 	'authorization',
@@ -17,8 +19,8 @@ export const CREDENTIAL_HEADERS: ReadonlySet<string> = new Set([
 
 /**
  * Browser request headers that carry no visitor identity: the negotiation
- * headers, `origin` with `sec-fetch-site`, GPC and the consent resolver
- * inputs.
+ * headers, `origin` with `sec-fetch-site`, GPC, SDK version, and the consent
+ * resolver inputs.
  */
 export const PUBLIC_REQUEST_HEADERS: readonly string[] = [
 	'accept',
@@ -30,6 +32,7 @@ export const PUBLIC_REQUEST_HEADERS: readonly string[] = [
 	'sec-fetch-site',
 	'user-agent',
 	'sec-gpc',
+	INTH_VERSION_HEADER,
 	...CONSENT_REQUEST_HEADER_NAMES,
 ];
 

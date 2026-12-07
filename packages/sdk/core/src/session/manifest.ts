@@ -37,6 +37,10 @@ import {
 	V3_ROUTES,
 } from '@inth/sdk-schema/v3-wire';
 
+import {
+	inthVersionHeaders,
+	isBackendManifestUrl,
+} from '../libs/inth-version-header';
 import { trimTrailingSlash } from '../libs/trim-slash';
 import { ConsentRequestError, readRequestError } from './consent-request-error';
 import {
@@ -458,9 +462,9 @@ export const createManifestTransport = function createManifestTransport(
 		manifestEndpoint === defaultManifestEndpoint;
 	const fetchImpl = options.fetch ?? (globalThis.fetch as unknown as FetchLike);
 	const now = options.now ?? Date.now;
-	const headers: Record<string, string> = { ...options.headers };
+	const baseHeaders: Record<string, string> = { ...options.headers };
 	if (options.testContext) {
-		headers[TEST_CONTEXT_HEADER] = options.testContext;
+		baseHeaders[TEST_CONTEXT_HEADER] = options.testContext;
 	}
 	const cache = options.cache ?? new Map<string, V3Manifest>();
 	const wordingCache = options.wordingCache ?? new Map<string, V3Wording>();
@@ -477,9 +481,14 @@ export const createManifestTransport = function createManifestTransport(
 		body: unknown;
 		cacheControl: string | null;
 	}> {
+		const requestHeaders: Record<string, string> = {
+			...(isBackendManifestUrl(url, options.backendURL) &&
+				inthVersionHeaders()),
+			...baseHeaders,
+		};
 		const response = await fetchImpl(url, {
 			credentials: 'same-origin',
-			headers,
+			headers: requestHeaders,
 			method: 'GET',
 		});
 		if (!response.ok) {

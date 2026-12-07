@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { BUILD_MANIFEST_TIMEOUT_MS } from '../build.api';
+import { inthVersionHeaders } from '../libs/inth-version-header';
 import { describeFailure, hasBuildManifestSource } from './env';
 import type { ManifestBuildPolicy, ManifestBuildSource } from './env';
 
@@ -179,7 +180,11 @@ const fetchManifestClaimProbe = async (
 			? options.headers
 			: undefined;
 	const response = await fetchImpl(rawUrl, {
-		headers: { accept: 'application/json', ...extraHeaders },
+		headers: {
+			accept: 'application/json',
+			...inthVersionHeaders(),
+			...extraHeaders,
+		},
 		method: 'GET',
 		signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
 	});

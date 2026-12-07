@@ -4,6 +4,8 @@
  * request the resolver would, without importing the resolver.
  */
 
+import { inthVersionHeaders } from '../libs/inth-version-header';
+
 /**
  * Builds the fetch options for the browser's manifest request.
  *
@@ -13,11 +15,13 @@ export const createManifestRequestInit = function createManifestRequestInit(
 	options: {
 		credentials?: RequestCredentials;
 		headers?: Record<string, string>;
+		includeVersionHeader?: boolean;
 	} = {}
 ): RequestInit & { headers: Record<string, string> } {
 	const init: RequestInit & { headers: Record<string, string> } = {
 		headers: {
 			accept: 'application/json',
+			...(options.includeVersionHeader !== false && inthVersionHeaders()),
 			...options.headers,
 		},
 		method: 'GET',

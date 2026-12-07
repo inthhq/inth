@@ -54,6 +54,10 @@ export {
 	readCachedServerWording,
 } from '../session/server-cache';
 export { TEST_CONTEXT_HEADER } from '../session/transport';
+export {
+	INTH_VERSION_HEADER,
+	inthVersionHeaders,
+} from '../libs/inth-version-header';
 export type {
 	ConsentRequestFacts,
 	FetchRequestInitOptions,

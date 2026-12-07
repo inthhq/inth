@@ -7,6 +7,7 @@
 
 import { V1_UUID_V7_PATTERN } from '@inth/sdk-schema/types';
 
+import { inthVersionHeaders } from '../../libs/inth-version-header';
 import { toProperty } from '../../libs/property.model';
 import { V1_ROUTES } from './v1-routes';
 
@@ -36,6 +37,7 @@ export const currentDocumentPath = function currentDocumentPath(
 export const V1_JSON_HEADERS: Readonly<Record<string, string>> = {
 	accept: 'application/json',
 	'content-type': 'application/json',
+	...inthVersionHeaders(),
 };
 
 export const resolveV1Fetch = function resolveV1Fetch(

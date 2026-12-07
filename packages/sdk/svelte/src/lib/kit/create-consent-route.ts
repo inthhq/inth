@@ -20,6 +20,8 @@ import type { V3InitQuery, V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
 	consentTerritoryFromRequest,
 	createConsentRouteMethodHandlers,
+	INTH_VERSION_HEADER,
+	inthVersionHeaders,
 	manifestCacheKey,
 	snapshotMatchesProjectUrl,
 	trimPathSlashes,
@@ -370,9 +372,10 @@ export const createConsentRoute = function createConsentRoute<
 		if (!(DEFAULT_PROXY_PATHS.has(restPath) || extraPaths.has(restPath))) {
 			return new Response(null, { status: 404 });
 		}
-		const headers = new Headers();
+		const headers = new Headers(inthVersionHeaders());
 		for (const name of [
 			...FORWARDED_IDENTITY_HEADERS,
+			INTH_VERSION_HEADER,
 			...(proxyConfig?.forwardHeaders ?? []),
 		]) {
 			const val = event.request.headers.get(name);
@@ -411,10 +414,13 @@ export const createConsentRoute = function createConsentRoute<
 			return unconfiguredResponse('Consent manifest source is not configured.');
 		}
 		const base = trimTrailingSlash(upstream.projectUrl);
-		const fetchInit: RequestInit = { method: 'GET' };
-		if (testContext) {
-			fetchInit.headers = { [TEST_CONTEXT_HEADER]: testContext };
-		}
+		const fetchInit: RequestInit = {
+			headers: {
+				...inthVersionHeaders(),
+				...(testContext && { [TEST_CONTEXT_HEADER]: testContext }),
+			},
+			method: 'GET',
+		};
 		const response = await upstream.fetchImpl(
 			`${base}${V3_ROUTES.manifest}`,
 			fetchInit
@@ -446,7 +452,7 @@ export const createConsentRoute = function createConsentRoute<
 		const base = trimTrailingSlash(upstream.projectUrl);
 		const response = await upstream.fetchImpl(
 			`${base}${V3_ROUTES.wording}${event.url.search}`,
-			{ method: 'GET' }
+			{ headers: inthVersionHeaders(), method: 'GET' }
 		);
 		if (!response.ok) {
 			return response;

@@ -19,6 +19,7 @@
 
 import {
 	assertManifestClaimedForBuild,
+	inthVersionHeaders,
 	isTemporarySandboxUrl,
 	readBuildEnv,
 	UnclaimedSandboxBuildError,
@@ -782,7 +783,11 @@ const bundleBuildManifest = async function bundleBuildManifest(
 	}
 	try {
 		const response = await globalThis.fetch(rawUrl, {
-			headers: { accept: 'application/json', ...mode.headers },
+			headers: {
+				accept: 'application/json',
+				...inthVersionHeaders(),
+				...mode.headers,
+			},
 			method: 'GET',
 			signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
 		});

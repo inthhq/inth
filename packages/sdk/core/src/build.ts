@@ -17,6 +17,10 @@ export type {
 } from './build-user-config.model';
 export { loadBuildManifest } from './build.api';
 export {
+	INTH_VERSION_HEADER,
+	inthVersionHeaders,
+} from './libs/inth-version-header';
+export {
 	GENERATED_MODULE_ID,
 	MANIFEST_CACHE_DIR,
 	writeManifestCacheModule,

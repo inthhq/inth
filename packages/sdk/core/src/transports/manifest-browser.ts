@@ -25,6 +25,7 @@ import type {
 	KernelOverrides,
 	KernelTransport,
 } from '../consent-kernel.model';
+import { isBackendManifestUrl } from '../libs/inth-version-header';
 import { createUnreportedJourneys } from '../libs/journey.store';
 import { readGlobalPrivacyControl } from '../libs/read-global-privacy-control';
 import { trimSlash } from '../libs/trim-slash';
@@ -303,6 +304,10 @@ const createManifestSource = function createManifestSource(
 				return remoteModule.fetchManifest(manifestUrl as string, getFetch(), {
 					credentials: options.credentials,
 					headers: options.headers,
+					includeVersionHeader: isBackendManifestUrl(
+						manifestUrl as string,
+						projectUrl
+					),
 				});
 			})();
 			try {

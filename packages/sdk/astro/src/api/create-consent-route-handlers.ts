@@ -11,6 +11,7 @@ import {
 } from '@inth/sdk/schema/v3';
 import type { V3InitQuery, V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
+	inthVersionHeaders,
 	MANIFEST_PASSTHROUGH_HEADERS,
 	readWaitUntil,
 	resolveRequestProjectUrl,
@@ -172,7 +173,11 @@ export const createConsentRouteHandlers = function createConsentRouteHandlers(
 			return cached;
 		}
 		const response = await fetchImpl(targetUrl, {
-			headers: { accept: 'application/json', ...manifestMode?.headers },
+			headers: {
+				accept: 'application/json',
+				...inthVersionHeaders(),
+				...manifestMode?.headers,
+			},
 			method: 'GET',
 		});
 		if (!response.ok) {
@@ -229,7 +234,11 @@ export const createConsentRouteHandlers = function createConsentRouteHandlers(
 			}
 			const targetUrl = `${backend}${V3_ROUTES.wording}${qs.size > 0 ? `?${qs.toString()}` : ''}`;
 			const response = await fetchImpl(targetUrl, {
-				headers: { accept: 'application/json', ...manifestMode?.headers },
+				headers: {
+					accept: 'application/json',
+					...inthVersionHeaders(),
+					...manifestMode?.headers,
+				},
 				method: 'GET',
 			});
 			if (!response.ok) {
