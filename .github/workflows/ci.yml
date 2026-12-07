@@ -258,7 +258,12 @@ jobs:
           fi
       - name: Test Linux package on the oldest supported glibc
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
-        run: sh packages/cli/scripts/test-linux-baseline.sh packages/cli/artifacts/inth-cli-linux-*.tgz packages/cli/build/native-linux-*
+        run: |
+          if [ -d packages/cli/test ]; then
+            sh packages/cli/scripts/test-linux-baseline.sh packages/cli/artifacts/inth-cli-linux-*.tgz packages/cli/build/native-linux-*
+          else
+            sh packages/cli/scripts/test-linux-baseline.sh packages/cli/artifacts/inth-cli-linux-*.tgz
+          fi
       - name: Save verified CLI package to cache
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && (github.event_name == 'pull_request' || github.event_name == 'push')
         continue-on-error: true
