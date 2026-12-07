@@ -73,7 +73,10 @@ afterEach(() => {
 
 describe('createConsentClient()', () => {
 	it.each([
-		[true, { integrity: REGISTRY_INTEGRITY, src: REGISTRY_SRC }],
+		[
+			{ requireSignatures: false },
+			{ integrity: REGISTRY_INTEGRITY, src: REGISTRY_SRC },
+		],
 		[undefined, { integrity: null, src: VENDOR_SRC }],
 	])(
 		'with experimentalScriptRegistry: %s loads %o',
@@ -88,7 +91,10 @@ describe('createConsentClient()', () => {
 
 describe('a queued config call', () => {
 	it.each([
-		[true, { integrity: REGISTRY_INTEGRITY, src: REGISTRY_SRC }],
+		[
+			{ requireSignatures: false },
+			{ integrity: REGISTRY_INTEGRITY, src: REGISTRY_SRC },
+		],
 		[undefined, { integrity: null, src: VENDOR_SRC }],
 	])(
 		'with experimentalScriptRegistry: %s loads %o',

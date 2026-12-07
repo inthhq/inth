@@ -30,7 +30,34 @@ const signed = (overrides: Partial<Parameters<typeof signRelease>[0]> = {}) =>
 	signRelease({ integrity: INTEGRITY, url: URL_, ...overrides });
 
 describe('verifyReleaseSignature', () => {
-	test('accepts a signature the registry made, over the bytes it signs, until it expires', async () => {
+	test('accepts a non-expiring v3 release signature over the six v3 lines', async () => {
+		const signature = signed({ signedAt: '2026-11-18T10:00:00.000Z' });
+		const statement = releaseStatement({
+			integrity: INTEGRITY,
+			sha256: signature.sha256,
+			signedAt: signature.signedAt,
+			url: URL_,
+		});
+		expect(new TextDecoder().decode(statement ?? undefined)).toBe(
+			[
+				'inth-script-registry-v3',
+				'released',
+				URL_,
+				INTEGRITY,
+				'b'.repeat(64),
+				'2026-11-18T10:00:00.000Z',
+			].join('\n')
+		);
+		expect(
+			await verifyReleaseSignature({
+				integrity: INTEGRITY,
+				signature,
+				url: URL_,
+			})
+		).toBe(true);
+	});
+
+	test('keeps accepting a legacy v2 release signature even after its expiresAt timestamp', async () => {
 		const statement = releaseStatement({
 			expiresAt: REGISTRY_FIXTURE.signature.expiresAt,
 			integrity: REGISTRY_FIXTURE.integrity,
@@ -58,8 +85,8 @@ describe('verifyReleaseSignature', () => {
 		try {
 			vi.setSystemTime(new Date('2026-12-02T09:59:59.999Z'));
 			expect(await verifyReleaseSignature(input)).toBe(true);
-			vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
-			expect(await verifyReleaseSignature(input)).toBe(false);
+			vi.setSystemTime(new Date('2027-12-02T10:00:00.000Z'));
+			expect(await verifyReleaseSignature(input)).toBe(true);
 		} finally {
 			vi.useRealTimers();
 		}
@@ -127,13 +154,12 @@ describe('verifyReleaseSignature', () => {
 		}
 	});
 
-	test('accepts a release signed up to a day ahead, as a slow clock sees one signed just now', async () => {
+	test('accepts a release regardless of device clock skew', async () => {
 		expect(
 			await verifyReleaseSignature({
 				integrity: INTEGRITY,
 				signature: signed({
-					expiresAt: new Date(Date.now() + 14 * DAY_MS).toISOString(),
-					signedAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+					signedAt: new Date(Date.now() + 30 * DAY_MS).toISOString(),
 				}),
 				url: URL_,
 			})
@@ -184,43 +210,31 @@ describe('verifyReleaseSignature', () => {
 			},
 		],
 		[
-			'another expiry',
+			'a v3 signature with a forged expiresAt attached',
 			{
 				...signed(),
-				expiresAt: new Date(Date.parse(signed().expiresAt) - 1).toISOString(),
+				expiresAt: '2026-12-02T10:00:00.000Z',
+			},
+		],
+		[
+			'a v2 signature with its expiresAt stripped',
+			(() => {
+				const { expiresAt: _expiresAt, ...rest } = signed({
+					expiresAt: '2026-12-02T10:00:00.000Z',
+				});
+				return rest;
+			})(),
+		],
+		[
+			'a v2 signature with another expiry',
+			{
+				...signed({ expiresAt: '2026-12-02T10:00:00.000Z' }),
+				expiresAt: '2026-12-02T09:59:59.999Z',
 			},
 		],
 		['a time that does not parse', { ...signed(), signedAt: 'yesterday' }],
 		['an expiry that does not parse', { ...signed(), expiresAt: 'soon' }],
-		[
-			'an expired signature',
-			signed({
-				expiresAt: new Date(Date.now() - 1000).toISOString(),
-				signedAt: new Date(Date.now() - DAY_MS).toISOString(),
-			}),
-		],
-		[
-			'a signature valid for longer than 14 days',
-			signed({
-				expiresAt: new Date(Date.now() + 14 * DAY_MS).toISOString(),
-				signedAt: new Date(Date.now() - 1000).toISOString(),
-			}),
-		],
-		[
-			'an expiry before the signing time',
-			signed({
-				expiresAt: new Date(Date.now() + DAY_MS).toISOString(),
-				signedAt: new Date(Date.now() + 2 * DAY_MS).toISOString(),
-			}),
-		],
-		[
-			'a release signed more than a day from now',
-			signed({
-				expiresAt: new Date(Date.now() + 15 * DAY_MS).toISOString(),
-				signedAt: new Date(Date.now() + DAY_MS + 60_000).toISOString(),
-			}),
-		],
-		['the previous format', signed({ format: 'inth-script-registry-v1' })],
+		['the v1 format', signed({ format: 'inth-script-registry-v1' })],
 		['a signature that is not 64 bytes', { ...signed(), value: 'AAAA' }],
 		['a signature that is not base64', { ...signed(), value: 'not base64 !' }],
 	])('refuses %s', async (_name, signature) => {
@@ -258,18 +272,18 @@ describe('verifyReleaseSignature', () => {
 });
 
 describe('parseRegistrySignature', () => {
-	test('reads five strings and ignores fields it does not know', () => {
-		const signature = signed();
-		expect(parseRegistrySignature({ ...signature, extra: 1 })).toEqual(
-			signature
-		);
+	test('reads four strings for v3, optional expiresAt for v2, and ignores fields it does not know', () => {
+		const v3 = signed();
+		expect(parseRegistrySignature({ ...v3, extra: 1 })).toEqual(v3);
+		expect(parseRegistrySignature({ ...v3, expiresAt: null })).toEqual(v3);
+		const v2 = signed({ expiresAt: '2026-12-02T10:00:00.000Z' });
+		expect(parseRegistrySignature({ ...v2, extra: 1 })).toEqual(v2);
 	});
 
 	test('reads anything else as malformed', () => {
 		expect(parseRegistrySignature('signature')).toBeNull();
 		expect(parseRegistrySignature({ ...signed(), sha256: 1 })).toBeNull();
-		const { expiresAt: _expiresAt, ...withoutExpiry } = signed();
-		expect(parseRegistrySignature(withoutExpiry)).toBeNull();
+		expect(parseRegistrySignature({ ...signed(), expiresAt: 123 })).toBeNull();
 	});
 });
 
@@ -352,19 +366,14 @@ describe('createRegistryVerifier', () => {
 		});
 	});
 
-	test.each([
-		[true, 'refuse'],
-		[false, 'load'],
-	] as const)(
-		'with requireSignatures: %s, turns a loaded verdict to %s once its signature expires',
-		async (requireSignatures, afterExpiry) => {
-			const url = `https://cdn.vendor.example/expiring-${requireSignatures}.js`;
-			const expiresAt = new Date(Date.now() + DAY_MS).toISOString();
+	test.each([true, false] as const)(
+		'with requireSignatures: %s, keeps loading a verified signature indefinitely for cached manifests',
+		async (requireSignatures) => {
+			const url = `https://cdn.vendor.example/cached-${requireSignatures}.js`;
 			const entry = {
 				integrity: INTEGRITY,
 				signature: signed({
-					expiresAt,
-					signedAt: new Date(Date.now() - DAY_MS).toISOString(),
+					signedAt: new Date(Date.now() - 365 * DAY_MS).toISOString(),
 					url,
 				}),
 			};
@@ -382,16 +391,14 @@ describe('createRegistryVerifier', () => {
 			expect(verify(url, entry)).toBe('load');
 			vi.useFakeTimers({ toFake: ['Date'] });
 			try {
-				// An expired signature counts as none: refused only where one is
-				// required, so a build-time snapshot of the list keeps loading
-				vi.setSystemTime(new Date(expiresAt));
-				expect(verify(url, entry)).toBe(afterExpiry);
+				vi.setSystemTime(Date.now() + 365 * DAY_MS);
+				expect(verify(url, entry)).toBe('load');
 				expect(
 					createRegistryVerifier({ keys: 'production', requireSignatures })(
 						url,
 						entry
 					)
-				).toBe(afterExpiry);
+				).toBe('load');
 			} finally {
 				vi.useRealTimers();
 			}
@@ -400,29 +407,12 @@ describe('createRegistryVerifier', () => {
 
 	test.each([
 		[
-			'dated more than a day ahead',
-			() =>
-				signed({
-					expiresAt: new Date(Date.now() + 15 * DAY_MS).toISOString(),
-					signedAt: new Date(Date.now() + 2 * DAY_MS).toISOString(),
-				}),
+			'with a signedAt that does not parse',
+			() => ({ ...signed(), signedAt: 'x' }),
 		],
 		[
-			'valid for longer than 14 days',
-			() =>
-				signed({
-					expiresAt: new Date(Date.now() + 14 * DAY_MS).toISOString(),
-					signedAt: new Date(Date.now() - DAY_MS).toISOString(),
-				}),
-		],
-		['with a time that does not parse', () => ({ ...signed(), signedAt: 'x' })],
-		[
-			'that ran out after a lifetime longer than 14 days',
-			() =>
-				signed({
-					expiresAt: new Date(Date.now() - DAY_MS).toISOString(),
-					signedAt: new Date(Date.now() - 20 * DAY_MS).toISOString(),
-				}),
+			'with an expiresAt that does not parse',
+			() => ({ ...signed(), expiresAt: 'x' }),
 		],
 	])(
 		'refuses a signature %s even when signatures are not required',

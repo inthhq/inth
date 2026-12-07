@@ -21,7 +21,6 @@ import {
 	PREVIEW_KEY,
 	signRelease,
 } from '../../modules/script-loader/__tests__/signing-fixtures';
-import { createScriptSourceResolver } from '../../modules/script-loader/sources';
 import type { ScriptLoaderDebugEvent } from '../../modules/script-loader/types';
 import { manifest as browserManifest } from '../../transports/manifest-browser';
 import { hosted } from '../../transports/mode';
@@ -545,7 +544,9 @@ describe('experimentalScriptRegistry', () => {
 		}
 	) => {
 		const runtime = createConsentRuntime({
-			experimentalScriptRegistry: true,
+			// Source-routing tests below omit signatures; the `release signatures`
+			// block tests default `experimentalScriptRegistry: true` (required).
+			experimentalScriptRegistry: { requireSignatures: false },
 			persistence: false,
 			...options,
 		});
@@ -715,7 +716,14 @@ describe('experimentalScriptRegistry', () => {
 			initialPolicyResolution: matchedResolution(optInRule({ id: 'opt-in' })),
 			initialScriptRegistry: {
 				sources: {
-					vendor: { integrity: HASH_INTEGRITY, src: HASH_SRC },
+					vendor: {
+						integrity: HASH_INTEGRITY,
+						signature: signRelease({
+							integrity: HASH_INTEGRITY,
+							url: VENDOR_SRC,
+						}),
+						src: HASH_SRC,
+					},
 				},
 			},
 		});
@@ -1384,7 +1392,16 @@ describe('experimentalScriptRegistry', () => {
 		});
 		answer({
 			scriptRegistry: {
-				sources: { vendor: { integrity: HASH_INTEGRITY, src: HASH_SRC } },
+				sources: {
+					vendor: {
+						integrity: HASH_INTEGRITY,
+						signature: signRelease({
+							integrity: HASH_INTEGRITY,
+							url: VENDOR_SRC,
+						}),
+						src: HASH_SRC,
+					},
+				},
 			},
 		});
 		await vi.waitFor(() =>
@@ -1431,7 +1448,16 @@ describe('experimentalScriptRegistry', () => {
 		expect(onDispose).not.toHaveBeenCalled();
 		answer({
 			scriptRegistry: {
-				sources: { vendor: { integrity: HASH_INTEGRITY, src: HASH_SRC } },
+				sources: {
+					vendor: {
+						integrity: HASH_INTEGRITY,
+						signature: signRelease({
+							integrity: HASH_INTEGRITY,
+							url: VENDOR_SRC,
+						}),
+						src: HASH_SRC,
+					},
+				},
 			},
 		});
 
@@ -1449,7 +1475,16 @@ describe('experimentalScriptRegistry', () => {
 	test('applies to scripts a provider passes after it started', async () => {
 		const options: ConsentProviderRuntimeOptions = {
 			experimentalScriptRegistry: true,
-			mode: listed({ vendor: { integrity: HASH_INTEGRITY, src: HASH_SRC } }),
+			mode: listed({
+				vendor: {
+					integrity: HASH_INTEGRITY,
+					signature: signRelease({
+						integrity: HASH_INTEGRITY,
+						url: VENDOR_SRC,
+					}),
+					src: HASH_SRC,
+				},
+			}),
 			persistence: false,
 		};
 		const runtime = createConsentProviderRuntime(
@@ -1512,8 +1547,9 @@ describe('experimentalScriptRegistry', () => {
 		});
 
 		test.each([
-			['required', { requireSignatures: true }],
-			['not required', true],
+			['required by default', true],
+			['required explicitly', { requireSignatures: true }],
+			['not required', { requireSignatures: false }],
 		] as const)(
 			'with signatures %s, refuses an invalid one without the vendor fallback',
 			async (_name, experimentalScriptRegistry) => {
@@ -1541,65 +1577,18 @@ describe('experimentalScriptRegistry', () => {
 			}
 		);
 
-		test('mounts no script whose signature expired between its check and consent', async () => {
-			const HOUR_MS = 60 * 60 * 1000;
-			const expiresAt = new Date(Date.now() + HOUR_MS).toISOString();
-			const verify = vi.spyOn(crypto.subtle, 'verify');
-			const onDebug = vi.fn();
-			const runtime = startWith({
-				experimentalScriptRegistry: { requireSignatures: true },
-				mode,
-				prefetch: prefetched(
-					signedEntry({
-						expiresAt,
-						signedAt: new Date(Date.now() - HOUR_MS).toISOString(),
-						url: `${VENDOR_SRC}?expiring`,
-					})
-				),
-				scriptLoader: { onDebug },
-				scripts: [
-					integrationScript({
-						category: 'measurement',
-						src: `${VENDOR_SRC}?expiring`,
-					}),
-				],
-			});
-			// The check settles while measurement is denied, so nothing mounts
-			await vi.waitFor(() => expect(verify).toHaveBeenCalled());
-			await new Promise((resolve) => {
-				setTimeout(resolve, 0);
-			});
-			expect(srcs()).toEqual([]);
-			verify.mockRestore();
-
-			vi.useFakeTimers({ toFake: ['Date'] });
-			try {
-				vi.setSystemTime(new Date(expiresAt));
-				await runtime.kernel.commands.save('all');
-				await new Promise((resolve) => {
-					setTimeout(resolve, 0);
-				});
-				expect(srcs()).toEqual([]);
-				expect(debugMessages(onDebug)).toContainEqual(
-					expect.stringContaining('without a release signature Inth can verify')
-				);
-			} finally {
-				vi.useRealTimers();
-				runtime.dispose();
-			}
-		});
-
-		test('loads an entry whose signature expired when signatures are not required, and reports it', async () => {
+		test('keeps loading a cached manifest signature months later without expiring', async () => {
 			const DAY_MS = 24 * 60 * 60 * 1000;
 			const onDebug = vi.fn();
 			const runtime = startWith({
 				experimentalScriptRegistry: true,
 				mode,
-				// As a manifest bundled at build time carries it weeks later
+				// Build-time cached manifest carrying both a v3 signature from months ago
+				// and a legacy v2 signature whose expiresAt has long passed
 				prefetch: prefetched(
 					signedEntry({
-						expiresAt: new Date(Date.now() - DAY_MS).toISOString(),
-						signedAt: new Date(Date.now() - 15 * DAY_MS).toISOString(),
+						expiresAt: new Date(Date.now() - 30 * DAY_MS).toISOString(),
+						signedAt: new Date(Date.now() - 44 * DAY_MS).toISOString(),
 					})
 				),
 				scriptLoader: { onDebug },
@@ -1612,61 +1601,97 @@ describe('experimentalScriptRegistry', () => {
 					src: HASH_SRC,
 				})
 			);
-			expect(debugMessages(onDebug)).toContainEqual(
-				expect.stringContaining('with an expired release signature')
-			);
+			expect(
+				debugMessages(onDebug).filter((m) => m.includes('expired'))
+			).toEqual([]);
 			runtime.dispose();
 		});
 
-		test('mounts every other script once when a signature has expired by the time consent comes', async () => {
-			const HOUR_MS = 60 * 60 * 1000;
-			const expiresAt = new Date(Date.now() + HOUR_MS).toISOString();
-			const onBeforeLoad = vi.fn();
-			const verify = vi.spyOn(crypto.subtle, 'verify');
-			const runtime = startWith({
-				experimentalScriptRegistry: { requireSignatures: true },
-				mode,
-				prefetch: prefetched(
-					signedEntry({
-						expiresAt,
-						signedAt: new Date(Date.now() - HOUR_MS).toISOString(),
-						url: `${VENDOR_SRC}?siblings`,
-					})
-				),
-				scripts: [
-					{ ...otherScript, onBeforeLoad },
-					integrationScript({
-						category: 'measurement',
-						src: `${VENDOR_SRC}?siblings`,
+		test('loads protected scripts from signed registry sources while unprotected scripts load from their vendors', async () => {
+			const secured = (id: string) => {
+				const vendorUrl = `https://cdn.vendor.example/${id}.js`;
+				return {
+					entry: {
+						integrity: HASH_INTEGRITY,
+						signature: signRelease({
+							integrity: HASH_INTEGRITY,
+							url: vendorUrl,
+						}),
+						src: `https://acme.inth.app/scripts/${id}@0123456789abcdef.js`,
+					},
+					script: integrationScript({
+						id,
+						integration: id,
+						src: vendorUrl,
 					}),
-				],
+				};
+			};
+			const s1 = secured('secured-1');
+			const s2 = secured('secured-2');
+			const s3 = secured('secured-3');
+			const u1 = integrationScript({
+				id: 'unprotected-1',
+				integration: 'unprotected-1',
+				src: 'https://cdn.vendor.example/unprotected-1.js',
 			});
-			await vi.waitFor(() => expect(verify).toHaveBeenCalled());
-			await new Promise((resolve) => {
-				setTimeout(resolve, 0);
+			const u2 = integrationScript({
+				id: 'unprotected-2',
+				integration: 'unprotected-2',
+				src: 'https://cdn.vendor.example/unprotected-2.js',
 			});
-			verify.mockRestore();
+			const runtime = startWith({
+				experimentalScriptRegistry: true,
+				mode,
+				prefetch: {
+					initialPolicyResolution: {
+						matchedBy: 'default',
+						policy: {
+							actions: {
+								allowed: ['accept', 'reject'],
+								equivalent: [['accept', 'reject']],
+								required: ['accept', 'reject'],
+							},
+							copyRevision: null,
+							id: 'default',
+							model: 'opt-in',
+							preselectedCategories: [],
+							proof: {
+								storeIp: false,
+								storeLanguage: false,
+								storeUserAgent: false,
+							},
+							rights: ['disclosure'],
+							scope: ['necessary'],
+							scopeMode: 'strict',
+							validity: { choiceMs: 1000, noticeMs: 1000 },
+						},
+					},
+					initialScriptRegistry: {
+						sources: {
+							'secured-1': s1.entry,
+							'secured-2': s2.entry,
+							'secured-3': s3.entry,
+						},
+					},
+				},
+				scripts: [s1.script, s2.script, s3.script, u1, u2],
+			});
 
-			vi.useFakeTimers({ toFake: ['Date'] });
-			try {
-				vi.setSystemTime(new Date(expiresAt));
-				await runtime.kernel.commands.save('all');
-				await new Promise((resolve) => {
-					setTimeout(resolve, 0);
-				});
-				expect(onBeforeLoad).toHaveBeenCalledOnce();
-				expect(element('other')).not.toBeNull();
-				expect(element('vendor')).toBeNull();
-			} finally {
-				vi.useRealTimers();
-				runtime.dispose();
-			}
+			await vi.waitFor(() => expect(srcs()).toHaveLength(5));
+			expect(srcs().toSorted()).toEqual([
+				'https://acme.inth.app/scripts/secured-1@0123456789abcdef.js',
+				'https://acme.inth.app/scripts/secured-2@0123456789abcdef.js',
+				'https://acme.inth.app/scripts/secured-3@0123456789abcdef.js',
+				'https://cdn.vendor.example/unprotected-1.js',
+				'https://cdn.vendor.example/unprotected-2.js',
+			]);
+			runtime.dispose();
 		});
 
-		test('refuses an entry with no signature when signatures are required', async () => {
+		test('refuses an entry with no signature by default', async () => {
 			const onDebug = vi.fn();
 			const runtime = startWith({
-				experimentalScriptRegistry: { requireSignatures: true },
+				experimentalScriptRegistry: true,
 				mode,
 				prefetch: prefetched({ integrity: HASH_INTEGRITY, src: HASH_SRC }),
 				scriptLoader: { onDebug },
@@ -1683,10 +1708,10 @@ describe('experimentalScriptRegistry', () => {
 			runtime.dispose();
 		});
 
-		test('loads an entry with no signature on its hash by default, and reports it', () => {
+		test('loads an entry with no signature on its hash when requireSignatures is false, and reports it', () => {
 			const onDebug = vi.fn();
 			const runtime = startWith({
-				experimentalScriptRegistry: true,
+				experimentalScriptRegistry: { requireSignatures: false },
 				mode,
 				prefetch: prefetched({ integrity: HASH_INTEGRITY, src: HASH_SRC }),
 				scriptLoader: { onDebug },
@@ -1742,8 +1767,12 @@ describe('experimentalScriptRegistry', () => {
 		});
 
 		test.each([
-			['loads it by default', true, [HASH_SRC]],
-			['refuses it when required', { requireSignatures: true }, []],
+			['refuses it by default', true, []],
+			[
+				'loads it when requireSignatures is false',
+				{ requireSignatures: false },
+				[HASH_SRC],
+			],
 		] as const)(
 			'reads a null signature as none: %s',
 			async (_name, experimentalScriptRegistry, expected) => {
@@ -1795,49 +1824,5 @@ describe('experimentalScriptRegistry', () => {
 			expect(srcs()).toEqual([]);
 			production.dispose();
 		});
-	});
-});
-
-describe('the expiry a signed registry entry carries', () => {
-	const INTEGRITY_A =
-		'sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC';
-	const INTEGRITY_B = `sha384-${'B'.repeat(64)}`;
-	const resolve = (pin: string) => {
-		const script = vendorScript({
-			attributes: { integrity: pin },
-			integration: 'vendor',
-		});
-		const signature = signRelease({
-			integrity: INTEGRITY_A,
-			url: script.src ?? '',
-		});
-		const resolved = createScriptSourceResolver(
-			undefined,
-			() => ({
-				sources: {
-					vendor: {
-						integrity: INTEGRITY_A,
-						signature,
-						src: 'https://registry.example/scripts/vendor@aaaa.js',
-					},
-				},
-				status: 'listed',
-			}),
-			() => 'load'
-		)([script]);
-		return { expiresAt: Date.parse(signature.expiresAt), resolved, script };
-	};
-
-	test('applies to the registry copy the script loads from', () => {
-		const { resolved, script, expiresAt } = resolve(INTEGRITY_A);
-		const [copy] = resolved.scripts;
-		expect(copy).not.toBe(script);
-		expect(copy && resolved.expiresAt.get(copy)).toBe(expiresAt);
-	});
-
-	test('does not apply to a script whose pin keeps it on its own URL', () => {
-		const { resolved, script } = resolve(INTEGRITY_B);
-		expect(resolved.scripts).toEqual([script]);
-		expect(resolved.expiresAt.size).toBe(0);
 	});
 });

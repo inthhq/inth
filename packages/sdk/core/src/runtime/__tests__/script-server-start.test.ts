@@ -183,13 +183,13 @@ describe('serverScriptStart', () => {
 		expect(element?.getAttribute('crossorigin')).toBe('anonymous');
 	});
 
-	test("starts an integration from the prefetched registry list's hash URL", () => {
+	test("starts an integration from the prefetched registry list's hash URL when requireSignatures is false", () => {
 		const listed = (
 			sources: Record<string, unknown>,
 			scriptLoader?: ConsentRuntimeOptions['scriptLoader']
 		) =>
 			serverScriptStart({
-				experimentalScriptRegistry: true,
+				experimentalScriptRegistry: { requireSignatures: false },
 				mode,
 				prefetch: {
 					...prefetchFor({ marketing: true }),
@@ -284,8 +284,9 @@ describe('serverScriptStart', () => {
 	});
 
 	test.each([
-		['required', { requireSignatures: true }],
-		['not required', true],
+		['required by default', true],
+		['required explicitly', { requireSignatures: true }],
+		['not required', { requireSignatures: false }],
 	] as const)(
 		'never starts an entry whose signature fails, after its check settles, with signatures %s',
 		async (_name, experimentalScriptRegistry) => {

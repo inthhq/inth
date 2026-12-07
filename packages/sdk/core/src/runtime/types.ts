@@ -422,11 +422,12 @@ export interface ConsentRuntimeModules {
  */
 export interface ExperimentalScriptRegistryOptions {
 	/**
-	 * Refuse an entry with no release signature, as the registry's `null`
-	 * does. Opt-in: by default such an entry loads from the registry on its
-	 * integrity hash, and `scriptLoader.onDebug` reports it; a server start
-	 * can run it before that report arrives.
-	 * @default false
+	 * Refuse a listed registry entry with no release signature, as the
+	 * registry's `null` does. Enabled by default so every script listed in
+	 * `scriptRegistry.sources` must verify against a pinned Inth signing key.
+	 * Scripts not listed in `sources` still load from their vendor URLs.
+	 * Pass `false` only for local stacks without signing keys.
+	 * @default true
 	 */
 	requireSignatures?: boolean;
 	/**
