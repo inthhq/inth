@@ -1,5 +1,5 @@
 {
-	"title": "@inth/node: the Inth server client for consent and legal documents",
+	"title": "@inth/node: Node.js client for consent records and legal documents",
 	"description": "Read what your signed-in users consent to, link them to the browsers they chose on, and, with an experimental API, publish and record acceptance of your legal documents, from Node.js, Vercel Functions or Cloudflare Workers.",
 	"features": [
 		"Link a browser's consent to your user at sign-in, or from another domain with identity tokens",

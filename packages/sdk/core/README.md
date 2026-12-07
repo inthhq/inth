@@ -9,7 +9,7 @@
 
 The headless JavaScript cookie consent engine behind every Inth adapter. It resolves consent policies for GDPR and other privacy laws, stores choices, and holds back configured scripts, iframes, and network requests that the visitor's policy and choices do not allow. Use it to build your own consent UI or to connect a framework that has no Inth adapter.
 
-## Key Features
+## Key features
 
 - Bring your own UI: render from a consent snapshot, and Inth keeps state, storage, and policy resolution
 - Control configured scripts, iframes, and network requests with category permissions from the resolved policy
@@ -21,7 +21,7 @@ The headless JavaScript cookie consent engine behind every Inth adapter. It reso
 ## Prerequisites
 
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests
+- An [Inth project](https://inth.com), or `testing()` for development and tests
 
 ## Installation
 
@@ -48,7 +48,7 @@ export const runtime = createConsentRuntime({
 })
 ```
 
-## Hosting
+## Store consent records on Inth
 
 [Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fsdk-core) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
@@ -58,9 +58,9 @@ For local development, previews, and tests, `testing()` keeps choices in the bro
 
 See the [documentation](https://inth.com/docs/sdk/javascript/headless) for guides, API reference, and examples.
 
-## Related Packages
+## Related packages
 
-- [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): this engine with a folding ConsentBanner for plain JavaScript and script-tag sites
+- [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): this engine with a `ConsentBanner` for plain JavaScript and script-tag sites
 - [@inth/integrations](https://www.npmjs.com/package/@inth/integrations): consent-aware analytics, tag manager, pixel, and widget loaders
 
 ## Support

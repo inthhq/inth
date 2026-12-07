@@ -1,18 +1,18 @@
 {
 	"title": "@inth/react: React cookie banner and cookie consent components",
-	"description": "React folding ConsentBanner and consent-gated scripts for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.",
+	"description": "React cookie banner and preference center for React 18 and 19, with consent-gated scripts. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.",
 	"features": [
-		"Works with React 18 and 19, including React Server Components through 'use client' entry points",
-		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
+		"Works with React 18 and 19, including React Server Components through `use client` entry points",
+		"Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system",
 		"Headless hooks and compound components for a fully custom design",
-		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"Folding IAB TCF 2.4 IABConsentBanner and hooks through the @inth/react/iab subpath",
-		"Translations for 53 languages through @inth/sdk/translations"
+		"Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog",
+		"IAB TCF 2.4 `IABConsentBanner` and hooks through the `@inth/react/iab` subpath",
+		"Translations for 53 languages through `@inth/react/translations/<language>`"
 	],
 	"prerequisites": [
 		"React 18 or 19",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
 		"",
@@ -28,6 +28,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/react/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/react/quickstart",
-	"showCLIGeneration": false,
+	"showCLIGeneration": true,
 	"showHosting": true
 }

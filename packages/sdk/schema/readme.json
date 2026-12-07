@@ -1,5 +1,5 @@
 {
-	"title": "@inth/sdk-schema: Consent API Schemas and Types",
+	"title": "@inth/sdk-schema: Consent API schemas and types",
 	"description": "Valibot schemas and TypeScript types for the Inth consent API. The Inth backend, frontends, and Node.js SDK share them, so requests and responses match on both sides.",
 	"features": [
 		"Valibot schemas for consent API requests and responses",

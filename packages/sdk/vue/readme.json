@@ -1,18 +1,18 @@
 {
 	"title": "@inth/vue: Vue cookie banner and cookie consent management",
-	"description": "Folding ConsentBanner and consent-gated scripts for Vue 3, with consent policies you set by location, such as GDPR opt-in or CCPA opt-out. A Vue plugin with composables when you want your own design. Nuxt apps use @inth/nuxt.",
+	"description": "Vue 3 cookie banner and preference center, with consent-gated scripts and consent policies you set by location, such as GDPR opt-in or CCPA opt-out. Use the composables when you want your own design. Nuxt apps use `@inth/nuxt`.",
 	"features": [
 		"A Vue plugin for Vite apps, with `consentManifest()` to bundle your policy at build time",
-		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
+		"Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system",
 		"Composables for a fully custom design",
-		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"Folding IAB TCF 2.4 IABConsentBanner component",
+		"Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog",
+		"IAB TCF 2.4 `IABConsentBanner` component",
 		"Translations for 53 languages through `@inth/vue/translations/<language>`, or all of them through `@inth/vue/translations/all`"
 	],
 	"prerequisites": [
 		"Vue 3.5 or later",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": ["", "```bash\npnpm add @inth/vue\n```"],
 	"usage": [
@@ -23,6 +23,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/vue/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/vue/quickstart",
-	"showCLIGeneration": false,
+	"showCLIGeneration": true,
 	"showHosting": true
 }

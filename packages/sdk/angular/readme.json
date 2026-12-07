@@ -1,19 +1,19 @@
 {
 	"title": "@inth/angular: Angular cookie banner and cookie consent components",
-	"description": "Folding ConsentBanner and consent-gated scripts for Angular. Standalone components, signals, zoneless change detection, and server rendering. Use the headless state and primitives when you want your own design.",
+	"description": "Angular cookie banner and preference center for Angular 20, 21, and 22, with consent-gated scripts. Standalone components, signals, zoneless change detection, and server rendering. Use the headless state and primitives when you want your own design.",
 	"features": [
 		"Works with Angular 20, 21 and 22, zoneless or with zone.js",
 		"`provideInth()` sets up consent once; `inject(ConsentManager)` reads it as signals anywhere",
-		"A folding `ConsentBanner` (Card, Banner, or Drawer) that handles both the initial prompt and reopened settings, paired with `<inth-privacy-choices-link />` in your footer",
+		"A `ConsentBanner` (Card, Banner, or Drawer) that shows the first prompt and unfolds in place into the preference center, paired with `<inth-privacy-choices-link />` in your footer",
 		"Server rendering with `@angular/platform-server`: the banner is in the first HTML",
 		"Headless directives for switches (with Angular forms), accordions, tabs, dialogs and preference items",
 		"`*inthIfConsent` keeps content out of the DOM until the visitor agrees",
-		"Translations for 53 languages through @inth/sdk/translations"
+		"Translations for 53 languages through `@inth/angular/translations/<language>`"
 	],
 	"prerequisites": [
 		"Angular 20, 21 or 22",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": ["", "```bash\npnpm add @inth/angular\n```"],
 	"usage": [
@@ -25,6 +25,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/angular/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/angular/quickstart",
-	"showCLIGeneration": false,
+	"showCLIGeneration": true,
 	"showHosting": true
 }

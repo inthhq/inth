@@ -1,26 +1,24 @@
 {
 	"title": "@inth/svelte: Svelte and SvelteKit cookie banner and cookie consent components",
-	"description": "Folding ConsentBanner and consent-gated scripts for Svelte 5 and SvelteKit. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.",
+	"description": "Svelte and SvelteKit cookie banner and preference center for Svelte 5, with consent-gated scripts. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.",
 	"features": [
 		"Works with Svelte 5.20 and later, and SvelteKit 2 and 3",
 		"On SvelteKit, `loadConsent` resolves the policy on the server, so the banner is in the first HTML",
-		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
+		"Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system",
 		"Headless state for a fully custom design",
-		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"Translations for 53 languages through @inth/sdk/translations"
+		"Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog",
+		"Translations for 53 languages through `@inth/svelte/translations/<language>`"
 	],
 	"prerequisites": [
 		"Svelte 5.20 or later, or SvelteKit 2 or 3",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
 		"",
 		"```bash\npnpm add @inth/svelte\n```",
 		"",
-		"Import the Svelte components from `@inth/svelte`.",
-		"",
-		"To manually install, follow the [quickstart](https://inth.com/docs/sdk/svelte/quickstart)."
+		"Import the Svelte components from `@inth/svelte`."
 	],
 	"usage": [
 		"Add `consentManifest()` from `@inth/svelte/vite` to `vite.config.ts`. It downloads your policy from `VITE_INTH_PROJECT_URL` (SvelteKit: `PUBLIC_INTH_PROJECT_URL`)",
@@ -32,6 +30,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/svelte/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/svelte/quickstart",
-	"showCLIGeneration": false,
+	"showCLIGeneration": true,
 	"showHosting": true
 }

@@ -9,7 +9,7 @@
 
 The framework-agnostic cookie consent UI primitives, CSS, and theme tokens behind the Inth React, Vue, Svelte, and Astro components. Most apps get this package through a framework adapter and do not install it directly.
 
-## Key Features
+## Key features
 
 - One theme system for every Inth framework: set `--inth-*` tokens once and every consent surface follows
 - Stylesheets for plain CSS and Tailwind CSS, with a separate file for Tailwind CSS 3

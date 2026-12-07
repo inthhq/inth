@@ -1,18 +1,18 @@
 {
 	"title": "@inth/nuxt: Nuxt cookie banner and cookie consent management",
-	"description": "Folding ConsentBanner and consent-gated scripts for Nuxt 3 and 4, with consent policies you set by location, such as GDPR opt-in or CCPA opt-out. The server resolves each visitor's policy, so the banner is in the first HTML.",
+	"description": "Nuxt cookie banner and preference center for Nuxt 3 and 4, with consent-gated scripts and consent policies you set by location, such as GDPR opt-in or CCPA opt-out. The server resolves each visitor's policy, so the banner is in the first HTML.",
 	"features": [
-		"A Nuxt module: add `@inth/nuxt` to `modules` and the server resolves each visitor's policy",
-		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
+		"Add `@inth/nuxt` to `modules`, and the server resolves each visitor's policy",
+		"Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system",
 		"Auto-imported composables for a fully custom design",
-		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"Folding IAB TCF 2.4 IABConsentBanner component",
+		"Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog",
+		"IAB TCF 2.4 `IABConsentBanner` component",
 		"Static hosting with a policy bundled at build time"
 	],
 	"prerequisites": [
 		"Nuxt 3 or 4",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": ["", "```bash\npnpm add @inth/nuxt\n```"],
 	"usage": [
@@ -24,6 +24,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/nuxt/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/nuxt/quickstart",
-	"showCLIGeneration": false,
+	"showCLIGeneration": true,
 	"showHosting": true
 }

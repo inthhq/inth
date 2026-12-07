@@ -9,7 +9,7 @@
 
 Typed cookie consent translations for Inth consent banners and settings, in 53 languages.
 
-## Key Features
+## Key features
 
 - 53 languages, including all 24 official EU languages
 - Typed translation objects, so a misspelled key fails type checking

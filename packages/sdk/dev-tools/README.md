@@ -1,4 +1,4 @@
-# @inth/sdk-dev-tools: Kernel-first consent debugging
+# @inth/sdk-dev-tools: Cookie consent debugging tools
 
 <p>
 <a href="https://github.com/inthhq/inth"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=light" alt="Stars"></picture></a>
@@ -9,7 +9,7 @@
 
 Framework-neutral developer tools for inspecting Inth consent state, resolved policy, location, IAB state, kernel events, and actions.
 
-## Key Features
+## Key features
 
 - Explicit ConsentKernel binding with no global store discovery
 - Isolated state and event history for multiple providers
