@@ -1,6 +1,6 @@
 ---
 title: Consent state reference
-description: Reference for Inth consent snapshots, schema-3 commands and outbox retries, inth-v4 storage, cross-tab sync, IAB TCF mapping, and SSR hydration.
+description: Reference for Inth consent snapshots, schema-3 commands and outbox retries, inth storage, cross-tab sync, IAB TCF mapping, and SSR hydration.
 group: concepts
 ---
 
@@ -55,7 +55,7 @@ Check `resolution.status === 'matched'` before reading `policy` or `policyRule`.
 Every browser session generates a `sub_...` subject ID in `snapshot.subject.subjectId`:
 
 - **Before the first choice.** Lives in memory only. Inth writes no consent or subject cookie or `localStorage` entry pre-choice. When a banner experiment is configured, its assigned arm is the exception and is written to `inth-experiment-v1` once the banner renders.
-- **After the first choice.** Persists in `inth-v4` across reloads and server renders.
+- **After the first choice.** Persists in `inth` across reloads and server renders.
 - **After clearing.** `clearRecords()` drops stored records and bumps the outbox clear generation. Call `set.subjectId(null)` to issue a fresh subject ID.
 
 ## When a choice is saved
@@ -65,7 +65,7 @@ Choices update local state in the click task, persist immediately, and queue in 
 | Step | Timing | Action |
 | --- | --- | --- |
 | 1 | Click task | Updates `effectivePermissions` and `explicitChoice`, fires `onChoiceRecorded` and `onPermissionsChanged`, updates gated scripts/embeds/network rules, and closes `ConsentBanner`. |
-| 2 | Immediate write | Writes the schema-3 record to `inth-v4` in `localStorage` and as a compact cookie (`<= 1,024` bytes), plus an `inth` v3 compatibility copy for legacy readers. |
+| 2 | Immediate write | Writes the schema-3 record to `inth` in `localStorage` and as a compact cookie (`<= 1,024` bytes). |
 | 3 | Outbox enqueue | Appends the command to `inth-outbox-v2` with a per-act `idempotencyKey`, `requestId`, `expectedRevision`, and `shown` coordinates (artifact, policy, territory, age, language, revisions). |
 | 4 | Network batch | One tab acquires the sender lock and posts up to 20 commands (`<= 32 KiB`) to `POST /v1/consent/commands` with `keepalive: true`. |
 | 5 | Settlement | Applies the server's confirmed `state` and JWS receipts, removes settled acts from `inth-outbox-v2`, and resolves pending save promises. |
@@ -88,22 +88,21 @@ When `user: { externalId, identityToken }` is present, Inth queries `POST /v1/co
 
 | Key | Location | Purpose |
 | --- | --- | --- |
-| `inth-v4` | `localStorage` + Cookie | Full JSON state in `localStorage`; compact cookie (`v=4&r=&p=&g=&o=&x=&t=`, max 1,024 bytes) for SSR first paint. |
+| `inth` | `localStorage` + Cookie | Full v4 JSON state in `localStorage`; compact cookie (`v=4&r=&p=&g=&o=&x=&t=&s=`, max 1,024 bytes) for SSR first paint and cross-subdomain subject adoption. Configurable via `storageConfig.storageKey` and `cookieName`. Legacy v3 `inth`, `c15t`, and `privacy-consent-storage` records are read lazily only when present. |
 | `inth-outbox-v2` | `localStorage` | Append-only queue of unsent commands, stream watermarks, and clear generation. |
 | `inth-init-policy` | `localStorage` | Last `/v1/consent/init` view for returning visitors (used up to 7 days or `validUntil` so returning pages start immediately and survive `/init` failures). Written only once a choice exists. |
-| `inth` | `localStorage` + Cookie | v3 compatibility copy written after confirmed choices so older v1/c15t readers on the same site still read decisions. Legacy `c15t` and `privacy-consent-storage` keys are read lazily only when present. |
 | `inth-experiment-v1` | `localStorage` (cookie fallback) | Assigned banner experiment `{ id, arm }` when Inth assigns the arm. |
 | `inth-journey-v1` | `sessionStorage` | Tab-scoped journey ID when `journey: 'tab'` is configured. |
 
-If the `inth-v4` cookie would exceed 1,024 bytes, the encoder falls back to `o=*` (per-operation deltas unanswered/closed) and then `x=*` (all optional operations restricted) so SSR always fails closed.
+If the `inth` cookie would exceed 1,024 bytes, the encoder falls back to `o=*` (per-operation deltas unanswered/closed), then `x=*` (all optional operations restricted), and then omits `s=` so SSR always fails closed.
 
 ## Keep open tabs in step
 
-Same-origin tabs share `inth-v4` and `inth-outbox-v2`. A choice, opt-out, or clear in one tab updates `effectivePermissions` and fires `onPermissionsChanged` in every open tab without reloading.
+Same-origin tabs share `inth` and `inth-outbox-v2`. A choice, opt-out, or clear in one tab updates `effectivePermissions` and fires `onPermissionsChanged` in every open tab without reloading.
 
 | Event | Reconciliation action |
 | --- | --- |
-| `storage` | Reloads `inth-v4` and `inth-outbox-v2` on same-origin `localStorage` changes. |
+| `storage` | Reloads `inth` and `inth-outbox-v2` on same-origin `localStorage` changes. |
 | `visibilitychange` | Reconciles storage when the tab becomes visible. |
 | `focus` | Reconciles storage when the window regains focus. |
 | `online` | Retries failed init and drains queued outbox commands. |
@@ -128,5 +127,5 @@ Any script, iframe, or network rule naming `vendorId` or IAB purposes runs only 
 ## Server hydration
 
 - Forward server helper outputs unchanged to your provider. Copying an opt-out permission into a saved choice invents a grant.
-- When SSR reads `inth-v4`, the cookie stays authoritative on first paint and unconfirmed legacy grants never open SSR gates.
+- When SSR reads `inth`, the cookie stays authoritative on first paint and unconfirmed legacy grants never open SSR gates.
 - Existing `c15t` v2 cookies work without a startup rewrite; legacy record readers load lazily only when a legacy record is present. See [keeping visitors' existing choices](/docs/migrate-from-c15t#keep-visitors-existing-choices).

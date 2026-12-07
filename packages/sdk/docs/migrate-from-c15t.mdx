@@ -242,15 +242,15 @@ import { posthog } from '@inth/integrations/posthog';
 
 ## Keep visitors' existing choices
 
-`@inth/*` stores schema-3 choices under the `inth-v4` cookie and `localStorage` key (plus an `inth` v3 compatibility copy after confirmed choices) and lazily reads existing `c15t` v2 records as a fallback when no `inth-v4` record exists. It does not rewrite legacy records on load; the visitor's next action writes `inth-v4`.
+`@inth/*` stores schema-3 choices under the `inth` cookie and `localStorage` key (or your configured `storageConfig.storageKey`) and lazily reads existing `c15t` v2 and legacy v3 `inth` records as a fallback when no v4 record exists. Legacy records stay intact while the initial `/state` request is outstanding; after `/state` confirms (or when the visitor makes a new choice), `@inth/*` writes the v4 record under `inth` without modifying `c15t`.
 
-A v2 denial keeps blocking its category, and a v2 grant stays valid until policy expiry or a policy change. If v2 used a custom `storageConfig.storageKey`, pass that same name to `storageConfig.storageKey` in the browser so client hydration reads the existing record. Pages Router server first paint currently reads the default `inth-v4` cookie rather than a custom `cookieName`. Do not copy permissions into new records yourself.
+A v2 denial keeps blocking its category, and a v2 grant stays valid until policy expiry or a policy change. If v2 used a custom `storageConfig.storageKey`, pass that same name to `storageConfig.storageKey` in the browser and `cookieName` on the server so hydration and first paint read the existing record. Do not copy permissions into new records yourself.
 
 ## Verify the migration
 
 1. Run your typecheck and production build (`next build && next start` or `vite build && vite preview`) and resolve every `TODO(c15t v3)` comment.
 2. Load the built app with a pre-migration `c15t` cookie from v2. Confirm `ConsentBanner` stays closed when that choice still applies and rejected categories stay blocked.
-3. Open a private window with DevTools **Network** open. Confirm vendor requests wait for consent, start after you accept, and stay absent after you click **Reject All** and reload. Confirm choices post to `POST /v1/consent/commands` and persist in `inth-v4`.
+3. Open a private window with DevTools **Network** open. Confirm vendor requests wait for consent, start after you accept, and stay absent after you click **Reject All** and reload. Confirm choices post to `POST /v1/consent/commands` and persist in `inth`.
 4. Reopen settings from your footer link, trigger, or `#inth-preferences` link, toggle a category, save, and confirm the vendor loads or reloads off.
 
 See [Verify consent](/docs/guides/verify-consent) for the full release checklist.

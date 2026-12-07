@@ -103,6 +103,7 @@ export {
 	decodeRecordV4,
 	decodeRecordV4Cookie,
 	encodeRecordV4Cookie,
+	resolveRecordKey,
 } from './record-v4.model';
 export {
 	type KeyValueStore,

@@ -22,10 +22,9 @@ import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
 import {
+	isRecordV4CookieValue,
 	OUTBOX_V2_KEY,
-	RECORD_V4_KEY,
-	resolveStorageKeys,
-	storageKeyFamilies,
+	resolveRecordKey,
 } from '../libs/storage-keys';
 import { removeStoredVendorChoice } from '../libs/stored-vendor-choice.store';
 import {
@@ -45,7 +44,6 @@ import {
 import {
 	hasLegacyNames,
 	legacyReaders,
-	v3SubjectOf,
 } from '../session/legacy-read/legacy-readers';
 import type { LegacyReaders } from '../session/legacy-read/legacy-readers';
 import { getKernelSession } from '../session/session-kernel-bridge';
@@ -113,66 +111,52 @@ const isManifestDebugMode = (mode: ConsentRuntimeOptions['mode']): boolean =>
 	((typeof mode === 'object' && 'type' in mode && mode.type === 'manifest') ||
 		(typeof mode === 'function' && mode.kind === 'manifest'));
 
+const hasConfirmedV4RecordInStorage = (recordKey: string): boolean => {
+	const raw = window.localStorage.getItem(recordKey);
+	if (raw === null) {
+		return false;
+	}
+	const record = JSON.parse(raw) as {
+		clearGen?: unknown;
+		server?: unknown;
+		subject?: { subjectId?: unknown };
+		v?: unknown;
+	} | null;
+	const outbox = JSON.parse(
+		window.localStorage.getItem(OUTBOX_V2_KEY) ?? 'null'
+	) as { clearGen?: unknown } | null;
+	return (
+		record?.v === 4 &&
+		typeof record.subject?.subjectId === 'string' &&
+		record.server !== null &&
+		record.server !== undefined &&
+		Number(record.clearGen ?? 0) >= Number(outbox?.clearGen ?? 0)
+	);
+};
+
 /**
- * Whether the only legacy record stored is the v3 copy this SDK writes of a
- * record the server confirmed (§3.8), as on every returning visit after a
- * choice. Hydrating it changes nothing: the session imports v3 records only
- * while its record holds no server state, and the copy names the subject
- * the record does, which the session restores anyway. So the runtime inits
- * without loading the readers.
- *
- * Anything else counts as a record to read: another legacy name in any
- * family, a copy of another subject or format, a record without server
- * state, or one a clear the outbox knows of has made stale.
+ * Whether storage already holds a current v4 record (confirmed server state
+ * in localStorage, or a v4 cookie carrying `s=<subjectId>`). When true,
+ * leftover `c15t` / `privacy-consent-storage` fallback records must not
+ * override the visitor's current v4 subject or decisions.
  */
-const isOwnV3CopyOnly = function isOwnV3CopyOnly(
+const hasCurrentV4Identity = function hasCurrentV4Identity(
 	storageConfig: StorageConfig | undefined
 ): boolean {
-	const keys = resolveStorageKeys(storageConfig);
+	const recordKey = resolveRecordKey(storageConfig);
 	try {
-		const cookies = document.cookie;
-		const { localStorage } = window;
-		const stored = (key: string) =>
-			readCookieValueFromHeader(cookies, key) !== undefined ||
-			localStorage.getItem(key) !== null;
-		// The configured family comes first; its consent name holds the copy.
-		const others = storageKeyFamilies(keys).flatMap((family, index) => [
-			...(index === 0 ? [] : [family.consent]),
-			family.cookieMiss,
-			family.epoch,
-			family.optOut,
-			family.optOutCategories,
-			family.vendors,
-		]);
-		if (others.some(stored)) {
-			return false;
+		if (hasConfirmedV4RecordInStorage(recordKey)) {
+			return true;
 		}
-		const record = JSON.parse(
-			localStorage.getItem(RECORD_V4_KEY) ?? 'null'
-		) as {
-			clearGen?: unknown;
-			server?: unknown;
-			subject?: { subjectId?: unknown };
-		} | null;
-		const outbox = JSON.parse(
-			localStorage.getItem(OUTBOX_V2_KEY) ?? 'null'
-		) as { clearGen?: unknown } | null;
-		const subjectId = record?.subject?.subjectId;
-		if (
-			typeof subjectId !== 'string' ||
-			record?.server === null ||
-			record?.server === undefined ||
-			Number(record.clearGen ?? 0) < Number(outbox?.clearGen ?? 0)
-		) {
-			return false;
-		}
-		const copies = [
-			readCookieValueFromHeader(cookies, keys.consent),
-			localStorage.getItem(keys.consent),
-		].filter((value) => value !== null && value !== undefined);
+	} catch {
+		// Malformed or unreadable localStorage must not block the cookie check.
+	}
+	try {
+		const cookie = readCookieValueFromHeader(document.cookie, recordKey);
 		return (
-			copies.length > 0 &&
-			copies.every((value) => v3SubjectOf(value) === subjectId)
+			cookie !== undefined &&
+			isRecordV4CookieValue(cookie) &&
+			/(?:&|%26)s(?:=|%3D)[^&]/u.test(cookie)
 		);
 	} catch {
 		return false;
@@ -450,13 +434,16 @@ export const buildSessionRuntime = function buildSessionRuntime(
 					typeof persistenceOption === 'object' && persistenceOption.now
 						? persistenceOption.now()
 						: Date.now();
-				// A first visit stores no legacy record, and a returning visitor
-				// only this SDK's own v3 copy: the readers stay unloaded.
-				if (
+				// A first visit or returning v4 visit skips legacy consent fallback
+				// records (so a leftover `c15t` cookie never overrides the current v4
+				// subject); only pending vendor denials still hydrate alongside v4.
+				const hasV4 = !skipHydration && hasCurrentV4Identity(storageConfig);
+				const needsLegacy =
 					!skipHydration &&
-					hasLegacyNames(storageConfig) &&
-					!isOwnV3CopyOnly(storageConfig)
-				) {
+					(hasV4
+						? hasLegacyNames(storageConfig, ['vendors'])
+						: hasLegacyNames(storageConfig));
+				if (needsLegacy) {
 					const startedAs = starts;
 					const hydrate = (readers: LegacyReaders) => {
 						if (disposed || !started || startedAs !== starts) {
@@ -464,7 +451,13 @@ export const buildSessionRuntime = function buildSessionRuntime(
 						}
 						const legacy = readLegacyV3Hydration(readers, storageConfig, now);
 						if (legacy) {
-							kernel.hydrate(legacy);
+							if (hasV4) {
+								if (legacy.vendorChoice) {
+									kernel.hydrate({ vendorChoice: legacy.vendorChoice });
+								}
+							} else {
+								kernel.hydrate(legacy);
+							}
 						}
 						if (legacy?.vendorChoice) {
 							// The kernel drops the kept refusals on "Accept all" and

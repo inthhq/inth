@@ -36,7 +36,7 @@ import type {
  */
 import type { InthProviderMode } from '../provider';
 
-const TEST_RECORD_V4_KEY = 'inth_test_v4';
+const TEST_RECORD_V4_KEY = 'inth-test-v4';
 
 const DEFAULT_V3_STORAGE_NAMES = [
 	'inth',

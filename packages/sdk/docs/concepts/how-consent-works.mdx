@@ -11,7 +11,7 @@ On every page load, Inth evaluates your project's policy, the visitor's stored c
 Inth computes permissions from three inputs:
 
 1. **Your project's policy.** Inth matches the visitor's territory and age input to a policy rule. The rule sets whether optional categories start denied under `opt-in` or allowed under `opt-out`, and what the first layer shows.
-2. **The visitor's stored choice.** Inth reads the `inth-v4` cookie and `localStorage` entry (falling back to legacy `inth` or `c15t` records when no v4 record exists).
+2. **The visitor's stored choice.** Inth reads the `inth` cookie and `localStorage` entry (falling back to legacy v3 `inth` or `c15t` records when no v4 record exists).
 3. **Live privacy signals.** Inth reads browser signals such as Global Privacy Control (GPC) on every evaluation.
 
 The result is a map of **permissions**, one boolean per category. Components, script loaders, iframe gates, and network rules read those permissions. While the policy loads, or if resolution fails, every optional category stays denied.
@@ -66,7 +66,7 @@ A recorded opt-out survives reloads and policy changes, even after GPC turns off
 When a visitor clicks Accept, Reject, Save, or an opt-out link, Inth runs five steps:
 
 1. Updates `effectivePermissions` and closes `ConsentBanner` in the same click so gated scripts, embeds, and network rules react right away.
-2. Writes the record to `inth-v4` in `localStorage` and a compact SSR cookie (max 1,024 bytes), plus an `inth` v3 compatibility copy.
+2. Writes the record to `inth` in `localStorage` and a compact SSR cookie (max 1,024 bytes).
 3. Appends the command to `inth-outbox-v2` and posts batches to `POST /v1/consent/commands` with `keepalive: true` (up to 20 commands, 32 KiB). Grants, refusals, withdrawals, notices, opt-outs, signals, and lifts all use `/v1/consent/commands`.
 4. Applies confirmed `state` and receipts from the response; failed or interrupted sends replay on the next page load or reconnect.
 5. Reloads the page if a previously allowed category or vendor was revoked (waiting up to 1 second for in-flight commands). Set `reloadOnConsentRevoked: false` to handle cleanup yourself.
@@ -81,5 +81,5 @@ Every command batch records what the visitor saw (`shown`, policy hash, artifact
 
 - [Policies](/docs/concepts/policies): Configure regional opt-in, opt-out, IAB, and notice rules.
 - [Consent categories](/docs/concepts/consent-categories): Map scripts and embeds to categories and narrow choice controls.
-- [Consent state reference](/docs/concepts/consent-state): Inspect the snapshot shape, `inth-v4` storage, `inth-outbox-v2` retries, IAB mapping, and tab sync.
+- [Consent state reference](/docs/concepts/consent-state): Inspect the snapshot shape, `inth` storage, `inth-outbox-v2` retries, IAB mapping, and tab sync.
 - [Choose your setup](/docs/concepts/choose-your-setup): Pick the SDK setup for your framework and hosting.

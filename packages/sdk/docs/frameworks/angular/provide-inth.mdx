@@ -58,7 +58,7 @@ other option is optional.
 | `clearOnRevocation` | `ClearOnRevocationConfig` | off | Deletes first-party cookies and storage entries when their category is withdrawn. See [clear on revocation](./clear-on-revocation). Read once. |
 | `overrides` | `{ country?, region?, language?, gpc? }` | none | Forces the location, language or Global Privacy Control signal the policy resolves for. |
 | `user` | `User` | none | Identity sent with the policy request and every saved choice. Changing it to none signs the user out; see [Sign-out and auth loading](#sign-out-and-auth-loading). |
-| `storageConfig` | `StorageConfig` | cookie and key `inth-v4` | Storage options for the policies session. Read once. |
+| `storageConfig` | `StorageConfig` | cookie and key `inth` | Storage options for the policies session. Read once. |
 | `persistence` | `boolean` or options | `true` | `false` keeps choices in memory only. Read once. |
 | `contract` | `policies(options)` | `policies()` | Policies session options such as `onIdentityTokenExpired`, `transport`, `policy`, or `age`. |
 | `experiment` | `ConsentExperiment` | none | A presentation A/B test. The assigned arm merges over `presentation` and `theme`. Read once. |

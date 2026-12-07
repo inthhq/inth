@@ -16,7 +16,7 @@ Server-rendered frameworks default to `manifest()`. Their build integration down
 - Nuxt and Astro: built into `@inth/nuxt` and `@inth/astro`
 - Angular SSR: `provideInthServer()` from `@inth/angular/ssr` via `manifest()` or `createConsentRoute()`
 
-At request time, your server matches the visitor's territory and age cell against the local manifest table, reads immutable wording cached by `(templateSet, language)` from `/v1/consent/wording`, evaluates the `inth-v4` cookie and live `Sec-GPC` header, and emits first-paint HTML with no `/v1/consent/init` round trip. Visitor choices post to `POST /v1/consent/commands` with `keepalive: true`.
+At request time, your server matches the visitor's territory and age cell against the local manifest table, reads immutable wording cached by `(templateSet, language)` from `/v1/consent/wording`, evaluates the `inth` cookie and live `Sec-GPC` header, and emits first-paint HTML with no `/v1/consent/init` round trip. Visitor choices post to `POST /v1/consent/commands` with `keepalive: true`.
 
 Rebuild after editing policies, wording, or vendors in Inth, or switch to `manifest({ source: 'runtime' })` when edits must ship without a rebuild.
 
@@ -36,7 +36,7 @@ Inth splits browser code into a small Wave 0 boot shell and deferred Wave 2 chun
 - **Zero Valibot in browser bundles.** Schema-3 browser runtimes validate wire payloads with lightweight structural checks from `@inth/sdk/schema/v3-wire`, keeping Valibot and its schemas out of client JavaScript.
 - **Lazy testing transport.** The in-memory `testing()` transport, policy compiler, and stock translations load through `lazyTransport()` via dynamic `import()`, keeping roughly 230 KB of decoded test code out of production engine bundles.
 - **Lazy script loader.** `useScriptLoader` holds the script loader chunk until the snapshot actually permits at least one registered script to run. Meanwhile, `declareScripts` registers script categories and vendors up front so `ConsentBanner` still asks for the right categories. Always-load scripts, `necessary` scripts, and pre-permitted scripts load immediately without waiting.
-- **Lazy legacy record readers.** Roughly 31 KB of legacy v3 and `c15t` record codecs load via `import()` only when a legacy cookie or `localStorage` entry is present and needs import. Returning visitors who already hold a confirmed `inth-v4` record skip loading those readers completely.
+- **Lazy legacy record readers.** Roughly 31 KB of legacy v3 and `c15t` record codecs load via `import()` only when a legacy cookie or `localStorage` entry is present and needs import. Returning visitors who already hold a confirmed v4 record under `inth` skip loading those readers completely.
 
 ## Optional runtime tuning
 

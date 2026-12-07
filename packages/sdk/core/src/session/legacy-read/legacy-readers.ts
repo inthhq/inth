@@ -18,6 +18,9 @@
 import type { StorageConfig } from '../../libs/cookie';
 import { readCookieValueFromHeader } from '../../libs/cookie/read-cookie-value-from-header';
 import {
+	isRecordV4CookieValue,
+	isRecordV4JsonValue,
+	resolveRecordKey,
 	resolveStorageKeys,
 	storageKeyFamilies,
 } from '../../libs/storage-keys';
@@ -56,17 +59,29 @@ export const hasLegacyNames = function hasLegacyNames(
 	storageConfig: StorageConfig | undefined,
 	names: readonly LegacyName[] = LEGACY_RECORD_NAMES
 ): boolean {
+	const recordKey = resolveRecordKey(storageConfig);
 	const keys = storageKeyFamilies(resolveStorageKeys(storageConfig)).flatMap(
 		(family) => names.map((name) => family[name])
 	);
 	try {
 		const cookies = document.cookie;
 		if (
-			keys.some((key) => readCookieValueFromHeader(cookies, key) !== undefined)
+			keys.some((key) => {
+				const value = readCookieValueFromHeader(cookies, key);
+				return (
+					value !== undefined &&
+					!(key === recordKey && isRecordV4CookieValue(value))
+				);
+			})
 		) {
 			return true;
 		}
-		return keys.some((key) => window.localStorage.getItem(key) !== null);
+		return keys.some((key) => {
+			const value = window.localStorage.getItem(key);
+			return (
+				value !== null && !(key === recordKey && isRecordV4JsonValue(value))
+			);
+		});
 	} catch {
 		return true;
 	}

@@ -48,7 +48,6 @@ import {
 	firstPaintGateView,
 	firstPaintHas,
 	firstPaintPayload,
-	RECORD_V4_KEY,
 	resolveFirstPaint,
 	serverInitOf,
 	TEST_RECORD_V4_KEY,
@@ -701,12 +700,7 @@ export const buildBannerRevealScript = function buildBannerRevealScript(
 	testId: 'consent-banner' | 'iab-consent-banner'
 ): string {
 	const stored = storedChoiceNames(storageConfig);
-	const names = [
-		RECORD_V4_KEY,
-		TEST_RECORD_V4_KEY,
-		...stored.choice,
-		...stored.notice,
-	];
+	const names = [TEST_RECORD_V4_KEY, ...stored.choice, ...stored.notice];
 	const json = JSON.stringify(names).replace(/</gu, '\\u003c');
 	return `(function(){try{if((${STORED_NAMES_CHECK})(${json}))return;var root=document.querySelector('[data-testid="${testId}-root"][hidden]'),overlay=document.querySelector('[data-testid="${testId}-overlay"][hidden]');if(root){root.hidden=false;root.setAttribute('data-inth-visible','true');if(overlay)overlay.hidden=false}}catch(e){}})();`;
 };

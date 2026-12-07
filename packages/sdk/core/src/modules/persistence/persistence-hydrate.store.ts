@@ -12,6 +12,12 @@ import type { HydrationRecords } from '../../consent-kernel.model';
  */
 import type { ConsentSubject } from '../../consent-record/types';
 import type { InternalKernel } from '../../kernel/kernel-internals.model';
+import { readCookieValueFromHeader } from '../../libs/cookie/read-cookie-value-from-header';
+import {
+	isRecordV4CookieValue,
+	resolveRecordKey,
+	v4CookieSubjectOf,
+} from '../../libs/storage-keys';
 import {
 	noticeSinceEpoch,
 	optOutSinceEpoch,
@@ -446,6 +452,39 @@ const composeFromCookieHeader = function composeFromCookieHeader(
 	storageConfig: StorageConfig | undefined,
 	now: number
 ): StoredRecords {
+	const rawRecordCookie = readCookieValueFromHeader(
+		cookieHeader,
+		resolveRecordKey(storageConfig)
+	);
+	if (rawRecordCookie !== undefined && isRecordV4CookieValue(rawRecordCookie)) {
+		const v4SubjectId = v4CookieSubjectOf(rawRecordCookie);
+		const accountLayer = readStoredAccountLayerFromCookieHeader(
+			cookieHeader,
+			storageConfig
+		);
+		const records: HydrationRecords = {
+			choice: null,
+			noticeDismissal: null,
+			optOut: null,
+			subject: v4SubjectId === undefined ? null : { subjectId: v4SubjectId },
+			vendorChoice: null,
+		};
+		if (accountLayer !== null) {
+			records.accountLayer = accountLayer;
+		}
+		return {
+			candidates: [],
+			epoch: 0,
+			found: v4SubjectId !== undefined || accountLayer !== null,
+			iab: null,
+			noticeSubject: null,
+			optOutSubject: null,
+			recordedSubjectId: v4SubjectId ?? null,
+			records,
+			subjectCarrier: v4SubjectId === undefined ? null : 'choice',
+			vendorSubject: null,
+		};
+	}
 	const stored = composeRecords(
 		readStoredConsentRecordFromCookieHeader(cookieHeader, storageConfig, now),
 		readStoredNoticeDismissalFromCookieHeader(cookieHeader, storageConfig, now),

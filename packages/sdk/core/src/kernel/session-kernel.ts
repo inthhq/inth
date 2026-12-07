@@ -56,6 +56,7 @@ import {
 	C15T_STORAGE_KEY,
 	OUTBOX_V2_KEY,
 	RECORD_V4_KEY,
+	resolveRecordKey,
 	STORAGE_KEY,
 	STORAGE_KEY_V2,
 	TEST_OUTBOX_V2_KEY,
@@ -1297,10 +1298,10 @@ const hasCleanFirstPaintStorage = function hasCleanFirstPaintStorage(
 			return false;
 		}
 		if (paint.firstLayer === 'choice') {
+			const recordKey = resolveRecordKey(config.session.storageConfig);
 			return (
-				window.localStorage.getItem(RECORD_V4_KEY) === null &&
-				readCookieValueFromHeader(document.cookie, RECORD_V4_KEY) ===
-					undefined &&
+				window.localStorage.getItem(recordKey) === null &&
+				readCookieValueFromHeader(document.cookie, recordKey) === undefined &&
 				!hasLegacyNames(config.session.storageConfig)
 			);
 		}

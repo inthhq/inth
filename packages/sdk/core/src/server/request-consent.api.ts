@@ -63,6 +63,7 @@ import type {
 	KernelConfig,
 } from '../consent-kernel.model';
 import type { StorageConfig } from '../libs/cookie/cookie.model';
+import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import { registrableRootDomainOf } from '../libs/cookie/registrable-domain';
 import { experimentArmRef } from '../libs/experiment';
 import type { ExperimentState, ServerExperiment } from '../libs/experiment';
@@ -82,6 +83,11 @@ import type {
 } from '../libs/manifest-cache-runtime';
 import { fetchCachedManifest } from '../libs/manifest-cache-runtime.api';
 import { resolveSessionReportProjectUrl } from '../libs/session-report.model';
+import {
+	isRecordV4CookieValue,
+	resolveRecordKey,
+	storedValueShowsChoice,
+} from '../libs/storage-keys';
 import { trimSlash } from '../libs/trim-slash';
 import { warnManifestFallback } from '../libs/warn-manifest-fallback';
 import {
@@ -570,6 +576,7 @@ const startServerJourney = function startServerJourney(
 	options: ResolveRequestConsentOptions,
 	mode: RequestConsentMode | undefined,
 	base: RequestConsentState,
+	hasStoredV4Choice: boolean,
 	read: () => { domain: string | undefined; speculative: boolean }
 ): SessionJourney | null | undefined {
 	if (options.shared || !mode || mode === 'offline') {
@@ -597,7 +604,9 @@ const startServerJourney = function startServerJourney(
 		scope: 'page',
 		// A persisted answer: a choice or a notice dismissal.
 		storedChoice: Boolean(
-			base.initialRecords?.choice || base.initialRecords?.noticeDismissal
+			base.initialRecords?.choice ||
+			base.initialRecords?.noticeDismissal ||
+			hasStoredV4Choice
 		),
 	};
 	if (domain) {
@@ -639,6 +648,27 @@ interface InitRequestRules {
 	relayRequest?: boolean;
 }
 
+const hasStoredV4CookieChoice = (
+	options: ResolveRequestConsentOptions
+): boolean => {
+	if (options.shared) {
+		return false;
+	}
+	const requestCookie =
+		options.request.cookie ??
+		readHeader(options.request.headers, 'cookie') ??
+		undefined;
+	const raw = readCookieValueFromHeader(
+		requestCookie,
+		resolveRecordKey(options.storage)
+	);
+	return (
+		raw !== undefined &&
+		isRecordV4CookieValue(raw) &&
+		storedValueShowsChoice(raw, 'cookie')
+	);
+};
+
 /**
  * {@link resolveRequestConsent}, telling `onHostedAnswer` what a hosted
  * `/v1/consent/init` answered.
@@ -662,10 +692,17 @@ const resolveRequest = async function resolveRequest(
 			requestUrl: options.request.url,
 			trustForwardedHeaders: trust,
 		});
-	const journey = startServerJourney(options, mode, base, () => ({
-		domain: journeyDomainFrom(requestOrigin()),
-		speculative: isSpeculativeRequest(readVisitorHeaders()),
-	}));
+	const hasStoredV4Choice = hasStoredV4CookieChoice(options);
+	const journey = startServerJourney(
+		options,
+		mode,
+		base,
+		hasStoredV4Choice,
+		() => ({
+			domain: journeyDomainFrom(requestOrigin()),
+			speculative: isSpeculativeRequest(readVisitorHeaders()),
+		})
+	);
 	const carry = function carry(
 		state: RequestConsentState
 	): RequestConsentState {
@@ -701,7 +738,10 @@ const resolveRequest = async function resolveRequest(
 	// choice: a visitor who already chose is not shown the banner, so is
 	// not counted toward the arm.
 	const arm =
-		options.experiment && !options.shared && !base.initialRecords?.choice
+		options.experiment &&
+		!options.shared &&
+		!base.initialRecords?.choice &&
+		!hasStoredV4Choice
 			? experimentArmRef(options.experiment)
 			: undefined;
 	const isOwnRoute = function isOwnRoute(absolute: string): boolean {

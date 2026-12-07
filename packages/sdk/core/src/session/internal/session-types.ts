@@ -643,7 +643,8 @@ export interface ConsentSessionOptions {
 	storageEvents?: StorageEventTarget | null;
 	/**
 	 * `storage.writeV3Projection` (§3.8): also write a conservative v3
-	 * envelope for v1 SDKs on the same site. Default true; never in a test session.
+	 * envelope under a separate `v3StorageKey` for v1 SDKs on the same site.
+	 * Defaults to false; never in a test session and never over `recordKey`.
 	 */
 	writeV3Projection?: boolean;
 	/** The v3 consent key the projection writes (the site's `storageKey`). */
@@ -1118,6 +1119,8 @@ export interface Core {
 	importRestrictions: Act[];
 	/** The v3 records the site supplied predate a clear (one whose cleanup never finished, or one made since): never imported. */
 	v3Void: boolean;
+	/** Initial `importV3OnStart` has not yet run for `options.v3`; keeps an unmigrated legacy record under `recordKey` intact until it does. */
+	v3Pending: boolean;
 	legacyDecisions: StoredStateV4['decisions'];
 	stateConfirmed: boolean;
 	awaiting: Set<Scope>;

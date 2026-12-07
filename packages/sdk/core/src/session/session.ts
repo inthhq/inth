@@ -48,11 +48,7 @@ import type {
 } from './internal/session-types';
 import { EMPTY_STATE } from './internal/session-types';
 import { createOutbox, OUTBOX_V2_KEY, TEST_OUTBOX_V2_KEY } from './outbox';
-import {
-	emptyRecordV4,
-	RECORD_V4_KEY,
-	TEST_RECORD_V4_KEY,
-} from './record-v4.model';
+import { emptyRecordV4, resolveRecordKey } from './record-v4.model';
 import {
 	createTabLock,
 	defaultLocks,
@@ -104,6 +100,9 @@ const SESSION_HOOKS: SessionHooks = {
 	watchOpenActs,
 };
 
+const hasV3Records = (v3: ConsentSessionOptions['v3']): boolean =>
+	Boolean(v3?.envelope || v3?.vendors || v3?.optOut);
+
 export const createConsentSession = function createConsentSession(
 	options: ConsentSessionOptions
 ): ConsentSession {
@@ -133,7 +132,7 @@ export const createConsentSession = function createConsentSession(
 	const store =
 		options.storage === undefined ? defaultStorage() : options.storage;
 	const outboxKey = test ? TEST_OUTBOX_V2_KEY : OUTBOX_V2_KEY;
-	const recordKey = test ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
+	const recordKey = resolveRecordKey(sessionOptions.storageConfig, test);
 	const transport = transportFor(options);
 	const clock = options.clock ?? createSessionClock();
 	const uuid = options.uuid ?? generateUuidV7;
@@ -326,6 +325,7 @@ export const createConsentSession = function createConsentSession(
 		unlisten: null,
 		unrecorded: new Map(),
 		uuid,
+		v3Pending: hasV3Records(sessionOptions.v3),
 		v3Void: false,
 		view: null,
 		viewValidUntil: null,

@@ -22,7 +22,7 @@ Remove duplicate loaders before testing: raw `<script>` tags, framework analytic
 | --- | --- |
 | Fresh opt-in visit | `ConsentBanner` appears. Filter **Network** by each optional vendor domain and confirm zero requests. |
 | Click Reject | `ConsentBanner` closes and a `POST /v1/consent/commands` request records the refusal. Optional vendor domains still show zero requests. |
-| Reload and open a new tab | `ConsentBanner` stays closed and vendor domains stay silent. DevTools **Application** shows an `inth-v4` cookie and `inth-v4` `localStorage` entry (plus an `inth` compatibility copy). |
+| Reload and open a new tab | `ConsentBanner` stays closed and vendor domains stay silent. DevTools **Application** shows an `inth` cookie and `inth` `localStorage` entry. |
 | Open preferences from your footer link | `ConsentBanner` reopens directly in its settings view with rejected categories toggled off. For a policy with an opt-out right, confirm the footer link shows that right's title. When the right sets `icon: 'ca-privacy-options'`, as California's stock policy does, confirm the opt-out icon follows the label text. For an opt-in policy with no opt-out right and no persistent right, confirm the footer link shows the generic privacy-choices label. For an opt-in policy with one persistent right and no opt-out right, confirm the footer link shows that right's title. |
 | Enable one category and save | `POST /v1/consent/commands` records the grant and only vendors in that category make network requests. Other categories stay silent. |
 | Revoke that category and save | `POST /v1/consent/commands` records the withdrawal, the page reloads (unless `reloadOnConsentRevoked: false`), and the revoked vendor does not load after reload. |

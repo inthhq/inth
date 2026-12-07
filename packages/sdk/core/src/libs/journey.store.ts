@@ -12,6 +12,7 @@ import {
 	C15T_JOURNEY_STORAGE_KEY,
 	JOURNEY_STORAGE_KEY,
 	storedChoiceNames,
+	storedValueShowsChoice,
 } from './storage-keys';
 
 /**
@@ -237,11 +238,27 @@ export const hasStoredConsentRecord = function hasStoredConsentRecord(
 	} catch {
 		// Cookies blocked; localStorage may still answer.
 	}
-	if (names.some((name) => Boolean(readCookieValueFromHeader(cookies, name)))) {
+	if (
+		names.some((name) => {
+			const value = readCookieValueFromHeader(cookies, name);
+			return (
+				value !== undefined &&
+				value !== '' &&
+				storedValueShowsChoice(value, 'cookie')
+			);
+		})
+	) {
 		return true;
 	}
 	try {
-		return names.some((name) => window.localStorage.getItem(name) !== null);
+		return names.some((name) => {
+			const value = window.localStorage.getItem(name);
+			return (
+				value !== null &&
+				value !== '' &&
+				storedValueShowsChoice(value, 'localStorage')
+			);
+		});
 	} catch {
 		return false;
 	}

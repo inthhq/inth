@@ -563,12 +563,16 @@ const sharedCookieNeedsStateFetch = function sharedCookieNeedsStateFetch(
 	core: Core,
 	withoutMirror: boolean
 ): boolean {
-	if (!core.sharedProperty) {
-		return false;
-	}
 	const raw = readSharedRecordCookie(core);
 	if (raw === null || raw === '') {
 		return false;
+	}
+	if (!core.sharedProperty && core.cookieDomain === '') {
+		if (!withoutMirror || readRecord(core) !== null) {
+			return false;
+		}
+		const read = readRecordV4Cookie(raw);
+		return read.kind === 'read' && read.cookie.subjectId !== undefined;
 	}
 	if (withoutMirror) {
 		return true;
@@ -828,6 +832,7 @@ const importV3OnStart = function importV3OnStart(
 	core: Core,
 	withoutMirror: boolean
 ): void {
+	core.v3Pending = false;
 	// The import runs once per subject: its restrictions persist with the record until the server answers them.
 	if (!core.options.v3 || !core.view || !withoutMirror || core.v3Void) {
 		return;

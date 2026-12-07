@@ -22,7 +22,11 @@ import { PURPOSES } from '@inth/policies/vocabulary';
 import type { V3State } from '@inth/sdk-schema/v3';
 import { isValidV3StateAdapters } from '@inth/sdk-schema/v3-wire';
 
-export { RECORD_V4_KEY, TEST_RECORD_V4_KEY } from '../libs/storage-keys';
+export {
+	RECORD_V4_KEY,
+	resolveRecordKey,
+	TEST_RECORD_V4_KEY,
+} from '../libs/storage-keys';
 export const RECORD_V4_COOKIE_MAX_BYTES = 1024;
 
 export type DecisionActor = 'subject' | 'guardian' | 'agent';
@@ -672,14 +676,15 @@ const cookieDecisions = function cookieDecisions(
 };
 
 /**
- * The compact cookie: `v=4&r=&p=&g=&o=&x=&t=`. A granted purpose-level
+ * The compact cookie: `v=4&r=&p=&g=&o=&x=&t=[&s=]`. A granted purpose-level
  * subject/device decision is a bitmask bit; every other decision, refused
  * purposes included, is a delta (8 hex of `sha256(DecisionKey)` plus
- * `1`/`0`). The written value never exceeds 1,024 bytes: over budget, or on
- * a hash collision, it writes `o=*` (every per-operation decision
- * unanswered, closed); if the restriction list still doesn't fit it writes
- * `x=*` (SSR treats every optional operation as restricted), and last of
- * all drops the purpose bits too. Each step only closes more.
+ * `1`/`0`), and `s` carries the subject ID when present. The written value
+ * never exceeds 1,024 bytes: over budget, or on a hash collision, it writes
+ * `o=*` (every per-operation decision unanswered, closed); if the restriction
+ * list still doesn't fit it writes `x=*` (SSR treats every optional operation
+ * as restricted), then drops `s`, and last of all drops the purpose bits too.
+ * Each step only closes more.
  */
 export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 	record: StoredStateV4,
@@ -730,12 +735,32 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 	const time = `t=${lastAct ? Date.parse(lastAct).toString(36) : ''}`;
 	const x = `x=${restrictions.join('.')}`;
 	const g = `g=${bitmask.toString(16)}`;
+	const subjectId = record.subject?.subjectId;
+	const subject =
+		typeof subjectId === 'string' && subjectId.length > 0
+			? `s=${encodeURIComponent(subjectId)}`
+			: null;
+	const withSubject = (fields: string[]): string[] =>
+		subject === null ? fields : [...fields, subject];
 	const candidates = [
 		...(collision
 			? []
-			: [['v=4', revision, policy, g, `o=${deltas.join('.')}`, x, time]]),
-		['v=4', revision, policy, g, 'o=*', x, time],
-		['v=4', revision, policy, g, 'o=*', 'x=*', time],
+			: [
+					withSubject([
+						'v=4',
+						revision,
+						policy,
+						g,
+						`o=${deltas.join('.')}`,
+						x,
+						time,
+					]),
+				]),
+		withSubject(['v=4', revision, policy, g, 'o=*', x, time]),
+		withSubject(['v=4', revision, policy, g, 'o=*', 'x=*', time]),
+		...(subject === null
+			? []
+			: [['v=4', revision, policy, g, 'o=*', 'x=*', time]]),
 	].map((fields) => fields.join('&'));
 	const fits = (c: string) =>
 		utf8Encode(c).length <= RECORD_V4_COOKIE_MAX_BYTES;
@@ -754,9 +779,20 @@ export interface DecodedRecordV4Cookie {
 	/** `null` when the writer gave up (`x=*`): every optional operation reads as restricted. */
 	restrictions: string[] | null;
 	lastActAt: number | null;
+	/** Subject ID carried in `s=`, when present. */
+	subjectId?: string;
 }
 
-const COOKIE_FIELDS: readonly string[] = ['v', 'r', 'p', 'g', 'o', 'x', 't'];
+const REQUIRED_COOKIE_FIELDS: readonly string[] = [
+	'v',
+	'r',
+	'p',
+	'g',
+	'o',
+	'x',
+	't',
+];
+const OPTIONAL_COOKIE_FIELDS: readonly string[] = ['s'];
 const POLICY_FIELD = /^[0-9a-f]{0,16}$/u;
 const MASK_FIELD = /^(?:0|[1-9a-f][0-9a-f]*)$/u;
 const DELTAS_FIELD = /^[0-9a-f]{8}[01](?:\.[0-9a-f]{8}[01])*$/u;
@@ -764,7 +800,7 @@ const CODES_FIELD = /^[0-9a-f]{8}(?:\.[0-9a-f]{8})*$/u;
 const TIME_FIELD = /^[0-9a-z]{1,11}$/u;
 const MAX_INSTANT_MS = 8.64e15;
 
-/** The cookie's fields, each exactly once, or `null`. */
+/** The cookie's fields, each required field once and optional fields at most once, or `null`. */
 const cookieFields = function cookieFields(
 	value: string
 ): Map<string, string> | null {
@@ -772,12 +808,19 @@ const cookieFields = function cookieFields(
 	for (const part of value.split('&')) {
 		const index = part.indexOf('=');
 		const name = part.slice(0, index);
-		if (index < 1 || fields.has(name) || !COOKIE_FIELDS.includes(name)) {
+		if (
+			index < 1 ||
+			fields.has(name) ||
+			(!REQUIRED_COOKIE_FIELDS.includes(name) &&
+				!OPTIONAL_COOKIE_FIELDS.includes(name))
+		) {
 			return null;
 		}
 		fields.set(name, part.slice(index + 1));
 	}
-	return fields.size === COOKIE_FIELDS.length ? fields : null;
+	return REQUIRED_COOKIE_FIELDS.every((name) => fields.has(name))
+		? fields
+		: null;
 };
 
 /** The `o` field: `null` for `o=*`, `undefined` when malformed or a delta repeats. */
@@ -849,9 +892,11 @@ export const decodeRecordV4Cookie = function decodeRecordV4Cookie(
 	const deltas = cookieDeltas(field('o'));
 	const x = field('x');
 	const lastActAt = cookieTime(field('t'));
+	const subjectId = fields.has('s') ? decodedRevision(field('s')) : undefined;
 	if (
 		deltas === undefined ||
 		lastActAt === undefined ||
+		subjectId === null ||
 		(x !== '*' && x !== '' && !CODES_FIELD.test(x))
 	) {
 		return null;
@@ -866,6 +911,7 @@ export const decodeRecordV4Cookie = function decodeRecordV4Cookie(
 		policy: field('p'),
 		restrictions: x === '*' ? null : x.split('.').filter(Boolean),
 		revision,
+		...(subjectId !== undefined && { subjectId }),
 	};
 };
 

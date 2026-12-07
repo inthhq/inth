@@ -102,13 +102,25 @@ export const withReceipts = (
 	receipts: Object.fromEntries(core.actReceipts),
 });
 
-/** The v3 key the projection writes, or `null` when this session writes none (§3.8). */
-export const v3KeyOf = (core: Core): string | null =>
-	!core.test && core.options.writeV3Projection !== false
-		? (core.options.v3StorageKey ??
-			core.options.storageConfig?.storageKey ??
-			STORAGE_KEY_V2)
-		: null;
+/**
+ * The v3 key the projection writes, or `null` when this session writes none
+ * (§3.8). Opt-in (`writeV3Projection: true`) and never under `core.recordKey`
+ * so the v3 copy never overwrites or removes the v4 record.
+ */
+export const v3KeyOf = (core: Core): string | null => {
+	if (core.test || core.options.writeV3Projection !== true) {
+		return null;
+	}
+	const key =
+		core.options.v3StorageKey ||
+		core.options.storageConfig?.storageKey ||
+		STORAGE_KEY_V2;
+	if (key === core.recordKey) {
+		diagnostic(core, 'v3-projection-key-collides', { key });
+		return null;
+	}
+	return key;
+};
 
 /** Removes a key (and its cookie); false when storage refused the removal. */
 export const removeKey = function removeKey(
@@ -743,6 +755,26 @@ const writeV3Projection = function writeV3Projection(
  * stored receipt list with a shorter one. A state this tab holds that
  * storage doesn't is never written for other tabs (§3.7 rule 6).
  */
+/** Whether `core.recordKey` holds an unmigrated non-v4 record that must stay intact while `/state` or `importV3OnStart` is still pending. */
+const preservesUnmigratedLegacyRecord = (
+	core: Core,
+	stored: StoredStateV4 | null
+): boolean => {
+	if (
+		stored !== null ||
+		(!core.v3Pending && core.stateConfirmed && core.awaiting.size === 0) ||
+		openActs(core).length > 0
+	) {
+		return false;
+	}
+	try {
+		const raw = core.store?.getItem(core.recordKey);
+		return raw !== null && raw !== undefined && decodeRecordV4(raw) === null;
+	} catch {
+		return false;
+	}
+};
+
 export const writeRecordTx = function writeRecordTx(
 	core: Core,
 	tx: OutboxTx,
@@ -756,6 +788,8 @@ export const writeRecordTx = function writeRecordTx(
 	// Not while this session's own clear is unstored, nor while its state is ahead of storage, nor over a
 	// newer state or another of its generation (without Web Locks a tab may hold an older one). Without
 	// IndexedDB the clear was never stored: the record holds what it dropped until the server answers.
+	// Also keep an unmigrated v3 record under `recordKey` intact while initial `/state` is outstanding
+	// and the visitor has made no new choice yet.
 	if (
 		policy === undefined ||
 		core.clearGen !== tx.clearGen ||
@@ -763,7 +797,8 @@ export const writeRecordTx = function writeRecordTx(
 		core.localAhead ||
 		storedGen(core, stored) > core.stateGen ||
 		collides(core, stored) ||
-		detachedWithoutState(core)
+		detachedWithoutState(core) ||
+		preservesUnmigratedLegacyRecord(core, stored)
 	) {
 		return kept();
 	}

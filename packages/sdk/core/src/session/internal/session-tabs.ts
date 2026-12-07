@@ -1,5 +1,7 @@
 import { warnInDevelopment } from '../../libs/is-production';
 import {
+	isRecordV4CookieValue,
+	resolveRecordKey,
 	resolveStorageKeys,
 	storageKeyFamilies,
 } from '../../libs/storage-keys';
@@ -14,7 +16,7 @@ import {
 	decodeRecordV4,
 	emptyRecordV4,
 	hadDiscardedServer,
-	RECORD_V4_KEY,
+	readRecordV4Cookie,
 } from '../record-v4.model';
 import {
 	actsOf,
@@ -160,6 +162,37 @@ const sharedSubjectFamilies = (options: ConsentSessionOptions) =>
  *
  * @internal
  */
+const v4CookieSubjectFrom = (
+	cookie: { read?: (name: string) => string | null },
+	recordKey: string
+): string | undefined => {
+	const raw = cookie.read?.(recordKey);
+	if (typeof raw !== 'string' || raw === '') {
+		return undefined;
+	}
+	const read = readRecordV4Cookie(raw);
+	return read.kind === 'read' ? read.cookie.subjectId : undefined;
+};
+
+const recordFitsOptions = (
+	record: StoredStateV4 | null,
+	options: ConsentSessionOptions
+): boolean => {
+	if (record === null) {
+		return false;
+	}
+	const { defaultedFromHost, property, sharedDomain } = resolveSessionProperty(
+		options.property,
+		options.sharedProperty,
+		options.storageConfig
+	);
+	return sharedDomain
+		? record.property === property
+		: record.property === undefined ||
+				record.property === property ||
+				(record.property === null && defaultedFromHost);
+};
+
 export const readsSharedCookieSubject = function readsSharedCookieSubject(
 	options: ConsentSessionOptions
 ): boolean {
@@ -172,33 +205,26 @@ export const readsSharedCookieSubject = function readsSharedCookieSubject(
 	if (!cookie?.read) {
 		return false;
 	}
+	const recordKey = resolveRecordKey(options.storageConfig);
+	if (v4CookieSubjectFrom(cookie, recordKey) !== undefined) {
+		return false;
+	}
 	const raws = sharedSubjectFamilies(options)
 		.map((family) => cookie.read?.(family.consent))
-		.filter((raw): raw is string => typeof raw === 'string' && raw !== '');
+		.filter(
+			(raw): raw is string =>
+				typeof raw === 'string' && raw !== '' && !isRecordV4CookieValue(raw)
+		);
 	if (raws.length === 0) {
 		return false;
 	}
 	try {
 		const store =
 			options.storage === undefined ? defaultStorage() : options.storage;
-		const record = decodeRecordV4(store?.getItem(RECORD_V4_KEY) ?? null);
+		const record = decodeRecordV4(store?.getItem(recordKey) ?? null);
 		const subjectId = record?.subject?.subjectId;
-		const { defaultedFromHost, property, sharedDomain } =
-			resolveSessionProperty(
-				options.property,
-				options.sharedProperty,
-				options.storageConfig
-			);
-		// As `matchesSessionProperty` decides for the session.
-		const fits =
-			record !== null &&
-			(sharedDomain
-				? record.property === property
-				: record.property === undefined ||
-					record.property === property ||
-					(record.property === null && defaultedFromHost));
 		return !(
-			fits &&
+			recordFitsOptions(record, options) &&
 			subjectId !== undefined &&
 			raws.every((raw) => v3SubjectOf(raw) === subjectId)
 		);
@@ -208,23 +234,37 @@ export const readsSharedCookieSubject = function readsSharedCookieSubject(
 };
 
 /**
- * Reads a subject id from the shared domain's projection or legacy c15t cookie
- * when this hostname has no local record and a shared cookie domain is active.
- * Decoding one needs the legacy readers; the session kernel loads them before
- * it creates a session that would (`readsSharedCookieSubject`). A session
- * created without them reads no subject from a cookie it finds, and starts
- * loading them.
+ * Reads a subject id from the record v4 cookie (`s=`) on any site when
+ * localStorage is missing, or falls back to a legacy v3 / c15t cookie on a
+ * shared cookie domain. Decoding a legacy cookie needs the legacy readers;
+ * the session kernel loads them before it creates a session that would
+ * (`readsSharedCookieSubject`).
  */
 const readSharedCookieSubjectId = function readSharedCookieSubjectId(
 	core: Core
 ): string | undefined {
-	if (core.test || core.cookieDomain === '' || !core.cookie?.read) {
+	if (core.test || !core.cookie?.read) {
+		return undefined;
+	}
+	const v4Raw = core.cookie.read(core.recordKey);
+	if (typeof v4Raw === 'string' && v4Raw !== '') {
+		const v4Read = readRecordV4Cookie(v4Raw);
+		if (v4Read.kind === 'read' && v4Read.cookie.subjectId !== undefined) {
+			return v4Read.cookie.subjectId;
+		}
+	}
+	if (core.cookieDomain === '') {
 		return undefined;
 	}
 	const now = core.clock.wallMs();
 	for (const family of sharedSubjectFamilies(core.options)) {
 		const raw = core.cookie.read(family.consent);
-		if (raw === null || raw === undefined || raw === '') {
+		if (
+			raw === null ||
+			raw === undefined ||
+			raw === '' ||
+			isRecordV4CookieValue(raw)
+		) {
 			continue;
 		}
 		const readers = legacyReaders.module;
@@ -306,7 +346,10 @@ const restoreRecord = function restoreRecord(core: Core): boolean {
 	}
 	const stale = found !== null && (found.clearGen ?? 0) < core.clearGen;
 	const rawSubjectId =
-		explicitSubjectId ?? (stale ? undefined : readSharedCookieSubjectId(core));
+		explicitSubjectId ??
+		(stale || (found !== null && core.cookieDomain === '')
+			? undefined
+			: readSharedCookieSubjectId(core));
 	const subjectId =
 		rawSubjectId === undefined
 			? undefined
@@ -498,6 +541,7 @@ export const resetSession = function resetSession(
 	clearGen: number
 ): void {
 	core.resets += 1;
+	core.v3Pending = false;
 	core.v3Void = true;
 	core.clearGen = clearGen;
 	core.stateSeq += 1;

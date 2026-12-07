@@ -94,8 +94,7 @@ import {
 	decisionDeltaKey,
 	decisionKey,
 	readRecordV4Cookie,
-	RECORD_V4_KEY,
-	TEST_RECORD_V4_KEY,
+	resolveRecordKey,
 } from './record-v4.model';
 import type {
 	CookieRead,
@@ -871,7 +870,10 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const init = await transport.init(query);
 	const policy = toClientPolicy(init);
 	const at = iso(options.now ?? Date.now());
-	const cookieName = testContext ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
+	const cookieName = resolveRecordKey(
+		options.storageConfig,
+		Boolean(testContext)
+	);
 	const cookieHeader = headerOf(options.headers, 'cookie');
 	const raw = cookieValue(cookieHeader, cookieName);
 	let read = readRecordV4Cookie(raw);
@@ -879,7 +881,9 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	if (
 		read.kind === 'absent' &&
 		!testContext &&
-		v3RecordNames().some((name) => cookieValue(cookieHeader, name))
+		v3RecordNames(options.storageConfig).some((name) =>
+			cookieValue(cookieHeader, name)
+		)
 	) {
 		read = { kind: 'malformed' };
 	}
