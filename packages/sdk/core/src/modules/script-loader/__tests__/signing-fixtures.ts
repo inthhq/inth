@@ -70,14 +70,14 @@ export const TEST_SIGNING_KEYS = {
 };
 
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 /**
  * A signature over `url` and `integrity` in the registry's signing format,
  * built here and not by Inth, as the registry would make it. By default it
- * was signed an hour ago, on a whole second, and runs 14 days from then.
- * `statement` signs another statement than `released`; `format` another
- * format line.
+ * signs a non-expiring `inth-script-registry-v3` release an hour ago, on a
+ * whole second. Passing `expiresAt` signs a legacy `inth-script-registry-v2`
+ * release with `expiresAt` as its last line. `statement` signs another
+ * statement than `released`; `format` another format line.
  */
 export const signRelease = (input: {
 	url: string;
@@ -93,22 +93,25 @@ export const signRelease = (input: {
 	const signedAt =
 		input.signedAt ??
 		new Date(Math.floor((Date.now() - HOUR_MS) / 1000) * 1000).toISOString();
-	const expiresAt =
-		input.expiresAt ??
-		new Date(Date.parse(signedAt) + 14 * DAY_MS).toISOString();
+	const statement = input.statement ?? 'released';
+	const defaultFormat =
+		statement === 'released' && input.expiresAt === undefined
+			? 'inth-script-registry-v3'
+			: 'inth-script-registry-v2';
 	const bytes = new TextEncoder().encode(
 		[
-			input.format ?? 'inth-script-registry-v2',
-			input.statement ?? 'released',
+			input.format ?? defaultFormat,
+			statement,
 			new URL(input.url).href,
 			input.integrity,
 			sha256,
 			signedAt,
-			...(input.statement === 'fetched' ? [] : [expiresAt]),
+			...(statement !== 'fetched' && input.expiresAt !== undefined
+				? [input.expiresAt]
+				: []),
 		].join('\n')
 	);
-	return {
-		expiresAt,
+	const result: RegistrySignature = {
 		keyId: key.id,
 		sha256,
 		signedAt,
@@ -117,4 +120,8 @@ export const signRelease = (input: {
 			key: key.privateKey,
 		}).toString('base64'),
 	};
+	if (input.expiresAt !== undefined) {
+		result.expiresAt = input.expiresAt;
+	}
+	return result;
 };

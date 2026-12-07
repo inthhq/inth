@@ -17,7 +17,7 @@ import { createConsentProvider } from '../client-provider';
 
 const InthProvider = createConsentProvider(() => import('../client-engine'));
 
-test('loads an integration from the registry source init lists', async () => {
+test('loads an integration from the registry source init lists when requireSignatures is false', async () => {
 	const { body, registrySrc, run, vendorSrc } = registryFixture();
 	await commands.serveScript(registrySrc, body);
 	await commands.serveScript(vendorSrc, "window.__registryCopy = 'vendor';");
@@ -25,7 +25,7 @@ test('loads an integration from the registry source init lists', async () => {
 	const screen = await render(
 		<InthProvider
 			options={{
-				experimentalScriptRegistry: true,
+				experimentalScriptRegistry: { requireSignatures: false },
 				mode: listing({
 					vendor: { integrity: await sha384(body), src: registrySrc },
 				}),
@@ -44,7 +44,7 @@ test('loads an integration from the registry source init lists', async () => {
 	delete window.__registryCopy;
 });
 
-test('holds an unsigned entry when signatures are required', async () => {
+test('holds an unsigned entry by default', async () => {
 	const { body, registrySrc, vendorSrc } = registryFixture();
 	await commands.serveScript(registrySrc, body);
 	await commands.serveScript(vendorSrc, "window.__registryCopy = 'vendor';");
@@ -53,7 +53,7 @@ test('holds an unsigned entry when signatures are required', async () => {
 	const screen = await render(
 		<InthProvider
 			options={{
-				experimentalScriptRegistry: { requireSignatures: true },
+				experimentalScriptRegistry: true,
 				mode: listing({
 					vendor: { integrity: await sha384(body), src: registrySrc },
 				}),
