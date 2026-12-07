@@ -1643,29 +1643,9 @@ describe('experimentalScriptRegistry', () => {
 				experimentalScriptRegistry: true,
 				mode,
 				prefetch: {
-					initialPolicyResolution: {
-						matchedBy: 'default',
-						policy: {
-							actions: {
-								allowed: ['accept', 'reject'],
-								equivalent: [['accept', 'reject']],
-								required: ['accept', 'reject'],
-							},
-							copyRevision: null,
-							id: 'default',
-							model: 'opt-in',
-							preselectedCategories: [],
-							proof: {
-								storeIp: false,
-								storeLanguage: false,
-								storeUserAgent: false,
-							},
-							rights: ['disclosure'],
-							scope: ['necessary'],
-							scopeMode: 'strict',
-							validity: { choiceMs: 1000, noticeMs: 1000 },
-						},
-					},
+					initialPolicyResolution: matchedResolution(
+						optInRule({ id: 'opt-in' })
+					),
 					initialScriptRegistry: {
 						sources: {
 							'secured-1': s1.entry,
