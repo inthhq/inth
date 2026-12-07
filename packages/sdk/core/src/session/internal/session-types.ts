@@ -50,6 +50,7 @@ import type { ActDraft } from '../commands.model';
 import type { EpochStore } from '../epoch';
 import type { ExperimentArmLayout } from '../experiment';
 import type { HasTarget, LegacyCondition } from '../has';
+import type { StoredKeptInit } from '../kept-init';
 import type { V3Records } from '../legacy-import.model';
 import type { OptBackInRefusal } from '../opt-back-in-refusal';
 import type {
@@ -1072,6 +1073,8 @@ export interface Core {
 	lastInit: { offsetMs: number; view: V2View } | null;
 	/** Whether `lastInit` is in storage. */
 	lastInitKept: boolean;
+	/** Inline kept `/init` entry persisted inside record v4 once a choice exists (D7). */
+	keptInit: StoredKeptInit | null;
 	/** The running (or last) start-up began from the `/init` answer the last page kept (D7). */
 	keptStart: boolean;
 	/** Bumped per `clear()`: a retry of an earlier clear's generation commit stops once a later clear runs. */

@@ -22,7 +22,7 @@ export const KEPT_INIT_KEY = 'inth-init-policy';
 /** Copies older than this are not used, whatever their `validUntil`. */
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-interface StoredKeptInit {
+export interface StoredKeptInit {
 	v: 1;
 	/** Backend and property the answer was for. */
 	k: string;
@@ -40,6 +40,14 @@ export interface KeptInit {
 	/** Server time minus device wall time when the answer arrived. */
 	offsetMs: number;
 }
+
+/** Encodes a `/init` answer for inline storage inside record v4. */
+export const encodeKeptInit = (
+	key: string,
+	view: V2View,
+	offsetMs: number,
+	wallMs: number
+): StoredKeptInit => ({ k: key, o: offsetMs, t: wallMs, v: 1, view });
 
 const upgradeLegacyKeptPolicy = (
 	rawPolicy: Record<string, unknown>
@@ -187,26 +195,16 @@ const upgradeLegacyKeptWording = (
 };
 
 /**
- * The kept answer for `key`, or `undefined` when there is none, it is
+ * Decodes a stored kept `/init` entry for `key`, or `undefined` when absent,
  * unreadable, for another key, older than seven days, or past its
  * `validUntil` on the server's timeline (device time plus the kept offset).
  */
-export const readKeptInit = function readKeptInit(
-	store: KeyValueStore | null,
+export const decodeKeptInit = function decodeKeptInit(
+	raw: unknown,
 	key: string,
 	wallMs: number
 ): KeptInit | undefined {
-	if (store === null) {
-		return undefined;
-	}
-	let entry: StoredKeptInit | null;
-	try {
-		entry = JSON.parse(
-			store.getItem(KEPT_INIT_KEY) ?? 'null'
-		) as StoredKeptInit | null;
-	} catch {
-		return undefined;
-	}
+	const entry = raw as Partial<StoredKeptInit> | null | undefined;
 	if (
 		entry?.v !== 1 ||
 		entry.k !== key ||
@@ -249,6 +247,27 @@ export const readKeptInit = function readKeptInit(
 		offsetMs: entry.o,
 		view: nextView as unknown as V2View,
 	};
+};
+
+/**
+ * Legacy reader for standalone `inth-init-policy` entries written by earlier
+ * SDK versions. Current versions store `keptInit` inline on record v4.
+ */
+export const readKeptInit = function readKeptInit(
+	store: KeyValueStore | null,
+	key: string,
+	wallMs: number
+): KeptInit | undefined {
+	if (store === null) {
+		return undefined;
+	}
+	let entry: unknown;
+	try {
+		entry = JSON.parse(store.getItem(KEPT_INIT_KEY) ?? 'null');
+	} catch {
+		return undefined;
+	}
+	return decodeKeptInit(entry, key, wallMs);
 };
 
 /** Keeps `view` for `key`. Blocked or full storage keeps nothing. */

@@ -24,6 +24,7 @@ import {
 	initialExperimentExcluded,
 	initialIdentity,
 	isTestSession,
+	ownStream,
 	resolveSessionCookieDomain,
 	resolveSessionProperty,
 	transportFor,
@@ -39,6 +40,7 @@ import {
 import { recompute } from './internal/session-mirror';
 import { flush, watchOpenActs } from './internal/session-sending';
 import { applyRotatedSubject } from './internal/session-sending-errors';
+import { ownRecord, readRecord } from './internal/session-storage';
 import { initSessionStorage } from './internal/session-tabs';
 import type {
 	ConsentSession,
@@ -243,6 +245,7 @@ export const createConsentSession = function createConsentSession(
 		initAge: null,
 		initLanguage: undefined,
 		initSeq: 0,
+		keptInit: null,
 		keptStart: false,
 		knownPersonUnavailable: false,
 		language: options.language,
@@ -268,6 +271,23 @@ export const createConsentSession = function createConsentSession(
 		outbox: createOutbox({
 			// Without the authority a tab never replays another tab's acts: it can't tell whether a clear dropped them.
 			adopt: epoch !== null,
+			canCompact: (streams) => {
+				if (sessionCore === null) {
+					return false;
+				}
+				const stored = readRecord(sessionCore);
+				if (!ownRecord(sessionCore, stored)) {
+					return false;
+				}
+				const mine = ownStream(sessionCore);
+				return Object.entries(streams).every(
+					([stream, ledger]) =>
+						stream === mine &&
+						(ledger.clearedGen ?? 0) === 0 &&
+						(ledger.personGen ?? 0) === 0 &&
+						(stored.stateGen ?? 0) >= ledger.gen
+				);
+			},
 			key: outboxKey,
 			layout: locks === null ? 'tab' : 'shared',
 			lock:

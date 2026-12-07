@@ -9,7 +9,12 @@ import { warnInDevelopment } from '../../libs/is-production';
 import type { StateScope } from '../../libs/run-fsm';
 import { toPolicyView } from '../client-policy.model';
 import { connectSessionExternalSource } from '../external';
-import { dropKeptInit, readKeptInit, writeKeptInit } from '../kept-init';
+import {
+	decodeKeptInit,
+	dropKeptInit,
+	encodeKeptInit,
+	readKeptInit,
+} from '../kept-init';
 import type { V3Records } from '../legacy-import.model';
 import { importV3 } from '../legacy-import.model';
 import { backoffMs } from '../outbox';
@@ -50,13 +55,21 @@ import {
 	rotateDeadSubject,
 	tryRefreshIdentityToken,
 } from './session-sending-errors';
-import { ownRecord, prune, readRecord, storedGen } from './session-storage';
+import {
+	dropStoredKeptInit,
+	keptInitKeyOf,
+	ownRecord,
+	prune,
+	readRecord,
+	storedGen,
+} from './session-storage';
 import {
 	aloneCommit,
 	currentGen,
 	finishClear,
 	nextGen,
 	persistAfter,
+	persistRecord,
 	shareCommit,
 	sharedGen,
 	storedRevisionAt,
@@ -125,13 +138,12 @@ const applyInit = function applyInit(
 	}
 };
 
-const keptInitKey = (core: Core): string =>
-	`${core.options.backendURL ?? ''}|${core.property ?? ''}`;
-
 const hasStoredChoice = (core: Core): boolean =>
 	Object.keys(core.record.decisions).length > 0;
 
-/** Keeps the last `/init` answer in storage once the visitor has a stored choice (D7). */
+const KEPT_INIT_REFRESH_MS = 60 * 60 * 1000;
+
+/** Keeps the last `/init` answer inline in record v4 once the visitor has a stored choice (D7). */
 export const keepInit = function keepInit(core: Core): void {
 	if (
 		core.lastInit === null ||
@@ -141,14 +153,38 @@ export const keepInit = function keepInit(core: Core): void {
 	) {
 		return;
 	}
-	core.lastInitKept = true;
-	writeKeptInit(
-		core.store,
-		keptInitKey(core),
+	const next = encodeKeptInit(
+		keptInitKeyOf(core),
 		core.lastInit.view,
 		core.lastInit.offsetMs,
 		core.clock.wallMs()
 	);
+	core.keptInit = next;
+	dropKeptInit(core.store);
+	if (core.phase.matches('starting')) {
+		return;
+	}
+	core.lastInitKept = true;
+	const stored = readRecord(core);
+	if (
+		core.store === null ||
+		core.outbox.detached ||
+		!ownRecord(core, stored) ||
+		Object.keys(stored.decisions).length === 0
+	) {
+		return;
+	}
+	const prev = stored.keptInit;
+	if (
+		prev !== undefined &&
+		prev.k === next.k &&
+		prev.view.validUntil === next.view.validUntil &&
+		prev.view.policy.hash === next.view.policy.hash &&
+		next.t - prev.t < KEPT_INIT_REFRESH_MS
+	) {
+		return;
+	}
+	persistRecord(core);
 };
 
 /**
@@ -167,7 +203,11 @@ const startFromKeptInit = function startFromKeptInit(core: Core): boolean {
 	) {
 		return false;
 	}
-	const kept = readKeptInit(core.store, keptInitKey(core), core.clock.wallMs());
+	const key = keptInitKeyOf(core);
+	const wallMs = core.clock.wallMs();
+	const kept =
+		decodeKeptInit(core.keptInit, key, wallMs) ??
+		readKeptInit(core.store, key, wallMs);
 	if (kept === undefined) {
 		return false;
 	}
@@ -654,7 +694,7 @@ const staysOnKeptInit = function staysOnKeptInit(
 	if (kept) {
 		core.view = null;
 		core.viewValidUntil = null;
-		dropKeptInit(core.store);
+		dropStoredKeptInit(core);
 	}
 	// Read before `startFailed` ends the state, and with it the scope.
 	const { active } = scope;
@@ -955,6 +995,7 @@ export const startUp = async function startUp(
 	if (isDisposed(core)) {
 		return;
 	}
+	keepInit(core);
 	const settling = settleStartUp(core, signals);
 	if (settling !== null) {
 		await settling;

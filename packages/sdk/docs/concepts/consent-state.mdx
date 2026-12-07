@@ -88,9 +88,8 @@ When `user: { externalId, identityToken }` is present, Inth queries `POST /v1/co
 
 | Key | Location | Purpose |
 | --- | --- | --- |
-| `inth` | `localStorage` + Cookie | Full v4 JSON state in `localStorage`; compact cookie (`v=4&r=&p=&g=&o=&x=&t=&s=`, max 1,024 bytes) for SSR first paint and cross-subdomain subject adoption. Configurable via `storageConfig.storageKey` and `cookieName`. Legacy v3 `inth`, `c15t`, and `privacy-consent-storage` records are read lazily only when present. |
-| `inth-outbox-v2` | `localStorage` | Append-only queue of unsent commands, stream watermarks, and clear generation. |
-| `inth-init-policy` | `localStorage` | Last `/v1/consent/init` view for returning visitors (used up to 7 days or `validUntil` so returning pages start immediately and survive `/init` failures). Written only once a choice exists. |
+| `inth` | `localStorage` + Cookie | Full v4 JSON state (plus the cached `/v1/consent/init` policy view for returning visitors, used up to 7 days or `validUntil`) in `localStorage`; compact cookie (`v=4&r=&p=&g=&o=&x=&t=&s=`, max 1,024 bytes) for SSR first paint and cross-subdomain subject adoption. Configurable via `storageConfig.storageKey` and `cookieName`. Legacy v3 `inth`, `c15t`, `inth-init-policy`, and `privacy-consent-storage` records are read lazily only when present. |
+| `inth-outbox-v2` | `localStorage` | Transient append-only queue of unsent commands, stream watermarks, and clear generation. Removed automatically once settled and idle in browsers with Web Locks; kept while commands are queued or after `clear()`. |
 | `inth-experiment-v1` | `localStorage` (cookie fallback) | Assigned banner experiment `{ id, arm }` when Inth assigns the arm. |
 | `inth-journey-v1` | `sessionStorage` | Tab-scoped journey ID when `journey: 'tab'` is configured. |
 

@@ -321,6 +321,7 @@ const adoptRecord = function adoptRecord(
 ): void {
 	loadReceipts(core, stored, fenced);
 	adoptEvents(core, stored);
+	core.keptInit = stored.keptInit ?? null;
 	core.record = withReceipts(core, stored);
 	core.deviceState =
 		stored.server === null ? null : ofScope(stored.server, 'device');
@@ -376,6 +377,15 @@ const restoreRecord = function restoreRecord(core: Core): boolean {
 	return stale;
 };
 
+const adoptKeptInit = (core: Core, stored: StoredStateV4): void => {
+	if (
+		stored.keptInit !== undefined &&
+		(core.keptInit === null || stored.keptInit.t > core.keptInit.t)
+	) {
+		core.keptInit = stored.keptInit;
+	}
+};
+
 /**
  * Takes another tab's newer device state of this subject (its known-person
  * part never: that stays with the identity that read it), its receipts,
@@ -387,6 +397,7 @@ const adoptShared = function adoptShared(
 ): void {
 	loadReceipts(core, stored);
 	adoptEvents(core, stored);
+	adoptKeptInit(core, stored);
 	for (const [notice, entry] of Object.entries(stored.deliveries ?? {})) {
 		core.deliveredNotices[notice] ??= entry.at;
 	}
@@ -577,6 +588,7 @@ export const resetSession = function resetSession(
 	core.receiptKeys.clear();
 	core.stateConfirmed = true;
 	core.awaiting.clear();
+	core.keptInit = null;
 	core.record = emptyRecordV4();
 	core.deliveredNotices = {};
 	core.routes.clear();

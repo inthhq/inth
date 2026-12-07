@@ -22,6 +22,8 @@ import { PURPOSES } from '@inth/policies/vocabulary';
 import type { V3State } from '@inth/sdk-schema/v3';
 import { isValidV3StateAdapters } from '@inth/sdk-schema/v3-wire';
 
+import type { StoredKeptInit } from './kept-init';
+
 export {
 	RECORD_V4_KEY,
 	resolveRecordKey,
@@ -92,6 +94,11 @@ export interface StoredStateV4 {
 	 * identity read it.
 	 */
 	stateGen?: number;
+	/**
+	 * Last `/init` answer kept once the visitor has a stored choice (D7).
+	 * Stored in localStorage only; never written to the cookie.
+	 */
+	keptInit?: StoredKeptInit;
 	/**
 	 * Step 1 of each two-step lift inside its window, keyed `right|scope`
 	 * (§10.12), and each step 1 cancelled inside its window, keyed by its

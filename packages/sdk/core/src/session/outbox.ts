@@ -755,6 +755,12 @@ export interface OutboxOptions {
 	pause?: (ms: number) => Promise<void>;
 	/** Schedules heartbeats and clear retries; `null` leaves them to later transactions. */
 	setTimer?: ((run: () => void, ms: number) => unknown) | null;
+	/**
+	 * Shared layout only: whether every stream ledger in `streams` is already
+	 * carried by the stored record, allowing an idle outbox document (`acts: []`,
+	 * `clearGen: 0`, no pending/replacement metadata) to be removed from storage.
+	 */
+	canCompact?: (streams: Readonly<Record<string, StreamLedger>>) => boolean;
 }
 
 const RETRY_LOCK_MS = 30;
@@ -1620,18 +1626,38 @@ export const createOutbox = function createOutbox(
 			}
 		}
 		const clearing = pendingClear;
-		const emptyUnwritten =
-			w.raw === null &&
+		const idleEmpty =
 			writable &&
 			clearing === null &&
 			doc.acts.length === 0 &&
 			doc.clearGen === 0 &&
-			Object.keys(doc.streams).length === 0 &&
 			Object.keys(doc.origins ?? {}).length === 0 &&
 			doc.fromPending === undefined &&
 			doc.listedStored === undefined &&
 			doc.replacements === undefined;
-		const stored = emptyUnwritten ? true : write(JSON.stringify(doc));
+		const emptyUnwritten =
+			w.raw === null && idleEmpty && Object.keys(doc.streams).length === 0;
+		const canCompactIdle =
+			layout === 'shared' &&
+			!detached &&
+			store !== null &&
+			idleEmpty &&
+			unsaved.length === 0 &&
+			(Object.keys(doc.streams).length === 0 ||
+				(options.canCompact?.(doc.streams) ?? false));
+		let stored: boolean;
+		if (emptyUnwritten || (canCompactIdle && w.raw === null)) {
+			stored = true;
+		} else if (canCompactIdle) {
+			try {
+				store.removeItem(ownKey);
+				stored = true;
+			} catch {
+				stored = write(JSON.stringify(doc));
+			}
+		} else {
+			stored = write(JSON.stringify(doc));
+		}
 		writable = stored;
 		// A gone tab's key, unchanged since read, whose acts storage recorded before this write.
 		for (const { key: k, raw } of stored && layout === 'shared'

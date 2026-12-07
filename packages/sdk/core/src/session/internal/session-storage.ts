@@ -8,6 +8,7 @@ import type { V3CommandBatch, V3State } from '@inth/sdk-schema/v3';
 import { STORAGE_KEY_V2 } from '../../libs/storage-keys';
 import type { ClientPolicy } from '../client-policy.model';
 import type { SessionClock } from '../clock';
+import { dropKeptInit, encodeKeptInit } from '../kept-init';
 import {
 	encodeStoredConsentEnvelopeCompact,
 	encodeStoredConsentEnvelopeJson,
@@ -93,14 +94,17 @@ export const loadReceipts = function loadReceipts(
 	}
 };
 
-/** The record as the session shows it: the stored one with every receipt. */
+/** The record as the session shows it: the stored one with every receipt, minus storage-only `keptInit`. */
 export const withReceipts = (
 	core: Core,
 	record: StoredStateV4
-): StoredStateV4 => ({
-	...record,
-	receipts: Object.fromEntries(core.actReceipts),
-});
+): StoredStateV4 => {
+	const { keptInit: _keptInit, ...publicRecord } = record;
+	return {
+		...publicRecord,
+		receipts: Object.fromEntries(core.actReceipts),
+	};
+};
 
 /**
  * The v3 key the projection writes, or `null` when this session writes none
@@ -367,6 +371,30 @@ export const ownRecord = (
 export const storedGen = (core: Core, stored: StoredStateV4 | null): number =>
 	ownRecord(core, stored) ? (stored.stateGen ?? 0) : 0;
 
+/** Key identifying which backend and property an inline `keptInit` entry belongs to. */
+export const keptInitKeyOf = (core: Core): string =>
+	`${core.options.backendURL ?? ''}|${core.property ?? ''}`;
+
+/** Drops `keptInit` from memory, any legacy standalone key, and the stored record. */
+export const dropStoredKeptInit = function dropStoredKeptInit(
+	core: Core
+): void {
+	core.keptInit = null;
+	delete core.record.keptInit;
+	dropKeptInit(core.store);
+	const stored = readRecord(core);
+	if (stored?.keptInit === undefined || core.store === null) {
+		return;
+	}
+	const { keptInit: _omitted, ...withoutKept } = stored;
+	try {
+		core.store.setItem(core.recordKey, JSON.stringify(withoutKept));
+		core.recordRead = null;
+	} catch {
+		// Blocked storage: nothing to update.
+	}
+};
+
 /** What the stored record holds for this session; without storage, its own state is all there is. */
 export const storedWrite = (
 	core: Core,
@@ -504,6 +532,33 @@ const liftMemory = function liftMemory(
 	return lifts;
 };
 
+const isQuotaError = (error: unknown): boolean =>
+	error instanceof Error &&
+	(error.name === 'QuotaExceededError' ||
+		error.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+
+const storeRecordJson = (core: Core, record: StoredStateV4): boolean => {
+	if (core.store === null) {
+		return false;
+	}
+	try {
+		core.store.setItem(core.recordKey, JSON.stringify(record));
+		return true;
+	} catch (error) {
+		if (record.keptInit !== undefined && isQuotaError(error)) {
+			delete record.keptInit;
+			try {
+				core.store.setItem(core.recordKey, JSON.stringify(record));
+				return true;
+			} catch {
+				// Fall through to diagnostic below.
+			}
+		}
+		diagnostic(core, 'record-write-failed');
+		return false;
+	}
+};
+
 const buildRecord = function buildRecord(
 	core: Core,
 	policy: ClientPolicy,
@@ -522,7 +577,7 @@ const buildRecord = function buildRecord(
 			entry.receipt = receipt;
 		}
 	}
-	return {
+	const record: StoredStateV4 = {
 		clearGen: core.clearGen,
 		context: core.view
 			? {
@@ -558,6 +613,22 @@ const buildRecord = function buildRecord(
 		subject: { subjectId: core.subjectId },
 		v: 4,
 	};
+	if (!core.test && Object.keys(decisions).length > 0) {
+		if (core.keptInit === null && core.lastInit !== null) {
+			core.keptInit = encodeKeptInit(
+				keptInitKeyOf(core),
+				core.lastInit.view,
+				core.lastInit.offsetMs,
+				core.clock.wallMs()
+			);
+			core.lastInitKept = true;
+			dropKeptInit(core.store);
+		}
+		if (core.keptInit !== null) {
+			record.keptInit = core.keptInit;
+		}
+	}
+	return record;
 };
 
 /**
@@ -811,10 +882,7 @@ export const writeRecordTx = function writeRecordTx(
 	if (inline.size > 0) {
 		record.receipts = Object.fromEntries(inline);
 	}
-	try {
-		core.store.setItem(core.recordKey, JSON.stringify(record));
-	} catch {
-		diagnostic(core, 'record-write-failed');
+	if (!storeRecordJson(core, record)) {
 		return kept();
 	}
 	core.minted = false;
