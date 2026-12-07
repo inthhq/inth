@@ -16,8 +16,46 @@ concurrency:
 permissions: {}
 
 jobs:
-  verify:
+  # Most pushes to main only open or update the version pull request. Only a
+  # pending publish lock publishes, so only then does this run build, sign and
+  # test the native packages.
+  status:
+    name: Check for a pending publish
     if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.status.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Tegami reads the release tags to tell a finished publish from a
+          # pending one.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      # Tegami and the CLI scripts need only the CLI and the root packages.
+      - run: pnpm install --frozen-lockfile --filter "@inth/cli..."
+      - name: Check the publish lock
+        id: status
+        run: |
+          status="$(node packages/cli/scripts/tegami.ts status)"
+          echo "Publish status: ${status}"
+          if [ "${status}" = "pending" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify:
+    needs: status
+    if: needs.status.outputs.publish == 'true'
     uses: ./.github/workflows/ci.yml
     # CLI checks only. A failing SDK or mobile check must not block a CLI release.
     with:
@@ -88,7 +126,11 @@ jobs:
           env PATH= "$binary" --help >/dev/null
 
   release:
-    needs: [verify, sign-macos, test-signed-macos]
+    needs: [status, verify, sign-macos, test-signed-macos]
+    # Without a pending publish, verify and signing are skipped and this job
+    # only versions. With one, every job before it must pass.
+    if: >-
+      !cancelled() && needs.status.result == 'success' && (needs.status.outputs.publish != 'true' || (needs.verify.result == 'success' && needs.sign-macos.result == 'success' && needs.test-signed-macos.result == 'success'))
     # npm trusted publishing requires a GitHub-hosted runner.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -109,8 +151,11 @@ jobs:
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
           cache: true
-      - run: pnpm install --frozen-lockfile
+      # Tegami, the docs bundle and the CLI's prepack need only the CLI and the
+      # root packages. Versioning updates the lockfile with --lockfile-only.
+      - run: pnpm install --frozen-lockfile --filter "@inth/cli..."
       - name: Download verified native packages
+        if: needs.status.outputs.publish == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: inth-*

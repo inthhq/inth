@@ -78,5 +78,14 @@ export const createRelease = (
   });
 
 if (import.meta.main) {
-  await runCli(createRelease());
+  const release = createRelease();
+  if (process.argv[2] === "status") {
+    // Prints pending, success or none. release.yml builds and signs the native
+    // packages only for pending, the one status that publishes. Unlike
+    // check-publish, a failed check exits non-zero instead of reading as none.
+    const { status } = await release.getPublishStatus();
+    console.log(status);
+  } else {
+    await runCli(release);
+  }
 }

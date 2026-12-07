@@ -228,11 +228,17 @@ jobs:
         env:
           TRUST_LOCKFILE: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
         run: |
+          args=(--frozen-lockfile)
           if [[ "${TRUST_LOCKFILE}" == "true" ]]; then
-            pnpm install --frozen-lockfile --trust-lockfile
-          else
-            pnpm install --frozen-lockfile
+            args+=(--trust-lockfile)
           fi
+          # Without packages/cli/test only the package checks run, and they
+          # need only the CLI and the root packages: about 600 packages
+          # instead of the whole workspace's 3,900.
+          if [[ ! -d packages/cli/test ]]; then
+            args+=(--filter "@inth/cli...")
+          fi
+          pnpm install "${args[@]}"
       - name: Native and package tests on Linux
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
