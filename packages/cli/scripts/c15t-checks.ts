@@ -168,7 +168,7 @@ const verifyExistingProject = async (
   );
   assert.equal(preview.status, 0, preview.stderr);
   const previewData = envelope.parse(JSON.parse(preview.stdout)).data;
-  assert.deepEqual(previewData.plan?.dependencies, ["@inth/nextjs@3"]);
+  assert.deepEqual(previewData.plan?.dependencies, ["@inth/nextjs@latest"]);
   assert.deepEqual(await readdir(directory), [
     "app",
     "package.json",
@@ -263,7 +263,7 @@ const verifyScaffold = async (
     assert.deepEqual(installer.trim().split("\n"), [
       directory,
       "add",
-      "@inth/nextjs@3",
+      "@inth/nextjs@latest",
     ]);
   }
   // An interrupted apply leaves c15t's journal directory behind.
@@ -503,19 +503,24 @@ const verifyFrameworks = async (
     const { data } = envelope.parse(JSON.parse(result.stdout));
     assert.equal(data.framework, framework);
     const dependencies = {
-      astro: ["@inth/astro@3", "@astrojs/node", "@astrojs/svelte", "svelte"],
-      "astro-static": ["@inth/astro@3", "@astrojs/svelte", "svelte"],
+      astro: [
+        "@inth/astro@latest",
+        "@astrojs/node",
+        "@astrojs/svelte",
+        "svelte",
+      ],
+      "astro-static": ["@inth/astro@latest", "@astrojs/svelte", "svelte"],
       html: [],
-      javascript: ["@inth/sdk@3"],
-      "next-app": ["@inth/nextjs@3"],
-      "next-pages": ["@inth/nextjs@3"],
-      nuxt: ["@inth/nuxt@3"],
-      react: ["@inth/react@3"],
-      solid: ["@inth/sdk@3"],
-      svelte: ["@inth/svelte@3"],
-      sveltekit: ["@inth/svelte@3", "@sveltejs/adapter-auto"],
-      "tanstack-start": ["@inth/tanstack-start@3"],
-      vue: ["@inth/vue@3"],
+      javascript: ["@inth/sdk@latest"],
+      "next-app": ["@inth/nextjs@latest"],
+      "next-pages": ["@inth/nextjs@latest"],
+      nuxt: ["@inth/nuxt@latest"],
+      react: ["@inth/react@latest"],
+      solid: ["@inth/sdk@latest"],
+      svelte: ["@inth/svelte@latest"],
+      sveltekit: ["@inth/svelte@latest", "@sveltejs/adapter-auto"],
+      "tanstack-start": ["@inth/tanstack-start@latest"],
+      vue: ["@inth/vue@latest"],
     }[framework];
     assert.deepEqual(data.plan?.dependencies, dependencies, framework);
     assert.ok(data.created?.length);

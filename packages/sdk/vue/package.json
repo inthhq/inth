@@ -1,6 +1,6 @@
 {
 	"name": "@inth/vue",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "Vue cookie consent banner, consent dialog and preference center for Inth. Nuxt apps use @inth/nuxt.",
 	"keywords": [
 		"banner",
@@ -209,8 +209,7 @@
 		}
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "unbuild",

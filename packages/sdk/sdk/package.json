@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "The Inth consent SDK: the vanilla JavaScript client, the consent engine, UI styles, translations and IAB TCF support. Framework packages such as @inth/react build on it.",
 	"keywords": [
 		"cmp",
@@ -841,8 +841,7 @@
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "node scripts/assemble.ts",

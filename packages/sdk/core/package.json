@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk-core",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"private": true,
 	"description": "Headless consent engine behind Inth. Stores consent, decides who sees the banner and gates configured scripts on each visitor's consent policy.",
 	"keywords": [

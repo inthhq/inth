@@ -1,6 +1,6 @@
 {
 	"name": "@inth/node",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "Server client for the Inth API: check what a user consents to and identify users, with an experimental API to publish, check and record acceptance of legal documents. Runs on Node.js, Vercel Functions and Cloudflare Workers.",
 	"keywords": [
 		"ccpa",
@@ -45,8 +45,7 @@
 		}
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "pnpm run prebuild && rslib build && node ../../../scripts/normalize-dist-types.mjs",

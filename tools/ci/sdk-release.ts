@@ -77,8 +77,10 @@ export const createSdkRelease = (
   return tegami({
     changelogDir: ".tegami/sdk",
     cwd,
-    // Each package's publishConfig.tag sets its dist-tag.
-    groups: { sdk: { prerelease: "alpha", syncBump: true, syncGitTag: true } },
+    // Stable SDK releases publish to the `latest` dist-tag.
+    groups: {
+      sdk: { npm: { distTag: "latest" }, syncBump: true, syncGitTag: true },
+    },
     // Tegami tests each pattern against the name and the id ("npm:<name>").
     ignore: [
       new RegExp(

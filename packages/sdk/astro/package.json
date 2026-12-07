@@ -1,6 +1,6 @@
 {
 	"name": "@inth/astro",
-	"version": "0.0.0-alpha.0",
+	"version": "1.0.0",
 	"description": "Astro cookie consent banner for Inth, with server-rendered markup, preference center islands and geo-aware middleware.",
 	"keywords": [
 		"astro",
@@ -138,8 +138,7 @@
 		"./components/privacy-choices-link.astro": "./src/components/privacy-choices-link.astro"
 	},
 	"publishConfig": {
-		"access": "public",
-		"tag": "alpha"
+		"access": "public"
 	},
 	"scripts": {
 		"build": "rslib build && node ../../../scripts/normalize-dist-types.mjs && node ../shared/write-translation-entries.mjs dist dist-types",
