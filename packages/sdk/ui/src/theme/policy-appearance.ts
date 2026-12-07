@@ -18,7 +18,8 @@ export type PolicyButtonEmphasis = 'equal' | 'accept';
 
 /**
  * How the prompt's footer meets its body: `divided` (stock) draws a line and
- * a tinted band, `seamless` neither. Open choices keep the line.
+ * a tinted band, `seamless` neither. Open choices stay seamless with a quick
+ * background fade above the footer instead of a hairline divider.
  */
 export type PolicyFooterStyle = 'divided' | 'seamless';
 
@@ -254,25 +255,50 @@ const serializeRadiusFallbacks = function serializeRadiusFallbacks(
  * `data-testid` and `data-*` hooks every adapter renders. Anything the site
  * sets outside that layer wins, as it does over the stock rules.
  */
-const COLLAPSED = ':not([data-expanded=true])';
 // The doubled attribute outweighs the stock sheets' selectors, whichever
 // loads last.
 const strongPart = (prefix: string, name: string): string =>
 	`[data-testid=${prefix}-${name}][data-testid]`;
 
 /**
- * A seamless footer: no line, no band and no gap of its own above it. The
- * site's own footer background and border width still apply. Open choices
- * keep the line, since the list scrolls under the footer. Collapsed one-row
- * Banner and Pill bars render inline `.actions` rather than a footer band, so
- * they stay excluded; IAB prompts always use the footer band when collapsed.
+ * Real footer bands: every Card, Drawer and IAB footer (collapsed or expanded),
+ * plus expanded Banner and Pill footers. Collapsed one-row Banner and Pill bars
+ * render inline `.actions` rather than a footer band, so they stay excluded.
+ * Wrapping the placement filter in `:where(...)` keeps the base selector at
+ * `(0, 3, 0)` so `[data-expanded=true]` (`(0, 4, 0)`) always outweighs it.
  */
-const SEAMLESS_FOOTER_RULES = `${[
-	`[data-testid=consent-banner-root]${COLLAPSED}:not([data-placement^=banner]):not([data-placement^=pill]) ${strongPart('consent-banner', 'footer')}`,
-	`[data-testid=iab-consent-banner-root]${COLLAPSED} ${strongPart('iab-consent-banner', 'footer')}`,
-].join(
-	','
-)}{padding-top:0;background:var(--consent-surface-footer-background,var(--_consent-foot,transparent));border-top-width:var(--consent-banner-border-width,0)}`;
+const SEAMLESS_FOOTERS = [
+	`[data-testid=consent-banner-root]:where(:not([data-placement^=banner]):not([data-placement^=pill]),[data-expanded=true]) ${strongPart('consent-banner', 'footer')}`,
+	`[data-testid=iab-consent-banner-root] ${strongPart('iab-consent-banner', 'footer')}`,
+];
+
+const SEAMLESS_EXPANDED_FOOTERS = [
+	`[data-testid=consent-banner-root][data-expanded=true] ${strongPart('consent-banner', 'footer')}`,
+	`[data-testid=consent-banner-root][data-flow=all-in-one] ${strongPart('consent-banner', 'footer')}`,
+	`[data-testid=iab-consent-banner-root][data-expanded=true] ${strongPart('iab-consent-banner', 'footer')}`,
+	`[data-testid=iab-consent-banner-root][data-flow=all-in-one] ${strongPart('iab-consent-banner', 'footer')}`,
+];
+
+// Include `--_inth-d-surface` so Shadow DOM bundles (which rewrite default
+// `--inth-*` tokens via `rewriteTokensToFallbackDefaults`) resolve the surface.
+const SEAMLESS_FADE_SURFACE =
+	'var(--consent-surface-footer-background,var(--_consent-foot,var(--consent-surface-background,var(--_consent-bg,var(--inth-surface,var(--_inth-d-surface))))))';
+
+/**
+ * A seamless footer: no hairline divider, no tinted band, and no top gap when
+ * collapsed. The site's own footer background and border width still apply.
+ * When choices open (`data-expanded=true`), the footer stays seamless and shows
+ * a quick background gradient fade above the buttons instead of re-showing the
+ * divider line.
+ */
+const SEAMLESS_FOOTER_RULES = [
+	`${SEAMLESS_FOOTERS.join(',')}{position:relative;padding-top:0;background:var(--consent-surface-footer-background,var(--_consent-foot,transparent));border-top-width:var(--consent-banner-border-width,0)}`,
+	`${SEAMLESS_EXPANDED_FOOTERS.join(',')}{padding-top:var(--inth-space-xs,4px)}`,
+	`${SEAMLESS_FOOTERS.map((s) => `${s}::before`).join(',')}{content:'';position:absolute;inset-inline:0;bottom:calc(100% - var(--inth-space-xs,4px));height:24px;pointer-events:none;opacity:0;background:linear-gradient(to bottom,transparent,${SEAMLESS_FADE_SURFACE});transition:opacity var(--inth-duration-normal,150ms) var(--inth-easing-out,ease-out)}`,
+	`${SEAMLESS_EXPANDED_FOOTERS.map((s) => `${s}::before`).join(',')}{opacity:1}`,
+	`${SEAMLESS_FOOTERS.map((s) => `[data-animation=off]${s}::before`).join(',')}{transition:none}`,
+	`@media(prefers-reduced-motion:reduce){${SEAMLESS_FOOTERS.map((s) => `${s}::before`).join(',')}{transition:none}}`,
+].join('');
 
 /** The layout rules a policy's `footer` turns on, if any. */
 const policyLayoutRules = function policyLayoutRules(
