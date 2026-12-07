@@ -1,23 +1,23 @@
 {
-	"name": "@inth/agent-consent-bench",
-	"private": true,
-	"type": "module",
-	"scripts": {
-		"bench": "node harness/bench.mjs",
-		"dev": "vp dev --host 127.0.0.1 --port ${BENCHMARK_PORT:-5420} --strictPort"
-	},
-	"dependencies": {
-		"@inth/react": "workspace:*",
-		"react": "19.2.7",
-		"react-dom": "19.2.7"
-	},
-	"devDependencies": {
-		"@types/react": "19.2.17",
-		"@types/react-dom": "19.2.3",
-		"@vitejs/plugin-react": "6.0.3",
-		"playwright": "catalog:",
-		"typescript": "6.0.3",
-		"vite": "catalog:",
-		"vite-plus": "catalog:"
-	}
+  "name": "@inth/agent-consent-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node harness/bench.mjs",
+    "dev": "vp dev --host 127.0.0.1 --port ${BENCHMARK_PORT:-5420} --strictPort"
+  },
+  "dependencies": {
+    "@inth/react": "workspace:*",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.3",
+    "playwright": "catalog:",
+    "typescript": "6.0.3",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
 }
