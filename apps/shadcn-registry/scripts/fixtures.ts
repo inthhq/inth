@@ -12,8 +12,8 @@
  * the way it would install a release.
  *
  * After `shadcn add`, the script makes the changes the install notes ask
- * for, declares one marketing vendor, and renders the trigger, widget and
- * gate on the home page.
+ * for, declares one marketing vendor, and renders the gate on the home
+ * page.
  *
  *   bun scripts/fixtures.ts
  *   bun scripts/fixtures.ts --framework next --base aria
@@ -73,7 +73,6 @@ import { ConsentDialog } from "@/components/inth/consent-dialog"
 import { ConsentBannerTrigger } from "@/components/inth/consent-banner-trigger"
 import { ConsentGate } from "@/components/inth/consent-gate"
 import { ConsentSheet } from "@/components/inth/consent-sheet"
-import { ConsentWidget } from "@/components/inth/consent-widget"
 
 export function InthProps() {
   return (
@@ -81,7 +80,6 @@ export function InthProps() {
       <ConsentBanner className="sm:max-w-md" />
       <ConsentDialog className="sm:max-w-lg" />
       <ConsentBannerTrigger className="bottom-8" />
-      <ConsentWidget className="max-w-xl" />
       <ConsentSheet side="left" />
       <ConsentGate category="marketing" className="aspect-video">
         <iframe title="Video" src="https://example.com/embed" />
@@ -93,7 +91,6 @@ export function InthProps() {
 
 // The home page. fixture-browser.ts looks for this copy.
 const page = `import { ConsentGate } from "@/components/inth/consent-gate"
-import { ConsentWidget } from "@/components/inth/consent-widget"
 
 export function InthPage() {
   return (
@@ -102,13 +99,12 @@ export function InthPage() {
       <ConsentGate category="marketing" className="aspect-video">
         <p>Marketing embed</p>
       </ConsentGate>
-      <ConsentWidget />
     </main>
   )
 }
 `;
 
-// TanStack Start's consent manager takes the root loader's state. This is
+// TanStack Start's InthProvider takes the root loader's state. This is
 // the template's root route with the changes the install notes describe.
 // It has to be the real root route: Route.useLoaderData() reads its types
 // from the registered route tree.
@@ -122,9 +118,9 @@ import {
 import { consentLoaderOptions } from "@inth/tanstack-start/server"
 
 import {
-  ConsentManager,
+  InthProvider,
   getConsentState,
-} from "@/components/inth/consent-manager"
+} from "@/components/inth/inth-provider"
 import appCss from "../styles.css?url"
 
 export const Route = createRootRoute({
@@ -144,9 +140,9 @@ export const Route = createRootRoute({
 function RootComponent() {
   const { consent } = Route.useLoaderData()
   return (
-    <ConsentManager state={consent}>
+    <InthProvider state={consent}>
       <Outlet />
-    </ConsentManager>
+    </InthProvider>
   )
 }
 
@@ -173,13 +169,13 @@ export const Route = createFileRoute("/")({ component: InthPage })
 `;
 
 const reactApp = `import { InthPage } from "@/components/inth-page"
-import { ConsentManager } from "@/components/inth/consent-manager"
+import { InthProvider } from "@/components/inth/inth-provider"
 
 export function App() {
   return (
-    <ConsentManager>
+    <InthProvider>
       <InthPage />
-    </ConsentManager>
+    </InthProvider>
   )
 }
 
@@ -362,7 +358,7 @@ const installFromTarballs = (dir: string, tarballs: Map<string, string>) => {
 	});
 };
 
-/** Makes the changes each consent manager's install notes ask for. */
+/** Makes the changes each InthProvider's install notes ask for. */
 const wire = (framework: Framework, dir: string) => {
 	if (framework === 'next') {
 		const config = path.join(dir, 'next.config.ts');
@@ -380,12 +376,12 @@ const wire = (framework: Framework, dir: string) => {
 		edit(
 			layout,
 			'import { ThemeProvider } from "@/components/theme-provider"',
-			'import { ThemeProvider } from "@/components/theme-provider"\nimport { ConsentManager } from "@/components/inth/consent-manager"'
+			'import { ThemeProvider } from "@/components/theme-provider"\nimport { InthProvider } from "@/components/inth/inth-provider"'
 		);
 		edit(
 			layout,
 			'<ThemeProvider>{children}</ThemeProvider>',
-			'<ThemeProvider>\n          <ConsentManager>{children}</ConsentManager>\n        </ThemeProvider>'
+			'<ThemeProvider>\n          <InthProvider>{children}</InthProvider>\n        </ThemeProvider>'
 		);
 		writeFileSync(path.join(dir, 'app/page.tsx'), nextPage);
 		return;
@@ -422,7 +418,7 @@ const wire = (framework: Framework, dir: string) => {
 };
 
 /** Declares {@link fixtureVendor} the way each framework's docs describe. */
-const declareVendor = (framework: Framework, dir: string, manager: string) => {
+const declareVendor = (framework: Framework, dir: string, provider: string) => {
 	if (framework === 'next') {
 		edit(
 			path.join(dir, 'inth.config.ts'),
@@ -431,15 +427,15 @@ const declareVendor = (framework: Framework, dir: string, manager: string) => {
 		);
 	} else if (framework === 'react') {
 		edit(
-			manager,
+			provider,
 			'projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string,',
 			`projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string,\n  vendors: [\n    ${fixtureVendor},\n  ],`
 		);
 	} else {
 		edit(
-			manager,
-			'<InthProvider state={state}>',
-			`<InthProvider\n      state={state}\n      vendors={[\n        ${fixtureVendor},\n      ]}\n    >`
+			provider,
+			'<InthSdkProvider state={state} scripts={scripts}>',
+			`<InthSdkProvider\n      state={state}\n      scripts={scripts}\n      vendors={[\n        ${fixtureVendor},\n      ]}\n    >`
 		);
 	}
 };
@@ -511,8 +507,8 @@ const checkFixture = async (
 	writeFileSync(path.join(componentsDir, 'inth-props.tsx'), propsCheck);
 	writeFileSync(path.join(componentsDir, 'inth-page.tsx'), page);
 	wire(framework, dir);
-	const manager = path.join(componentsDir, 'inth/consent-manager.tsx');
-	declareVendor(framework, dir, manager);
+	const provider = path.join(componentsDir, 'inth/inth-provider.tsx');
+	declareVendor(framework, dir, provider);
 
 	const tsc = path.join(dir, 'node_modules/.bin/tsc');
 	const checkArgs = framework === 'react' ? ['-b'] : ['--noEmit'];
@@ -528,7 +524,7 @@ const checkFixture = async (
 			dir,
 			framework,
 			log,
-			manager,
+			provider,
 			screenshots: path.join(fixturesDir, name),
 		},
 		options.browser
