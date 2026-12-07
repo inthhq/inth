@@ -88,7 +88,8 @@ export const buildsHtml = function buildsHtml(
 export interface ConsentChunkGroup {
 	name: string;
 	test: RegExp;
-	tags: string[];
+	tags?: string[];
+	minShareCount?: number;
 	entriesAware: boolean;
 	includeDependenciesRecursively: boolean;
 }
@@ -98,6 +99,14 @@ export interface ConsentChunkGroup {
  * `@inth/sdk` and the framework packages, not the CLI.
  */
 const SDK_MODULE = /[\\/]node_modules[\\/]@inth[\\/](?!cli[\\/])/u;
+
+/**
+ * Non-initial SDK modules shared across multiple lazy chunks (for example
+ * `client-engine`, `session-core`, `script-loader`, and `prompt-surface`).
+ * Excludes truly optional/lazy feature boundaries so they stay on demand.
+ */
+const SDK_SHARED_MODULE =
+	/^(?!.*(?:[\\/](?:agent|dev-tools|iab|manifest-runtime|translations|preferences|styles[\\/]sheets)[\\/]|[\\/](?:client-engine|prompt-session-panel|drawer-surface|pill-surface|strip|testing|session-testing)\.(?:js|mjs|ts|tsx)$)).*[\\/]node_modules[\\/]@inth[\\/](?!cli[\\/])/u;
 
 /**
  * Puts the Inth modules a page's entry imports statically into one chunk.
@@ -117,6 +126,25 @@ export const CONSENT_CHUNK_GROUP: ConsentChunkGroup = {
 	tags: ['$initial'],
 	test: SDK_MODULE,
 };
+
+/**
+ * Consolidates non-initial `@inth/*` modules shared by 2+ dynamic chunks
+ * into one `inth-shared` chunk instead of dozens of tiny 0.3–6 KB files that
+ * waterfall across HTTP connections on slow mobile networks.
+ */
+export const CONSENT_SHARED_CHUNK_GROUP: ConsentChunkGroup = {
+	entriesAware: false,
+	includeDependenciesRecursively: false,
+	minShareCount: 2,
+	name: 'inth-shared',
+	test: SDK_SHARED_MODULE,
+};
+
+/** All Rolldown chunk groups added for client-rendered apps, in priority order. */
+export const CONSENT_CHUNK_GROUPS: readonly ConsentChunkGroup[] = [
+	CONSENT_CHUNK_GROUP,
+	CONSENT_SHARED_CHUNK_GROUP,
+];
 
 /** Rolldown versions whose groups take `tags` (tested with 1.2). */
 const groupsTakeTags = function groupsTakeTags(version: string | undefined) {
@@ -234,9 +262,14 @@ export const dropConsentChunkGroup = function dropConsentChunkGroup(
 			| { codeSplitting?: { groups?: unknown[] } }
 			| undefined;
 		const groups = output?.codeSplitting?.groups;
-		const index = groups?.indexOf(CONSENT_CHUNK_GROUP) ?? -1;
-		if (groups && index !== -1) {
-			groups.splice(index, 1);
+		if (!groups) {
+			continue;
+		}
+		for (const target of CONSENT_CHUNK_GROUPS) {
+			const index = groups.indexOf(target);
+			if (index !== -1) {
+				groups.splice(index, 1);
+			}
 		}
 	}
 };

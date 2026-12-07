@@ -9,6 +9,5 @@
 
 export { migratedDenial } from '@inth/policies/gate';
 export { restrictionCovers } from '@inth/policies/state';
-export { createManifestTransport } from './manifest';
 export { createConsentSession, readsSharedCookieSubject } from './session';
 export { createV2Transport } from './transport';

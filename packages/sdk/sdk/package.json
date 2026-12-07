@@ -247,6 +247,11 @@
 			"import": "./lib/core/dist/session/session-core.js",
 			"default": "./lib/core/dist/session/session-core.js"
 		},
+		"./session-manifest": {
+			"types": "./lib/core/dist-types/session/manifest.d.ts",
+			"import": "./lib/core/dist/session/manifest.js",
+			"default": "./lib/core/dist/session/manifest.js"
+		},
 		"./session-policy": {
 			"types": "./lib/core/dist-types/session/policy-engine.d.ts",
 			"import": "./lib/core/dist/session/policy-engine.js",

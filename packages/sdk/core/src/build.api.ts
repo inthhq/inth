@@ -6,10 +6,13 @@
  */
 import type { ConsentManifest } from '@inth/sdk-schema/types';
 import type { V3Manifest } from '@inth/sdk-schema/v3';
+import { parseV3ManifestWire as parseV3Manifest } from '@inth/sdk-schema/v3-wire';
 
+import { inthVersionHeaders } from './libs/inth-version-header';
 import { withManifestLevel } from './manifest-runtime/level';
 import { loadStaticManifest } from './server/static-manifest.api';
 import { loadStaticV3Manifest } from './session/static-manifest';
+import { readApiError } from './transports/v1/inth-api-error';
 import { V1_ROUTES } from './transports/v1/v1-routes';
 
 /**
@@ -134,3 +137,55 @@ export const loadBuildV3ManifestWithTimeout = (
 		label
 	);
 };
+
+/**
+ * Fetches `/v1/consent/manifest` once for build-time static banner rendering,
+ * parsing schema 3 (`V3Manifest`) when returned and falling back to schema 2
+ * (`ConsentManifest`) for older backends/fixtures.
+ *
+ * @internal
+ */
+export const loadBuildBannerManifestWithTimeout =
+	async function loadBuildBannerManifestWithTimeout(
+		source: BuildManifestSource,
+		label: string
+	): Promise<V3Manifest | ConsentManifest> {
+		const timed = withBuildTimeout(source);
+		const fetchImpl = timed.fetch ?? globalThis.fetch?.bind(globalThis);
+		if (!fetchImpl) {
+			throw new Error(`${label}: no fetch available.`);
+		}
+		const manifestUrl = resolveBuildManifestUrl(source, label, 3);
+		const response = await fetchImpl(manifestUrl, {
+			headers: { accept: 'application/json', ...inthVersionHeaders() },
+			method: 'GET',
+		});
+		if (!response.ok) {
+			throw await readApiError(`${label}: ${V1_ROUTES.manifest}`, response);
+		}
+		const body: unknown = await response.json();
+		if (
+			typeof body === 'object' &&
+			body !== null &&
+			'schema' in body &&
+			(body as { schema?: unknown }).schema === 3
+		) {
+			try {
+				return parseV3Manifest(body);
+			} catch (cause) {
+				throw new Error(
+					`${label}: ${V1_ROUTES.manifest} returned an invalid schema-3 consent manifest.`,
+					{ cause }
+				);
+			}
+		}
+		try {
+			const { parseConsentManifest } = await import('@inth/sdk-schema');
+			return parseConsentManifest(body);
+		} catch (cause) {
+			throw new Error(
+				`${label}: ${V1_ROUTES.manifest} returned an invalid consent manifest.`,
+				{ cause }
+			);
+		}
+	};

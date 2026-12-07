@@ -35,6 +35,7 @@ const HOSTED_EXCLUSIONS = [
 	...TESTING_ONLY,
 	...SESSION_UI,
 	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/(?:client|global|transports\/manifest)\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/session\/(?:manifest|save-iab)\.[jt]s(?:$|[?|])/u,
 ];
 
 const PRODUCTION_EXCLUSIONS = [

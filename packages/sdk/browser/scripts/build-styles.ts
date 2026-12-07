@@ -132,6 +132,27 @@ const main = async function main(): Promise<void> {
 
 	await mkdir(outputDir, { recursive: true });
 	await writeFile(join(outputDir, 'styles.ts'), `${banner}\n${body}`);
+	// Session UI (`inth.session.js`) renders only actions, buttons and legal links
+	// from the base stylesheet (container, surface, links and dialog rules come
+	// from `@inth/sdk-ui/styles/sheets/*`). Excluding trigger, optOutConfirmation,
+	// switch, branding and IAB surface classes trims ~32 KB raw from `inth.session.js`.
+	const sessionClasses = {
+		actions: classes.actions,
+		button: classes.button,
+		legalLinks: classes.legalLinks,
+	};
+	const sessionStylesheet = compactStylesheet(
+		rewriteTokensToFallbackDefaults(
+			pruneStylesheet(
+				await readFile(join(uiDist, 'styles.css'), 'utf8'),
+				collectClassNames([sessionClasses])
+			)
+		)
+	);
+	await writeFile(
+		join(outputDir, 'session-styles.ts'),
+		`${banner}\nexport const stylesheet: string = ${JSON.stringify(sessionStylesheet)};\n`
+	);
 	const iabStylesheet = compactStylesheet(
 		withDefaultTokenFallbacks(
 			pruneStylesheet(

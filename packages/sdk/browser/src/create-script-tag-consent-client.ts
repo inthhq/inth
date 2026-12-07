@@ -2,6 +2,7 @@
  * Client factory behind `inth.headless.js` and `inth.iab.js`, supporting
  * `hosted` (default) and `manifest` modes on the policies session.
  */
+import { createManifestContract } from './client';
 import type {
 	ConsentClient,
 	ScriptTagClientOptions,
@@ -59,5 +60,8 @@ export const createScriptTagConsentClient =
 		options: ScriptTagClientOptions = {},
 		context: CreateConsentClientContext = {}
 	): ConsentClient {
-		return createConsentClientWith(options, resolveMode(options), context);
+		return createConsentClientWith(options, resolveMode(options), {
+			createManifestContract,
+			...context,
+		});
 	};

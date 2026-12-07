@@ -11,6 +11,29 @@ export const inthVersionHeaders = (): Record<string, string> => ({
 });
 
 /**
+ * Version header for `GET /v1/consent/init`: sent from server runtimes and
+ * same-origin browser requests, but omitted on cross-origin browser `GET`
+ * requests so they remain CORS simple requests without an `OPTIONS` preflight.
+ */
+export const initVersionHeaders = function initVersionHeaders(
+	requestUrl: string
+): Record<string, string> {
+	if (typeof window === 'undefined' || !window.location?.origin) {
+		return inthVersionHeaders();
+	}
+	try {
+		const base =
+			(typeof document !== 'undefined' && document.baseURI) ||
+			window.location.origin;
+		return new URL(requestUrl, base).origin === window.location.origin
+			? inthVersionHeaders()
+			: {};
+	} catch {
+		return {};
+	}
+};
+
+/**
  * Whether `requestUrl` targets the same origin as `backendUrl` (or a
  * same-origin relative path). Keeps custom cross-origin CDN manifest fetches
  * free of `x-inth-version` so static hosts without CORS preflight support for

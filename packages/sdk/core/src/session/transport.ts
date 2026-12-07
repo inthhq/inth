@@ -21,7 +21,10 @@ import {
 	V3_ROUTES,
 } from '@inth/sdk-schema/v3-wire';
 
-import { inthVersionHeaders } from '../libs/inth-version-header';
+import {
+	initVersionHeaders,
+	inthVersionHeaders,
+} from '../libs/inth-version-header';
 import { trimTrailingSlash } from '../libs/trim-slash';
 import { readRequestError } from './consent-request-error';
 
@@ -220,10 +223,11 @@ export const createV2Transport = function createV2Transport(
 		init: (params) =>
 			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
 				const qs = query(params);
-				const response = await doFetch(initUrlFor(qs), {
+				const url = initUrlFor(qs);
+				const response = await doFetch(url, {
 					credentials: 'same-origin',
 					headers: {
-						...versionHeaders,
+						...initVersionHeaders(url),
 						...options.headers,
 						...options.initHeaders,
 						...testHeaders,

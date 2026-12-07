@@ -31,18 +31,18 @@ import type {
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import {
 	assertRemovedOptionsAbsent,
-	createManifestTransport,
 	isRuntimeContract,
 	isSessionIABPolicy,
 	policies,
-	resolveManifestTerritory,
 	resolveSessionDeclaredVendors,
 	resolveSessionOptOut,
 	resolveSessionVendorChoice,
 	sameOptOutState,
+} from '@inth/sdk-core/session';
+import type {
+	PoliciesOptions,
 	saveSessionIABSurface,
 } from '@inth/sdk-core/session';
-import type { FetchLike } from '@inth/sdk-core/session';
 import type { Theme } from '@inth/sdk-ui/theme';
 
 import { createGatedScriptActivator } from './activate-gated-scripts';
@@ -94,6 +94,16 @@ export interface CreateConsentClientContext {
 	onStart?: (options: ScriptTagClientOptions) => () => void;
 	/** Optional CMP factory supplied exclusively by the IAB entry. */
 	createIAB?: ConsentRuntimeIABFactory;
+	/** Optional IAB runtime mounter supplied exclusively by the IAB entry. */
+	mountIAB?: ConsentRuntimeModules['mountIAB'];
+	/** Optional IAB surface saver supplied exclusively by the IAB entry. */
+	saveIABSurface?: typeof saveSessionIABSurface;
+	/** Optional manifest contract factory supplied by manifest-capable entries. */
+	createManifestContract?: (
+		manifest: BrowserManifestMode,
+		projectUrl: string,
+		onIdentityTokenExpired: PoliciesOptions['onIdentityTokenExpired']
+	) => RuntimeContract;
 	/** Loads `@inth/sdk/iab/gpp`. Only the script-tag global supplies it. */
 	loadGPP?: GPPModuleLoader;
 	/**
@@ -242,7 +252,8 @@ const resolveClientContract = function resolveClientContract(
 	options: Omit<ScriptTagClientOptions, 'mode'>,
 	mode: ResolvedMode,
 	pkg: string,
-	resolvedProjectUrl: string | undefined
+	resolvedProjectUrl: string | undefined,
+	createManifestContract: CreateConsentClientContext['createManifestContract']
 ): RuntimeContract {
 	const { contract, onIdentityTokenExpired } = options;
 	if (contract !== undefined && contract !== 'policies') {
@@ -256,22 +267,12 @@ const resolveClientContract = function resolveClientContract(
 	if (mode.contract) {
 		return mode.contract;
 	}
-	if (mode.manifest && resolvedProjectUrl) {
-		const territory = resolveManifestTerritory(mode.manifest);
-		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
-			backendURL: resolvedProjectUrl,
-			fetch: mode.manifest.fetch as FetchLike | undefined,
-			headers: mode.manifest.headers,
-		};
-		if (territory !== undefined) {
-			manifestOptions.territory = territory;
-		}
-		const transport = createManifestTransport(manifestOptions);
-		const sessionOptions: Parameters<typeof policies>[0] = { transport };
-		if (onIdentityTokenExpired) {
-			sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
-		}
-		return policies(sessionOptions);
+	if (mode.manifest && resolvedProjectUrl && createManifestContract) {
+		return createManifestContract(
+			mode.manifest,
+			resolvedProjectUrl,
+			onIdentityTokenExpired
+		);
 	}
 	return policies(
 		onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined
@@ -431,7 +432,8 @@ export const createConsentClientWith = function createConsentClientWith(
 		options,
 		mode,
 		pkg,
-		resolvedProjectUrl
+		resolvedProjectUrl,
+		context.createManifestContract
 	);
 	if (
 		options.enabled !== false &&
@@ -481,7 +483,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			webMCP: options.webMCP,
 		},
 		{ contract: resolvedContract, projectUrl: resolvedProjectUrl },
-		{ mountAgent: context.mountAgent }
+		{ mountAgent: context.mountAgent, mountIAB: context.mountIAB }
 	);
 	const { kernel } = runtime;
 	const gatedScriptsOwnerSource = Symbol('gated-scripts');
@@ -788,12 +790,19 @@ export const createConsentClientWith = function createConsentClientWith(
 		const handle = runtime.iab;
 		const snapshot = kernel.getSnapshot();
 		const beforeState = handle?.getState?.();
-		if (!(handle && beforeState?.gvl && isSnapshotIAB(snapshot))) {
+		if (
+			!(
+				handle &&
+				beforeState?.gvl &&
+				isSnapshotIAB(snapshot) &&
+				context.saveIABSurface
+			)
+		) {
 			emitError(new Error('IAB privacy settings are not ready.'));
 			return Promise.resolve({ ok: false });
 		}
 		let closeToken = surfaceActionToken;
-		return saveSessionIABSurface({
+		return context.saveIABSurface({
 			closeSurface: () => {
 				closeSurfaces();
 				closeToken = surfaceActionToken;

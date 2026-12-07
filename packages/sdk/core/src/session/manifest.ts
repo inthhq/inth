@@ -38,7 +38,7 @@ import {
 } from '@inth/sdk-schema/v3-wire';
 
 import {
-	inthVersionHeaders,
+	initVersionHeaders,
 	isBackendManifestUrl,
 } from '../libs/inth-version-header';
 import { trimTrailingSlash } from '../libs/trim-slash';
@@ -483,7 +483,7 @@ export const createManifestTransport = function createManifestTransport(
 	}> {
 		const requestHeaders: Record<string, string> = {
 			...(isBackendManifestUrl(url, options.backendURL) &&
-				inthVersionHeaders()),
+				initVersionHeaders(url)),
 			...baseHeaders,
 		};
 		const response = await fetchImpl(url, {

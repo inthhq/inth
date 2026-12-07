@@ -64,7 +64,7 @@ import { RETURN_TARGETS } from '@inth/sdk-ui/utils/surface-parts';
 
 import type { ConsentBannerOptions } from '../consent-client.model';
 import { dropRejection } from '../drop-rejection';
-import { stylesheet } from '../generated/styles';
+import { stylesheet } from '../generated/session-styles';
 import { classes as surfaceStyles } from '../generated/ui/surface';
 import { createSlotApplier } from './create-slot-applier';
 import {

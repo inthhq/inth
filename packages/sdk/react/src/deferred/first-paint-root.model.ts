@@ -265,8 +265,6 @@ const buildManifestTransportFor = async (
 	overrides: KernelOverrides | undefined,
 	routePrefix: string | undefined
 ): Promise<V2Transport> => {
-	const { createManifestTransport, createV2Transport } =
-		await loadSessionCore();
 	const fetchImpl =
 		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
 	const headers = 'headers' in mode ? mode.headers : undefined;
@@ -278,6 +276,7 @@ const buildManifestTransportFor = async (
 		overrides
 	);
 	if (routePrefix) {
+		const { createV2Transport } = await loadSessionCore();
 		return createV2Transport({
 			backendURL,
 			fetch: fetchImpl,
@@ -287,6 +286,8 @@ const buildManifestTransportFor = async (
 				territory === null ? undefined : territoryRequestHeaders(territory),
 		});
 	}
+	const { createManifestTransport } =
+		await import('@inth/sdk/session-manifest');
 	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 		backendURL,
 		fetch: fetchImpl,

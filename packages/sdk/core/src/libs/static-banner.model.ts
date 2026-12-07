@@ -91,6 +91,41 @@ export const staticBannerCopyHash = function staticBannerCopyHash(
 	return hash;
 };
 
+/** What the schema-3 reveal script compares the `/v1/consent/init` answer with. @internal */
+export interface V3StaticBannerKey {
+	/** `policy.hash` of the rendered schema-3 policy. */
+	policy: string;
+	/** `wording.language` the banner was rendered in. */
+	language: string;
+	/** `wording.templateSet` hash the banner copy was rendered from. */
+	templateSet: string;
+	/** `branding` the banner was rendered with. */
+	branding: string | null;
+}
+
+/**
+ * Source of the inline script that follows a schema-3 static banner.
+ * Shows the banner when the prefetched schema-3 `/v1/consent/init` answers
+ * with the same policy hash, wording language, wording templateSet and
+ * branding, and nothing is stored under the consent storage keys; otherwise
+ * removes it.
+ *
+ * @internal
+ */
+export const buildV3StaticBannerScript = function buildV3StaticBannerScript(
+	key: V3StaticBannerKey,
+	stored: readonly string[]
+): string {
+	const config = JSON.stringify({
+		b: key.branding,
+		f: key.policy,
+		k: stored,
+		l: key.language,
+		t: key.templateSet,
+	});
+	return `(function(w,d,p){var e=d.currentScript,b=e&&e.previousElementSibling,m,k,o,H=${STORED_NAMES_CHECK};function x(){b&&b.parentNode&&b.parentNode.removeChild(b)}function s(){return H(p.k)}if(!b||!b.hasAttribute('${STATIC_BANNER_ATTR}'))return;if(s())return x();m=w['${PREFETCH_WINDOW_KEY}'];for(k in m)if(o){o=0;break}else o=m[k];if(!o)return x();o.promise.then(function(r){var i=r&&r.init,q=i&&i.policy,g=i&&i.wording,c=false;try{c=w.navigator&&w.navigator.globalPrivacyControl===true}catch{}if(b.parentNode&&i&&i.schema===3&&q&&q.hash===p.f&&!(c&&q.signals&&q.signals.length)&&g&&g.language===p.l&&g.templateSet===p.t&&(i.branding||'inth')===(p.b||'inth')&&!s())b.hidden=false;else x()},x)})(window,document,${config})`;
+};
+
 /**
  * Source of the inline script that follows the static banner. It shows the
  * banner when the page's prefetched `/v1/consent/init` names the banner's policy,

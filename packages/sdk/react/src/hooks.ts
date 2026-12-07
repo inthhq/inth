@@ -166,7 +166,9 @@ export const useBranding = function useBranding(): KernelBranding {
  * Whether the policies session holds a resolved policy (or server first paint).
  */
 export const useHasConsentPolicy = function useHasConsentPolicy(): boolean {
-	return useKernelSelector((snap) => snap.policy !== null);
+	return useKernelSelector(
+		(snap) => snap.policy !== null && snap.policy !== undefined
+	);
 };
 
 /**
@@ -180,6 +182,7 @@ export const useHasConsentUI = function useHasConsentUI(): boolean {
 		(snap) =>
 			snap.externalPermissions === undefined &&
 			snap.policy !== null &&
+			snap.policy !== undefined &&
 			snap.firstLayer !== 'none'
 	);
 	if (surface) {

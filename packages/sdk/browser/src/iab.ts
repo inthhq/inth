@@ -1,4 +1,6 @@
 /** Optional browser entry with the IAB TCF session CMP and preference UI. */
+import { mountRuntimeIAB } from '@inth/sdk-core/runtime/on-demand';
+import { saveSessionIABSurface } from '@inth/sdk-core/session';
 import {
 	createSessionIAB,
 	destroyIABStub,
@@ -21,6 +23,7 @@ export const createConsentClient = (
 ): ConsentClient =>
 	createClient(options, {
 		createIAB: createSessionIAB,
+		mountIAB: mountRuntimeIAB,
 		mountUI: mountSessionIABUI,
 		onStart: () => {
 			if (options.iab !== false && options.iab?.enabled !== false) {
@@ -29,6 +32,7 @@ export const createConsentClient = (
 			return destroyIABStub;
 		},
 		pkg: '@inth/sdk/iab-client',
+		saveIABSurface: saveSessionIABSurface,
 	});
 
 /**

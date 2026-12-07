@@ -8,6 +8,7 @@ import type { ConsentManifest } from '@inth/sdk-schema/types';
 import type { V3Manifest } from '@inth/sdk-schema/v3';
 
 import {
+	loadBuildBannerManifestWithTimeout,
 	loadBuildManifestWithTimeout,
 	loadBuildV3ManifestWithTimeout,
 	resolveBuildManifestUrl,
@@ -209,6 +210,17 @@ export const loadV3ManifestForBuild = (
 	policy: ManifestBuildPolicy
 ): Promise<V3Manifest | undefined> =>
 	loadUnderBuildPolicy(source, policy, 3, loadBuildV3ManifestWithTimeout);
+
+/**
+ * {@link loadManifestForBuild} for build-time static banners: accepts schema 3
+ * (`V3Manifest`) and falls back to schema 2 (`ConsentManifest`).
+ * @internal
+ */
+export const loadBannerManifestForBuild = (
+	source: ManifestBuildSource,
+	policy: ManifestBuildPolicy
+): Promise<V3Manifest | ConsentManifest | undefined> =>
+	loadUnderBuildPolicy(source, policy, 3, loadBuildBannerManifestWithTimeout);
 
 /** Options every build integration takes. */
 export interface ManifestBuildOptions {

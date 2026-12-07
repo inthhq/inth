@@ -467,7 +467,8 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 		});
 	}
 	return lazyTransport(async () => {
-		const { createManifestTransport } = await loadSessionCore();
+		const { createManifestTransport } =
+			await import('@inth/sdk/session-manifest');
 		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL,
 			fetch: fetchImpl,
@@ -522,6 +523,11 @@ const resolveProviderContract = function resolveProviderContract(
 				typeof mode.sessionContract === 'function'
 			) {
 				return mode.sessionContract();
+			}
+			if (process.env.NODE_ENV === 'production') {
+				throw new Error(
+					`${pkg}/testing: testing() cannot be used in production builds.`
+				);
 			}
 			// A serialized mode lost its factory crossing the server/client
 			// boundary. Load the testing transport on first use so production

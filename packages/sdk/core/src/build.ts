@@ -31,6 +31,8 @@ export type {
 } from './build-integration/cache-module';
 export {
 	CONSENT_CHUNK_GROUP,
+	CONSENT_CHUNK_GROUPS,
+	CONSENT_SHARED_CHUNK_GROUP,
 	consentChunkGroupsConfig,
 	shouldGroupConsentChunks,
 } from './build-integration/chunk-groups';
