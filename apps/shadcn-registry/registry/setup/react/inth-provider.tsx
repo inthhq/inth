@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import type { InthProviderOptions } from "@inth/react"
-import { InthProvider } from "@inth/react"
+import { InthProvider as InthSdkProvider } from "@inth/react"
 
 import { ConsentBanner } from "@/components/inth/consent-banner"
 import { ConsentDialog } from "@/components/inth/consent-dialog"
@@ -13,13 +13,13 @@ const options: InthProviderOptions = {
   projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string,
 }
 
-export function ConsentManager({ children }: { children: ReactNode }) {
+export function InthProvider({ children }: { children: ReactNode }) {
   return (
-    <InthProvider options={options}>
+    <InthSdkProvider options={options}>
       {children}
       <ConsentBanner />
       <ConsentDialog />
       <ConsentBannerTrigger showWhen="after-consent" />
-    </InthProvider>
+    </InthSdkProvider>
   )
 }

@@ -8,7 +8,7 @@
  * The Inth range every item installs. Raise it when an item starts using a
  * hook or prop that older releases don't have.
  */
-export const inthRange = '^3.2.0';
+export const inthRange = '^1.0.0';
 
 export const frameworks = ['next', 'react', 'tanstack-start'] as const;
 export type Framework = (typeof frameworks)[number];
@@ -91,7 +91,7 @@ const component = (source: string): RegistryFile => ({
 export const uiItems: UiItem[] = [
 	{
 		description:
-			'Toggles for each consent category and its vendors, used by the dialog, sheet and widget.',
+			'Toggles for each consent category and its vendors, used by the dialog and sheet.',
 		files: [component('consent-preferences.tsx')],
 		name: 'consent-preferences',
 		title: 'Consent preferences',
@@ -124,12 +124,6 @@ export const uiItems: UiItem[] = [
 		title: 'Consent banner trigger',
 	},
 	{
-		description: 'Inline consent preferences for a privacy or settings page.',
-		files: [component('consent-widget.tsx')],
-		name: 'consent-widget',
-		title: 'Consent widget',
-	},
-	{
 		description: 'Consent preferences in a side sheet instead of a dialog.',
 		files: [component('consent-sheet.tsx')],
 		name: 'consent-sheet',
@@ -147,11 +141,11 @@ export const uiItems: UiItem[] = [
 export const setupItems: SetupItem[] = [
 	{
 		description:
-			'Adds inth.config.ts and a ConsentManager that renders the banner, the dialog and its trigger in the root layout.',
+			'Adds inth.config.ts and an InthProvider that sets up Inth and renders the banner, the dialog and its trigger in the root layout.',
 		docs: [
-			'Wrap next.config.ts with withConsentManifest from @inth/nextjs/build, then render <ConsentManager> around {children} in app/layout.tsx.',
+			'Wrap next.config.ts with withConsentManifest from @inth/nextjs/build, then render <InthProvider> from @/components/inth/inth-provider around {children} in app/layout.tsx.',
 			'NEXT_PUBLIC_INTH_PROJECT_URL points at a demo project. Replace it with your Inth or self-hosted backend URL.',
-			'The components build on the headless hooks: https://c15t.com/docs/frameworks/next/headless',
+			'The components build on the headless hooks: https://inth.com/docs/sdk/next/headless',
 		].join('\n'),
 		envVars: {
 			NEXT_PUBLIC_INTH_PROJECT_URL: 'https://example-inth.inth.app',
@@ -162,44 +156,44 @@ export const setupItems: SetupItem[] = [
 				target: '~/inth.config.ts',
 				type: 'registry:file',
 			},
-			component('consent-manager.tsx'),
+			component('inth-provider.tsx'),
 		],
 		framework: 'next',
-		name: 'consent-manager',
-		title: 'Consent manager',
+		name: 'inth-provider',
+		title: 'Inth provider',
 	},
 	{
 		description:
-			'Adds a ConsentManager that sets up InthProvider and renders the banner, the dialog and its trigger.',
+			'Adds an InthProvider that sets up Inth and renders the banner, the dialog and its trigger.',
 		docs: [
-			'Add consentManifest() from @inth/sdk/build to vite.config.ts, then wrap your app in <ConsentManager>.',
+			'Add consentManifest() from @inth/sdk/build to vite.config.ts, then wrap your app in <InthProvider> from @/components/inth/inth-provider.',
 			'VITE_INTH_PROJECT_URL points at a demo project. Replace it with your Inth or self-hosted backend URL.',
-			'The components build on the headless hooks: https://c15t.com/docs/frameworks/react/headless',
+			'The components build on the headless hooks: https://inth.com/docs/sdk/react/headless',
 		].join('\n'),
 		envVars: {
 			VITE_INTH_PROJECT_URL: 'https://example-inth.inth.app',
 		},
-		files: [component('consent-manager.tsx')],
+		files: [component('inth-provider.tsx')],
 		framework: 'react',
-		name: 'consent-manager',
-		title: 'Consent manager',
+		name: 'inth-provider',
+		title: 'Inth provider',
 	},
 	{
 		description:
-			'Adds a getConsentState server function for the root loader and a ConsentManager that renders the banner, the dialog and its trigger.',
+			'Adds a getConsentState server function for the root loader and an InthProvider that sets up Inth and renders the banner, the dialog and its trigger.',
 		docs: [
 			'Add consentManifest() from @inth/tanstack-start/build to vite.config.ts, before tanstackStart().',
-			'In src/routes/__root.tsx, spread consentLoaderOptions from @inth/tanstack-start/server into createRootRoute, load { consent: await getConsentState() }, and render <ConsentManager state={consent}><Outlet /></ConsentManager> from the root component.',
+			'In src/routes/__root.tsx, spread consentLoaderOptions from @inth/tanstack-start/server into createRootRoute, load { consent: await getConsentState() }, and render <InthProvider state={consent}><Outlet /></InthProvider> from @/components/inth/inth-provider in the root component.',
 			'VITE_INTH_PROJECT_URL points at a demo project. Replace it with your Inth or self-hosted backend URL.',
-			'The components build on the headless hooks: https://c15t.com/docs/frameworks/tanstack-start/headless',
+			'The components build on the headless hooks: https://inth.com/docs/sdk/tanstack-start/headless',
 		].join('\n'),
 		envVars: {
 			VITE_INTH_PROJECT_URL: 'https://example-inth.inth.app',
 		},
-		files: [component('consent-manager.tsx')],
+		files: [component('inth-provider.tsx')],
 		framework: 'tanstack-start',
-		name: 'consent-manager',
-		title: 'Consent manager',
+		name: 'inth-provider',
+		title: 'Inth provider',
 	},
 ];
 

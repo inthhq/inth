@@ -1,9 +1,9 @@
 /**
  * Builds a fixture project for production, serves it and clicks through
- * the installed items in Chromium: banner, dialog, vendor switch, trigger,
- * widget and gate, then the sheet in place of the dialog.
+ * the installed items in Chromium: banner, dialog, vendor switch, trigger
+ * and gate, then the sheet in place of the dialog.
  *
- * The fixture's consent manager talks to the demo backend in its env file,
+ * The fixture's InthProvider talks to the demo backend in its env file,
  * so the run needs network access, and the banner only shows where that
  * backend's policy asks for one.
  */
@@ -20,8 +20,8 @@ import { freePort, run, start } from './fixture-process';
 export interface BrowserFixture {
 	dir: string;
 	framework: Framework;
-	/** The installed `consent-manager.tsx`. */
-	manager: string;
+	/** The installed `inth-provider.tsx`. */
+	provider: string;
 	log: string;
 	/** Prefix for failure screenshots. */
 	screenshots: string;
@@ -124,14 +124,9 @@ const elements = (page: Page) => {
 		}),
 		embed: main.getByText(copy.embed),
 		gateButton: main.getByRole('button', { name: copy.enableMarketing }),
-		main,
 		trigger: page.getByRole('button', { name: copy.preferences }),
 		vendorSwitch: dialog.getByRole('switch', { name: copy.allowVendor }),
 		vendors: dialog.getByText(copy.vendors, { exact: true }),
-		widgetSwitch: main.getByRole('switch', {
-			exact: true,
-			name: copy.marketing,
-		}),
 	};
 };
 
@@ -216,7 +211,7 @@ const serverRenderJourney = async (page: Page, url: string) => {
 	});
 };
 
-/** First visit: choose through the dialog, then change it from the trigger, the widget and the gate. */
+/** First visit: choose through the dialog, then change it from the trigger and the gate. */
 const dialogJourney = async (page: Page, url: string) => {
 	const context = page.context();
 	const ui = elements(page);
@@ -296,14 +291,16 @@ const dialogJourney = async (page: Page, url: string) => {
 			await ui.dialog.waitFor({ state: 'hidden' });
 		}
 	);
-	await step('widget withdraws consent and the page reloads', async () => {
-		await waitForChecked('widget Marketing', ui.widgetSwitch, true);
-		await toggle(ui.widgetSwitch);
-		await waitForChecked('widget Marketing', ui.widgetSwitch, false);
+	await step('dialog withdraws consent and the page reloads', async () => {
+		await ui.trigger.click();
+		await ui.dialog.waitFor();
+		await waitForChecked('Marketing', ui.dialogSwitch, true);
+		await toggle(ui.dialogSwitch);
+		await waitForChecked('Marketing', ui.dialogSwitch, false);
 		// Revoking a granted category reloads the page once the save settles
 		// (`reloadOnConsentRevoked`). Clicking the gate before then races it.
 		const reloaded = page.waitForEvent('load');
-		await ui.main.getByRole('button', { name: copy.save }).click();
+		await ui.dialog.getByRole('button', { name: copy.save }).click();
 		await reloaded;
 		await ui.gateButton.waitFor();
 		await ui.embed.waitFor({ state: 'hidden' });
@@ -342,7 +339,7 @@ const rejectJourney = async (page: Page, url: string) => {
 	});
 };
 
-/** The consent manager renders ConsentSheet in place of ConsentDialog. */
+/** The InthProvider renders ConsentSheet in place of ConsentDialog. */
 const sheetJourney = async (page: Page, url: string) => {
 	const ui = elements(page);
 	await step('banner opens the sheet', async () => {
@@ -483,12 +480,12 @@ export const checkInBrowser = async (
 		return results.filter((result) => result !== undefined);
 	});
 
-	const manager = readFileSync(fixture.manager, 'utf8');
+	const provider = readFileSync(fixture.provider, 'utf8');
 	// Swaps the dialog for the sheet and keeps the dialog trigger.
-	const withSheet = manager
+	const withSheet = provider
 		.replace(/\bConsentDialog\b/gu, 'ConsentSheet')
 		.replace(/\/consent-dialog"/gu, '/consent-sheet"');
-	writeFileSync(fixture.manager, withSheet);
+	writeFileSync(fixture.provider, withSheet);
 	try {
 		failures.push(
 			...(await serve(fixture, 'sheet', async (url) => {
@@ -503,7 +500,7 @@ export const checkInBrowser = async (
 			}))
 		);
 	} finally {
-		writeFileSync(fixture.manager, manager);
+		writeFileSync(fixture.provider, provider);
 	}
 	return failures;
 };

@@ -19,7 +19,7 @@ import {
 export interface BuildOptions {
 	/** Absolute path to `apps/shadcn-registry`. */
 	appDir: string;
-	/** Where `{style}/{name}.json` is served, such as `https://c15t.com/r`. */
+	/** Where `{style}/{name}.json` is served, such as `https://inth.com/r`. */
 	baseUrl: string;
 	/**
 	 * What a dependency on an SDK package installs, given its name. Defaults
@@ -307,8 +307,8 @@ export const buildRegistry = (options: BuildOptions): RegistryOutput => {
 
 		const registry = {
 			$schema: 'https://ui.shadcn.com/schema/registry.json',
-			name: 'c15t',
-			homepage: 'https://c15t.com',
+			name: 'inth',
+			homepage: 'https://inth.com',
 			items: items.map(({ $schema: _schema, files, ...item }) => ({
 				...item,
 				files: files.map(({ content: _content, ...file }) => file),

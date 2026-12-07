@@ -1,6 +1,6 @@
 /**
  * Writes the registry to `dist/r`, one folder per shadcn style. Deploy by
- * copying `dist/r` to c15t.com so it's served at https://c15t.com/r.
+ * copying `dist/r` to inth.com so it's served at https://inth.com/r.
  *
  * Set REGISTRY_BASE_URL to serve it from somewhere else, such as a local
  * server in `scripts/fixtures.ts`.
@@ -12,7 +12,7 @@ import { buildRegistry } from '../src/build-registry';
 
 const appDir = path.resolve(import.meta.dirname, '..');
 const outDir = path.join(appDir, 'dist/r');
-const baseUrl = process.env.REGISTRY_BASE_URL ?? 'https://c15t.com/r';
+const baseUrl = process.env.REGISTRY_BASE_URL ?? 'https://inth.com/r';
 
 const output = buildRegistry({ appDir, baseUrl });
 
