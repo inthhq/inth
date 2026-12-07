@@ -11,7 +11,7 @@
 	],
 	"prerequisites": [
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": ["", "```bash\npnpm add @inth/sdk-core\n```"],
 	"usage": [
@@ -27,7 +27,7 @@
 	"githubLink": "https://github.com/inthhq/inth",
 	"showCLIGeneration": false,
 	"customSections": {
-		"Related Packages": "- [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): this engine with a folding ConsentBanner for plain JavaScript and script-tag sites\n- [@inth/integrations](https://www.npmjs.com/package/@inth/integrations): consent-aware analytics, tag manager, pixel, and widget loaders"
+		"Related packages": "- [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): this engine with a `ConsentBanner` for plain JavaScript and script-tag sites\n- [@inth/integrations](https://www.npmjs.com/package/@inth/integrations): consent-aware analytics, tag manager, pixel, and widget loaders"
 	},
 	"showHosting": true
 }

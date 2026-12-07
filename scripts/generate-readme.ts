@@ -31,9 +31,12 @@ Do not open a public issue for a security vulnerability. Report it privately thr
  *
  * @param npmBadgeName - URL-encoded package name used as the UTM content.
  */
-const renderHostingSection = (npmBadgeName: string) => `## Hosting
+const renderHostingSection = (
+	npmBadgeName: string,
+	showsCLI: boolean
+) => `## Store consent records on Inth
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run \`npx @inth/cli init\` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with \`npx @inth/cli login\` before production builds. Set the project URL from your Inth dashboard as \`projectUrl\`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run.${showsCLI ? '' : ' Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds.'} Set the project URL from your Inth dashboard as \`projectUrl\`.
 
 For local development, previews, and tests, \`testing()\` keeps choices in the browser and sends no consent records. It throws in production builds.`;
 
@@ -207,21 +210,15 @@ ${[
 ].join('\n')}
 </p>`;
 
-	// A published @inth package opens with what it is and its install line.
-	const plainOpening =
-		config.packageName.startsWith('@inth/') && !config.privatePackage;
-	const bannerBlock = plainOpening
-		? `# ${config.packageName}`
-		: `# ${config.title}
+	// Like the c15t READMEs: the H1 carries the package name and the search
+	// phrase (such as "React cookie banner"), then the badges.
+	const bannerBlock = `# ${config.title}
 
 ${badgeBlock}`;
-	const installLine = plainOpening
-		? `\`\`\`bash\npnpm add ${config.packageName}\n\`\`\``
-		: '';
 
 	let featuresBlock = '';
 	if (config.features && config.features.length > 0) {
-		featuresBlock = `## Key Features
+		featuresBlock = `## Key features
 
 ${config.features.map((f) => `- ${f}`).join('\n')}`;
 	}
@@ -233,29 +230,19 @@ ${config.features.map((f) => `- ${f}`).join('\n')}`;
 
 	let quickStartBlock = '';
 	if (config.showCLIGeneration) {
-		quickStartBlock = `## Quick Start
+		quickStartBlock = `## Quick start
 
-Easiest setup with @inth/cli:
+Run the Inth CLI in your app directory:
 
 \`\`\`bash
-# Set up Inth in your project
-pnpm dlx @inth/cli init
-# Alternatives:
-# npx @inth/cli init
-# bunx --bun @inth/cli init
+npx @inth/cli init
 \`\`\`
 
-The CLI will:
-
-- Install necessary packages
-- Configure your Inth instance
-- Set up environment variables
-- Add consent management components to your app
-`;
+It selects or creates an Inth project, or starts a temporary 72-hour sandbox if you are not signed in. Then it starts an installed coding agent, such as Claude Code or Codex, with a prompt that sets up Inth in your app. With no agent installed, it prints the prompt for you to paste. Before production builds, claim a sandbox with \`npx @inth/cli login\`.`;
 	}
 
 	const manualInstallationBlock = config.manualInstallation?.length
-		? `## ${config.showCLIGeneration ? 'Manual Installation' : 'Installation'}
+		? `## ${config.showCLIGeneration ? 'Manual installation' : 'Installation'}
 
 ${config.manualInstallation.map((step) => `${step}`).join('\n')}`
 		: '';
@@ -275,14 +262,14 @@ ${renderNumberedWithCodeBlocks(config.usage)}`;
 
 	let commandsBlock = '';
 	if (config.commands && config.commands.length > 0) {
-		commandsBlock = `## Available Commands
+		commandsBlock = `## Available commands
 
 ${config.commands.map((cmd) => `- \`${cmd.name}\`: ${cmd.description}`).join('\n')}`;
 	}
 
 	let globalFlagsBlock = '';
 	if (config.globalFlags && config.globalFlags.length > 0) {
-		globalFlagsBlock = `## Global Flags
+		globalFlagsBlock = `## Global flags
 
 ${config.globalFlags.map((flag) => `- \`${flag.flag}\`: ${flag.description}`).join('\n')}`;
 	}
@@ -331,7 +318,7 @@ See the [documentation](${config.docsLink}) for guides, API reference, and examp
 
 	let agentDocsBlock = '';
 	if (config.shipsAgentDocs) {
-		agentDocsBlock = `## Docs for AI Agents
+		agentDocsBlock = `## Docs for AI agents
 
 This package ships its documentation as Markdown, matched to the installed version. After you install it, point your coding agent at \`node_modules/${config.packageName}/AGENTS.md\`. It indexes every guide in \`node_modules/${config.packageName}/docs/\`.
 
@@ -339,7 +326,7 @@ On the web, every page of the [Inth docs](https://inth.com/docs) has a Markdown 
 	}
 
 	const hostingBlock = config.showHosting
-		? renderHostingSection(npmBadgeName)
+		? renderHostingSection(npmBadgeName, Boolean(config.showCLIGeneration))
 		: '';
 
 	let customSectionsBlock = '';
@@ -363,7 +350,6 @@ On the web, every page of the [Inth docs](https://inth.com/docs) has a Markdown 
 	const readmeContent = [
 		bannerBlock,
 		config.description,
-		installLine,
 		featuresBlock,
 		leadSectionsBlock,
 		config.showHosting === 'lead' ? hostingBlock : '',

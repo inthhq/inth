@@ -1,4 +1,4 @@
-# @inth/sdk-iab: IAB TCF 2.4 and GPP Addon
+# @inth/sdk-iab: IAB TCF 2.4 and GPP add-on
 
 <p>
 <a href="https://github.com/inthhq/inth"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=light" alt="Stars"></picture></a>
@@ -9,7 +9,7 @@
 
 IAB TCF 2.4 and Global Privacy Platform (GPP) addon for Inth with TC String and GPP string generation, GVL support, TCF and GPP APIs, and programmatic advertising consent workflows.
 
-## Key Features
+## Key features
 
 - IAB TCF 2.4 support for programmatic advertising consent
 - TC String generation and storage
@@ -42,7 +42,7 @@ import { IABProvider, IABConsentBanner } from '@inth/react/iab'
 ## Usage
 
 1. Configure Inth with the IAB consent model for jurisdictions that require TCF workflows
-2. Use the React folding `IABConsentBanner` for a prebuilt TCF banner and settings view
+2. Use the React `IABConsentBanner` for a prebuilt TCF banner and settings view
 3. Use headless APIs when you need a custom IAB consent experience
 4. Use `createGPP` from `@inth/sdk-iab/gpp` to signal US state opt-outs and GPC to ad tech; see the [IAB GPP docs](https://inth.com/docs/sdk/javascript/gpp)
 5. For full implementation details, see the [IAB TCF 2.4 docs](https://inth.com/docs/sdk/react/iab)
@@ -51,9 +51,9 @@ import { IABProvider, IABConsentBanner } from '@inth/react/iab'
 
 See the [documentation](https://inth.com/docs/sdk/react/iab) for guides, API reference, and examples.
 
-## Related Packages
+## Related packages
 
-- [@inth/react](https://www.npmjs.com/package/@inth/react): React folding IAB consent banner and hooks through @inth/react/iab
+- [@inth/react](https://www.npmjs.com/package/@inth/react): React IAB TCF consent banner and hooks through `@inth/react/iab`
 - [@inth/sdk](https://www.npmjs.com/package/@inth/sdk): the consent engine with this IAB TCF support
 
 ## Support

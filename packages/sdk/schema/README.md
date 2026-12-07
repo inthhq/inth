@@ -1,4 +1,4 @@
-# @inth/sdk-schema: Consent API Schemas and Types
+# @inth/sdk-schema: Consent API schemas and types
 
 <p>
 <a href="https://github.com/inthhq/inth"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=light" alt="Stars"></picture></a>
@@ -9,7 +9,7 @@
 
 Valibot schemas and TypeScript types for the Inth consent API. The Inth backend, frontends, and Node.js SDK share them, so requests and responses match on both sides.
 
-## Key Features
+## Key features
 
 - Valibot schemas for consent API requests and responses
 - TypeScript types inferred from the same schemas

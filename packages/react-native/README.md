@@ -9,7 +9,7 @@
 
 Native consent screens, saved privacy choices and SDK gates for React Native and Expo. SwiftUI renders iOS consent screens and Compose renders Android screens. Optional native SDKs can read permission before JavaScript starts.
 
-## Key Features
+## Key features
 
 - Native consent prompts and a preference center that can be reopened from app settings
 - Hooks and category commands for app-owned React Native controls
@@ -75,7 +75,7 @@ The mobile SDK works only with Inth hosted projects. Set `projectUrl` to the pro
 
 The first release includes native presenters, RN hooks and category commands, app-owned native installation, IAB CMP settings through the Expo plugin or native metadata, and standalone Swift/Kotlin APIs. A separate UI-free RN package is deferred. See [mobile availability](https://inth.com/docs/sdk/react-native/availability) for the supported integration paths.
 
-## Docs for AI Agents
+## Docs for AI agents
 
 This package ships its documentation as Markdown, matched to the installed version. After you install it, point your coding agent at `node_modules/@inth/react-native/AGENTS.md`. It indexes every guide in `node_modules/@inth/react-native/docs/`.
 

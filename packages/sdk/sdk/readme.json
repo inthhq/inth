@@ -1,6 +1,6 @@
 {
-	"title": "@inth/sdk: consent SDK for JavaScript and script tags",
-	"description": "The consent engine, the vanilla JavaScript client with a folding ConsentBanner, the script-tag builds, UI styles, translations and IAB TCF support. Framework packages such as `@inth/react` and `@inth/vue` build on it. Install it directly for a site without a UI framework, or to load the script-tag build from a CDN.",
+	"title": "@inth/sdk: JavaScript cookie banner and consent SDK",
+	"description": "JavaScript cookie banner and consent engine for sites with or without a framework. The package holds the vanilla JavaScript client with a `ConsentBanner`, the script-tag builds, UI styles, translations, and IAB TCF support. Framework packages such as `@inth/react` and `@inth/vue` build on it.",
 	"prerequisites": [
 		"Node.js 20.19 or later for a bundled app",
 		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
@@ -13,6 +13,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/javascript/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/javascript/quickstart",
-	"showCLIGeneration": false,
+	"showCLIGeneration": true,
 	"showHosting": false
 }

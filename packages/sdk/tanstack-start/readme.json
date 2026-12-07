@@ -1,17 +1,17 @@
 {
 	"title": "@inth/tanstack-start: TanStack Start cookie banner and cookie consent management",
-	"description": "Folding ConsentBanner and consent-gated scripts for TanStack Start. A server function in the root loader resolves each visitor's consent policy, such as GDPR opt-in in the EU, so the banner is in the first HTML.",
+	"description": "TanStack Start cookie banner and preference center, with consent-gated scripts. A server function in the root loader resolves each visitor's consent policy, such as GDPR opt-in in the EU, so the banner is in the first HTML.",
 	"features": [
 		"Works with `@tanstack/react-start` 1.168.60 or a later 1.x release, including TanStack Start 1.0, on React 18 or 19",
 		"The root route loader resolves each visitor's policy on the server, so the banner is in the first HTML and does not appear late",
 		"Your policy downloads at build time with `consentManifest()` and stays on the server",
 		"Request middleware reads CDN location, language, and Global Privacy Control headers",
 		"Prerendered pages and static hosts work too, with `createConsentRoute()` for same-origin consent requests",
-		"Prebuilt folding ConsentBanner (handles both the initial prompt and reopened settings) with a theme system",
+		"Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system",
 		"Headless hooks for a fully custom design",
-		"Analytics, ads, and pixels follow each visitor's choice through @inth/integrations: Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, PostHog, and more",
-		"Folding IAB TCF 2.4 IABConsentBanner and hooks through the @inth/react/iab subpath",
-		"Translations for 53 languages through @inth/sdk/translations"
+		"Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog",
+		"IAB TCF 2.4 `IABConsentBanner` and hooks through the `@inth/react/iab` subpath",
+		"Translations for 53 languages through `@inth/tanstack-start/translations/<language>`"
 	],
 	"prerequisites": [
 		"`@tanstack/react-start` 1.168.60 or a later 1.x release, including TanStack Start 1.0",
@@ -19,7 +19,7 @@
 		"Vite 7 or later, or Vite 8 or later for TanStack Start 1.0",
 		"React 18 or 19",
 		"Node.js 20.19 or later, or Node.js 22.12 or later for TanStack Start 1.0",
-		"An [Inth project](https://inth.com) (run `npx @inth/cli init` to connect one or start a temporary 72-hour sandbox without signing up, then claim with `npx @inth/cli login` before production builds), or `testing()` for development and tests"
+		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
 		"",
@@ -37,6 +37,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/tanstack-start/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/tanstack-start/quickstart",
-	"showCLIGeneration": false,
+	"showCLIGeneration": true,
 	"showHosting": true
 }
