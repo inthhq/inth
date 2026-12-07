@@ -15,6 +15,7 @@ import type {
 	DataCategory,
 	DrawerSide,
 	EdgeStyle,
+	FooterStyle,
 	Id,
 	OperationKey,
 	OptionalPurpose,
@@ -108,6 +109,7 @@ export const BUTTON_STYLES: readonly ButtonStyle[] = [
 	'ghost',
 ];
 export const BUTTON_EMPHASES: readonly ButtonEmphasis[] = ['equal', 'accept'];
+export const FOOTER_STYLES: readonly FooterStyle[] = ['divided', 'seamless'];
 
 /**
  * The container when no presentation entry matches the place: a Card in the

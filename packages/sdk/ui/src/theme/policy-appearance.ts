@@ -17,6 +17,12 @@ export type PolicyButtonStyle = 'filled' | 'outlined' | 'ghost';
 export type PolicyButtonEmphasis = 'equal' | 'accept';
 
 /**
+ * How the prompt's footer meets its body: `divided` (stock) draws a line and
+ * a tinted band, `seamless` neither. Open choices keep the line.
+ */
+export type PolicyFooterStyle = 'divided' | 'seamless';
+
+/**
  * Fallback visual tokens resolved onto a policy (`policy.presentation.appearance`).
  * Structural counterpart of `@inth/policies/types`'s `Appearance` so UI
  * modules stay independent of engine code.
@@ -26,6 +32,7 @@ export interface PolicyAppearance {
 	readonly buttonStyle?: PolicyButtonStyle;
 	readonly dark?: PolicyPalette;
 	readonly emphasis?: PolicyButtonEmphasis;
+	readonly footer?: PolicyFooterStyle;
 	readonly light?: PolicyPalette;
 	readonly radius?: number;
 }
@@ -95,6 +102,11 @@ export const POLICY_APPEARANCE_MAPPING = Object.freeze({
 	emphasis: {
 		// `accept` makes Reject quiet; `equal` keeps both strong
 		token: 'consentActions.reject',
+	},
+	// No theme token: `seamless` travels as layout rules in the policy's
+	// style element (`generatePolicyAppearanceCSS`).
+	footer: {
+		rules: 'seamless',
 	},
 	'light.border': {
 		cssVar: '--inth-border',
@@ -233,6 +245,45 @@ const serializeRadiusFallbacks = function serializeRadiusFallbacks(
 		parts.push(`--_p-radius-md:${appearance.buttonRadius}px;`);
 	}
 	return parts.join('');
+};
+
+/*
+ * Layout options a policy turns on. The stock sheets stay as they are, so a
+ * site that never sets these pays nothing for them: the policy's style
+ * element carries the rules itself, in the stock `components` layer, on the
+ * `data-testid` and `data-*` hooks every adapter renders. Anything the site
+ * sets outside that layer wins, as it does over the stock rules.
+ */
+const COLLAPSED = ':not([data-expanded=true])';
+// The doubled attribute outweighs the stock sheets' selectors, whichever
+// loads last.
+const strongPart = (prefix: string, name: string): string =>
+	`[data-testid=${prefix}-${name}][data-testid]`;
+
+/**
+ * A seamless footer: no line, no band and no gap of its own above it. The
+ * site's own footer background and border width still apply. Open choices
+ * keep the line, since the list scrolls under the footer. Collapsed one-row
+ * Banner and Pill bars render inline `.actions` rather than a footer band, so
+ * they stay excluded; IAB prompts always use the footer band when collapsed.
+ */
+const SEAMLESS_FOOTER_RULES = `${[
+	`[data-testid=consent-banner-root]${COLLAPSED}:not([data-placement^=banner]):not([data-placement^=pill]) ${strongPart('consent-banner', 'footer')}`,
+	`[data-testid=iab-consent-banner-root]${COLLAPSED} ${strongPart('iab-consent-banner', 'footer')}`,
+].join(
+	','
+)}{padding-top:0;background:var(--consent-surface-footer-background,var(--_consent-foot,transparent));border-top-width:var(--consent-banner-border-width,0)}`;
+
+/** The layout rules a policy's `footer` turns on, if any. */
+const policyLayoutRules = function policyLayoutRules(
+	appearance: PolicyAppearance
+): string {
+	const rules = appearance.footer === 'seamless' ? SEAMLESS_FOOTER_RULES : '';
+	// The layer statement keeps the SDK's layer order if this element is the
+	// first to name a layer.
+	return rules
+		? `@layer properties,theme,base,components,utilities;@layer components{${rules}}`
+		: '';
 };
 
 /** The actions a policy's `buttonStyle` and `emphasis` give a look to. */
@@ -424,7 +475,8 @@ type PolicyColorScheme = 'light' | 'dark' | 'system' | null | undefined;
 
 /**
  * Generates CSS that sets the internal `--_p-*` fallback custom properties
- * for a policy's `light`, `dark`, `radius` and `buttonRadius` tokens.
+ * for a policy's `light`, `dark`, `radius` and `buttonRadius` tokens, and
+ * the layout rules its `footer` turns on.
  *
  * Because it never writes `--inth-*` directly, any `--inth-*` token set by the
  * site (via `theme`, `ConsentTheme`, `generateThemeCSS`, `ui.css`, or custom
@@ -442,13 +494,14 @@ export const generatePolicyAppearanceCSS = function generatePolicyAppearanceCSS(
 		return '';
 	}
 	const radii = serializeRadiusFallbacks(appearance);
+	const layout = policyLayoutRules(appearance);
 	const lightPalette = appearance.light
 		? serializePaletteFallbacks(appearance.light, false)
 		: '';
 	const darkPalette = appearance.dark
 		? serializePaletteFallbacks(appearance.dark, true)
 		: '';
-	if (!(radii || lightPalette || darkPalette)) {
+	if (!(radii || lightPalette || darkPalette || layout)) {
 		return '';
 	}
 	const rules: string[] = [];
@@ -469,6 +522,9 @@ export const generatePolicyAppearanceCSS = function generatePolicyAppearanceCSS(
 	}
 	if (darkBlock) {
 		rules.push(`${POLICY_DARK_SELECTOR}{${darkBlock}}`);
+	}
+	if (layout) {
+		rules.push(layout);
 	}
 	return rules.join('\n').replace(/</gu, '\\3c ');
 };

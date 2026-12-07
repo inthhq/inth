@@ -175,6 +175,9 @@ export const canonicalAppearance = (
 	if (appearance.emphasis !== undefined) {
 		out.emphasis = appearance.emphasis;
 	}
+	if (appearance.footer !== undefined) {
+		out.footer = appearance.footer;
+	}
 	return Object.keys(out).length > 0 ? out : undefined;
 };
 

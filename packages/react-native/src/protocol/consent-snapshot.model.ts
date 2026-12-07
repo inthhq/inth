@@ -731,6 +731,7 @@ export interface PolicyAppearance {
 	readonly buttonRadius?: number;
 	readonly buttonStyle?: 'filled' | 'outlined' | 'ghost';
 	readonly emphasis?: 'equal' | 'accept';
+	readonly footer?: 'divided' | 'seamless';
 }
 
 /** Session lifecycle: `refreshing` while a new `/init` is in flight. */
