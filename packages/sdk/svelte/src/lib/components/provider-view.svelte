@@ -94,7 +94,12 @@
 	if (
 		ownsRuntime &&
 		!BROWSER &&
-		untrack(() => Boolean(options.scripts?.length && options.firstPaint))
+		untrack(() =>
+			Boolean(
+				(options.scripts?.length || options.remoteScripts === true) &&
+				options.firstPaint
+			)
+		)
 	) {
 		untrack(() => {
 			const fp = options.firstPaint;

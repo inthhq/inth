@@ -43,6 +43,10 @@ import {
 	v3RecordNames,
 } from '../libs/storage-keys';
 import { vendorAxisActive } from '../libs/vendors';
+import { inlineStepsStart } from '../manifest-runtime/inline-start';
+import { MANIFEST_RUNTIME_LEVEL } from '../manifest-runtime/level';
+import { parseResolvedManifest } from '../manifest-runtime/parse';
+import { createManifestScriptFactory } from '../manifest-runtime/runtime';
 import {
 	firstPaintGateView,
 	firstPaintScriptGate,
@@ -59,6 +63,10 @@ import {
 	SUBJECT_CODES,
 } from '../modules/persistence/writer/record-encode.model';
 import { isCallbackOnly } from '../modules/script-loader/is-callback-only';
+import {
+	codeScriptKey,
+	readRemoteEntries,
+} from '../modules/script-loader/remote';
 import {
 	readScriptRegistry,
 	registryUnavailable,
@@ -437,9 +445,46 @@ const defersIntegrationsForRegistry = (
 	return pinsFiles || unavailable;
 };
 
+/** Builds a remote script whose `serverStart` inlines its setup steps. */
+const serverManifestScript = createManifestScriptFactory(inlineStepsStart);
+
+/**
+ * The scripts the Inth server lists for the page (`scriptRegistry.load`),
+ * built as the loader builds them, with a `serverStart` that runs each
+ * one's setup steps from the HTML. None unless `remoteScripts` is on. An
+ * entry the loader would refuse, or one a script in code already loads
+ * (code wins, as in the loader), is left out.
+ */
+const remoteServerScripts = function remoteServerScripts(
+	options: ServerScriptOptions
+): Script[] {
+	if (options.remoteScripts !== true) {
+		return [];
+	}
+	const { prefetch } = options;
+	const registry =
+		prefetch?.initialFirstPaint?.scriptRegistry ??
+		prefetch?.initialScriptRegistry;
+	const { entries } = readRemoteEntries(registry?.load, MANIFEST_RUNTIME_LEVEL);
+	const claimed = new Set(
+		(options.scripts ?? []).flatMap((script) => [
+			codeScriptKey(script),
+			script.id,
+		])
+	);
+	return entries.flatMap((entry) => {
+		if (claimed.has(entry.id)) {
+			return [];
+		}
+		const parsed = parseResolvedManifest(entry.manifest);
+		return parsed.ok ? [serverManifestScript(parsed.manifest)] : [];
+	});
+};
+
 /**
  * The scripts a server start considers: every element script when one of
- * them can start from the HTML, and none when the app turns it off.
+ * them can start from the HTML, and none when the app turns it off. The
+ * page's own `scripts` come first, then the ones the Inth server lists.
  */
 const serverStartCandidates = function serverStartCandidates(
 	options: ServerScriptOptions,
@@ -464,13 +509,17 @@ const serverStartCandidates = function serverStartCandidates(
 			})
 		: undefined;
 	const registry = signatures ? prefetchedRegistry(prefetch) : undefined;
+	const remote = new Set(remoteServerScripts(options));
 	const { scripts } = createScriptSourceResolver(
 		options.scriptLoader?.sources,
 		registry ? () => registry : undefined,
 		verifier &&
 			((script, entry, registryKeys, now) =>
-				verifier(script.src ?? '', entry, registryKeys, now))
-	)(options.scripts ?? []);
+				verifier(script.src ?? '', entry, registryKeys, now)),
+		// As in the loader: a registry entry pins a remote script only when
+		// its `upstreamUrl` is the URL the script loads.
+		(script) => remote.has(script)
+	)([...(options.scripts ?? []), ...remote]);
 	if (
 		options.scriptLoader?.serverStart === false ||
 		isUserConsentPromise(options.userConsent) ||
@@ -692,21 +741,35 @@ const startsFor = function startsFor(
  * signal the request lacked, or an open gate past its change instant.
  * When the render read no record v4 cookie, a localStorage record v4 or
  * any v3 record (`Q`, none for a test session) sets it too: the session
- * reads its restrictions after hydration. `K`, `P`, `G`, `D`, `Q`, `H`
- * are taken.
+ * reads its restrictions after hydration. With `vendorRecords`, for a
+ * start that includes a script the Inth server lists, any stored v3
+ * vendor record sets it too: the vendors it refuses are read only in the
+ * browser, and a listed script's vendor gate may fall back to its
+ * category here. `K`, `P`, `G`, `D`, `Q`, `H` are taken.
  */
 const contractTwoCheck = function contractTwoCheck(
 	paint: FirstPaintPayload,
-	storage: ReturnType<typeof storageFor>
+	storage: ReturnType<typeof storageFor>,
+	vendorRecords = false
 ): string {
 	const deadline =
 		paint.nextChangeAt === null ? null : Date.parse(paint.nextChangeAt);
 	const gpc = paint.gpc
 		? ''
 		: 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}';
-	const v3 =
-		paint.cookie.name === TEST_RECORD_V4_KEY ? [] : v3RecordNames(storage);
-	return `var K=${inlineJSON(paint.cookie.name)},P=${inlineJSON(paint.cookie.value)},D=${inlineJSON(deadline)},Q=${inlineJSON(v3)},H=${STORED_NAMES_CHECK},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}if(v!==P)return true}catch(x){return true}if(P!==null)return false;try{if(localStorage.getItem(K)!==null)return true}catch(x){}return H(Q)};if(z())return;`;
+	const test = paint.cookie.name === TEST_RECORD_V4_KEY;
+	const v3 = test ? [] : v3RecordNames(storage);
+	const vendorNames =
+		vendorRecords && !test
+			? storageKeyFamilies(resolveStorageKeys(storage)).map(
+					(family) => family.vendors
+				)
+			: [];
+	const vendors =
+		vendorNames.length > 0
+			? `if(H(${inlineJSON(vendorNames)}))return true;`
+			: '';
+	return `var K=${inlineJSON(paint.cookie.name)},P=${inlineJSON(paint.cookie.value)},D=${inlineJSON(deadline)},Q=${inlineJSON(v3)},H=${STORED_NAMES_CHECK},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;${vendors}try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}if(v!==P)return true}catch(x){return true}if(P!==null)return false;try{if(localStorage.getItem(K)!==null)return true}catch(x){}return H(Q)};if(z())return;`;
 };
 
 /**
@@ -752,8 +815,19 @@ const contractTwoStartPlan = function contractTwoStartPlan(
 	if (starts.length === 0) {
 		return nothingStarted(renderId);
 	}
+	// A listed script's vendor refusal lives in the browser's v3 vendor
+	// record, which this render did not read.
+	const remoteKeys = new Set(
+		remoteServerScripts(options).map(
+			(script) => script.resourceKey ?? script.id
+		)
+	);
 	const code = startCode({
-		check: contractTwoCheck(paint, storageFor(options)),
+		check: contractTwoCheck(
+			paint,
+			storageFor(options),
+			startedKeys.some((key) => remoteKeys.has(key))
+		),
 		preludes,
 		renderId,
 		startedKeys,
@@ -930,8 +1004,11 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 	// can start itself (a plain script, with a commit path to read it
 	// from) needs the engine at once. Without the check, the browser
 	// starts the engine's download as the root's chunk runs.
+	// The scripts the Inth server lists count as the page's own: one the
+	// start below inserts can wait for the engine, any other needs it.
+	const scripts = [...(options.scripts ?? []), ...remoteServerScripts(options)];
 	const serverStart = Boolean(
-		options.scripts?.length && options.scriptLoader?.serverStart !== false
+		scripts.length && options.scriptLoader?.serverStart !== false
 	);
 	// The render's own plan when it has one, so each `serverStart` runs once
 	// and the check describes the script the page gets.
@@ -942,7 +1019,7 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 			: nothingStarted(renderId));
 	if (
 		scriptsNeedEngine(
-			options.scripts,
+			scripts,
 			snapshot,
 			serverStart,
 			options.persistence !== false && !options.consentSource,

@@ -6,7 +6,11 @@
  * @packageDocumentation
  * @internal
  */
-import { firstPaintGateView, isFirstPaintScriptOpen } from '@inth/sdk/session';
+import {
+	firstPaintGateView,
+	isFirstPaintRemoteScriptOpen,
+	isFirstPaintScriptOpen,
+} from '@inth/sdk/session';
 
 import type { SerializedFirstPaint } from '../first-paint.model';
 import { isIABConfigured } from '../lazy-create-iab';
@@ -34,8 +38,6 @@ const canDeferSessionEngine = function canDeferSessionEngine(
 		options.persistence === false ||
 		options.consentSource ||
 		options.experiment ||
-		// Scripts the Inth server lists run only through the engine's loader.
-		options.remoteScripts === true ||
 		options.gpp ||
 		isIABConfigured(options.iab) ||
 		(options.networkBlocker && options.networkBlocker.enabled !== false) ||
@@ -43,14 +45,19 @@ const canDeferSessionEngine = function canDeferSessionEngine(
 	) {
 		return false;
 	}
+	const payload =
+		firstPaint.payload.registration === undefined
+			? {
+					...firstPaint.payload,
+					registration: firstPaint.init.resolution.registration,
+				}
+			: firstPaint.payload;
+	// Only the engine's loader runs the scripts the Inth server lists, but
+	// one that may not run yet waits for the choice, which loads the engine.
+	if (options.remoteScripts === true && isFirstPaintRemoteScriptOpen(payload)) {
+		return false;
+	}
 	if (options.scripts?.length) {
-		const payload =
-			firstPaint.payload.registration === undefined
-				? {
-						...firstPaint.payload,
-						registration: firstPaint.init.resolution.registration,
-					}
-				: firstPaint.payload;
 		const view = firstPaintGateView(payload);
 		const serverStart = options.scriptLoader?.serverStart !== false;
 		if (

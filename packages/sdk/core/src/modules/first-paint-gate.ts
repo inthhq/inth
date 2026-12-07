@@ -180,6 +180,8 @@ export const isFirstPaintScriptOpen = function isFirstPaintScriptOpen(
 	);
 };
 
+export { isFirstPaintRemoteScriptOpen } from './remote-first-paint';
+
 /**
  * Evaluates `has(target)` against a first paint (or a pre-built
  * {@link firstPaintGateView}) through the shared contract-2 {@link gateHas}

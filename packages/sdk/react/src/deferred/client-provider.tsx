@@ -14,6 +14,7 @@ import { pendingBootSnapshot } from '@inth/sdk/runtime/deferred-boot';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
+import { isFirstPaintRemoteScriptOpen } from '@inth/sdk/surface-actions/plain-scripts';
 import type { ReactNode } from 'react';
 import { Suspense, useState } from 'react';
 
@@ -40,13 +41,20 @@ const normalizeFirstPaint = (
 	return 'gates' in value && 'init' in value ? firstPaintPayload(value) : value;
 };
 
-const canDeferWithFirstPaint = (options: InthProviderOptions): boolean =>
-	Boolean(
-		options.firstPaint &&
+const canDeferWithFirstPaint = (options: InthProviderOptions): boolean => {
+	const firstPaint = normalizeFirstPaint(options.firstPaint);
+	return Boolean(
+		firstPaint &&
 		!rootNeedsEngine({ networkBlocker: options.networkBlocker, options }) &&
+		// The engine waits only while the banner shows, so a remote script
+		// that may not run yet waits for the choice, which loads the engine.
+		!(
+			options.remoteScripts === true && isFirstPaintRemoteScriptOpen(firstPaint)
+		) &&
 		!options.consentSource &&
 		!options.scripts?.length
 	);
+};
 
 /**
  * Builds `InthProvider` around the engine import it loads.

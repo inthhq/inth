@@ -27,6 +27,7 @@ import type { StartedElement } from '../libs/page-globals';
 import type { Script } from '../libs/script-loader/script.model';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
+export { isFirstPaintRemoteScriptOpen } from '../modules/remote-first-paint';
 export {
 	IFRAME_ALIASES,
 	IFRAME_GATE_ATTRIBUTES,
@@ -359,7 +360,6 @@ export interface RootEngineInputs {
 	options?: {
 		enabled?: boolean;
 		experiment?: unknown;
-		remoteScripts?: boolean;
 		userConsent?: unknown;
 	};
 }
@@ -367,8 +367,7 @@ export interface RootEngineInputs {
 /**
  * Whether a root's own options need the engine from its first render,
  * whatever the visitor's snapshot says: a root turned off, an experiment,
- * `remoteScripts`, whose scripts only the engine's loader runs, an enabled
- * network blocker, which has to be in place before the page's
+ * an enabled network blocker, which has to be in place before the page's
  * code sends a request, or `clearOnRevocation`, whose cleanup of a denied
  * category's cookies and storage runs only in the engine.
  *
@@ -387,8 +386,6 @@ export const rootNeedsEngine = function rootNeedsEngine({
 		options?.experiment ||
 		options?.enabled === false ||
 		options?.userConsent !== undefined ||
-		// Scripts the Inth server lists run only through the engine's loader.
-		options?.remoteScripts === true ||
 		(networkBlocker && networkBlocker.enabled !== false)
 	);
 };

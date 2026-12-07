@@ -67,7 +67,10 @@ export const serverScriptStartHead = async function serverScriptStartHead(
 	config: Partial<RuntimeConsentConfig>,
 	firstPaint: NuxtFirstPaint
 ) {
-	if (!config.scripts?.length || firstPaint.payload.firstLayer !== 'none') {
+	if (
+		!(config.scripts?.length || config.remoteScripts === true) ||
+		firstPaint.payload.firstLayer !== 'none'
+	) {
 		return;
 	}
 	let code: string | undefined;

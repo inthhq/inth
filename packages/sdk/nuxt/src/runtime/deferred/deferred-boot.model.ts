@@ -7,7 +7,11 @@
  * @packageDocumentation
  * @internal
  */
-import { firstPaintGateView, isFirstPaintScriptOpen } from '@inth/sdk/session';
+import {
+	firstPaintGateView,
+	isFirstPaintRemoteScriptOpen,
+	isFirstPaintScriptOpen,
+} from '@inth/sdk/session';
 import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
 import type { RuntimeConsentConfig } from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
 
@@ -44,22 +48,25 @@ export const canDeferSessionEngine = function canDeferSessionEngine(
 		config.clearOnRevocation ||
 		config.gpp ||
 		config.experiment ||
-		// Scripts the Inth server lists run only through the engine's loader.
-		config.remoteScripts === true ||
 		(config.iab &&
 			(typeof config.iab !== 'object' || config.iab.enabled !== false)) ||
 		firstPaint.init.policy.adapters.some((a) => a.kind === 'iab-tcf')
 	) {
 		return false;
 	}
+	const payload =
+		firstPaint.payload.registration === undefined
+			? {
+					...firstPaint.payload,
+					registration: firstPaint.init.resolution.registration,
+				}
+			: firstPaint.payload;
+	// Only the engine's loader runs the scripts the Inth server lists, but
+	// one that may not run yet waits for the choice, which loads the engine.
+	if (config.remoteScripts === true && isFirstPaintRemoteScriptOpen(payload)) {
+		return false;
+	}
 	if (config.scripts?.length) {
-		const payload =
-			firstPaint.payload.registration === undefined
-				? {
-						...firstPaint.payload,
-						registration: firstPaint.init.resolution.registration,
-					}
-				: firstPaint.payload;
 		const view = firstPaintGateView(payload);
 		const serverStart = config.scriptLoader?.serverStart !== false;
 		const needsEngineForScript = config.scripts.some(

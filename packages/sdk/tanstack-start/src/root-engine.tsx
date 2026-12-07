@@ -187,8 +187,9 @@ const useRootOptions = function useRootOptions(rawProps: InthProviderProps) {
 		user: options?.user ?? resolvedState?.initialUser,
 		vendors,
 	};
+	// The scripts the Inth server lists start from the HTML too.
 	const serverStart = Boolean(
-		scripts?.length &&
+		(scripts?.length || options?.remoteScripts === true) &&
 		startsFromHTML(state) &&
 		scriptLoader?.serverStart !== false
 	);

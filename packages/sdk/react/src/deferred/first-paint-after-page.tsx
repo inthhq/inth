@@ -8,6 +8,7 @@
  * @internal
  */
 import type { FirstPaintPayload } from '@inth/sdk/session';
+import { isFirstPaintRemoteScriptOpen } from '@inth/sdk/surface-actions/plain-scripts';
 import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 
@@ -197,11 +198,18 @@ const CheckedBootData = ({
 					startedKeys,
 					storageConfig: options.storageConfig,
 				});
+	const firstPaint = firstPaintOf(options.firstPaint, state);
+	// The scripts the Inth server lists load the engine at once when one of
+	// them may run now, as `planFirstPaintRoot` decides: its chunks start
+	// with the HTML.
+	const remoteNeedsEngine =
+		options.remoteScripts === true &&
+		(!firstPaint || isFirstPaintRemoteScriptOpen(firstPaint));
 	return (
 		<ConsentBootData
 			chunks={chunks}
-			firstPaint={firstPaintOf(options.firstPaint, state)}
-			preload={preload}
+			firstPaint={firstPaint}
+			preload={preload || remoteNeedsEngine}
 			renderId={render.id}
 			storedChoice
 			storedChoiceCheck={storedChoiceCheck}

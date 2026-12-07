@@ -187,6 +187,11 @@
 			"import": "./lib/core/dist/manifest-runtime/index.js",
 			"default": "./lib/core/dist/manifest-runtime/index.js"
 		},
+		"./manifest-runtime/inline-start": {
+			"types": "./lib/core/dist-types/manifest-runtime/inline-start.d.ts",
+			"import": "./lib/core/dist/manifest-runtime/inline-start.js",
+			"default": "./lib/core/dist/manifest-runtime/inline-start.js"
+		},
 		"./transports/manifest-browser": {
 			"types": "./lib/core/dist-types/transports/manifest-browser.d.ts",
 			"import": "./lib/core/dist/transports/manifest-browser.js",

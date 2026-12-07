@@ -8,6 +8,7 @@
 
 import { isIABConfigured } from '@inth/sdk/runtime';
 import type { FirstPaintPayload } from '@inth/sdk/server';
+import { isFirstPaintRemoteScriptOpen } from '@inth/sdk/session';
 
 import type { InthLocals, InthResolvedOptions } from '../inth-options.model';
 
@@ -20,7 +21,8 @@ type DeferOptions = Pick<
  * Whether the browser may defer loading the consent engine until after first
  * paint: the server resolved a first-paint banner, no optional gate is open
  * yet, and no option requires immediate engine boot (IAB, experiment, GPP,
- * network blocker, configured scripts, or `remoteScripts`).
+ * network blocker, configured scripts, or a script the Inth server lists
+ * that runs at first paint).
  *
  * @internal
  */
@@ -40,8 +42,15 @@ export const canDeferEngine = function canDeferEngine(
 	if (options.networkBlocker && options.networkBlocker.enabled !== false) {
 		return false;
 	}
-	// Scripts the Inth server lists run only through the engine's loader.
-	if ((options.scripts?.length ?? 0) > 0 || options.remoteScripts === true) {
+	if ((options.scripts?.length ?? 0) > 0) {
+		return false;
+	}
+	// Only the engine's loader runs the scripts the Inth server lists, but
+	// one that may not run yet waits for the choice, which loads the engine.
+	if (
+		options.remoteScripts === true &&
+		isFirstPaintRemoteScriptOpen(firstPaint)
+	) {
 		return false;
 	}
 	// If any non-necessary gate is already open, load the engine immediately so

@@ -15,6 +15,7 @@ import type { Script } from '@inth/sdk/modules/script-loader';
 import type { FirstPaintPayload } from '@inth/sdk/session';
 import {
 	awaitsChoice,
+	isFirstPaintRemoteScriptOpen,
 	rootNeedsEngine,
 } from '@inth/sdk/surface-actions/plain-scripts';
 import type { RootEngineInputs } from '@inth/sdk/surface-actions/plain-scripts';
@@ -134,6 +135,7 @@ export interface FirstPaintRootShellProps extends RootEngineInputs {
 		| 'experiment'
 		| 'firstPaint'
 		| 'nonce'
+		| 'remoteScripts'
 		| 'storageConfig'
 	>;
 	persistence?: InthProviderOptions['persistence'];
@@ -302,6 +304,20 @@ const hasFirstPaintExperiment = (
 	);
 };
 
+/**
+ * Whether the scripts the Inth server lists need the engine from the first
+ * render: only the engine's loader runs them, so one that may run now does,
+ * including one a returning visitor's stored choice allows. The others
+ * wait for the choice that allows them, which loads the engine. Without a
+ * first paint the list is unknown, so the engine loads at once.
+ */
+const remoteScriptsNeedEngine = (
+	props: FirstPaintRootShellProps,
+	firstPaint: FirstPaintPayload | undefined
+): boolean =>
+	props.options?.remoteScripts === true &&
+	(!firstPaint || isFirstPaintRemoteScriptOpen(firstPaint));
+
 /** @internal */
 export const planFirstPaintRoot = (
 	props: FirstPaintRootShellProps,
@@ -315,6 +331,7 @@ export const planFirstPaintRoot = (
 		!snapshot ||
 		(requireState && props.state === undefined) ||
 		rootNeedsEngine(props) ||
+		remoteScriptsNeedEngine(props, firstPaint) ||
 		hasFirstPaintExperiment(props, firstPaint, snapshot) ||
 		isIabSnapshot(snapshot) ||
 		iabProviderLoaded()

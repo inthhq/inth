@@ -7,7 +7,11 @@
  * @internal
  */
 
-import { firstPaintGateView, isFirstPaintScriptOpen } from '@inth/sdk/session';
+import {
+	firstPaintGateView,
+	isFirstPaintRemoteScriptOpen,
+	isFirstPaintScriptOpen,
+} from '@inth/sdk/session';
 import { isPlainScript } from '@inth/sdk/surface-actions/plain-scripts';
 
 import type { InthResolvedOptions } from '../inth-options';
@@ -37,9 +41,15 @@ export const canDeferEngine = function canDeferEngine(
 		options.clearOnRevocation ||
 		options.gpp ||
 		options.experiment ||
-		// Scripts the Inth server lists run only through the engine's loader.
-		options.remoteScripts === true ||
 		isIABConfigured(options.iab)
+	) {
+		return false;
+	}
+	// Only the engine's loader runs the scripts the Inth server lists, but
+	// one that may not run yet waits for the choice, which loads the engine.
+	if (
+		options.remoteScripts === true &&
+		isFirstPaintRemoteScriptOpen(bootToFirstPaintPayload(boot))
 	) {
 		return false;
 	}

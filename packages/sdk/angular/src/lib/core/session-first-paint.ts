@@ -45,6 +45,11 @@ export interface SessionFirstPaintBoot {
 	readonly envelope: SurfaceEnvelope;
 	readonly firstLayer: FirstPaint['firstLayer'];
 	readonly open: readonly string[];
+	/**
+	 * Keys only an unsigned cookie claims open. They open no gate; they say
+	 * the browser engine will run what they allow at once.
+	 */
+	readonly claimedOpen?: readonly string[];
 	readonly operations: readonly string[];
 	readonly cookie: {
 		readonly name: string;
@@ -93,6 +98,9 @@ export const toFirstPaintBoot = function toFirstPaintBoot(
 	};
 	if (payload.choicePurposes !== undefined) {
 		boot.choicePurposes = payload.choicePurposes;
+	}
+	if (payload.claimedOpen !== undefined) {
+		boot.claimedOpen = payload.claimedOpen;
 	}
 	if (payload.experiment !== undefined) {
 		boot.experiment = payload.experiment;
@@ -162,6 +170,9 @@ export const bootToFirstPaintPayload = function bootToFirstPaintPayload(
 	};
 	if (boot.choicePurposes !== undefined) {
 		payload.choicePurposes = [...boot.choicePurposes];
+	}
+	if (boot.claimedOpen !== undefined) {
+		payload.claimedOpen = [...boot.claimedOpen];
 	}
 	if (boot.init.scriptRegistry !== undefined) {
 		payload.scriptRegistry = boot.init.scriptRegistry;

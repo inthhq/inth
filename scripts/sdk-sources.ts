@@ -8,6 +8,8 @@ import { toPublicSpecifier } from '../packages/sdk/shared/sdk-parts';
 
 const SOURCES: Record<string, string> = {
 	'@inth/sdk/manifest-runtime': 'core/src/manifest-runtime/index.ts',
+	'@inth/sdk/manifest-runtime/inline-start':
+		'core/src/manifest-runtime/inline-start.ts',
 	'@inth/sdk/schema': 'schema/src/index.ts',
 	'@inth/sdk/schema/types': 'schema/src/types.ts',
 	'@inth/sdk/translations': 'translations/src/index.ts',

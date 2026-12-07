@@ -547,7 +547,10 @@ export const provideInthServer = function provideInthServer(
 			} finally {
 				gate.open();
 			}
-			if (boot && provider.scripts?.length) {
+			if (
+				boot &&
+				(provider.scripts?.length || provider.remoteScripts === true)
+			) {
 				await startScriptsOnServer(document, provider, boot, nonce);
 			}
 		}),
