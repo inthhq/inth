@@ -137,12 +137,18 @@ jobs:
           pid_lint=$!
           pnpm typecheck &
           pid_typecheck=$!
-          pnpm test:unit &
-          pid_test=$!
+          if [ -d packages/cli/test ]; then
+            pnpm test:unit &
+            pid_test=$!
+          else
+            pid_test=""
+          fi
           status=0
           wait "$pid_lint" || status=1
           wait "$pid_typecheck" || status=1
-          wait "$pid_test" || status=1
+          if [ -n "$pid_test" ]; then
+            wait "$pid_test" || status=1
+          fi
           exit "$status"
 
   # macOS arm64, Linux arm64 and Windows x64 always run and report success
@@ -234,7 +240,7 @@ jobs:
           if [ -d packages/cli/test ]; then
             dbus-run-session -- sh -c 'printf "test-only\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package'
           else
-            pnpm --filter @inth/cli build
+            dbus-run-session -- sh -c 'printf "test-only\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; pnpm --filter @inth/cli test:package'
           fi
       - name: Native and package tests on macOS and Windows
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'Linux'
@@ -248,7 +254,7 @@ jobs:
           if [ -d packages/cli/test ]; then
             pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package
           else
-            pnpm --filter @inth/cli build
+            pnpm --filter @inth/cli test:package
           fi
       - name: Test Linux package on the oldest supported glibc
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
