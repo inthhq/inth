@@ -24,6 +24,10 @@ import { baseTranslations } from '@inth/sdk-translations/all';
 import type { BaseTranslations } from '@inth/sdk-translations/all';
 
 import type { InitContext, KernelOverrides } from '../../consent-kernel.model';
+import {
+	inthVersionHeaders,
+	isBackendManifestUrl,
+} from '../../libs/inth-version-header';
 import { createUnreportedJourneys } from '../../libs/journey.store';
 import type { SessionReportHeaders } from '../../libs/session-report.model';
 import {
@@ -177,7 +181,11 @@ export const createV1ManifestTransport = function createV1ManifestTransport(
 		async function fetchManifest(): Promise<ConsentManifest> {
 			const response = await fetchImpl(manifestUrl, {
 				credentials: options.credentials,
-				headers: { accept: 'application/json', ...options.headers },
+				headers: {
+					accept: 'application/json',
+					...(isBackendManifestUrl(manifestUrl, base) && inthVersionHeaders()),
+					...options.headers,
+				},
 				method: 'GET',
 			});
 			if (!response.ok) {

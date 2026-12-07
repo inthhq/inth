@@ -15,6 +15,7 @@ import {
 	isCleartextRemoteURL,
 	PUBLIC_REQUEST_HEADERS,
 } from './identity-headers.model';
+import { inthVersionHeaders } from './inth-version-header';
 import {
 	createManifestFetchUrl,
 	createManifestRequestUrl,
@@ -111,7 +112,7 @@ const defaultRequestHeaders = function defaultRequestHeaders(): Record<
 	string,
 	string
 > {
-	return { accept: 'application/json' };
+	return { accept: 'application/json', ...inthVersionHeaders() };
 };
 
 /**

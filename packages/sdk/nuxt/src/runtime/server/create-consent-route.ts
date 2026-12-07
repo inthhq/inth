@@ -16,7 +16,11 @@ import {
 	V3_ROUTES,
 } from '@inth/sdk/schema/v3';
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
-import { readWaitUntil } from '@inth/sdk/server';
+import {
+	INTH_VERSION_HEADER,
+	inthVersionHeaders,
+	readWaitUntil,
+} from '@inth/sdk/server';
 import type { ManifestFetch } from '@inth/sdk/server';
 import { TEST_CONTEXT_HEADER, trimTrailingSlash } from '@inth/sdk/session';
 import type { ConsentConfig } from '@inth/vue';
@@ -176,7 +180,10 @@ export const createConsentRoute = function createConsentRoute(
 				return cached;
 			}
 		}
-		const headers: Record<string, string> = { accept: 'application/json' };
+		const headers: Record<string, string> = {
+			accept: 'application/json',
+			...inthVersionHeaders(),
+		};
 		if (testContext) {
 			headers[TEST_CONTEXT_HEADER] = testContext;
 		}
@@ -209,7 +216,10 @@ export const createConsentRoute = function createConsentRoute(
 				return cached;
 			}
 		}
-		const headers: Record<string, string> = { accept: 'application/json' };
+		const headers: Record<string, string> = {
+			accept: 'application/json',
+			...inthVersionHeaders(),
+		};
 		if (testContext) {
 			headers[TEST_CONTEXT_HEADER] = testContext;
 		}
@@ -234,8 +244,11 @@ export const createConsentRoute = function createConsentRoute(
 		url: URL,
 		request: Request
 	): Promise<Response> => {
-		const headers: Record<string, string> = { accept: 'application/json' };
-		for (const name of RELAY_HEADERS) {
+		const headers: Record<string, string> = {
+			accept: 'application/json',
+			...inthVersionHeaders(),
+		};
+		for (const name of [...RELAY_HEADERS, INTH_VERSION_HEADER]) {
 			const value = request.headers.get(name);
 			if (value) {
 				headers[name] = value;
@@ -264,8 +277,13 @@ export const createConsentRoute = function createConsentRoute(
 		const headers: Record<string, string> = {
 			accept: 'application/json',
 			'content-type': request.headers.get('content-type') ?? 'application/json',
+			...inthVersionHeaders(),
 		};
-		for (const name of ['authorization', TEST_CONTEXT_HEADER]) {
+		for (const name of [
+			'authorization',
+			TEST_CONTEXT_HEADER,
+			INTH_VERSION_HEADER,
+		]) {
 			const value = request.headers.get(name);
 			if (value) {
 				headers[name] = value;

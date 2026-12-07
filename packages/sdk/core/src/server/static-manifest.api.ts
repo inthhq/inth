@@ -1,5 +1,6 @@
 import type { ConsentManifest } from '@inth/sdk-schema/types';
 
+import { inthVersionHeaders } from '../libs/inth-version-header';
 import { readApiError } from '../transports/v1/inth-api-error';
 import { V1_ROUTES } from '../transports/v1/v1-routes';
 
@@ -76,7 +77,7 @@ export const loadStaticManifest = async (
 		throw new Error(`${label}: no fetch available.`);
 	}
 	const response = await fetchImpl(options.manifestUrl, {
-		headers: { accept: 'application/json' },
+		headers: { accept: 'application/json', ...inthVersionHeaders() },
 		method: 'GET',
 	});
 	if (!response.ok) {

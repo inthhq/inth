@@ -24,6 +24,8 @@ import {
 	createConsentRouteHandler,
 	DEFAULT_CONSENT_ROUTE_PREFIX,
 	IN_PROCESS_ORIGIN,
+	INTH_VERSION_HEADER,
+	inthVersionHeaders,
 	normalizeRoutePrefix,
 	readRequestForwarding,
 	resolveRequestOrigin,
@@ -327,7 +329,10 @@ export const createConsentRoute = function createConsentRoute(
 		) {
 			return cached;
 		}
-		const response = await fetchImpl(target, { method: 'GET' });
+		const response = await fetchImpl(target, {
+			headers: inthVersionHeaders(),
+			method: 'GET',
+		});
 		if (!response.ok) {
 			throw new Error(
 				`${ADAPTER}: upstream manifest returned ${response.status}`
@@ -366,6 +371,7 @@ export const createConsentRoute = function createConsentRoute(
 			set: manifest.wording.templateSet,
 		}).toString();
 		const response = await fetchImpl(`${base}${V3_ROUTES.wording}?${qs}`, {
+			headers: inthVersionHeaders(),
 			method: 'GET',
 		});
 		if (!response.ok) {
@@ -404,7 +410,7 @@ export const createConsentRoute = function createConsentRoute(
 		}
 		const response = await fetchImpl(
 			`${base}${V3_ROUTES.wording}${url.search}`,
-			{ method }
+			{ headers: inthVersionHeaders(), method }
 		);
 		return new Response(response.body, {
 			headers: response.headers,
@@ -457,7 +463,7 @@ export const createConsentRoute = function createConsentRoute(
 				{ status: 502 }
 			);
 		}
-		const upstreamHeaders = new Headers();
+		const upstreamHeaders = new Headers(inthVersionHeaders());
 		for (const name of [
 			'accept',
 			'accept-language',
@@ -467,6 +473,7 @@ export const createConsentRoute = function createConsentRoute(
 			'x-vercel-ip-country-region',
 			'cf-ipcountry',
 			'x-inth-test-context',
+			INTH_VERSION_HEADER,
 		]) {
 			const value = request.headers.get(name);
 			if (value) {

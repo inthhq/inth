@@ -16,6 +16,7 @@ import {
 } from '../experiment';
 import type { ConsentExperiment } from '../experiment';
 import { EXPERIMENT_WINDOW_KEY } from '../experiment-storage';
+import { inthVersionHeaders } from '../inth-version-header';
 import {
 	claimEarlyJourney,
 	detectJourneyOption,
@@ -109,10 +110,12 @@ const buildPrefetchConfig = function buildPrefetchConfig(
 
 	const url = `${requestContext.projectUrl}${V1_ROUTES.init}${buildInitQuery(options.overrides)}`;
 	const credentials = browserInitCredentials(requestContext.credentials);
-	// CORS-safelisted only. A detected GPC signal is not sent: browsers
-	// refuse `Sec-GPC` from scripts and send their own; it stays in the
-	// cache key and the request context.
-	const headers = buildRequestContextSentHeaders(options.overrides);
+	// A detected GPC signal is not sent: browsers refuse `Sec-GPC` from scripts
+	// and send their own; it stays in the cache key and the request context.
+	const headers = {
+		...inthVersionHeaders(),
+		...buildRequestContextSentHeaders(options.overrides),
+	};
 
 	return {
 		cacheKey: buildPrefetchCacheKey({
@@ -261,7 +264,10 @@ export const buildPrefetchScript = function buildPrefetchScript(
 		// An explicit override wins over the browser signal, and travels as
 		// `gpc` inside `query`; `null` means detect at runtime.
 		gpc: options.overrides?.gpc ?? null,
-		headers: buildRequestContextSentHeaders(options.overrides),
+		headers: {
+			...inthVersionHeaders(),
+			...buildRequestContextSentHeaders(options.overrides),
+		},
 		// `'auto'`: continue a `'tab'` journey this tab holds, else `'page'`.
 		journey: options.journey === false ? null : (options.journey ?? 'auto'),
 		projectUrl: options.projectUrl,

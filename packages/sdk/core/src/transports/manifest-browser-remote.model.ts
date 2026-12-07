@@ -29,6 +29,7 @@ export const fetchManifest = async function fetchManifest(
 	options: {
 		credentials?: RequestCredentials;
 		headers?: Record<string, string>;
+		includeVersionHeader?: boolean;
 	}
 ): Promise<ConsentManifest> {
 	const response = await fetchImpl(

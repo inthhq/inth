@@ -70,6 +70,7 @@ import type { ExperimentState, ServerExperiment } from '../libs/experiment';
 import { readHeader, toHeaders } from '../libs/http-headers.model';
 import { isCleartextRemoteURL } from '../libs/identity-headers.model';
 import { inthProtocolHeaders } from '../libs/inth-protocol-headers';
+import { inthVersionHeaders } from '../libs/inth-version-header';
 import { createJourneyId } from '../libs/journey.store';
 import type { ConsentJourneyOption, JourneyState } from '../libs/journey.store';
 import {
@@ -1103,7 +1104,10 @@ const resolveRequest = async function resolveRequest(
 					? `${trimSlash(options.projectUrl)}${V1_ROUTES.init}`
 					: '');
 			const target = resolveTarget(initUrl);
-			const headers: Record<string, string> = { accept: 'application/json' };
+			const headers: Record<string, string> = {
+				accept: 'application/json',
+				...inthVersionHeaders(),
+			};
 			const userAgent = readHeader(options.request.headers, 'user-agent');
 			if (userAgent) {
 				headers['user-agent'] = userAgent;
@@ -1235,7 +1239,10 @@ const resolveRequest = async function resolveRequest(
 		identity: Record<string, string>,
 		left: number | undefined
 	): Record<string, string> {
-		const headers: Record<string, string> = { accept: 'application/json' };
+		const headers: Record<string, string> = {
+			accept: 'application/json',
+			...inthVersionHeaders(),
+		};
 		const userAgent = readHeader(options.request.headers, 'user-agent');
 		if (userAgent) {
 			headers['user-agent'] = userAgent;

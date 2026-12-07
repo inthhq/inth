@@ -20,6 +20,7 @@ import {
 } from '@inth/sdk-schema/v3';
 import type { V3InitQuery, V3Manifest, V3Wording } from '@inth/sdk-schema/v3';
 
+import { inthVersionHeaders } from '../libs/inth-version-header';
 import { trimTrailingSlash } from '../libs/trim-slash';
 import { createManifestTransport } from '../session/manifest';
 import {
@@ -271,10 +272,13 @@ export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 				});
 			}
 		}
-		const fetchInit: RequestInit = { method: 'GET' };
-		if (testContext) {
-			fetchInit.headers = { [TEST_CONTEXT_HEADER]: testContext };
-		}
+		const fetchInit: RequestInit = {
+			headers: {
+				...inthVersionHeaders(),
+				...(testContext && { [TEST_CONTEXT_HEADER]: testContext }),
+			},
+			method: 'GET',
+		};
 		const response = await fetchImpl(targetUrl, fetchInit);
 		if (!response.ok) {
 			return response;
@@ -331,7 +335,7 @@ export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 		}
 		const response = await fetchImpl(
 			`${backend}${V3_ROUTES.wording}${url.search}`,
-			{ method: 'GET' }
+			{ headers: inthVersionHeaders(), method: 'GET' }
 		);
 		if (!response.ok) {
 			return response;

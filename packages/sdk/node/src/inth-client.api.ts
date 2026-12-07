@@ -1597,7 +1597,10 @@ export class Inth {
 					readonly final?: true;
 			  }
 		> => {
-			const headers = new Headers({ 'user-agent': `inth-node/${version}` });
+			const headers = new Headers({
+				'user-agent': `inth-node/${version}`,
+				'x-inth-version': version,
+			});
 			if (!request.keyless) {
 				headers.set('authorization', authorization);
 			}

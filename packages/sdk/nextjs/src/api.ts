@@ -4,6 +4,7 @@ import {
 	createConsentRouteHandler,
 	createConsentRouteMethodHandlers,
 	createPoliciesConsentRoute,
+	inthVersionHeaders,
 	isV3Manifest,
 	manifestCacheKey,
 	readCachedServerManifestEntry,
@@ -103,7 +104,7 @@ export const createManifestFetchInit = function createManifestFetchInit(
 	options: Pick<NextConsentRouteOptions, 'manifestRevalidateSeconds'> = {}
 ): NextFetchInit {
 	return {
-		headers: { accept: 'application/json' },
+		headers: { accept: 'application/json', ...inthVersionHeaders() },
 		method: 'GET',
 		next: {
 			revalidate:

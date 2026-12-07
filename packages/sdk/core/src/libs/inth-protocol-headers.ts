@@ -11,8 +11,9 @@ import {
 } from '@inth/sdk-schema/types';
 
 import { version } from '../version';
+import { INTH_VERSION_HEADER } from './inth-version-header';
 
 export const inthProtocolHeaders: Readonly<Record<string, string>> = {
+	[INTH_VERSION_HEADER]: version,
 	[POLICY_CONTRACT_HEADER]: String(POLICY_CONTRACT_VERSION),
-	'x-inth-version': version,
 };

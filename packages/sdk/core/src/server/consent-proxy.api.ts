@@ -27,6 +27,8 @@ import {
 	markResponsePrivate,
 	PUBLIC_REQUEST_HEADERS,
 } from '../libs/identity-headers.model';
+import { INTH_VERSION_HEADER } from '../libs/inth-version-header';
+import { version } from '../version';
 import { trimPathSlashes } from './server-adapter.model';
 
 /** Paths the proxy forwards when no extra `paths` are configured. */
@@ -403,6 +405,9 @@ const buildConsentProxyRequestHeaders =
 		headers.set('x-forwarded-host', forwarding.host);
 		headers.set('x-forwarded-proto', forwarding.proto);
 		headers.set('x-inth-proxy', adapter);
+		if (!headers.has(INTH_VERSION_HEADER)) {
+			headers.set(INTH_VERSION_HEADER, version);
+		}
 		return headers;
 	};
 
