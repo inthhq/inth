@@ -1,6 +1,7 @@
 /* eslint-disable no-await-in-loop -- Scenarios share an app directory and run in order. */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmod,
   link as hardLink,
@@ -14,6 +15,7 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
+import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 
@@ -2002,6 +2004,110 @@ const verifyInit = (
   ]);
 };
 
+// Signed out, `inth init` provisions a claimable sandbox and writes its
+// credentials. The first write also adds them to .gitignore.
+const verifySandboxInit = async (
+  test: string,
+  parent: string
+): Promise<void> => {
+  const requests: string[] = [];
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk: Buffer) => {
+      body += chunk.toString();
+    });
+    request.on("end", () => {
+      requests.push(`${request.method} ${request.url} ${body}`);
+      response.writeHead(201, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          claim: {
+            user_code: "123456",
+            verification_uri: "https://inth.com/dashboard/agent-auth/claim",
+          },
+          claim_token: "clm_fixture",
+          expires_at: new Date(Date.now() + 72 * 3_600_000).toISOString(),
+          project_id: "prj_sandbox",
+          project_name: "Sandbox",
+          project_slug: "sandbox-fixture",
+          project_url: "https://sandbox-fixture.inth.app",
+          region: "eu-central-1",
+          secret_key: "inth_sk_fixture",
+          website: null,
+        })
+      );
+    });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = z.object({ port: z.number() }).parse(server.address());
+  const directory = await app(parent, "sandbox", {
+    next: "16.0.0",
+    react: "19.0.0",
+  });
+  // The server answers in this process, so the CLI runs without blocking it.
+  const init = async () => {
+    const child = spawn(test, ["init", "prompt", "--json"], {
+      cwd: directory,
+      env: {
+        ...process.env,
+        INTH_TELEMETRY_DISABLED: "1",
+        INTH_TEST_SIGNED_OUT_API: `http://127.0.0.1:${port}`,
+      },
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    const [status] = await once(child, "close");
+    return { status, stderr, stdout };
+  };
+  try {
+    const first = await init();
+    assert.equal(first.status, 0, first.stdout + first.stderr);
+    const created = JSON.parse(first.stdout).data;
+    assert.equal(created.anonymous, true);
+    assert.equal(created.reused, false);
+    assert.equal(created.envFile, ".env.local");
+    assert.equal(created.project.id, "prj_sandbox");
+    assert.equal(
+      created.project.backendUrl,
+      "https://sandbox-fixture.inth.app"
+    );
+    assert.equal(requests.length, 1, JSON.stringify(requests));
+    assert.match(requests[0] ?? "", /^POST \/api\/auth\/agent\/identity /u);
+    assert.match(requests[0] ?? "", /"type":"anonymous"/u);
+    const gitignore = await readFile(
+      path.join(directory, ".gitignore"),
+      "utf-8"
+    );
+    assert.equal(gitignore, ".env.local\n.inth/claim.json\n");
+    const env = await readFile(path.join(directory, ".env.local"), "utf-8");
+    assert.match(
+      env,
+      /^NEXT_PUBLIC_INTH_PROJECT_URL=https:\/\/sandbox-fixture\.inth\.app$/mu
+    );
+    assert.match(env, /^INTH_SECRET_KEY="inth_sk_fixture"$/mu);
+    const claim = JSON.parse(
+      await readFile(path.join(directory, ".inth", "claim.json"), "utf-8")
+    );
+    assert.equal(claim.claimToken, "clm_fixture");
+    assert.equal(claim.projectId, "prj_sandbox");
+
+    // A second run reuses the sandbox instead of provisioning another.
+    const second = await init();
+    assert.equal(second.status, 0, second.stdout + second.stderr);
+    assert.equal(JSON.parse(second.stdout).data.reused, true);
+    assert.equal(requests.length, 1, JSON.stringify(requests));
+  } finally {
+    server.close();
+  }
+};
+
 export const verifyC15t = async (binary: string): Promise<void> => {
   const parent = await realpath(
     await mkdtemp(path.join(os.tmpdir(), "inth-c15t-"))
@@ -2043,6 +2149,7 @@ export const verifyC15t = async (binary: string): Promise<void> => {
       next,
       await app(parent, "storefront", { react: "19.0.0" })
     );
+    await verifySandboxInit(test, parent);
     if (!windows) {
       await verifyAgents(test, next, bin);
     }
