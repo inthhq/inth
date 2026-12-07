@@ -77,6 +77,8 @@ The four workflows other than the CLI's run by hand only. Each verifies its prod
 
 Tegami publishes the SDK line with npm trusted publishing. [.tegami/sdk/README.md](../.tegami/sdk/README.md) covers connecting trusted publishing, creating the `npm-sdk` environment and turning the line on. The other three publish steps are placeholders that fail. To turn one on: wire its publish step, give that job the permissions it needs, put its credentials in a protected environment, then set the variable.
 
+`release-sdk.yml` first asks Tegami for the publish status (`node tools/ci/sdk-release.ts status`). Only `pending` publishes, and only then does it build and pack the SDK; any other status only versions. It packs and publishes with `pnpm_config_ignore_scripts`, because its build step already ran everything each package's `prepack` would. The tarballs come out the same, and the pack checks cover the entry points `prepack` verifies.
+
 ## Secrets and variables
 
 | Name | Kind | Used by | Without it |

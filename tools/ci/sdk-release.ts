@@ -121,10 +121,17 @@ if (import.meta.main) {
   const release = createSdkRelease();
   const [command = "", ...args] = process.argv.slice(2);
   let argv = process.argv.slice(2);
-  if (command === "release") {
-    // A failed status check throws here, so the run fails before versioning.
+  if (command === "status") {
+    // Prints pending, success or none. release-sdk.yml builds and packs the
+    // packages only for pending, the one status `release` publishes from.
     const { status } = await release.getPublishStatus();
-    argv = releaseArgv(status, args);
+    console.log(status);
+  } else {
+    if (command === "release") {
+      // A failed status check throws here, so the run fails before versioning.
+      const { status } = await release.getPublishStatus();
+      argv = releaseArgv(status, args);
+    }
+    await createCli(release).parseAsync(argv);
   }
-  await createCli(release).parseAsync(argv);
 }

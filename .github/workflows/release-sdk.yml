@@ -49,11 +49,35 @@ jobs:
           RELEASE_ENABLED: ${{ vars.SDK_RELEASE_ENABLED }}
         run: node tools/ci/release-guard.ts sdk
       - uses: ./.github/actions/setup-sdk
+      # Only a pending publish lock publishes. Otherwise the release step opens
+      # or updates the version pull request, which needs no build.
+      - name: Check the publish lock
+        id: status
+        run: |
+          status="$(node tools/ci/sdk-release.ts status)"
+          echo "Publish status: ${status}"
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
       - name: Build the SDK packages and their docs
+        if: steps.status.outputs.status == 'pending'
         run: pnpm turbo run build build:docs --concurrency=4 --filter='./packages/sdk/*'
+      # Each package's prepack builds its docs, and some rebuild the package,
+      # which the step above has done. Skipping it packs the same files, and
+      # the pack checks cover the entry points prepack verifies.
       - name: Pack and check every package
+        if: steps.status.outputs.status == 'pending'
         run: pnpm sdk:pack
-      - name: Finish a pending release, or version or publish packages
+        env:
+          pnpm_config_ignore_scripts: "true"
+      # Publishes the files the step above checked, without running prepack again.
+      - name: Publish packages
+        if: steps.status.outputs.status == 'pending'
+        run: pnpm tegami:sdk release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
+          pnpm_config_ignore_scripts: "true"
+      - name: Version packages
+        if: steps.status.outputs.status != 'pending'
         run: pnpm tegami:sdk release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
