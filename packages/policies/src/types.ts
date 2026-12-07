@@ -437,6 +437,13 @@ export type ButtonStyle = 'filled' | 'outlined' | 'ghost';
 /** Whether Accept stands out over Reject or carries equal visual weight. */
 export type ButtonEmphasis = 'equal' | 'accept';
 /**
+ * How the prompt's footer meets its body: `'divided'` (stock) draws a hairline
+ * and a tinted band behind the actions; `'seamless'` draws neither and drops
+ * the footer's own top gap so the prompt reads as one surface. Open choices
+ * keep the divider.
+ */
+export type FooterStyle = 'divided' | 'seamless';
+/**
  * Fallback visual tokens for a place: the SDK applies a field only where the
  * site's own code sets nothing. Every field is optional; absent means the
  * policy says nothing and the SDK's stock look applies. `emphasis: 'accept'`
@@ -452,6 +459,7 @@ export interface Appearance {
 	buttonRadius?: number;
 	buttonStyle?: ButtonStyle;
 	emphasis?: ButtonEmphasis;
+	footer?: FooterStyle;
 }
 /**
  * The consent prompt's container: the stock UI's Card, Banner or Drawer,

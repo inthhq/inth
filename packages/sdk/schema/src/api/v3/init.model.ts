@@ -11,6 +11,7 @@ import {
 	APPEARANCE_RADIUS_MIN,
 	BUTTON_EMPHASES,
 	BUTTON_STYLES,
+	FOOTER_STYLES,
 	HEX_COLOR_PATTERN,
 } from '@inth/policies/vocabulary';
 import * as v from 'valibot';
@@ -199,6 +200,7 @@ export const v3AppearanceSchema = v.object({
 	buttonStyle: v.optional(v.picklist(BUTTON_STYLES)),
 	dark: v.optional(v3PaletteSchema),
 	emphasis: v.optional(v.picklist(BUTTON_EMPHASES)),
+	footer: v.optional(v.picklist(FOOTER_STYLES)),
 	light: v.optional(v3PaletteSchema),
 	radius: v.optional(v3AppearanceRadiusSchema),
 });

@@ -3156,7 +3156,8 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
     appearance?       the resolved policy's `presentation.appearance`, unchanged:
                       { light?, dark?: { border, button, surface, text,
                       textMuted }, radius?, buttonRadius?, buttonStyle?:
-                      filled | outlined | ghost, emphasis?: equal | accept };
+                      filled | outlined | ghost, emphasis?: equal | accept,
+                      footer?: divided | seamless };
                       absent when the policy has none. A field native cannot
                       read is dropped on its own and never costs the screen
     branding?         `/init`'s `branding` (inth | c15t | consent | none);
@@ -3174,7 +3175,8 @@ the card corner and `buttonRadius` the button corner. `buttonStyle` dresses
 Accept all, Reject all and acknowledge; the settings link stays quiet
 (outlined, or ghost beside ghost buttons); `emphasis: accept` makes Reject all
 quiet too; a policy that sets only `emphasis` is drawn filled. `border` has no
-native token yet. Both native sessions fill `appearance` from the resolved
+native token yet, and `footer` is web-only because native first layers draw no
+footer divider. Both native sessions fill `appearance` from the resolved
 policy; the SwiftUI and Compose screens read it. On Compose, the app's
 `radius.lg` rounds the card when the policy sets `radius` too, links drawn in
 the button colour fall back to a colour that reads at 4.5:1 on the surface, and

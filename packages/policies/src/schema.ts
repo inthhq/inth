@@ -38,6 +38,7 @@ import {
 	DATA_CATEGORIES,
 	DRAWER_SIDES,
 	EDGE_STYLES,
+	FOOTER_STYLES,
 	HEX_COLOR_PATTERN,
 	ID_PATTERN,
 	OPTIONAL_PURPOSES,
@@ -519,6 +520,7 @@ export const AppearanceSchema = strictObject({
 	buttonStyle: v.optional(v.picklist(BUTTON_STYLES)),
 	dark: v.optional(PaletteSchema),
 	emphasis: v.optional(v.picklist(BUTTON_EMPHASES)),
+	footer: v.optional(v.picklist(FOOTER_STYLES)),
 	light: v.optional(PaletteSchema),
 	radius: v.optional(AppearanceRadiusSchema),
 });

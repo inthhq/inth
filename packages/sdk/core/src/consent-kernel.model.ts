@@ -377,6 +377,7 @@ export interface SnapshotPolicyAppearance {
 	readonly buttonStyle?: 'filled' | 'outlined' | 'ghost';
 	readonly dark?: SnapshotPolicyPalette;
 	readonly emphasis?: 'equal' | 'accept';
+	readonly footer?: 'divided' | 'seamless';
 	readonly light?: SnapshotPolicyPalette;
 	readonly radius?: number;
 }

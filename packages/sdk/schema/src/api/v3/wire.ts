@@ -16,6 +16,7 @@ import {
 	APPEARANCE_RADIUS_MIN,
 	BUTTON_EMPHASES,
 	BUTTON_STYLES,
+	FOOTER_STYLES,
 	HEX_COLOR_PATTERN,
 	OPTIONAL_PURPOSES,
 	PURPOSES,
@@ -678,6 +679,7 @@ const normalizeAdaptersList = (value: unknown): V3Adapter[] => {
 
 const BUTTON_STYLE_SET: ReadonlySet<string> = new Set(BUTTON_STYLES);
 const BUTTON_EMPHASIS_SET: ReadonlySet<string> = new Set(BUTTON_EMPHASES);
+const FOOTER_STYLE_SET: ReadonlySet<string> = new Set(FOOTER_STYLES);
 const PALETTE_KEYS = [
 	'border',
 	'button',
@@ -708,6 +710,8 @@ const isValidAppearance = (value: unknown): boolean =>
 	(value.emphasis === undefined ||
 		(typeof value.emphasis === 'string' &&
 			BUTTON_EMPHASIS_SET.has(value.emphasis))) &&
+	(value.footer === undefined ||
+		(typeof value.footer === 'string' && FOOTER_STYLE_SET.has(value.footer))) &&
 	(value.light === undefined || isValidPalette(value.light)) &&
 	(value.radius === undefined || isValidRadius(value.radius));
 
