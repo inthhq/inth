@@ -5,4 +5,4 @@ packages:
 
 ### Keep the ConsentGate placeholder inside its box
 
-The stock `ConsentGate` placeholder now uses `box-sizing: border-box`. Before, it set `width: 100%` and `height: 100%` with padding and a border on top, so on a page without a global border-box reset it came out about 34px too wide and too tall for the box you gave the gate (with the default padding and border), spilling past its right and bottom edges. A width or height you set on the placeholder through its slot class now includes its padding and border as well.
+The placeholder now uses `box-sizing: border-box`, so it no longer spills about 34px past the gate's edges on pages without a global border-box reset.
