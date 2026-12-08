@@ -12,7 +12,7 @@ browser finishes the job. A page rendered per request can.
 
 | Your site | Astro setup | Inth mode | Banner in the first HTML |
 | --- | --- | --- | --- |
-| Static pages on any static host | `output: 'static'`, no adapter | `hosted()` | No. The browser renders it after `/v1/consent/init` |
+| Static pages on any static host | `output: 'static'`, no adapter | `hosted()` | Hidden static banner revealed after `/v1/consent/init` |
 | Pages rendered on each request | `output: 'server'` and an adapter | `manifest()`, the default | Yes |
 | A server build with some prerendered pages | `output: 'server'`, `prerender = true` on those pages | `manifest()` | Only on the request-rendered pages |
 | Cached pages that still need a per-visitor banner | An adapter, and `ConsentBannerDeferred` in the layout | `manifest()` | Yes, from a server island |
@@ -28,11 +28,17 @@ across frameworks.
 
 <include src="../../shared/examples/astro-static/static-config.mdx" />
 
-Astro builds every page once. At build time there is no visitor, so
-`ConsentBanner` renders an empty, hidden placeholder. In the browser, Inth
-reads the visitor's consent cookie, calls your backend's `/v1/consent/init` directly, and
-renders the banner into the placeholder when the policy says to show one. A
-returning visitor keeps their choice, because it comes from their own cookie.
+Astro builds every page once. During `astro build`, `@inth/astro` fetches your
+project's public schema-3 manifest best-effort, embeds the default opt-in
+banner hidden in each prerendered page with minimal first-paint CSS, and injects
+an inline `/v1/consent/init` prefetch into `<head>`. When `/v1/consent/init`
+matches and the visitor has no stored choice, the inline script reveals that
+banner immediately while keeping the consent engine unloaded until the visitor
+interacts, an action API runs, or `ClientRouter` swaps pages. Early taps are
+queued and replayed once the engine attaches. If `/v1/consent/init` returns a
+different policy, language, or stored choice, the inline script removes the
+hidden banner and boots the engine. A returning visitor keeps their choice,
+because it comes from their own cookie.
 
 The browser calls the backend from your site's origin, so that origin must be
 in the Inth project's trusted origins.
@@ -194,12 +200,18 @@ rendered the page from next to the config, in a
 loads, `getConsentClient()`, `getConsent()` and `subscribe()` answer from that
 state. `client.runtime` is `undefined` until `client.ready` resolves.
 
-The page script loads the engine as soon as it runs. The consent prompt's
-Customize, its choices, its commits and its blocking all run on the engine,
-so a page that shows the prompt does not wait for it.
+On a matched prerendered static banner, the page script keeps the engine
+unloaded until consent interaction (pointer, keyboard, focus, or hover on a
+banner action), an action API call, a `ClientRouter` swap, or a state mismatch.
+On a clean server-rendered first paint, the deferred scheduler wakes the engine
+once `fetchpriority="high"` images finish, its boot timeout expires, or the
+visitor scrolls or interacts. On both paths, consent-gated scripts waiting on
+optional categories stay deferred, while `alwaysLoad: true` scripts,
+`necessary` scripts, active network blockers, and IAB TCF configurations wake
+the engine immediately.
 
-The prompt is interactive once its own chunk has loaded beside the engine.
-A tap on the server-rendered prompt before then does nothing.
+Taps on Accept, Reject, or Dismiss before the engine loads are captured by the
+inline early-tap script and replayed as soon as the engine attaches.
 
 For a visitor the server shows no prompt, such as one with a stored choice,
 the page carries none of the prompt's stylesheets. Opening the dialog on that
@@ -211,10 +223,11 @@ page adds the stylesheets it needs first.
   `data-testid="consent-banner-root"`. After you choose and reload, it does not.
   In DevTools Network, the browser does not request `/v1/consent/init` on a server-rendered
   page.
-- **Static output or a prerendered page:** the page source has no banner
-  markup. In DevTools Network, the browser requests `/v1/consent/init` from your backend
-  with `hosted()`, or `/api/inth/v1/consent/init` in a server build,
-  and the banner appears after it returns.
+- **Static output or a prerendered page:** when the build fetched your project
+  manifest, the page source contains a hidden `data-inth-static-banner` element
+  and an inline `<head>` `/v1/consent/init` prefetch. In DevTools Network, the
+  browser requests `/v1/consent/init` immediately, reveals the banner if it
+  matches, and keeps the engine chunk unloaded until you interact.
 - **Server island:** the page source has no banner markup. In DevTools
   Network, a request to `/_server-islands/ConsentBanner` returns it.
 - **Every path:** vendor requests stay absent until you allow their category,
