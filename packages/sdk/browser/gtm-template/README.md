@@ -7,7 +7,7 @@ existing `window.inth` queue.
 
 The `googleTagManager` helper stays the recommended setup. The template exists
 for the gallery listing and for sites that manage scripts only through GTM. See
-the [Google Tag Manager docs](https://c15t.com/docs/integrations/google-tag-manager#use-the-gtm-template-instead).
+the [Google Tag Manager docs](https://inth.com/docs/sdk/integrations/google-tag-manager#use-the-gtm-template-instead).
 
 This directory is not in the package's `files`, so it is not published to npm.
 
@@ -29,23 +29,12 @@ the real sandbox.
 The gallery reads templates from a public GitHub repository with
 `template.tpl`, `metadata.yaml` and a `LICENSE` at its root.
 [`inthhq/inth-gtm-template`](https://github.com/inthhq/inth-gtm-template) is
-that repository. Keep it as a copy of this directory:
-
-1. Copy `template.tpl` and the root `LICENSE` into the mirror repository and
-   commit.
-2. Add the commit's SHA to the top of `versions` in `metadata.yaml`, newest
-   first:
-
-   ```yaml
-   homepage: https://c15t.com
-   documentation: https://c15t.com/docs/integrations/google-tag-manager
-   versions:
-     - sha: <commit sha>
-       changeNotes: Initial release.
-   ```
-
-3. Commit `metadata.yaml` and push. Later versions appear in the gallery once
-   a new SHA is added to `metadata.yaml`.
+that repository. Its `template.tpl` is not a plain copy of this one: it has its
+own `___INFO___` (name, brand, logo and description) and `___NOTES___`, and it
+requires a Project URL for every jsDelivr bundle. Do not copy this file over
+it. Apply the changes from this directory to the gallery copy instead, and
+follow the "Release a new version" steps in that repository's README. Merge
+there with a merge commit, because `metadata.yaml` names the commit's SHA.
 
 The template was first submitted from the
 [standalone gallery](https://tagmanager.google.com/gallery/) through
