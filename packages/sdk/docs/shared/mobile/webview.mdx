@@ -30,7 +30,7 @@ Only consent state crosses into the WebView; subject ID, external ID, location, 
 | `permissions` | Effective permissions (optional categories stay `false` until `ready`) |
 | `model` | `opt-in`, `opt-out`, `none`, or `iab` |
 | `tcString` | Committed IAB TC String when running native IAB TCF, else `null` |
-| `cmpId` | The app's CMP ID, from the policy's IAB adapter or the native IAB configuration, else `null` (Android only for now) |
+| `cmpId` | Inth's CMP ID, `490`, when the app runs IAB, else `null` |
 | `gppString` | IAB GPP string when GPP is on and a section applies, else `null` |
 | `revision` | Snapshot revision number |
 
@@ -67,6 +67,8 @@ Ad tags read consent through the IAB CMP APIs, so the injected script installs t
 | `__gpp` | When the app sends a GPP string | GPP 1.1 `ping`, `addEventListener`, `removeEventListener`, `hasSection`, `getSection`, `getField` |
 
 Both answer ad tags in iframes through the `__tcfapiLocator` and `__gppLocator` frames, and both notify listeners when consent changes in the app. The answers come from the same code as web Inth's CMP. Do not load another CMP on these pages; the first one to define `__tcfapi` or `__gpp` keeps it.
+
+The Google Additional Consent (AC) string does not cross into the page. `getTCData` in the WebView returns no `addtlConsent`, and the page gets no `addtl_consent` cookie. Google ad tags in the WebView see the TC String only, so Google ad tech providers outside the IAB Global Vendor List get no consent there. Request those ads natively, where Google Mobile Ads reads `IABTCF_AddtlConsent`.
 
 ## Configure the native app
 

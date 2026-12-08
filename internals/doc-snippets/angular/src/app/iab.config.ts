@@ -5,17 +5,12 @@ import { hosted, provideInth } from '@inth/angular';
 
 import { scripts } from '../scripts';
 
-// #hide docs
-// Stands in for the number IAB Europe assigned to your company.
-const registeredCmpId = 0;
-// #endhide docs
-
 export const appConfig: ApplicationConfig = {
 	providers: [
 		provideZonelessChangeDetection(),
 		provideInth({
-			// The CMP ID IAB Europe assigned to your company.
-			iab: { cmpId: registeredCmpId },
+			// Your Inth project supplies the vendor list and Inth's CMP ID.
+			iab: {},
 			mode: hosted(),
 			projectUrl: 'https://your-project.inth.app',
 			scripts,

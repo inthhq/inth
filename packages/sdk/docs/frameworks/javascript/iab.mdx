@@ -21,7 +21,7 @@ import { init, manifest } from '@inth/sdk/iab-client';
 
 const consent = init({
 	mode: manifest(),
-	iab: { cmpId: YOUR_CMP_ID, vendors: [1, 2, 755] },
+	iab: { vendors: [1, 2, 755] },
 });
 
 await consent.ready();
@@ -35,7 +35,7 @@ if (cmp) {
 }
 ```
 
-Replace `YOUR_CMP_ID` with your registered IAB Europe CMP ID. `acceptAll()`
+`acceptAll()`
 and `rejectAll()` confirm through the CMP under an IAB policy, while
 category-only `save({ ... })` fails; use `saveIAB()`. Outside IAB regions,
 `@inth/sdk/iab-client` renders the standard banner. With `shadow: false`,
@@ -49,18 +49,12 @@ existing kernel:
 ```ts
 import { createIAB } from '@inth/sdk/iab';
 
-function attachIAB(
-	kernel: Parameters<typeof createIAB>[0]['kernel'],
-	cmpId: number
-) {
-	return createIAB({ kernel, cmpId });
+function attachIAB(kernel: Parameters<typeof createIAB>[0]['kernel']) {
+	return createIAB({ kernel, cmpId: 490 });
 }
 ```
 
-Register your own CMP ID with IAB Europe
-([register.consensu.org/CMP](https://register.consensu.org/CMP)); `createIAB`
-throws unless `cmpId` is an integer between 2 and 4095, and never ship a demo
-ID in production. The module installs `window.__tcfapi`, manages vendor data
+`createIAB` takes Inth's CMP ID, 490; see [CMP ID](#cmp-id). The module installs `window.__tcfapi`, manages vendor data
 and encodes TC Strings without rendering UI.
 
 To expose the TC String alongside US state opt-outs through `__gpp`, add
@@ -76,13 +70,10 @@ declared legal basis for a purpose:
 ```ts
 import { createIAB } from '@inth/sdk/iab';
 
-function attachIAB(
-	kernel: Parameters<typeof createIAB>[0]['kernel'],
-	cmpId: number
-) {
+function attachIAB(kernel: Parameters<typeof createIAB>[0]['kernel']) {
 	return createIAB({
 		kernel,
-		cmpId,
+		cmpId: 490,
 		publisherRestrictions: [
 			// Vendors 10 and 755 may not use purpose 4.
 			{ purposeId: 4, restrictionType: 0, vendorIds: [10, 755] },

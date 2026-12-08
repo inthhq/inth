@@ -64,7 +64,7 @@ Key differences in `'after-consent'` mode:
 
 ## Load gtag.js from your own domain
 
-To load `gtag/js` through a first-party proxy, replace `src` on the entry the helper returns, such as `{ ...gtag({ id: 'G-XXXXXXXXXX', category: 'analytics' }), src: '/gtag/js?id=G-XXXXXXXXXX' }`. The script loader and the server start both load that URL. This replaces c15t's `script: { src }` option.
+To load `gtag/js` through a first-party proxy, replace `src` on the entry the helper returns, such as `{ ...gtag({ id: 'G-XXXXXXXXXX', category: 'analytics' }), src: '/gtag/js?id=G-XXXXXXXXXX' }`. The script loader and the server start both load that URL. The helper has no separate option for the script URL.
 
 <include src="../shared/integrations/google-consent-mode.mdx" />
 

@@ -48,7 +48,7 @@ group: reference
   | `storageConfig` | `{ storageKey?, crossSubdomain?, defaultDomain?, defaultExpiryDays? }` | key `inth`, current host, 365 days | The name, domain and lifetime of the consent cookie and localStorage key. |
   | `persistence` | `boolean` or `{ storageConfig?, skipHydration?, sync? }` | `true` | Read and write choices in the cookie and localStorage, and follow other tabs. `false` keeps choices in memory only. `{ sync: false }` stops following other tabs. |
   | `user` | `{ externalId, identityProvider?, identityToken?, externalIdType?, properties? }` | none | An identified visitor, sent with consent records. `identityToken` verifies the link on the server. Links only a subject the next save creates; use `identify()` for an existing one. |
-  | `iab` | IAB options or `false` | none | CMP settings such as `cmpId` and `vendors`. Only the IAB build accepts it; the other builds throw when it is set. |
+  | `iab` | IAB options or `false` | none | IAB settings such as `vendors`. Only the IAB build accepts it; the other builds throw when it is set. |
 </section>
 
 <section id="presentation">

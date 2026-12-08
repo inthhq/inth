@@ -8,7 +8,7 @@ Add IAB Transparency and Consent Framework support to a TanStack Start app insid
 
 ## Before you start
 
-Enable IAB in your Inth project, assign the `iab` model to the relevant policy, and obtain a registered CMP ID from IAB Europe at [register.consensu.org/CMP](https://register.consensu.org/CMP). Every TC String names the CMP that wrote it, so never use an unregistered ID in production.
+Enable IAB in your Inth project and assign the `iab` model to the relevant policy. Inth writes its CMP ID into every TC String; see [CMP ID](#cmp-id).
 
 The IAB components ship with `@inth/tanstack-start` without extra installs. With the quickstart root loader, the server resolves IAB visitors alongside standard visitors using the policy manifest.
 
@@ -18,7 +18,7 @@ The built-in `ConsentBanner` stays closed under the `iab` model. Mount the IAB c
 
 <include src="../../shared/examples/tanstack-start/iab-consent.mdx" />
 
-Render `<IABConsent cmpId={YOUR_CMP_ID} />` in `src/routes/__root.tsx` next to `ConsentBanner`. Checking `useModel()` mounts IAB components only for visitors under an `iab` policy.
+Render `<IABConsent />` in `src/routes/__root.tsx` next to `ConsentBanner`. Checking `useModel()` mounts IAB components only for visitors under an `iab` policy.
 
 The IAB banner and dialog render their own `<style>` elements by default, putting banner styles into server HTML and loading dialog styles on open.
 
@@ -58,7 +58,7 @@ const publisherRestrictions = [
   { purposeId: 7, restrictionType: 2 as const, vendorIds: [755] },
 ];
 
-<IABProvider cmpId={cmpId} publisherRestrictions={publisherRestrictions}>
+<IABProvider publisherRestrictions={publisherRestrictions}>
 ```
 
 <include src="../../shared/iab-publisher-restrictions.mdx" />

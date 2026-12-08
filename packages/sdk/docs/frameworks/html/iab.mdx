@@ -1,6 +1,6 @@
 ---
 title: IAB TCF
-description: Load inth.iab.js on plain HTML pages to enable IAB TCF 2.4 consent, configure CMP ID and vendors, and save TC Strings.
+description: Load inth.iab.js on plain HTML pages to enable IAB TCF 2.4 consent, configure vendors, and save TC Strings.
 group: frameworks
 ---
 
@@ -21,7 +21,7 @@ model:
 <script>
   window.inth = window.inth || [];
   inth.push(['config', {
-    iab: { cmpId: YOUR_CMP_ID, vendors: [1, 2, 755] },
+    iab: { vendors: [1, 2, 755] },
     legalLinks: {
       privacyPolicy: { href: '/privacy' },
       cookiePolicy: { href: '/cookies' },
@@ -38,10 +38,8 @@ model:
 ></script>
 ```
 
-Replace `YOUR_CMP_ID` with the CMP ID IAB Europe assigned your company at
-[registration](https://register.consensu.org/CMP), or configure `cmpId` and
-your vendor allowlist in your Inth project settings. Never ship a demo CMP ID
-in production.
+Your Inth project supplies Inth's CMP ID and can also supply your vendor
+allowlist. See [CMP ID](#cmp-id).
 
 Load only one Inth script bundle per page (`inth.iab.js` throws if another
 bundle loaded first). Outside IAB regions, `inth.iab.js` renders the standard
@@ -104,5 +102,4 @@ client.
 
 Build `@inth/sdk`, update `projectUrl` in
 `internals/fixtures/script-tag/iab.html`, run
-`bun run --cwd internals/fixtures/script-tag dev` and open `/iab` (replace
-the demo CMP ID before deploying).
+`bun run --cwd internals/fixtures/script-tag dev` and open `/iab`.

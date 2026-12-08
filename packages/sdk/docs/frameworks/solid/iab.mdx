@@ -14,7 +14,7 @@ IAB TCF is off by default. Pass `iab` in the `InthProvider` options, where an em
 
 Keep both banners. `ConsentBanner` answers opt-in and opt-out policies and stays hidden under an IAB policy. `IABConsentBanner` shows only when the visitor's policy has the `iab-tcf` adapter, and the footer link reopens it with the preference centre unfolded. Both render their own `<style>` elements, so there is no stylesheet to import.
 
-Set your CMP ID and vendors in your Inth project. When a visitor's policy uses IAB TCF, Inth loads `@inth/sdk/iab` and installs `__tcfapi`. Other visitors never download it. Save stays disabled until the Global Vendor List has loaded.
+Set your vendors in your Inth project. When a visitor's policy uses IAB TCF, Inth loads `@inth/sdk/iab` and installs `__tcfapi`. Other visitors never download it. Save stays disabled until the Global Vendor List has loaded.
 
 The provider reads `iab` once, when it mounts. Unset, `false`, and `{ enabled: false }` all leave IAB off.
 
@@ -28,7 +28,7 @@ Publisher restrictions override a vendor's declared legal basis for a purpose. S
 
 <include src="../../shared/examples/solid/custom-iab-restrictions.mdx" />
 
-`iab` also takes `cmpId`, `cmpVersion`, `publisherCountryCode`, a `vendors` allowlist, `customVendors`, and `additionalConsent`. Fields you leave out come from your Inth policy.
+`iab` also takes `cmpVersion`, `publisherCountryCode`, a `vendors` allowlist, `customVendors`, and `additionalConsent`. Fields you leave out come from your Inth policy.
 
 <include src="../../shared/iab-publisher-restrictions.mdx" />
 

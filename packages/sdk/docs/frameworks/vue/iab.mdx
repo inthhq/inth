@@ -15,8 +15,8 @@ object enables it:
 <include src="../../shared/examples/vue/iab-opt-in.mdx" />
 
 With `iab` enabled, `InthProvider` automatically switches to the folding
-`IABConsentBanner` whenever the visitor's policy uses the `iab` model with a
-CMP ID, and Inth installs `__tcfapi`. Configure your CMP ID and vendors in
+`IABConsentBanner` whenever the visitor's policy uses the `iab` model,
+and Inth installs `__tcfapi`. Configure your vendors in
 your Inth project. No extra component or stylesheet is required.
 
 Leaving `iab` unset, `false`, or `{ enabled: false }` keeps IAB disabled:
