@@ -11,7 +11,7 @@
  *   data-placement   card-start | card-end | card-center |
  *                    banner-bottom | banner-top | drawer-bottom |
  *                    drawer-top | drawer-start | drawer-end
- *                    (`start` and `end` follow the writing direction)
+ *                    (`start` and `end` follow `<html dir>`)
  *   data-flow        expand-in-place | all-in-one
  *   data-edge-style  inset | flush
  *   data-blocking    'true' while the page is blocked
@@ -80,6 +80,30 @@
 		color: var(--inth-text);
 		-webkit-font-smoothing: antialiased;
 		-webkit-text-size-adjust: var(--consent-banner-text-size-adjust, 100%);
+		/* The layer places itself in the document's direction, not in the
+		   `dir` the banner's language sets on it: a `start` card stays bottom
+		   left on a left-to-right page whatever the language. Only
+		   `<html dir>` counts, not a mount container's `dir` or a `direction`
+		   set in CSS, so every part of the banner agrees. */
+		direction: ltr;
+	}
+
+	/* `<html dir="rtl">`, or, inside the script tag's shadow root, which
+	   cannot see `<html>`, the copy of it on the `.inth-host` wrapper. */
+	:root[dir='rtl'] .root,
+	[data-inth-page-dir='rtl'] .root {
+		direction: rtl;
+	}
+
+	/* The layer's children take the banner's own direction back, so its text
+	   and controls still flow right to left in Arabic or Hebrew. The `dir`
+	   attribute itself, not `:dir()`, which browsers before Chrome 120 skip. */
+	.root[dir='ltr'] > :not([dir]) {
+		direction: ltr;
+	}
+
+	.root[dir='rtl'] > :not([dir]) {
+		direction: rtl;
 	}
 
 	/* The classic `-dark` twins, under every selector the dark tokens

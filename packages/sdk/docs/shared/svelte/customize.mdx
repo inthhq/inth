@@ -84,7 +84,7 @@ Inth Dashboard. The policies session ignores `container`, `edgeStyle`, and
 | `{ type: 'banner', edge }` | `bottom` (default), `top` |
 | `{ type: 'drawer', side }` | `bottom` (default), `top`, `start`, `end` |
 
-`start` and `end` follow the writing direction. `inset` floats a Banner or
+`start` and `end` follow the `dir` attribute on `<html>`, not the banner's language. `inset` floats a Banner or
 Drawer off the viewport edges and `flush` runs it edge to edge. When the policy
 enables scroll lock, the banner adds a backdrop, locks scrolling and traps
 focus until the visitor chooses; a centred Card always blocks.

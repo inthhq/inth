@@ -113,8 +113,9 @@ policy in the Inth Dashboard. The policies session ignores `container`,
 | `{ type: 'banner', edge }` | `bottom` (default), `top` |
 | `{ type: 'drawer', side }` | `bottom` (default), `top`, `start`, `end` |
 
-`start` and `end` follow the writing direction, so the same setting puts the
-Card in the right corner on a right-to-left page. `inset` floats a Banner or
+`start` and `end` follow the `dir` attribute on `<html>`, so the same setting puts the
+Card in the right corner on a right-to-left page. The banner's language does
+not move it. `inset` floats a Banner or
 Drawer off the viewport edges and `flush` runs it edge to edge. When the policy
 enables scroll lock, the banner adds a backdrop, locks scroll, traps focus and
 blocks outside clicks until the visitor chooses; a centred Card always blocks.

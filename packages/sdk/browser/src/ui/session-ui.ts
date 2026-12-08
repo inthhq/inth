@@ -1534,7 +1534,7 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			bindings.clear();
 			controller.dispose();
-			ui.releaseScheme();
+			ui.release();
 			ui.host.remove();
 			bannerEl = null;
 			notifyActiveUI('none');

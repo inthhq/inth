@@ -6,6 +6,8 @@
  * Shared by `mountConsentUI` and the init script's banner, so the engine
  * can take over the root the init script mounted.
  */
+import { PAGE_DIR_ATTRIBUTE } from '@inth/sdk-ui/utils/page-direction';
+
 import type { ConsentUIOptions } from '../consent-client.model';
 import { h } from './h';
 
@@ -19,7 +21,8 @@ export interface UIRoot {
 	themeRoot: HTMLElement;
 	/** The stock `<style>`, when there is one. */
 	style: HTMLStyleElement | null;
-	releaseScheme: () => void;
+	/** Stops following the colour scheme and the page's direction. */
+	release: () => void;
 }
 
 /**
@@ -106,6 +109,36 @@ export const applyColorScheme = function applyColorScheme(
 };
 
 /**
+ * Copy the document's direction, `<html dir>`, onto the UI wrapper, and
+ * follow it.
+ *
+ * The banner's corner, the Drawer's edge and the required links follow
+ * `<html dir>` alone, never the container the UI mounts in. The stylesheet
+ * reads `:root[dir='rtl']`, which a shadow root cannot see, so the wrapper
+ * carries the direction for its twin rules.
+ *
+ * @param wrapper - The `.inth-host` wrapper.
+ * @returns Stops following it.
+ */
+export const followPageDirection = function followPageDirection(
+	wrapper: HTMLElement
+): () => void {
+	const html = document.documentElement;
+	const follow = function follow(): void {
+		wrapper.setAttribute(
+			PAGE_DIR_ATTRIBUTE,
+			html.dir === 'rtl' ? 'rtl' : 'ltr'
+		);
+	};
+	follow();
+	const observer = new MutationObserver(follow);
+	observer.observe(html, { attributeFilter: ['dir'] });
+	return () => {
+		observer.disconnect();
+	};
+};
+
+/**
  * Add the `stylesheetUrls` links to the UI root.
  *
  * A nonce-based `style-src` blocks an unnonced `<link>`, even in a shadow
@@ -154,18 +187,23 @@ export const createUIRoot = function createUIRoot(
 	const wrapper = h('div', { class: 'inth-host' });
 	const themeRoot = h('div', { class: 'inth-theme-root' });
 	wrapper.append(themeRoot);
+	const releaseDirection = followPageDirection(wrapper);
 	root.append(wrapper);
 	container.append(host);
+	const releaseScheme = applyColorScheme(
+		wrapper,
+		host,
+		// `'system'` rather than the React provider's `.dark` mirroring: a
+		// plain HTML page has no `.dark` convention, and a page that has
+		// one opts in with `null`.
+		options.colorScheme === undefined ? 'system' : options.colorScheme
+	);
 	return {
 		host,
-		releaseScheme: applyColorScheme(
-			wrapper,
-			host,
-			// `'system'` rather than the React provider's `.dark` mirroring: a
-			// plain HTML page has no `.dark` convention, and a page that has
-			// one opts in with `null`.
-			options.colorScheme === undefined ? 'system' : options.colorScheme
-		),
+		release: () => {
+			releaseScheme();
+			releaseDirection();
+		},
 		root,
 		style,
 		themeRoot,
