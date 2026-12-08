@@ -19,10 +19,7 @@ entry excludes IAB code and throws `IABUnavailableError`
 ```ts title="src/main.ts"
 import { init, manifest } from '@inth/sdk/iab-client';
 
-const consent = init({
-	mode: manifest(),
-	iab: { vendors: [1, 2, 755] },
-});
+const consent = init({ mode: manifest(), iab: { vendors: [1, 2, 755] } });
 
 await consent.ready();
 const cmp = consent.runtime.iab;
