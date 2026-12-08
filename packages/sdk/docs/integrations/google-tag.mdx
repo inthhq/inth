@@ -39,6 +39,7 @@ export const scripts = [gtag({ id: 'G-XXXXXXXXXX', category: 'analytics' })];
 | `loadMode` | `'always'` | `'always'` or `'after-consent'`. See [choose when Google loads](#choose-when-google-loads). |
 | `config` | None | Extra parameters passed as the third argument to `gtag('config', id, config)`. |
 | `consentMapping` | Standard mapping below | Replaces the category-to-Google consent type table. |
+| `consentSignalDefaults` | None | Overrides Google consent types in the initial `gtag('consent', 'default', ...)` command regardless of current permissions. Later `update` commands and vendor opt-outs ignore these defaults. |
 
 ## Choose when Google loads
 

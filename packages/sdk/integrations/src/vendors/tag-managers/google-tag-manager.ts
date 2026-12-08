@@ -15,6 +15,7 @@ import {
 	GOOGLE_CONSENT_MODE_V2_DEFAULT_MAPPING,
 	GTAG_BOOTSTRAP,
 	withOptionalConsentMapping,
+	withOptionalConsentSignalDefaults,
 } from '../_shared/google-consent';
 import { loadModeOption } from '../_shared/remote-options';
 import { readId, skipMissingId } from '../_shared/required-id.model';
@@ -130,6 +131,14 @@ export interface GoogleTagManagerOptions {
 	consentMapping?: Record<string, string[]>;
 
 	/**
+	 * Overrides for Google Consent Mode v2 types in the initial
+	 * `gtag('consent', 'default', ...)` command, regardless of the current Inth
+	 * consent state. Later `gtag('consent', 'update', ...)` commands and a
+	 * vendor the visitor turned off ignore these defaults.
+	 */
+	consentSignalDefaults?: Record<string, 'granted' | 'denied'>;
+
+	/**
 	 * When Inth loads `gtm.js`.
 	 *
 	 * - `always`: load on every page, before the visitor chooses. The helper
@@ -183,6 +192,7 @@ export const resolveGoogleTagManagerManifest =
 		dataLayer = 'dataLayer',
 		updateEventName,
 		consentMapping,
+		consentSignalDefaults,
 		loadMode = 'always',
 		category,
 	}: GoogleTagManagerOptions): ResolvedManifest {
@@ -197,7 +207,10 @@ export const resolveGoogleTagManagerManifest =
 		const custom = dataLayer !== 'dataLayer';
 
 		return getCompiledManifest(
-			withOptionalConsentMapping(manifest, consentMapping),
+			withOptionalConsentSignalDefaults(
+				withOptionalConsentMapping(manifest, consentMapping),
+				consentSignalDefaults
+			),
 			{
 				dataLayer,
 				gtag: custom ? `${dataLayer}Gtag` : 'gtag',

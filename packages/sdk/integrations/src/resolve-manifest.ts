@@ -4,6 +4,38 @@ import { compileManifest } from './engine/compile-manifest';
 import { resolvedManifestToScript } from './engine/runtime';
 import type { ResolvedManifest, VendorManifest } from './vendor-manifest.model';
 
+export {
+	RUNTIME_VALUE_KIND,
+	VENDOR_MANIFEST_KIND,
+	VENDOR_MANIFEST_SCHEMA_VERSION,
+	runtimeDateValue,
+	runtimeTimestampValue,
+	vendorManifestContract,
+} from './vendor-manifest.model';
+export type {
+	CallGlobalStep,
+	ConsentSignalType,
+	ConstructGlobalStep,
+	DefineGlobalMethodsStep,
+	DefineQueueClassStep,
+	DefineQueueFunctionStep,
+	DefineQueueMethodsStep,
+	DefineQueueProxyStep,
+	DefineStubFunctionStep,
+	GlobalMethodBehavior,
+	LoadScriptStep,
+	ManifestCategoryCondition,
+	ManifestContract,
+	ManifestStep,
+	PushToQueueStep,
+	ResolvedManifest,
+	RuntimeValue,
+	SetCookieStep,
+	SetGlobalPathStep,
+	SetGlobalStep,
+	VendorManifest,
+} from './vendor-manifest.model';
+
 const manifestCache = new WeakMap<
 	VendorManifest,
 	Map<string, ResolvedManifest>

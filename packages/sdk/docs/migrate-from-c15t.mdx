@@ -132,15 +132,36 @@ export function Consent({ children }: { children: React.ReactNode }) {
 }
 ```
 
+### Static Astro sites
+
+Astro sites with `output: 'static'` and no server adapter must pass `mode: hosted()` to `inth()` in `astro.config.mjs`. The default `manifest()` mode injects an on-demand route under `/api/inth/[...path]` that requires a server adapter, and `@inth/astro` does not support `geoUrl`.
+
+{/* example: fragment */}
+```js title="astro.config.mjs"
+import { hosted, inth } from '@inth/astro';
+import { defineConfig } from 'astro/config';
+
+export default defineConfig({
+	output: 'static',
+	integrations: [inth({ mode: hosted() })],
+});
+```
+
 ### Environment variables and modes
 
 Set your framework's `*_INTH_PROJECT_URL` variable (`NEXT_PUBLIC_INTH_PROJECT_URL`, `VITE_INTH_PROJECT_URL`, `NUXT_PUBLIC_INTH_PROJECT_URL`, or `PUBLIC_INTH_PROJECT_URL`). Existing `*_C15T_BACKEND_URL` and `C15T_ON_BUILD_ERROR` variables still work as fallbacks when the `INTH_*` names are unset.
 
 | Old mode or option | New option |
 | --- | --- |
-| `mode: 'hosted'` with `backendURL` | `projectUrl`. Defaults to `manifest()` on SSR and `hosted()` on SPAs. Choices post to `POST /v1/consent/commands`. |
+| `mode: 'hosted'` with `backendURL` | `projectUrl`. Defaults to `manifest()` on SSR and `hosted()` on SPAs. Static Astro sites require `hosted()`. Choices post to `POST /v1/consent/commands`. |
 | `mode: 'offline'` with `offlinePolicy` | `mode: testing()` from `@inth/<pkg>/testing` for tests only; throws in production builds. |
 | `mode: 'custom'` with `endpointHandlers` | Removed. Point `projectUrl` at your Inth project or proxy through a same-origin route such as `/api/inth`. |
+
+## Publish regional policies in Inth
+
+c15t regional rules and Inth schema-3 policies are stored separately. Existing `*.c15t.dev` URLs answer schema-3 requests, but they do not automatically carry over c15t regional rules into your Inth policy set.
+
+Before switching traffic to `@inth/*`, open your project's policy editor in the Inth dashboard, import or recreate your regional rules, and publish them. Until a policy is published, `GET /v1/consent/init` falls back to the built-in default (EU opt-in and California opt-out) instead of your c15t rules.
 
 ## Rename components, hooks, and callbacks
 
@@ -238,6 +259,36 @@ Replace `@c15t/scripts/*` imports with `@inth/integrations/*` (vendor subpaths a
 ```ts title="Updated integration imports"
 import { googleTagManager } from '@inth/integrations/google-tag-manager';
 import { posthog } from '@inth/integrations/posthog';
+```
+
+### Google Consent Mode defaults and `resolveManifest`
+
+If your c15t app compiled a custom `gtagManifest` with `resolveManifest()` only to send denied-first Google Consent Mode defaults, pass `consentSignalDefaults` directly to `gtag()` or `googleTagManager()` instead:
+
+{/* example: fragment */}
+```ts title="Denied-first defaults with gtag()"
+import { gtag } from '@inth/integrations/google-tag';
+
+export const scripts = [
+	gtag({
+		id: 'G-XXXXXXXXXX',
+		category: 'analytics',
+		consentSignalDefaults: {
+			ad_storage: 'denied',
+			ad_user_data: 'denied',
+			ad_personalization: 'denied',
+			analytics_storage: 'denied',
+		},
+	}),
+];
+```
+
+If you still compile custom `VendorManifest` definitions, import `resolveManifest` and its types from `@inth/integrations/resolve-manifest`:
+
+{/* example: fragment */}
+```ts title="Custom manifest compilation"
+import { gtagManifest } from '@inth/integrations/google-tag';
+import { resolveManifest } from '@inth/integrations/resolve-manifest';
 ```
 
 ## Keep visitors' existing choices

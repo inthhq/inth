@@ -35,6 +35,7 @@ export const scripts = [googleTagManager({ id: 'GTM-XXXXXXX' })];
 | `dataLayer` | `'dataLayer'` | Custom queue name. Appends `&l=<name>` to the container URL and renames the queue helper to `<name>Gtag`. |
 | `updateEventName` | `'consent-update'` | `dataLayer` event pushed after every consent update for use as a GTM trigger. |
 | `consentMapping` | Standard mapping below | Replaces the category-to-Google consent type table. |
+| `consentSignalDefaults` | None | Overrides Google consent types in the initial `gtag('consent', 'default', ...)` command regardless of current permissions. Later `update` commands and vendor opt-outs ignore these defaults. |
 | `loadMode` | `'always'` | `'always'` or `'after-consent'`. See [choose when the container loads](#choose-when-the-container-loads). |
 | `category` | `'necessary'`, or `{ or: ['analytics', 'marketing'] }` with `'after-consent'` | Consent condition for loading in `'after-consent'` mode, or callback permission in `'always'` mode. |
 

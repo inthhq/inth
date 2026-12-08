@@ -81,3 +81,24 @@ export const withOptionalConsentMapping = function withOptionalConsentMapping<
 		consentMapping,
 	};
 };
+
+/**
+ * Attaches caller-supplied default consent signal overrides to a Google
+ * Consent Mode manifest when provided.
+ */
+export const withOptionalConsentSignalDefaults =
+	function withOptionalConsentSignalDefaults<TManifest extends object>(
+		manifest: TManifest,
+		consentSignalDefaults: Record<string, 'granted' | 'denied'> | undefined
+	): TManifest & {
+		consentSignalDefaults?: Record<string, 'granted' | 'denied'>;
+	} {
+		if (consentSignalDefaults === undefined) {
+			return manifest;
+		}
+
+		return {
+			...manifest,
+			consentSignalDefaults: { ...consentSignalDefaults },
+		};
+	};
