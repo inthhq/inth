@@ -86,7 +86,9 @@ Legacy `frame` keys still fall back to `consentGate` with a one-time development
 Inth sets `dir="rtl"` for Arabic, Hebrew, Yiddish, Persian, Urdu, Pashto, Sindhi, Central Kurdish `ckb`, Uyghur, Dhivehi, Syriac, and N'Ko, including regional tags like `ar-EG` and legacy codes `iw` and `ji`. Script subtags take precedence: `ku-Arab` and `pa-Arab` are RTL, while `sd-Deva` and plain `ku` are LTR. Built-in RTL translations ship for `ar`, `he`, `ur`, and `yi`.
 
 - `ConsentBanner` (initial prompt and reopened settings) and `ConsentWidget` text and buttons flow right to left.
-- Banner and `ConsentBannerTrigger` corners stay pinned so `bottom-left` does not jump when language changes.
+- The banner's corner follows the `dir` attribute on `<html>`, not the banner's language. On a left-to-right page, the `start` Card stays bottom left when the banner switches to Arabic or Hebrew; on a page with `<html dir="rtl">` it sits bottom right. A `start` or `end` Drawer and the required privacy links follow `<html dir>` the same way.
+- Set a right-to-left page's direction with `dir="rtl"` on `<html>`. The banner ignores the `dir` of the element it mounts in, such as the script tag's `ui.mountTarget`, and a `direction` set only in CSS.
+- `ConsentBannerTrigger` keeps its corner when the language changes.
 - The script tag, `@inth/sdk`, and Astro's banner set both `dir` and `lang`; React, Vue, and Svelte set `dir` only, so set `lang` on `<html>`.
 - The folding `IABConsentBanner` still left-aligns several internal labels, indents, and borders when unfolded.
 

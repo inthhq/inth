@@ -100,8 +100,9 @@ are ignored by the policies session.
 | `{ type: 'banner', edge }` | `bottom`, `top` | `bottom` | A full-width banner along one edge |
 | `{ type: 'drawer', side }` | `bottom`, `top`, `start`, `end` | `bottom` | A panel along one side that shows every choice at once on desktop |
 
-`start` and `end` are logical: on a right-to-left page, `start` is the
-bottom-right corner. On phones, a `start` or `end` Drawer becomes a bottom
+`start` and `end` follow the `dir` attribute on `<html>`: on a right-to-left page
+(`<html dir="rtl">`), `start` is the bottom-right corner. The banner's
+language does not move it. On phones, a `start` or `end` Drawer becomes a bottom
 Drawer. `inset` floats a Banner or Drawer 12px off the viewport edges with
 rounded corners; `flush` runs it edge to edge.
 

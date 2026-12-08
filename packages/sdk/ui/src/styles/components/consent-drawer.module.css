@@ -3,9 +3,10 @@
  * edge. Its classes sit next to the `consent-surface` classes on the same
  * elements; see that sheet for the data attributes.
  *
- * `start` and `end` are the inline edges and follow the writing direction,
- * like `inset-inline-start`: on a right-to-left page a `start` drawer sits
- * on the right and slides in from there.
+ * `start` and `end` are the inline edges and follow the document's
+ * direction, `<html dir>`: on a right-to-left page a `start` drawer sits on
+ * the right and slides in from there. The banner's language does not move
+ * it, nor does a mount container's `dir`.
  *
  * The side decides the flow (the resolver sets `data-flow`):
  *
@@ -48,9 +49,11 @@
 		bottom: 0;
 	}
 
-	/* `:dir()` matches the direction the layer inherits: adapters put `dir`
-	   on a container, not on the layer. */
-	.root:dir(rtl) {
+	/* The page's direction, as the surface's `.root` reads it: `<html dir>`,
+	   or its copy on the script tag's wrapper. The layer's own `dir` is the
+	   banner's language. */
+	:root[dir='rtl'] .root,
+	[data-inth-page-dir='rtl'] .root {
 		--_consent-inline-sign: -1;
 	}
 
@@ -245,6 +248,41 @@
 
 	.root[data-edge-style='flush'][data-placement='drawer-end'] .card {
 		border-inline-start-width: var(--consent-banner-border-width, 1px);
+	}
+
+	/* The card's sides follow the banner's language, the Drawer's edge the
+	   page's direction. When they differ, the border swaps sides so it still
+	   faces the page. */
+	:root:not([dir='rtl'])
+		.root[dir='rtl'][data-edge-style='flush'][data-placement='drawer-start']
+		.card,
+	[data-inth-page-dir='ltr']
+		.root[dir='rtl'][data-edge-style='flush'][data-placement='drawer-start']
+		.card,
+	:root[dir='rtl']
+		.root[dir='ltr'][data-edge-style='flush'][data-placement='drawer-start']
+		.card,
+	[data-inth-page-dir='rtl']
+		.root[dir='ltr'][data-edge-style='flush'][data-placement='drawer-start']
+		.card {
+		border-inline-end-width: 0;
+		border-inline-start-width: var(--consent-banner-border-width, 1px);
+	}
+
+	:root:not([dir='rtl'])
+		.root[dir='rtl'][data-edge-style='flush'][data-placement='drawer-end']
+		.card,
+	[data-inth-page-dir='ltr']
+		.root[dir='rtl'][data-edge-style='flush'][data-placement='drawer-end']
+		.card,
+	:root[dir='rtl']
+		.root[dir='ltr'][data-edge-style='flush'][data-placement='drawer-end']
+		.card,
+	[data-inth-page-dir='rtl']
+		.root[dir='ltr'][data-edge-style='flush'][data-placement='drawer-end']
+		.card {
+		border-inline-start-width: 0;
+		border-inline-end-width: var(--consent-banner-border-width, 1px);
 	}
 
 	/* Each edge slides in from its own side; inset travels the extra 12px

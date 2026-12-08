@@ -1,8 +1,9 @@
 /*
  * The Card presentation (the default): a floating card in the bottom
  * `start` or `end` corner, or the centre. `start` and `end` follow the
- * writing direction, like `inset-inline-start`: on a right-to-left page the
- * `start` card sits bottom right. Its classes sit next to the
+ * document's direction, `<html dir>`: on a right-to-left page the `start`
+ * card sits bottom right. The banner's language does not move it; see
+ * `direction` on the surface's `.root`. Its classes sit next to the
  * `consent-surface` classes on the same elements; see that sheet for the
  * data attributes. Card ignores the edge style.
  *

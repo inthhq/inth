@@ -28,7 +28,7 @@ group: reference
   | `{ type: 'banner', edge }` | `bottom`, `top` | `bottom` | A full-width banner along one edge. |
   | `{ type: 'drawer', side }` | `bottom`, `top`, `start`, `end` | `bottom` | A panel that slides in from one side and shows every choice at once on desktop. |
 
-  `start` and `end` are logical, like CSS `inset-inline-start`. On a right-to-left page, `start` is the bottom-right corner.
+  `start` and `end` follow the `dir` attribute on `<html>`. On a right-to-left page (`<html dir="rtl">`), `start` is the bottom-right corner. The banner's language does not move it: an Arabic banner on a left-to-right page stays bottom left.
 
   Customize opens the choices inside the same container. The visitor does not leave the banner to make a choice. On phones, a `start` or `end` Drawer becomes a bottom Drawer.
 

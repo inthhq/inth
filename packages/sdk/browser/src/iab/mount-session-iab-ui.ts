@@ -294,7 +294,7 @@ export const mountSessionIABUI = function mountSessionIABUI(
 			unsubIabStore?.();
 			iabSurface.destroy();
 			ordinaryUI.destroy();
-			ui.releaseScheme();
+			ui.release();
 			ui.host.remove();
 			hooks.onDestroy?.();
 		},

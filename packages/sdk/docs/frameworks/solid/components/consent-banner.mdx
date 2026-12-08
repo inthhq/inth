@@ -63,7 +63,7 @@ Set the container, edge style, and blocking per region or as the site default in
 | Pill | `bottom`, `top` | A compact rounded bar on one edge. |
 | Drawer | `bottom`, `top`, `start`, `end` | A panel that slides in from one side. |
 
-`start` and `end` are logical, like CSS `inset-inline-start`. The banner resolves a desktop and a phone layout and switches between them with the viewport.
+`start` and `end` follow the `dir` attribute on `<html>`. On a right-to-left page (`<html dir="rtl">`), `start` is the bottom-right corner. The banner's language does not move it: an Arabic banner on a left-to-right page stays bottom left. The banner resolves a desktop and a phone layout and switches between them with the viewport.
 
 A blocking prompt dims the page behind an overlay and keeps focus inside the prompt until the visitor chooses.
 
