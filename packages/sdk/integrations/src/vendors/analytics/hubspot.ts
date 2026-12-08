@@ -151,6 +151,8 @@ export interface HubSpotOptions {
 	category?: IntegrationConsentCondition;
 	/** Allow HubSpot Conversations chat to load. @default false */
 	chat?: boolean;
+	/** Custom mapping from Inth consent categories to HubSpot consent flags. */
+	consentMapping?: Record<string, string[]>;
 	/** CSP nonce for the loader script element. */
 	nonce?: string;
 	/** Public numeric Hub ID from the tracking code's script filename. */
@@ -164,19 +166,23 @@ export interface HubSpotOptions {
 export const resolveHubSpotManifest = function resolveHubSpotManifest({
 	category = 'marketing',
 	chat = false,
+	consentMapping,
 	portalId,
 	region = 'none',
 }: {
 	category?: IntegrationConsentCondition;
 	chat?: boolean;
+	consentMapping?: Record<string, string[]>;
 	portalId: string;
 	region?: HubSpotRegion | 'none';
 }): ResolvedManifest {
 	const normalizedPortalId = portalId.replace(/^0+(?=\d)/u, '');
 	const base = region === 'none' ? hubspotManifest : regionalManifests[region];
 	const loadStep = base.install.at(-1);
-	const manifest: VendorManifest =
+	const withChat: VendorManifest =
 		chat && loadStep ? { ...base, install: [loadStep] } : base;
+	const manifest: VendorManifest =
+		consentMapping === undefined ? withChat : { ...withChat, consentMapping };
 	return getCompiledManifest(manifest, {
 		category,
 		portalId: normalizedPortalId,
@@ -253,6 +259,7 @@ export const hubspot = function hubspot(options: HubSpotOptions): Script {
 			resolveHubSpotManifest({
 				category,
 				chat,
+				consentMapping: options.consentMapping,
 				portalId,
 				region: isListedRegion(region) ? region : 'none',
 			})

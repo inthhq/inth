@@ -48,10 +48,8 @@ Where the visitor's policy comes from. Build it with one of the helpers from `@i
 | `snapshot` | `V3Manifest` | A manifest snapshot you supply instead of downloading one. Not combined with `source`. |
 | `projectUrl` | `string` | Project base URL, overriding the top-level `projectUrl`. When the top-level `projectUrl` is your own consent route, such as `/api/inth`, it overrides only what the build and the server read, so `astro build` can download the manifest; the browser keeps using your route. |
 | `manifestUrl` | `string` | Where the manifest is fetched. Defaults to `${projectUrl}/v1/consent/manifest`. |
-| `geoUrl` | `string` | A same-origin route that answers the visitor's `{ country, region }`. A browser that doesn't know the visitor's territory asks it alongside the manifest, instead of `/v1/consent/init`. See [resolve shared pages in the browser](/docs/frameworks/astro/rendering#resolve-shared-pages-in-the-browser-without-init). |
 | `territory` | `string` | Fixed territory override, such as `'DE'` or `'US-CA'`. |
-| `inputs` | `{ country?, region? }` | Fallback visitor location when request headers omit geography. |
-| `headers` | `Record<string, string>` | Extra headers sent when fetching the manifest and wording. |
+| `headers` | `Record<string, string>` | Extra headers sent when fetching the manifest and init requests. |
 
 `hosted()` accepts:
 
@@ -64,7 +62,7 @@ Where the visitor's policy comes from. Build it with one of the helpers from `@i
 
 `manifest()` and `hosted()` stop `astro.config` from loading without a project URL, because the server would have no policy to read and the browser nowhere to save consent. A `manifest({ snapshot })` still needs a project URL for saving choices.
 
-[Rendering and deployment](/docs/frameworks/astro/rendering) explains which mode fits each Astro output.
+Static Astro builds (`output: 'static'`) require `hosted()` because `manifest()` needs a server adapter and `@inth/astro` does not support `geoUrl`. [Rendering and deployment](/docs/frameworks/astro/rendering) explains which mode fits each Astro output.
 
 ## `routePrefix`
 

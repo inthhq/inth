@@ -1,6 +1,6 @@
 ---
 title: ConsentHead
-description: Add Inth's ConsentHead to an Astro layout head to inline the server decision, color scheme, banner styles and theme tokens, and to preload what the browser reads.
+description: Add Inth's ConsentHead to an Astro layout head to inline the server decision, color scheme, banner styles, and theme tokens.
 group: frameworks
 ---
 
@@ -12,8 +12,7 @@ page:
 <include src="../../../shared/examples/astro/layout.mdx" />
 
 `ConsentHead` takes no props and ships no bundled JavaScript. Everything it
-renders is inline or a preload link, so it works before any module script has
-loaded.
+renders is inline, so it works before any module script has loaded.
 
 ## What it renders
 
@@ -21,7 +20,6 @@ loaded.
 
 | Element | When | Does |
 | --- | --- | --- |
-| `<link rel="preload" as="fetch">` | In `manifest()` mode, on a page with no server first paint, unless the mode sets `headers` | Starts the browser's reads while the page's JavaScript loads: the manifest; the geo route, when `geoUrl` is set and the territory is unknown; the wording, when the build's snapshot fixes its URL |
 | Color-scheme `<script>` | `colorScheme` is `'system'` or `'dark'` | Sets the `inth-dark` class on `<html>` before first paint |
 | Banner `<style>` elements | When the server shows a banner or privacy links, or IAB is on, unless `styles: false` or the site uses Tailwind CSS 3 | Inline the rules the banner the server shows needs before first paint |
 | `<style id="inth-policy-appearance">` | The policy sets an appearance | Holds the policy's fallback colors and button styles, which apply when your theme sets none |
@@ -47,8 +45,7 @@ components to render on a request emits the elements. The rest emit nothing.
 Keep `ConsentHead` in `<head>` even though the banner would emit the boot
 payload and the color-scheme script without it. In `<head>`, the color-scheme
 script runs before the browser paints anything, so a visitor whose system is
-dark never sees a light banner for a frame. Only `ConsentHead` emits the
-preloads.
+dark never sees a light banner for a frame.
 
 ## On prerendered and skipped routes
 
@@ -75,8 +72,7 @@ need to allow it. See
 ## Next steps
 
 - [ConsentBanner](/docs/frameworks/astro/components/consent-banner) renders the
-  boot payload, color-scheme script and styles when `ConsentHead` is missing,
-  but not the preloads.
+  boot payload, color-scheme script, and styles when `ConsentHead` is missing.
 - [Integration options](/docs/frameworks/astro/integration) covers `theme` and
   `colorScheme`.
 - [Server API](/docs/frameworks/astro/server) documents `buildConfigJSON`,

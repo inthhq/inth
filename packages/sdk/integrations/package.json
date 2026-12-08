@@ -328,6 +328,11 @@
 			"import": "./dist/remote.js",
 			"default": "./dist/remote.js"
 		},
+		"./resolve-manifest": {
+			"types": "./dist-types/resolve-manifest.d.ts",
+			"import": "./dist/resolve-manifest.js",
+			"default": "./dist/resolve-manifest.js"
+		},
 		"./hubspot": {
 			"types": "./dist-types/vendors/analytics/hubspot.d.ts",
 			"import": "./dist/vendors/analytics/hubspot.js",
