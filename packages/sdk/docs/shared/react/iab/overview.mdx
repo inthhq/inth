@@ -7,15 +7,15 @@ group: reference
 {/* This file is NOT rendered directly. Sections are imported by framework pages. */}
 
 <section id="prepare">
-  Use the IAB integration when your application needs the Transparency and Consent Framework. Configure an IAB policy and vendor data in your Inth project. Do not use a demo CMP ID in production.
+  Use the IAB integration when your application needs the Transparency and Consent Framework. Configure an IAB policy and vendor data in your Inth project.
 
-  Every TC String names the CMP that wrote it. With a hosted Inth project, that is Inth, under CMP ID 490, so pass `cmpId={490}`. If you serve IAB policies from your own backend, use the CMP ID IAB Europe assigned you. See [Which CMP ID to use](#which-cmp-id-to-use). Omitting `cmpId` leaves the add-on unmounted, with no `__tcfapi` and no TC String.
+  Inth writes its CMP ID into every TC String, and your Inth project supplies it. See [CMP ID](#cmp-id).
 
   Mount the IAB components inside an existing consent provider connected to your Inth project.
 </section>
 
 <section id="configure">
-  Supply the CMP ID from your IAB configuration. Keep a persistent preferences entry point through the surrounding consent provider.
+  Keep a persistent preferences entry point through the surrounding consent provider.
 
   ## Resolve the policy before rendering
 

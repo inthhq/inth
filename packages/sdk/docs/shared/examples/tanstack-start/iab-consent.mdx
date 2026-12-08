@@ -4,13 +4,13 @@
 import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 import { useModel } from '@inth/tanstack-start';
 
-export const IABConsent = ({ cmpId }: { cmpId: number }) => {
+export const IABConsent = () => {
 	const model = useModel();
 	if (model !== 'iab') {
 		return null;
 	}
 	return (
-		<IABProvider cmpId={cmpId}>
+		<IABProvider>
 			<IABConsentBanner />
 		</IABProvider>
 	);

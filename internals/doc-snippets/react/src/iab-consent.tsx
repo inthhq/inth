@@ -1,8 +1,8 @@
 // #region docs:iab-consent
 import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 
-export const IABConsent = ({ cmpId }: { cmpId: number }) => (
-	<IABProvider cmpId={cmpId}>
+export const IABConsent = () => (
+	<IABProvider>
 		<IABConsentBanner />
 	</IABProvider>
 );

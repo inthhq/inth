@@ -15,8 +15,8 @@ empty object enables it:
 <include src="../../shared/examples/nuxt/iab-opt-in.mdx" />
 
 With `iab` enabled, `InthProvider` automatically switches to the folding
-`IABConsentBanner` whenever the visitor matches an `iab` policy with a CMP ID,
-and Inth installs `__tcfapi`. Configure your CMP ID and vendors in your Inth
+`IABConsentBanner` whenever the visitor matches an `iab` policy,
+and Inth installs `__tcfapi`. Configure your vendors in your Inth
 project. No extra component or stylesheet is needed.
 
 Leaving `iab` unset, `false`, or `{ enabled: false }` keeps IAB off: no
