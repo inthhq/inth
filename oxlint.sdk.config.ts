@@ -122,9 +122,11 @@ const deferredAntiSlopRules = [
 	'anti-slop/require-safety-comment-for-type-assertion',
 ] as const;
 
+const { jsPlugins: _upstreamAntiSlopPlugins, ...antiSlopRules } = antiSlop;
+
 export default defineConfig({
 	lint: {
-		extends: [core, react, vue, antiSlop],
+		extends: [core, react, vue, antiSlopRules],
 		ignorePatterns: [
 			...core.ignorePatterns,
 			'.codex/**',
@@ -139,6 +141,12 @@ export default defineConfig({
 			// replaced built-ins first. They avoid iterators and destructuring on
 			// purpose; see "WebView consent" in packages/native-protocol/CONTRACT.md.
 			'packages/native-protocol/webview/*.js',
+		],
+		jsPlugins: [
+			{
+				name: 'anti-slop',
+				specifier: './tools/oxlint/anti-slop/index.ts',
+			},
 		],
 		overrides: [
 			{

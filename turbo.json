@@ -416,7 +416,11 @@
       "outputs": []
     },
     "lint": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/oxlint.sdk.config.ts"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/oxlint.sdk.config.ts",
+        "$TURBO_ROOT$/tools/oxlint/**"
+      ],
       "dependsOn": ["transit"]
     },
     "check-types": {
@@ -1176,6 +1180,7 @@
       "inputs": [
         "sdk-paths.json",
         "oxlint.sdk.config.ts",
+        "tools/oxlint/**",
         "scripts/on-sdk-paths.ts",
         "scripts/package.json",
         "apps/**",

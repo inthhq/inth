@@ -82,9 +82,11 @@ const cliRootFiles = [
   "renovate.json",
   "docs/",
   "install.sh",
-  "tools/oxlint/",
 ];
 const sdkRootFiles = ["oxfmt.sdk.config.ts", "oxlint.sdk.config.ts"];
+// Both root lint (vite.config.ts) and SDK lint (oxlint.sdk.config.ts) load
+// plugins from tools/oxlint/.
+const sharedLintRootFiles = ["tools/oxlint/"];
 
 const matches = (file: string, prefixes: string[]) =>
   prefixes.some((prefix) =>
@@ -301,6 +303,9 @@ export const createPlan = (files: string[], workspaces: Workspace[]): Plan => {
       // Web packages read the shared protocol fixtures too.
       sdkAll = true;
     } else if (isMobilePath(file)) {
+      sdk = true;
+    } else if (matches(file, sharedLintRootFiles)) {
+      cli = true;
       sdk = true;
     } else if (matches(file, cliRootFiles)) {
       cli = true;
