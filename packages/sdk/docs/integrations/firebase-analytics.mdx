@@ -126,6 +126,36 @@ let firebaseOwner = FirebaseAnalyticsOwner(
 
 Pass direct Firebase calls; async dispatch can reorder grants and withdrawals. The helper applies current permission before returning, and releasing it denies all signals and disables collection.
 
+## Automatic setup on Android
+
+Inth can connect Firebase Analytics with configuration alone. Declare `firebaseAnalytics` inside `<application>`:
+
+{/* example: fragment */}
+
+```xml title="AndroidManifest.xml"
+<meta-data
+	android:name="com.inth.INTEGRATIONS"
+	android:value="firebaseAnalytics" />
+```
+
+If you install Inth in code instead of from the manifest, pass the same choice to `NativeConfig`:
+
+{/* example: fragment */}
+
+```kotlin
+InthAndroid.install(
+	this,
+	NativeConfig(
+		backendUrl = "https://your-project.inth.app",
+		automaticIntegrations = setOf(AutomaticIntegration.FIREBASE_ANALYTICS),
+	),
+)
+```
+
+When Inth starts, it calls `FirebaseAnalytics.getInstance(context)` and runs the same helper as [Connect an Android app](#connect-an-android-app): the same four Consent Mode v2 types, the same order, and the same collection switch. It connects once `Application.onCreate` has returned, before your first activity starts, and keeps the helper for the life of the process. Keep the denied defaults from [Deny Consent Mode signals by default](#deny-consent-mode-signals-by-default) in your manifest; Inth does not write them on native Android.
+
+Inth adds no Firebase dependency. If the Firebase SDK is not in the app, or its version is not supported, Inth logs one warning under the `inth` tag and starts without it. List several ids separated by commas, such as `firebaseAnalytics,appsFlyer`. The `inth-android` consumer R8 rules keep the Firebase members Inth calls, so minified builds work. Use the automatic setup or the manual helper below, not both.
+
 ## Connect an Android app
 
 Add this helper using your app's package name:
@@ -204,6 +234,28 @@ await firebaseConsent.ready;
 ```
 
 Handle errors in `onError` and the `ready`, `sync()`, and `disconnect()` promises. The helper serializes async calls and rereads native permission before enabling collection.
+
+## Automatic setup in Expo
+
+Add `integrations` to Inth's config plugin:
+
+{/* example: fragment */}
+
+```json title="app.json"
+{
+	"plugins": [
+		[
+			"@inth/react-native",
+			{
+				"projectUrl": "https://your-project.inth.app",
+				"integrations": ["firebaseAnalytics"]
+			}
+		]
+	]
+}
+```
+
+Prebuild writes `com.inth.INTEGRATIONS` to the Android manifest and the `com.inth.integrations` array to `Info.plist`. It refuses an unknown id, and removes both keys when you remove the option. On Android, the native SDK connects the vendor at launch, before JavaScript runs, so you do not need the JavaScript connection function above. React Native Firebase initializes the native Firebase SDK before Inth connects. Keep `firebase.json` set as in [Deny Consent Mode signals by default](#deny-consent-mode-signals-by-default).
 
 ## Handle reset and teardown
 

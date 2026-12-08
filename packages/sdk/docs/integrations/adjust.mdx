@@ -67,6 +67,36 @@ final class AdjustConsentOwner {
 
 Create and retain the owner for the app lifetime before calling `Adjust.initSdk`.
 
+## Automatic setup on Android
+
+Inth can connect Adjust SDK v5 with configuration alone. Declare `adjust` inside `<application>`:
+
+{/* example: fragment */}
+
+```xml title="AndroidManifest.xml"
+<meta-data
+	android:name="com.inth.INTEGRATIONS"
+	android:value="adjust" />
+```
+
+If you install Inth in code instead of from the manifest, pass the same choice to `NativeConfig`:
+
+{/* example: fragment */}
+
+```kotlin
+InthAndroid.install(
+	this,
+	NativeConfig(
+		backendUrl = "https://your-project.inth.app",
+		automaticIntegrations = setOf(AutomaticIntegration.ADJUST),
+	),
+)
+```
+
+Inth connects Adjust as soon as it starts, before your `Adjust.initSdk(config)` call, and runs the same helper as [Connect an Android app](#connect-an-android-app) with `Adjust.enable()`, `Adjust.disable()` and `Adjust.trackThirdPartySharing` with the `google_dma` options. Inth supplies the EEA flag: `true` when an IAB TCF policy applies, or when the country Inth resolved for your policy is in the EEA (the 27 EU member states, Iceland, Liechtenstein and Norway) or is unknown; `false` for any other known country, including the United Kingdom and Switzerland. The manual helper can use the same rule through `GoogleDmaRegion.isEea(core)`. Adjust SDK v4 is not supported: Inth logs a warning and leaves Adjust alone.
+
+Inth adds no Adjust dependency. If the Adjust SDK is not in the app, or its version is not supported, Inth logs one warning under the `inth` tag and starts without it. List several ids separated by commas, such as `firebaseAnalytics,appsFlyer`. The `inth-android` consumer R8 rules keep the Adjust members Inth calls, so minified builds work. Use the automatic setup or the manual helper below, not both.
+
 ## Connect an Android app
 
 ```kotlin title="AdjustConsent.kt"
@@ -142,6 +172,28 @@ export const connectAdjustVendor = (
 ```
 
 Call this before `Adjust.initSdk`. Because JavaScript runs after native startup, Adjust relies on its persisted disabled state from prior launches until JS connects. Expo requires a custom native build, not Expo Go.
+
+## Automatic setup in Expo
+
+Add `integrations` to Inth's config plugin:
+
+{/* example: fragment */}
+
+```json title="app.json"
+{
+	"plugins": [
+		[
+			"@inth/react-native",
+			{
+				"projectUrl": "https://your-project.inth.app",
+				"integrations": ["adjust"]
+			}
+		]
+	]
+}
+```
+
+Prebuild writes `com.inth.INTEGRATIONS` to the Android manifest and the `com.inth.integrations` array to `Info.plist`. It refuses an unknown id, and removes both keys when you remove the option. On Android, the native SDK connects the vendor at launch, before JavaScript runs, so you do not need the JavaScript connection function above. Adjust queues the calls Inth makes before `react-native-adjust` runs `Adjust.initSdk`, so the first session follows consent.
 
 ## Handle reset and teardown
 

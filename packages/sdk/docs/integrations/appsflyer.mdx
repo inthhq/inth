@@ -66,6 +66,36 @@ final class AppsFlyerConsentOwner {
 }
 ```
 
+## Automatic setup on Android
+
+Inth can connect AppsFlyer SDK 6 with configuration alone. Declare `appsFlyer` inside `<application>`:
+
+{/* example: fragment */}
+
+```xml title="AndroidManifest.xml"
+<meta-data
+	android:name="com.inth.INTEGRATIONS"
+	android:value="appsFlyer" />
+```
+
+If you install Inth in code instead of from the manifest, pass the same choice to `NativeConfig`:
+
+{/* example: fragment */}
+
+```kotlin
+InthAndroid.install(
+	this,
+	NativeConfig(
+		backendUrl = "https://your-project.inth.app",
+		automaticIntegrations = setOf(AutomaticIntegration.APPS_FLYER),
+	),
+)
+```
+
+In `Application.onCreate`, call `AppsFlyerLib.getInstance().init(devKey, listener, this)` and do not call `start`. Once `onCreate` has returned, before your first activity starts, Inth runs the same helper as [Connect an Android app](#connect-an-android-app) with `setConsentData`, `stop(Boolean, Context)` and `start(Context)`. Inth supplies the EEA flag: `true` when an IAB TCF policy applies, or when the country Inth resolved for your policy is in the EEA (the 27 EU member states, Iceland, Liechtenstein and Norway) or is unknown; `false` for any other known country, including the United Kingdom and Switzerland. The manual helper can use the same rule through `GoogleDmaRegion.isEea(core)`. AppsFlyer SDK 7 is not supported: Inth logs a warning and leaves AppsFlyer alone.
+
+Inth adds no AppsFlyer dependency. If the AppsFlyer SDK is not in the app, or its version is not supported, Inth logs one warning under the `inth` tag and starts without it. List several ids separated by commas, such as `firebaseAnalytics,appsFlyer`. The `inth-android` consumer R8 rules keep the AppsFlyer members Inth calls, so minified builds work. Use the automatic setup or the manual helper below, not both.
+
 ## Connect an Android app
 
 Call `AppsFlyerLib.getInstance().init(...)` without `start`, then connect and retain the helper on your `Application`:
@@ -136,6 +166,28 @@ export const connectAppsFlyerVendor = (
 ```
 
 JavaScript connects after native startup. Expo requires AppsFlyer's config plugin and a custom native build, not Expo Go.
+
+## Automatic setup in Expo
+
+Add `integrations` to Inth's config plugin:
+
+{/* example: fragment */}
+
+```json title="app.json"
+{
+	"plugins": [
+		[
+			"@inth/react-native",
+			{
+				"projectUrl": "https://your-project.inth.app",
+				"integrations": ["appsFlyer"]
+			}
+		]
+	]
+}
+```
+
+Prebuild writes `com.inth.INTEGRATIONS` to the Android manifest and the `com.inth.integrations` array to `Info.plist`. It refuses an unknown id, and removes both keys when you remove the option. On Android, the native SDK connects the vendor at launch, before JavaScript runs, so you do not need the JavaScript connection function above. Inth connects AppsFlyer on Android before JavaScript runs, but `react-native-appsflyer` initializes AppsFlyer from JavaScript, so the automatic AppsFlyer integration needs AppsFlyer initialized natively in `MainApplication.onCreate`. Without that, keep the JavaScript connection function.
 
 ## AppsFlyer 7
 

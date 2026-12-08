@@ -1,9 +1,10 @@
 import {
+	AUTOMATIC_INTEGRATION_IDS,
 	CONSENT_CATEGORY_IDS,
 	LOCALE_TAG_PATTERN,
 	SK_AD_NETWORK_IDENTIFIER_PATTERN,
 } from './constants';
-import type { ConsentCategoryId } from './constants';
+import type { AutomaticIntegrationId, ConsentCategoryId } from './constants';
 import { InthPluginError } from './inth-plugin-error';
 import { normalizeProjectUrl, ProjectUrlError } from './project-url';
 import { resolveAndroidMavenRepository } from './resolve-android-maven-repository';
@@ -180,6 +181,18 @@ export interface InthPluginProps {
 	 */
 	gpp?: boolean | InthGppPluginProps;
 	/**
+	 * Vendor SDKs Inth connects to consent with no app code: `firebaseAnalytics`,
+	 * `appsFlyer`, `adjust`, `branch` and `singular`.
+	 *
+	 * Written as the `com.inth.INTEGRATIONS` meta-data on Android and the
+	 * `com.inth.integrations` array in `Info.plist`. At launch the native SDK
+	 * looks each vendor SDK up in the app and drives it with the same helper the
+	 * manual integration uses; a vendor SDK that is not installed logs a warning
+	 * and is skipped. Install and set up each vendor SDK as its own guide says.
+	 * Omit it, or pass `[]`, to connect none.
+	 */
+	integrations?: readonly AutomaticIntegrationId[];
+	/**
 	 * Write the App Tracking Transparency usage description and SKAdNetwork
 	 * items.
 	 *
@@ -328,6 +341,11 @@ export interface ResolvedInthParams {
 	readonly vendors: readonly number[];
 	/** IAB settings, or `null` when IAB TCF stays off. */
 	readonly iab: ResolvedInthIabParams | null;
+	/**
+	 * Automatic integration ids, de-duplicated in the order given; empty means
+	 * none, and then neither native key is written.
+	 */
+	readonly integrations: readonly AutomaticIntegrationId[];
 	/** GPP options, or `null` when GPP stays off. */
 	readonly gpp: ResolvedInthGppParams | null;
 	/** App Tracking Transparency opt-in, resolved. */
@@ -575,6 +593,42 @@ const normalizeVendors = function normalizeVendors(
 		);
 	}
 	return [...new Set(vendors)];
+};
+
+/**
+ * Validate the automatic integration ids.
+ *
+ * Both native SDKs ignore an id they do not know, so an unknown one is refused
+ * here, while someone is still reading `app.json`, rather than shipping a build
+ * that quietly connects less than the list says.
+ */
+const normalizeIntegrations = function normalizeIntegrations(
+	integrations: readonly string[] | undefined
+): AutomaticIntegrationId[] {
+	if (integrations === undefined) {
+		return [];
+	}
+	if (!Array.isArray(integrations)) {
+		throw new InthPluginError(
+			`integrations must be an array of ids such as ["firebaseAnalytics", "appsFlyer"].`
+		);
+	}
+	const unknown = [
+		...new Set(
+			integrations.filter(
+				(id) =>
+					typeof id !== 'string' ||
+					!(AUTOMATIC_INTEGRATION_IDS as readonly string[]).includes(id)
+			)
+		),
+	];
+	if (unknown.length > 0) {
+		throw new InthPluginError(
+			`integrations accepts only ${AUTOMATIC_INTEGRATION_IDS.join(', ')}; ` +
+				`unknown: ${unknown.map((id) => JSON.stringify(id)).join(', ')}.`
+		);
+	}
+	return [...new Set(integrations)] as AutomaticIntegrationId[];
 };
 
 const isWholeNumberIn = function isWholeNumberIn(
@@ -987,6 +1041,7 @@ export const resolveParams = function resolveParams(
 		forceGPC: props.forceGPC ?? false,
 		gpp: normalizeGpp(props.gpp),
 		iab: normalizeIab(props.iab),
+		integrations: normalizeIntegrations(props.integrations),
 		privacyTrackingDomains,
 		projectUrl,
 		property: normalizeOptionalText(props.property, 'property'),

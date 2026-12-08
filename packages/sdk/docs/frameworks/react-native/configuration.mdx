@@ -85,6 +85,7 @@ See [Configure the plugin](/docs/frameworks/react-native/expo#configure-the-plug
 | `androidMavenRepository` | Build-time Maven URL and credential env var names (pass names, never secret values). |
 | `autoBootstrap` | Install natively on launch (default `true`; set `false` for app-owned installation). |
 | `forceGPC` | GPC signal override for staging or test builds. |
+| `integrations` | Vendor SDKs Inth connects to consent with no app code: `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch`, `singular`. See each [integration guide](/docs/integrations/firebase-analytics#automatic-setup-in-expo). |
 | `enableAppTrackingTransparency` | Enable Apple ATT declarations (default `false`). |
 | `trackingUsageDescription` | Plain-text ATT explanation (required when ATT is enabled). |
 | `trackingMarkdownUsageDescription` | Optional expanded EU ATT copy. |
@@ -105,6 +106,7 @@ Use these keys when configuring bare React Native (see [Bare React Native](/docs
 | `consentCategories` | `com.inth.categories` (string array) | `com.inth.CATEGORIES` (comma-separated) |
 | `vendors` | `com.inth.vendors` | `com.inth.VENDORS` (comma-separated) |
 | `forceGPC` | `com.inth.forceGPC` | `com.inth.FORCE_GPC` |
+| `integrations` | `com.inth.integrations` (string array) | `com.inth.INTEGRATIONS` (comma-separated) |
 | `iab` | `com.inth.iab.*` (below) | `com.inth.IAB_*` (below) |
 | `autoBootstrap: false` | `com.inth.reactnative.AutoBootstrap` | `com.inth.reactnative.AUTO_BOOTSTRAP` |
 

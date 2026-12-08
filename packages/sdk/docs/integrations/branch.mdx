@@ -67,6 +67,36 @@ final class BranchConsentOwner {
 
 Inth names its type `BranchAttribution` so it does not collide with Branch's `BranchAttributionLevel`. On iOS, `setDMAParamsForEEA` is a class method on `Branch`, while `setConsumerProtectionAttributionLevel` runs on `Branch.getInstance()`.
 
+## Automatic setup on Android
+
+Inth can connect the Branch Android SDK 5 with configuration alone. Declare `branch` inside `<application>`:
+
+{/* example: fragment */}
+
+```xml title="AndroidManifest.xml"
+<meta-data
+	android:name="com.inth.INTEGRATIONS"
+	android:value="branch" />
+```
+
+If you install Inth in code instead of from the manifest, pass the same choice to `NativeConfig`:
+
+{/* example: fragment */}
+
+```kotlin
+InthAndroid.install(
+	this,
+	NativeConfig(
+		backendUrl = "https://your-project.inth.app",
+		automaticIntegrations = setOf(AutomaticIntegration.BRANCH),
+	),
+)
+```
+
+Call `Branch.getAutoInstance(this)` in `Application.onCreate` as Branch's guide says. Once `onCreate` has returned, before your first activity starts and Branch opens its session, Inth runs the same helper as [Connect an Android app](#connect-an-android-app) with `setConsumerProtectionAttributionLevel` and `setDMAParamsForEEA`. Inth supplies the EEA flag: `true` when an IAB TCF policy applies, or when the country Inth resolved for your policy is in the EEA (the 27 EU member states, Iceland, Liechtenstein and Norway) or is unknown; `false` for any other known country, including the United Kingdom and Switzerland. The manual helper can use the same rule through `GoogleDmaRegion.isEea(core)`. If Branch is not initialized by then, Inth logs a warning and leaves Branch alone.
+
+Inth adds no Branch dependency. If the Branch SDK is not in the app, or its version is not supported, Inth logs one warning under the `inth` tag and starts without it. List several ids separated by commas, such as `firebaseAnalytics,appsFlyer`. The `inth-android` consumer R8 rules keep the Branch members Inth calls, so minified builds work. Use the automatic setup or the manual helper below, not both.
+
 ## Connect an Android app
 
 ```kotlin title="BranchConsent.kt"
@@ -125,6 +155,28 @@ export const connectBranchVendor = (
 ```
 
 React Native uses the same level strings Branch accepts. Because JavaScript runs after Branch's native session starts, also set a default level in native code if the first session must carry it. Expo requires a custom native build with Branch's config plugin, not Expo Go.
+
+## Automatic setup in Expo
+
+Add `integrations` to Inth's config plugin:
+
+{/* example: fragment */}
+
+```json title="app.json"
+{
+	"plugins": [
+		[
+			"@inth/react-native",
+			{
+				"projectUrl": "https://your-project.inth.app",
+				"integrations": ["branch"]
+			}
+		]
+	]
+}
+```
+
+Prebuild writes `com.inth.INTEGRATIONS` to the Android manifest and the `com.inth.integrations` array to `Info.plist`. It refuses an unknown id, and removes both keys when you remove the option. On Android, the native SDK connects the vendor at launch, before JavaScript runs, so you do not need the JavaScript connection function above. Branch's Expo config plugin calls `getAutoInstance` in `MainApplication.onCreate`, so Branch is ready when Inth connects.
 
 ## Handle reset and teardown
 
