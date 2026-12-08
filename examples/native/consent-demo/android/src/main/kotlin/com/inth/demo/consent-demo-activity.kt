@@ -402,8 +402,14 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                 item { Button(onClick = { model.fault?.failNext?.set(true) }, modifier = Modifier.testTag("fixture.fail-next-write")) { Text("Refuse next storage write") } }
                 item { Button(onClick = { model.http?.offline = false; model.core?.refresh() }, modifier = Modifier.testTag("fixture.reconnect")) { Text("Reconnect") } }
                 model.vendorProbe?.let { probe ->
-                    item { Button(onClick = model::probeVendors, modifier = Modifier.testTag("fixture.vendor-probe")) { Text("Send vendor probe") } }
-                    item { Text("${probe.vendors.joinToString()}: ${model.vendorProbes} probes sent", modifier = Modifier.testTag("fixture.vendor-probe.status")) }
+                    // One item: a lazy list composes only what is on screen, and the journeys
+                    // scroll to the button and then read the count under it.
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Button(onClick = model::probeVendors, modifier = Modifier.testTag("fixture.vendor-probe")) { Text("Send vendor probe") }
+                            Text("${probe.vendors.joinToString()}: ${model.vendorProbes} probes sent", modifier = Modifier.testTag("fixture.vendor-probe.status"))
+                        }
+                    }
                 }
             }
         }

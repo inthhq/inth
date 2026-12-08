@@ -238,7 +238,7 @@ def await_vendor_probe(after: int, reason: str, analytics: bool) -> dict:
         if probe is not None:
             check(probe.get('started') is True, f'Vendor SDKs did not start: {probe}')
             check(not probe.get('errors'), f'Vendor SDK errors: {probe}')
-            check(probe.get('measurementAllowed') is measurement, f'Probe ran with the wrong decision: {probe}')
+            check(probe.get('measurementAllowed') is analytics, f'Probe ran with the wrong decision: {probe}')
             return probe
         time.sleep(0.25)
     raise JourneyFailure(f'No {reason} vendor probe after {after}')
@@ -256,7 +256,7 @@ def send_vendor_probe(analytics: bool) -> dict:
             tap('fixture.vendor-probe')
             break
         time.sleep(0.25)
-    return await_vendor_probe(count, 'button', measurement)
+    return await_vendor_probe(count, 'button', analytics)
 
 
 def record_vendor_step(step: str, probe: dict, granted: bool, since: int, rows: list[dict], extra: dict | None = None) -> None:
