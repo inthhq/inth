@@ -17,7 +17,10 @@ import {
 	withOptionalConsentMapping,
 	withOptionalConsentSignalDefaults,
 } from '../_shared/google-consent';
-import { loadModeOption } from '../_shared/remote-options';
+import {
+	loadModeOption,
+	withExplicitConsentCategories,
+} from '../_shared/remote-options';
 import { readId, skipMissingId } from '../_shared/required-id.model';
 
 /**
@@ -282,7 +285,10 @@ export const googleTagManager = function googleTagManager(
 		});
 	}
 
-	return resolvedManifestToScript(
-		resolveGoogleTagManagerManifest({ ...options, id: normalizedId })
+	return withExplicitConsentCategories(
+		resolvedManifestToScript(
+			resolveGoogleTagManagerManifest({ ...options, id: normalizedId })
+		),
+		options.consentMapping
 	);
 };

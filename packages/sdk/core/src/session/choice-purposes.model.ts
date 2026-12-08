@@ -52,6 +52,45 @@ const collectPurposes = (
 	}
 };
 
+const collectManifestPurposes = (
+	manifest: unknown,
+	set: Set<AllConsentNames>
+): void => {
+	if (manifest === null || typeof manifest !== 'object') {
+		return;
+	}
+	const { category, consentMapping } = manifest as {
+		readonly category?: unknown;
+		readonly consentMapping?: unknown;
+	};
+	const names = categoryConditionNames(category);
+	let hasOptionalCategory = false;
+	if (names !== null) {
+		for (const name of names) {
+			set.add(name);
+			if (name !== 'necessary') {
+				hasOptionalCategory = true;
+			}
+		}
+	}
+	// Only fall back to consentMapping keys for necessary-only scripts (such as a
+	// tag manager container in `always` mode) so built-in signal tables do not
+	// pull unused toggles into the banner when the script already declares its
+	// own optional category.
+	if (
+		!hasOptionalCategory &&
+		consentMapping !== null &&
+		typeof consentMapping === 'object' &&
+		!Array.isArray(consentMapping)
+	) {
+		for (const key of Object.keys(consentMapping)) {
+			if (isConsentPurpose(key)) {
+				set.add(key);
+			}
+		}
+	}
+};
+
 /**
  * Canonical sorted list of consent-choice purposes for category-only policies.
  * Always includes `'necessary'` so an empty declaration resolves to necessary-only.
@@ -73,30 +112,10 @@ export const canonicalChoicePurposes = function canonicalChoicePurposes(
 	) {
 		for (const entry of registry.load) {
 			if (entry !== null && typeof entry === 'object') {
-				const { manifest } = entry as { readonly manifest?: unknown };
-				if (manifest !== null && typeof manifest === 'object') {
-					const { category, consentMapping } = manifest as {
-						readonly category?: unknown;
-						readonly consentMapping?: unknown;
-					};
-					const names = categoryConditionNames(category);
-					if (names !== null) {
-						for (const name of names) {
-							set.add(name);
-						}
-					}
-					if (
-						consentMapping !== null &&
-						typeof consentMapping === 'object' &&
-						!Array.isArray(consentMapping)
-					) {
-						for (const key of Object.keys(consentMapping)) {
-							if (isConsentPurpose(key)) {
-								set.add(key);
-							}
-						}
-					}
-				}
+				collectManifestPurposes(
+					(entry as { readonly manifest?: unknown }).manifest,
+					set
+				);
 			}
 		}
 	}

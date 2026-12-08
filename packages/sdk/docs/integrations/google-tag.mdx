@@ -35,7 +35,7 @@ export const scripts = [gtag({ id: 'G-XXXXXXXXXX', category: 'analytics' })];
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `id` | Required | Tag ID passed to `gtag('config', ...)` and the loader URL. Trimmed automatically; blank values log an error and skip loading. |
-| `category` | Required | `analytics` for Analytics, `marketing` for Ads and Floodlight. Delays loading in `'after-consent'` mode; sets callback permission in `'always'` mode. |
+| `category` | Required | `analytics` for Analytics, `marketing` for Ads and Floodlight, or `{ or: ['analytics', 'marketing'] }` when one tag serves both. Declares which categories appear in preference panels and delays loading in `'after-consent'` mode; all 7 Consent Mode v2 signals stay sent with unasked categories `'denied'`. |
 | `loadMode` | `'always'` | `'always'` or `'after-consent'`. See [choose when Google loads](#choose-when-google-loads). |
 | `config` | None | Extra parameters passed as the third argument to `gtag('config', id, config)`. |
 | `consentMapping` | Standard mapping below | Replaces the category-to-Google consent type table. |

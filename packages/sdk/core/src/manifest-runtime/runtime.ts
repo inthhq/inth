@@ -7,7 +7,10 @@ import type {
 	ScriptLifecycleCallback,
 	ScriptServerStart,
 } from '../libs/script-loader/script.model';
-import { isCategoryName } from '../modules/script-loader/category-condition';
+import {
+	categoryConditionNames,
+	isCategoryName,
+} from '../modules/script-loader/category-condition';
 import { mapConsentState } from './consent-mapping';
 import { RUNTIME_VALUE_KIND } from './types';
 import type { ManifestStep, ResolvedManifest, RuntimeValue } from './types';
@@ -777,9 +780,14 @@ const ownCopies = (
 const lastConsentByElement = new WeakMap<HTMLScriptElement, boolean>();
 
 const mappedConsentCategories = (
+	category: ResolvedManifest['category'],
 	consentMapping: ResolvedManifest['consentMapping']
 ): readonly AllConsentNames[] | undefined => {
 	if (!consentMapping) {
+		return undefined;
+	}
+	const declared = categoryConditionNames(category);
+	if (declared?.some((name) => name !== 'necessary')) {
 		return undefined;
 	}
 	const categories = Object.keys(consentMapping).filter(
@@ -825,7 +833,10 @@ const manifestToScript = function manifestToScript(
 		async: resolvedManifest.loadScript?.async,
 		...ownCopies(resolvedManifest),
 		callbackOnly: resolvedManifest.loadScript ? undefined : true,
-		consentCategories: mappedConsentCategories(resolvedManifest.consentMapping),
+		consentCategories: mappedConsentCategories(
+			resolvedManifest.category,
+			resolvedManifest.consentMapping
+		),
 		defer: resolvedManifest.loadScript?.defer,
 		fetchPriority: resolvedManifest.loadScript?.fetchPriority,
 		id: resolvedManifest.vendor,

@@ -19,7 +19,7 @@
 | `customerIo` | Customer.io | `region`: `us` or `eu`, default `us`; `writeKey` (required): ID such as `a1b2c3d4e5f6a7b8c9d0` |
 | `insiderTag` | Insider One | `partnerId` (required): ID such as `10001234`; `partnerName` (required): ID such as `acmestore` |
 | `googleTagManager` | Google Tag Manager | `id` (required): ID such as `GTM-ABC1234`; `loadMode`: `always` or `after-consent`, default `always` |
-| `gtag` | Google Tag | `category`: `analytics` or `marketing`, default `analytics`; `id` (required): ID such as `G-ABC123XYZ`; `loadMode`: `always` or `after-consent`, default `always` |
+| `gtag` | Google Tag | `category`: `analytics`, `marketing` or `analytics-and-marketing`, default `analytics`; `id` (required): ID such as `G-ABC123XYZ`; `loadMode`: `always` or `after-consent`, default `always` |
 | `ahrefsAnalytics` | Ahrefs Web Analytics | `key` (required): ID such as `aBcD1234eFgH5678` |
 | `adobeAnalytics` | Adobe Analytics | `async`: `true` or `false`, default `true`; `companyId` (required): ID such as `a7d65461e54e`; `environmentId` (required): ID such as `f3a2b1c0d9e8`; `propertyId` (required): ID such as `01d650ac6ffb`; `seedAdobeDataLayer`: `true` or `false`, default `true` |
 | `amplitude` | Amplitude | `apiKey` (required): ID such as `0123456789abcdef0123456789abcdef` |
@@ -62,7 +62,7 @@
 | `xPixel` | X Pixel | `pixelId` (required): ID such as `o1a2b` |
 | `defaultComPixel` | Default | `publicKey` (required): ID such as `39af45d7-093f-4efe-a5d1-5bdb462fc4e0` |
 | `amazonAdsTag` | Amazon Ads | `region`: `NA` or `EU`, default `NA`; `tagId` (required): ID such as `00000000-0000-0000-0000-000000000000`; `trackPageView`: `true` or `false`, default `true` |
-| `hubspot` | HubSpot | `chat`: `true` or `false`, default `false`; `portalId` (required): ID such as `123456`; `region`: `none`, `na1`, `na2` or `eu1`, default `none` |
+| `hubspot` | HubSpot | `category`: `marketing`, `analytics`, `analytics-and-marketing` or `functionality`, default `marketing`; `chat`: `true` or `false`, default `false`; `portalId` (required): ID such as `123456`; `region`: `none`, `na1`, `na2` or `eu1`, default `none` |
 | `theTradeDeskPixel` | The Trade Desk | `advertiserId` (required): ID such as `abc1def`; `enableCookieSyncing`: `true` or `false`, default `true`; `pixelIds` (required): up to 20 IDs such as `xyz9uvw` |
 | `liveIntentTag` | LiveIntent | `tagId` (required): ID such as `a-1234` |
 | `adrollPixel` | AdRoll | `advertiserId` (required): ID such as `ABCDEFGHIJ1234567890KL`; `pixelId` (required): ID such as `MNOPQRSTUV0987654321WX` |
