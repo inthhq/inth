@@ -5,6 +5,7 @@ import { CliError } from "./cli-error.ts";
 import { COMMAND_METADATA, OPTION_METADATA } from "./command-metadata.ts";
 import { parseDocumentArguments } from "./document.ts";
 import type { DocumentHashArguments } from "./document.ts";
+import { parseMcpOmitTools, parseMcpToolsets } from "./mcp-clients.ts";
 import { parseMobileArguments } from "./mobile.ts";
 import type { MobileSetupArguments } from "./mobile.ts";
 import type { CodemodOptions } from "./native/c15t-codemods/command.ts";
@@ -91,7 +92,7 @@ const validateMcpArguments = (result: CliArguments, count: number): void => {
   if (count > 2 || !["", "setup", "list", "remove"].includes(result.argument)) {
     throw new CliError(
       "usage_error",
-      "Usage: inth mcp [setup|list|remove] [--agent <client>] [--scope project|global]"
+      "Usage: inth mcp [setup|list|remove] [--agent <client>] [--scope project|global] [--toolsets <list>] [--omit-tools <list>]"
     );
   }
   if (result.token || result.organization || result.noBrowser) {
@@ -100,16 +101,28 @@ const validateMcpArguments = (result: CliArguments, count: number): void => {
       "MCP uses client OAuth. Token, organization, and browser-login flags do not apply."
     );
   }
+  const isSetup = result.argument === "" || result.argument === "setup";
   for (const entry of result.values) {
     const spec = OPTION_METADATA.find((item) => item.name === entry.name);
     if (
-      !["agent", "scope", "dry-run"].includes(entry.name) ||
-      (entry.name === "dry-run" && result.argument === "list")
+      !["agent", "scope", "toolsets", "omit-tools", "dry-run"].includes(
+        entry.name
+      ) ||
+      (entry.name === "dry-run" && result.argument === "list") ||
+      (["toolsets", "omit-tools"].includes(entry.name) && !isSetup)
     ) {
       throw new CliError(
         "usage_error",
         `--${entry.name} is not available with this MCP command.`
       );
+    }
+    if (entry.name === "toolsets") {
+      parseMcpToolsets(entry.value);
+      continue;
+    }
+    if (entry.name === "omit-tools") {
+      parseMcpOmitTools(entry.value);
+      continue;
     }
     if (spec?.values.length && !spec.values.includes(entry.value)) {
       throw new CliError(

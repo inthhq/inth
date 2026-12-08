@@ -8,6 +8,9 @@ export interface McpResult {
   agent: McpClient;
   scope: string;
   path: string;
+  url: string;
+  toolsets?: string[];
+  omitTools?: string[];
   status: string;
   changed: boolean;
   nextStep: { command: string; instruction: string } | null;
@@ -108,14 +111,23 @@ export const mcpNextStep = (
   agent: McpClient,
   scope: string,
   action: string,
-  dryRun: boolean
+  dryRun: boolean,
+  toolsets?: string[],
+  omitTools?: string[]
 ): McpResult["nextStep"] => {
   if (action === "list" || (action === "remove" && !dryRun)) {
     return null;
   }
   if (dryRun) {
+    const parts = [`inth mcp ${action} --agent ${agent} --scope ${scope}`];
+    if (action === "setup" && toolsets && toolsets.length > 0) {
+      parts.push(`--toolsets ${toolsets.join(",")}`);
+    }
+    if (action === "setup" && omitTools && omitTools.length > 0) {
+      parts.push(`--omit-tools ${omitTools.join(",")}`);
+    }
     return {
-      command: `inth mcp ${action} --agent ${agent} --scope ${scope}`,
+      command: parts.join(" "),
       instruction: "Apply these changes:",
     };
   }
@@ -206,13 +218,34 @@ export const mcpSummary = (
         display.color
       ),
       "",
-      `  Scope   ${wrapText(result.scope === "global" ? "All projects" : "This project", width - 10, "          ")}`,
+      `  Scope     ${wrapText(result.scope === "global" ? "All projects" : "This project", width - 12, "            ")}`,
       style(
-        `  Config  ${fitPath(abbreviatePath(result, environment), width - 10)}`,
+        `  Config    ${fitPath(abbreviatePath(result, environment), width - 12)}`,
         "2",
         display.color
       )
     );
+    const showEndpoint =
+      action !== "remove" && result.status !== "not-configured";
+    if (showEndpoint) {
+      lines.push(
+        style(
+          `  URL       ${wrapText(result.url, width - 12, "            ")}`,
+          "2",
+          display.color
+        )
+      );
+      if (result.toolsets && result.toolsets.length > 0) {
+        lines.push(
+          `  Toolsets  ${wrapText(result.toolsets.join(", "), width - 12, "            ")}`
+        );
+      }
+      if (result.omitTools && result.omitTools.length > 0) {
+        lines.push(
+          `  Omit      ${wrapText(result.omitTools.join(", "), width - 12, "            ")}`
+        );
+      }
+    }
     if (
       result.agent === "codex" &&
       result.scope === "global" &&

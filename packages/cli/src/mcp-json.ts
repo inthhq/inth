@@ -2,7 +2,7 @@
 /* eslint-disable prefer-named-capture-group -- Scriptc exposes numbered regex captures. */
 /* eslint-disable no-new -- Constructing JsonDocument validates the edited source before any write. */
 import { CliError } from "./cli-error.ts";
-import { MCP_URL } from "./mcp-clients.ts";
+import { isInthMcpUrl, parseInthMcpUrlOptions } from "./mcp-clients.ts";
 
 interface JsonNode {
   parent: number;
@@ -222,12 +222,19 @@ export interface ConfigEdit {
   source: string;
   configured: boolean;
   changed: boolean;
+  url?: string;
+  toolsets?: string[];
+  omitTools?: string[];
 }
 const configureEntry = (
   source: string,
   key: string,
   config: string,
-  inspect: boolean
+  inspect: boolean,
+  urlKey: string,
+  updateUrl: boolean,
+  existingUrl: string,
+  expectedUrl: string
 ): ConfigEdit => {
   const requested = new JsonDocument(config);
   let next = source;
@@ -238,6 +245,18 @@ const configureEntry = (
     const index = current.child(currentServer, field.key);
     const existing = current.nodes[index];
     const expected = config.slice(field.valueStart, field.end);
+    if (field.key === urlKey) {
+      if (inspect || !updateUrl || existingUrl === expectedUrl) {
+        continue;
+      }
+      configured = false;
+      next = existing
+        ? next.slice(0, existing.valueStart) +
+          expected +
+          next.slice(existing.end)
+        : current.insert(currentServer, field.key, expected);
+      continue;
+    }
     if (
       existing &&
       next.slice(existing.valueStart, existing.end) === expected
@@ -254,17 +273,57 @@ const configureEntry = (
     }
   }
   if (inspect) {
-    return { changed: false, configured, source };
+    if (!configured) {
+      return { changed: false, configured: false, source };
+    }
+    return {
+      changed: false,
+      configured: true,
+      source,
+      url: existingUrl,
+      ...parseInthMcpUrlOptions(existingUrl),
+    };
   }
   new JsonDocument(next);
-  return { changed: !configured, configured: true, source: next };
+  const finalUrl = updateUrl ? expectedUrl : existingUrl;
+  return {
+    changed: !configured,
+    configured: true,
+    source: next,
+    url: finalUrl,
+    ...parseInthMcpUrlOptions(finalUrl),
+  };
 };
+interface McpConfigUrl {
+  urlKey: string;
+  expectedUrl: string;
+}
+
+const readConfigUrl = (config: string): McpConfigUrl => {
+  const requested = new JsonDocument(config);
+  const urlKey =
+    ["url", "serverUrl", "httpUrl"].find(
+      (field) => requested.child(0, field) >= 0
+    ) || "url";
+  const expectedUrlIndex = requested.child(0, urlKey);
+  const expectedUrlNode =
+    expectedUrlIndex < 0 ? undefined : requested.nodes[expectedUrlIndex];
+  // SAFETY: The scanner validated a complete JSON string in our generated config.
+  const expectedUrl = expectedUrlNode
+    ? (JSON.parse(
+        config.slice(expectedUrlNode.valueStart, expectedUrlNode.end)
+      ) as string)
+    : "";
+  return { expectedUrl, urlKey };
+};
+
 export const editMcpJson = (
   source: string,
   key: string,
   config: string,
   remove: boolean,
-  inspect = false
+  inspect = false,
+  updateUrl = false
 ): ConfigEdit => {
   const original = source;
   const text = source || "{\n}\n";
@@ -274,12 +333,8 @@ export const editMcpJson = (
   if (parent >= 0 && document.nodes[parent]?.kind !== "object") {
     invalid();
   }
+  const { expectedUrl, urlKey } = readConfigUrl(config);
   if (server >= 0) {
-    const requested = new JsonDocument(config);
-    const urlKey =
-      ["url", "serverUrl", "httpUrl"].find(
-        (field) => requested.child(0, field) >= 0
-      ) || "url";
     const urlIndex = document.child(server, urlKey);
     const url = urlIndex < 0 ? undefined : document.nodes[urlIndex];
     if (!url || url.kind !== "string") {
@@ -287,14 +342,23 @@ export const editMcpJson = (
     }
     // SAFETY: The scanner validated a complete JSON string at this exact span.
     const value = JSON.parse(text.slice(url.valueStart, url.end)) as string;
-    if (value !== MCP_URL) {
+    if (!isInthMcpUrl(value)) {
       throw new CliError(
         "config_conflict",
         'The client already has an "inth" entry for another server. Rename it in the client before continuing.'
       );
     }
     if (!remove || inspect) {
-      return configureEntry(original, key, config, inspect);
+      return configureEntry(
+        original,
+        key,
+        config,
+        inspect,
+        urlKey,
+        updateUrl,
+        value,
+        expectedUrl
+      );
     }
     const next = document.remove(server);
     new JsonDocument(next);
@@ -308,7 +372,13 @@ export const editMcpJson = (
       ? document.insert(0, key, `{ "inth": ${config} }`)
       : document.insert(parent, "inth", config);
   new JsonDocument(next);
-  return { changed: true, configured: true, source: next };
+  return {
+    changed: true,
+    configured: true,
+    source: next,
+    url: expectedUrl,
+    ...parseInthMcpUrlOptions(expectedUrl),
+  };
 };
 
 // Select existing client layouts without reserializing user configuration.

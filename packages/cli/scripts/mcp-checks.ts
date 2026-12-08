@@ -45,6 +45,454 @@ const permissions = async (filename: string): Promise<string> => {
   return result.stdout;
 };
 
+interface McpInvokeOutput {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Parsed JSON envelope checked directly by test assertions.
+  data: any;
+}
+
+type McpInvoker = (
+  args: string[],
+  overrides?: NodeJS.ProcessEnv
+) => McpInvokeOutput;
+
+const verifyMcpFiltering = async (
+  binary: string,
+  directory: string,
+  env: NodeJS.ProcessEnv,
+  invoke: McpInvoker
+): Promise<void> => {
+  const filename = path.join(directory, ".cursor/mcp.json");
+  // Toolset and omit-tools filtering for JSON clients (Cursor)
+  const cursorFixture =
+    '{\n  // Preserve toolset comment\n  "mcpServers": {"other":{"url":"https://example.com"}}\n}\n';
+  await writeFile(filename, cursorFixture);
+  const cursorDryRun = invoke([
+    "setup",
+    "--agent",
+    "cursor",
+    "--scope",
+    "project",
+    "--toolsets",
+    "core",
+    "--omit-tools",
+    "start_website_scan",
+    "--dry-run",
+  ]);
+  assert.equal(cursorDryRun.status, 0, cursorDryRun.stdout);
+  assert.equal(cursorDryRun.data.data.results[0].status, "would-add");
+  assert.equal(
+    cursorDryRun.data.data.results[0].url,
+    "https://api.inth.com/mcp?toolsets=core&omit_tools=start_website_scan"
+  );
+  assert.equal(
+    cursorDryRun.data.data.results[0].nextStep.command,
+    "inth mcp setup --agent cursor --scope project --toolsets core --omit-tools start_website_scan"
+  );
+  assert.equal(await readFile(filename, "utf-8"), cursorFixture);
+
+  const cursorSetup = invoke([
+    "setup",
+    "--agent",
+    "cursor",
+    "--scope",
+    "project",
+    "--toolsets",
+    "core",
+    "--omit-tools",
+    "start_website_scan",
+  ]);
+  assert.equal(cursorSetup.status, 0, cursorSetup.stdout);
+  assert.equal(cursorSetup.data.data.results[0].status, "configured");
+  assert.equal(
+    cursorSetup.data.data.url,
+    "https://api.inth.com/mcp?toolsets=core&omit_tools=start_website_scan"
+  );
+  assert.deepEqual(cursorSetup.data.data.toolsets, ["core"]);
+  assert.deepEqual(cursorSetup.data.data.omitTools, ["start_website_scan"]);
+  assert.deepEqual(cursorSetup.data.data.results[0].toolsets, ["core"]);
+  assert.deepEqual(cursorSetup.data.data.results[0].omitTools, [
+    "start_website_scan",
+  ]);
+  const cursorInstalled = await readFile(filename, "utf-8");
+  assert.match(cursorInstalled, /Preserve toolset comment/u);
+  assert.match(
+    cursorInstalled,
+    /https:\/\/api\.inth\.com\/mcp\?toolsets=core&omit_tools=start_website_scan/u
+  );
+
+  // Repeating with the same flags or without filter flags stays unchanged.
+  assert.equal(
+    invoke([
+      "setup",
+      "--agent",
+      "cursor",
+      "--scope",
+      "project",
+      "--toolsets",
+      "core",
+      "--omit-tools",
+      "start_website_scan",
+    ]).data.data.results[0].status,
+    "unchanged"
+  );
+  const cursorKeep = invoke([
+    "setup",
+    "--agent",
+    "cursor",
+    "--scope",
+    "project",
+  ]);
+  assert.equal(cursorKeep.status, 0, cursorKeep.stdout);
+  assert.equal(cursorKeep.data.data.results[0].status, "unchanged");
+  assert.equal(
+    cursorKeep.data.data.results[0].url,
+    "https://api.inth.com/mcp?toolsets=core&omit_tools=start_website_scan"
+  );
+  assert.equal(await readFile(filename, "utf-8"), cursorInstalled);
+
+  // List recognizes query-parameterized Inth URLs.
+  const cursorListed = invoke([
+    "list",
+    "--agent",
+    "cursor",
+    "--scope",
+    "project",
+  ]);
+  assert.equal(cursorListed.status, 0, cursorListed.stdout);
+  assert.equal(cursorListed.data.data.results[0].status, "configured");
+  assert.equal(
+    cursorListed.data.data.results[0].url,
+    "https://api.inth.com/mcp?toolsets=core&omit_tools=start_website_scan"
+  );
+  assert.deepEqual(cursorListed.data.data.results[0].toolsets, ["core"]);
+  assert.deepEqual(cursorListed.data.data.results[0].omitTools, [
+    "start_website_scan",
+  ]);
+
+  // Bare `inth mcp` accepts --toolsets and normalizes/deduplicates values.
+  const cursorUpdated = invoke([
+    "--agent",
+    "cursor",
+    "--scope",
+    "project",
+    "--toolsets",
+    " Core , BILLING , core ",
+  ]);
+  assert.equal(cursorUpdated.status, 0, cursorUpdated.stdout);
+  assert.equal(cursorUpdated.data.data.results[0].status, "configured");
+  assert.equal(cursorUpdated.data.data.results[0].changed, true);
+  assert.equal(
+    cursorUpdated.data.data.results[0].url,
+    "https://api.inth.com/mcp?toolsets=core,billing"
+  );
+  const cursorAfterUpdate = await readFile(filename, "utf-8");
+  assert.match(cursorAfterUpdate, /Preserve toolset comment/u);
+  assert.match(cursorAfterUpdate, /https:\/\/example\.com/u);
+  assert.match(
+    cursorAfterUpdate,
+    /https:\/\/api\.inth\.com\/mcp\?toolsets=core,billing/u
+  );
+
+  // --toolsets all resets to the bare URL cleanly.
+  const cursorReset = invoke([
+    "setup",
+    "--agent",
+    "cursor",
+    "--scope",
+    "project",
+    "--toolsets",
+    "all",
+  ]);
+  assert.equal(cursorReset.status, 0, cursorReset.stdout);
+  assert.equal(cursorReset.data.data.results[0].changed, true);
+  assert.equal(
+    cursorReset.data.data.results[0].url,
+    "https://api.inth.com/mcp"
+  );
+  const cursorBare = await readFile(filename, "utf-8");
+  assert.match(cursorBare, /"url":\s*"https:\/\/api\.inth\.com\/mcp"/u);
+
+  // Re-apply parameterized URL, then verify remove deletes it cleanly.
+  assert.equal(
+    invoke([
+      "setup",
+      "--agent",
+      "cursor",
+      "--scope",
+      "project",
+      "--toolsets",
+      "core",
+    ]).status,
+    0
+  );
+  assert.equal(
+    invoke(["remove", "--agent", "cursor", "--scope", "project"]).status,
+    0
+  );
+  assert.equal(
+    invoke(["list", "--agent", "cursor", "--scope", "project"]).data.data
+      .results[0].status,
+    "not-configured"
+  );
+  const cursorAfterRemove = await readFile(filename, "utf-8");
+  assert.match(cursorAfterRemove, /Preserve toolset comment/u);
+  assert.match(cursorAfterRemove, /https:\/\/example\.com/u);
+
+  // Toolset and omit-tools filtering for TOML clients (Codex and Grok Build)
+  const codexFile = path.join(directory, ".codex/config.toml");
+  const codexFixture =
+    '# Preserve codex comment\nmodel = "example"\n\n[mcp_servers.other]\nurl = "https://example.com"\n';
+  await writeFile(codexFile, codexFixture);
+  const codexSetup = invoke([
+    "setup",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+    "--toolsets",
+    "core,billing",
+    "--omit-tools",
+    "start_website_scan",
+  ]);
+  assert.equal(codexSetup.status, 0, codexSetup.stdout);
+  assert.equal(codexSetup.data.data.results[0].status, "configured");
+  assert.equal(codexSetup.data.data.results[0].url, "https://api.inth.com/mcp");
+  assert.deepEqual(codexSetup.data.data.results[0].toolsets, [
+    "core",
+    "billing",
+  ]);
+  assert.deepEqual(codexSetup.data.data.results[0].omitTools, [
+    "start_website_scan",
+  ]);
+  const codexInstalled = await readFile(codexFile, "utf-8");
+  assert.match(codexInstalled, /Preserve codex comment/u);
+  assert.match(codexInstalled, /url = "https:\/\/api\.inth\.com\/mcp"/u);
+  assert.match(
+    codexInstalled,
+    /http_headers = \{ "X-Inth-MCP-Toolsets" = "core,billing", "X-Inth-MCP-Omit-Tools" = "start_website_scan" \}/u
+  );
+
+  // Human output shows URL, Toolsets, and Omit.
+  const codexHuman = spawnSync(
+    binary,
+    [
+      "mcp",
+      "setup",
+      "--agent",
+      "codex",
+      "--scope",
+      "project",
+      "--toolsets",
+      "core,billing",
+      "--omit-tools",
+      "start_website_scan",
+    ],
+    { cwd: directory, encoding: "utf-8", env, timeout: 5000 }
+  );
+  assert.equal(codexHuman.status, 0, codexHuman.stderr);
+  assert.match(codexHuman.stdout, /URL\s+https:\/\/api\.inth\.com\/mcp/u);
+  assert.match(codexHuman.stdout, /Toolsets\s+core, billing/u);
+  assert.match(codexHuman.stdout, /Omit\s+start_website_scan/u);
+
+  // Re-running with same flags or without flags stays unchanged.
+  assert.equal(
+    invoke([
+      "setup",
+      "--agent",
+      "codex",
+      "--scope",
+      "project",
+      "--toolsets",
+      "core,billing",
+      "--omit-tools",
+      "start_website_scan",
+    ]).data.data.results[0].status,
+    "unchanged"
+  );
+  assert.equal(
+    invoke(["setup", "--agent", "codex", "--scope", "project"]).data.data
+      .results[0].status,
+    "unchanged"
+  );
+  assert.equal(await readFile(codexFile, "utf-8"), codexInstalled);
+
+  // Updating --toolsets updates http_headers cleanly while preserving comments, custom headers, and other sections.
+  await writeFile(
+    codexFile,
+    '# Preserve codex comment\nmodel = "example"\n\n[mcp_servers.inth]\nurl = "https://api.inth.com/mcp"\nhttp_headers = { "X-Custom" = "keep", "X-Inth-MCP-Toolsets" = "core,billing", "X-Inth-MCP-Omit-Tools" = "start_website_scan" }\n\n# Keep other section\n[mcp_servers.other]\nurl = "https://example.com"\n'
+  );
+  const codexUpdated = invoke([
+    "setup",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+    "--toolsets",
+    "core",
+  ]);
+  assert.equal(codexUpdated.status, 0, codexUpdated.stdout);
+  assert.equal(codexUpdated.data.data.results[0].changed, true);
+  const codexAfterUpdate = await readFile(codexFile, "utf-8");
+  assert.match(codexAfterUpdate, /Preserve codex comment/u);
+  assert.match(codexAfterUpdate, /# Keep other section/u);
+  assert.match(codexAfterUpdate, /\[mcp_servers\.other\]/u);
+  assert.match(
+    codexAfterUpdate,
+    /http_headers = \{ "X-Custom" = "keep", "X-Inth-MCP-Toolsets" = "core" \}/u
+  );
+
+  // --toolsets all clears Inth headers while preserving custom headers.
+  const codexAllCustom = invoke([
+    "setup",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+    "--toolsets",
+    "all",
+  ]);
+  assert.equal(codexAllCustom.status, 0, codexAllCustom.stdout);
+  assert.equal(codexAllCustom.data.data.results[0].changed, true);
+  assert.match(
+    await readFile(codexFile, "utf-8"),
+    /http_headers = \{ "X-Custom" = "keep" \}/u
+  );
+
+  // List, update, reset, and remove handle query-parameterized URLs in TOML too.
+  await writeFile(
+    codexFile,
+    '[mcp_servers.inth]\nurl = "https://api.inth.com/mcp?toolsets=core"\n'
+  );
+  const codexQueryList = invoke([
+    "list",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+  ]);
+  assert.equal(codexQueryList.status, 0, codexQueryList.stdout);
+  assert.equal(codexQueryList.data.data.results[0].status, "configured");
+  const codexFromQuery = invoke([
+    "setup",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+    "--toolsets",
+    "billing",
+  ]);
+  assert.equal(codexFromQuery.status, 0, codexFromQuery.stdout);
+  assert.equal(codexFromQuery.data.data.results[0].changed, true);
+  const codexMigrated = await readFile(codexFile, "utf-8");
+  assert.equal(
+    codexMigrated,
+    '[mcp_servers.inth]\nurl = "https://api.inth.com/mcp"\nhttp_headers = { "X-Inth-MCP-Toolsets" = "billing" }\n'
+  );
+  const codexClearAll = invoke([
+    "setup",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+    "--toolsets",
+    "all",
+  ]);
+  assert.equal(codexClearAll.status, 0, codexClearAll.stdout);
+  assert.equal(
+    await readFile(codexFile, "utf-8"),
+    '[mcp_servers.inth]\nurl = "https://api.inth.com/mcp"\n'
+  );
+  await writeFile(
+    codexFile,
+    '[mcp_servers.inth]\nurl = "https://api.inth.com/mcp?toolsets=core"\n'
+  );
+  assert.equal(
+    invoke(["remove", "--agent", "codex", "--scope", "project"]).status,
+    0
+  );
+  assert.equal(
+    invoke(["list", "--agent", "codex", "--scope", "project"]).data.data
+      .results[0].status,
+    "not-configured"
+  );
+
+  // Grok Build uses the same TOML header layout.
+  const grokSetup = invoke([
+    "setup",
+    "--agent",
+    "grok-build",
+    "--scope",
+    "project",
+    "--toolsets",
+    "core",
+  ]);
+  assert.equal(grokSetup.status, 0, grokSetup.stdout);
+  const grokInstalled = await readFile(
+    path.join(directory, ".grok/config.toml"),
+    "utf-8"
+  );
+  assert.match(grokInstalled, /url = "https:\/\/api\.inth\.com\/mcp"/u);
+  assert.match(
+    grokInstalled,
+    /http_headers = \{ "X-Inth-MCP-Toolsets" = "core" \}/u
+  );
+  assert.equal(
+    invoke(["remove", "--agent", "grok-build", "--scope", "project"]).status,
+    0
+  );
+
+  // Validation errors for --toolsets and --omit-tools.
+  for (const invalidArgs of [
+    ["setup", "--agent", "cursor", "--scope", "project", "--toolsets", "bogus"],
+    ["setup", "--agent", "cursor", "--scope", "project", "--toolsets", " , "],
+    [
+      "setup",
+      "--agent",
+      "cursor",
+      "--scope",
+      "project",
+      "--omit-tools",
+      "bad-tool!",
+    ],
+    [
+      "setup",
+      "--agent",
+      "cursor",
+      "--scope",
+      "project",
+      "--omit-tools",
+      "123_invalid",
+    ],
+    ["list", "--agent", "cursor", "--scope", "project", "--toolsets", "core"],
+    [
+      "list",
+      "--agent",
+      "cursor",
+      "--scope",
+      "project",
+      "--omit-tools",
+      "start_website_scan",
+    ],
+    ["remove", "--agent", "cursor", "--scope", "project", "--toolsets", "core"],
+    [
+      "remove",
+      "--agent",
+      "cursor",
+      "--scope",
+      "project",
+      "--omit-tools",
+      "start_website_scan",
+    ],
+  ]) {
+    const invalid = invoke(invalidArgs);
+    assert.equal(invalid.status, 1, invalid.stdout);
+    assert.equal(invalid.data.error.code, "usage_error");
+  }
+};
+
 export const verifyMcp = async (binary: string): Promise<void> => {
   const directory = await realpath(
     await mkdtemp(path.join(os.tmpdir(), "inth-mcp-test-"))
@@ -310,8 +758,11 @@ export const verifyMcp = async (binary: string): Promise<void> => {
       assert.equal(result.status, 1, result.stdout);
       assert.equal(await readFile(filename, "utf-8"), source);
     }
+
+    await verifyMcpFiltering(binary, directory, env, invoke);
+
     console.log(
-      "Native MCP: all supported clients, dry runs, repeated setup, list, removal, comments, and conflict preservation passed."
+      "Native MCP: all supported clients, dry runs, repeated setup, toolset filtering, list, removal, comments, and conflict preservation passed."
     );
   } finally {
     await rm(directory, { force: true, recursive: true });
