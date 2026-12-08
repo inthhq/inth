@@ -8,7 +8,7 @@
 // `withConsentManifest` bundles this schema 3 manifest at build time, so the
 // server render resolves visitors without reading it again at runtime.
 import type { MockHandler } from "@cookiebench/fixture-support/mock-backend";
-import { parseV3Manifest } from "@inth/sdk/schema/v3";
+import { normalizeManifestWording, parseV3Manifest } from "@inth/sdk/schema/v3";
 import type {
   V3CommandBatch,
   V3InitOutput,
@@ -16,7 +16,7 @@ import type {
 } from "@inth/sdk/schema/v3";
 import { createSessionTestingTransport } from "@inth/sdk/testing";
 
-const purposes = ["measurement", "marketing"] as const;
+const purposes = ["analytics", "marketing"] as const;
 const transports = {
   DE: createSessionTestingTransport({ purposes, territory: "DE" }),
   JP: createSessionTestingTransport({ purposes, territory: "JP" }),
@@ -75,11 +75,14 @@ const manifest = parseV3Manifest({
     "US-CA": { parent: "US" },
   },
   validUntil: null,
-  wording: {
+  wording: normalizeManifestWording({
     default: de.wording.default,
+    defaultTemplateSet: de.wording.templateSet,
     offer: de.wording.offer,
-    templateSet: de.wording.templateSet,
-  },
+    wordings: {
+      [de.wording.templateSet]: { [de.wording.language]: de.wording },
+    },
+  }),
 });
 
 /** The visitor's policy, by the location headers a CDN would add. */

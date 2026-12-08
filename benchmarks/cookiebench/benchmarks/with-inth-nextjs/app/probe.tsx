@@ -13,12 +13,21 @@ import {
 import { useEffect, useState } from "react";
 
 // The Inth testing policy also offers `functionality`. The bridge reports the
-// two workload categories only, as the c15t fixture's `consentCategories` does.
-const workload = new Set(["measurement", "marketing"]);
+// two workload categories only, as the c15t fixture's `consentCategories` does,
+// under CookieBench's names: Inth's `analytics` is its `measurement`.
+const workloadMap: Record<string, string> = {
+  analytics: "measurement",
+  marketing: "marketing",
+};
 function pick<T>(record: Readonly<Record<string, T>>): Record<string, T> {
-  return Object.fromEntries(
-    Object.entries(record).filter(([category]) => workload.has(category))
-  );
+  const out: Record<string, T> = {};
+  for (const [category, value] of Object.entries(record)) {
+    const mapped = workloadMap[category];
+    if (mapped) {
+      out[mapped] = value;
+    }
+  }
+  return out;
 }
 
 export function Probe() {
@@ -26,7 +35,7 @@ export function Probe() {
   const setActiveUI = useSetActiveUI();
   const saveConsents = useSaveConsents();
   const [scripts, setScripts] = useState<
-    { id: string; category: "measurement" | "marketing"; src: string }[]
+    { id: string; category: "analytics" | "marketing"; src: string }[]
   >([]);
   useEffect(() => {
     initializeBridge();
@@ -35,11 +44,12 @@ export function Probe() {
     );
     setScripts(
       Array.from({ length: count }, (_, index) => {
-        const category = index % 2 === 0 ? "measurement" : "marketing";
+        const category = index % 2 === 0 ? "analytics" : "marketing";
+        const workloadCategory = index % 2 === 0 ? "measurement" : "marketing";
         return {
           category,
           id: `script-${index}`,
-          src: controlledScript(`script-${index}`, category),
+          src: controlledScript(`script-${index}`, workloadCategory),
         };
       })
     );
