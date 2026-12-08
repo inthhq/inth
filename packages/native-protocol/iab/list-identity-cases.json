@@ -1,0 +1,104 @@
+{
+	"description": "Vendor-list identities: what a native core binds an IAB decision to, so a decision made against other disclosures is dropped and the person is asked again. The identity is 'gvl-disclosures-v1:' plus the SHA-256 of the normalized vendor list without vendorListVersion and lastUpdated, with sorted keys, as kotlinx.serialization prints JSON. Each case applies 'patch' (RFC 7386 JSON merge patch) to official-gvl-excerpt.json's gvl, reads it, narrows it to 'scope' (null keeps every vendor), and expects 'identity'. The Kotlin core's IabAuthority.listIdentity produced every expected value.",
+	"source": "official-gvl-excerpt.json",
+	"cases": [
+		{
+			"id": "official-excerpt",
+			"note": "The excerpt as served.",
+			"scope": null,
+			"patch": {},
+			"identity": "gvl-disclosures-v1:6bab703bfd5556c552b133f0ba82b004742aeb36a5a91d831e5d2f2b14643eb9"
+		},
+		{
+			"id": "republished",
+			"note": "Only vendorListVersion and lastUpdated move: the same disclosures.",
+			"scope": null,
+			"patch": {
+				"vendorListVersion": 183,
+				"lastUpdated": "2026-11-05T16:00:00Z"
+			},
+			"identity": "gvl-disclosures-v1:6bab703bfd5556c552b133f0ba82b004742aeb36a5a91d831e5d2f2b14643eb9"
+		},
+		{
+			"id": "scoped",
+			"note": "The publisher's scope narrows the list to vendors 1 and 755.",
+			"scope": [1, 755],
+			"patch": {},
+			"identity": "gvl-disclosures-v1:7b5441c0b34b70aa5676acd4c4ec123a66f597934ee81b16b1eb299e4446aa0f"
+		},
+		{
+			"id": "scoped-republished",
+			"note": "The scoped list, republished with the same disclosures.",
+			"scope": [1, 755],
+			"patch": {
+				"vendorListVersion": 190,
+				"lastUpdated": "2027-01-07T16:00:00Z"
+			},
+			"identity": "gvl-disclosures-v1:7b5441c0b34b70aa5676acd4c4ec123a66f597934ee81b16b1eb299e4446aa0f"
+		},
+		{
+			"id": "scoped-vendor-added",
+			"note": "Vendor 2 joins the scope.",
+			"scope": [1, 2, 755],
+			"patch": {},
+			"identity": "gvl-disclosures-v1:b4a67b1bfc6611a5a49e08c3257b417caaefc8f6acac4b0e8852a6020036a9ea"
+		},
+		{
+			"id": "scoped-purpose-added",
+			"note": "Vendor 755 declares one more consent purpose.",
+			"scope": [1, 755],
+			"patch": {
+				"vendors": {
+					"755": {
+						"purposes": [1, 3, 4, 10]
+					}
+				}
+			},
+			"identity": "gvl-disclosures-v1:97a35efaa4123eb76dfe89e8a36dffb4854d1b635633ea52d8e666def52c2fc8"
+		},
+		{
+			"id": "scoped-legal-basis-moved",
+			"note": "Vendor 1 moves purpose 2 from consent to legitimate interest.",
+			"scope": [1, 755],
+			"patch": {
+				"vendors": {
+					"1": {
+						"purposes": [1, 3, 4, 7, 8, 9, 10],
+						"legIntPurposes": [2]
+					}
+				}
+			},
+			"identity": "gvl-disclosures-v1:530b787bd95d5872891b195d2f06567e199ac10538b3838ed48cbcf98064a3bc"
+		},
+		{
+			"id": "scoped-policy-version",
+			"note": "The same list under another TCF policy version.",
+			"scope": [1, 755],
+			"patch": {
+				"tcfPolicyVersion": 6
+			},
+			"identity": "gvl-disclosures-v1:213f805fe2d93fe1414c78b47808b1fb91624f27a940a47b1c8c659781180443"
+		},
+		{
+			"id": "scoped-escapes-and-unknown-fields",
+			"note": "Text that needs escaping, and fields this build does not model, at the top level and on a vendor.",
+			"scope": [1, 755],
+			"patch": {
+				"futureDisclosure": {
+					"b": [1, true, null, "x"],
+					"a": "é/☃"
+				},
+				"vendors": {
+					"755": {
+						"name": "Google \"Advertising\"\n\tProducts\\ \u0001\u001f /é😀",
+						"futureVendorField": {
+							"z": 1,
+							"Y": false
+						}
+					}
+				}
+			},
+			"identity": "gvl-disclosures-v1:16cc0501b4420b735e01ca3ed787c8986220c50e0ceb559f5da1e2c75439a591"
+		}
+	]
+}

@@ -31,6 +31,12 @@ public enum SessionStorageKey {
     public static let iabAtp = "com.inth.v4.iab.atp"
     /// Test-namespace cached Google Additional Consent provider list.
     public static let testIabAtp = "com.inth.v4.test.iab.atp"
+    /// The vendor-list identity (``IABAuthority/listIdentity(_:)``) each recently saved TC
+    /// string was decided against, oldest first. The Kotlin core stores the same pairs under
+    /// the same key.
+    public static let iabLists = "com.inth.v4.iab.lists"
+    /// Test-namespace vendor-list identities.
+    public static let testIabLists = "com.inth.v4.test.iab.lists"
     /// Persisted experiment arm (`{"id", "arm"}`) written once the first layer is shown.
     public static let experiment = "com.inth.v4.experiment"
     /// Test-namespace experiment arm storage key.

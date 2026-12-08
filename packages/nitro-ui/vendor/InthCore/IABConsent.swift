@@ -127,6 +127,27 @@ enum IABAuthority {
         // Older unprefixed hashes bound only the typed projection, which may have lost disclosure fields.
         "gvl-v2:" + SHA256.hash(data: try InthJSON.encode(gvl)).map { String(format: "%02x", $0) }.joined()
     }
+
+    /// What the person was shown: the vendor list without the fields that change with every
+    /// publication (`vendorListVersion`, `lastUpdated`). Two lists with the same identity
+    /// disclose the same purposes, features, stacks, vendors and TCF policy version, so a
+    /// decision made against one stands against the other. Any other difference, such as an
+    /// added or removed vendor, a changed legal basis or a new `tcfPolicyVersion`, asks again.
+    ///
+    /// The Kotlin core's `IabAuthority.listIdentity`, byte for byte: the normalized document
+    /// with its keys sorted, written as kotlinx.serialization writes a `JsonElement`, hashed
+    /// with SHA-256. `packages/native-protocol/iab/list-identity-cases.json` pins both.
+    static func listIdentity(_ gvl: GlobalVendorList) throws -> String {
+        guard case var .object(fields) = try InthJSON.decode(JSONValue.self, from: InthJSON.encode(gvl)) else {
+            throw EncodingError.invalidValue(gvl, .init(codingPath: [], debugDescription: "a vendor list is an object"))
+        }
+        fields["vendorListVersion"] = nil
+        fields["lastUpdated"] = nil
+        var text = ""
+        CanonicalJSON.write(.object(fields), into: &text)
+        return "gvl-disclosures-v1:" + SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     static let neverLI: Set<Int> = [1, 3, 4, 5, 6]
     static func build(
         configuration c: IABConfiguration, choices requested: IABChoices,

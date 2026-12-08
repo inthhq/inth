@@ -658,6 +658,46 @@ extension ConsentCore {
         return isTest ? SessionStorageKey.testIabAtp : SessionStorageKey.iabAtp
     }
 
+    private func sessionListIdentitiesKeyLocked(session: ConsentSession) -> String {
+        let isTest = (config?.testContext ?? session.options.testContext) != nil
+        return isTest ? SessionStorageKey.testIabLists : SessionStorageKey.iabLists
+    }
+
+    /// How many saved TC strings keep their list identity, newest last: the Kotlin core's four.
+    private static let maxListIdentities = 4
+
+    private struct StoredListIdentity: Codable {
+        let tcString: String
+        let identity: String
+    }
+
+    /// The vendor-list identity each recently saved TC string was decided against. A string
+    /// with none, such as one saved before this was recorded, counts as decided against other
+    /// disclosures. Caller holds `lock`.
+    func storedListIdentitiesLocked(session: ConsentSession) -> [String: String] {
+        guard let store = config?.store ?? session.options.store,
+              let raw = store.data(for: sessionListIdentitiesKeyLocked(session: session)),
+              let entries = try? InthJSON.decode([StoredListIdentity].self, from: raw)
+        else { return [:] }
+        return Dictionary(entries.map { ($0.tcString, $0.identity) }) { _, newer in newer }
+    }
+
+    /// Remembers `identity` under `tcString`, beside the last few saved, so a restored
+    /// decision keeps the identity of the list it was made against. Caller holds `lock`.
+    func rememberListIdentityLocked(_ identity: String, for tcString: String, session: ConsentSession) {
+        guard let store = config?.store ?? session.options.store else { return }
+        Self.rememberListIdentity(identity, for: tcString, in: store, key: sessionListIdentitiesKeyLocked(session: session))
+    }
+
+    /// Writes `identity` for `tcString` under `key` in `store`, keeping the newest few.
+    static func rememberListIdentity(_ identity: String, for tcString: String, in store: any ConsentStore, key: String) {
+        var entries = store.data(for: key).flatMap { try? InthJSON.decode([StoredListIdentity].self, from: $0) } ?? []
+        entries.removeAll { $0.tcString == tcString }
+        entries.append(StoredListIdentity(tcString: tcString, identity: identity))
+        guard let data = try? InthJSON.encode(Array(entries.suffix(maxListIdentities))) else { return }
+        _ = store.set(data, for: key)
+    }
+
     private func hydrateSessionIABAssetsLocked(session: ConsentSession) {
         if let configuredGvl = config?.gvl {
             sessionBaseGvl = configuredGvl
@@ -744,6 +784,7 @@ extension ConsentCore {
             sessionIabAdapter = nil
             sessionIabConfig = nil
             sessionGvl = nil
+            sessionGvlIdentity = nil
             sessionCommittedIAB = nil
             sessionIabLastRestoreKey = nil
             sessionIabAskAgain = nil
@@ -759,9 +800,16 @@ extension ConsentCore {
         let activeVendors = adapter.resolveVendors(fallback: config?.vendors)
 
         if let base = sessionBaseGvl {
-            sessionGvl = base.narrowed(toVendorIds: activeVendors)
+            let narrowed = base.narrowed(toVendorIds: activeVendors)
+            sessionGvl = narrowed
+            if let held = sessionGvlIdentity, held.vendors == activeVendors, held.base == base {
+                // The same list in the same scope: the same identity.
+            } else {
+                sessionGvlIdentity = (base, activeVendors, try? IABAuthority.listIdentity(narrowed))
+            }
         } else {
             sessionGvl = nil
+            sessionGvlIdentity = nil
         }
 
         // Restore and narrow stored adapter record from session state. A stale list carries no
@@ -785,8 +833,23 @@ extension ConsentCore {
                 .sorted()
                 .joined(separator: ";")
             let settingsSig = "\(effectiveConfig.cmpId)|\(effectiveConfig.cmpVersion)|\(effectiveConfig.publisherCountryCode)|\(effectiveConfig.consentScreen)|\(effectiveConfig.consentLanguage)|\(restrictionsSig)"
-            let restoreKey = "\(stored.output)|\(stored.nativeInput ?? "")|\(gatesSig)|\(settingsSig)|\(listed.sorted().map(String.init).joined(separator: ","))|\(gvl.vendorListVersion)"
-            if forceRestore || restoreKey != sessionIabLastRestoreKey {
+            // The disclosures the saved decision was made against, and the ones held now.
+            let listIdentity = sessionGvlIdentity?.identity
+            let savedIdentity = storedListIdentitiesLocked(session: session)[stored.output]
+                ?? (sessionPendingCommittedIAB?.tcString == stored.output ? sessionPendingListIdentity : nil)
+            let restoreKey = "\(stored.output)|\(stored.nativeInput ?? "")|\(gatesSig)|\(settingsSig)|\(listed.sorted().map(String.init).joined(separator: ","))|\(gvl.vendorListVersion)|\(listIdentity ?? "")|\(savedIdentity ?? "")"
+            if !forceRestore && restoreKey == sessionIabLastRestoreKey {
+                // Nothing the restore reads has changed.
+            } else if listIdentity == nil || savedIdentity != listIdentity {
+                // A decision made against other disclosures is not this list's: it is dropped and
+                // the person is asked again, as the Kotlin core does. That covers an added or
+                // removed vendor, a changed purpose or legal basis, a new TCF policy version, and
+                // a decision saved before identities were recorded. A republished list with the
+                // same disclosures (only `vendorListVersion` or `lastUpdated` moved) keeps it.
+                sessionCommittedIAB = nil
+                sessionIabLastRestoreKey = restoreKey
+                sessionIabAskAgain = stored.output
+            } else {
                 let previous = sessionPendingCommittedIAB ?? sessionCommittedIAB
                 sessionCommittedIAB = SessionIAB.restoreAndNarrow(
                     record: stored,
@@ -962,7 +1025,8 @@ extension ConsentCore {
                 draft: [(id: String, value: Bool)],
                 built: IABCommittedConsent,
                 record: Policy.ActAdapterRecord,
-                confirmed: [OptionalConsentCategory: Bool]
+                confirmed: [OptionalConsentCategory: Bool],
+                listIdentity: String?
             )
         }
 
@@ -1141,7 +1205,8 @@ extension ConsentCore {
                 draft: sessionDraft,
                 built: built,
                 record: record,
-                confirmed: resolvedCategories
+                confirmed: resolvedCategories,
+                listIdentity: sessionGvlIdentity?.identity
             )
         }
 
@@ -1158,9 +1223,10 @@ extension ConsentCore {
                 queued: false
             )
 
-        case let .iab(session, blanket, draft, built, record, confirmed):
+        case let .iab(session, blanket, draft, built, record, confirmed, listIdentity):
             lock.withLock {
                 sessionPendingCommittedIAB = built
+                sessionPendingListIdentity = listIdentity
             }
             let pressResult: SessionPressResult
             let env = session.currentEnvelope
@@ -1188,6 +1254,11 @@ extension ConsentCore {
 
             lock.withLock {
                 sessionPendingCommittedIAB = nil
+                sessionPendingListIdentity = nil
+                // The list this decision was made against, so a restore can tell it from another.
+                if pressResult.isOK, let listIdentity {
+                    rememberListIdentityLocked(listIdentity, for: built.tcString, session: session)
+                }
             }
             if pressResult.isOK {
                 handleSessionDidChange()
@@ -1445,6 +1516,7 @@ extension ConsentCore {
             restoredFromStore = false
             sessionCommittedIAB = nil
             sessionPendingCommittedIAB = nil
+            sessionPendingListIdentity = nil
             sessionIabLastRestoreKey = nil
             sessionIabAskAgain = nil
             return config?.storageBus
