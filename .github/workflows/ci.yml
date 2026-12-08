@@ -155,6 +155,11 @@ jobs:
   # macOS arm64, Linux arm64 and Windows x64 always run and report success
   # when the change has no CLI work. Linux x64 runs on Vercel CI, so it is in
   # the matrix only on release runs, which publish its package.
+  #
+  # In inthhq/inth, which is public, GitHub-hosted runners cost nothing, pull
+  # requests from forks get no Depot runner, and releases need GitHub-hosted
+  # runners for trusted publishing, so the job uses `runner` there. Everywhere
+  # else it uses `depot`, which Depot bills instead of the Actions budget.
   native:
     name: Native CLI on ${{ matrix.platform }}
     needs: plan
@@ -162,8 +167,8 @@ jobs:
       fail-fast: false
       matrix:
         include: >-
-          ${{ fromJSON(format('[ {{"platform":"macOS arm64","runner":"macos-15"}}, {0} {{"platform":"Linux arm64","runner":"ubuntu-24.04-arm","target":"aarch64-linux-gnu.2.36"}}, {{"platform":"Windows x64","runner":"windows-2025","target":"x86_64-windows-gnu"}} ]', inputs.release && '{"platform":"Linux x64","runner":"ubuntu-24.04","target":"x86_64-linux-gnu.2.36"},' || '')) }}
-    runs-on: ${{ matrix.runner }}
+          ${{ fromJSON(format('[ {{"platform":"macOS arm64","runner":"macos-15","depot":"depot-macos-15"}}, {0} {{"platform":"Linux arm64","runner":"ubuntu-24.04-arm","depot":"depot-ubuntu-24.04-arm-4","target":"aarch64-linux-gnu.2.36"}}, {{"platform":"Windows x64","runner":"windows-2025","depot":"depot-windows-2025-4","target":"x86_64-windows-gnu"}} ]', inputs.release && '{"platform":"Linux x64","runner":"ubuntu-24.04","target":"x86_64-linux-gnu.2.36"},' || '')) }}
+    runs-on: ${{ github.repository != 'inthhq/inth' && matrix.depot || matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -212,20 +217,25 @@ jobs:
         shell: bash
         run: echo "CLI inputs unchanged (cache hit); reusing cached native package."
       # Scriptc's compiler cache holds its runtime objects and code generation
-      # partitions; a cold build spends most of its time filling it. Every run
-      # restores the newest entry, main and releases included: GitHub scopes
-      # caches by branch, so main only restores what main runs saved. Only
+      # partitions; a cold build spends most of its time filling it. Only
       # pushes to main save, once per change to the CLI inputs, because the
       # repository's caches are at GitHub's 10 GB limit. Each save starts from
       # the entry before it, and a cache saved after a warm build serves the
       # next build better (10s instead of 33s locally) than one saved cold.
+      #
+      # On GitHub-hosted runners every run restores the newest entry, main and
+      # releases included: GitHub scopes caches by branch, so main only
+      # restores what main runs saved. Depot Cache is shared by every branch,
+      # and a pull request runs its own copy of this workflow, so it could save
+      # an entry main would restore. On Depot only pull requests restore it,
+      # and main builds from cold and saves what that build filled.
       - name: Point scriptc at a cache folder
         if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
         shell: bash
         run: echo "SCRIPTC_CACHE_DIR=${RUNNER_TEMP}/scriptc-cache" >> "$GITHUB_ENV"
       - name: Restore the scriptc cache
         id: scriptc-cache
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
+        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && (github.repository == 'inthhq/inth' || github.event_name == 'pull_request')
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/scriptc-cache
