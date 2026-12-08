@@ -1,38 +1,38 @@
 {
-  "name": "@inth/playground",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "build": "vp build",
-    "check-types": "tsrs --noEmit",
-    "dev": "vp dev --host 127.0.0.1 --port ${PORT:-5191} --strictPort",
-    "dev:localhost": "vp dev --host 127.0.0.1 --port ${PORT:-3000}",
-    "fmt": "vp fmt -c ../../oxfmt.sdk.config.ts .",
-    "start": "vp preview --host 127.0.0.1 --port ${PORT:-5191} --strictPort",
-    "typecheck": "tsrs --noEmit"
-  },
-  "dependencies": {
-    "@inth/policies": "workspace:*",
-    "@inth/react": "workspace:*",
-    "@inth/sdk": "workspace:*",
-    "@inth/sdk-schema": "workspace:*",
-    "@tanstack/react-router": "1.170.44",
-    "@tanstack/react-start": "1.169.1",
-    "lucide-react": "^1.23.0",
-    "react": "19.2.7",
-    "react-dom": "19.2.7"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "4.3.2",
-    "@types/node": "25.5.0",
-    "@types/react": "19.2.17",
-    "@types/react-dom": "19.2.3",
-    "@vitejs/plugin-react": "6.0.3",
-    "tailwindcss": "^4.3.2",
-    "tsrs": "catalog:",
-    "typescript": "6.0.3",
-    "vite": "catalog:",
-    "vite-plus": "catalog:"
-  }
+	"name": "@inth/playground",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vp build",
+		"check-types": "tsrs --noEmit",
+		"dev": "vp dev --host 127.0.0.1 --port ${PORT:-5191} --strictPort",
+		"dev:localhost": "vp dev --host 127.0.0.1 --port ${PORT:-3000}",
+		"fmt": "vp fmt -c ../../oxfmt.sdk.config.ts .",
+		"start": "vp preview --host 127.0.0.1 --port ${PORT:-5191} --strictPort",
+		"typecheck": "tsrs --noEmit"
+	},
+	"dependencies": {
+		"@inth/policies": "workspace:*",
+		"@inth/react": "workspace:*",
+		"@inth/sdk": "workspace:*",
+		"@inth/sdk-schema": "workspace:*",
+		"@tanstack/react-router": "1.170.44",
+		"@tanstack/react-start": "1.169.1",
+		"lucide-react": "^1.23.0",
+		"react": "19.2.7",
+		"react-dom": "19.2.7"
+	},
+	"devDependencies": {
+		"@tailwindcss/vite": "4.3.2",
+		"@types/node": "25.5.0",
+		"@types/react": "19.2.17",
+		"@types/react-dom": "19.2.3",
+		"@vitejs/plugin-react": "6.0.3",
+		"tailwindcss": "^4.3.2",
+		"tsrs": "catalog:",
+		"typescript": "6.0.3",
+		"vite": "catalog:",
+		"vite-plus": "catalog:"
+	}
 }
