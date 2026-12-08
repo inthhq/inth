@@ -6,13 +6,13 @@ import type {
 	SaveUISource,
 } from '@inth/sdk/engine';
 
+import { getRawConsentContext as getConsentContext } from './consent-context-key';
 import type {
 	ConsentManagerState,
 	HeadlessConsentSurfaceState,
 	SaveType,
 	SvelteIABState,
 } from './consent-context.model';
-import { getConsentContext } from './get-consent-context.svelte';
 import { getSessionSurface, warnSessionDeprecation } from './session-binding';
 import type { SessionSurface } from './session-binding';
 

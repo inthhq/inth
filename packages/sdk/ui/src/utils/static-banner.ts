@@ -1,0 +1,432 @@
+/**
+ * Framework-agnostic build-time HTML renderer for schema-3 static choice
+ * banners. Used by `@inth/vue/vite` and `@inth/svelte/vite` so SPA builds
+ * inline the exact stock banner markup and minimal first-paint CSS into
+ * `index.html` without depending on `react-dom/server`.
+ *
+ * @packageDocumentation
+ * @internal
+ */
+
+import type {
+	StaticBannerRenderer,
+	StaticBannerSheet,
+} from '@inth/sdk-core/build';
+import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk-core/runtime/page-globals';
+import type { FirstPaintPayload } from '@inth/sdk-core/session';
+import { EARLY_CONSENT_TAP_SCRIPT } from '@inth/sdk-core/surface-actions';
+
+import { resolveActionAppearance } from '../theme';
+import { BRAND_MARKS, resolveBrandingTag } from './branding';
+import { projectFirstPaint } from './envelope-controller';
+import type { FirstPaintInput, SurfaceState } from './envelope-controller';
+import { panelClose } from './envelope-primitives';
+import type { SurfaceAction } from './envelope-surface';
+import { equalWeight } from './surface-parts';
+import { getTextDirection } from './text-direction';
+
+/** Component class maps required to render the stock static banner. @internal */
+export interface StaticBannerClassNames {
+	readonly banner: Readonly<Record<string, string>>;
+	readonly button: Readonly<Record<string, string>>;
+	readonly card: Readonly<Record<string, string>>;
+	readonly drawer: Readonly<Record<string, string>>;
+	readonly expand: Readonly<Record<string, string>>;
+	readonly pill: Readonly<Record<string, string>>;
+	readonly surface: Readonly<Record<string, string>>;
+}
+
+/** Container stylesheets passed into {@link createStaticBannerRenderer}. @internal */
+export interface StaticBannerSheetSet {
+	readonly tokens: StaticBannerSheet;
+	readonly button: StaticBannerSheet;
+	readonly surface: StaticBannerSheet;
+	readonly card: StaticBannerSheet;
+	readonly banner: StaticBannerSheet;
+	readonly drawer: StaticBannerSheet;
+	readonly pill: StaticBannerSheet;
+}
+
+const escapeHtml = (value: string): string =>
+	value
+		.replaceAll('&', '&amp;')
+		.replaceAll('<', '&lt;')
+		.replaceAll('>', '&gt;')
+		.replaceAll('"', '&quot;');
+
+const attrs = (
+	entries: Readonly<Record<string, string | boolean | undefined>>
+): string => {
+	const parts: string[] = [];
+	for (const [key, value] of Object.entries(entries)) {
+		if (value === undefined || value === false) {
+			continue;
+		}
+		parts.push(value === true ? key : `${key}="${escapeHtml(value)}"`);
+	}
+	return parts.length > 0 ? ` ${parts.join(' ')}` : '';
+};
+
+const cx = (...names: (string | undefined)[]): string | undefined =>
+	names.filter(Boolean).join(' ') || undefined;
+
+const langAttrs = (
+	lang: string | undefined,
+	surfaceLanguage: string
+): Record<string, string | undefined> =>
+	lang && lang !== surfaceLanguage ? { dir: getTextDirection(lang), lang } : {};
+
+const CLOSE_SVG =
+	'<svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="16"><path d="M18 6 6 18M6 6l12 12"></path></svg>';
+
+const ACTION_TEST_IDS: Record<SurfaceAction, string> = {
+	accept: 'consent-banner-accept-button',
+	customize: 'consent-banner-customize-button',
+	dismiss: 'consent-banner-dismiss-button',
+	reject: 'consent-banner-reject-button',
+	save: 'consent-banner-save-button',
+};
+
+const renderBrandTag = (
+	branding: FirstPaintPayload['branding'],
+	classNames: StaticBannerClassNames,
+	presentation: Readonly<Record<string, string>>
+): string => {
+	const tag = resolveBrandingTag({ branding: branding ?? 'inth' });
+	if (!tag) {
+		return '';
+	}
+	const glyph = BRAND_MARKS[tag.brand];
+	const paths = glyph.paths
+		.map((path) =>
+			path.evenOdd
+				? `<path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="${path.d}"></path>`
+				: `<path fill="currentColor" d="${path.d}"></path>`
+		)
+		.join('');
+	const svg = `<svg${attrs({
+		'aria-hidden': 'true',
+		class: classNames.surface.tagMark,
+		fill: 'none',
+		viewBox: glyph.viewBox,
+		xmlns: 'http://www.w3.org/2000/svg',
+	})}>${paths}</svg>`;
+	return `<a${attrs({
+		class: cx(classNames.surface.tag, presentation.tag),
+		dir: 'ltr',
+		href: tag.href,
+		rel: 'noreferrer',
+		target: '_blank',
+	})}><span>Consent by</span>${svg}<span${attrs({
+		class: classNames.surface.visuallyHidden,
+	})}>${tag.brand === 'inth' ? 'Inth' : 'c15t'}</span></a>`;
+};
+
+const renderFooterGroupsHtml = (
+	state: SurfaceState,
+	classNames: StaticBannerClassNames,
+	presentation: Readonly<Record<string, string>>,
+	panelId: string,
+	inBar: boolean
+): string => {
+	const shown = state.banner;
+	if (!shown) {
+		return '';
+	}
+	const { footer } = shown;
+	const { button, surface } = classNames;
+	const equal = equalWeight(footer, undefined);
+	const surfaceLang = state.text.language;
+
+	const renderButton = (action: SurfaceAction): string | null => {
+		if (action === 'save') {
+			return null;
+		}
+		const controlId = footer.controls[action];
+		const control = controlId
+			? shown.view.envelope.controls.find((c) => c.id === controlId)
+			: undefined;
+		const label = control ? state.text.labelOf(control) : null;
+		const text = label?.text ?? state.labels[action] ?? '';
+		const look = {
+			...resolveActionAppearance(
+				undefined,
+				action,
+				footer.primaryActions.includes(action)
+			),
+			...equal.shared(action),
+		};
+		const isCustomize = action === 'customize';
+		const inner =
+			label && label.lang !== surfaceLang
+				? `<span${attrs(langAttrs(label.lang, surfaceLang))}>${escapeHtml(text)}</span>`
+				: escapeHtml(text);
+		return `<button${attrs({
+			'aria-controls': isCustomize && !inBar ? panelId : undefined,
+			'aria-expanded': isCustomize ? 'false' : undefined,
+			class: button.button,
+			'data-action': action,
+			'data-inth-control': controlId,
+			'data-mode': look.mode,
+			'data-size': 'small',
+			'data-testid': ACTION_TEST_IDS[action],
+			'data-variant': look.variant,
+			type: 'button',
+		})}>${inner}</button>`;
+	};
+
+	return footer.actionGroups
+		.map((group) => {
+			const buttons = group
+				.map(renderButton)
+				.filter((item): item is string => item !== null);
+			if (buttons.length === 0) {
+				return '';
+			}
+			if (buttons.length === 1) {
+				return buttons[0] ?? '';
+			}
+			return `<div${attrs({
+				class: cx(
+					surface.actionGroup,
+					presentation.actionGroup,
+					equal.groupClass(group)
+				),
+				'data-testid': 'consent-banner-footer-sub-group',
+			})}>${buttons.join('')}</div>`;
+		})
+		.join('');
+};
+
+const renderCardBodyHtml = (input: {
+	barCollapsed: boolean;
+	classNames: StaticBannerClassNames;
+	closeButtonHtml: string;
+	panelId: string;
+	presentation: Readonly<Record<string, string>>;
+	state: SurfaceState;
+	titleId: string;
+}): string => {
+	const {
+		barCollapsed,
+		classNames,
+		closeButtonHtml,
+		panelId,
+		presentation,
+		state,
+		titleId,
+	} = input;
+	const shown = state.banner;
+	const { expand, surface } = classNames;
+	const surfaceLang = state.text.language;
+	const titleText = shown?.title?.text ?? state.title ?? '';
+	const bodyText = shown?.body?.text ?? state.description ?? '';
+	const titleLang = shown?.title?.lang;
+	const bodyLang = shown?.body?.lang;
+	const carrier = shown?.body ? 'firstLayer' : undefined;
+	const statusHtml = `<output${attrs({
+		'aria-atomic': 'true',
+		'aria-live': 'polite',
+		class: surface.visuallyHidden,
+		'data-testid': 'consent-banner-status',
+	})}></output>`;
+	const footerHtml = renderFooterGroupsHtml(
+		state,
+		classNames,
+		presentation,
+		panelId,
+		barCollapsed
+	);
+
+	if (barCollapsed) {
+		return `<h2${attrs({
+			class: surface.visuallyHidden,
+			'data-testid': 'consent-banner-title',
+			id: titleId,
+			...langAttrs(titleLang, surfaceLang),
+		})}>${escapeHtml(titleText)}</h2><div${attrs({ class: presentation.row })}><p${attrs(
+			{
+				class: presentation.text,
+				'data-inth-carrier': carrier,
+				'data-testid': 'consent-banner-description',
+				...langAttrs(bodyLang, surfaceLang),
+			}
+		)}>${escapeHtml(bodyText)}</p><div${attrs({
+			class: presentation.actions,
+			'data-testid': 'consent-banner-footer',
+		})}>${footerHtml}</div>${closeButtonHtml}</div>${statusHtml}`;
+	}
+
+	return `<div${attrs({
+		class: cx(surface.head, presentation.head),
+		'data-testid': 'consent-banner-header',
+	})}><h2${attrs({
+		class: surface.title,
+		'data-testid': 'consent-banner-title',
+		id: titleId,
+		...langAttrs(titleLang, surfaceLang),
+	})}>${escapeHtml(titleText)}</h2><p${attrs({
+		class: surface.description,
+		'data-inth-carrier': carrier,
+		'data-testid': 'consent-banner-description',
+		...langAttrs(bodyLang, surfaceLang),
+	})}>${escapeHtml(bodyText)}</p>${closeButtonHtml}</div><div${attrs({
+		class: expand.panel,
+		'data-open': 'false',
+		'data-testid': 'consent-banner-expand-panel',
+		id: panelId,
+		inert: true,
+	})}><div${attrs({ class: expand.inner })}><div${attrs({
+		class: expand.scroll,
+		'data-testid': 'consent-banner-body',
+		tabindex: '-1',
+	})}></div></div></div>${statusHtml}<div${attrs({
+		class: cx(surface.footer, presentation.footer),
+		'data-testid': 'consent-banner-footer',
+	})}>${footerHtml}</div>`;
+};
+
+/**
+ * Renders the stock choice banner HTML (including `EARLY_CONSENT_TAP_SCRIPT`)
+ * from a schema-3 `FirstPaintPayload`, or `undefined` when the payload shows
+ * no choice banner or uses `all-in-one` flow.
+ *
+ * @internal
+ */
+export const renderStaticBannerHtmlFromFirstPaint =
+	function renderStaticBannerHtmlFromFirstPaint(
+		paint: FirstPaintPayload | undefined,
+		classNames: StaticBannerClassNames
+	): string | undefined {
+		if (!paint || paint.firstLayer !== 'choice' || !paint.surface) {
+			return undefined;
+		}
+		const state = projectFirstPaint(
+			paint.surface as unknown as FirstPaintInput
+		);
+		const shown = state.banner;
+		const { layout } = state;
+		if (!shown || !layout) {
+			return undefined;
+		}
+		const { desktop } = layout;
+		if (desktop.flow === 'all-in-one') {
+			return undefined;
+		}
+
+		const presentation = classNames[desktop.type] ?? classNames.card;
+		const { surface } = classNames;
+		const barCollapsed = desktop.type === 'banner' || desktop.type === 'pill';
+		const close = panelClose(state);
+		const titleId = 'inth-banner-static-title';
+		const panelId = 'inth-banner-static-panel';
+		const closeButtonHtml = close
+			? `<button${attrs({
+					'aria-label': close.label.text,
+					class: surface.close,
+					'data-action': 'close',
+					'data-inth-control': close.control.id,
+					'data-testid': 'consent-banner-close',
+					dir: close.label.dir,
+					lang: close.label.lang,
+					type: 'button',
+				})}>${CLOSE_SVG}</button>`
+			: '';
+
+		const cardBodyHtml = renderCardBodyHtml({
+			barCollapsed,
+			classNames,
+			closeButtonHtml,
+			panelId,
+			presentation,
+			state,
+			titleId,
+		});
+		const overlayHtml = desktop.blocking
+			? `<div${attrs({
+					'aria-hidden': 'true',
+					class: surface.scrim,
+					'data-testid': 'consent-banner-overlay',
+				})}></div>`
+			: '';
+		const tagHtml = renderBrandTag(paint.branding, classNames, presentation);
+		const rootHtml = `<div${attrs({
+			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
+			class: cx(surface.root, presentation.root),
+			'data-blocking': desktop.blocking ? 'true' : undefined,
+			'data-close': close ? 'true' : undefined,
+			'data-container': desktop.placement,
+			'data-edge-style': desktop.edgeStyle,
+			'data-entry': 'immediate',
+			'data-flow': desktop.flow,
+			'data-placement': desktop.placement,
+			'data-prompt': shown.view.envelope.hash,
+			'data-state': 'open',
+			'data-testid': 'consent-banner-root',
+			'data-variant': 'choice',
+			dir: state.text.dir,
+			lang: state.text.language,
+		})}>${overlayHtml}<div${attrs({
+			'aria-labelledby': desktop.blocking ? titleId : undefined,
+			'aria-modal': desktop.blocking ? 'true' : undefined,
+			class: cx(surface.shell, presentation.shell),
+			'data-testid': 'consent-banner-shell',
+			role: desktop.blocking ? 'dialog' : undefined,
+		})}>${tagHtml}<section${attrs({
+			'aria-labelledby': desktop.blocking ? undefined : titleId,
+			class: cx(surface.card, presentation.card),
+			'data-testid': 'consent-banner-card',
+			role: desktop.blocking ? undefined : 'region',
+			tabindex: '-1',
+		})}>${cardBodyHtml}</section></div></div>`;
+
+		return `<script>${EARLY_CONSENT_TAP_SCRIPT}</script>${rootHtml}`;
+	};
+
+const uniqueSheets = (
+	sheets: readonly StaticBannerSheet[]
+): readonly StaticBannerSheet[] => [
+	...new Map(
+		sheets.map((sheet) => [sheet.id, { css: sheet.css, id: sheet.id }])
+	).values(),
+];
+
+/**
+ * Builds a {@link StaticBannerRenderer} for `@inth/vue/vite` and
+ * `@inth/svelte/vite` from the shared `@inth/sdk/ui` class maps and sheets.
+ *
+ * @internal
+ */
+export const createStaticBannerRenderer =
+	function createStaticBannerRenderer(input: {
+		classNames: StaticBannerClassNames;
+		sheets: StaticBannerSheetSet;
+	}): StaticBannerRenderer {
+		const { classNames, sheets } = input;
+		const shared = [sheets.tokens, sheets.button, sheets.surface];
+		const containerSheets: Record<string, readonly StaticBannerSheet[]> = {
+			banner: uniqueSheets([...shared, sheets.banner]),
+			card: uniqueSheets([...shared, sheets.card]),
+			drawer: uniqueSheets([...shared, sheets.drawer]),
+			pill: uniqueSheets([...shared, sheets.pill]),
+		};
+		const allSheets = uniqueSheets([
+			...shared,
+			sheets.card,
+			sheets.banner,
+			sheets.pill,
+			sheets.drawer,
+		]);
+		return {
+			STATIC_BANNER_SHEETS: allSheets,
+			renderStaticBanner: (init) =>
+				'firstLayer' in init
+					? renderStaticBannerHtmlFromFirstPaint(init, classNames)
+					: undefined,
+			staticBannerSheets: (markup) => {
+				const placement = markup?.split('data-placement="')[1] ?? '';
+				const type = placement.slice(0, placement.search(/[-"]/u));
+				return (type && containerSheets[type]) || allSheets;
+			},
+		};
+	};

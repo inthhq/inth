@@ -3,7 +3,7 @@ import { onScopeDispose, toValue, watch } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
 
 import type { RegisteredScripts } from '../with-registered-scripts';
-import { useConsentKernelContext } from './use-consent-kernel';
+import { useConsentKernelContext } from './use-consent-context';
 
 /** What {@link useScriptLoader} returns. */
 export interface ScriptLoaderHandle {

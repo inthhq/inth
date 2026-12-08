@@ -2,7 +2,16 @@
 export type { ConsentManifest } from '@inth/sdk-schema/types';
 export { createDialogChunkPlugin } from './build-dialog-chunk.model';
 export type { DialogChunkPlugin } from './build-dialog-chunk.model';
-export { DEFERRED_SHEET_SPECIFIERS } from './build-static-banner.model';
+export {
+	DEFERRED_SHEET_SPECIFIERS,
+	findModuleInChunkGraph,
+	renderStaticBannerSheets,
+} from './build-static-banner.model';
+export type {
+	StaticBannerChunk,
+	StaticBannerRenderer,
+	StaticBannerSheet,
+} from './build-static-banner.model';
 export {
 	inspectStaticUserConfigProjectUrl,
 	loadUserConfigProjectUrl,

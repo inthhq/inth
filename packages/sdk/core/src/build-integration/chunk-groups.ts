@@ -106,7 +106,7 @@ const SDK_MODULE = /[\\/]node_modules[\\/]@inth[\\/](?!cli[\\/])/u;
  * Excludes truly optional/lazy feature boundaries so they stay on demand.
  */
 const SDK_SHARED_MODULE =
-	/^(?!.*(?:[\\/](?:agent|dev-tools|iab|manifest-runtime|translations|preferences|styles[\\/]sheets)[\\/]|[\\/](?:client-engine|prompt-session-panel|drawer-surface|pill-surface|strip|testing|session-testing)\.(?:js|mjs|ts|tsx)$)).*[\\/]node_modules[\\/]@inth[\\/](?!cli[\\/])/u;
+	/^(?!.*(?:[\\/](?:agent|dev-tools|iab|manifest-runtime|translations|preferences|styles[\\/]sheets)[\\/]|[\\/](?:client-engine|install-plugin|create-vue-consent-kernel-context|prompt-session-panel|drawer-surface|pill-surface|strip|testing|session-testing)\.(?:js|mjs|ts|tsx)$|\.vue(?:$|\?))).*[\\/]node_modules[\\/]@inth[\\/](?!cli[\\/])/u;
 
 /**
  * Puts the Inth modules a page's entry imports statically into one chunk.

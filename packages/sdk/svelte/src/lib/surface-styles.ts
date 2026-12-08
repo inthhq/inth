@@ -85,7 +85,7 @@ export const stylesMarker = function stylesMarker(
  * clicks, so a tap on a control the sheet is about to style still counts.
  */
 const PENDING_CSS =
-	'@layer components{[data-testid^="consent-"],[data-testid^="iab-consent-"]{opacity:0!important}}';
+	'@layer components{[data-testid^="consent-"],[data-testid^="iab-consent-"]{opacity:0!important}[data-testid="consent-banner-root"],[data-testid="iab-consent-banner-root"]{position:fixed!important;inset-block-end:0!important}}';
 
 /** Marks the element of a deferred sheet whose text is still loading. */
 const PENDING_ATTRIBUTE = 'data-inth-pending';

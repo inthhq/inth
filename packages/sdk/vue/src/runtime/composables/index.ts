@@ -7,7 +7,28 @@ export * from './use-event-dispatcher';
 export * from './use-iab-translations';
 export * from './use-consent-iab-selection';
 export * from './use-consent-init';
-export * from './use-consent-kernel';
+export {
+	useConsentKernel,
+	useConsentKernelContext,
+	useConsentSnapshot,
+} from './use-consent-context';
+export {
+	useConsentRestrictions,
+	useDismissNotice,
+	useEffectivePermissions,
+	useExplicitChoice,
+	useHasConsentPolicy,
+	useHasConsentPreferences,
+	useHasConsentUI,
+	useHasOptOutConfirmationHost,
+	useNoticeDismissal,
+	useOptOut,
+	useOptOutConfirmationOpen,
+	useOptOutState,
+	usePolicy,
+	usePrivacySignals,
+	usePromptRequirement,
+} from './use-consent-kernel';
 export * from './use-consent-language';
 export * from './use-request-region';
 export * from './script-loader';

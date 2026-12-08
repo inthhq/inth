@@ -5,17 +5,39 @@
  * Serves `@inth/sdk/generated` (and `@inth/vue/generated`) with `projectUrl`
  * (from `options.projectUrl` or `VITE_INTH_PROJECT_URL`) and the schema-3
  * consent manifest (`V3Manifest`), keeps `@inth/vue` out of dependency
- * pre-bundling so `.vue` files compile properly, and wires the dialog chunk
- * and first-load chunk grouping plugins.
+ * pre-bundling so `.vue` files compile properly, injects the build-time static
+ * banner and minimal CSS into hosted SPA `index.html` pages, and wires the
+ * dialog chunk and first-load chunk grouping plugins.
  *
  * @packageDocumentation
  */
-import { createConsentManifestPlugin } from '@inth/sdk/build';
+import { join } from 'node:path';
+
+import {
+	createConsentManifestPlugin,
+	findModuleInChunkGraph,
+} from '@inth/sdk/build';
 import type {
 	ConsentManifestPlugin,
 	InitPrefetchOptions,
 	ManifestBuildErrorMode,
+	StaticBannerRenderer,
 } from '@inth/sdk/build';
+import buttonStyles from '@inth/sdk/ui/styles/components/button';
+import bannerStyles from '@inth/sdk/ui/styles/components/consent-banner';
+import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
+import drawerStyles from '@inth/sdk/ui/styles/components/consent-drawer';
+import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import pillStyles from '@inth/sdk/ui/styles/components/consent-pill';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+import * as bannerSheet from '@inth/sdk/ui/styles/sheets/banner';
+import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button';
+import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
+import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
+import * as pillSheet from '@inth/sdk/ui/styles/sheets/pill';
+import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
+import { createStaticBannerRenderer } from '@inth/sdk/ui/utils/static-banner';
 
 import { VITE_PROJECT_URL_ENV } from './runtime/env-names.model';
 
@@ -53,9 +75,87 @@ export interface ConsentManifestPluginOptions {
 	 * @default true
 	 */
 	initPrefetch?: boolean | InitPrefetchOptions;
+	/**
+	 * Prerenders the stock choice banner and its minimal first-paint CSS into
+	 * hosted SPA `index.html` pages and defers loading the consent engine until
+	 * consent interaction or mismatch. Set `false` to opt out.
+	 *
+	 * @default true
+	 */
+	staticBanner?: boolean;
 	/** Custom fetch implementation for tests. @internal */
 	fetch?: typeof globalThis.fetch;
 }
+
+const VUE_PACKAGE =
+	/[\\/](?:node_modules[\\/]@inth[\\/]vue|packages[\\/]sdk[\\/]vue)[\\/]/u;
+
+const VUE_BANNER_MODULE =
+	/[\\/](?:@inth[\\/]vue|packages[\\/]sdk[\\/]vue)[\\/](?:dist|src)[\\/]runtime[\\/]components[\\/](?:inth-provider\.vue|prompt[\\/]prompt\.vue|deferred-prompt\.[cm]?[jt]s)$/u;
+
+const VUE_INSTALL_IMPORT =
+	/(?:^|[\\/])runtime[\\/]install-plugin(?:\.[cm]?[jt]s)?$/u;
+const VUE_PROMPT_IMPORT = /(?:^|[\\/])prompt[\\/]prompt\.vue$/u;
+
+let cachedRenderer: StaticBannerRenderer | undefined;
+const getVueStaticBannerRenderer = (): StaticBannerRenderer => {
+	cachedRenderer ??= createStaticBannerRenderer({
+		classNames: {
+			banner: bannerStyles,
+			button: buttonStyles,
+			card: cardStyles,
+			drawer: drawerStyles,
+			expand: expandStyles,
+			pill: pillStyles,
+			surface: surfaceStyles,
+		},
+		sheets: {
+			banner: bannerSheet,
+			button: buttonSheet,
+			card: cardSheet,
+			drawer: drawerSheet,
+			pill: pillSheet,
+			surface: surfaceSheet,
+			tokens: tokensSheet,
+		},
+	});
+	return cachedRenderer;
+};
+
+const resolveVueClientModule = (
+	id: string,
+	importer: string | undefined
+): string | undefined => {
+	if (!importer) {
+		return undefined;
+	}
+	const match = VUE_PACKAGE.exec(importer);
+	if (!match) {
+		return undefined;
+	}
+	const packageRoot = importer.slice(0, match.index + match[0].length);
+	const inSrc = /[\\/]src[\\/]/u.test(importer.slice(packageRoot.length));
+	const base = inSrc ? 'src' : 'dist';
+	const ext = inSrc ? 'ts' : 'js';
+	if (
+		VUE_INSTALL_IMPORT.test(id) &&
+		/[\\/](?:dist|src)[\\/]index\.[cm]?[jt]s$/u.test(importer)
+	) {
+		return join(packageRoot, `${base}/runtime/deferred-install-plugin.${ext}`);
+	}
+	if (
+		VUE_PROMPT_IMPORT.test(id) &&
+		/[\\/]components[\\/](?:inth-provider\.vue|index\.[cm]?[jt]s)$/u.test(
+			importer
+		)
+	) {
+		return join(
+			packageRoot,
+			`${base}/runtime/components/deferred-prompt.${ext}`
+		);
+	}
+	return undefined;
+};
 
 /**
  * The Inth Vite plugin for a plain Vue app on the policies session.
@@ -63,15 +163,18 @@ export interface ConsentManifestPluginOptions {
 export const consentManifest = function consentManifest(
 	options: ConsentManifestPluginOptions = {}
 ): ConsentManifestPlugin {
-	return createConsentManifestPlugin(
-		{ ...options, staticBanner: false },
-		{
-			dialogChunking: true,
-			envNames: [VITE_PROJECT_URL_ENV],
-			label: '@inth/vue/vite',
-			manifestSchema: 3,
-			packages: ['@inth/vue'],
-			sourcePackages: ['@inth/vue'],
-		}
-	);
+	return createConsentManifestPlugin(options, {
+		dialogChunking: true,
+		envNames: [VITE_PROJECT_URL_ENV],
+		label: '@inth/vue/vite',
+		manifestSchema: 3,
+		packages: ['@inth/vue'],
+		sourcePackages: ['@inth/vue'],
+		staticBanner: {
+			findBanner: (chunk, bundle) =>
+				Boolean(findModuleInChunkGraph(chunk, bundle, VUE_BANNER_MODULE)),
+			loadRenderer: () => getVueStaticBannerRenderer(),
+			resolveClientModule: resolveVueClientModule,
+		},
+	});
 };
