@@ -26,6 +26,7 @@ export const Framework = Schema.Literals([
   "nextjs",
   "vue",
   "nuxt",
+  "svelte",
   "astro",
   "tanstack-start",
 ]);

@@ -1,0 +1,16 @@
+{
+  "name": "with-inth-astro-static",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../packages/fixture-support/src/mock-backend.ts --port 4504 --handler backend.ts -- sh -c 'rm -rf dist dist-baseline && astro build --config astro.baseline.config.mjs && astro build && cp dist-baseline/baseline.html dist/baseline.html && if [ -d dist-baseline/_astro ]; then cp -R dist-baseline/_astro/. dist/_astro/; fi'",
+    "start": "node ../../packages/fixture-support/src/mock-backend.ts --port 4504 --handler backend.ts -- node ../../packages/fixture-support/src/serve.ts --port 4324 --static dist"
+  },
+  "dependencies": {
+    "@cookiebench/fixture-support": "workspace:*",
+    "@inth/astro": "file:../../vendor/inth/inth-astro.tgz",
+    "@inth/sdk": "file:../../vendor/inth/inth-sdk.tgz",
+    "astro": "7.3.3"
+  }
+}
