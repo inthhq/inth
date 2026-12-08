@@ -204,35 +204,6 @@ export const firstPaintGates = function firstPaintGates(
 	return gates;
 };
 
-/**
- * Whether `paint` renders any persistent required links (`ConsentRequiredLinks`)
- * even when no first-layer banner is shown.
- */
-export const hasFirstPaintPersistentLinks =
-	function hasFirstPaintPersistentLinks(paint: FirstPaint): boolean {
-		const persistentRightIds = new Set(
-			paint.init.policy.rights
-				.filter((right) => right.placement.includes('persistent-link'))
-				.map((right) => right.id)
-		);
-		for (const control of paint.envelope.controls) {
-			if (
-				control.id === 'links:settings' ||
-				control.kind === 'notice-at-collection-link' ||
-				control.kind === 'signal-status'
-			) {
-				return true;
-			}
-			if (
-				control.kind === 'right-link' &&
-				(control.rights ?? []).some((id) => persistentRightIds.has(id))
-			) {
-				return true;
-			}
-		}
-		return false;
-	};
-
 /** Minimal `SnapshotPolicy` derived from `FirstPaintPayload` so `hasIn()` resolves operations before `/init`. */
 export const firstPaintPolicy = function firstPaintPolicy(
 	paint: FirstPaintPayload

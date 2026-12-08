@@ -82,7 +82,6 @@ import {
 	brandingSheetsPresent,
 	containerSheetsPresent,
 	insertSheets,
-	linksSheetsPresent,
 } from '../parts/insert-sheets';
 import type { StyleSheet } from '../parts/insert-sheets';
 import { patchElement } from '../parts/patch-element';
@@ -101,7 +100,6 @@ import {
 	promptIds,
 	renderPageStatus,
 	renderPrompt,
-	renderRequiredLinks,
 } from '../prompt/render-prompt';
 import {
 	isFirstLayerObjection,
@@ -138,7 +136,6 @@ const OPT_OUT_CONFIRMATION_HOST_SELECTOR =
 	'[data-inth-opt-out-confirmation-host]';
 const ROOT_SELECTOR = `[data-testid="consent-banner-root"][${SESSION_BANNER_ATTRIBUTE}]`;
 const PAGE_STATUS_SELECTOR = '[data-testid="consent-banner-announcement"]';
-const REQUIRED_SELECTOR = `[data-testid="consent-persistent-links"][${SESSION_BANNER_ATTRIBUTE}]`;
 /** Where focus goes after a choice (BNR-06), as the contract-1 prompt. */
 const RETURN_TARGETS = [
 	'[data-testid="privacy-choices-link"]',
@@ -265,45 +262,12 @@ const loadPanelSheets = (): Promise<StyleSheet[]> =>
 		import('@inth/sdk/ui/styles/sheets/dialog'),
 	]);
 
-/** The required links' rules: the tokens and the link/hidden sheet. */
-const loadLinksSheets = (): Promise<StyleSheet[]> =>
-	Promise.all([
-		import('@inth/sdk/ui/styles/sheets/tokens'),
-		import('@inth/sdk/ui/styles/sheets/links'),
-	]);
-
 /** The branding tag's rules: the tokens and the tag sheet, for `noStyle` prompts. */
 const loadBrandingSheets = (): Promise<StyleSheet[]> =>
 	Promise.all([
 		import('@inth/sdk/ui/styles/sheets/tokens'),
 		import('@inth/sdk/ui/styles/sheets/branding'),
 	]);
-
-/** Which part a click landed in: the banner or the required links. */
-type Origin = 'banner' | 'links';
-
-/** A link or switch, by its control's kind in the view it was rendered from. */
-const pressControl = function pressControl(
-	actions: SurfaceBoundActions,
-	host: SurfaceHost,
-	state: SurfaceState,
-	target: Element,
-	id: string
-): void {
-	const shown = state.banner?.view.envelope ?? state.envelope;
-	const kind = shown?.controls.find((c) => c.id === id)?.kind;
-	if (kind === 'right-link') {
-		actions.pressRight(id, host);
-	} else if (kind === 'close') {
-		actions.close();
-	} else if (kind === 'objection-switch') {
-		void actions.press(id, {
-			value: target.getAttribute('aria-checked') !== 'true',
-		});
-	} else if (kind === 'notice-at-collection-link') {
-		void actions.press(id);
-	}
-};
 
 /**
  * Presses the right link `id` as the persistent link does. `false` when the
@@ -656,7 +620,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const sheetsLoading = new Set<string>();
 	let phone = matches(PHONE_LAYOUT_QUERY);
 	let root: HTMLElement | null = null;
-	let required: HTMLElement | null = null;
 	let releaseBlocking: (() => void) | null = null;
 	let releaseFades: (() => void) | null = null;
 	let cancelReveal: (() => void) | null = null;
@@ -1136,33 +1099,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	 * was rendered from: the banner's, or a control by its kind on the
 	 * required links.
 	 */
-	const dispatchClick = function dispatchClick(
-		origin: Origin,
-		event: Event
-	): void {
+	const onBannerClick = (event: Event): void => {
 		const { state } = rendered;
 		const clicked = event.target as Element | null;
 		if (!(state && clicked)) {
 			return;
 		}
-		if (origin === 'banner') {
-			bannerClick(state, event);
-			return;
-		}
-		const target = clicked.closest(`[${CONTROL}]`);
-		const id = target?.getAttribute(CONTROL);
-		if (!(target && id)) {
-			return;
-		}
-		if (id === 'links:settings') {
-			host.openSettings();
-			return;
-		}
-		pressControl(state.persistent.actions, host, state, target, id);
+		bannerClick(state, event);
 	};
-
-	const onBannerClick = (event: Event): void => dispatchClick('banner', event);
-	const onLinksClick = (event: Event): void => dispatchClick('links', event);
 
 	const adopt = function adopt(
 		current: HTMLElement | null,
@@ -1584,30 +1528,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		afterRender(root, model, state, asSettings);
 	};
 
-	/** The required links, patched in place or inserted after the prompt. */
-	const showRequired = function showRequired(
-		links: VElement,
-		spot: Element | null
-	): void {
-		if (required) {
-			const wasInert = required.hasAttribute('inert');
-			patchElement(required, links);
-			if (wasInert) {
-				required.setAttribute('inert', '');
-			}
-		} else {
-			required = build(links);
-			required.addEventListener('click', onLinksClick);
-			const before = root ?? spot;
-			if (before) {
-				before.after(required);
-			} else {
-				document.body.append(required);
-			}
-		}
-		bindAll(required);
-	};
-
 	/**
 	 * Showing the choices in place loads the wording formatter; folding or
 	 * closing reopened settings without Save drops the draft (§3.4).
@@ -1691,7 +1611,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		});
 		lastModel = model;
 		root = adopt(root, ROOT_SELECTOR, onBannerClick);
-		required = adopt(required, REQUIRED_SELECTOR, onLinksClick);
 		if (root && phase === 'hidden') {
 			phase = 'shown';
 		}
@@ -1792,24 +1711,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			}
 		}
 		wasReopened = reopened;
-		// The links move above a first layer on screen, not above reopened
-		// settings, as React, Svelte and Angular mount the banner (§4.2).
-		const links = model
-			? renderRequiredLinks(
-					model,
-					root !== null && !asSettings && state.banner !== null
-				)
-			: null;
-		const wantsLinks =
-			links !== null &&
-			(!injectStyles ||
-				required !== null ||
-				ensureSheets('links', linksSheetsPresent, loadLinksSheets));
-		if (wantsLinks && links) {
-			showRequired(links, spot);
-		} else if (!links) {
-			required = drop(required, onLinksClick);
-		}
 	};
 
 	const syncTriggers = function syncTriggers(state: SurfaceState): void {
@@ -1913,8 +1814,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			];
 			if (
 				key.every((value, index) => value === rendered.key[index]) &&
-				(root === null || root.isConnected) &&
-				(required === null || required.isConnected)
+				(root === null || root.isConnected)
 			) {
 				return;
 			}
@@ -2131,7 +2031,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			root?.removeEventListener('pointerover', onIntent);
 			root?.removeEventListener('focusin', onIntent);
 			root = drop(root, onBannerClick);
-			required = drop(required, onLinksClick);
 			removePolicyAppearanceStyle(document);
 			pageRegion?.();
 			controller.dispose();

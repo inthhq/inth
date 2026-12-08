@@ -24,7 +24,6 @@ import {
 	pressPanelRight,
 } from '@inth/sdk/ui/utils/envelope-primitives';
 import {
-	BANNER_OPEN_ATTRIBUTE,
 	SESSION_CLASSES,
 	SESSION_CSS,
 } from '@inth/sdk/ui/utils/envelope-styles';
@@ -44,19 +43,10 @@ import {
 } from '@inth/sdk/ui/utils/surface-parts';
 import type { EqualWeight } from '@inth/sdk/ui/utils/surface-parts';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
-import {
-	defineComponent,
-	Fragment,
-	h,
-	mergeProps,
-	onBeforeUnmount,
-	watch,
-} from 'vue';
-import type { Component, PropType, Ref, VNode, VNodeChild } from 'vue';
+import { Fragment, h, mergeProps } from 'vue';
+import type { Component, VNode, VNodeChild } from 'vue';
 
 import type { ConsentConfig } from './config';
-import { createSessionRefs } from './session-adapter';
-import type { SessionRefs } from './session-adapter';
 import type { SessionRef, SessionSurface } from './session-surface';
 import { slotAttrs } from './utils/slot-attrs';
 
@@ -426,152 +416,50 @@ export const sessionLinks = function sessionLinks(
 	return stale ? h(Fragment, [stale, box]) : box;
 };
 
-/** One link of the required region, bound and, for a notice carrier, delivering (§4.6). */
-const requiredLink = function requiredLink(
-	surface: SessionSurface,
-	refs: SessionRefs,
-	control: SurfaceControl,
-	onClick: () => void,
-	options: { carrier?: 'settingsLink' | 'noticeAtCollection'; href?: string }
-): VNode {
-	const { carrier, href } = options;
-	return h(
-		href === undefined ? 'button' : 'a',
-		{
-			class: surfaceStyles.rightLink,
-			'data-inth-carrier': carrier,
-			'data-inth-control': control.id,
-			'data-testid': `consent-control-${control.id}`,
-			href,
-			onClick,
-			ref: carrier ? refs.carrier(carrier, control.id) : refs.bind(control.id),
-			type: href === undefined ? 'button' : undefined,
-		},
-		[
-			controlLabel(
-				surface,
-				control,
-				surface.text.persistentLinkLabelOf(control)
-			),
-			optOutIcon(control),
-		]
-	);
-};
+const SESSION_STYLE_ID = 'inth-session-css';
+const sessionStyleUsers = new Map<HTMLElement, number>();
 
 /**
- * The links the envelope requires on every page (§4.2): the settings link
- * carrying an objectable notice, rights placed as persistent links with
- * their status, the notice at collection and the signal line, with the
- * contract-2 stylesheet. The provider mounts it on its own, so no banner,
- * dialog or trigger setting can remove it.
+ * Mounts the shared session CSS (`.inth-equal-weight`, `.inth-opt-out-icon`)
+ * into `document.head` with reference counting, and returns a cleanup handle.
+ *
+ * @internal
  */
-export const SessionRequiredLinks = defineComponent({
-	name: 'InthSessionRequiredLinks',
-	props: {
-		nonce: { default: undefined, type: String },
-		surface: {
-			required: true,
-			type: Object as PropType<Readonly<Ref<SessionSurface | null>>>,
-		},
-	},
-	setup(props) {
-		let refs: SessionRefs | undefined;
-		watch(
-			() => props.surface.value?.controller,
-			(controller) => {
-				refs?.release();
-				refs = controller ? createSessionRefs(controller) : undefined;
-			},
-			{ immediate: true }
-		);
-		onBeforeUnmount(() => refs?.release());
-		const region = function region(surface: SessionSurface): VNode | null {
-			const { persistent, text } = surface;
-			const {
-				settings,
-				noticeAtCollection: nac,
-				signalStatus: signal,
-			} = persistent;
-			if (
-				!(refs && (settings || nac || signal || persistent.rights.length > 0))
-			) {
-				return null;
-			}
-			const bound = refs;
-			return h(
-				'nav',
-				{
-					'aria-label': persistent.label,
-					class: SESSION_CLASSES.persistentLinks,
-					'data-testid': 'consent-persistent-links',
-					dir: text.dir,
-					lang: text.language,
-					...{
-						[BANNER_OPEN_ATTRIBUTE]: surface.bannerOpen ? '' : undefined,
-					},
-				},
-				[
-					settings
-						? requiredLink(
-								surface,
-								bound,
-								settings,
-								() => surface.openSettings(),
-								{ carrier: 'settingsLink' }
-							)
-						: null,
-					...persistent.rights.map((right) =>
-						h('span', { key: right.id }, [
-							requiredLink(
-								surface,
-								bound,
-								right,
-								() =>
-									surface.persistent.actions.pressRight(right.id, surface.host),
-								{}
-							),
-							(right.exercised?.length ?? 0) > 0
-								? h(
-										'output',
-										{ 'data-testid': `consent-control-status-${right.id}` },
-										` ${surface.exercisedText}`
-									)
-								: null,
-						])
-					),
-					nac
-						? requiredLink(
-								surface,
-								bound,
-								nac,
-								() => {
-									void surface.persistent.actions.press(nac.id);
-								},
-								{ carrier: 'noticeAtCollection', href: surface.noticeHref }
-							)
-						: null,
-					signal
-						? h(
-								'output',
-								{
-									'data-inth-control': signal.id,
-									'data-testid': 'consent-control-signal-status',
-									ref: bound.bind(signal.id),
-								},
-								[controlLabel(surface, signal)]
-							)
-						: null,
-				]
-			);
-		};
-		return function render() {
-			const surface = props.surface.value;
-			return surface
-				? [h('style', { nonce: props.nonce }, SESSION_CSS), region(surface)]
-				: null;
-		};
-	},
-});
+export const mountSessionStyle = function mountSessionStyle(
+	nonce?: string
+): () => void {
+	if (typeof document === 'undefined') {
+		return () => undefined;
+	}
+	const existing = document.getElementById(SESSION_STYLE_ID);
+	const style = existing ?? document.createElement('style');
+	style.id = SESSION_STYLE_ID;
+	if (nonce) {
+		style.setAttribute('nonce', nonce);
+	}
+	style.textContent = SESSION_CSS;
+	if (existing && !sessionStyleUsers.has(existing)) {
+		return () => undefined;
+	}
+	if (!existing) {
+		document.head.append(style);
+	}
+	sessionStyleUsers.set(style, (sessionStyleUsers.get(style) ?? 0) + 1);
+	let released = false;
+	return () => {
+		if (released) {
+			return;
+		}
+		released = true;
+		const users = (sessionStyleUsers.get(style) ?? 1) - 1;
+		if (users > 0) {
+			sessionStyleUsers.set(style, users);
+			return;
+		}
+		sessionStyleUsers.delete(style);
+		style.remove();
+	};
+};
 
 export const sessionLegalLinks = function sessionLegalLinks(
 	surface: SessionSurface,

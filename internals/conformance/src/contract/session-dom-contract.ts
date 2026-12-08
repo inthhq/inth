@@ -64,9 +64,6 @@ const RETIRED = [
 const testIdOf = (element: Element) =>
 	element.getAttribute('data-testid') ?? '';
 
-const startsWith = (element: Element, prefix: string) =>
-	testIdOf(element).startsWith(prefix);
-
 /** One line per way `root`'s contract-2 surfaces differ from {@link SESSION_DOM}. */
 // oxlint-disable-next-line max-statements, complexity -- One walk over the contract's rules.
 export const sessionDomViolations = function sessionDomViolations(
@@ -212,43 +209,10 @@ export const sessionDomViolations = function sessionDomViolations(
 		}
 	}
 	for (const nav of all(`[data-testid="${SESSION_DOM.persistentLinks}"]`)) {
-		if (nav.tagName !== 'NAV' || !nav.getAttribute('aria-label')) {
-			out.push(`${SESSION_DOM.persistentLinks}: not a labelled nav`);
-		}
-		const settings = nav.querySelector('[data-inth-control="links:settings"]');
-		if (settings && nav.getAttribute('aria-label') === settings.textContent) {
-			out.push(`${SESSION_DOM.persistentLinks}: named like the settings link`);
-		}
-		const rank = (child: Element) => {
-			if (child.getAttribute('data-inth-control') === 'links:settings') {
-				return 0;
-			}
-			if (child.tagName === 'SPAN') {
-				return 1;
-			}
-			if (child.getAttribute('data-inth-carrier') === 'noticeAtCollection') {
-				return child.tagName === 'A' ? 2 : -1;
-			}
-			return testIdOf(child) === SESSION_DOM.signalStatus &&
-				child.tagName === 'OUTPUT'
-				? 3
-				: -1;
-		};
-		const ranks = [...nav.children].map(rank);
-		if (
-			ranks.includes(-1) ||
-			ranks.some((r, i) => i > 0 && r < (ranks[i - 1] ?? 0))
-		) {
-			out.push(`${SESSION_DOM.persistentLinks}: children ${ranks.join(',')}`);
-		}
-		for (const span of nav.querySelectorAll(':scope > span')) {
-			const link = span.firstElementChild;
-			if (link?.tagName !== 'BUTTON' || !startsWith(link, 'consent-control-')) {
-				out.push(
-					`${SESSION_DOM.persistentLinks}: a right without its button first`
-				);
-			}
-		}
+		out.push(
+			`${SESSION_DOM.persistentLinks}: retired auto-injected links bar; footer links belong to the site`
+		);
+		void nav;
 	}
 	return out;
 };

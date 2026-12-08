@@ -25,7 +25,6 @@ import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
 import { createHeldRightPresses } from '@inth/sdk/ui/utils/held-right-presses';
 import {
 	createContext,
-	Suspense,
 	useCallback,
 	useContext,
 	useEffect,
@@ -56,7 +55,6 @@ import { useUIConfig } from '~/use-ui-config';
 
 import { buildFirstPaintSurface } from './first-paint-surface';
 import { sessionParts } from './links';
-import { ConsentRequiredLinks } from './required-links';
 
 /**
  * Set by an external host (such as Astro's dialog island via
@@ -436,7 +434,6 @@ const StableSessionSurfaceProvider = ({
 	);
 	const surface = firstPaintSurface ?? liveSurface;
 	const deferred = useContext(DeferredSessionContext);
-	const externalHost = useContext(ExternalSessionHostContext);
 	const setDeferredStyle = deferred?.setStyle;
 	const policyAppearanceCSS = useMemo(
 		() =>
@@ -477,13 +474,6 @@ const StableSessionSurfaceProvider = ({
 						/>
 					)}
 					{children}
-					{shared || externalHost || deferred ? null : (
-						<Suspense fallback={null}>
-							{surface === null ? null : (
-								<ConsentRequiredLinks surface={surface} />
-							)}
-						</Suspense>
-					)}
 				</FirstPaintRightPressContext.Provider>
 			</FirstPaintPrivacyChoicesLinkContext.Provider>
 		</SessionSurfaceContext.Provider>

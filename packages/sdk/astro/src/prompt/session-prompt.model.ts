@@ -32,10 +32,8 @@ import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	CarrierId,
 	SurfaceAction,
-	SurfaceControl,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
-import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import type { SurfaceSlot } from '@inth/sdk/ui/utils/surface-slots';
 
 import { resolveSlotBinding } from '../banner/theme-slots.model';
@@ -50,27 +48,6 @@ import type {
 	PromptView,
 } from './prompt.model';
 import { PART_SLOTS } from './prompt.model';
-
-/**
- * An envelope link in the required links: the settings link, persistent
- * right links, the notice at collection and the signal status line
- * (impl/sdk.md §4.2).
- */
-export interface PromptSessionLink {
-	control: string;
-	kind: 'right' | 'notice' | 'status' | 'settings';
-	label: string;
-	/** The label's language, when it is not the banner's (§5.4). */
-	lang?: string;
-	/** The notice at collection's page. */
-	href?: string;
-	/** Shows the CPPA opt-out icon (§4.6). */
-	optOutIcon?: boolean;
-	/** "Request honored" once the right is exercised. */
-	status?: string;
-	/** The notice carrier the element is (§4.6 delivery). */
-	carrier?: CarrierId;
-}
 
 /** Text with the language attributes it needs when it is not in the banner's language (§5.4). */
 export interface PromptSessionText {
@@ -90,7 +67,7 @@ export interface PromptSessionNoticeAction {
 	kind: 'right' | 'settings';
 }
 
-/** The banner's Close, when the site's presentation offers one: an icon-only ×. */
+/** The × in the banner's corner, only when the site's presentation asks for it. */
 export interface PromptSessionClose {
 	control: string;
 	/** Its accessible name, the pack's `control.close`. */
@@ -152,15 +129,11 @@ export interface PromptSession {
 	noticeAction: PromptSessionNoticeAction | null;
 	/** The × in the banner's corner, only when the site's presentation asks for it. */
 	close: PromptSessionClose | null;
-	/** The links the envelope requires on every page, whatever chrome shows. */
-	required: PromptSessionLink[];
-	/** The required links' accessible name, distinct from the settings link's. */
-	requiredLabel: string;
 	titleLang?: string;
 	descriptionLang?: string;
 	/** The description is the first layer's carrier; unset without its pack copy. */
 	descriptionCarrier?: CarrierId;
-	/** The surface text's language, for the required links' `lang`. */
+	/** The surface text's language. */
 	language: string;
 	/** `dir` of the surface text. */
 	dir: 'ltr' | 'rtl';
@@ -168,7 +141,6 @@ export interface PromptSession {
 	classes: {
 		equal: string;
 		optOutIcon: string;
-		required: string;
 	};
 }
 
@@ -209,56 +181,6 @@ const join = (...names: (string | undefined)[]): string =>
 /** The text's `lang`, when it is kept in another language than the banner's (§5.4). */
 const langOf = (label: SurfaceLabel | null, language: string) =>
 	label && label.lang !== language ? label.lang : undefined;
-
-const linkOf = function linkOf(
-	state: SurfaceState,
-	control: SurfaceControl,
-	kind: PromptSessionLink['kind'],
-	extra: Partial<PromptSessionLink> = {}
-): PromptSessionLink {
-	const label = state.text.persistentLinkLabelOf(control);
-	return {
-		control: control.id,
-		kind,
-		label: label?.text ?? '',
-		lang: langOf(label, state.text.language),
-		optOutIcon: control.icon === OPT_OUT_ICON_KIND ? true : undefined,
-		...extra,
-	};
-};
-
-const rightLink = (state: SurfaceState, right: SurfaceControl) =>
-	linkOf(state, right, 'right', {
-		status:
-			(right.exercised?.length ?? 0) > 0 ? state.exercisedText : undefined,
-	});
-
-/**
- * The links required on every page (§4.2): the settings link, rights
- * placed as persistent links with their status, the notice at collection
- * and the signal status line.
- */
-const requiredLinks = function requiredLinks(
-	state: SurfaceState
-): PromptSessionLink[] {
-	const { settings, rights, noticeAtCollection, signalStatus } =
-		state.persistent;
-	return [
-		...(settings
-			? [linkOf(state, settings, 'settings', { carrier: 'settingsLink' })]
-			: []),
-		...rights.map((right) => rightLink(state, right)),
-		...(noticeAtCollection
-			? [
-					linkOf(state, noticeAtCollection, 'notice', {
-						carrier: 'noticeAtCollection',
-						href: state.noticeHref,
-					}),
-				]
-			: []),
-		...(signalStatus ? [linkOf(state, signalStatus, 'status')] : []),
-	];
-};
 
 const SYNTHESIZED_ACTION_SLOTS: Partial<Record<SurfaceAction, SurfaceSlot>> = {
 	accept: 'control.accept-all',
@@ -507,14 +429,7 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 ): SessionPromptModel | null {
 	const { state, props, options, classNames } = input;
 	const { banner: shown, layout, text } = state;
-	const required = requiredLinks(state);
-	if (
-		!(
-			layout &&
-			state.envelope &&
-			(shown || input.reopened || required.length > 0)
-		)
-	) {
+	if (!(layout && state.envelope && (shown || input.reopened))) {
 		return null;
 	}
 	const { theme } = options;
@@ -616,7 +531,6 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 			classes: {
 				equal: noStyle ? '' : SESSION_CLASSES.equalWeight,
 				optOutIcon: SESSION_CLASSES.optOutIcon,
-				required: noStyle ? '' : SESSION_CLASSES.persistentLinks,
 			},
 			close: close
 				? { control: close.control.id, label: { ...close.label } }
@@ -635,8 +549,6 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 					}
 				: null,
 			prompt: shown?.view.envelope.hash,
-			required,
-			requiredLabel: state.persistent.label,
 			settings,
 			titleLang: langOf(title, text.language),
 		},

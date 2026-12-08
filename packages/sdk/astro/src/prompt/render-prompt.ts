@@ -11,19 +11,13 @@ import type { ResolvedConsentLayout } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import { getTextDirection } from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
-import { BANNER_OPEN_ATTRIBUTE } from '@inth/sdk/ui/utils/envelope-styles';
-import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { SESSION_BANNER_ATTRIBUTE } from '../banner/prompt-slot.model';
 import { brandMark } from '../parts/brand-mark';
 import { h, raw } from '../parts/vnode.model';
 import type { VAttributes, VChild, VElement } from '../parts/vnode.model';
 import type { PromptButton, PromptView } from './prompt.model';
-import type {
-	PromptSession,
-	PromptSessionLink,
-	SessionPromptModel,
-} from './session-prompt.model';
+import type { PromptSession } from './session-prompt.model';
 
 /** The prompt's live state. */
 export interface PromptViewState {
@@ -186,113 +180,6 @@ const langAttributes = (lang: string | undefined): VAttributes =>
 
 /** The dialog's ×, which the banner's Close shows (§11). */
 const CLOSE_ICON = '<path d="M18 6 6 18M6 6l12 12"></path>';
-
-/** The CPPA opt-out icon in its official colours, on a right link that asks for it (§4.6). */
-const optOutIcon = function optOutIcon(session: PromptSession): VElement {
-	return h(
-		'svg',
-		{
-			'aria-hidden': 'true',
-			class: session.classes.optOutIcon,
-			'data-testid': 'consent-opt-out-icon',
-			focusable: 'false',
-			height: String(OPT_OUT_ICON.height),
-			viewBox: OPT_OUT_ICON.viewBox,
-			width: String(OPT_OUT_ICON.width),
-		},
-		OPT_OUT_ICON.paths.map((path) => h('path', { d: path.d, fill: path.fill }))
-	);
-};
-
-/** Where an envelope link sits, which picks its test id. */
-type SessionPlace = 'banner' | 'required';
-
-/**
- * One envelope link, by kind and place, in the contract-2 DOM every
- * framework shares: the notice at collection a link, the signal a status
- * line, the settings link and Close a bare button, a right a button with
- * its status.
- */
-const sessionLink = function sessionLink(
-	model: PromptView,
-	session: PromptSession,
-	link: PromptSessionLink,
-	place: SessionPlace
-): VElement {
-	const label = link.lang
-		? h('span', langAttributes(link.lang), link.label)
-		: link.label;
-	const attrs = bound(model.parts.rightLink, {
-		'data-inth-carrier': link.carrier,
-		'data-inth-control': link.control,
-		'data-testid':
-			place === 'required'
-				? `consent-control-${link.control}`
-				: `consent-banner-right-link-${link.control}`,
-	});
-	const content = [label, link.optOutIcon ? optOutIcon(session) : null];
-	if (link.kind === 'notice') {
-		return h('a', { ...attrs, href: link.href }, content);
-	}
-	if (link.kind === 'status') {
-		return h(
-			'output',
-			{
-				'data-inth-control': link.control,
-				'data-testid': 'consent-control-signal-status',
-			},
-			label
-		);
-	}
-	const button = h('button', { ...attrs, type: 'button' }, content);
-	if (link.kind !== 'right') {
-		return button;
-	}
-	return h(
-		'span',
-		{},
-		button,
-		link.status
-			? h(
-					'output',
-					{ 'data-testid': `consent-control-status-${link.control}` },
-					' ',
-					link.status
-				)
-			: null
-	);
-};
-
-/**
- * The links a contract-2 envelope requires on every page (§4.2), fixed to
- * the page whatever else is open, or nothing when it requires none.
- *
- * @param model - From `resolveSessionPromptModel`.
- */
-export const renderRequiredLinks = function renderRequiredLinks(
-	model: SessionPromptModel,
-	bannerOpen: boolean = model.session.banner
-): VElement | null {
-	const { session } = model;
-	if (session.required.length === 0) {
-		return null;
-	}
-	return h(
-		'nav',
-		{
-			[BANNER_OPEN_ATTRIBUTE]: flag(bannerOpen),
-			[SESSION_BANNER_ATTRIBUTE]: 'true',
-			'aria-label': session.requiredLabel,
-			class: session.classes.required || undefined,
-			'data-testid': 'consent-persistent-links',
-			dir: session.dir,
-			lang: session.language,
-		},
-		session.required.map((link) =>
-			sessionLink(model, session, link, 'required')
-		)
-	);
-};
 
 /**
  * The prompt's root, overlay, shell and card for one state.

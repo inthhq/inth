@@ -31,7 +31,6 @@ import {
 import { useSessionSurface } from '../context/session-surface-context';
 import type { SessionSurface } from '../context/session-surface-context';
 import { useBrowserLayoutEffect } from '../hooks/use-browser-layout-effect';
-import { useIsHydrated } from '../hooks/use-is-hydrated';
 import { useTheme } from '../hooks/use-theme';
 import { holdScriptLoader } from '../module-hooks/script-loader-hold';
 import { InthProvider } from '../provider';
@@ -40,7 +39,6 @@ import type {
 	OwnedRuntimeProviderProps,
 } from '../provider';
 import { buildFirstPaintSurface } from '../session/first-paint-surface';
-import { ConsentRequiredLinks } from '../session/required-links';
 import { useUIConfig } from '../use-ui-config';
 import type { DeferredEngine } from './create-deferred-kernel';
 import type { DeferredCommitted } from './deferred-committed.model';
@@ -122,17 +120,6 @@ const normalizeFirstPaint = (
 		return undefined;
 	}
 	return 'gates' in value && 'init' in value ? firstPaintPayload(value) : value;
-};
-
-const AttachedRequiredLinks = (): ReactNode => {
-	const deferredSession = useContext(DeferredSessionContext);
-	const hydrated = useIsHydrated();
-	const liveSurface =
-		useSessionSurface() ?? deferredSession?.getSurface?.() ?? null;
-	const surface = hydrated
-		? liveSurface
-		: (deferredSession?.getFirstPaintSurface?.() ?? liveSurface);
-	return surface ? <ConsentRequiredLinks surface={surface} /> : null;
 };
 
 /**
@@ -347,7 +334,6 @@ const Publisher = ({
 			setSurface?.(
 				surface,
 				resolvedTheme,
-				AttachedRequiredLinks,
 				firstPaintSurface,
 				resolvedComponents
 			);
@@ -381,7 +367,6 @@ const Publisher = ({
 			setSurface?.(
 				surface,
 				resolvedTheme,
-				AttachedRequiredLinks,
 				firstPaintSurface,
 				resolvedComponents
 			);

@@ -99,12 +99,14 @@
 		open: openProp,
 		legalLinks: allowedLegalLinks,
 		focusCleanupRef,
+		initialOpener,
 	}: {
 		noStyle?: boolean;
 		disableAnimation?: boolean;
 		open?: boolean;
 		legalLinks?: (keyof LegalLinks)[] | null;
 		focusCleanupRef?: { current: (() => void) | null };
+		initialOpener?: Element | null;
 	} = $props();
 
 	const consent = getConsentContext();
@@ -240,7 +242,7 @@
 		return untrack(() => {
 			cancelBannerFocus?.();
 			cancelBannerFocus = null;
-			opener = deepActiveElement(document);
+			opener = initialOpener ?? deepActiveElement(document);
 			const { kernel } = consent;
 			const release = attachPageBlock(backdrop);
 			const untrap = attachTopLayerTrap(main, {

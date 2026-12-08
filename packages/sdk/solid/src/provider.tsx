@@ -6,16 +6,9 @@ import {
 	syncPolicyAppearanceStyle,
 } from '@inth/sdk/ui/theme';
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
-import { Portal } from '@solidjs/web';
+import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type { JSX } from '@solidjs/web';
-import {
-	createEffect,
-	createSignal,
-	onCleanup,
-	onSettled,
-	Show,
-	untrack,
-} from 'solid-js';
+import { createEffect, onCleanup, onSettled, Show, untrack } from 'solid-js';
 
 import { ConsentContext } from './context';
 import { createProviderUI } from './runtime/create-provider-ui';
@@ -24,7 +17,6 @@ import type { SolidConsentMode } from './runtime/modes.model';
 import { mountTokensStyle } from './runtime/mount-tokens-style';
 import type { SolidFirstPaint } from './runtime/session-first-paint.model';
 import type { RuntimeConsentConfig } from './runtime/solid-consent-context.model';
-import { ConsentRequiredLinks } from './session/required-links';
 import type { ConsentTesting } from './testing';
 import { ThemeProvider } from './theme-provider';
 
@@ -136,20 +128,6 @@ export const InthProvider = (props: InthProviderProps): JSX.Element => {
 		: setupColorScheme(config.colorScheme);
 	const removeTokensStyle = runtime ? undefined : mountTokensStyle(config);
 
-	// The links required on every page render into an element of their own,
-	// so no banner, dialog or trigger setting can remove them.
-	const [linksRegion, setLinksRegion] = createSignal<HTMLElement | null>(null);
-	createEffect(
-		() => ({ pending: context.promptPending(), region: linksRegion() }),
-		({ pending, region }) => {
-			// After a prompt the banner owes, as React reads: prompt, links,
-			// trigger.
-			if (region && !pending && !region.isConnected) {
-				document.body.append(region);
-			}
-		}
-	);
-
 	createEffect(
 		() => context.sessionSurface()?.appearance,
 		(appearance) => {
@@ -180,9 +158,6 @@ export const InthProvider = (props: InthProviderProps): JSX.Element => {
 
 	onSettled(() => {
 		context.start();
-		const region = document.createElement('div');
-		setLinksRegion(region);
-		return () => region.remove();
 	});
 
 	onCleanup(() => {
@@ -200,14 +175,10 @@ export const InthProvider = (props: InthProviderProps): JSX.Element => {
 				themeConfig={ui.theme()}
 				uiConfig={ui.config()}
 			>
-				{props.children}
-				<Show when={linksRegion()}>
-					{(region) => (
-						<Portal mount={region()}>
-							<ConsentRequiredLinks />
-						</Portal>
-					)}
+				<Show when={!ui.theme().noStyle && context.sessionSurface()}>
+					<style nonce={ui.config().nonce}>{SESSION_CSS}</style>
 				</Show>
+				{props.children}
 			</ThemeProvider>
 		</ConsentContext>
 	);

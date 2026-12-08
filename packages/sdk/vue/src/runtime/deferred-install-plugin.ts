@@ -275,7 +275,6 @@ export const createDeferredStaticBannerContext =
 			flushQueuedState();
 			if (mounted) {
 				real.start();
-				created.mountRequiredLinks();
 				await real.kernel.commands.init();
 				if (!active) {
 					handovers.clear();
@@ -566,7 +565,6 @@ export const createDeferredStaticBannerContext =
 				mounted = true;
 				if (engine) {
 					engine.start();
-					mountedEngine?.mountRequiredLinks();
 					return;
 				}
 				if (!defer) {

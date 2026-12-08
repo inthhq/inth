@@ -374,9 +374,11 @@ const renderVariants = async function renderVariants(
 				// oxlint-disable-next-line no-await-in-loop -- One shared container.
 				const link = await renderPart(PRIVACY_CHOICES_LINK_FILE, {});
 				const settings = variant.withSettingsLink
-					? '<button type="button" data-inth-action="customize" data-testid="consent-dialog-trigger">Privacy settings</button>'
+					? '<button type="button" data-inth-action="customize" data-testid="consent-dialog-trigger" style="background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: 0; text-decoration: underline">Privacy settings</button>'
 					: '';
-				html = `${clean(link)}${settings}${html}`;
+				html = `${settings}${clean(link)
+					.replaceAll(/<\/style>\s+/gu, '</style>')
+					.trim()}${html}`;
 			}
 			if (story) {
 				// oxlint-disable-next-line no-await-in-loop -- See above.

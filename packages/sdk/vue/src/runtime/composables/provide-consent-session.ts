@@ -7,12 +7,9 @@ import type {
 } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	computed,
-	getCurrentInstance,
-	h,
 	onBeforeUnmount,
 	onMounted,
 	provide,
-	render,
 	shallowRef,
 	toValue,
 	watch,
@@ -20,7 +17,7 @@ import {
 import type { MaybeRefOrGetter, Ref } from 'vue';
 
 import { createVueSurfaceAdapter } from '../session-adapter';
-import { SessionRequiredLinks, sessionParts } from '../session-parts';
+import { mountSessionStyle, sessionParts } from '../session-parts';
 import type { SessionSurface, VueConsentSession } from '../session-surface';
 import {
 	symbolSessionPromptPending,
@@ -79,7 +76,6 @@ export const provideConsentSession = function provideConsentSession(
 ): Readonly<Ref<SessionSurface | null>> {
 	const activeUI = useConsentActiveUI();
 	const config = useConsentConfig();
-	const instance = getCurrentInstance();
 	// The parts' stylesheet loads with the session, never with a contract-1
 	// page: see `../session-sheet`.
 	if (typeof document !== 'undefined') {
@@ -205,43 +201,18 @@ export const provideConsentSession = function provideConsentSession(
 	const promptPending = shallowRef(false);
 	provide(symbolSessionPromptPending, promptPending);
 
-	let region: HTMLElement | undefined;
-	let stopPlacing: (() => void) | undefined;
+	let removeSessionStyle: (() => void) | undefined;
 	onMounted(() => {
 		isMounted = true;
 		subscribe();
 		followBanner();
-		const element = document.createElement('div');
-		region = element;
-		const links = h(SessionRequiredLinks, {
-			nonce: (config.value as RuntimeConsentConfig).nonce,
-			surface,
-		});
-		links.appContext = instance?.appContext ?? null;
-		render(links, element);
-		// After a prompt the banner owes and before the trigger, as React
-		// reads: a container whose chunk is still on its way goes first.
-		stopPlacing = watch(
-			promptPending,
-			(pending) => {
-				if (!pending) {
-					stopPlacing?.();
-					document.body.append(element);
-				}
-			},
-			{ flush: 'sync', immediate: true }
+		removeSessionStyle = mountSessionStyle(
+			(config.value as RuntimeConsentConfig).nonce
 		);
-		if (element.isConnected) {
-			stopPlacing();
-		}
 	});
 	onBeforeUnmount(() => {
 		stopFollowing?.();
-		stopPlacing?.();
-		if (region) {
-			render(null, region);
-			region.remove();
-		}
+		removeSessionStyle?.();
 	});
 	return surface;
 };

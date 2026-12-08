@@ -29,7 +29,7 @@ manifest). Load files not served per project, such as `inth.devtools.js` or
 | --- | --- |
 | `inth.js` | Default hosted tag. Policies session runtime; loads `inth.session.js` beside itself on demand when a consent surface renders, and `inth.manifests.js` when the server lists remote integrations. Requires a project URL. |
 | `inth.hosted.js` | Identical hosted bundle to `inth.js`, kept for pages that load `inth.hosted.js` directly. |
-| `inth.session.js` | Stock consent banner, Privacy Choices dialog, and required links. Loaded on demand by `inth.js`, `inth.hosted.js`, or `inth.iab.js` the first time the page needs a consent surface. A returning visitor who sees no banner never loads it. |
+| `inth.session.js` | Stock consent banner and Privacy Choices settings. Loaded on demand by `inth.js`, `inth.hosted.js`, or `inth.iab.js` the first time the page needs a consent surface. A returning visitor who sees no banner never loads it. |
 | `inth.manifests.js` | Runs the integrations your project added on the Inth server. Loaded automatically when there are any. |
 | `inth.testing.js` | Test pages only. Stock UI with `testing()` and built-in policies, with no network requests. |
 | `inth.headless.js` | Runtime and `window.inth` API without stock UI or CSS; see [headless](/docs/frameworks/html/headless). |
@@ -50,7 +50,7 @@ returning visitors who do not see a banner download only one script:
 1. Starts the policies session against `/v1/consent/init` (or waits for
    `inth.init()` when `data-manual` is set) and imports any legacy stored
    consent choice once so returning visitors are not asked again.
-2. When the resolved policy requires a banner, dialog, or required links,
+2. When the resolved policy requires a banner or the visitor opens settings,
    loads `inth.session.js` on demand to render the stock UI. A returning
    visitor who sees no banner never loads `inth.session.js`.
 

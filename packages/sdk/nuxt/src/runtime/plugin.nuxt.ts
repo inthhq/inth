@@ -10,7 +10,7 @@ import {
 } from '@inth/vue/runtime/init-headers.model.js';
 import { provideVueConsentContext } from '@inth/vue/runtime/provide-vue-consent-context.js';
 import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
-import { SessionRequiredLinks } from '@inth/vue/runtime/session-parts.js';
+import { mountSessionStyle } from '@inth/vue/runtime/session-parts.js';
 import { TOKENS_STYLE_ID } from '@inth/vue/runtime/tokens-style-id.js';
 import { consentConfigKey } from '@inth/vue/runtime/utils/consent-symbols.model.js';
 import type {
@@ -18,7 +18,7 @@ import type {
 	VueConsentKernelContext,
 } from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
 import { defu } from 'defu';
-import { computed, h, markRaw, render, shallowRef, toRaw, watch } from 'vue';
+import { computed, markRaw, shallowRef, toRaw, watch } from 'vue';
 
 import {
 	defineNuxtPlugin,
@@ -383,35 +383,10 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 	}
 	provideVueConsentContext(nuxtApp.vueApp, context);
 
-	let requiredLinksRegion: HTMLElement | undefined;
-	let stopPlacingLinks: (() => void) | undefined;
-
-	const mountRequiredLinks = () => {
-		if (typeof document === 'undefined' || requiredLinksRegion) {
-			return;
-		}
-		const element = document.createElement('div');
-		requiredLinksRegion = element;
-		const links = h(SessionRequiredLinks, {
-			nonce: config.value.nonce,
-			surface: context.sessionSurface,
-		});
-		links.appContext = nuxtApp.vueApp._context;
-		render(links, element);
-		stopPlacingLinks = watch(
-			context.promptPending,
-			(pending) => {
-				if (!pending) {
-					stopPlacingLinks?.();
-					if (!element.isConnected) {
-						document.body.append(element);
-					}
-				}
-			},
-			{ flush: 'sync', immediate: true }
-		);
-		if (element.isConnected) {
-			stopPlacingLinks();
+	let removeSessionStyle: (() => void) | undefined;
+	const ensureSessionStyle = () => {
+		if (!removeSessionStyle) {
+			removeSessionStyle = mountSessionStyle(config.value.nonce);
 		}
 	};
 
@@ -419,11 +394,11 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		if (nuxtApp.payload.serverRendered || !serverResolves) {
 			nuxtApp.hook('app:mounted', () => {
 				context.start();
-				mountRequiredLinks();
+				ensureSessionStyle();
 			});
 		} else {
 			context.start();
-			nuxtApp.hook('app:mounted', () => mountRequiredLinks());
+			nuxtApp.hook('app:mounted', () => ensureSessionStyle());
 		}
 		watch(config, (next) => {
 			context.update(next as RuntimeConsentConfig);
@@ -439,12 +414,8 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		);
 	}
 	nuxtApp.vueApp.onUnmount(() => {
-		stopPlacingLinks?.();
-		if (requiredLinksRegion) {
-			render(null, requiredLinksRegion);
-			requiredLinksRegion.remove();
-			requiredLinksRegion = undefined;
-		}
+		removeSessionStyle?.();
+		removeSessionStyle = undefined;
 		context.dispose();
 		releaseColorScheme();
 	});
