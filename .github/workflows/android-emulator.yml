@@ -7,9 +7,10 @@
 # scripts/ci-android-fingerprint.py hashes them, and a passing suite leaves a
 # marker in the Actions cache. Scheduled and manual runs always run every suite.
 #
-# A pull request stacked on another branch runs only the native suites. The
-# Expo cells take most of a run's minutes, and a restack pushes every branch of
-# the stack at once, so they wait until the pull request targets main.
+# Pull requests run only the native suites. The Expo cells take most of a
+# run's minutes, so they run on pushes to main and by hand. Each cell's APK is
+# cached under its inputs' fingerprint, so a cell whose journey failed is not
+# built again until its inputs change.
 name: Android emulator
 
 on:
@@ -79,9 +80,6 @@ on:
       - "!**/__tests__/**"
       - "!**/*.test.ts"
       - "!**/*.test.tsx"
-    # edited: a stacked pull request retargeted to main runs the Expo cells.
-    # Other edits do not start a run; see concurrency and the plan job.
-    types: [opened, synchronize, reopened, edited]
   push:
     branches: ["main"]
   workflow_dispatch:
@@ -89,19 +87,19 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same pull request replaces its run. Every other run gets
-# its own group, so parallel manual runs never cancel each other, and editing a
-# pull request's title or body never cancels its run.
+# A newer push to the same pull request replaces its run. Pushes to main share
+# one group: a run waits for the one before it, and a newer push replaces a run
+# that is still waiting, so a burst of merges builds the Expo cells once. Each
+# manual run gets its own group, so parallel manual runs never cancel each other.
 concurrency:
-  group: android-emulator-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) && github.event.pull_request.number || github.run_id }}
+  group: android-emulator-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.event_name == 'push' && 'main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Jobs use caches only on pull requests, under keys that start with this
-  # scope; runs on main, releases and manual runs never restore a cache and
-  # build from scratch. The rule dates from Depot, whose cache every branch
-  # shared. A pull request runs its own copy of this workflow and can write any
-  # cache key, so the rule still keeps pull request entries away from main.
+  # The native build uses its Gradle cache only on pull requests, under keys
+  # that start with this scope. The Expo jobs run only on main and by hand, and
+  # cache there: GitHub scopes caches by branch, so main restores only what
+  # main runs saved, never a pull request's entries.
   CACHE_SCOPE: pr-${{ github.event.pull_request.number }}
   INTH_ANDROID_IMAGE: system-images;android-36;google_apis;x86_64
   INTH_ANDROID_ARCH: x86_64
@@ -111,8 +109,6 @@ jobs:
     name: Plan which Android suites to run
     # Reads the passed-suite markers the emulator jobs save to the GitHub
     # Actions cache.
-    # An edit that keeps the base branch changes nothing a suite reads.
-    if: ${{ github.event.action != 'edited' || github.event.changes.base }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -142,7 +138,7 @@ jobs:
           lookup-only: true
       - name: Did Expo fixture pass with these inputs?
         id: passed-expo-fixture
-        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+        if: ${{ github.event_name == 'push' }}
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .ci-reports/passed
@@ -150,7 +146,7 @@ jobs:
           lookup-only: true
       - name: Did Expo expo-55 pass with these inputs?
         id: passed-expo-55
-        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+        if: ${{ github.event_name == 'push' }}
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .ci-reports/passed
@@ -158,7 +154,7 @@ jobs:
           lookup-only: true
       - name: Did Expo expo-57 pass with these inputs?
         id: passed-expo-57
-        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+        if: ${{ github.event_name == 'push' }}
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .ci-reports/passed
@@ -172,18 +168,15 @@ jobs:
           EXPO_55: ${{ steps.passed-expo-55.outputs.cache-hit }}
           EXPO_57: ${{ steps.passed-expo-57.outputs.cache-hit }}
           EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
           run() { [[ "$1" == true ]] && echo false || echo true; }
-          stacked=false
-          if [[ "${EVENT}" == pull_request && "${BASE_REF}" != main ]]; then
-            stacked=true
-            EXPO_FIXTURE=stacked EXPO_55=stacked EXPO_57=stacked
+          if [[ "${EVENT}" == pull_request ]]; then
+            EXPO_FIXTURE=main EXPO_55=main EXPO_57=main
           fi
           cells=()
-          [[ "${EXPO_FIXTURE}" == true || "${stacked}" == true ]] || cells+=('"fixture"')
-          [[ "${EXPO_55}" == true || "${stacked}" == true ]] || cells+=('"expo-55"')
-          [[ "${EXPO_57}" == true || "${stacked}" == true ]] || cells+=('"expo-57"')
+          [[ "${EXPO_FIXTURE}" == true || "${EXPO_FIXTURE}" == main ]] || cells+=('"fixture"')
+          [[ "${EXPO_55}" == true || "${EXPO_55}" == main ]] || cells+=('"expo-55"')
+          [[ "${EXPO_57}" == true || "${EXPO_57}" == main ]] || cells+=('"expo-57"')
           {
             echo "run_native=$(run "${NATIVE}")"
             echo "expo_cells=[$(IFS=,; echo "${cells[*]}")]"
@@ -196,7 +189,7 @@ jobs:
             for suite in NATIVE EXPO_FIXTURE EXPO_55 EXPO_57; do
               case "${!suite}" in
                 true) echo "| ${suite} | skipped: passed with these inputs |" ;;
-                stacked) echo "| ${suite} | skipped: stacked on ${BASE_REF}; runs once the pull request targets main |" ;;
+                main) echo "| ${suite} | skipped: runs on main after merge |" ;;
                 *) echo "| ${suite} | runs |" ;;
               esac
             done
@@ -347,15 +340,14 @@ jobs:
       - name: Prepare the Android toolchain
         run: bash scripts/ci-android-toolchain.sh build --no-ndk
       - name: Restore Gradle dependencies
-        if: github.event_name == 'pull_request'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: ${{ env.CACHE_SCOPE }}-gradle-deps-android-staging-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**') }}
+          key: gradle-deps-android-staging-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**') }}
           restore-keys: |
-            ${{ env.CACHE_SCOPE }}-gradle-deps-android-staging-
+            gradle-deps-android-staging-
       - name: Publish the Android libraries to the staging repository
         run: sh packages/android/gradlew -p packages/android --no-daemon --max-workers=4 :inth-core:publishAllPublicationsToStagingRepository :inth-android:publishAllPublicationsToStagingRepository :inth-consent-ui:publishAllPublicationsToStagingRepository
       - name: Upload the staging repository
@@ -391,33 +383,59 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      # The apps fingerprint covers everything the build reads, so an APK built
+      # from the same inputs is the same app. A cell whose journey failed then
+      # runs again on the next push without building again.
+      - name: Restore the APK built from these inputs
+        id: apk
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .ci-reports/expo-build/${{ matrix.cell }}
+          key: expo-apk-${{ matrix.cell }}-${{ needs.plan.outputs.apps }}
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: android-maven-staging
           path: packages/android/build/maven-staging
       # The NDK build of the app fills the runner's disk otherwise.
-      - uses: ./.github/actions/free-runner-disk
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: ./.github/actions/free-runner-disk
       - name: Restore the NDK
-        if: github.event_name == 'pull_request'
+        if: steps.apk.outputs.cache-hit != 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /usr/local/lib/android/sdk/ndk/27.1.12297006
-          key: ${{ env.CACHE_SCOPE }}-android-ndk-27.1.12297006-v1
+          key: android-ndk-27.1.12297006-v1
       - name: Prepare the Android toolchain
+        if: steps.apk.outputs.cache-hit != 'true'
         run: bash scripts/ci-android-toolchain.sh build
-      - uses: ./.github/actions/setup-sdk
-      - name: Restore Gradle dependencies
-        if: github.event_name == 'pull_request'
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup-sdk
+      # The toolchain step turns on Gradle's local build cache; build-cache-1
+      # carries its task outputs to the next build of this cell. A new entry is
+      # saved only when the dependency files change, so the cache holds one
+      # entry per cell instead of one per push.
+      - name: Restore Gradle dependencies and build cache
+        if: steps.apk.outputs.cache-hit != 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
             ~/.gradle/wrapper
-          key: ${{ env.CACHE_SCOPE }}-gradle-deps-expo-${{ matrix.cell }}-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/expo-dev/package.json', 'scripts/mobile-compatibility.json', 'pnpm-lock.yaml') }}
+          key: gradle-expo-${{ matrix.cell }}-${{ hashFiles('packages/android/**/*.gradle.kts', 'packages/android/gradle/**', 'packages/react-native/android/**/*.gradle*', 'internals/fixtures/expo-dev/package.json', 'scripts/mobile-compatibility.json', 'pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ env.CACHE_SCOPE }}-gradle-deps-expo-${{ matrix.cell }}-
+            gradle-expo-${{ matrix.cell }}-
       - name: Build the app with the real vendor SDKs
+        if: steps.apk.outputs.cache-hit != 'true'
         run: bash internals/fixtures/expo-dev/scripts/vendor-e2e.sh android
+      - name: Cache the APK under these inputs
+        if: steps.apk.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .ci-reports/expo-build/${{ matrix.cell }}
+          key: expo-apk-${{ matrix.cell }}-${{ needs.plan.outputs.apps }}
       - name: Upload the APK and build logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
