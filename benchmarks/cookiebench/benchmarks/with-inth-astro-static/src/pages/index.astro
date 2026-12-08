@@ -1,0 +1,103 @@
+---
+import { pageCSS, pageHTML } from "@cookiebench/fixture-support/page";
+import ConsentBanner from "@inth/astro/components/consent-banner.astro";
+import ConsentHead from "@inth/astro/components/consent-head.astro";
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CookieBench Astro Static</title>
+    <style set:html={pageCSS} />
+    <ConsentHead />
+  </head>
+  <body>
+    <Fragment set:html={pageHTML} />
+    <div>
+      <button id="reopen-preferences" type="button">Privacy preferences</button>
+      <button id="withdraw-consent" type="button">
+        Withdraw optional consent
+      </button>
+    </div>
+    <ConsentBanner />
+    <script>
+      import {
+        initializeBridge,
+        installPageInteraction,
+        updateBridge,
+      } from "@cookiebench/fixture-support";
+      import { getConsentClient } from "@inth/astro/client";
+
+      installPageInteraction();
+      initializeBridge();
+
+      const alias = (category: string) =>
+        category === "analytics" ? "measurement" : category;
+      const workload = new Set(["measurement", "marketing"]);
+      function pick<T>(record: Readonly<Record<string, T>>): Record<string, T> {
+        return Object.fromEntries(
+          Object.entries(record)
+            .map(([category, value]) => [alias(category), value] as const)
+            .filter(([category]) => workload.has(category))
+        );
+      }
+
+      const publish = (
+        snapshot: ReturnType<
+          NonNullable<ReturnType<typeof getConsentClient>>["getConsent"]
+        >
+      ) => {
+        if (!snapshot) {
+          return;
+        }
+        const raw = snapshot as unknown as {
+          effectivePermissions?: Readonly<Record<string, boolean>>;
+          explicitChoice?: {
+            categories?: Readonly<Record<string, { value: boolean }>>;
+          } | null;
+          resolution?: { status: string };
+          policyPending?: boolean;
+        };
+        const status =
+          raw.resolution?.status ??
+          (raw.policyPending === false ? "matched" : "pending");
+        updateBridge({
+          effectivePermissions: pick(raw.effectivePermissions ?? {}),
+          explicitChoice: raw.explicitChoice?.categories
+            ? { categories: pick(raw.explicitChoice.categories) }
+            : null,
+          resolution: { status },
+        });
+      };
+
+      const wireClient = () => {
+        const client = getConsentClient();
+        if (!client) {
+          return false;
+        }
+        publish(client.getConsent());
+        client.subscribe(publish);
+        document
+          .querySelector("#reopen-preferences")
+          ?.addEventListener("click", () => {
+            void client.openDialog("preferences");
+          });
+        document
+          .querySelector("#withdraw-consent")
+          ?.addEventListener("click", () => {
+            void client.save({ analytics: false, marketing: false });
+          });
+        return true;
+      };
+
+      if (!wireClient()) {
+        const poll = setInterval(() => {
+          if (wireClient()) {
+            clearInterval(poll);
+          }
+        }, 16);
+      }
+    </script>
+  </body>
+</html>

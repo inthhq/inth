@@ -1,0 +1,26 @@
+{
+  "name": "with-inth-react-spa",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../packages/fixture-support/src/mock-backend.ts --port 4511 --handler backend.ts -- sh -c \"vite build && vite build --config vite.baseline.config.ts\"",
+    "start": "node ../../packages/fixture-support/src/mock-backend.ts --port 4511 --handler backend.ts -- node ../../packages/fixture-support/src/serve.ts --port 4331 --static dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cookiebench/fixture-support": "workspace:*",
+    "@inth/react": "file:../../vendor/inth/inth-react.tgz",
+    "@inth/sdk": "file:../../vendor/inth/inth-sdk.tgz",
+    "react": "19.2.1",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.3",
+    "typescript": "catalog:",
+    "vite": "8.3.1"
+  }
+}

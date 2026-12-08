@@ -31,9 +31,16 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - ultracite@7.10.8
+  - '@inth/react@1.0.0'
+  - '@inth/svelte@1.0.0'
+  - '@inth/vue@1.0.0'
 
 # The Inth arm installs the SDK packed from this checkout (`pnpm pack:inth`),
 # the way an app installs it from npm.
 overrides:
   "@inth/sdk": "file:vendor/inth/inth-sdk.tgz"
   "@inth/react": "file:vendor/inth/inth-react.tgz"
+  "@inth/vue": "file:vendor/inth/inth-vue.tgz"
+  "@inth/svelte": "file:vendor/inth/inth-svelte.tgz"
+  "@inth/astro": "file:vendor/inth/inth-astro.tgz"
+  "@inth/nextjs": "file:vendor/inth/inth-nextjs.tgz"

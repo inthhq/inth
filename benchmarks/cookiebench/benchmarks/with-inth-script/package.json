@@ -1,0 +1,19 @@
+{
+  "name": "with-inth-script",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "start": "node ../../packages/fixture-support/src/mock-backend.ts --port 4514 --handler backend.ts -- node ../../packages/fixture-support/src/serve.ts --port 4334 --static dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cookiebench/fixture-support": "workspace:*",
+    "@inth/sdk": "file:../../vendor/inth/inth-sdk.tgz"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}
