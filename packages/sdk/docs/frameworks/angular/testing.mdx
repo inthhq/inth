@@ -131,7 +131,7 @@ placeholder button to open the dialog.
 
 IAB surfaces render after the IAB chunk and Global Vendor List load, which
 `fixture.whenStable()` does not wait for. Pass an inline GVL via
-`iab: { cmpId, gvl }` so tests make no network requests, and poll until the
+`iab: { cmpId: 490, gvl }` so tests make no network requests, and poll until the
 harness mounts:
 
 {/* example: fragment */}

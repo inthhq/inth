@@ -12,8 +12,8 @@ const publisherRestrictions = [
 	{ purposeId: 7, restrictionType: 2 as const, vendorIds: [755] },
 ];
 
-export const IABConsent = ({ cmpId }: { cmpId: number }) => (
-	<IABProvider cmpId={cmpId} publisherRestrictions={publisherRestrictions}>
+export const IABConsent = () => (
+	<IABProvider publisherRestrictions={publisherRestrictions}>
 		<IABConsentBanner />
 	</IABProvider>
 );

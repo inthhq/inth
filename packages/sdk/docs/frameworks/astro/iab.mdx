@@ -1,6 +1,6 @@
 ---
 title: IAB TCF
-description: Render the IAB TCF 2.4 banner and preference center on an Astro site, configuring CMP ID, vendor list, and restrictions.
+description: Render the IAB TCF 2.4 banner and preference center on an Astro site, configuring the vendor list and restrictions.
 group: frameworks
 ---
 
@@ -10,8 +10,6 @@ Use IAB TCF when your site works with advertising vendors that read a TC
 String. You need:
 
 - An Inth project whose policy for the relevant regions uses the `iab` model.
-- A CMP ID. Every TC String names the CMP that wrote it. With a hosted Inth
-  project, that is Inth, under CMP ID 490. See [Which CMP ID to use](#which-cmp-id-to-use).
 
 `@inth/astro` includes the IAB code, so there is nothing else to
 install.
@@ -22,11 +20,11 @@ Add `iab` to the integration options from the
 [quickstart](/docs/frameworks/astro/quickstart):
 
 ```js title="astro.config.mjs (partial)"
-inth({ iab: { cmpId: 123 } });
+inth({ iab: {} });
 ```
 
-Replace `123` with `490` for a hosted Inth project. Your project also supplies
-the CMP ID through `/v1/consent/init`, so `cmpId` is optional there.
+Your Inth project supplies the vendor list and Inth's CMP ID through
+`/v1/consent/init`; see [CMP ID](#cmp-id).
 The integration inlines the IAB banner's rules once per page. Its preference
 center rules load before the IAB dialog opens, so there is no IAB stylesheet
 request before the page's first paint. Tailwind CSS 3 sites use the full
@@ -47,7 +45,6 @@ as opt-in.
 
 | Option | Effect |
 | --- | --- |
-| `cmpId` | The CMP ID written into the TC String: `490` for a hosted Inth project |
 | `cmpVersion` | The CMP version `__tcfapi` reports |
 | `vendors` | Limits the vendor list to these vendor IDs |
 | `publisherCountryCode` | Publisher country written into the TC String |

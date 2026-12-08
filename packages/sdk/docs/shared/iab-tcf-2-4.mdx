@@ -1,19 +1,11 @@
-## Which CMP ID to use
+## CMP ID
 
-Every TC String names the CMP that wrote it. Inth's legal entity, Consent
-Management Inc., is registered with IAB Europe as a CMP under CMP ID 490. The
+Every TC String names the CMP that wrote it. The Inth SDKs write Inth's CMP ID,
+490, into every TC String. Inth's legal entity, Consent Management Inc., is
+registered with IAB Europe under that ID. The
 [IAB Europe CMP list](https://iabeurope.eu/cmp-list/) shows it under the name
-Consent Management Inc.
-
-- **With a hosted Inth project.** Inth operates the CMP under ID 490. Your
-  project sends 490 with each IAB policy, and Inth writes it into every TC
-  String. You do not need a CMP ID of your own. Where a component or function
-  requires `cmpId`, pass `490`.
-- **With IAB policies from your own backend.** Inth's registration covers
-  Inth's hosted service. If you serve IAB policies without an Inth project,
-  you operate the CMP. Register with IAB Europe at
-  [register.consensu.org/CMP](https://register.consensu.org/CMP) and pass the
-  ID it assigns. Never ship a demo CMP ID.
+Consent Management Inc. Your Inth project supplies the ID, so you do not set
+one.
 
 ## How the preference centre shows features
 
