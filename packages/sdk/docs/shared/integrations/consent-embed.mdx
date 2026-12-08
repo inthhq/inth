@@ -8,7 +8,7 @@ group: integrations
 
 Create `src/embed-config.ts` with the values from this page, then pick your framework. Keep your existing [consent setup](/docs/frameworks), policy, and preferences UI. None of these examples create a second consent provider.
 
-<Tabs items={['Next.js', 'TanStack Start', 'React', 'Nuxt', 'Vue', 'Astro', 'Svelte', 'SvelteKit', 'Angular', 'HTML', 'JavaScript']}>
+<Tabs items={['Next.js', 'TanStack Start', 'React', 'Nuxt', 'Vue', 'Astro', 'Svelte', 'SvelteKit', 'Solid', 'Angular', 'HTML', 'JavaScript']}>
   <Tab value="Next.js">
     Render this component inside your existing consent boundary or provider:
 
@@ -242,6 +242,31 @@ Create `src/embed-config.ts` with the values from this page, then pick your fram
     ```
 
     `ConsentGate` waits until the browser mounts and the category is allowed. Its default placeholder opens preferences, and revocation removes the iframe.
+  </Tab>
+
+  <Tab value="Solid">
+    Render this component inside your existing `InthProvider`:
+
+    {/* example: fragment */}
+
+    ```tsx title="src/consent-embed.tsx"
+    import { ConsentGate } from '@inth/solid';
+    import { embedCategory, embedURL, embedTitle, embedAspectRatio } from './embed-config';
+
+    export const ConsentEmbed = () => (
+      <ConsentGate category={embedCategory}>
+        <iframe
+          src={embedURL}
+          title={embedTitle}
+          loading="lazy"
+          allowfullscreen
+          style={{ width: '100%', 'aspect-ratio': embedAspectRatio, 'min-height': '200px', border: 0 }}
+        />
+      </ConsentGate>
+    );
+    ```
+
+    `ConsentGate` keeps the iframe unmounted while permission is denied and removes it on revocation.
   </Tab>
 
   <Tab value="Angular">

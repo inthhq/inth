@@ -1,0 +1,61 @@
+---
+title: ConsentWidget
+description: Render Inth category switches and save buttons inline on a Solid 2 privacy settings page with ConsentWidget.
+group: frameworks
+---
+
+Put consent controls in the flow of a privacy or account settings page with `ConsentWidget`.
+
+## Add the widget to your settings page
+
+Import `ConsentWidget` from `@inth/solid` or `@inth/solid/consent-widget` and render it on the page:
+
+<include src="../../../shared/examples/solid/components-consent-widget.mdx" />
+
+Render it below `InthProvider`, and keep `ConsentBanner` mounted so visitors on other routes still see the prompt.
+
+## What ConsentWidget renders
+
+`ConsentWidget` renders the preference controls inline. From top to bottom:
+
+- Under an opt-out policy, a sale-and-sharing block. Before the visitor opts out, it holds an opt-out button that records the opt-out in one press, with no Save step. Once an opt-out is held, it shows a status line (`role="status"`), the receipt, and an opt-back-in link. The link is absent while Global Privacy Control holds the opt-out.
+- One row per category the policy offers, each with a switch and an expandable description.
+- A footer with the policy's rights links and its actions, in the policy's groups and order.
+
+Switches stage a choice. Nothing is recorded until the visitor presses Save, Accept All, or Reject All.
+
+The widget renders nothing before the visitor's policy resolves, or when the policy offers no consent UI. It does not open or close any other surface.
+
+## Props
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `noStyle` | `boolean` | The provider's `noStyle` | Drops the stock classes from the widget and its parts. |
+| `disableAnimation` | `boolean` | The provider's `disableAnimation` | Turns animations off. |
+| `uiSource` | `string` | `'widget'` | UI source recorded with a choice made here. |
+| `useProvider` | `boolean` | `true` | Gives the widget's parts its own `noStyle` and `disableAnimation`. `false` leaves the surrounding theme settings in place. |
+
+## Compose the parts
+
+`ConsentWidget` carries its parts as properties. Rebuild the layout from them when you need your own order or extra markup:
+
+<include src="../../../shared/examples/solid/components-consent-widget-parts.mdx" />
+
+`ConsentWidget.Root` shares one draft with the switches and buttons below it. `ConsentWidget.Accordion` does not hold its own open state, so pass `value` and `onValueChange`. `ConsentWidget.PolicyActions` takes `renderAction` to draw one action yourself. Return `undefined` to keep the stock button.
+
+## Accessibility
+
+Each switch is a `button` with `role="switch"` and `aria-checked`, named after its category. The sale-and-sharing block is a `section` labeled by its heading. Footer actions are native buttons. Place a heading above the widget as shown.
+
+## Style the widget
+
+The provider's `components.manager` option binds attributes to the widget's `root`, `optOut`, `optOutStatus`, `footer`, and `actionGroup`. `components.accordion` and `components['accordion-item']` target the rows, and `components.switch` the switches. See [component parts](/docs/customization/slots) and [Customize](/docs/frameworks/solid/customize).
+
+## Verify
+
+Open the page with the widget in a private window. Turn **Analytics** on and click Save. Reload and confirm the switch stays on and analytics scripts load. Turn it off and save to confirm the page reloads without them.
+
+## Next steps
+
+- [ConsentBanner](/docs/frameworks/solid/components/consent-banner): render the consent prompt and reopened settings.
+- [Hooks](/docs/frameworks/solid/hooks): build a preference form from your own markup.

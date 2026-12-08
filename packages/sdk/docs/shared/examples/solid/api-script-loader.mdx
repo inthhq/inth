@@ -1,0 +1,17 @@
+{/* Generated from internals/doc-snippets/solid/src/api-tenant-analytics.tsx (docs:api-script-loader) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="src/tenant-analytics.tsx"
+import { posthog } from '@inth/integrations/posthog';
+import { useScriptLoader } from '@inth/solid';
+import type { JSX } from '@solidjs/web';
+
+export const TenantAnalytics = (props: {
+	children?: JSX.Element;
+	projectKey: string;
+}) => {
+	// Registers with the provider's one loader. The script loads while
+	// analytics is allowed, follows the prop, and leaves with this component.
+	useScriptLoader(() => [posthog({ id: props.projectKey })]);
+	return props.children;
+};
+```

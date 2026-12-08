@@ -1,0 +1,94 @@
+---
+title: ConsentBannerTrigger
+description: Add a floating, draggable button or toolbar to a Solid 2 app that reopens Inth consent settings.
+group: frameworks
+---
+
+Add a floating button so visitors can reopen their privacy choices from any page.
+
+## Add the trigger inside InthProvider
+
+Place `ConsentBannerTrigger` once inside `InthProvider`, next to the banner from the [quickstart](/docs/frameworks/solid/quickstart):
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx"
+import { ConsentBannerTrigger } from '@inth/solid';
+
+// Inside the InthProvider from your quickstart, next to ConsentBanner:
+<ConsentBannerTrigger showWhen="after-consent" />;
+```
+
+`showWhen="after-consent"` hides the button while a choice or notice is owed and shows it after the visitor responds, so the banner and the trigger never share a corner. The default, `always`, shows the button whenever the settings are closed.
+
+`InthProvider` has no option that renders the trigger for you. Mount the component.
+
+## What ConsentBannerTrigger renders
+
+`ConsentBannerTrigger` renders a native `button` at the end of `document.body`, fixed to a corner of the viewport. A press reopens [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner) in settings, or `IABConsentBanner` under an IAB TCF policy. The visitor can drag it to any corner.
+
+The trigger stays hidden before the visitor's policy resolves, while the settings or an opt-out confirmation are open, and when the policy offers no settings.
+
+## Props
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `icon` | `'branding' \| 'fingerprint' \| 'settings' \| JSX.Element` | `'branding'` | Icon inside the button. |
+| `defaultPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | `'bottom-right'` | Corner the button starts in. |
+| `persistPosition` | `boolean` | `true` | Saves the corner the visitor dragged it to in `localStorage` under `inth-trigger-position`. |
+| `showWhen` | `'always' \| 'after-consent' \| 'never'` | `'always'` | When the button shows. `after-consent` waits until no choice or notice is owed. |
+| `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | Button size. |
+| `class` | `JSX.ClassValue` | | A class for the button. |
+| `noStyle` | `boolean` | The provider's `noStyle` | Drops the stock classes. |
+| `onClick` | `() => void` | | Runs on a press, before the settings open. |
+| `onPositionChange` | `(position: CornerPosition) => void` | | Runs with the corner the trigger moved to. |
+
+## Compose the parts
+
+`ConsentBannerTrigger` carries `Root`, `Button`, `Icon`, and `Text` as properties. Compose them to add a visible label:
+
+<include src="../../../shared/examples/solid/components-consent-banner-trigger-parts.mdx" />
+
+`Root` takes `defaultPosition`, `persistPosition`, `showWhen`, `onClick`, and `onPositionChange`. `Button` takes `size`, `class`, and `noStyle`.
+
+## Add your own actions with a toolbar
+
+`ConsentBannerTriggerToolbar` puts your controls beside the privacy trigger. It always holds one built-in preferences action, so pass only your own controls in `actions`:
+
+<include src="../../../shared/examples/solid/components-consent-banner-trigger-toolbar.mdx" />
+
+Each action needs a stable `id`, an accessible `label`, an `icon`, and `onSelect`. Use `pressed` for toggles and `disabled` for unavailable controls.
+
+Your actions always render. `showWhen` controls only the built-in preferences action, and the toolbar renders nothing only when it has no visible item.
+
+### Toolbar props
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `actions` | `ConsentBannerTriggerToolbarAction[]` | `[]` | Your actions, shown beside the preferences action. |
+| `preferences` | `ConsentBannerTriggerToolbarPreferences` | `{}` | Overrides for the built-in action: `icon`, `onSelect`, `class`, and `style`. |
+| `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | Layout direction, and which arrow keys move focus. |
+| `defaultPosition` | `CornerPosition` | `'bottom-right'` | Corner the toolbar starts in. |
+| `persistPosition` | `boolean` | `true` | Saves the dragged corner. |
+| `showWhen` | `'always' \| 'after-consent' \| 'never'` | `'always'` | When the built-in preferences action shows. |
+| `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | Size of each item. |
+| `class`, `style` | | | A class and inline styles for the toolbar. |
+| `noStyle` | `boolean` | The provider's `noStyle` | Drops the stock classes. |
+| `onPositionChange` | `(position: CornerPosition) => void` | | Runs with the corner the toolbar moved to. |
+
+## Accessibility and styling
+
+The trigger's `aria-label` is the `trigger.label` text from the visitor's policy. Change it in your project's translations, not in code. Its icon is hidden from assistive technology.
+
+The toolbar has `role="toolbar"` and one tab stop. The arrow keys along its orientation, Home, and End move focus between items. The built-in action carries `data-right="opt-out"` when the policy has opt-out rights, and `data-right="preferences"` otherwise.
+
+The provider's `components.trigger` option binds attributes to `root`, `icon`, and `text`, and to `toolbar`, `toolbarItem`, and `toolbarIcon` on the toolbar. With `noStyle`, target `data-corner`, `data-dragging`, and `data-snapping` on the toolbar element.
+
+## Verify
+
+Load a page under a policy with a prompt and answer the banner. Confirm the button appears in the configured corner, reopens the banner in settings when clicked, and hides while the settings are open. Drag it to another corner, reload, and confirm it stays there.
+
+## Next steps
+
+- [PrivacyChoicesLink](/docs/frameworks/solid/components/privacy-choices-link): render an inline footer link instead.
+- [Customize](/docs/frameworks/solid/customize): style the trigger's parts.

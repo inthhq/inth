@@ -1,0 +1,67 @@
+---
+title: Scripts
+description: Load vendor scripts by consent category in a Solid 2 app, send consent-checked events, and handle revocation.
+group: frameworks
+---
+
+Load vendor scripts in a Solid app only while their consent category is allowed, and clean up when a visitor withdraws consent.
+
+## Register vendor scripts
+
+A consent banner does not stop `<script>` tags in `index.html` or vendor SDKs you start yourself. Remove those loaders and pass helpers from `@inth/integrations` to `InthProvider` through `options.scripts`. The [quickstart](/docs/frameworks/solid/quickstart) registers PostHog in `src/consent.tsx`:
+
+<include src="../../shared/examples/solid/consent.mdx" />
+
+Each helper sets its own category and a stable `id`. `scripts` is a live option, so passing a new array adds and removes scripts on the running loader. See [integrations](/docs/integrations/overview) for the built-in helpers and [custom integrations](/docs/integrations/building-integrations) for a vendor without one.
+
+## What happens when consent changes
+
+- **Allowed.** Inth loads the script or starts its SDK the first time its category is allowed.
+- **Denied later.** Inth removes the script element. Code that already ran keeps running in memory, so the provider reloads the page after a save revokes a granted category. Set `reloadOnConsentRevoked: false` only if every gated vendor stops cleanly on its own, or run cleanup first with [`onBeforeConsentRevocationReload`](/docs/frameworks/solid/callbacks#before-a-revocation-reload).
+- **`alwaysLoad` helpers.** Helpers such as Google Consent Mode load before consent and forward the visitor's state to the vendor. Check each vendor guide so you know which requests fire before consent.
+
+## Register scripts from a component
+
+For a script a component learns at runtime, such as a tenant's tag or a script one route needs, call `useScriptLoader()`:
+
+<include src="../../shared/examples/solid/api-script-loader.mdx" />
+
+The scripts join the provider's one loader, so a script never loads twice. Pass an accessor, as the example does, and the loader follows the prop. The returned handle has `updateScripts(next)` to replace the scripts, `getLoadedScriptIds()`, and `dispose()` to remove them before the component goes. Revoking consent reloads the page the same way it does for provider scripts.
+
+## Embeds and other requests
+
+`scripts` covers code Inth loads for you. For other third-party requests:
+
+- [Embeds](/docs/frameworks/solid/embeds) blocks iframes with `ConsentGate` or the iframe blocker.
+- [Network blocker](/docs/frameworks/solid/network-blocker) holds matching `fetch` and XHR calls until their category is allowed.
+
+## Clear stored data after revocation
+
+Removing a script does not delete the cookies or storage entries it wrote. Add `clearOnRevocation` to the provider options to delete each category's entries when it is denied. See [clear on revocation](/docs/frameworks/solid/clear-on-revocation).
+
+## Let visitors turn off one vendor
+
+To let a visitor allow a category and still switch off one vendor inside it, pass `vendors` to the provider options. Helpers from `@inth/integrations` already carry their vendor slug. See [vendor consent](/docs/frameworks/solid/vendor-consent).
+
+## Add a CSP nonce
+
+Under a Content Security Policy, allow each vendor's script host in `script-src`, or pass `nonce` in the provider options. Inth stamps it on every `<script>` the loader creates.
+
+## Send your own analytics events
+
+`useEventDispatcher()` returns the provider's event dispatcher. It checks consent each time it sends, so a revoked category stops the next event. Call `pageview` from an effect that tracks your router's path:
+
+<include src="../../shared/examples/solid/api-analytics-events.mdx" />
+
+`track` sends to every registered script that has an event API and drops events while `analytics` is denied. `pageview` sends only to the integrations listed in `pageviews`, and the first call records the initial path without sending. Every dispatcher under one provider shares one pageview history, so a component that mounts again does not replay a navigation. See [send events only to allowed integrations](/docs/integrations/overview#send-events-only-to-allowed-integrations).
+
+## Check the scripts
+
+Open DevTools Network in a private window, filter by each vendor's domain, and reload.
+
+1. Before a choice under an opt-in policy, no vendor script loads.
+2. Allow one category. Only that category's vendors load.
+3. Turn the category off. The page reloads with the vendor absent.
+4. Reload again. The rejection holds.
+
+[Verify consent](/docs/guides/verify-consent) has the full checklist.

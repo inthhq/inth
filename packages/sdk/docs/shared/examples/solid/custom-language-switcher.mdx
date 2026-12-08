@@ -1,0 +1,33 @@
+{/* Generated from internals/doc-snippets/solid/src/custom-language-switcher.tsx (docs:custom-language-switcher) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="src/language-switcher.tsx"
+import { useOverrides, useSetLanguage } from '@inth/solid';
+import { For } from 'solid-js';
+
+const languages = [
+	{ code: 'en', label: 'English' },
+	{ code: 'de', label: 'Deutsch' },
+];
+
+export const LanguageSwitcher = () => {
+	const setLanguage = useSetLanguage();
+	const overrides = useOverrides();
+
+	return (
+		<For each={languages}>
+			{(language) => (
+				<button
+					type="button"
+					// Unset until a language is chosen here or in `overrides`.
+					aria-pressed={
+						overrides().language === language.code ? 'true' : 'false'
+					}
+					onClick={() => setLanguage(language.code)}
+				>
+					{language.label}
+				</button>
+			)}
+		</For>
+	);
+};
+```

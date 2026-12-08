@@ -1,0 +1,48 @@
+---
+title: Components
+description: Reference for every Inth Solid component, its import path, and which ones to mount inside InthProvider.
+group: frameworks
+---
+
+Every `@inth/solid` component reads the consent runtime from the nearest [`InthProvider`](/docs/frameworks/solid/components/inth-provider) and renders its own `<style>` elements.
+
+## Component reference
+
+| Component | What it renders |
+| --- | --- |
+| [`InthProvider`](/docs/frameworks/solid/components/inth-provider) | The consent runtime for the components and hooks below it. It renders no banner of its own. |
+| [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner) | Consent prompt and reopened settings. |
+| [`ConsentWidget`](/docs/frameworks/solid/components/consent-widget) | Inline category switches and save buttons for a privacy page. |
+| [`PrivacyChoicesLink`](/docs/frameworks/solid/components/privacy-choices-link) | Policy-labeled footer link, with the opt-out icon where the policy asks for it, that reopens the banner in settings. |
+| [`ConsentBannerTrigger`](/docs/frameworks/solid/components/consent-banner-trigger) | Floating, draggable button that reopens the banner in settings. |
+| [`ConsentGate`](/docs/frameworks/solid/components/consent-gate) | Its children while a category is allowed, otherwise a placeholder. |
+| [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) | Folding IAB TCF banner and preference center, from `@inth/solid/iab`. |
+
+Import every component except `IABConsentBanner` by name from `@inth/solid`:
+
+{/* example: fragment */}
+
+```tsx
+import { ConsentGate, PrivacyChoicesLink } from '@inth/solid';
+```
+
+Each component also has an entry of its own:
+
+| Entry | Exports |
+| --- | --- |
+| `@inth/solid/consent-banner` | `ConsentBanner`, `useBannerCopy` |
+| `@inth/solid/consent-widget` | `ConsentWidget` |
+| `@inth/solid/privacy-choices-link` | `PrivacyChoicesLink` |
+| `@inth/solid/panel-trigger` | `ConsentBannerTrigger`, `ConsentBannerTriggerToolbar`, and the trigger parts |
+| `@inth/solid/consent-gate` | `ConsentGate` and its parts |
+| `@inth/solid/iab` | `IABConsentBanner`, `useHeadlessIABConsentUI` |
+
+## Mount the surfaces yourself
+
+`InthProvider` does not pick surfaces for you. Render `ConsentBanner` once inside it, as the [quickstart](/docs/frameworks/solid/quickstart#mount-the-provider) does, and add `PrivacyChoicesLink` or `ConsentBannerTrigger` so visitors can reopen their choices. Under IAB TCF, add [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) next to it.
+
+Mount each surface once. Two `ConsentBanner` components show two banners.
+
+## Building blocks
+
+`@inth/solid` also exports smaller parts for your own consent markup: `ConsentButton`, `ConsentSwitch`, `ConsentActions`, `ConsentLink`, `ConsentTag`, `ConsentBrandingIcon`, `ConsentTheme`, and `OptOutConfirmation`. Unstyled primitives such as the accordion, dialog, switch, and tabs come from `@inth/solid/primitives`. To read and change consent without the stock components, use the [hooks](/docs/frameworks/solid/hooks).

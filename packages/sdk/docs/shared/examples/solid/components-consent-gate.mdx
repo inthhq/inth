@@ -1,0 +1,24 @@
+{/* Generated from internals/doc-snippets/solid/src/components-consent-gate.tsx (docs:components-consent-gate) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="src/map-embed.tsx"
+import { ConsentGate, PrivacyChoicesLink } from '@inth/solid';
+
+export const MapEmbed = () => (
+	<ConsentGate
+		category="functionality"
+		class="map-embed"
+		placeholder={
+			<>
+				<p>Allow functional cookies to load this map.</p>
+				<PrivacyChoicesLink />
+			</>
+		}
+	>
+		<iframe
+			src="https://www.google.com/maps/embed?pb=your_embed_id"
+			title="Map of our office"
+			loading="lazy"
+		/>
+	</ConsentGate>
+);
+```

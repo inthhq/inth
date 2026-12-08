@@ -1,0 +1,41 @@
+---
+title: IAB TCF
+description: Turn on IAB TCF in a Solid 2 app with InthProvider's iab option and render IABConsentBanner from @inth/solid/iab.
+group: frameworks
+---
+
+Turn on IAB TCF in a Solid app so visitors under an IAB policy get the folding `IABConsentBanner` and `window.__tcfapi`.
+
+## Turn on IAB TCF
+
+IAB TCF is off by default. Pass `iab` in the `InthProvider` options, where an empty object is enough, and render `IABConsentBanner` from `@inth/solid/iab` next to `ConsentBanner`:
+
+<include src="../../shared/examples/solid/custom-iab.mdx" />
+
+Keep both banners. `ConsentBanner` answers opt-in and opt-out policies and stays hidden under an IAB policy. `IABConsentBanner` shows only when the visitor's policy has the `iab-tcf` adapter, and the footer link reopens it with the preference centre unfolded. Both render their own `<style>` elements, so there is no stylesheet to import.
+
+Set your CMP ID and vendors in your Inth project. When a visitor's policy uses IAB TCF, Inth loads `@inth/sdk/iab` and installs `__tcfapi`. Other visitors never download it. Save stays disabled until the Global Vendor List has loaded.
+
+The provider reads `iab` once, when it mounts. Unset, `false`, and `{ enabled: false }` all leave IAB off.
+
+If a visitor matches a policy with an `iab-tcf` adapter while `iab` is off, Inth throws `IABUnavailableError` (`INTH_IAB_UNAVAILABLE`) as an uncaught error, and the visitor gets no banner. Turn `iab` on or remove the IAB TCF adapter from that policy. See [the troubleshooting entry](/docs/frameworks/solid/troubleshooting#the-console-shows-iabunavailableerror).
+
+[`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) lists the component's props. For your own IAB markup, `useHeadlessIABConsentUI()` from `@inth/solid/iab` returns the banner state and the accept, reject, and save actions. To read the result, use `useTCString()`, `useVendorConsent()`, and `usePurposeConsent()` from `@inth/solid`. See [hooks](/docs/frameworks/solid/hooks).
+
+## Restrict how vendors use a purpose
+
+Publisher restrictions override a vendor's declared legal basis for a purpose. Set them in `iab`, and replace the placeholder vendor IDs with vendors from your list whose declarations allow each restriction:
+
+<include src="../../shared/examples/solid/custom-iab-restrictions.mdx" />
+
+`iab` also takes `cmpId`, `cmpVersion`, `publisherCountryCode`, a `vendors` allowlist, `customVendors`, and `additionalConsent`. Fields you leave out come from your Inth policy.
+
+<include src="../../shared/iab-publisher-restrictions.mdx" />
+
+<include src="../../shared/iab-additional-consent.mdx" />
+
+<include src="../../shared/iab-tcf-2-4.mdx" />
+
+## Verify IAB consent
+
+Load the app under your IAB policy and check that the IAB banner appears. Accept or reject, then run `__tcfapi('getTCData', 2, console.log)` in the browser console. The logged object has `gdprApplies: true` and a `tcString`.

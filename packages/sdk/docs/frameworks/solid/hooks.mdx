@@ -1,0 +1,194 @@
+---
+title: Hooks
+description: Reference for every @inth/solid hook that reads consent state, records choices, or runs a consent module in Solid 2.
+group: frameworks
+---
+
+Read consent state and record visitor actions in Solid components with the hooks `@inth/solid` exports.
+
+## How the hooks behave
+
+Call hooks in a component rendered inside [`InthProvider`](/docs/frameworks/solid/components/inth-provider). Outside one they throw `inth: no kernel in context. Wrap your app with <InthProvider options={...}> from @inth/solid.`
+
+- A hook that reads state returns a Solid `Accessor`. Call it where you read the value, as in `useConsent('analytics')()`.
+- A hook that acts returns a plain function.
+- An argument that can change takes a `MaybeAccessor<T>`, a value or an accessor of one. Pass `() => props.category` to follow a prop.
+
+<include src="../../shared/examples/solid/api-consent-status.mdx" />
+
+Gate content with `Show`, so the gated children are not created until the category is allowed. For iframes use [`ConsentGate`](/docs/frameworks/solid/components/consent-gate), and for vendor scripts use [`scripts`](/docs/frameworks/solid/scripts).
+
+## Permission or recorded choice
+
+`useConsent()` and `useHas()` answer whether code may run right now. Under an opt-out policy a category can be allowed before the visitor acts, and Global Privacy Control can deny a category the visitor allowed.
+
+`useExplicitChoice()` answers what the visitor decided. It stays `null` until the visitor accepts, rejects, or saves. Page loads never change it, and dismissing a notice does not set it.
+
+Never record a choice for the visitor because a permission is `true`. See [a permission is not a recorded choice](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
+
+## Before the policy resolves
+
+The provider starts with every optional category denied and no recorded choice. The hooks update once the browser reads stored choices and resolves the policy. Until then `useHasConsentPolicy()()` is `false` and `useSnapshot()().policyPending` is `true`.
+
+## Read permissions
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useConsent(category)` | `Accessor<boolean>` | Read one category's current permission. |
+| `useConsents()` | `Accessor<ConsentState>` | Read every category's current permission. |
+| `useEffectivePermissions()` | `Accessor<ConsentState>` | Read the same values as `useConsents()`. |
+| `useHas(target)` | `Accessor<boolean>` | Check a purpose (`'analytics'`), `{ service }`, or `{ service, operation }`. |
+| `useVendorAllowed(id)` | `Accessor<boolean>` | Check one vendor, the same as `useHas({ service: id })`. An ID nothing declares returns `false` and logs a warning in development. |
+| `useExplicitChoice()` | `Accessor<ExplicitChoice \| null>` | Read what the visitor decided. |
+| `useNoticeDismissal()` | `Accessor<NoticeDismissal \| null>` | Check whether the visitor dismissed a notice. |
+| `usePrivacySignals()` | `Accessor<{ gpc }>` | Read whether Global Privacy Control was detected, overridden, and applied. |
+| `useRestrictions()` | Accessor of the restrictions | See why a policy or privacy signal limits a permission. |
+
+`category`, `target`, and `id` each take a value or an accessor.
+
+## Read the policy and what to show
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useHasConsentPolicy()` | `Accessor<boolean>` | Check that a policy has resolved. |
+| `useHasConsentUI()` | `Accessor<boolean>` | Check whether the policy gives the stock UI anything to show. |
+| `useHasConsentPreferences()` | `Accessor<boolean>` | Check whether to render a preferences control. |
+| `usePromptRequirement()` | `Accessor<{ kind }>` | Read whether the policy still requires a `'choice'`, a `'notice'`, or `'none'`. |
+| `usePromptKind()` | `Accessor<'none' \| 'notice' \| 'choice'>` | Read the first layer of the current consent view. `'none'` before a policy arrives. |
+| `useActiveUI()` | `Accessor<'none' \| 'banner' \| 'dialog' \| null>` | Read which surface is open. |
+| `useModel()` | `Accessor<'iab' \| 'policies' \| null>` | Tell an IAB TCF policy from any other. `null` before a policy arrives. |
+| `usePolicyCategories()` | `Accessor<readonly AllConsentNames[]>` | List the purposes the resolved policy declares. |
+| `useLocation()` | `Accessor<LocationResponse \| null>` | Read the location the policy resolved for. |
+| `useOverrides()` | `Accessor<KernelOverrides>` | Read the `country`, `region`, `language`, and `gpc` overrides. |
+| `useUser()` | `Accessor<KernelUser \| null>` | Read the identified user. |
+| `useBranding()` | `Accessor<KernelBranding>` | Read the active branding identifier. |
+| `useExperiment()` | `Accessor<ExperimentAssignment \| null>` | Read the presentation experiment arm this visitor runs. |
+| `useSnapshot()` | `Accessor<ConsentSnapshot>` | Read any snapshot field. A narrower hook updates less often. |
+
+## Record a choice
+
+Render this component inside your `InthProvider`:
+
+<include src="../../shared/examples/solid/api-reject-button.mdx" />
+
+This is one action, not a policy-aware banner. Use the stock components for a complete prompt, and never call save on mount to store state derived from permissions.
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useSaveConsents()` | `(input?, context?) => Promise<SaveResult>` | Record `'all'`, `'none'`, or explicit values such as `{ analytics: true }`. Resolves `{ ok }` once Inth responds. |
+| `useDismissNotice()` | The kernel's `dismissNotice` command | Acknowledge a notice. It grants nothing. |
+| `useOptOut()` | `(context?) => Promise<OptOutResult>` | Record an opt-out in one step and open the confirmation view. Under a policy without an opt-out right it opens the preference dialog. |
+| `useSetActiveUI()` | `(ui) => void` | Open `'banner'` or `'dialog'`, or close both with `'none'`. |
+| `useSetLanguage()` | `(code: string) => void` | Switch the consent language and load its wording. |
+| `useSetOverrides()` | `(input: KernelOverrides) => void` | Apply `country`, `region`, `language`, or `gpc` overrides. |
+| `useIdentify()` | The kernel's `identify` command | Attach `{ externalId, identityToken }` to the session. |
+| `useInit()` | The kernel's `init` command | Resolve the policy again. |
+| `useSubscribeToConsentChanges()` | `(listener) => () => void` | Run a listener with the new permissions on each change. Call the returned function to unsubscribe. |
+| `useRegisterConsentCategories()` | `(categories) => void` | Register categories your own scripts or frames use. |
+
+For app-wide events, use [callbacks](/docs/frameworks/solid/callbacks).
+
+## Read opt-out state
+
+`useOptOutState()` returns an `Accessor<OptOutState>`. The object keeps its identity while nothing in it changes.
+
+<include src="../../shared/opt-out-state-fields.mdx" />
+
+## Build a preference form
+
+`useConsentDraft()` holds the switches of a preference form apart from the recorded choice. Nothing is recorded until `save()` runs.
+
+<include src="../../shared/examples/solid/api-preference-form.mdx" />
+
+`useConsentDraft()` returns an `Accessor<ConsentDraftHandle>`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `values` | `ConsentState` | The value each category shows, with staged edits applied. |
+| `displayedCategories` | `readonly AllConsentNames[]` | Categories the policy lets the visitor choose, in display order. |
+| `vendors` | `Record<string, boolean>` | One value per declared vendor. Empty under an `iab` policy. |
+| `isDirty` | `boolean` | `true` while any value differs from the recorded choice. |
+| `isStale` | `boolean` | `true` when the policy or the displayed categories changed under unsaved edits. |
+| `set(category, value)` | `void` | Stage one category. `necessary` and categories not displayed are ignored. |
+| `update(patch)` | `void` | Stage several categories. |
+| `setVendor(id, granted)` | `void` | Stage one vendor. Ignored for a vendor that is not declared or is `disabled`. |
+| `acceptAll()` | `void` | Stage every displayed category and every vendor on. |
+| `rejectAll()` | `void` | Stage every displayed category off. |
+| `save()` | `Promise<SaveResult>` | Record the draft. Resolves `{ ok: false }` for a stale draft. |
+| `reset()` | `void` | Discard staged edits and show the recorded choice. |
+
+`useVendorDraft()` returns an accessor of the vendor part of the same draft: `vendors`, `setVendor`, `isDirty`, `isStale`, `save`, and `reset`. It changes only when the vendor map or a flag does. See [vendor consent](/docs/frameworks/solid/vendor-consent#build-your-own-vendor-switch).
+
+Each component that calls a draft hook gets its own draft. To share one draft between switches and a save button in different components, wrap them in `ConsentDraftProvider` from `@inth/solid`. A nested `ConsentDraftProvider` shares the outer draft unless you give it `initial`.
+
+## Read the consent view
+
+These hooks read the live policies session for custom consent UI. Each returns `null` or `undefined` before the policy arrives.
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useConsentSession()` | `Accessor<SolidConsentSession \| null>` | Reach the live session. |
+| `useConsentView()` | `Accessor<SurfaceEnvelope \| null>` | Read the current consent view and its controls. |
+| `useSessionSurface()` | `Accessor<SessionSurface \| null>` | Read the surface the stock components render from. |
+| `useText(slot)` | `Accessor<SurfaceLabel \| null>` | Read one wording slot, formatted. |
+| `useControl(id)` | `Accessor<SessionControl \| undefined>` | Read one control with its `label`, `checked`, `press()`, and a `ref` to bind your element. |
+| `useTranslations()` | `Accessor<Translations>` | Read the full translation set, with default wording under any missing key. |
+| `useConsentTextDirection()` | `Accessor<'ltr' \| 'rtl'>` | Set `dir` on a custom surface to match the consent language. |
+
+`useEnvelope` and `useFirstLayer` are deprecated names for `useConsentView` and `usePromptKind`.
+
+## Read the presentation
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useResolvedPresentation()` | `Accessor<ConsentPresentation \| undefined>` | Read `options.presentation` with the assigned experiment arm merged over it. |
+| `usePromptPresentation()` | `Accessor<PromptPresentation>` | Read the first-layer part of the presentation. |
+| `usePreferencesPresentation()` | `Accessor<PreferencesPresentation>` | Read the preferences part of the presentation. |
+| `useResolvedTheme()` | `Accessor<Theme \| undefined>` | Read `options.theme` with the experiment arm's theme merged over it. |
+
+## Run a consent module from a component
+
+The provider already runs these modules from its options. Use a hook when a component decides the input at runtime.
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useScriptLoader(scripts, options?)` | `{ updateScripts, getLoadedScriptIds, dispose }` | Register scripts with the provider's loader for the life of the component. See [scripts](/docs/frameworks/solid/scripts#register-scripts-from-a-component). |
+| `useEventDispatcher(options?)` | `{ track, pageview }` | Send consent-checked events to registered scripts. See [scripts](/docs/frameworks/solid/scripts#send-your-own-analytics-events). |
+| `useNetworkBlocker(options)` | `{ updateRules, setEnabled, dispose }` | Hold matching `fetch` and XHR calls from one component down. See [network blocker](/docs/frameworks/solid/network-blocker#block-from-one-component). |
+| `useIframeBlocker(options?)` | `{ processAllIframes, dispose }` | Run an iframe blocker when the provider's is off, or reconcile iframes by hand. |
+| `usePersistence(options?)` | `{ hydrate, reconcile, clear, dispose }` | Run the storage module with your own `storageConfig`, `sync`, `skipHydration`, or `now`. |
+
+`scripts` and each `options` argument take a value or an accessor. `useScriptLoader` reads its `options` once.
+
+## Match the stock UI behavior
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useColorScheme(scheme?)` | `void` | Keep the `inth-dark` class on `<html>` in step with `'light'`, `'dark'`, or `'system'`. |
+| `useFocusTrap(shouldTrap, container, options?)` | `void` | Keep Tab focus inside `container()` while `shouldTrap` is true. |
+| `useScrollLock(shouldLock)` | `void` | Lock page scroll while `shouldLock` is true. |
+| `useReducedMotion()` | `Accessor<boolean>` | Read whether the visitor asked for reduced motion. |
+
+## IAB TCF
+
+These hooks read the IAB state. They return `false` or `null` when IAB is not active. See [IAB TCF](/docs/frameworks/solid/iab).
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useIABEnabled()` | `Accessor<boolean>` | Check whether IAB is active. |
+| `useIABSnapshot()` | `Accessor<KernelIABState \| null>` | Read the full IAB state. |
+| `useVendorConsent(vendorId)` | `Accessor<boolean>` | Read the selection for one IAB vendor. |
+| `usePurposeConsent(purposeId)` | `Accessor<boolean>` | Read the selection for one IAB purpose, 1 to 11. |
+| `useSpecialFeatureOptIn(featureId)` | `Accessor<boolean>` | Read the opt-in for special feature 1 or 2. |
+| `useTCString()` | `Accessor<string \| null>` | Read the latest TC string. |
+
+`useHeadlessIABConsentUI()` from `@inth/solid/iab` returns the state and actions for a custom IAB banner and dialog. `banner`, `dialog`, `iab`, `model`, `activeUI`, and `isIABEnabled` are accessors. `openBanner`, `openDialog`, `closeUI`, `acceptAll`, `rejectAll`, and `savePreferences` are plain functions.
+
+## Trigger hooks
+
+`@inth/solid/panel-trigger` exports two hooks for a custom floating trigger. See [`ConsentBannerTrigger`](/docs/frameworks/solid/components/consent-banner-trigger).
+
+| Hook | Returns | Use it to |
+| --- | --- | --- |
+| `useDraggable(options?)` | `{ corner, isDragging, isSnapping, endsDrag, handlers, dragStyle }` | Make an element draggable between the corners of the viewport. |
+| `useTriggerContext()` | The trigger context | Read the corner, drag state, and `openDialog` inside `ConsentBannerTrigger.Root`. It throws outside one. |

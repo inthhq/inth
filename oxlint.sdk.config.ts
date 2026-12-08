@@ -17,6 +17,14 @@ const nextAppDirectories = [
 	'benchmarks/tw4-test',
 ] as const;
 
+// Solid compiles JSX to DOM calls and runs a component once, so React's
+// render-phase rules do not describe it.
+const solidFiles = [
+	'apps/storybook-solid/**/*.{js,jsx,ts,tsx}',
+	'internals/doc-snippets/solid/**/*.{js,jsx,ts,tsx}',
+	'packages/sdk/solid/**/*.{js,jsx,ts,tsx}',
+] as const;
+
 const nextAppFiles = nextAppDirectories.map(
 	(directory) => `${directory}/**/*.{js,jsx,ts,tsx}`
 );
@@ -274,6 +282,24 @@ export default defineConfig({
 					'integrations/fixed-script-host': 'error',
 					'integrations/no-url-options': 'error',
 					'integrations/no-vendor-callbacks': 'error',
+				},
+			},
+			{
+				files: [...solidFiles],
+				rules: {
+					// A Solid `ref` callback assigns the element to a local variable;
+					// the body runs once, so there is no later render to disagree with.
+					'react/immutability': 'off',
+					// Solid's `class` and lowercase attribute names are React's
+					// unknown properties.
+					'react/no-unknown-property': 'off',
+					// A Solid component body runs once, outside any render phase,
+					// and its `use*` functions follow no call-order rule.
+					'react/purity': 'off',
+					'react/rules-of-hooks': 'off',
+					// React Compiler's unsupported-syntax report; it never compiles
+					// Solid, whose context values carry getters to stay reactive.
+					'react/todo': 'off',
 				},
 			},
 			{

@@ -1,0 +1,106 @@
+---
+title: Customize
+description: Style the Inth consent banner in a Solid 2 app with InthProvider theme tokens, component parts, dark mode, and legal links.
+group: frameworks
+---
+
+Change the colors, fonts, part classes, dark palette, and legal links of the Inth banner in a Solid app through `InthProvider` options.
+
+## Pick the right option
+
+| You want to change | Use |
+| --- | --- |
+| Colors, fonts, radius, spacing, or motion | [`tokens`](#set-theme-tokens) |
+| Banner shape, position, edge style, or blocking | Your policy in the Inth Dashboard |
+| Classes or attributes on one element | [`components`](#style-one-part-of-a-component) |
+| Which button is filled or outlined | [`theme.consentActions`](#style-the-action-buttons) |
+| Light or dark palette | [`colorScheme` and `theme.dark`](#turn-on-dark-mode) |
+| Banner and dialog text | Your policy in the Inth Dashboard |
+| Your own markup | [Hooks](/docs/frameworks/solid/hooks) |
+
+Every option on this page goes in `options` on [`InthProvider`](/docs/frameworks/solid/components/inth-provider).
+
+## A customized setup
+
+This `src/consent.tsx` sets brand tokens and adds a class to the banner card:
+
+<include src="../../shared/examples/solid/custom-theme.mdx" />
+
+## Set theme tokens
+
+`tokens` sets Inth's CSS variables. Write each name without the leading `--`. See [theme tokens](/docs/customization/tokens#token-reference) for the full list.
+
+When it mounts, `InthProvider` writes every token, defaults included, into a `<style id="inth-css-vars">` element in `document.head`. That element lands after your stylesheets, so a plain `:root` rule in your own CSS loses to it. Set values through `tokens` instead.
+
+The provider reads `tokens`, the token fields of `theme`, and `colorScheme` once, when it mounts. Changing them later has no effect.
+
+`theme` takes the same values grouped by kind (`colors`, `dark`, `typography`, `spacing`, `radius`, `shadows`, `motion`) and wins over `tokens` where both set a variable. `defineTheme` from `@inth/solid` only types a theme object. It applies nothing until you pass the object as `theme`.
+
+## Change the banner layout
+
+Set the banner's container (Card, Banner, Pill, or Drawer), position, edge style, and blocking in your policy in the Inth Dashboard, per region or as the site default. [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner) renders the container the policy picks.
+
+## Style one part of a component
+
+`components` puts attributes on a named part of a component. Each part takes any HTML attribute, including `class`, `style`, and `data-*`. Use `class`, not `className`. A `class` you pass is added next to the stock class.
+
+[Component parts](/docs/customization/slots#banner-parts) lists the part keys. The `ConsentGate` placeholder uses `components['consent-gate'].root`, `.title`, and `.button`.
+
+To drop the stock classes and write all the CSS yourself, set `noStyle: true` in the provider options, or pass `noStyle` to one component.
+
+## Style the action buttons
+
+`theme.consentActions` sets how each button role looks. `default` covers every button, `primary` covers the actions your policy marks as primary, and `accept`, `reject`, `customize`, and `dismiss` cover one role each. A role's own entry wins over `primary`, which wins over `default`.
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx (partial)"
+// In the InthProvider options:
+theme: {
+	consentActions: {
+		primary: { variant: 'primary', mode: 'filled' },
+		dismiss: { variant: 'neutral', mode: 'stroke' },
+	},
+},
+```
+
+## Turn on dark mode
+
+Set `colorScheme` to `'light'`, `'dark'`, or `'system'`. Leave it unset to follow a `dark` class on `<html>`, or pass `null` if your app sets the `inth-dark` class itself. Inth has a built-in dark palette, so a `dark` class already turns the banner dark.
+
+Override dark colors with `theme.dark`:
+
+<include src="../../shared/examples/solid/custom-dark-theme.mdx" />
+
+See [dark mode](/docs/customization/dark-mode#configure-colorscheme) for what each `colorScheme` value does.
+
+## Add legal links
+
+Banner and dialog text comes from your policy, so edit it in the Inth Dashboard. The link URLs come from your code. Pass them as `legalLinks`:
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx (partial)"
+// In the InthProvider options:
+legalLinks: {
+	cookiePolicy: { href: '/cookies' },
+	privacyPolicy: { href: '/privacy' },
+},
+```
+
+`ConsentBanner` shows `privacyPolicy` and `cookiePolicy` when they have an `href`. To pick the links, pass `legalLinks` to the component, such as `<ConsentBanner legalLinks={['privacyPolicy']} />`, or `legalLinks={null}` to hide them. See [translations](/docs/frameworks/solid/translations) for languages.
+
+## Other display options
+
+| Option | What it does |
+| --- | --- |
+| `disableAnimation` | Turns off banner and dialog animations. See [motion and animation](/docs/customization/motion). |
+| `noStyle` | Removes the stock classes from every component. |
+| `scrollLock`, `trapFocus` | Lock page scroll and trap focus while the IAB banner or an opt-out confirmation is open. |
+| `consentCategories` | Limits the categories shown in preferences, within what the policy allows. |
+
+`InthProvider` renders no floating button. For one, render [`ConsentBannerTrigger`](/docs/frameworks/solid/components/consent-banner-trigger) inside the provider.
+
+## Check the result
+
+Run `vite` and open the app in a private window. In the Elements panel, find `<style id="inth-css-vars">` in `<head>` and check that it holds your token values. Then open the banner and its settings at a phone width and check button contrast in light and dark.

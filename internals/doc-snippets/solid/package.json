@@ -1,0 +1,17 @@
+{
+	"name": "@inth/doc-snippets-solid",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"check-types": "tsrs --noEmit"
+	},
+	"dependencies": {
+		"@inth/integrations": "workspace:*",
+		"@inth/solid": "workspace:*",
+		"@solidjs/web": "2.0.4",
+		"solid-js": "2.0.4"
+	},
+	"devDependencies": {
+		"tsrs": "catalog:"
+	}
+}

@@ -690,6 +690,64 @@ export default defineDocsConfig({
 					title: 'SvelteKit',
 				},
 				{
+					base: 'solid',
+					children: [
+						{
+							pages: [
+								'scripts',
+								'embeds',
+								'network-blocker',
+								'vendor-consent',
+								'clear-on-revocation',
+							],
+							slug: 'scripts-and-embeds',
+							title: 'Scripts and embeds',
+						},
+						{
+							pages: [
+								'customize',
+								'/customization/tokens',
+								'/customization/dark-mode',
+								'translations',
+							],
+							slug: 'customization',
+							title: 'Customization',
+						},
+						{
+							pages: [
+								'components',
+								'components/inth-provider',
+								'components/consent-banner',
+								'components/consent-widget',
+								'components/privacy-choices-link',
+								'components/consent-banner-trigger',
+								'components/consent-gate',
+								'components/iab-consent-banner',
+							],
+							slug: 'components',
+							title: 'Components',
+						},
+						{
+							pages: ['hooks', 'callbacks'],
+							slug: 'consent-api',
+							title: 'Consent API',
+						},
+						{
+							pages: ['iab', 'gpp'],
+							slug: 'advanced',
+							title: 'Advanced',
+						},
+						{
+							pages: ['troubleshooting', '/guides/verify-consent'],
+							slug: 'verify-and-troubleshoot',
+							title: 'Verify and troubleshoot',
+						},
+					],
+					pages: ['quickstart'],
+					slug: 'solid',
+					title: 'Solid',
+				},
+				{
 					base: 'angular',
 					children: [
 						{

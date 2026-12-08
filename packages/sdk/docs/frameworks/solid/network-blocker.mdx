@@ -1,0 +1,112 @@
+---
+title: Network blocker
+description: Hold fetch and XMLHttpRequest calls in a Solid 2 app until their consent category is allowed, with networkBlocker.
+group: frameworks
+---
+
+Hold `fetch` and `XMLHttpRequest` calls to vendor domains in a Solid app until their consent category is allowed.
+
+## Add rules
+
+Some SDKs already live in your bundle and send beacons or API calls themselves. Load vendor SDKs through [`scripts`](/docs/frameworks/solid/scripts) first, so they do not run at all before consent, and use the network blocker for what is left.
+
+Define the rules in their own file:
+
+<include src="../../shared/examples/solid/api-network-blocker.mdx" />
+
+Pass `networkBlocker` in the provider options in `src/consent.tsx`:
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx (partial)"
+import { networkBlocker } from './network-blocker';
+
+<InthProvider options={{ projectUrl, scripts, networkBlocker }}>
+```
+
+`InthProvider` reads `networkBlocker` once, when it is created.
+
+## Match requests with rules
+
+Each rule names a `domain` and the consent `category` a request needs. The domain also matches its subdomains, so `google-analytics.com` covers `www.google-analytics.com`. `pathIncludes` narrows the rule to paths that contain a substring, and `methods` narrows it to specific HTTP methods.
+
+`category` accepts the same conditions as scripts:
+
+{/* example: fragment */}
+
+```ts
+{
+	category: 'analytics';
+}
+{
+	category: {
+		and: ['analytics', 'marketing'];
+	}
+}
+{
+	category: {
+		or: ['analytics', 'marketing'];
+	}
+}
+```
+
+Add `vendor` to also block the request while the visitor has turned that vendor off. IAB TCF rules use `vendorId` and the `iab*` purpose fields instead.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `rules` | required | The rules described above. |
+| `enabled` | `true` | Set `false` to keep the rules and stop blocking. |
+| `logBlockedRequests` | `true` | Log each blocked request with `console.warn`. |
+| `onRequestBlocked` | none | Called with `{ method, url, rule }` for each blocked request. |
+
+## What a blocked request looks like
+
+The blocker wraps `window.fetch` and `XMLHttpRequest`. A blocked `fetch` resolves to a `451` response with the status text `Request blocked by consent`, and sends nothing over the network. A blocked XHR aborts and fires an `error` event. Requests that match no rule pass through without delay.
+
+## When blocking starts
+
+The provider holds matching requests from the moment it is created, before any child component renders. That covers requests your components send as they mount. The blocker itself loads after mount and decides each held request.
+
+While consent is unknown, a matching request waits instead of failing. Consent stays unknown until the policy loads, which is also when a returning visitor's stored choice takes effect. The blocker then sends allowed requests and blocks denied ones. If the policy fails to load, optional categories stay denied and waiting requests are blocked.
+
+A synchronous XHR cannot wait. Before the blocker loads, a matching one throws `NetworkError` from `send()`.
+
+## Block from one component
+
+`useNetworkBlocker()` runs a blocker for the life of the component that calls it. Use it for rules only one part of the app needs. Prefer the provider option otherwise, because it also covers components rendered before yours.
+
+{/* example: fragment */}
+
+```tsx title="src/checkout.tsx (partial)"
+import { useNetworkBlocker } from '@inth/solid';
+
+const blocker = useNetworkBlocker(() => ({
+	rules: [{ category: 'marketing', domain: props.pixelDomain }],
+}));
+```
+
+Blocking starts when the hook is called, so requests the component's children send as they mount wait too. A change to `rules` or `enabled` applies to the running blocker, and a change to `logBlockedRequests` or `onRequestBlocked` replaces it. The handle has `updateRules(next)`, `setEnabled(enabled)`, and `dispose()`.
+
+If the component is removed before the blocker loads, nothing checked consent for the requests it held, so they fail as blocked: a `451` response for `fetch`, a failed XHR.
+
+## What the network blocker cannot stop
+
+The blocker only sees `fetch` and `XMLHttpRequest` calls made after the provider is created. It cannot stop:
+
+- Code that runs before the provider: inline scripts and third-party tags in `index.html`, and modules that send requests at the top level when they are imported.
+- Code that saved its own reference to `fetch` or `XMLHttpRequest` before the provider was created.
+- `navigator.sendBeacon`, `WebSocket`, `EventSource`, and requests from `<img>`, `<script>`, `<iframe>`, web workers, and service workers.
+
+Keep tracking calls out of that window:
+
+- Send them from an effect or an event handler, never at module top level.
+- Load vendor SDKs through `scripts` so they wait for consent before running.
+- Check `useConsent('analytics')()`, or the category you need, before calling a vendor from your own code. Treat the blocker as a backstop.
+
+## Verify the blocked requests
+
+Open DevTools Network in a private window under an opt-in policy.
+
+1. Before a choice, requests that match a rule do not appear, and the console logs each blocked request.
+2. Allow the rule's category and save. Matching requests fire.
+3. Reject, reload, and confirm they stay absent.

@@ -1,6 +1,6 @@
 {
 	"name": "@inth/nuxt",
-	"version": "1.0.1",
+	"version": "1.0.0",
 	"description": "Nuxt module for Inth cookie consent: banner, consent dialog, preference center, consent route and build-time manifest.",
 	"keywords": [
 		"banner",

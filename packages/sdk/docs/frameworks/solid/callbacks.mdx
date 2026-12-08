@@ -1,0 +1,70 @@
+---
+title: Callbacks
+description: Run Solid code when a visitor records a consent choice, permissions change, a request fails, or a revocation reload starts.
+group: frameworks
+---
+
+Run your own code in a Solid app when a visitor records a choice, effective permissions change, a consent surface appears, a request fails, or a revocation reload is about to run.
+
+## Pass callbacks to the provider
+
+Define the callbacks in their own module:
+
+<include src="../../shared/examples/solid/api-callbacks.mdx" />
+
+Pass `callbacks` to `InthProvider` in `src/consent.tsx` from the [quickstart](/docs/frameworks/solid/quickstart):
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx (partial)"
+import { callbacks } from './consent-callbacks';
+
+<InthProvider options={{ projectUrl, scripts, callbacks }}>
+```
+
+`InthProvider` reads `callbacks` once, when it is created. A new object passed later is ignored, so define the object at module level.
+
+A provider given an external `runtime` ignores `callbacks` and `reloadOnConsentRevoked`. Set them where you create that runtime.
+
+## Available callbacks
+
+| Callback | Runs when | Receives |
+| --- | --- | --- |
+| `onChoiceRecorded` | The visitor clicks Accept All, Reject All, or Save in the stock UI, or your code calls `useSaveConsents()`. | `snapshot`, state after the choice. `confirmed`, categories this action recorded. `actionAt`, millisecond timestamp. |
+| `onPermissionsChanged` | Any effective permission changes value. | `snapshot`, state after the change. `previous`, permissions before it. |
+| `onSurfaceShown` | The banner or the dialog becomes visible, once per opening. | `surface`, `'banner'` or `'dialog'`. `shownAt`, millisecond timestamp. `snapshot`. |
+| `onError` | A consent command fails, such as a failed `/v1/consent/init` or a rejected `/v1/consent/commands` save. | `error`, a message string. |
+| `onBeforeConsentRevocationReload` | A save or one-click opt-out revokes a granted category or vendor, right before Inth reloads the page. | `preferences`, permissions after the withdrawal. |
+
+`@inth/solid` exports no named type for the object. Use `InthProviderOptions['callbacks']`. Callbacks run after state updates, so `snapshot` and hooks such as `useConsent()` already hold the new values.
+
+## onChoiceRecorded or onPermissionsChanged
+
+`onChoiceRecorded` fires only on an explicit visitor action. `onPermissionsChanged` fires whenever effective permissions change for any reason:
+
+| Event | `onChoiceRecorded` | `onPermissionsChanged` |
+| --- | --- | --- |
+| Visitor accepts, rejects, or saves | Yes | Yes, if a permission changed |
+| Policy resolves and allows categories before any choice | No | Yes |
+| Global Privacy Control turns off a grant | No | Yes |
+| Recorded choice expires | No | Yes |
+| Visitor dismisses a notice | No | No |
+
+Use `onChoiceRecorded` for consent analytics and audit logs. Use `onPermissionsChanged` to start or stop app code, never as proof of consent and never to save consent. See [how consent works](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
+
+For reactive UI inside one component, use [hooks](/docs/frameworks/solid/hooks).
+
+## Before a revocation reload
+
+Removing a `<script>` tag cannot stop code already running in memory, so Inth reloads the page after a save or one-click opt-out revokes a granted category or vendor. `onBeforeConsentRevocationReload` runs synchronously right before that reload. Use it to call a vendor's shutdown API or flush queued events. The reload does not wait for promises.
+
+Policy changes, expired choices, privacy signals, and backend-synced opt-outs do not reload the page.
+
+To handle revocation yourself, set `reloadOnConsentRevoked: false` in the provider options. Revoked vendor code then stays active until the next full page load, and `onBeforeConsentRevocationReload` never runs.
+
+## Verify
+
+1. Add the callbacks, open DevTools Console and Network, clear site data, and reload under a policy that shows a banner.
+2. Click **Accept All**. `Choice recorded` and `Permissions` both log, and `/v1/consent/commands` appears in Network.
+3. Reload. `Choice recorded` does not log again.
+4. Open the footer privacy link, turn off an allowed category, and save. `Reloading with` logs before the page reloads, and that category's vendor requests stay absent afterwards.

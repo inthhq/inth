@@ -1,6 +1,6 @@
 ---
 title: Islands
-description: Share the page consent runtime with your own React, Vue, or Svelte islands in Astro.
+description: Share the page consent runtime with your own React, Vue, Svelte, or Solid islands in Astro.
 group: frameworks
 ---
 
@@ -8,16 +8,17 @@ group: frameworks
 
 Both the standard banner (`ConsentBanner`) and the IAB TCF banner
 (`IABConsentBanner`) render as plain `.astro` markup and unfold their
-preference panels natively on demand — no React, Vue, or Svelte island is
-required for either banner or its reopened settings.
+preference panels natively on demand — no React, Vue, Svelte, or Solid island
+is required for either banner or its reopened settings.
 
-If your site already ships React, Vue, or Svelte islands of its own, share
-the page's consent runtime with them so they stay in sync with the banner.
+If your site already ships React, Vue, Svelte, or Solid islands of its own,
+share the page's consent runtime with them so they stay in sync with the
+banner.
 
 ## Use consent in your own islands
 
-Your own React, Vue or Svelte islands can read consent with their adapter's
-hooks. Give the adapter the page's runtime, from
+Your own React, Vue, Svelte or Solid islands can read consent with their
+adapter's hooks. Give the adapter the page's runtime, from
 `getConsentClient()?.runtime`, instead of letting it create a second one. A
 second runtime would keep its own copy of consent and fall out of step with
 the banner. The runtime can load after the page, so wait for `client.ready`
@@ -52,15 +53,16 @@ The island needs `@inth/react` and its Astro integration even when `ui` is
 choice, read `explicitChoice` from the snapshot. See
 [read a permission, not a recorded choice](/docs/frameworks/astro/client-api#read-a-permission-not-a-recorded-choice).
 
-### Vue and Svelte islands
+### Vue, Svelte and Solid islands
 
-The Vue and Svelte adapters take the page runtime the same way:
+The Vue, Svelte and Solid adapters take the page runtime the same way:
 
 | Framework | Pass the runtime to | With |
 | --- | --- | --- |
 | React | `InthProvider` from `@inth/react` | `runtime={runtime}` and `options={{ colorScheme: null }}` |
 | Vue | `app.use(inth, …)`, with `inth` from `@inth/vue/vue-plugin` | `{ runtime, colorScheme: null }` |
 | Svelte | `InthProvider` from `@inth/svelte` | `runtime={runtime}` and `options={{ colorScheme: null }}` |
+| Solid | `InthProvider` from `@inth/solid` | `runtime={runtime}` and `options={{ colorScheme: null }}` |
 
 For Vue, an island's app is set up in the `appEntrypoint` module of
 `@astrojs/vue`. Install the plugin there, and only when `getConsentClient()`
@@ -73,8 +75,15 @@ to `astro.config.mjs` yourself.
 For Svelte, import the components from `@inth/svelte`, which `@inth/astro`
 installs.
 
-Render Vue and Svelte islands that read consent with `client:only`, for the
-same reason as the React one.
+For Solid, install `@inth/solid` and `@astrojs/solid-js` 8 or later, which
+needs Solid 2. Solid 1 is not supported. The hooks return accessors, so call
+them to read: `useConsent('analytics')()`. Hold the runtime in a signal and
+mount `InthProvider` inside `<Show when={runtime()}>`, so the island renders
+once `client.ready` resolves.
+
+Render Vue, Svelte and Solid islands that read consent with `client:only`,
+for the same reason as the React one. For Solid that is
+`client:only="solid-js"`.
 
 ### Without a framework
 

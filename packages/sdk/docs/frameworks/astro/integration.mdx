@@ -102,7 +102,7 @@ The route renders on demand, so `astro build` with `manifest()` needs a server a
 
 ## `ui`
 
-Both `ConsentBanner` and `IABConsentBanner` expand their preference panels natively with zero UI framework island JavaScript. `ui` (`'svelte'`, `'react'`, or `'vue'`) only configures framework-specific Vite handling (such as excluding `@inth/vue` from Vite's dependency pre-bundling when your own Vue islands use `@inth/vue`). Unset, `ui` infers the single Astro integration among `@astrojs/svelte`, `@astrojs/react`, and `@astrojs/vue` registered in your site, defaulting to `'svelte'`.
+Both `ConsentBanner` and `IABConsentBanner` expand their preference panels natively with zero UI framework island JavaScript. `ui` (`'svelte'`, `'react'`, `'vue'`, or `'solid'`) only configures framework-specific Vite handling (such as excluding `@inth/vue` from Vite's dependency pre-bundling when your own Vue islands use `@inth/vue`). Unset, `ui` infers the single Astro integration among `@astrojs/svelte`, `@astrojs/react`, `@astrojs/vue`, and `@astrojs/solid-js` registered in your site, defaulting to `'svelte'`.
 
 See [Your own islands](/docs/frameworks/astro/islands).
 
@@ -155,7 +155,7 @@ The middleware imports it too and reads the categories of its `scripts` and `net
 | `` `routePrefix` must be a path `` | `routePrefix` is not `false` and does not start with `/` |
 | ``@inth/astro: `routePrefix` can't be '/': a consent route at the site root would catch every page. Use a path such as '/api/inth'.`` | `routePrefix` is `'/'`. A catch-all route at the site root would match every page |
 | `clientEntrypoint ... does not exist` | The `clientEntrypoint` path does not resolve to a file |
-| `unknown ui` | `ui` is not `'svelte'`, `'react'`, or `'vue'` |
+| `unknown ui` | `ui` is not `'svelte'`, `'react'`, `'vue'`, or `'solid'` |
 | `ui: "svelte" needs @astrojs/svelte` | The `ui` framework's Astro integration is missing |
 | `injects an on-demand route` | `astro build` runs in `manifest()` mode with no server adapter |
 | `build-time manifests require an absolute upstream URL` | `onBuildError: 'fail'` with a relative or empty project URL or `manifestUrl` |

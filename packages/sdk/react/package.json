@@ -1,6 +1,6 @@
 {
 	"name": "@inth/react",
-	"version": "1.0.1",
+	"version": "1.0.0",
 	"description": "React cookie consent banner and React consent dialog for Inth, plus a React cookie banner, preference center and headless hooks.",
 	"keywords": [
 		"cmp",

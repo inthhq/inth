@@ -1,0 +1,95 @@
+---
+title: Quickstart
+description: Add a cookie consent banner to a Solid 2 Vite app and hold back analytics until consent allows them.
+group: frameworks
+---
+
+Add a consent banner to a Solid 2 Vite app. The browser resolves each visitor's policy from Inth, and analytics wait until consent allows them.
+
+<Prompt title="Add Inth consent to this Solid app" description="Paste into Claude Code, Codex, Cursor, or another coding agent at the root of your app.">
+  Add Inth consent management to this Solid Vite app.
+
+  1. Check that the app uses `solid-js` 2 and `@solidjs/web` with Vite. If it uses Solid 1 or SolidStart, stop and tell me.
+  2. Install `@inth/solid` and `@inth/integrations`. Read `node_modules/@inth/solid/AGENTS.md`, then follow the Solid quickstart it links to, in order. Do not guess the API from memory.
+  3. Set `VITE_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL.
+  4. Create `src/consent.tsx` with `InthProvider`, `ConsentBanner`, and a footer `PrivacyChoicesLink`. Move every analytics and marketing script into `options.scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
+  5. Wrap `<App />` in `<Consent>` in `src/main.tsx` and wrap third-party iframes in `ConsentGate`.
+  6. Hooks return accessors. Call them to read, as in `useConsent('analytics')()`, and never destructure component props.
+  7. Run `vite build` and `vite preview`. In a browser, check that no vendor request fires before consent, that rejecting survives a reload, and that granting analytics from the footer link loads PostHog.
+
+  Then list the files you changed, any script still outside consent, and how you checked the requests.
+</Prompt>
+
+## Prerequisites
+
+- A Solid single-page app built with Vite, on `solid-js` 2 and `@solidjs/web` 2. Solid 1 and SolidStart are not supported. For other frameworks, see the [framework list](/docs/frameworks).
+- An [Inth project](https://inth.com/dashboard/sign-up) with your origin in trusted origins. See [connect an Inth project](/docs/concepts/choose-your-setup#connect-an-inth-project).
+
+## Install the SDK
+
+<CommandTabs command="@inth/solid @inth/integrations" mode="install" />
+
+Components render their own `<style>` elements, so no stylesheet import is needed.
+
+## Set the project URL
+
+Add your Inth project URL, including any path prefix, to `.env.local` and your host's build settings. Mode-specific files such as `.env.production` win over `.env.local` during `vite build`.
+
+```sh title=".env.local"
+VITE_INTH_PROJECT_URL=https://your-project.inth.app
+```
+
+This URL is public. Rebuild after changing it.
+
+## Mount the provider
+
+Create `src/consent.tsx`:
+
+<include src="../../shared/examples/solid/consent.mdx" />
+
+Inth resolves policies from `/v1/consent/init`, so edits apply without rebuilding. Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), add `region: 'us'` or `apiHost` if needed, keep `cookieless_mode: 'never'`, and remove old PostHog loaders.
+
+Wrap your app in `src/main.tsx`, above any router:
+
+<include src="../../shared/examples/solid/main.mdx" />
+
+## Gate your own features
+
+Check a category with `useConsent`. It returns an accessor, so call it where you read the value:
+
+{/* example: fragment */}
+
+```tsx title="src/marketing-banner.tsx"
+import { useConsent } from '@inth/solid';
+import { Show } from 'solid-js';
+
+export const MarketingBanner = () => {
+	const allowed = useConsent('marketing');
+	return (
+		<Show when={allowed()}>
+			<aside>Spring sale</aside>
+		</Show>
+	);
+};
+```
+
+For third-party iframes, use [`ConsentGate`](/docs/frameworks/solid/components/consent-gate).
+
+## Check it works
+
+Run `vite build` and `vite preview`, then open a private window with DevTools Network open.
+
+1. Under an opt-in policy, one `/v1/consent/init` request fires, the banner appears, and no requests go to `posthog.com`.
+2. Click **Reject All**, then reload. The banner stays closed and PostHog stays blocked.
+3. Click the footer privacy link (your active policy's right title and trailing opt-out icon, such as **Your Privacy Choices** or **Do Not Sell or Share My Personal Information**), enable **Analytics**, and save. PostHog loads and `POST /v1/consent/commands` succeeds.
+4. Reopen the footer link, turn **Analytics** off, and save. The page reloads without PostHog.
+
+Test an EU policy locally with `overrides: { country: 'DE' }`, then remove it. See [Troubleshooting](/docs/frameworks/solid/troubleshooting) and [Verify consent](/docs/guides/verify-consent).
+
+## Next steps
+
+- [Scripts](/docs/frameworks/solid/scripts): more vendors, revocation cleanup, and analytics events.
+- [Customize](/docs/frameworks/solid/customize): theme tokens, layout, and copy.
+- [Components](/docs/frameworks/solid/components): every Solid component and its props.
+- [Hooks](/docs/frameworks/solid/hooks): read and change consent from your own components.
+- [Runnable Solid example](/docs/examples): run this quickstart as a complete app.

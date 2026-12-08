@@ -1,0 +1,120 @@
+{
+	"name": "@inth/solid",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Solid cookie consent banner, consent dialog and preference center for Inth.",
+	"homepage": "https://inth.com",
+	"bugs": {
+		"url": "https://github.com/inthhq/inth/issues"
+	},
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/inthhq/inth.git",
+		"directory": "packages/sdk/solid"
+	},
+	"files": [
+		"dist",
+		"docs",
+		"AGENTS.md",
+		"SKILL.md",
+		"!**/__tests__/**",
+		"!**/*.test.*"
+	],
+	"type": "module",
+	"sideEffects": [
+		"**/*.css"
+	],
+	"main": "./dist/index.js",
+	"types": "./dist/source/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/source/index.d.ts",
+			"solid": "./dist/source/index.js",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./testing": {
+			"types": "./dist/source/testing.d.ts",
+			"solid": "./dist/source/testing.js",
+			"import": "./dist/testing.js",
+			"default": "./dist/testing.js"
+		},
+		"./primitives": {
+			"types": "./dist/source/primitives.d.ts",
+			"solid": "./dist/source/primitives.js",
+			"import": "./dist/primitives.js",
+			"default": "./dist/primitives.js"
+		},
+		"./consent-banner": {
+			"types": "./dist/source/prompt.d.ts",
+			"solid": "./dist/source/prompt.js",
+			"import": "./dist/prompt.js",
+			"default": "./dist/prompt.js"
+		},
+		"./iab": {
+			"types": "./dist/source/iab.d.ts",
+			"solid": "./dist/source/iab.js",
+			"import": "./dist/iab.js",
+			"default": "./dist/iab.js"
+		},
+		"./consent-gate": {
+			"types": "./dist/source/consent-gate.d.ts",
+			"solid": "./dist/source/consent-gate.js",
+			"import": "./dist/consent-gate.js",
+			"default": "./dist/consent-gate.js"
+		},
+		"./consent-widget": {
+			"types": "./dist/source/preferences.d.ts",
+			"solid": "./dist/source/preferences.js",
+			"import": "./dist/preferences.js",
+			"default": "./dist/preferences.js"
+		},
+		"./panel-trigger": {
+			"types": "./dist/source/panel-trigger.d.ts",
+			"solid": "./dist/source/panel-trigger.js",
+			"import": "./dist/panel-trigger.js",
+			"default": "./dist/panel-trigger.js"
+		},
+		"./privacy-choices-link": {
+			"types": "./dist/source/privacy-choices-link.d.ts",
+			"solid": "./dist/source/privacy-choices-link.js",
+			"import": "./dist/privacy-choices-link.js",
+			"default": "./dist/privacy-choices-link.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"build": "vp build && tsrs -p tsconfig.build.json",
+		"build:docs": "bun ../../../scripts/generate-package-docs.ts @inth/solid",
+		"check-types": "tsrs --noEmit",
+		"fmt": "vp fmt -c ../../../oxfmt.sdk.config.ts .",
+		"lint": "vp lint -c ../../../oxlint.sdk.config.ts ./src",
+		"test": "vp test run",
+		"test:watch": "vp test"
+	},
+	"dependencies": {
+		"@inth/sdk": "workspace:*"
+	},
+	"devDependencies": {
+		"@inth/conformance": "workspace:*",
+		"@inth/integrations": "workspace:*",
+		"@inth/typescript-config": "workspace:*",
+		"@inth/vitest-config": "workspace:*",
+		"@solidjs/vite-plugin": "3.0.1",
+		"@solidjs/web": "2.0.4",
+		"@types/node": "25.5.0",
+		"@vitest/coverage-istanbul": "catalog:",
+		"jsdom": "^25.0.0",
+		"solid-js": "2.0.4",
+		"tsrs": "catalog:",
+		"typescript": "6.0.3",
+		"vite": "catalog:",
+		"vite-plus": "catalog:",
+		"vitest": "catalog:"
+	},
+	"peerDependencies": {
+		"@solidjs/web": "^2.0.0",
+		"solid-js": "^2.0.0"
+	}
+}
