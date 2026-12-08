@@ -44,7 +44,7 @@ The build reads your project manifest and renders the banner for its first choic
 
 It also stays hidden if the visitor already has a stored choice. Otherwise the inline script removes it and React renders its own banner.
 
-While the static banner is shown, the app defers downloading `<ConsentBanner />` and the `/v1/consent/init` handler until after `fetchpriority="high"` images finish, or immediately on tap, keypress, or scroll, avoiding bandwidth competition with your hero image. Banner stylesheets move from JavaScript into `index.html` so they ship once.
+While the matched static banner is shown, the app keeps the consent engine unloaded until the visitor interacts with a consent control (pointer, keyboard, focus, or hover), an action API runs, or `/v1/consent/init` mismatches. Consent-gated optional scripts stay deferred; `alwaysLoad: true` scripts, `necessary` scripts, `remoteScripts: true`, active network blockers, and IAB TCF wake the engine immediately. Banner stylesheets move from JavaScript into `index.html` so they ship once.
 
 The build cannot inspect your runtime provider options. Disable the static banner with `consentManifest({ staticBanner: false })` whenever your initial banner differs from the default:
 

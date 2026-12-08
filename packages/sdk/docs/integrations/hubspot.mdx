@@ -30,6 +30,7 @@ Remove any hand-installed snippets, tag-manager copies, and WordPress plugin tra
 | `scriptUrl` | `https://js.hs-scripts.com/<portalId>.js`, or regional host | Custom loader URL. Blank values use the default. Does not proxy child scripts or other HubSpot requests. |
 | `category` | `'marketing'` | `IntegrationConsentCondition` for the entire loader, such as `{ and: ['marketing', 'analytics'] }`. A weaker condition permits the loader and its child requests under that condition. |
 | `chat` | `false` | When `false`, sets `hsConversationsSettings.loadImmediately = false` so HubSpot does not auto-open the chat widget. Set `true` to allow HubSpot's default chat loading once the loader runs. |
+| `consentMapping` | `{ analytics: ['analytics'], functionality: ['functionality'], marketing: ['advertisement'] }` | Custom mapping from Inth consent categories to HubSpot consent flags. Pass a trimmed map (for example omitting `functionality` when chat is unused) to keep unused toggles out of category-only preference panels. |
 | `nonce` | None | CSP nonce for the loader script element. |
 
 The helper inserts an `async defer` HTTPS script with ID `hs-script-loader`. Register one HubSpot portal per page.
