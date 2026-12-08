@@ -26,7 +26,6 @@ import {
 	promptIds,
 	renderPageStatus,
 	renderPrompt,
-	renderRequiredLinks,
 } from './render-prompt';
 import type { SessionPromptModel } from './session-prompt.model';
 
@@ -127,10 +126,5 @@ export const renderSessionPromptHTML = function renderSessionPromptHTML(
 		}
 		banner = { ...banner, attrs: nextAttrs };
 	}
-	const required = options?.staticBanner ? null : renderRequiredLinks(model);
-	return toHTML([
-		renderPageStatus(model),
-		...(banner ? [banner] : []),
-		...(required ? [required] : []),
-	]);
+	return toHTML([renderPageStatus(model), ...(banner ? [banner] : [])]);
 };

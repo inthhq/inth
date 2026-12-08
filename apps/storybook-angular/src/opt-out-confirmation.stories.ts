@@ -137,8 +137,8 @@ export const SignalHonored: Story = {
 		},
 		// The footer link exercises the right; the page's own link opens settings.
 		template: `
-			<inth-privacy-choices-link />
 			<storybook-settings-link label="Privacy settings" />
+			<inth-privacy-choices-link />
 			<inth-consent-banner [disableAnimation]="true" />
 		`,
 	}),

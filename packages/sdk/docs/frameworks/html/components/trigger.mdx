@@ -1,31 +1,25 @@
 ---
 title: Reopen settings
-description: How visitors reopen Inth privacy settings on plain HTML sites. The script tag has no floating corner button.
+description: How visitors reopen Inth privacy settings on plain HTML sites. The script tag leaves footer links to your site.
 group: frameworks
 ---
 
-`inth.js` does not render a floating corner button. Visitors reopen their
-privacy settings through the links the policy asks for, or through a control
-you add to the page.
-
-## Links from the policy
-
-When the policy needs a way back to settings or grants a right such as an
-opt-out, the stock UI renders those links on every page. They sit in a
-`<nav data-testid="consent-persistent-links">` fixed to the bottom start
-corner, and move to the top while the banner is open. The policy sets each
-link's label. The settings link opens the preference dialog.
-
-## Add your own
+`inth.js` does not inject a floating corner button or footer links onto your
+page. Add a control in your own footer or navigation so visitors can reopen
+their privacy settings at any time:
 
 - A [link to `#inth-preferences`](/docs/frameworks/html/components/preferences-link)
   in the footer or legal menu. It works in CMS menu editors.
 - A [`data-inth-action="customize"` button](/docs/frameworks/html/components/action-buttons).
+- `createPrivacyChoicesLink(inth)` when using `@inth/sdk` in JavaScript. When
+  the policy shows a right's title, a click exercises that right instead of
+  opening settings.
 - `inth.openDialog()` from your own script.
 
 ## Check it works
 
 1. Accept or reject in the banner.
-2. Click your footer link or button. The preference dialog opens.
-3. Under an opt-out policy, check that the policy's links appear in the
-   bottom corner.
+2. Click your footer link or button. A settings link (`#inth-preferences`,
+   `data-inth-action="customize"`, or `inth.openDialog()`) opens the preference
+   dialog; a `createPrivacyChoicesLink(inth)` link showing an opt-out right's
+   title exercises that right and shows its status.

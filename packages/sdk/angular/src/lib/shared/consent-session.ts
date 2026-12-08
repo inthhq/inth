@@ -43,16 +43,9 @@ import type {
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { ConsentManager, LEGACY_SESSION_SAVE } from '../core/consent-manager';
-import {
-	ConsentStyles,
-	PARTS_SHEETS,
-	STYLE_ATTRIBUTE,
-	SURFACE_SCOPES,
-} from '../core/consent-styles';
-import type { SurfaceStyleSheet } from '../core/consent-styles';
+import { STYLE_ATTRIBUTE } from '../core/consent-styles';
 import { ConsentTheme } from '../core/consent-theme';
 import { createFirstPaintSession } from '../core/session-first-paint';
-import { createRequiredLinks } from './required-links';
 import { angularSurfaceAdapter, SESSION_BINDER } from './session-binding';
 
 /** The session rules' `<style>`, which the server render carries too. */
@@ -339,11 +332,11 @@ export class ConsentSession {
 			});
 		}
 
-		const links = this.#drawRequiredLinks();
+		const removeSessionStyle = this.#mountSessionStyle();
 		inject(DestroyRef).onDestroy(() => {
 			this.#unsubscribeController();
 			rendered.destroy();
-			links();
+			removeSessionStyle();
 			this.#controller.dispose();
 		});
 	}
@@ -763,11 +756,10 @@ export class ConsentSession {
 		}
 	}
 
-	/** The required links and session CSS, in `<body>` after the page's sheets. */
-	#drawRequiredLinks(): () => void {
+	/** The shared session CSS (`.inth-equal-weight`, `.inth-opt-out-icon`), in `<body>` after the page's sheets. */
+	#mountSessionStyle(): () => void {
 		const document = inject(DOCUMENT);
 		const theme = inject(ConsentTheme);
-		const styles = inject(ConsentStyles);
 		const renderer = inject(RendererFactory2).createRenderer(null, null);
 		for (const stale of document.querySelectorAll(
 			`style[${STYLE_ATTRIBUTE}="${SESSION_SHEET}"]`
@@ -782,65 +774,7 @@ export class ConsentSession {
 		}
 		renderer.appendChild(css, renderer.createText(SESSION_CSS));
 		renderer.appendChild(document.body, css);
-		const links = createRequiredLinks(document, renderer, {
-			bind: (control, element) => this.bind(control, element),
-			observe: (carrier, element) => this.observe(carrier, element),
-			openSettings: () => this.openSettings(),
-			pressNotice: (control) => {
-				void this.#shown.persistent.actions.press(control);
-			},
-			pressRight: (control) => this.pressPersistentRight(control),
-		});
-		const look = signal<{
-			linkClass: string | undefined;
-			sheet: SurfaceStyleSheet;
-		} | null>(null);
-		let lookLoaded = false;
-		const pendingTasks = inject(PendingTasks);
-		const ensureLook = () => {
-			if (lookLoaded) {
-				return;
-			}
-			lookLoaded = true;
-			void pendingTasks.run(async () => {
-				try {
-					const [classes, sheet] = await Promise.all([
-						import('@inth/sdk/ui/styles/components/consent-surface'),
-						import('@inth/sdk/ui/styles/sheets/links-deferred'),
-					]);
-					look.set({ linkClass: classes.default.rightLink, sheet });
-				} catch {
-					// Unstyled links beat none; the next page load fetches it again.
-				}
-			});
-		};
-		const order = afterEveryRender(() => links.keepInOrder());
-		const draw = effect(() => {
-			const state = this.state();
-			const hasPersistent = Boolean(
-				state.persistent.settings ||
-				state.persistent.noticeAtCollection ||
-				state.persistent.signalStatus ||
-				state.persistent.rights.length > 0
-			);
-			const noStyle = theme.noStyle();
-			if (hasPersistent) {
-				untracked(ensureLook);
-				const loaded = look();
-				styles.ensure(
-					loaded ? [...PARTS_SHEETS, loaded.sheet] : PARTS_SHEETS,
-					noStyle,
-					SURFACE_SCOPES.banner
-				);
-				links.update(state, noStyle, noStyle ? undefined : loaded?.linkClass);
-			} else {
-				links.update(state, noStyle, undefined);
-			}
-		});
 		return () => {
-			order.destroy();
-			draw.destroy();
-			links.destroy();
 			renderer.removeChild(css.parentNode, css);
 		};
 	}

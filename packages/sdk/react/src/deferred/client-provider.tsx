@@ -31,9 +31,8 @@ import {
 } from '@inth/sdk/runtime/page-globals';
 import type { StartedElement } from '@inth/sdk/runtime/page-globals';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
-	createElement,
 	Suspense,
 	useEffect,
 	useMemo,
@@ -104,10 +103,8 @@ type StaticBannerMode =
 	| { kind: 'legacy' };
 
 interface ClientShellSession extends DeferredSession {
-	links: Recorded<ComponentType | undefined>;
 	publishSurface: (
 		surface: SessionSurface | null,
-		links: ComponentType | undefined,
 		firstPaintSurface?: SessionSurface | null
 	) => void;
 	applyStaticBannerTap: () => void;
@@ -575,15 +572,6 @@ const AfterHydration = ({ children }: { children: ReactNode }): ReactNode =>
 		? children
 		: null;
 
-const RequiredLinksSlot = ({
-	links,
-}: {
-	links: Recorded<ComponentType | undefined>;
-}): ReactNode => {
-	const Links = read(links);
-	return Links ? createElement(Links) : null;
-};
-
 const holdPresses = (hold: boolean): void => {
 	const queue = earlyTapQueue();
 	if (queue) {
@@ -724,7 +712,6 @@ const createClientSession = (
 	});
 	const surfaces = new Map<string, Recorded<unknown>>();
 	let publishedSurface: SessionSurface | null = null;
-	let requiredLinks: ComponentType | undefined;
 	let publishedFirstPaintSurface: SessionSurface | null = null;
 	let tapped: SessionTapRecord | undefined;
 	/** A right pressed before the engine, until the engine takes it. */
@@ -750,8 +737,6 @@ const createClientSession = (
 			})
 		: undefined;
 	let disposingHold: ReturnType<typeof setTimeout> | undefined;
-	// oxlint-disable-next-line promise/prefer-await-to-then -- Resolves once the engine attaches.
-	const links = record(handle.ready.then(() => requiredLinks));
 
 	if (holdBannerPresses && typeof document !== 'undefined') {
 		holdPresses(true);
@@ -846,7 +831,6 @@ const createClientSession = (
 		getFirstPaintSurface: () => publishedFirstPaintSurface,
 		getSurface: () => publishedSurface,
 		handle,
-		links,
 		pressRight: (right) => {
 			// The engine's surface may be published before the link re-renders
 			// with it: press there, as nothing would take the press later.
@@ -860,9 +844,8 @@ const createClientSession = (
 			pressedRight = right;
 			requestEngine();
 		},
-		publishSurface: (nextSurface, nextLinks, nextFirstPaintSurface) => {
+		publishSurface: (nextSurface, nextFirstPaintSurface) => {
 			publishedSurface = nextSurface;
-			requiredLinks = nextLinks;
 			publishedFirstPaintSurface = nextFirstPaintSurface ?? null;
 			bannerHold?.check();
 		},
@@ -1143,7 +1126,6 @@ const ClientDeferredShell = ({
 
 	const [attached, setAttached] = useState<{
 		components?: ReactComponentSlots;
-		links?: ComponentType;
 		surface: SessionSurface | null;
 		theme?: InthProviderOptions['theme'];
 	}>({ surface: null });
@@ -1217,14 +1199,6 @@ const ClientDeferredShell = ({
 		]
 	);
 
-	const requiredLinksSlot = useMemo(
-		() => (
-			<Suspense fallback={null}>
-				<RequiredLinksSlot links={session.links} />
-			</Suspense>
-		),
-		[session.links]
-	);
 	const deferredSession = useMemo(
 		() => ({
 			...session,
@@ -1234,12 +1208,11 @@ const ClientDeferredShell = ({
 			setSurface: (
 				surface: SessionSurface | null,
 				theme?: InthProviderOptions['theme'],
-				links?: ComponentType,
 				firstPaintSurface?: SessionSurface | null,
 				components?: ReactComponentSlots
 			) => {
-				session.publishSurface(surface, links, firstPaintSurface);
-				setAttached({ components, links, surface, theme });
+				session.publishSurface(surface, firstPaintSurface);
+				setAttached({ components, surface, theme });
 			},
 		}),
 		[engineAttached, privacyChoicesLink, session]
@@ -1304,13 +1277,6 @@ const ClientDeferredShell = ({
 								</StreamedFirstPaintContext.Provider>
 							</StreamedPrefetchContext.Provider>
 							{slotAfterMount ? <AfterHydration>{slot}</AfterHydration> : slot}
-							{hasFirstPaintSurface ? (
-								requiredLinksSlot
-							) : (
-								<Suspense fallback={null}>
-									{attached.links ? createElement(attached.links) : null}
-								</Suspense>
-							)}
 						</SessionSurfaceContext.Provider>
 					</V3ThemeProvider>
 				</ProviderServicesContext.Provider>

@@ -37,7 +37,7 @@ const iabConfigured = isIABConfigured(inth?.options.iab);
 // land in `<head>` before first paint. An explicit `container={null}` from
 // `<ConsentBanner />` means no banner is painted on the server.
 let derivedContainer: PromptContainerType | null = Astro.props.container ?? null;
-let derivedLinks = Astro.props.sessionLinks === true;
+const derivedLinks = Astro.props.sessionLinks === true;
 const firstPaintForStyles = inth?.firstPaint ?? inth?.staticBanner?.firstPaint;
 if (
 	Astro.props.container === undefined &&
@@ -47,13 +47,6 @@ if (
 	const state = projectFirstPaint(firstPaintForStyles);
 	if (state.banner && state.layout) {
 		derivedContainer = state.layout.desktop.type;
-	} else if (
-		state.persistent.settings !== undefined ||
-		state.persistent.rights.length > 0 ||
-		state.persistent.noticeAtCollection !== undefined ||
-		state.persistent.signalStatus !== undefined
-	) {
-		derivedLinks = true;
 	}
 }
 

@@ -926,7 +926,6 @@ export type {
 	PromptSession,
 	PromptSessionAction,
 	PromptSessionClose,
-	PromptSessionLink,
 	PromptSessionNoticeAction,
 	PromptSessionText,
 	SessionPromptModel,

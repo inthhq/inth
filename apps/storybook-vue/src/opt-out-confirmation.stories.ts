@@ -112,7 +112,7 @@ export const SignalHonored: Story = {
 		},
 		// The footer link exercises the right; the page's own link opens settings.
 		template:
-			'<PrivacyChoicesLink /><SettingsLink label="Privacy settings" /><ConsentBanner disable-animation />',
+			'<SettingsLink label="Privacy settings" /><PrivacyChoicesLink /><ConsentBanner disable-animation />',
 	}),
 };
 

@@ -84,7 +84,6 @@ import {
 import type { ExperimentArmLayout } from './experiment';
 import {
 	firstPaintPayload,
-	hasFirstPaintPersistentLinks,
 	openKeys,
 	serverInitOf,
 } from './first-paint-surface';
@@ -1087,10 +1086,10 @@ export const firstPaintForRequest: FirstPaintResolver =
 		if (!init) {
 			return payload;
 		}
-		// A returning visitor with no first-layer prompt and no persistent links
-		// renders no consent surface during SSR; `init.view` already carries the
-		// policy, wording and envelope inputs the browser session needs.
-		if (payload.firstLayer === 'none' && !hasFirstPaintPersistentLinks(paint)) {
+		// A visitor with no first-layer prompt renders no consent surface during
+		// SSR; `init.view` already carries the policy, wording and envelope inputs
+		// the browser session needs, and `privacyChoicesLink` carries the footer link.
+		if (payload.firstLayer === 'none') {
 			const { surface: _omittedSurface, ...compact } = payload;
 			return { ...compact, init };
 		}

@@ -57,6 +57,7 @@
 	 */
 	import type { ActiveUI } from '@inth/sdk/engine';
 	import { showConsentSurface } from '@inth/sdk/surface-actions';
+	import { deepActiveElement } from '@inth/sdk/ui/primitives/surface';
 	import { onMount, untrack } from 'svelte';
 
 	import {
@@ -76,14 +77,14 @@
 	let Dialog = $state<typeof DialogComponent | null>(null);
 
 	let surfaceBeforeDialog: ActiveUI = 'none';
-	let opener: HTMLElement | null = null;
+	let opener = $state.raw<HTMLElement | null>(null);
 	$effect.pre(() => {
 		const ui = consent.state.activeUI;
 		if (ui !== 'dialog') {
 			surfaceBeforeDialog = ui;
 			return;
 		}
-		const active = document.activeElement;
+		const active = deepActiveElement(document);
 		opener =
 			active instanceof HTMLElement && active !== document.body ? active : null;
 	});
@@ -224,5 +225,6 @@
 		disableAnimation={props.disableAnimation}
 		legalLinks={props.legalLinks}
 		focusCleanupRef={pendingFocusCleanup}
+		initialOpener={opener}
 	/>
 {/if}

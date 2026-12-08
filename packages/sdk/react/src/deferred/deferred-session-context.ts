@@ -7,7 +7,6 @@
  */
 
 import type { SaveUISource } from '@inth/sdk/engine';
-import type { ComponentType } from 'react';
 import { createContext } from 'react';
 
 import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
@@ -52,11 +51,10 @@ export interface DeferredSession {
 	readonly getSurface?: () => SessionSurface | null;
 	/** Synchronously reads the first-paint `SessionSurface` used for initial hydration. */
 	readonly getFirstPaintSurface?: () => SessionSurface | null;
-	/** Publishes the engine's live `SessionSurface`, resolved theme, required-links component, optional first-paint surface, and resolved component slots up to the shell. */
+	/** Publishes the engine's live `SessionSurface`, resolved theme, optional first-paint surface, and resolved component slots up to the shell. */
 	setSurface?: (
 		surface: SessionSurface | null,
 		theme?: Theme,
-		requiredLinks?: ComponentType,
 		firstPaintSurface?: SessionSurface | null,
 		components?: ReactComponentSlots
 	) => void;

@@ -34,8 +34,7 @@
 	}}
 >
 	{#if variant === 'signal'}
-		<PrivacyChoicesLink />
-		<PageSettingsLink />
+		<PageSettingsLink /><PrivacyChoicesLink />
 		<ConsentBanner disableAnimation />
 	{:else if variant === 'account-adopted'}
 		<OptOutConfirmation

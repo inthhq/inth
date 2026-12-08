@@ -15,7 +15,7 @@ import {
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
 import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { NO_SURFACE_HOST } from '@inth/sdk/ui/utils/surface-parts';
-import { getCurrentInstance, h, render, watch } from 'vue';
+import { getCurrentInstance, watch } from 'vue';
 import type { App } from 'vue';
 
 import type { ConsentTesting } from '../testing';
@@ -24,7 +24,7 @@ import { createVueConsentKernelContext } from './create-vue-consent-kernel-conte
 import type { VueConsentMode } from './modes.model';
 import { mountTokensStyle } from './mount-tokens-style';
 import { provideVueConsentContext } from './provide-vue-consent-context';
-import { SessionRequiredLinks } from './session-parts';
+import { mountSessionStyle } from './session-parts';
 import type {
 	RuntimeConsentConfig,
 	VueConsentKernelContext,
@@ -91,18 +91,17 @@ export type InthVuePluginOptions = InthVuePluginConfig &
 export interface MountedVuePluginEngine {
 	context: VueConsentKernelContext;
 	handovers: Map<symbol, RegisteredScripts>;
-	mountRequiredLinks: () => void;
 	cleanup: () => void;
 }
 
 /**
- * Builds the live policies session context, theme styles, policy appearance
- * watcher, and persistent required links helper for a Vue app.
+ * Builds the live policies session context, theme styles, and policy appearance
+ * watcher for a Vue app.
  *
  * @internal
  */
 export const createVuePluginEngine = function createVuePluginEngine(
-	app: App,
+	_app: App,
 	options: InthVuePluginOptions,
 	deferredScripts?: ReadonlyMap<symbol, readonly Script[]>
 ): MountedVuePluginEngine {
@@ -125,6 +124,7 @@ export const createVuePluginEngine = function createVuePluginEngine(
 	const removeTokensStyle = runtime
 		? () => undefined
 		: mountTokensStyle(config);
+	const removeSessionStyle = mountSessionStyle(config.nonce);
 	const releaseColorScheme = runtime
 		? () => undefined
 		: setupColorScheme(config.colorScheme);
@@ -143,55 +143,18 @@ export const createVuePluginEngine = function createVuePluginEngine(
 					{ immediate: true }
 				);
 
-	let requiredLinksRegion: HTMLElement | undefined;
-	let stopPlacingLinks: (() => void) | undefined;
-
-	const mountRequiredLinks = (): void => {
-		if (typeof document === 'undefined' || requiredLinksRegion) {
-			return;
-		}
-		const element = document.createElement('div');
-		requiredLinksRegion = element;
-		const links = h(SessionRequiredLinks, {
-			nonce: config.nonce,
-			surface: context.sessionSurface,
-		});
-		links.appContext = app._context;
-		render(links, element);
-		stopPlacingLinks = watch(
-			context.promptPending,
-			(pending) => {
-				if (!pending) {
-					stopPlacingLinks?.();
-					if (!element.isConnected) {
-						document.body.append(element);
-					}
-				}
-			},
-			{ flush: 'sync', immediate: true }
-		);
-		if (element.isConnected) {
-			stopPlacingLinks();
-		}
-	};
-
 	const cleanup = (): void => {
-		stopPlacingLinks?.();
-		if (requiredLinksRegion) {
-			render(null, requiredLinksRegion);
-			requiredLinksRegion.remove();
-			requiredLinksRegion = undefined;
-		}
 		context.dispose();
 		stopPolicyAppearance();
 		if (typeof document !== 'undefined') {
 			removePolicyAppearanceStyle(document);
 		}
+		removeSessionStyle();
 		removeTokensStyle();
 		releaseColorScheme();
 	};
 
-	return { cleanup, context, handovers, mountRequiredLinks };
+	return { cleanup, context, handovers };
 };
 
 /**
@@ -213,7 +176,6 @@ export const installPlugin = function installPlugin(
 		mounted() {
 			if (getCurrentInstance()?.parent === null) {
 				engine.context.start();
-				engine.mountRequiredLinks();
 			}
 		},
 	});

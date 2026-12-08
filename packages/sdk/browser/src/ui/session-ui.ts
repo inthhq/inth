@@ -33,7 +33,6 @@ import type {
 	FocusModality,
 	ScrollFades,
 } from '@inth/sdk-ui/primitives/surface';
-import * as linksSheet from '@inth/sdk-ui/styles/sheets/links';
 import {
 	generatePolicyAppearanceCSS,
 	generateThemeCSS,
@@ -50,11 +49,7 @@ import type {
 	SurfaceHost,
 	SurfaceState,
 } from '@inth/sdk-ui/utils/envelope-controller';
-import {
-	BANNER_OPEN_ATTRIBUTE,
-	SESSION_CLASSES,
-	SESSION_CSS,
-} from '@inth/sdk-ui/utils/envelope-styles';
+import { SESSION_CSS } from '@inth/sdk-ui/utils/envelope-styles';
 import type {
 	CarrierId,
 	SurfaceAction,
@@ -73,7 +68,7 @@ import {
 	createUIRoot,
 } from './create-ui-root';
 import type { PartSheet } from './dialog/options-sheets';
-import { cx, el } from './parts/el';
+import { el } from './parts/el';
 import type { PartRef } from './parts/el';
 import { activeElementOf, focusFirstIn } from './parts/focus-first-in';
 import { importPanel, importPresentation } from './parts/load';
@@ -82,11 +77,7 @@ import type { ViewEnv } from './parts/view-env.model';
 import { watchPhoneLayout } from './parts/watch-phone-layout';
 import {
 	CARRIER_ATTRIBUTE,
-	carrying,
 	createSessionViews,
-	langOf,
-	linkButton,
-	rightEntry,
 	SURFACE_ATTRIBUTE,
 } from './session/session-parts';
 import type {
@@ -330,10 +321,9 @@ const reportLoadError = (what: string) => (error: unknown) => {
 
 /**
  * Renders the stock banner (for both the initial prompt and reopened
- * settings) and the required links from a policies session. The required
- * links (rights, the notice at collection, the signal line and the settings
- * link carrying an objectable notice) mount whatever `banner` and `dialog`
- * say.
+ * settings) from a policies session. Footer privacy links stay under the
+ * site's control (for example via `createPrivacyChoicesLink` or
+ * `#inth-preferences`).
  *
  * @example
  * ```ts
@@ -465,11 +455,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 	};
 
-	// The banner and the required links share one scope: a blocking banner
-	// leaves the links operable (§4.2), and the links, after the banner at
-	// its z-index, stay above its scrim.
 	const bannerScope = el('div');
-	const linksRegion = el('div');
 	// The page's status region outlives the banner, so a choice's outcome
 	// is read once the banner left (BNR-06), as React's prompt reads it.
 	const pageStatus = el('div', {
@@ -477,9 +463,8 @@ export const mountSessionUI = function mountSessionUI(
 		'data-testid': 'consent-banner-announcement',
 	});
 	const pageRegion = attachLiveRegion(pageStatus);
-	bannerScope.append(linksRegion, pageStatus);
+	bannerScope.append(pageStatus);
 	ui.themeRoot.append(bannerScope);
-	let linksEl: HTMLElement | null = null;
 	let bannerEl: HTMLElement | null = null;
 	/** Whether the banner on screen showed after the page painted. */
 	let bannerLate = false;
@@ -778,90 +763,6 @@ export const mountSessionUI = function mountSessionUI(
 		now().persistent.actions.pressRight(control, settingsHost);
 	};
 
-	/** The required links, on every page (§4.2). */
-	const renderLinks = function renderLinks(state: SurfaceState): HTMLElement {
-		const env = envOf(state);
-		const { persistent, text } = state;
-		const out: HTMLElement[] = [];
-		const { settings } = persistent;
-		if (settings) {
-			const link = linkButton(env, {
-				className: surfaceStyles.rightLink,
-				control: settings,
-				onClick: () => settingsHost.openSettings(),
-				testId: `consent-control-${settings.id}`,
-				text: text.label(settings),
-			});
-			// The link delivers its notice only when it reaches the objection switches (§4.6).
-			out.push(ownSettings || openOwn ? carrying('settingsLink', link) : link);
-		}
-		for (const right of persistent.rights) {
-			const label = text.persistentLinkLabelOf(right);
-			out.push(
-				rightEntry(env, {
-					className: surfaceStyles.rightLink,
-					control: right,
-					exercised: (right.exercised?.length ?? 0) > 0,
-					label,
-					onClick: () => pressPersistentRight(right.id),
-					testId: `consent-control-${right.id}`,
-					text: label?.text ?? '',
-				})
-			);
-		}
-		const nac = persistent.noticeAtCollection;
-		if (nac) {
-			out.push(
-				carrying(
-					'noticeAtCollection',
-					linkButton(env, {
-						className: surfaceStyles.rightLink,
-						control: nac,
-						href: state.noticeHref,
-						onClick: () =>
-							dropRejection(now().persistent.actions.press(nac.id)),
-						testId: `consent-control-${nac.id}`,
-						text: text.label(nac),
-					})
-				)
-			);
-		}
-		const signal = persistent.signalStatus;
-		if (signal) {
-			out.push(
-				el(
-					'output',
-					{
-						[CONTROL_ATTRIBUTE]: signal.id,
-						'data-testid': 'consent-control-signal-status',
-					},
-					el(
-						'span',
-						langOf(text.labelOf(signal), text.language),
-						text.label(signal)
-					)
-				)
-			);
-		}
-		if (out.length === 0) {
-			return el('div');
-		}
-		addSheets([linksSheet]);
-		return el(
-			'nav',
-			{
-				[BANNER_OPEN_ATTRIBUTE]:
-					bannerShown(state) || reopenedShown(state) ? true : undefined,
-				'aria-label': persistent.label,
-				class: cx(noStyle, SESSION_CLASSES.persistentLinks),
-				'data-testid': 'consent-persistent-links',
-				dir: text.dir,
-				lang: text.language,
-			},
-			...out
-		);
-	};
-
 	const bannerRefs = {
 		card: { current: null } as PartRef,
 		expand: { current: null } as PartRef,
@@ -1097,7 +998,7 @@ export const mountSessionUI = function mountSessionUI(
 			bannerScope
 		);
 		if (!mounted) {
-			bannerScope.insertBefore(bannerEl, linksRegion);
+			bannerScope.insertBefore(bannerEl, pageStatus);
 		}
 		return true;
 	};
@@ -1374,7 +1275,6 @@ export const mountSessionUI = function mountSessionUI(
 				}
 			}
 			views.reset();
-			linksEl = patch(linksEl, renderLinks(state), linksRegion);
 			const banner = renderBanner(state);
 			if (!banner && bannerEl) {
 				removeBanner(state);

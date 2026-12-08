@@ -182,11 +182,6 @@ const earlyTaps =
 			container={sessionModel?.session.banner ? sessionModel.presentation : null}
 			force={shouldRender}
 			nonce={nonce}
-			sessionLinks={Boolean(
-				sessionModel &&
-					!sessionModel.session.banner &&
-					sessionModel.session.required.length > 0
-			)}
 		/>
 	)
 }

@@ -1,20 +1,13 @@
 import { policies } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 import type { App } from 'vue';
-import {
-	getCurrentInstance,
-	h,
-	onUnmounted,
-	provide,
-	render,
-	watch,
-} from 'vue';
+import { onUnmounted, provide, watch } from 'vue';
 
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 import { consentConfigKey } from '../../../packages/sdk/vue/src/runtime/composables/config';
 import type { ConsentConfig } from '../../../packages/sdk/vue/src/runtime/config';
 import { createVueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/create-vue-consent-kernel-context';
-import { SessionRequiredLinks } from '../../../packages/sdk/vue/src/runtime/session-parts';
+import { mountSessionStyle } from '../../../packages/sdk/vue/src/runtime/session-parts';
 import {
 	symbolActiveUI,
 	symbolConsent,
@@ -128,62 +121,6 @@ const syncInitialState = function syncInitialState(
 	return stop;
 };
 
-const placeLinksInOrder = function placeLinksInOrder(host: HTMLElement): void {
-	if (!host.firstElementChild || host.contains(document.activeElement)) {
-		return;
-	}
-	const trigger =
-		[...document.body.children].find(
-			(child) =>
-				child !== host &&
-				(child.matches('[data-inth-trigger]') ||
-					child.querySelector('[data-inth-trigger]') !== null)
-		) ?? null;
-	if (!host.isConnected || host.nextElementSibling !== trigger) {
-		document.body.insertBefore(host, trigger);
-	}
-};
-
-const mountStorybookRequiredLinks = function mountStorybookRequiredLinks(
-	context: VueConsentKernelContext,
-	config: ConsentConfig
-): () => void {
-	if (typeof document === 'undefined') {
-		return () => undefined;
-	}
-	const appContext = getCurrentInstance()?.appContext ?? null;
-	const host = document.createElement('div');
-	const vnode = h(SessionRequiredLinks, {
-		nonce: config.nonce,
-		surface: context.sessionSurface,
-	});
-	vnode.appContext = appContext;
-	render(vnode, host);
-	let mounted = false;
-	const observer = new MutationObserver(() => {
-		if (mounted) {
-			placeLinksInOrder(host);
-		}
-	});
-	const stop = watch(
-		context.promptPending,
-		(pending) => {
-			if (!pending && !mounted) {
-				mounted = true;
-				placeLinksInOrder(host);
-				observer.observe(document.body, { childList: true });
-			}
-		},
-		{ flush: 'post', immediate: true }
-	);
-	return () => {
-		stop();
-		observer.disconnect();
-		render(null, host);
-		host.remove();
-	};
-};
-
 export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
 	kind: StorybookOptOutSeedKind,
 	options: {
@@ -216,7 +153,7 @@ export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
 	} as ConsentConfig;
 	const context = createVueConsentKernelContext({ config });
 	provideStorybookConsentContext(null, context, config);
-	const unmountLinks = mountStorybookRequiredLinks(context, config);
+	const unmountSessionStyle = mountSessionStyle(config.nonce);
 	// A first layer the session still owes stays up, as React's provider
 	// leaves it: `null` would put it away before the story starts.
 	const stopWatch = syncInitialState(context, options.activeUI ?? 'banner', {
@@ -225,7 +162,7 @@ export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
 	context.start();
 	onUnmounted(() => {
 		stopWatch();
-		unmountLinks();
+		unmountSessionStyle();
 		context.dispose();
 	});
 	return context;
@@ -250,7 +187,7 @@ export const useStorybookConsent = function useStorybookConsent(
 	} as ConsentConfig;
 	const context = createVueConsentKernelContext({ config });
 	provideStorybookConsentContext(null, context, config);
-	const unmountLinks = mountStorybookRequiredLinks(context, config);
+	const unmountSessionStyle = mountSessionStyle(config.nonce);
 	const stopWatch = syncInitialState(context, activeUI, {
 		consents,
 		withServices: sessionOptions?.withServices,
@@ -258,7 +195,7 @@ export const useStorybookConsent = function useStorybookConsent(
 	context.start();
 	onUnmounted(() => {
 		stopWatch();
-		unmountLinks();
+		unmountSessionStyle();
 		context.dispose();
 	});
 	return context;

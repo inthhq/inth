@@ -31,15 +31,12 @@ import type {
 	CarrierId,
 	SurfaceAction,
 	SurfaceActions,
-	SurfaceControl,
 	SurfaceLabel,
 } from '@inth/sdk-ui/utils/envelope-surface';
-import { OPT_OUT_ICON_KIND } from '@inth/sdk-ui/utils/opt-out-icon';
 import { getTextDirection } from '@inth/sdk-ui/utils/text-direction';
 
 import { dropRejection } from '../../drop-rejection';
 import { classes } from '../../generated/styles';
-import { createOptOutIcon } from '../create-opt-out-icon';
 import type { BrowserSlotKey } from '../create-slot-applier';
 import type {
 	CategoryGroupView,
@@ -182,101 +179,6 @@ export const langOf = (
 	label && label.lang !== surface
 		? { dir: getTextDirection(label.lang), lang: label.lang }
 		: {};
-
-const labelSpan = (
-	state: SurfaceState,
-	control: SurfaceControl,
-	text: string,
-	label?: SurfaceLabel | null
-) =>
-	el(
-		'span',
-		langOf(
-			label === undefined ? state.text.labelOf(control) : label,
-			state.text.language
-		),
-		text
-	);
-
-/** The CPPA icon beside "Your Privacy Choices" (§4.6 icon), as #145 draws it. */
-const optOutIcon = function optOutIcon(noStyle: boolean): SVGSVGElement {
-	const icon = createOptOutIcon(
-		noStyle ? undefined : SESSION_CLASSES.optOutIcon
-	);
-	icon.setAttribute('data-testid', 'consent-opt-out-icon');
-	return icon;
-};
-
-/**
- * A right link, the notice at collection or the settings link: the
- * Privacy Choices UI's right-link look, with the CPPA icon on a right that
- * asks for it.
- */
-export const linkButton = function linkButton(
-	env: SessionEnv,
-	params: {
-		control: SurfaceControl;
-		text: string;
-		label?: SurfaceLabel | null;
-		testId: string;
-		className: string | undefined;
-		onClick: () => void;
-		href?: string;
-		/** A right link's `data-action="right"` and the right it names, as React's. */
-		right?: { right: string | undefined };
-	}
-): HTMLElement {
-	const { control } = params;
-	const attrs = {
-		// The script tag replays no early tap.
-		[EARLY_TAP_OPT_OUT]: 'off',
-		class: cx(env.noStyle, params.className),
-		'data-action': params.right ? 'right' : undefined,
-		'data-right': params.right?.right,
-		'data-testid': params.testId,
-		on: { click: params.onClick },
-	};
-	const children = [
-		labelSpan(env.state, control, params.text, params.label),
-		control.icon === OPT_OUT_ICON_KIND ? optOutIcon(env.noStyle) : null,
-	];
-	return bound(
-		control.id,
-		params.href === undefined
-			? el('button', { ...attrs, type: 'button' }, ...children)
-			: el('a', { ...attrs, href: params.href }, ...children)
-	);
-};
-
-/** "Exercised" after a right a visitor used (§4.6). */
-export const statusOutput = (state: SurfaceState, id: string): HTMLElement =>
-	el(
-		'output',
-		{ 'data-testid': `consent-control-status-${id}` },
-		' ',
-		state.exercisedText
-	);
-
-/** A right link and its status, as one entry of the required links. */
-export const rightEntry = function rightEntry(
-	env: SessionEnv,
-	params: {
-		control: SurfaceControl;
-		text: string;
-		label?: SurfaceLabel | null;
-		testId: string;
-		className: string | undefined;
-		onClick: () => void;
-		exercised: boolean;
-	}
-): HTMLElement {
-	return el(
-		'span',
-		{},
-		linkButton(env, params),
-		params.exercised ? statusOutput(env.state, params.control.id) : null
-	);
-};
 
 /** A stock button, as `consentButton` draws one, for a contract-2 action. */
 export const sessionButton = function sessionButton(
