@@ -246,6 +246,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// list stored without it, which counts as stale.
     var sessionGvlFetchedAt: Int64?
     var sessionGvl: GlobalVendorList?
+    /// ``IABAuthority/listIdentity(_:)`` of ``sessionGvl``, with the base list and scope it was
+    /// narrowed from, so an unchanged list is not hashed again on every sync.
+    var sessionGvlIdentity: (base: GlobalVendorList, vendors: [Int]?, identity: String?)?
     /// Whether the session's vendor list came from the store. Kept beside the
     /// asset machine because a later fetch for the ATP list alone does not change
     /// where the vendor list came from.
@@ -280,11 +283,16 @@ public final class ConsentCore: @unchecked Sendable {
     var sessionCustomVendors: [IABCustomVendor] = []
     var sessionCommittedIAB: IABCommittedConsent?
     var sessionPendingCommittedIAB: IABCommittedConsent?
+    /// The list identity ``sessionPendingCommittedIAB`` was built against, which stands for its
+    /// TC string while the save is in flight and is stored once it lands.
+    var sessionPendingListIdentity: String?
     var sessionIabLastRestoreKey: String?
-    /// The saved TC string the core asks again for, while it does: one saved under publisher
-    /// restrictions the policy no longer has. The policy session owes no choice then, so the
-    /// snapshot owes one for it, as the web's `askAgain` opens the banner. A decision restored
-    /// under the restrictions in force ends it.
+    /// The saved TC string the core asks again for, while it does: one saved against other
+    /// disclosures (a vendor list whose ``IABAuthority/listIdentity(_:)`` differs, or none
+    /// recorded) or under publisher restrictions the policy no longer has. The policy session
+    /// owes no choice then, so the snapshot owes one for it, as the web's `askAgain` opens the
+    /// banner and as the Kotlin core's `iabAskAgain` does. A decision restored against the
+    /// list and restrictions in force ends it.
     var sessionIabAskAgain: String?
 
     /// The last native decision. The bridge does not receive the full draft.

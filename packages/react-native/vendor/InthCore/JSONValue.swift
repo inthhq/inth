@@ -139,3 +139,69 @@ enum InthJSON {
         try? output.encode(value)
     }
 }
+
+/// JSON text the way kotlinx.serialization prints a `JsonElement`, with every object's keys
+/// sorted: the canonical form both native cores hash a vendor list's identity from.
+///
+/// No whitespace, keys in UTF-16 code-unit order (Kotlin's `String.compareTo`), and strings
+/// escaped exactly as kotlinx's `printQuoted`: `"` and `\`, the short escapes `\b \t \n \f \r`,
+/// every other control character as a lowercase `\u00xx`, and nothing else (`/` and non-ASCII
+/// stay as they are). Whole numbers print as integers. A fractional number, which only an
+/// unknown served field can carry, prints in Swift's shortest form; Kotlin prints the served
+/// literal, so the two agree only when the server wrote that same shortest form.
+enum CanonicalJSON {
+    static func write(_ value: JSONValue, into out: inout String) {
+        switch value {
+        case .null: out += "null"
+        case let .bool(flag): out += flag ? "true" : "false"
+        case let .integer(number): out += String(number)
+        case let .number(number):
+            if number.isFinite, number == number.rounded(), abs(number) < 9_007_199_254_740_992 {
+                out += String(Int64(number))
+            } else {
+                out += String(describing: number)
+            }
+        case let .string(text): quote(text, into: &out)
+        case let .array(items):
+            out += "["
+            for (index, item) in items.enumerated() {
+                if index > 0 { out += "," }
+                write(item, into: &out)
+            }
+            out += "]"
+        case let .object(fields):
+            out += "{"
+            let keys = fields.keys.sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
+            for (index, key) in keys.enumerated() {
+                if index > 0 { out += "," }
+                quote(key, into: &out)
+                out += ":"
+                write(fields[key]!, into: &out)
+            }
+            out += "}"
+        }
+    }
+
+    private static let hex = Array("0123456789abcdef")
+
+    private static func quote(_ text: String, into out: inout String) {
+        out += "\""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\"": out += "\\\""
+            case "\\": out += "\\\\"
+            case "\u{08}": out += "\\b"
+            case "\t": out += "\\t"
+            case "\n": out += "\\n"
+            case "\u{0C}": out += "\\f"
+            case "\r": out += "\\r"
+            case let control where control.value < 0x20:
+                out += "\\u00"
+                out.append(hex[Int(control.value >> 4)])
+                out.append(hex[Int(control.value & 0xF)])
+            default: out.unicodeScalars.append(scalar)
+            }
+        }
+        out += "\""
+    }
+}
