@@ -71,7 +71,7 @@ final class VendorJourney: XCTestCase {
       if let probe = try vendorProbes().dropFirst(count).first(where: { $0["reason"] as? String == reason }) {
         XCTAssertEqual(probe["started"] as? Bool, true, "Vendor SDKs did not start: \(probe)")
         XCTAssertEqual((probe["errors"] as? [String: Any])?.isEmpty, true, "Vendor SDK errors: \(probe)")
-        XCTAssertEqual(probe["measurementAllowed"] as? Bool, measurement, "Probe ran with the wrong decision: \(probe)")
+        XCTAssertEqual(probe["measurementAllowed"] as? Bool, analytics, "Probe ran with the wrong decision: \(probe)")
         return probe
       }
       RunLoop.current.run(until: Date().addingTimeInterval(0.25))
@@ -83,7 +83,7 @@ final class VendorJourney: XCTestCase {
   private func sendVendorProbe(analytics: Bool) throws -> [String: Any] {
     let count = try vendorProbes().count
     tap("fixture.vendor-probe")
-    return try awaitVendorProbe(after: count, reason: "button", analytics: measurement)
+    return try awaitVendorProbe(after: count, reason: "button", analytics: analytics)
   }
 
   private func recordVendorStep(_ step: String, probe: [String: Any], granted: Bool, since: Int, rows: [[String: Any]], extra: [String: Any] = [:]) throws {

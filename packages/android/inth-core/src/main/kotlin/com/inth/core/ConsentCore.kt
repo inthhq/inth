@@ -1006,7 +1006,8 @@ class ConsentCore private constructor(
 					compatGvl = legacyEnv.gvl
 					compatAdditionalConsentList = legacyEnv.additionalConsentList
 					compatCustomVendors = legacyEnv.customVendors.orEmpty()
-					compatIabConsent = legacyEnv.iabConsent
+					// The list identity stays out of the envelope; the core keeps it beside each saved TC String.
+					compatIabConsent = legacyEnv.iabConsent?.let { it.copy(listIdentity = storedListIdentitiesLocked()[it.tcString]) }
 					compatIabListFetchedAt = legacyEnv.iabListFetchedAt
 					compatIabModel = legacyEnv.snapshot.model == ConsentModel.IAB
 					compatLocalChoice = legacyEnv.snapshot.explicitChoice
