@@ -122,6 +122,13 @@ public struct InthAppleConfiguration: Sendable {
     /// backend can tell the two apart.
     public var platform = "apple"
 
+    /// Vendor SDKs Inth connects to native consent without app code. Empty by default.
+    ///
+    /// At install, Inth looks for each SDK in the app at runtime and drives the helper of
+    /// the same vendor. A missing SDK logs one warning and is skipped. See
+    /// ``AutomaticIntegration``.
+    public var automaticIntegrations: Set<AutomaticIntegration> = []
+
     /// Keychain is the default store.
     public init(
         backendURL: String,
@@ -275,14 +282,22 @@ public enum InthApple {
     private static var reachability: InthReachability?
 
     /// Install once. Later calls return the same hydrated core and keep its original config.
+    /// Each call connects the ``InthAppleConfiguration/automaticIntegrations`` not yet
+    /// connected in this process.
     /// - Throws: An installation error when `backendURL` is not an Inth project URL,
     ///   `dryRun` is on in a release build, or durable storage is unavailable.
     @discardableResult
     public static func install(_ configuration: InthAppleConfiguration) throws -> ConsentCore {
         lock.lock()
         defer { lock.unlock() }
-        if let core = Inth.current { return try installed(core) }
-        return try install(configuration.makeCoreConfiguration())
+        let core: ConsentCore
+        if let current = Inth.current {
+            core = try installed(current)
+        } else {
+            core = try install(configuration.makeCoreConfiguration())
+        }
+        installAutomaticIntegrations(configuration.automaticIntegrations, core: core)
+        return core
     }
 
     /// Internal API for tests and first-party fixtures. It does not check the backend

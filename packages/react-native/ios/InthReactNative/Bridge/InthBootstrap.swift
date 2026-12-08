@@ -61,7 +61,8 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         vendors: [Int]? = nil,
         gpc: Bool? = nil,
         iab: IABConfiguration? = nil,
-        gpp: GPPOptions? = nil
+        gpp: GPPOptions? = nil,
+        automaticIntegrations: Set<AutomaticIntegration> = []
     ) {
         self.autoBootstrap = autoBootstrap
         self.backendURL = backendURL
@@ -76,6 +77,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         self.gpc = gpc
         self.iab = iab
         self.gpp = gpp
+        self.automaticIntegrations = automaticIntegrations
     }
 
     /// Whether the launch hook should start the core.
@@ -120,6 +122,9 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     public var iab: IABConfiguration?
     /// GPP options, or `nil` to write no GPP signal. Read from the `com.inth.gpp*` keys.
     public var gpp: GPPOptions?
+    /// Vendor SDKs the core connects without app code, from `com.inth.integrations`.
+    /// Empty by default. See ``AutomaticIntegration``.
+    public var automaticIntegrations: Set<AutomaticIntegration>
 
     /// Keys read out of `Info.plist`. All optional.
     public enum InfoPlistKey {
@@ -162,6 +167,9 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         public static let gppOptOutCategories = "com.inth.gpp.optOutCategories"
         /// `false` leaves the TCF EU section out of the GPP string.
         public static let gppTCF = "com.inth.gpp.tcf"
+        /// Vendor SDKs to connect without app code, as an array of ids such as
+        /// `firebaseAnalytics` or `appsFlyer`. See ``AutomaticIntegration``.
+        public static let integrations = "com.inth.integrations"
     }
 
     /// A key a host app may still have in `Info.plist` that this build does not model.
@@ -323,7 +331,44 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
                 if let code = iabConsentLanguage(language) { configuration.consentLanguage = code }
                 return configuration
             },
-            gpp: declaredGPP(in: infoPlist)
+            gpp: declaredGPP(in: infoPlist),
+            automaticIntegrations: declaredIntegrations(infoPlist[InfoPlistKey.integrations]).integrations
+        )
+    }
+
+    /// Read `com.inth.integrations`: the automatic integrations it names, and the entries
+    /// this build does not know.
+    ///
+    /// An absent key, or a value that is not an array, names none. An unknown id is
+    /// dropped rather than failing the launch; the launch hook logs it once.
+    public static func declaredIntegrations(
+        _ raw: Any?
+    ) -> (integrations: Set<AutomaticIntegration>, unknown: [String]) {
+        guard let raw else { return ([], []) }
+        guard let list = raw as? [Any] else { return ([], ["\(raw)"]) }
+        var integrations = Set<AutomaticIntegration>()
+        var unknown: [String] = []
+        for entry in list {
+            let name = (entry as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "\(entry)"
+            if let id = AutomaticIntegration(rawValue: name) {
+                integrations.insert(id)
+            } else {
+                unknown.append(name)
+            }
+        }
+        return (integrations, unknown)
+    }
+
+    /// The warning for `com.inth.integrations` entries this build ignores, or `nil`.
+    public static func integrationsIssue(in infoPlist: [String: Any]) -> InthBridgeError? {
+        let unknown = declaredIntegrations(infoPlist[InfoPlistKey.integrations]).unknown
+        guard !unknown.isEmpty else { return nil }
+        let known = AutomaticIntegration.allCases.map(\.rawValue).joined(separator: ", ")
+        return InthBridgeError(
+            code: "INTH_CONFIGURATION_INTEGRATIONS_UNKNOWN",
+            message: "Info.plist \(InfoPlistKey.integrations) names integration(s) this build does not know: "
+                + unknown.joined(separator: ", ") + ". They were ignored. Known ids: \(known). "
+                + "\(InfoPlistKey.integrations) must be an array of these ids."
         )
     }
 
@@ -540,6 +585,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         // as the Android binding does.
         configuration.platform = "rn"
         configuration.allowUnclaimedSandbox = allowUnclaimedSandbox
+        configuration.automaticIntegrations = automaticIntegrations
         return configuration
     }
 }
@@ -602,6 +648,11 @@ public enum InthReactNativeBootstrap {
             NSLog("%@", "Inth: \(issue.message)")
         }
 
+        // Unknown integration ids are ignored, not fatal: the known ones still connect.
+        if Inth.current == nil, let issue = InthBridgeConfiguration.integrationsIssue(in: infoPlist) {
+            NSLog("%@", "Inth: \(issue.message)")
+        }
+
         return start(configuration: configuration, fileStoreDirectory: fileStoreDirectory, transport: transport)
     }
 
@@ -640,7 +691,8 @@ public enum InthReactNativeBootstrap {
                 return false
             }
             do {
-                try InthApple.install(apple.makeCoreConfiguration(sessionTransport: try transport(apple)))
+                let core = try InthApple.install(apple.makeCoreConfiguration(sessionTransport: try transport(apple)))
+                InthApple.installAutomaticIntegrations(apple.automaticIntegrations, core: core)
             } catch {
                 NSLog("%@", "Inth: Apple installation failed: \(error)")
                 return false

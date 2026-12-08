@@ -97,6 +97,37 @@ Call `Branch.getAutoInstance(this)` in `Application.onCreate` as Branch's guide 
 
 Inth adds no Branch dependency. If the Branch SDK is not in the app, or its version is not supported, Inth logs one warning under the `inth` tag and starts without it. List several ids separated by commas, such as `firebaseAnalytics,appsFlyer`. The `inth-android` consumer R8 rules keep the Branch members Inth calls, so minified builds work. Use the automatic setup or the manual helper below, not both.
 
+## Automatic setup on iOS
+
+Inth can drive the Branch iOS SDK for you with no helper code. It calls `setConsumerProtectionAttributionLevel` on `Branch.getInstance()` and `Branch.setDMAParamsForEEA` with the same levels and order as the helper above. Branch must include both methods.
+
+In a Swift app, add the id to your configuration before you install Inth:
+
+{/* example: fragment */}
+
+```swift
+var configuration = InthAppleConfiguration(backendURL: "https://your-project.inth.app")
+configuration.automaticIntegrations = [.branch]
+let core = try InthApple.install(configuration)
+```
+
+In bare React Native on iOS, list the id in the `com.inth.integrations` array in `Info.plist`, then rebuild the native app. In Expo, use the plugin's `integrations` option instead (see [Automatic setup in Expo](#automatic-setup-in-expo)); it writes this key for you:
+
+{/* example: fragment */}
+
+```xml title="Info.plist"
+<key>com.inth.integrations</key>
+<array>
+	<string>branch</string>
+</array>
+```
+
+Inth looks for the Branch SDK in your app at runtime and does not link it. If the SDK is missing, or is a version Inth does not drive, Inth logs one warning and connects nothing. Inth keeps the connection for the life of the app, so do not also create the helper yourself. Other ids are `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch`, and `singular`; unknown ids are logged and ignored.
+
+Install Inth before Branch initializes its session, so the first request carries the attribution level.
+
+Inth supplies the EEA flag for you. It is `true` when the IAB TCF policy applies (`IABTCF_gdprApplies` is `1`), `true` when the country the policy was resolved for is in the EEA (the 27 EU countries, Iceland, Liechtenstein, and Norway, but not the UK or Switzerland), `true` when the country is unknown, and `false` otherwise. When the flag changes, such as when the backend resolves the country after launch, Inth sends consent again. To use the same rule with the manual helper, call `GoogleDMARegion.isEEA(core:)`.
+
 ## Connect an Android app
 
 ```kotlin title="BranchConsent.kt"
