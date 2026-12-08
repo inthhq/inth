@@ -10,7 +10,7 @@ import { Probe } from "../probe.tsx";
 export default function ConsentLayout({ children }: { children: ReactNode }) {
   return (
     <InthProvider
-      options={{ consentCategories: ["necessary", "measurement", "marketing"] }}
+      options={{ consentCategories: ["necessary", "analytics", "marketing"] }}
       state={resolveConsent()}
     >
       {children}

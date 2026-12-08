@@ -192,7 +192,8 @@ async function runInSandbox(config: string, scenario: string) {
       ]);
     }
     // 2 means a failed or incomplete measurement; the envelope still exists.
-    if (code > 2) {
+    // Any other nonzero code, such as a build error, writes no envelope.
+    if (code !== 0 && code !== 2) {
       throw new Error(
         `${arm}: the run failed; see ${path.join(out, `${arm}.out`)}`
       );
