@@ -49,7 +49,9 @@ interface SwiftToken {
 }
 
 const manifestError = () =>
-	new Error('Unsupported Swift manifest. Expected literal Package targets.');
+	new Error(
+		'Unsupported Swift manifest. Expected literal Package targets, or a literal targets array that only grows by targets.append(...).'
+	);
 
 const swiftTokens = (source: string): SwiftToken[] => {
 	const tokens: SwiftToken[] = [];
@@ -75,8 +77,10 @@ const swiftTokens = (source: string): SwiftToken[] => {
 			}
 			continue;
 		}
+		// `#filePath` is the only `#` form allowed: it locates the manifest's own
+		// directory. Raw strings and compiler directives stay unsupported.
 		const match = rest.match(
-			/^(?:\s+|\/\/[^\n]*|"(?:\\[^\r\n]|[^"\\\r\n])*"|[A-Za-z_]\w*|[^\s])/u
+			/^(?:\s+|\/\/[^\n]*|"(?:\\[^\r\n]|[^"\\\r\n])*"|#filePath\b|[A-Za-z_]\w*|[^\s])/u
 		);
 		const text = match?.[0];
 		if (!text || text === '"' || text === '#') {
@@ -194,6 +198,145 @@ const targetPathEdit = (declaration: SwiftToken[], names: Set<string>) => {
 	};
 };
 
+const closingBrackets = new Map([
+	['(', ')'],
+	['[', ']'],
+	['{', '}'],
+]);
+
+const closingIndex = (tokens: SwiftToken[], open: number): number => {
+	const expected: string[] = [];
+	for (let index = open; index < tokens.length; index += 1) {
+		const text = tokens[index]?.text ?? '';
+		const closing = closingBrackets.get(text);
+		if (closing) {
+			expected.push(closing);
+		} else if ([')', ']', '}'].includes(text)) {
+			if (expected.pop() !== text) {
+				throw manifestError();
+			}
+			if (expected.length === 0) {
+				return index;
+			}
+		}
+	}
+	throw manifestError();
+};
+
+interface TargetUse {
+	declarations: SwiftToken[][];
+	end: number;
+}
+
+/** `var <name>: [Target] = [...]`, starting at the variable name. */
+const targetsVariable = (tokens: SwiftToken[], index: number): TargetUse => {
+	const header = tokens
+		.slice(index + 1, index + 6)
+		.map(({ text }) => text)
+		.join(' ');
+	const open = index + 6;
+	if (header !== ': [ Target ] =' || tokens[open]?.text !== '[') {
+		throw manifestError();
+	}
+	const end = closingIndex(tokens, open);
+	return { declarations: splitArguments(tokens.slice(open + 1, end)), end };
+};
+
+/** `<name>.append(<one target>)`, starting at the variable name. */
+const appendedTarget = (tokens: SwiftToken[], index: number): TargetUse => {
+	if (
+		tokens[index + 1]?.text !== '.' ||
+		tokens[index + 2]?.text !== 'append' ||
+		tokens[index + 3]?.text !== '('
+	) {
+		throw manifestError();
+	}
+	const end = closingIndex(tokens, index + 3);
+	const declarations = splitArguments(tokens.slice(index + 4, end));
+	if (declarations.length !== 1) {
+		throw manifestError();
+	}
+	return { declarations, end };
+};
+
+/**
+ * Collect every target declaration that reaches `Package(targets:)`.
+ *
+ * Accepts a literal array, or a variable declared as `var <name>: [Target] = [...]`
+ * that only grows through `<name>.append(.target(...))`, which lets the manifest
+ * add test targets only when their directories exist. Any other use of the
+ * variable is refused, so no target can reach the package without a rewritten path.
+ */
+const variableUses = (tokens: SwiftToken[], variable: SwiftToken) =>
+	tokens.flatMap((token, index) => {
+		const previous = tokens[index - 1]?.text ?? '';
+		const label =
+			tokens[index + 1]?.text === ':' && [',', '('].includes(previous);
+		// Skip the `Package(targets:)` value itself and argument labels, such as
+		// `.library(name:targets:)`.
+		return token === variable || token.text !== variable.text || label
+			? []
+			: [{ declaration: previous === 'var', index }];
+	});
+
+const targetDeclarations = (
+	tokens: SwiftToken[],
+	targets: SwiftToken[] | undefined
+): SwiftToken[][] => {
+	if (targets?.[0]?.text === '[' && targets.at(-1)?.text === ']') {
+		return splitArguments(targets.slice(1, -1));
+	}
+	const variable = targets?.length === 1 ? targets[0] : undefined;
+	if (!variable || !/^[A-Za-z_]\w*$/u.test(variable.text)) {
+		throw manifestError();
+	}
+	const uses = variableUses(tokens, variable);
+	if (uses.filter(({ declaration }) => declaration).length !== 1) {
+		throw manifestError();
+	}
+	const declarations: SwiftToken[][] = [];
+	let after = -1;
+	for (const { declaration, index } of uses) {
+		// Tokens inside an earlier use, such as a nested `.target(...)`, are not uses.
+		if (index <= after) {
+			continue;
+		}
+		const use = declaration
+			? targetsVariable(tokens, index)
+			: appendedTarget(tokens, index);
+		declarations.push(...use.declarations);
+		after = use.end;
+	}
+	return declarations;
+};
+
+/**
+ * Rebase `appendingPathComponent("...")` literals, which the manifest resolves
+ * against its own directory, onto packages/swift.
+ */
+const manifestPathEdits = (tokens: SwiftToken[]) =>
+	tokens.flatMap((token, index) => {
+		if (token.text !== 'appendingPathComponent') {
+			return [];
+		}
+		const pathToken = tokens[index + 2];
+		if (
+			tokens[index - 1]?.text !== '.' ||
+			tokens[index + 1]?.text !== '(' ||
+			!pathToken ||
+			tokens[index + 3]?.text !== ')'
+		) {
+			throw manifestError();
+		}
+		return [
+			{
+				end: pathToken.end,
+				start: pathToken.start,
+				text: prefixedTargetPath(literalString([pathToken])),
+			},
+		];
+	});
+
 const rootManifest = (source: string): string => {
 	const tokens = swiftTokens(source);
 	const start = tokens.findIndex(
@@ -205,16 +348,14 @@ const rootManifest = (source: string): string => {
 	}
 	const args = namedArguments(tokens.slice(start + 2, -1));
 	const targets = args.get('targets');
-	if (targets?.[0]?.text !== '[' || targets.at(-1)?.text !== ']') {
-		throw manifestError();
-	}
 	const names = new Set<string>();
-	const edits = splitArguments(targets.slice(1, -1)).map((declaration) =>
+	const edits = targetDeclarations(tokens, targets).map((declaration) =>
 		targetPathEdit(declaration, names)
 	);
 	if (names.size === 0) {
 		throw manifestError();
 	}
+	edits.push(...manifestPathEdits(tokens));
 	let result = source;
 	for (const edit of edits.sort((left, right) => right.start - left.start)) {
 		result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
