@@ -737,8 +737,12 @@ private indirect enum GVLDisclosureShape {
             guard let fields = value.objectValue else { return nil }
             var result: [String: JSONValue] = [:]
             for (key, value) in fields {
-                if let shape = known[key] { result[key] = shape.additional(in: value) }
-                else { result[key] = value }
+                if let shape = known[key] {
+                    // The typed reading drops an empty text and an empty optional collection
+                    // (`text(_:)`, `dataCategories(_:)`), though the list served them. Keep them
+                    // as served, as the Kotlin model does, so the document and its identity agree.
+                    result[key] = shape.keepsAsServed(value) ? value : shape.additional(in: value)
+                } else { result[key] = value }
             }
             return result.isEmpty ? nil : .object(result)
         case .collection(let shape):
@@ -760,6 +764,16 @@ private indirect enum GVLDisclosureShape {
         }
     }
 
+    /// A served value the typed reading leaves out: an empty string where a field is text, or
+    /// an empty id-keyed collection.
+    private func keepsAsServed(_ value: JSONValue) -> Bool {
+        switch (self, value) {
+        case (.leaf, .string(let text)): return text.isEmpty
+        case (.collection, .object(let fields)): return fields.isEmpty
+        default: return false
+        }
+    }
+
     func merging(_ additional: JSONValue, into normalized: JSONValue) -> JSONValue {
         switch self {
         case .leaf: return normalized
@@ -767,7 +781,8 @@ private indirect enum GVLDisclosureShape {
             guard var fields = normalized.objectValue, let extras = additional.objectValue else { return normalized }
             for (key, value) in extras {
                 if let shape = known[key] {
-                    if let current = fields[key] { fields[key] = shape.merging(value, into: current) }
+                    // A known field the typed reading left out comes back as it was served.
+                    fields[key] = fields[key].map { shape.merging(value, into: $0) } ?? value
                 } else { fields[key] = value }
             }
             return .object(fields)
