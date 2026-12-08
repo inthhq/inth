@@ -61,6 +61,12 @@ data class NativeConfig(
 	 * list them, and a save records their choices beside the TC String, which cannot carry them.
 	 */
 	val customVendors: List<com.inth.core.iab.IabCustomVendor> = emptyList(),
+	/**
+	 * Vendor SDKs the Android SDK connects to consent by itself, with no app code. Each one
+	 * runs only when its SDK is in the app; a missing SDK logs one warning. Empty by default.
+	 * The manifest spelling is `com.inth.INTEGRATIONS`. See [AutomaticIntegration].
+	 */
+	val automaticIntegrations: Set<AutomaticIntegration> = emptySet(),
 ) {
 	init {
 		require(iabListMaxAgeMs > 0)

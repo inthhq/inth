@@ -45,6 +45,11 @@ export const ANDROID_META = {
 	iabConsentScreen: 'com.inth.IAB_CONSENT_SCREEN',
 	/** Two-letter publisher country code, required with the CMP ID. */
 	iabPublisherCountryCode: 'com.inth.IAB_PUBLISHER_COUNTRY_CODE',
+	/**
+	 * Comma-separated automatic integration ids, read by
+	 * `InthAndroid.declaredIntegrations`.
+	 */
+	integrations: 'com.inth.INTEGRATIONS',
 	/** The `property` each consent record names, in place of the application ID. */
 	property: 'com.inth.BACKEND_PROPERTY',
 	/**
@@ -85,6 +90,8 @@ export const IOS_PLIST_KEY = {
 	iabConsentScreen: 'com.inth.iab.consentScreen',
 	/** Two-letter publisher country code. */
 	iabPublisherCountryCode: 'com.inth.iab.publisherCountryCode',
+	/** Automatic integration id array, read by the iOS SDK. */
+	integrations: 'com.inth.integrations',
 	/** Inth project URL. */
 	projectUrl: 'com.inth.backend.url',
 	/** The `property` each consent record names, in place of the bundle identifier. */
@@ -203,6 +210,22 @@ export const SK_AD_NETWORK_IDENTIFIER_PATTERN =
 export const LOCALE_TAG_PATTERN = /^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$/u;
 
 /** Every AndroidManifest meta-data name the plugin writes for IAB TCF. */
+/**
+ * Vendor SDKs the native SDKs can connect to consent with no app code, by the
+ * ids both platforms read: `AutomaticIntegration` on Android and the iOS
+ * `com.inth.integrations` reader.
+ */
+export const AUTOMATIC_INTEGRATION_IDS = [
+	'firebaseAnalytics',
+	'appsFlyer',
+	'adjust',
+	'branch',
+	'singular',
+] as const;
+
+/** One automatic integration id. */
+export type AutomaticIntegrationId = (typeof AUTOMATIC_INTEGRATION_IDS)[number];
+
 export const ANDROID_IAB_META_KEYS: readonly string[] = [
 	ANDROID_META.iabCmpId,
 	ANDROID_META.iabCmpVersion,

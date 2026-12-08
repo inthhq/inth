@@ -63,6 +63,42 @@ final class SingularConsentOwner {
 }
 ```
 
+## Automatic setup on Android
+
+Inth can connect Singular with configuration alone. Because the helper initializes Singular, Inth also needs your Singular SDK key and secret. Declare all three inside `<application>`:
+
+{/* example: fragment */}
+
+```xml title="AndroidManifest.xml"
+<meta-data
+	android:name="com.inth.INTEGRATIONS"
+	android:value="singular" />
+<meta-data
+	android:name="com.inth.SINGULAR_SDK_KEY"
+	android:value="YOUR_SDK_KEY" />
+<meta-data
+	android:name="com.inth.SINGULAR_SDK_SECRET"
+	android:value="YOUR_SDK_SECRET" />
+```
+
+If you install Inth in code instead of from the manifest, pass the same choice to `NativeConfig`:
+
+{/* example: fragment */}
+
+```kotlin
+InthAndroid.install(
+	this,
+	NativeConfig(
+		backendUrl = "https://your-project.inth.app",
+		automaticIntegrations = setOf(AutomaticIntegration.SINGULAR),
+	),
+)
+```
+
+Do not call `Singular.init`. Once `Application.onCreate` has returned, before your first activity starts, Inth runs the same helper as [Connect an Android app](#connect-an-android-app). On the first grant it calls `Singular.init(context, SingularConfig(key, secret).withLimitDataSharing(limit))`, then follows consent with `limitDataSharing`, `stopAllTracking`, `resumeAllTracking` and `trackingOptIn`. Without both `com.inth.SINGULAR_SDK_KEY` and `com.inth.SINGULAR_SDK_SECRET`, Inth logs a warning and never initializes Singular.
+
+Inth adds no Singular dependency. If the Singular SDK is not in the app, or its version is not supported, Inth logs one warning under the `inth` tag and starts without it. List several ids separated by commas, such as `firebaseAnalytics,appsFlyer`. The `inth-android` consumer R8 rules keep the Singular members Inth calls, so minified builds work. Use the automatic setup or the manual helper below, not both.
+
 ## Connect an Android app
 
 ```kotlin title="SingularConsent.kt"
@@ -125,6 +161,28 @@ export const connectSingularVendor = (onError: (error: unknown) => void) =>
 ```
 
 Call `connectSingularVendor` at startup instead of `Singular.init`. On React Native's New Architecture, Singular documents `NativeSingular` from `singular-react-native/js/NativeSingular` with the same methods. Expo requires a development build that includes Singular's native module.
+
+## Automatic setup in Expo
+
+Add `integrations` to Inth's config plugin:
+
+{/* example: fragment */}
+
+```json title="app.json"
+{
+	"plugins": [
+		[
+			"@inth/react-native",
+			{
+				"projectUrl": "https://your-project.inth.app",
+				"integrations": ["singular"]
+			}
+		]
+	]
+}
+```
+
+Prebuild writes `com.inth.INTEGRATIONS` to the Android manifest and the `com.inth.integrations` array to `Info.plist`. It refuses an unknown id, and removes both keys when you remove the option. On Android, the native SDK connects the vendor at launch, before JavaScript runs, so you do not need the JavaScript connection function above. The plugin does not write Singular's SDK key and secret. Add the `com.inth.SINGULAR_SDK_KEY` and `com.inth.SINGULAR_SDK_SECRET` meta-data with your own config plugin, or keep the JavaScript connection function.
 
 ## Handle reset and teardown
 

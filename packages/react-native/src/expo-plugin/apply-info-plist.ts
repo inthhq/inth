@@ -176,6 +176,11 @@ export const buildInfoPlistEntries = function buildInfoPlistEntries(
 	if (params.forceGPC) {
 		entries[IOS_PLIST_KEY.forceGPC] = true;
 	}
+	// A real plist array of ids, the same list Android gets as comma-separated
+	// meta-data. No key means no automatic integration.
+	if (params.integrations.length > 0) {
+		entries[IOS_PLIST_KEY.integrations] = [...params.integrations];
+	}
 	// The bridge's `declaredGPP` reads these. Absent keys leave GPP off, and an
 	// absent option keeps the core's default.
 	if (params.gpp !== null) {
@@ -303,6 +308,7 @@ export const applyInfoPlist = function applyInfoPlist(
 		...RETIRED_IOS_PLIST_KEYS,
 		IOS_PLIST_KEY.dryRun,
 		IOS_PLIST_KEY.allowUnclaimedSandbox,
+		IOS_PLIST_KEY.integrations,
 	]) {
 		Reflect.deleteProperty(next, key);
 	}
