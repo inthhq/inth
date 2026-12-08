@@ -12,6 +12,7 @@ import { createContext } from 'react';
 
 import type { PrivacyChoicesLinkProjection } from '../components/privacy-choices-link/session-privacy-choices-link.model';
 import type { SessionSurface } from '../context/session-surface-context';
+import type { ReactComponentSlots } from '../types/react-slots.model';
 import type { Theme } from '../types/theme';
 import type { BannerHold } from './banner-hold';
 import type { DeferredKernelHandle } from './create-deferred-kernel';
@@ -51,12 +52,13 @@ export interface DeferredSession {
 	readonly getSurface?: () => SessionSurface | null;
 	/** Synchronously reads the first-paint `SessionSurface` used for initial hydration. */
 	readonly getFirstPaintSurface?: () => SessionSurface | null;
-	/** Publishes the engine's live `SessionSurface`, resolved theme, required-links component, and optional first-paint surface up to the shell. */
+	/** Publishes the engine's live `SessionSurface`, resolved theme, required-links component, optional first-paint surface, and resolved component slots up to the shell. */
 	setSurface?: (
 		surface: SessionSurface | null,
 		theme?: Theme,
 		requiredLinks?: ComponentType,
-		firstPaintSurface?: SessionSurface | null
+		firstPaintSurface?: SessionSurface | null,
+		components?: ReactComponentSlots
 	) => void;
 	/** Publishes the engine's live session/policy-appearance `<style>` up to the shell. */
 	setStyle?: (style: DeferredSessionStyle | null) => void;

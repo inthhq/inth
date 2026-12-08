@@ -5,12 +5,6 @@ import type {
 	ScriptLoaderDebugEvent,
 	ScriptLoaderHandle,
 } from '@inth/sdk/modules/script-loader';
-import {
-	changedPlainScripts,
-	claimPlainScripts,
-	releasePlainScripts,
-	startPlainScripts,
-} from '@inth/sdk/surface-actions/plain-scripts';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -19,18 +13,20 @@ import {
 	deferredScriptLoaderRequested,
 	deferredScriptsReady,
 	loadDeferredScriptLoader,
+	plainScriptOps,
 	registerDeferredScripts,
 	requestDeferredEngine,
 	startDeferredScripts,
 	startsDeferredScripts,
 } from '../deferred/deferred-registry.model';
+import type {
+	DeferredModules,
+	DeferredScriptHold,
+} from '../deferred/deferred-registry.model';
 import {
-	isPlainScript,
-	isRunnableNow,
-	observesConsent,
-} from '../deferred/runnable-script.model';
-import { holdScriptLoader } from './script-loader-hold';
-import type { ScriptLoaderHold } from './script-loader-hold';
+	isScriptRunnableNow,
+	scriptObservesConsent,
+} from '../deferred/immediate-script.model';
 import { useRequiredKernel } from './use-required-kernel';
 
 /**
@@ -50,11 +46,12 @@ const startEngineFor = function startEngineFor(
 	// Plain scripts the root starts without the engine do not need it. A
 	// script the loader reports a denial to does, even while it may not run.
 	const starts = startsDeferredScripts(kernel);
+	const isPlain = plainScriptOps(kernel)?.isPlain;
 	if (
 		scripts.some((script) =>
-			isRunnableNow(script, snapshot)
-				? !(starts && isPlainScript(script))
-				: observesConsent(script)
+			script.purpose === 'necessary' || isScriptRunnableNow(script, snapshot)
+				? !(starts && isPlain?.(script))
+				: scriptObservesConsent(script)
 		)
 	) {
 		requestDeferredEngine(kernel);
@@ -87,21 +84,29 @@ const startEarly = function startEarly(
 	startDeferredScripts(kernel, scripts);
 	// One started for another declaration of the resource is not what these
 	// scripts run, and is left to its owners: the engine loads these.
-	if (claimPlainScripts(scripts, early).length > 0) {
+	const ops = plainScriptOps(kernel);
+	if (ops && ops.claim(scripts, early).length > 0) {
 		requestDeferredEngine(kernel);
 	}
 };
 
 /** Releases what `early` holds that `kept` no longer names. */
 const releaseEarly = function releaseEarly(
+	kernel: ReturnType<typeof useRequiredKernel>,
 	early: Map<string, string>,
-	kept: readonly Script[]
+	kept: readonly Script[],
+	release?: (keys: Iterable<string>) => void
 ): void {
+	if (early.size === 0) {
+		return;
+	}
 	const keys = new Set(kept.map((script) => script.resourceKey ?? script.id));
 	const gone = [...early.keys()].filter((key) => !keys.has(key));
-	releasePlainScripts(gone);
-	for (const key of gone) {
-		early.delete(key);
+	if (gone.length > 0) {
+		(release ?? plainScriptOps(kernel)?.release)?.(gone);
+		for (const key of gone) {
+			early.delete(key);
+		}
 	}
 };
 
@@ -117,13 +122,19 @@ export const useScriptLoader = function useScriptLoader(
 	// the loader adopts them: they leave with the hook, or when it drops them.
 	const earlyRef = useRef(new Map<string, string>());
 	// While the loader waits for one of the scripts to be allowed.
-	const holdRef = useRef<ScriptLoaderHold | null>(null);
+	const holdRef = useRef<DeferredScriptHold | null>(null);
+	const modulesRef = useRef<DeferredModules | null>(null);
 
 	const [handle, setHandle] = useState<ScriptLoaderHandle>(() => ({
 		dispose() {
 			handleRef.current?.dispose();
 			handleRef.current = null;
-			releaseEarly(earlyRef.current, []);
+			releaseEarly(
+				kernel,
+				earlyRef.current,
+				[],
+				modulesRef.current?.releasePlainScripts
+			);
 		},
 		getLoadedScriptIds() {
 			return handleRef.current?.getLoadedScriptIds() ?? [];
@@ -136,15 +147,24 @@ export const useScriptLoader = function useScriptLoader(
 				// A script it started early that it now declares otherwise (a
 				// new src, a denied category) is no longer what the page runs:
 				// release it, and leave it to the engine.
-				const changed = changedPlainScripts(next, earlyRef.current);
-				if (changed.length > 0) {
-					releasePlainScripts(changed);
-					for (const key of changed) {
-						earlyRef.current.delete(key);
+				const ops =
+					earlyRef.current.size > 0 ? plainScriptOps(kernel) : undefined;
+				if (ops) {
+					const changed = ops.changed(next, earlyRef.current);
+					if (changed.length > 0) {
+						ops.release(changed);
+						for (const key of changed) {
+							earlyRef.current.delete(key);
+						}
+						requestDeferredEngine(kernel);
 					}
-					requestDeferredEngine(kernel);
 				}
-				releaseEarly(earlyRef.current, next);
+				releaseEarly(
+					kernel,
+					earlyRef.current,
+					next,
+					modulesRef.current?.releasePlainScripts
+				);
 				startEngineFor(kernel, next);
 				// Plain scripts the root may start before its loader exists,
 				// checked by the root as they start.
@@ -210,16 +230,16 @@ export const useScriptLoader = function useScriptLoader(
 			let loading = loadDeferredScriptLoader;
 			if (engine) {
 				const modules = await engine;
+				modulesRef.current = modules;
 				if (disposed) {
 					return;
 				}
 				// Nothing for the loader to start yet, such as on a first
 				// visit: it loads once a script may run. An `onDebug` hears
 				// the loader's reports from its mount, as before.
-				if (!latestOptionsRef.current.onDebug) {
-					const hold = holdScriptLoader(
+				if (!latestOptionsRef.current.onDebug && modules.holdScriptLoader) {
+					const hold = modules.holdScriptLoader(
 						kernel,
-						modules,
 						() => latestScriptsRef.current
 					);
 					holdRef.current = hold;
@@ -231,12 +251,11 @@ export const useScriptLoader = function useScriptLoader(
 						// The plain scripts the new choice allows leave now, as
 						// they do for a choice made before the engine; the loader
 						// adopts them when its chunk arrives.
-						startPlainScripts(
+						modules.startPlainScripts?.(
 							latestScriptsRef.current,
 							kernel.getSnapshot(),
-							undefined
+							early
 						);
-						claimPlainScripts(latestScriptsRef.current, early);
 					}
 				}
 				loading = modules.loadScriptLoader;
@@ -284,7 +303,7 @@ export const useScriptLoader = function useScriptLoader(
 			unsubscribe?.();
 			handleRef.current?.dispose();
 			handleRef.current = null;
-			releaseEarly(early, []);
+			releaseEarly(kernel, early, [], modulesRef.current?.releasePlainScripts);
 		};
 	}, [kernel]);
 

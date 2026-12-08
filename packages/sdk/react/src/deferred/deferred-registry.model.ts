@@ -1,16 +1,30 @@
 /**
  * Which kernels in context are a deferred root's stand-in, and the modules
  * its engine offers. Small and dependency-free, so a module hook can check
- * it without pulling the stand-in's code into its chunk.
+ * it without pulling the stand-in's code or plain-script helpers into its
+ * first-load chunk.
  *
  * @packageDocumentation
  * @internal
  */
 
-import type { ConsentKernel } from '@inth/sdk/engine';
+import type { ConsentKernel, ConsentSnapshot } from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type * as ScriptLoaderModule from '@inth/sdk/modules/script-loader';
-import { claimPlainScripts } from '@inth/sdk/surface-actions/plain-scripts';
+
+/** Imperative plain-script helpers registered by roots that start scripts ahead of the loader. @internal */
+export interface PlainScriptOps {
+	changed: (
+		scripts: readonly Script[],
+		owned: ReadonlyMap<string, string>
+	) => readonly string[];
+	claim: (
+		scripts: readonly Script[],
+		owned: Map<string, string>
+	) => readonly string[];
+	isPlain: (script: Script) => boolean;
+	release: (keys: Iterable<string>) => void;
+}
 
 /**
  * Loaders the engine's chunk offers. A module imported from there finds
@@ -20,6 +34,13 @@ import { claimPlainScripts } from '@inth/sdk/surface-actions/plain-scripts';
  *
  * @internal
  */
+/** Handle returned while holding the script loader chunk until a script may run. @internal */
+export interface DeferredScriptHold {
+	readonly open: Promise<boolean>;
+	check: () => void;
+	release: () => void;
+}
+
 export interface DeferredModules {
 	/**
 	 * Declares `scripts` to `kernel` as the script loader would when it
@@ -30,7 +51,17 @@ export interface DeferredModules {
 		kernel: ConsentKernel,
 		scripts: readonly Script[]
 	) => () => void;
+	holdScriptLoader?: (
+		kernel: ConsentKernel,
+		read: () => readonly Script[]
+	) => DeferredScriptHold;
 	loadScriptLoader: () => Promise<typeof ScriptLoaderModule>;
+	releasePlainScripts?: (keys: Iterable<string>) => void;
+	startPlainScripts?: (
+		scripts: readonly Script[],
+		snapshot: ConsentSnapshot,
+		owned: Map<string, string>
+	) => void;
 }
 
 /**
@@ -68,7 +99,8 @@ export const loadDeferredScriptLoader = (): Promise<
 export const deferredScriptLoaderRequested = (): boolean =>
 	requested !== undefined;
 
-interface DeferredEntry {
+/** @internal */
+export interface DeferredEntry {
 	ready: Promise<DeferredModules>;
 	request: () => void;
 	current: () => ConsentKernel | undefined;
@@ -76,11 +108,20 @@ interface DeferredEntry {
 	scripts: Promise<void>;
 	/** The scripts each waiting `useScriptLoader` currently passes. */
 	sources?: Map<() => readonly Script[], Map<string, string> | undefined>;
+	/** Plain-script ownership helpers registered with `start`. */
+	plainOps?: PlainScriptOps;
 	/** Starts plain scripts a committed choice allows, before the loader. */
 	start?: (scripts: readonly Script[]) => readonly string[] | undefined;
 }
 
 const engines = new WeakMap<ConsentKernel, DeferredEntry>();
+
+/** @internal */
+export const deferredEntryOf = function deferredEntryOf(
+	kernel: ConsentKernel
+): DeferredEntry | undefined {
+	return engines.get(kernel);
+};
 
 /** @internal */
 export const markDeferredKernel = function markDeferredKernel(
@@ -185,42 +226,11 @@ export const deferredScripts = function deferredScripts(
 	);
 };
 
-/**
- * Claims, for each waiting `useScriptLoader` that registered where it
- * records what it holds, the early-started elements its scripts name. A
- * commit that started them in the same task calls this, so a hook that
- * goes before its own claim still releases them.
- *
- * @internal
- */
-export const claimDeferredScripts = function claimDeferredScripts(
+/** @internal */
+export const plainScriptOps = function plainScriptOps(
 	kernel: ConsentKernel
-): void {
-	const entry = engines.get(kernel);
-	for (const [get, owned] of entry?.sources ?? []) {
-		// One started for another declaration of the resource is not what
-		// this hook runs, and is left to its owners: the engine loads it.
-		if (owned && claimPlainScripts(get(), owned).length > 0) {
-			entry?.request();
-		}
-	}
-};
-
-/**
- * Sets how a deferred root starts the plain scripts its committed choice
- * allows (see `instant-commit.model.ts`), for a loader that registers after the choice.
- *
- * @param start - Inserts the scripts; ignores those it cannot.
- * @internal
- */
-export const setDeferredScriptStarter = function setDeferredScriptStarter(
-	kernel: ConsentKernel,
-	start: (scripts: readonly Script[]) => readonly string[] | undefined
-): void {
-	const entry = engines.get(kernel);
-	if (entry) {
-		entry.start = start;
-	}
+): PlainScriptOps | undefined {
+	return engines.get(kernel)?.plainOps;
 };
 
 /**

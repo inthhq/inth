@@ -91,10 +91,8 @@ import type {
 	DeferredCommitted,
 } from './deferred-committed.model';
 import {
-	claimDeferredScripts,
 	deferredScripts,
 	loadDeferredScriptLoader,
-	setDeferredScriptStarter,
 } from './deferred-registry.model';
 import { DeferredSessionContext } from './deferred-session-context';
 import type {
@@ -102,6 +100,10 @@ import type {
 	DeferredSessionStyle,
 	SessionTapRecord,
 } from './deferred-session-context';
+import {
+	claimDeferredScripts,
+	setDeferredScriptStarter,
+} from './deferred-ssr-scripts';
 import {
 	commitInstantly,
 	readAheadOfTap,
