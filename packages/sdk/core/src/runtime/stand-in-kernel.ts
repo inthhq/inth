@@ -19,7 +19,6 @@ import type {
 	KernelActiveUI,
 	KernelEvent,
 } from '../consent-kernel.model';
-import { runFSM } from '../libs/run-fsm';
 import {
 	commitDeferredFirstPaintTap,
 	getKernelSession,
@@ -27,7 +26,6 @@ import {
 	registerSessionKernel,
 	wakeKernelSession,
 } from '../session/session-kernel-bridge';
-import { createFSM } from '../vendor/xstate-fsm';
 
 /** @internal */
 export interface StandInKernelOptions {
@@ -198,57 +196,7 @@ const NOTHING = (): void => undefined;
 const disposedError = (): Error =>
 	new Error('The consent runtime was disposed.');
 
-const toDisposed = { target: 'disposed' } as const;
-
-/**
- * Where the stand-in is in its handover. `preEngine` and `failed` read the
- * server's snapshot and queue setters; a command in `failed` asks for the
- * engine again. `attached` routes to the engine's kernel, and `attach`
- * there swaps it. `disposed` is final and keeps the engine, if one came.
- */
-const standInMachine = createFSM<
-	{ engine: ConsentKernel | null; error: unknown },
-	| { type: 'request' }
-	| { type: 'fail'; error: unknown }
-	| { type: 'attach'; engine: ConsentKernel }
-	| { type: 'dispose' },
-	Record<'attached' | 'disposed' | 'failed' | 'preEngine', unknown>
->({
-	context: { engine: null, error: undefined },
-	initial: 'preEngine',
-	states: {
-		attached: {
-			on: {
-				attach: ({ event }) => ({ context: { engine: event.engine } }),
-				dispose: toDisposed,
-			},
-		},
-		disposed: {},
-		failed: {
-			on: {
-				attach: ({ event }) => ({
-					context: { engine: event.engine },
-					target: 'attached',
-				}),
-				dispose: toDisposed,
-				request: { target: 'preEngine' },
-			},
-		},
-		preEngine: {
-			on: {
-				attach: ({ event }) => ({
-					context: { engine: event.engine },
-					target: 'attached',
-				}),
-				dispose: toDisposed,
-				fail: ({ event }) => ({
-					context: { error: event.error },
-					target: 'failed',
-				}),
-			},
-		},
-	},
-});
+type StandInState = 'preEngine' | 'attached' | 'failed' | 'disposed';
 
 /** An object whose every property is a function made by `make`, cached. */
 const functionTable = function functionTable<Table extends object>(
@@ -343,17 +291,30 @@ export const createStandInKernel = function createStandInKernel(
 		answering === 0 || snapshot.activeUI !== 'banner'
 			? snapshot
 			: dismissing(snapshot, 'none');
-	const handover = runFSM(standInMachine, {
-		attached: ({ context: { engine } }, scope) => {
-			if (!engine) {
-				return;
-			}
+	let state: StandInState = 'preEngine';
+	const isDisposed = (): boolean => state === 'disposed';
+	let attachedEngine: ConsentKernel | null = null;
+	const attachedCleanups: (() => void)[] = [];
+	const clearAttachedCleanups = (): void => {
+		for (const cleanup of attachedCleanups.splice(0)) {
+			cleanup();
+		}
+	};
+	const attachEngine = (engine: ConsentKernel): void => {
+		if (state === 'disposed') {
+			return;
+		}
+		const previousEngine = attachedEngine;
+		const previousState = state;
+		clearAttachedCleanups();
+		attachedEngine = engine;
+		try {
 			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
-			scope.onExit(engine.subscribe(notify));
+			attachedCleanups.push(engine.subscribe(notify));
 			// Forward live session creation from the attached engine kernel to
 			// any optional module (such as IABProvider) registered on the stand-in.
 			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
-			scope.onExit(onKernelSession(engine, notifySessionCreated));
+			attachedCleanups.push(onKernelSession(engine, notifySessionCreated));
 			// The page's `kernel-events-swaps` set (`surface-session/session.ts`),
 			// read off the global without an import: one would split a shared
 			// module into its own first-load chunk.
@@ -378,8 +339,9 @@ export const createStandInKernel = function createStandInKernel(
 			// The handover itself: a no-op when an engine replaces another.
 			eventListeners.clear();
 			pending.length = 0;
-			for (const call of queued.splice(0)) {
-				call(engine);
+			while (queued.length > 0) {
+				const call = queued.shift();
+				call?.(engine);
 			}
 			if (shown !== undefined) {
 				if (engine.getSnapshot().activeUI !== shown) {
@@ -387,31 +349,52 @@ export const createStandInKernel = function createStandInKernel(
 				}
 				shown = undefined;
 			}
-			resolveReady();
-			settleWaiting();
-			// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
-			notify();
-		},
-		disposed: ({ context: { engine } }) => {
-			listeners.clear();
-			for (const unsubscribe of [...subscriptions]) {
-				unsubscribe();
+		} catch (error) {
+			clearAttachedCleanups();
+			if (!isDisposed()) {
+				attachedEngine = previousEngine;
+				state = previousState === 'attached' ? 'attached' : 'failed';
+				settleWaiting(error);
 			}
-			queued.length = 0;
-			pending.length = 0;
-			if (!engine) {
-				settleWaiting(disposedError());
-			}
-		},
-		failed: ({ context: { error } }) => {
-			settleWaiting(error ?? new Error('The consent engine failed to load.'));
-		},
-	});
-	const engineOf = (): ConsentKernel | null =>
-		handover.getSnapshot().context.engine;
+			throw error;
+		}
+		if (isDisposed()) {
+			clearAttachedCleanups();
+			return;
+		}
+		state = 'attached';
+		resolveReady();
+		settleWaiting();
+		// oxlint-disable-next-line no-use-before-define -- Runs on attach, after construction.
+		notify();
+	};
+	const disposeStandIn = (): void => {
+		if (state === 'disposed') {
+			return;
+		}
+		clearAttachedCleanups();
+		state = 'disposed';
+		listeners.clear();
+		for (const unsubscribe of [...subscriptions]) {
+			unsubscribe();
+		}
+		queued.length = 0;
+		pending.length = 0;
+		settleWaiting(disposedError());
+	};
+	const failStandIn = (error: unknown): void => {
+		if (state !== 'preEngine') {
+			return;
+		}
+		state = 'failed';
+		settleWaiting(error ?? new Error('The consent engine failed to load.'));
+	};
+	const engineOf = (): ConsentKernel | null => attachedEngine;
 	/** Ask for the engine; a command after a failed load asks again. */
 	const requestEngine = (): void => {
-		handover.send({ type: 'request' });
+		if (state === 'failed') {
+			state = 'preEngine';
+		}
 		options.requestEngine();
 	};
 
@@ -436,7 +419,7 @@ export const createStandInKernel = function createStandInKernel(
 		run: (attached: ConsentKernel) => Result
 	): Promise<Awaited<Result>> {
 		if (!engineOf()) {
-			if (handover.matches('disposed')) {
+			if (state === 'disposed') {
 				throw disposedError();
 			}
 			// Wait before asking: an engine already loaded attaches at once.
@@ -456,7 +439,7 @@ export const createStandInKernel = function createStandInKernel(
 		if (engine) {
 			return call(engine);
 		}
-		if (handover.matches('disposed')) {
+		if (state === 'disposed') {
 			return undefined;
 		}
 		if (name === 'activeUI' && options.localSurfaces !== false) {
@@ -509,7 +492,7 @@ export const createStandInKernel = function createStandInKernel(
 		dispose: () => undefined,
 		events: {
 			on(type, listener) {
-				if (handover.matches('disposed')) {
+				if (state === 'disposed') {
 					return NOTHING;
 				}
 				let live = true;
@@ -553,7 +536,7 @@ export const createStandInKernel = function createStandInKernel(
 			if (engine) {
 				return call(engine);
 			}
-			if (handover.matches('disposed')) {
+			if (state === 'disposed') {
 				return false;
 			}
 			queued.push(call);
@@ -590,7 +573,7 @@ export const createStandInKernel = function createStandInKernel(
 			if (engine) {
 				return wakeKernelSession(engine);
 			}
-			if (handover.matches('disposed')) {
+			if (state === 'disposed') {
 				return null;
 			}
 			try {
@@ -631,12 +614,10 @@ export const createStandInKernel = function createStandInKernel(
 	});
 
 	return {
-		attach(engine) {
-			handover.send({ engine, type: 'attach' });
-		},
+		attach: attachEngine,
 		attached: () => engineOf() !== null,
 		commit(snapshot, events) {
-			if (!handover.matches('preEngine', 'failed')) {
+			if (state !== 'preEngine' && state !== 'failed') {
 				return false;
 			}
 			// The commit's snapshot carries the surface a choice leaves, even
@@ -657,18 +638,16 @@ export const createStandInKernel = function createStandInKernel(
 		},
 		dispose() {
 			stopToolStubs();
-			handover.send({ type: 'dispose' });
+			disposeStandIn();
 		},
 		engine: () => engineOf() ?? undefined,
-		fail(error) {
-			handover.send({ error, type: 'fail' });
-		},
+		fail: failStandIn,
 		kernel,
 		pending: () => pending,
 		ready,
 		releaseTools: stopToolStubs,
 		setSnapshot(next) {
-			if (handover.matches('preEngine', 'failed') && next !== base) {
+			if ((state === 'preEngine' || state === 'failed') && next !== base) {
 				base = next;
 				notify();
 			}

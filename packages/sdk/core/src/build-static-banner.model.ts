@@ -408,8 +408,17 @@ export const renderV3StaticBannerHtml = async function renderV3StaticBannerHtml(
 			},
 			storedNames(options.storageKey)
 		);
+		// The build-time static banner does not know app-level `consentCategories`
+		// overrides that narrow settings switches and change the envelope hash,
+		// while the reveal script verifies the exact `policy.hash`, `templateSet`,
+		// `language`, and `branding` from `/v1/consent/init`. Stamp `data-prompt`
+		// with `policy.hash` so early taps replay when the live banner mounts.
+		const staticMarkup = markup.replace(
+			/\bdata-prompt="[^"]*"/u,
+			`data-prompt="${candidate.policy.hash}"`
+		);
 		return {
-			html: `<div ${STATIC_BANNER_ATTR} hidden>${markup}</div><script>${script}</script>`,
+			html: `<div ${STATIC_BANNER_ATTR} hidden>${staticMarkup}</div><script>${script}</script>`,
 			policyId: candidate.policy.hash,
 		};
 	}

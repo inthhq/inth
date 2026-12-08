@@ -268,24 +268,56 @@ export const afterPriorityImages = function afterPriorityImages(
 		cleanups.push(() => target.removeEventListener(type, handler));
 	};
 	const check = (): void => {
+		const watch = (targets: readonly HTMLImageElement[]): void => {
+			const pending = new Set(targets);
+			const watchOne = (image: HTMLImageElement): void => {
+				const settle = (): void => {
+					if (pending.delete(image) && pending.size === 0) {
+						finish();
+					}
+				};
+				listen(image, 'load', settle);
+				listen(image, 'error', settle);
+			};
+			for (const image of targets) {
+				watchOne(image);
+			}
+		};
 		const images = [
 			...document.querySelectorAll<HTMLImageElement>(PRIORITY_IMAGE_SELECTOR),
 		];
 		const loading = images.filter((image) => !image.complete);
 		if (loading.length > 0) {
-			let left = loading.length;
-			const settle = (): void => {
-				left -= 1;
-				if (left === 0) {
-					finish();
-				}
-			};
-			for (const image of loading) {
-				listen(image, 'load', settle);
-				listen(image, 'error', settle);
-			}
-		} else if (images.length > 0 || document.readyState === 'complete') {
+			watch(loading);
+		} else if (images.length > 0) {
 			finish();
+		} else if (document.readyState === 'complete') {
+			// On a client-rendered SPA, `window.load` can fire before React mounts
+			// the page's hero `<img>`. When a finite `timeoutMs` bounds the wait
+			// and no `img[fetchpriority=high]` exists, wait for any eager `<img>`
+			// currently downloading (via `src` or `srcset`) so the engine does not
+			// contend with LCP images on slow mobile networks.
+			const eagerLoading =
+				timeoutMs === undefined
+					? []
+					: [
+							...document.querySelectorAll<HTMLImageElement>(
+								'img:not([loading=lazy])'
+							),
+						].filter(
+							(image) =>
+								!image.complete &&
+								Boolean(
+									image.currentSrc ||
+									image.getAttribute('src') ||
+									image.getAttribute('srcset')
+								)
+						);
+			if (eagerLoading.length > 0) {
+				watch(eagerLoading);
+			} else {
+				finish();
+			}
 		} else {
 			listen(window, 'load', finish);
 		}

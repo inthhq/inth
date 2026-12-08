@@ -819,12 +819,15 @@ export const createControllerActions = function createControllerActions(
 				reject: 'reject',
 			} as const
 		)[tap.action as 'accept'];
-		// A tap counts only on the banner whose envelope it was made on.
+		// A tap counts only on the banner whose envelope (or build-time static
+		// banner policy hash) it was made on.
+		const policyHash = shown?.view.policy;
 		if (
 			rt.disposed ||
 			!shown ||
 			action === undefined ||
-			tap.prompt !== shown.view.envelope.hash
+			(tap.prompt !== shown.view.envelope.hash &&
+				!(policyHash && tap.prompt === policyHash))
 		) {
 			return false;
 		}
