@@ -10,6 +10,8 @@ name: Release SDK
 # Keep this file name: npm trusted publishing for the SDK packages names
 # release-sdk.yml, so a rename makes npm reject the publish.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}
