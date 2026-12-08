@@ -226,11 +226,13 @@ const promptPage = async function promptPage(
 		? { eu: 'Privacy settings', 'us-opt-in': 'Your Privacy Choices' }
 		: {};
 	const label = settings[story.region];
+	const settingsLink = (text: string) =>
+		`<button type="button" data-testid="consent-dialog-trigger" style="background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0;text-decoration:underline">${text}</button>`;
 	const links = [
-		label
-			? `<button type="button" data-testid="consent-dialog-trigger" style="background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0;text-decoration:underline">${label}</button>`
-			: '',
+		label ? settingsLink(label) : '',
 		label ? '' : clean(await renderPart(PRIVACY_CHOICES_LINK_FILE, {})),
+		// The US footer link exercises its right; this one opens settings.
+		!label && story.settingsLink ? settingsLink('Privacy settings') : '',
 	].join('');
 	return [
 		'<main style="font-family:system-ui,sans-serif;line-height:1.6;margin:0 auto;max-width:720px;min-height:160vh;padding:48px 24px">',
@@ -371,7 +373,10 @@ const renderVariants = async function renderVariants(
 			if (variant.withPrivacyChoicesLink) {
 				// oxlint-disable-next-line no-await-in-loop -- One shared container.
 				const link = await renderPart(PRIVACY_CHOICES_LINK_FILE, {});
-				html = `${clean(link)}${html}`;
+				const settings = variant.withSettingsLink
+					? '<button type="button" data-inth-action="customize" data-testid="consent-dialog-trigger">Privacy settings</button>'
+					: '';
+				html = `${clean(link)}${settings}${html}`;
 			}
 			if (story) {
 				// oxlint-disable-next-line no-await-in-loop -- See above.

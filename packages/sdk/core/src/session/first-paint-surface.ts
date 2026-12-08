@@ -101,18 +101,21 @@ export const firstPaintPrivacyChoicesLink =
 		// Use the right's own title when present: § 7015 reserves "Your Privacy
 		// Choices" for a link that also offers the right to limit and carries
 		// the opt-out icon, and non-CA states specify their own statutory wording.
-		const controlSlot = slots.get(`control.${primaryRight.id}`);
-		if (controlSlot) {
-			return { icon, label: controlSlot };
+		const label =
+			slots.get(`control.${primaryRight.id}`) ||
+			localizedRightTitle(primaryRight.titles, wording?.language ?? 'en');
+		if (!label) {
+			return { icon, label: fallbackLabel };
 		}
-		const title = localizedRightTitle(
-			primaryRight.titles,
-			wording?.language ?? 'en'
-		);
-		return {
-			icon,
-			label: title || fallbackLabel,
-		};
+		// A link named after a right exercises it, and shows its status once
+		// it is exercised, as the server's session surface renders it.
+		const status =
+			(primaryRight.exercised?.length ?? 0) > 0
+				? slots.get('status.exercised')
+				: undefined;
+		return status
+			? { icon, label, right: primaryRight.id, status }
+			: { icon, label, right: primaryRight.id };
 	};
 
 /** Extract the JSON-serializable surface view `projectFirstPaint` needs from a resolved first paint. */

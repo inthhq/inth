@@ -30,6 +30,11 @@ export interface PromptStory {
 	edgeStyle?: 'inset' | 'flush';
 	/** A settings story: the page carries the settings link and vendors. */
 	dialog?: boolean;
+	/**
+	 * Add the site's own settings link beside a US footer link, which
+	 * exercises the opt-out right it is named after.
+	 */
+	settingsLink?: boolean;
 	/** A Global Privacy Control signal is on. */
 	gpc?: boolean;
 }
@@ -110,6 +115,11 @@ export interface AstroStoryVariant {
 	 * Include a server-rendered `<PrivacyChoicesLink />` before the host.
 	 */
 	withPrivacyChoicesLink?: boolean;
+	/**
+	 * Include the site's own `data-inth-action="customize"` settings link
+	 * after the `<PrivacyChoicesLink />`.
+	 */
+	withSettingsLink?: boolean;
 }
 
 const CATEGORIES = [
@@ -154,6 +164,7 @@ const settingsStory = function settingsStory(
 			container: { position: 'start', type: 'card' },
 			...rest,
 			dialog: true,
+			settingsLink: flow === true,
 		},
 	};
 };
@@ -428,6 +439,7 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		},
 		props: { disableAnimation: true },
 		withPrivacyChoicesLink: true,
+		withSettingsLink: true,
 	},
 	{
 		component: 'opt-out-confirmation',

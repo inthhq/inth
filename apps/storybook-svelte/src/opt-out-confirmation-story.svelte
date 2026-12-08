@@ -7,6 +7,7 @@
 	} from '@inth/svelte';
 
 	import type { StorybookOptOutConfirmationKind } from '../../storybook-consent-policy';
+	import PageSettingsLink from './page-settings-link.svelte';
 	import { editableConsentOptions } from './storybook-consent-fixtures';
 	import StorybookConsentProvider from './storybook-consent-provider.svelte';
 
@@ -34,6 +35,7 @@
 >
 	{#if variant === 'signal'}
 		<PrivacyChoicesLink />
+		<PageSettingsLink />
 		<ConsentBanner disableAnimation />
 	{:else if variant === 'account-adopted'}
 		<OptOutConfirmation

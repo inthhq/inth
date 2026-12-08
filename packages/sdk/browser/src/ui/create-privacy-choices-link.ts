@@ -5,7 +5,10 @@
  */
 
 import { placedPersistent } from '@inth/sdk-ui/utils/envelope-controller-banner';
-import { createSurfaceText } from '@inth/sdk-ui/utils/envelope-surface';
+import {
+	createSurfaceText,
+	rightExercised,
+} from '@inth/sdk-ui/utils/envelope-surface';
 import {
 	CPPA_OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
@@ -15,6 +18,7 @@ import type { ConsentClient } from '../consent-client.model';
 import { classes } from '../generated/styles';
 import { createOptOutIcon } from './create-opt-out-icon';
 import { sessionOf } from './mount-client-session-ui';
+import type { ClientSessionUIHandle } from './mount-client-session-ui';
 
 /** The opt-out icon's height in the link, in CSS pixels. */
 const OPT_OUT_ICON_HEIGHT = 14;
@@ -31,12 +35,44 @@ export interface PrivacyChoicesLinkOptions {
 export interface PrivacyChoicesLinkHandle {
 	/** The button. Place it in the page, for example in the footer. */
 	readonly element: HTMLButtonElement;
-	/** Stop following the client. The button stays where it was placed. */
+	/**
+	 * Stop following the client. The button stays where it was placed; the
+	 * status after it is removed.
+	 */
 	destroy: () => void;
 }
 
 /**
- * A "Your Privacy Choices" button that opens the preference dialog.
+ * Presses `control` on the session as the persistent link presses it, for
+ * a client without the stock UI (`ui: false`). A link offering several
+ * rights asks which one in the settings, so it presses nothing.
+ */
+const pressOnSession = function pressOnSession(
+	client: ConsentClient,
+	control: string
+): boolean {
+	const session = sessionOf(client.kernel);
+	const entry = session?.envelope?.controls.find((c) => c.id === control);
+	if (!session || !entry || (entry.rights?.length ?? 0) > 1) {
+		return false;
+	}
+	void (async () => {
+		try {
+			await session.press(control, { source: 'widget' });
+		} catch {
+			// The session reports a failed press; the link shows no status.
+		}
+	})();
+	return true;
+};
+
+/**
+ * A "Your Privacy Choices" button for the page's footer.
+ *
+ * When it shows a right's title, such as California's "Do Not Sell or
+ * Share My Personal Information", a click exercises that right as the
+ * persistent link does, and the right's status shows after the button.
+ * Otherwise a click opens the preference dialog.
  *
  * Hidden before a policy resolves or while an external consent source owns
  * consent. Shows the CPPA opt-out icon when a right asks for it.
@@ -57,7 +93,49 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 	if (options.className) {
 		element.className = options.className;
 	}
+	const status = document.createElement('output');
+	status.setAttribute('data-testid', 'privacy-choices-link-status');
+	/** Whether the right's status should show after the button. */
+	let showStatus = false;
+	/** Waits for the page to place the button, so the status can follow it. */
+	let placement: MutationObserver | null = null;
+	const stopWaiting = function stopWaiting(): void {
+		placement?.disconnect();
+		placement = null;
+	};
+	// The button is often created before the page places it, as on a
+	// returning visit whose right is already exercised. `after()` does
+	// nothing without a parent, so wait for one.
+	const placeStatus = function placeStatus(): void {
+		if (!showStatus) {
+			stopWaiting();
+			status.remove();
+			return;
+		}
+		if (element.parentNode) {
+			stopWaiting();
+			if (status.previousSibling !== element) {
+				element.after(status);
+			}
+			return;
+		}
+		if (placement === null && typeof MutationObserver !== 'undefined') {
+			placement = new MutationObserver(placeStatus);
+			placement.observe(document, { childList: true, subtree: true });
+		}
+	};
+	/** The right link whose title the button shows, which a click presses. */
+	let pressedRight: string | null = null;
 	element.addEventListener('click', () => {
+		const ui = client.ui as ClientSessionUIHandle | null;
+		if (
+			pressedRight &&
+			(ui?.pressPersistentRight
+				? ui.pressPersistentRight(pressedRight)
+				: pressOnSession(client, pressedRight))
+		) {
+			return;
+		}
 		client.openDialog();
 	});
 
@@ -71,6 +149,9 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 			snapshot.externalPermissions !== undefined ||
 			!session?.envelope
 		) {
+			pressedRight = null;
+			showStatus = false;
+			placeStatus();
 			if (rendered !== '') {
 				rendered = '';
 				element.hidden = true;
@@ -108,10 +189,21 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 			language: session.view?.wording?.language ?? 'en',
 			slotText: (slot) => session.slotText(slot),
 		});
+		const rightLabel = primaryRight
+			? text.persistentLinkLabel(primaryRight)
+			: '';
+		pressedRight = rightLabel && primaryRight ? primaryRight.id : null;
 		const label =
-			(primaryRight ? text.persistentLinkLabel(primaryRight) : '') ||
+			rightLabel ||
 			text.slot('link.privacy-choices')?.text ||
 			'Your Privacy Choices';
+		showStatus = Boolean(
+			primaryRight && pressedRight && rightExercised(primaryRight)
+		);
+		if (showStatus) {
+			status.textContent = ` ${text.slot('status.exercised')?.text ?? ''}`;
+		}
+		placeStatus();
 		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${hasIcon ? '1' : '0'}|${label}|${rights}`;
 		if (key === rendered) {
 			return;
@@ -145,7 +237,11 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 	render();
 	const unsubscribe = client.subscribe(render);
 	return {
-		destroy: unsubscribe,
+		destroy() {
+			unsubscribe();
+			stopWaiting();
+			status.remove();
+		},
 		element,
 	};
 };

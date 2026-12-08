@@ -1,10 +1,10 @@
 ---
 title: PrivacyChoicesLink
-description: Add a PrivacyChoicesLink to your Solid 2 footer so visitors can reopen the Inth consent banner in settings.
+description: Add a PrivacyChoicesLink to your Solid 2 footer so visitors can opt out or reopen the Inth consent banner in settings.
 group: frameworks
 ---
 
-Add a footer link that reopens the consent banner in settings. Its label comes from the visitor's policy, and it shows the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it.
+Add a footer link for the visitor's privacy choices. Under a US opt-out policy it exercises the opt-out right in one click; elsewhere it reopens the consent banner in settings. Its label comes from the visitor's policy, and it shows the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it.
 
 ## Add the link to your footer
 
@@ -16,7 +16,9 @@ Import `PrivacyChoicesLink` from `@inth/solid` or `@inth/solid/privacy-choices-l
 
 `PrivacyChoicesLink` reads its label from the visitor's resolved policy. When a right in the policy carries the opt-out icon, the link takes that right's title, such as "Do Not Sell or Share My Personal Information", and shows the icon after it. When the policy has exactly one right, the link takes that right's title without the icon. Otherwise it shows the policy's `link.privacy-choices` text.
 
-A press opens the settings in [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner), or in [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) under an IAB TCF policy. It records nothing by itself, so visitors see their choices before saving. Keep the banner mounted on every page that shows the link.
+<include src="../../../shared/privacy-choices-link-press.mdx" />
+
+The settings open in [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner), or in [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) under an IAB TCF policy. Keep the banner mounted on every page that shows the link.
 
 `PrivacyChoicesLink` renders nothing before the policy resolves, or when the policy's settings offer no right, no category, and no action.
 
@@ -36,7 +38,7 @@ The component renders a native `<button type="button">` with `data-testid="priva
 
 ## Verify
 
-Open the page under a US opt-out policy and inspect the footer. Confirm the link shows the policy's opt-out title, with the opt-out icon under a California policy. Click it and confirm the banner reopens in settings without recording an opt-out. Switch to an EU opt-in region with `overrides: { country: 'DE' }` and confirm the link shows the policy's wording and no icon.
+Open the page under a US opt-out policy and inspect the footer. Confirm the link shows the policy's opt-out title, with the opt-out icon under a California policy. Click it and confirm "Request honored" appears after it and the banner stays closed. Switch to an EU opt-in region with `overrides: { country: 'DE' }` and confirm the link shows the policy's wording and no icon.
 
 ## Next steps
 

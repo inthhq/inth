@@ -361,6 +361,20 @@ const Publisher = ({
 		surface,
 	]);
 	useEffect(watchForInput, []);
+	// The right a `PrivacyChoicesLink` was pressed for before the engine
+	// loaded, pressed on the first surface with an envelope, however long
+	// `/init` takes. A first-paint surface keeps the press until the live
+	// session takes over; a live surface still starting has no right to
+	// press yet.
+	useEffect(() => {
+		if (!surface?.envelope) {
+			return;
+		}
+		const right = deferredSession?.takeRightPress?.();
+		if (right !== undefined) {
+			surface.persistent.actions.pressRight(right, surface.host);
+		}
+	}, [deferredSession, surface]);
 	useEffect(() => {
 		if (!inLayout.current) {
 			handedOff.current = true;

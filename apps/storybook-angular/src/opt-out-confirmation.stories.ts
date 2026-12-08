@@ -7,6 +7,7 @@ import {
 import { accountReceiptShown } from '@inth/conformance/play/opt-out-confirmation';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { StorybookSettingsLink } from './story-page';
 import {
 	consentApplication,
 	editableConsentOptions,
@@ -23,7 +24,7 @@ const expectRequestHonored = async () => {
 
 const signalHonored: Story['play'] = async () => {
 	const body = within(document.body);
-	await userEvent.click(await body.findByTestId('privacy-choices-link'));
+	await userEvent.click(await body.findByTestId('consent-dialog-trigger'));
 	const root = await body.findByTestId('consent-banner-root');
 	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
 	const row = await body.findByTestId(
@@ -132,10 +133,12 @@ export const SignalHonored: Story = {
 			sessionOptions: { gpc: true, place: 'US-CA' },
 		}),
 		moduleMetadata: {
-			imports: [ConsentBanner, PrivacyChoicesLink],
+			imports: [ConsentBanner, PrivacyChoicesLink, StorybookSettingsLink],
 		},
+		// The footer link exercises the right; the page's own link opens settings.
 		template: `
 			<inth-privacy-choices-link />
+			<storybook-settings-link label="Privacy settings" />
 			<inth-consent-banner [disableAnimation]="true" />
 		`,
 	}),

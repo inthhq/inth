@@ -727,6 +727,8 @@ const createClientSession = (
 	let requiredLinks: ComponentType | undefined;
 	let publishedFirstPaintSurface: SessionSurface | null = null;
 	let tapped: SessionTapRecord | undefined;
+	/** A right pressed before the engine, until the engine takes it. */
+	let pressedRight: string | undefined;
 	const bannerHold: BannerHold | undefined = holdBannerPresses
 		? createBannerHold({
 				activeUI: () => handle.kernel.getSnapshot().activeUI,
@@ -845,6 +847,19 @@ const createClientSession = (
 		getSurface: () => publishedSurface,
 		handle,
 		links,
+		pressRight: (right) => {
+			// The engine's surface may be published before the link re-renders
+			// with it: press there, as nothing would take the press later.
+			if (publishedSurface?.envelope) {
+				publishedSurface.persistent.actions.pressRight(
+					right,
+					publishedSurface.host
+				);
+				return;
+			}
+			pressedRight = right;
+			requestEngine();
+		},
 		publishSurface: (nextSurface, nextLinks, nextFirstPaintSurface) => {
 			publishedSurface = nextSurface;
 			requiredLinks = nextLinks;
@@ -878,6 +893,11 @@ const createClientSession = (
 				surfaces.set(key, value);
 			}
 			return value;
+		},
+		takeRightPress: () => {
+			const taken = pressedRight;
+			pressedRight = undefined;
+			return taken;
 		},
 		takeTap: () => {
 			const taken = tapped;

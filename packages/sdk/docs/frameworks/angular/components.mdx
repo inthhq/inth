@@ -17,7 +17,7 @@ dedicated subpaths so pages download only what they render.
 | Selector | Class | Import from | Renders | Page |
 | --- | --- | --- | --- | --- |
 | `<inth-consent-banner>` | `ConsentBanner` | `@inth/angular` | Consent banner as a Card, Banner or Drawer when the policy requires one, and the visitor's settings when reopened. | [ConsentBanner](./components/consent-banner) |
-| `<inth-privacy-choices-link>` | `PrivacyChoicesLink` | `@inth/angular` | "Your Privacy Choices" footer link that reopens the banner in settings. | [PrivacyChoicesLink](./components/privacy-choices-link) |
+| `<inth-privacy-choices-link>` | `PrivacyChoicesLink` | `@inth/angular` | Policy-labeled footer link. Under a right's title, such as California's opt-out, a click records the opt-out. Otherwise it reopens the banner in settings. | [PrivacyChoicesLink](./components/privacy-choices-link) |
 | `*inthIfConsent` | `IfConsent` | `@inth/angular` | Template rendered only while a consent condition holds. | [Embeds](./embeds#render-content-only-while-consent-holds) |
 | `button[inth-consent-button]` | `ConsentButton` | `@inth/angular` | Button that accepts, rejects, saves or opens preferences. | [ConsentButton](./components/consent-button) |
 | `<inth-provider>` | `InthProvider` | `@inth/angular/provider` | Consent banner and optional floating trigger in one tag. | [InthProvider](./components/inth-provider) |

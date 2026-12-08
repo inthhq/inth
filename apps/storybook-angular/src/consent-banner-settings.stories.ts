@@ -21,14 +21,20 @@ import {
 
 type Region = 'eu' | 'us-opt-in' | 'us-notice' | 'us-opt-out';
 
-const pageLinks = (region: Region): string => {
+/**
+ * The page's links. A US footer link exercises the opt-out right it is
+ * named after, so `settings` adds the site's own link to settings beside it.
+ */
+const pageLinks = (region: Region, settings = false): string => {
 	if (region === 'eu') {
 		return '<storybook-settings-link label="Privacy settings" />';
 	}
 	if (region === 'us-opt-in') {
 		return '<storybook-settings-link label="Your Privacy Choices" />';
 	}
-	return '<inth-privacy-choices-link />';
+	return settings
+		? '<inth-privacy-choices-link /><storybook-settings-link label="Privacy settings" />'
+		: '<inth-privacy-choices-link />';
 };
 
 interface SettingsStoryOptions {
@@ -158,7 +164,7 @@ const settingsStory = function settingsStory(
 					StorybookSettingsLink,
 				],
 			},
-			template: `${demoPage(pageLinks(region), 'dialog')}<inth-consent-banner />${
+			template: `${demoPage(pageLinks(region, options.flow), 'dialog')}<inth-consent-banner />${
 				options.flow ? '' : '<storybook-open-dialog />'
 			}`,
 		}),

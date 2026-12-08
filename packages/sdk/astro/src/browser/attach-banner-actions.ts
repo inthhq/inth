@@ -9,6 +9,7 @@ import { resolveAction } from './banner-actions.model';
 import { getWindow } from './get-window';
 import { readIABSurfaceHooks } from './iab-surface-hooks';
 import { ACTIONS_KEY } from './page-state.model';
+import { readPrivacyRightHooks } from './privacy-right-hooks';
 import { readDeferredClientHooks } from './register-deferred-client';
 import { warmDialog } from './warm-dialog';
 
@@ -23,6 +24,14 @@ const warmDialogOnIntent = function warmDialogOnIntent(event: Event): void {
 	}
 	void warmDialog(client);
 };
+
+/**
+ * Whether the live session surface already pressed the right a
+ * `<PrivacyChoicesLink />` names (`session-surfaces.ts`).
+ */
+const rightPressedLive = (event: Event, element: Element | null): boolean =>
+	event.defaultPrevented &&
+	element?.hasAttribute('data-inth-right-control') === true;
 
 /**
  * Wire the delegated handler for `data-inth-action` controls.
@@ -47,6 +56,9 @@ export const attachBannerActions = function attachBannerActions(): void {
 		}
 		const client = browserWindow.__inthAstro;
 		if (!client) {
+			return;
+		}
+		if (rightPressedLive(event, resolved.element)) {
 			return;
 		}
 		event.preventDefault();
@@ -102,6 +114,21 @@ export const attachBannerActions = function attachBannerActions(): void {
 						await iabHooks.expand(resolved.tab ?? 'purposes', modality);
 					} else {
 						await target.openDialog('iab', resolved.tab);
+					}
+				})();
+				return;
+			}
+			// A `<PrivacyChoicesLink />` the server named after a right, clicked
+			// before the engine attached: press that right once it has, as the
+			// link does afterwards, and open the dialog only if nothing was.
+			const right = resolved.element?.getAttribute('data-inth-right-control');
+			if (right) {
+				const deferred = readDeferredClientHooks(client);
+				void (async () => {
+					const target = deferred ? await deferred.engine() : client;
+					const pressed = await readPrivacyRightHooks(target)?.press(right);
+					if (!pressed) {
+						await target.openDialog(resolved.dialog, resolved.tab);
 					}
 				})();
 				return;

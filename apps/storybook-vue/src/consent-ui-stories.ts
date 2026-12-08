@@ -69,8 +69,11 @@ const intro = () => [
 	),
 ];
 
-/** The site's own link to the dialog, where the stock link does not render. */
-const SettingsLink = defineComponent({
+/**
+ * The site's own link to the dialog, where the stock link does not render
+ * or exercises the opt-out right it is named after.
+ */
+export const SettingsLink = defineComponent({
 	name: 'StorySettingsLink',
 	props: { label: { required: true, type: String } },
 	setup(props) {
@@ -118,10 +121,17 @@ export const BannerDemoPage = defineComponent({
 	},
 });
 
-/** A plain page under the dialog, with the persistent page links. */
+/**
+ * A plain page under the dialog, with the persistent page links. A US
+ * footer link exercises the opt-out right it is named after, so `settings`
+ * adds the site's own link to settings beside it.
+ */
 export const DialogDemoPage = defineComponent({
 	name: 'DialogDemoPage',
-	props: { region: { required: true, type: String } },
+	props: {
+		region: { required: true, type: String },
+		settings: { default: false, type: Boolean },
+	},
 	setup(props) {
 		return () =>
 			h('main', { style: pageStyle }, [
@@ -139,6 +149,11 @@ export const DialogDemoPage = defineComponent({
 						props.region === 'eu' || props.region === 'us-opt-in'
 							? null
 							: h(PrivacyChoicesLink),
+						props.settings &&
+						props.region !== 'eu' &&
+						props.region !== 'us-opt-in'
+							? h(SettingsLink, { label: 'Privacy settings' })
+							: null,
 					]
 				),
 			]);

@@ -48,11 +48,12 @@ if (primaryRight === undefined) {
 		[primaryRight] = rights;
 	}
 }
-const label = state
-	? (primaryRight
-			? state.text.persistentLinkLabel(primaryRight)
-			: '') || (state.text.uiOf('link.privacy-choices')?.text ?? '')
-	: '';
+const rightLabel =
+	state && primaryRight ? state.text.persistentLinkLabel(primaryRight) : '';
+const label =
+	rightLabel || (state ? (state.text.uiOf('link.privacy-choices')?.text ?? '') : '');
+// Named after a right: a click presses it, even before the engine attaches.
+const rightControl = shows && rightLabel && primaryRight ? primaryRight.id : undefined;
 const hasIcon = iconRight !== undefined;
 const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 ---
@@ -66,6 +67,7 @@ const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 	data-inth-dialog={inth?.isIAB ? 'iab' : 'preferences'}
 	data-inth-icon-class={iconClass}
 	data-inth-privacy-choices-link=""
+	data-inth-right-control={rightControl}
 	data-testid={shows ? 'privacy-choices-link' : undefined}
 	hidden={shows ? undefined : true}
 	href={as === 'a' ? '#inth-preferences' : undefined}

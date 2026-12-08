@@ -385,8 +385,8 @@ export const captureDomSnapshot = function captureDomSnapshot(
 
 		// Astro's components are server-rendered markup with no framework
 		// JavaScript of their own: each control carries the hooks the page's
-		// one client boot reads (`data-inth-action` and `data-inth-dialog` for
-		// what a click does, `data-inth-session` to locate the server-rendered
+		// one client boot reads (`data-inth-action`, `data-inth-dialog` and
+		// `data-inth-right-control` for what a click does, `data-inth-session` to locate the server-rendered
 		// session banner and persistent-links nav, `data-inth-visible` for the
 		// banner's state, and the `<PrivacyChoicesLink>` label and icon hooks).
 		// Other adapters keep the same facts in component state. The rule
@@ -400,6 +400,7 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			'data-inth-dialog',
 			'data-inth-icon-class',
 			'data-inth-privacy-choices-link',
+			'data-inth-right-control',
 			'data-inth-session',
 			'data-inth-visible',
 		]);

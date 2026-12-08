@@ -42,23 +42,26 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Policy carries the California opt-out icon (`ca-privacy-options`). */
+/**
+ * California: the policy titles the link after its opt-out right and
+ * carries the opt-out icon (`ca-privacy-options`). A click exercises the
+ * right, as the persistent link does, and shows its status.
+ */
 export const YourPrivacyChoices: Story = {
 	play: async () => {
-		const link = await within(document.body).findByTestId(
-			'privacy-choices-link'
-		);
+		const body = within(document.body);
+		const link = await body.findByTestId('privacy-choices-link');
 		expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 		await userEvent.click(link);
-		// The banner reopens with its settings: there is no separate dialog.
 		await waitFor(() =>
-			expect(
-				within(document.body).queryByTestId('consent-banner-root')
-			).toHaveAttribute('data-reopened', 'true')
+			expect(body.getByTestId('privacy-choices-link-status')).toHaveTextContent(
+				'Request honored'
+			)
 		);
+		// The settings stay closed.
 		expect(
-			within(document.body).queryByTestId('opt-out-confirmation-root')
-		).toBeNull();
+			body.queryByTestId('consent-banner-root')?.getAttribute('data-reopened')
+		).not.toBe('true');
 	},
 	render: () => (
 		<InthProvider

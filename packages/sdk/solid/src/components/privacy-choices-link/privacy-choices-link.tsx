@@ -1,13 +1,19 @@
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
+import type { JSX } from '@solidjs/web';
 import { createMemo, omit, Show } from 'solid-js';
 import type { Component } from 'solid-js';
 
 import { useSessionSurface } from '../../hooks';
 import { useTheme } from '../../hooks/use-theme';
+import { callHandler } from '../../primitives/dom-props';
 import { ConsentOptOutIcon } from '../opt-out-icon';
 import { ChoiceButton } from '../parts/choice-button';
 import type { ChoiceButtonProps } from '../parts/choice-button';
-import { sessionPrivacyChoicesLink } from './privacy-choices-link.model';
+import {
+	sessionPrivacyChoicesLink,
+	sessionPrivacyChoicesRight,
+} from './privacy-choices-link.model';
 
 /** Props for {@link PrivacyChoicesLink}. */
 export type PrivacyChoicesLinkProps = Omit<
@@ -16,11 +22,13 @@ export type PrivacyChoicesLinkProps = Omit<
 >;
 
 /**
- * The footer link that opens the preference center, for privacy choices
- * and US state opt-out regions. The active policy supplies its text and,
- * where a right asks for it, the California opt-out icon. A press opens
- * the preferences and records nothing by itself. It renders nothing where
- * the policy offers no choice.
+ * The footer link for privacy choices and US state opt-out regions. The
+ * active policy supplies its text and, where a right asks for it, the
+ * California opt-out icon. When it shows a right's title, such as
+ * California's "Do Not Sell or Share My Personal Information", a press
+ * exercises that right as the persistent link does and shows its status.
+ * Otherwise a press opens the preferences. It renders nothing where the
+ * policy offers no choice.
  *
  * It is unstyled by default, so it takes the footer's own link style;
  * `noStyle={false}` gives it the stock button look.
@@ -43,25 +51,54 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 		const current = surface();
 		return current ? sessionPrivacyChoicesLink(current) : null;
 	});
-	const rest = omit(props, 'noStyle');
+	// The right the label names: the link exercises it, as the persistent
+	// link with the same title does, instead of opening the preferences.
+	const right = createMemo(() => {
+		const current = surface();
+		return current ? sessionPrivacyChoicesRight(current) : null;
+	});
+	const rest = omit(props, 'noStyle', 'onClick');
+	const exercised = () => {
+		const pressed = right();
+		return pressed !== null && rightExercised(pressed);
+	};
+	const onClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
+		callHandler(props.onClick, event);
+		const current = surface();
+		const pressed = right();
+		if (event.defaultPrevented || !(current && pressed)) {
+			return;
+		}
+		event.preventDefault();
+		current.persistent.actions.pressRight(pressed.id, current.host);
+	};
 
 	return (
 		<Show when={link()}>
 			{(shown) => (
-				<ChoiceButton
-					action="open-consent-dialog"
-					noStyle={props.noStyle ?? true}
-					data-testid="privacy-choices-link"
-					{...rest}
-				>
-					{shown().label}
-					<Show when={shown().icon}>
-						<ConsentOptOutIcon
-							class={theme().noStyle ? undefined : legalLinkStyles.optOutIcon}
-							sized={!theme().noStyle}
-						/>
+				<>
+					<ChoiceButton
+						action="open-consent-dialog"
+						noStyle={props.noStyle ?? true}
+						data-testid="privacy-choices-link"
+						{...rest}
+						onClick={onClick}
+					>
+						{shown().label}
+						<Show when={shown().icon}>
+							<ConsentOptOutIcon
+								class={theme().noStyle ? undefined : legalLinkStyles.optOutIcon}
+								sized={!theme().noStyle}
+							/>
+						</Show>
+					</ChoiceButton>
+					<Show when={exercised()}>
+						<output data-testid="privacy-choices-link-status">
+							{' '}
+							{surface()?.exercisedText}
+						</output>
 					</Show>
-				</ChoiceButton>
+				</>
 			)}
 		</Show>
 	);

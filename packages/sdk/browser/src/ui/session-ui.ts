@@ -181,6 +181,8 @@ export interface SessionUIHandle {
 	closeSurfaces: () => void;
 	/** Reopens the banner when the envelope owes a first layer; returns whether it opened. */
 	showBanner: () => boolean;
+	/** Presses a right link as the required links press it (source `widget`). */
+	pressPersistentRight: (control: string) => void;
 	destroy: () => void;
 }
 
@@ -772,6 +774,10 @@ export const mountSessionUI = function mountSessionUI(
 		repaint.render();
 	};
 
+	const pressPersistentRight = (control: string): void => {
+		now().persistent.actions.pressRight(control, settingsHost);
+	};
+
 	/** The required links, on every page (§4.2). */
 	const renderLinks = function renderLinks(state: SurfaceState): HTMLElement {
 		const env = envOf(state);
@@ -797,8 +803,7 @@ export const mountSessionUI = function mountSessionUI(
 					control: right,
 					exercised: (right.exercised?.length ?? 0) > 0,
 					label,
-					onClick: () =>
-						now().persistent.actions.pressRight(right.id, settingsHost),
+					onClick: () => pressPersistentRight(right.id),
 					testId: `consent-control-${right.id}`,
 					text: label?.text ?? '',
 				})
@@ -1542,6 +1547,7 @@ export const mountSessionUI = function mountSessionUI(
 		getActiveUI: () => (destroyed ? 'none' : activeUIOf(controller.getState())),
 		host: ui.host,
 		openSettings: () => settingsHost.openSettings(),
+		pressPersistentRight,
 		showBanner: showBannerSurface,
 	};
 };

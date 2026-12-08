@@ -49,9 +49,14 @@ export const AccountCovered: Story = {
 	play: expectRequestHonored,
 };
 
+/**
+ * Settings reopen the banner on the sale right, already opted out. The
+ * footer link exercises the right instead, so the page's own link opens
+ * them.
+ */
 const signalHonored: Story['play'] = async () => {
 	const body = within(document.body);
-	await userEvent.click(await body.findByTestId('privacy-choices-link'));
+	await userEvent.click(await body.findByTestId('consent-dialog-trigger'));
 	const root = await body.findByTestId('consent-banner-root');
 	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
 	const row = await body.findByTestId(

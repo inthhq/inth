@@ -7,9 +7,13 @@
 	 * A plain page under the dialog, with the persistent page links, as
 	 * React's dialog stories render it: the site's own link to the dialog
 	 * in the EU and under US opt-in, and the stock "Your Privacy Choices"
-	 * link elsewhere.
+	 * link elsewhere. That link exercises the opt-out right it is named
+	 * after, so `settings` adds the site's own link to settings beside it.
 	 */
-	let { region }: { region: StoryRegion } = $props();
+	let {
+		region,
+		settings = false,
+	}: { region: StoryRegion; settings?: boolean } = $props();
 
 	const consent = getConsentManager();
 </script>
@@ -42,6 +46,9 @@
 		{/if}
 		{#if region !== 'eu' && region !== 'us-opt-in'}
 			<PrivacyChoicesLink />
+			{#if settings}
+				{@render settingsLink('Privacy settings')}
+			{/if}
 		{/if}
 	</footer>
 </main>

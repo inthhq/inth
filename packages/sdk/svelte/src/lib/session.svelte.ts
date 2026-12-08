@@ -5,6 +5,7 @@ import type {
 	SurfacePressResult,
 	SurfaceRowView,
 	SurfaceSource,
+	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	panelClose,
@@ -17,6 +18,7 @@ import type {
 	SurfaceEnvelope,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { createHeldRightPresses } from '@inth/sdk/ui/utils/held-right-presses';
 import { equalWeight, NO_SURFACE_HOST } from '@inth/sdk/ui/utils/surface-parts';
 import { onDestroy } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
@@ -25,6 +27,7 @@ import SessionCategoryGroup from './components/parts/session-category-group.svel
 import SessionRightsRows from './components/parts/session-rights-rows.svelte';
 import SessionLinks from './components/session-links.svelte';
 import SessionRequiredLinks from './components/session-required-links.svelte';
+import { isFirstPaintSession } from './first-paint-session';
 import {
 	getSessionHostRegistry,
 	getSessionStore,
@@ -221,10 +224,15 @@ export interface DynamicSessionStore {
 	dispose: () => void;
 }
 
-/** @internal */
+/**
+ * @param wake - Starts the live session, or the deferred engine behind it,
+ * when a right is pressed on the first paint.
+ * @internal
+ */
 export const createDynamicSessionStore = function createDynamicSessionStore(
 	initialSession: SvelteConsentSession | null = null,
-	fallbackHas?: (target: unknown) => boolean
+	fallbackHas?: (target: unknown) => boolean,
+	wake?: () => void
 ): DynamicSessionStore {
 	let activeSession: SvelteConsentSession =
 		initialSession ??
@@ -232,7 +240,31 @@ export const createDynamicSessionStore = function createDynamicSessionStore(
 	let controller: SurfaceController = createSurfaceController(activeSession);
 	let notify: (() => void) | null = null;
 	let unsubController: (() => void) | null = null;
+	let unsubReplay: (() => void) | null = null;
 	let rendered = controller.getState();
+	// A right pressed on the first paint records nothing there: it waits
+	// for the live session's envelope.
+	const heldRights = createHeldRightPresses({ onHold: wake });
+	const shown = <State extends SurfaceState>(state: State): State =>
+		isFirstPaintSession(activeSession) ? heldRights.holdOn(state) : state;
+	const replayHeldRights = (): void => {
+		unsubReplay?.();
+		unsubReplay = null;
+		if (heldRights.size === 0 || isFirstPaintSession(activeSession)) {
+			return;
+		}
+		heldRights.replay(controller.getState());
+		if (heldRights.size > 0) {
+			const waiting = controller;
+			unsubReplay = waiting.subscribe(() => {
+				heldRights.replay(waiting.getState());
+				if (heldRights.size === 0) {
+					unsubReplay?.();
+					unsubReplay = null;
+				}
+			});
+		}
+	};
 
 	const subscribeInner = () => {
 		unsubController?.();
@@ -256,14 +288,14 @@ export const createDynamicSessionStore = function createDynamicSessionStore(
 		host: NO_HOST,
 		parts: PARTS,
 		get rendered() {
-			return rendered;
+			return shown(rendered);
 		},
 		get session() {
 			return activeSession;
 		},
 		get state() {
 			track();
-			return controller.getState();
+			return shown(controller.getState());
 		},
 	};
 
@@ -278,6 +310,8 @@ export const createDynamicSessionStore = function createDynamicSessionStore(
 		if (target === activeSession) {
 			return;
 		}
+		unsubReplay?.();
+		unsubReplay = null;
 		unsubController?.();
 		unsubController = null;
 		controller.dispose();
@@ -285,10 +319,13 @@ export const createDynamicSessionStore = function createDynamicSessionStore(
 		controller = createSurfaceController(activeSession);
 		rendered = controller.getState();
 		subscribeInner();
+		replayHeldRights();
 		notify?.();
 	};
 
 	const dispose = (): void => {
+		unsubReplay?.();
+		unsubReplay = null;
 		unsubController?.();
 		unsubController = null;
 		controller.dispose();

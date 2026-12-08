@@ -153,7 +153,7 @@ config callbacks.
 | `hosted`, `manifest`, `policies` | Mode factories and session contract options; see [transports](/docs/frameworks/javascript/transports). |
 | `activateGatedScripts(snapshot, root?, options?)` | Activates allowed `text/plain` tags under `root` (`options.nonce` enforces nonce matching). |
 | `mountSessionUI(client, options?)` | Mounts stock UI for a client. |
-| `createPrivacyChoicesLink(client, options?)` | Creates a policy-driven footer privacy link with the opt-out icon. |
+| `createPrivacyChoicesLink(client, options?)` | Creates a policy-driven footer privacy link with the opt-out icon. When it shows a right's title, a click exercises that right as the policy's own link does and shows its status after the button; otherwise a click opens the preference dialog. |
 | `ACTION_ATTRIBUTE`, `PREFERENCES_HASH`, `CATEGORY_ATTRIBUTE`, `ACTIVATED_ATTRIBUTE` | `'data-inth-action'`, `'#inth-preferences'`, `'data-inth-category'` and `'data-inth-activated'`. |
 | `version` | Package version string. |
 

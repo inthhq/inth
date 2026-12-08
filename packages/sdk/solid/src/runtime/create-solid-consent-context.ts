@@ -38,6 +38,7 @@ import {
 	isSessionIABPolicy,
 	onKernelSession,
 	territoryOf,
+	wakeKernelSession,
 } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { createDomAdapter } from '@inth/sdk/ui/utils/envelope-binding';
@@ -47,6 +48,7 @@ import type {
 	SurfaceHost,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import { createHeldRightPresses } from '@inth/sdk/ui/utils/held-right-presses';
 import { createMemo, createSignal } from 'solid-js';
 
 import { reuseDisplayData, snapshotToDisplayData } from './display-data.model';
@@ -373,7 +375,16 @@ export const createSolidConsentContext =
 		const firstPaintSurface = options.firstPaint
 			? createFirstPaintSurface(options.firstPaint, initialSnapshot)
 			: null;
-		const firstPaintProjected = firstPaintSurface?.state ?? null;
+		// A right pressed on the first paint records nothing there: it waits
+		// for the live session's envelope.
+		const heldRights = createHeldRightPresses({
+			onHold: () => {
+				void wakeKernelSession(kernel);
+			},
+		});
+		const firstPaintProjected = firstPaintSurface
+			? heldRights.holdOn(firstPaintSurface.state)
+			: null;
 		const firstPaintInert = firstPaintSurface
 			? {
 					controller: firstPaintSurface.controller,
@@ -392,6 +403,7 @@ export const createSolidConsentContext =
 		const commitControllerState = (state: SurfaceState) => {
 			liveState = state;
 			setControllerState(() => state);
+			heldRights.replay(state);
 		};
 
 		const [promptPending, setPromptPending] = createSignal(false, OWNED_WRITE);

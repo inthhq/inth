@@ -80,6 +80,17 @@ export interface DeferredSession {
 	 */
 	takeTap?: () => SessionTapRecord | undefined;
 	/**
+	 * Keeps a press on the right `PrivacyChoicesLink` names, made before
+	 * the engine had a surface with an envelope, and starts the engine.
+	 * Once it has one, presses there.
+	 */
+	pressRight?: (right: string) => void;
+	/**
+	 * Takes the right pressed before the engine, once: the engine presses
+	 * it on its first surface with an envelope (`DeferredEngineHost`).
+	 */
+	takeRightPress?: () => string | undefined;
+	/**
 	 * Keeps the stock banner the server's markup after the engine attached,
 	 * until the visitor reaches for it (`banner-hold.ts`).
 	 */

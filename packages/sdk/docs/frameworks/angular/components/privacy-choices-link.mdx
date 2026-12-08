@@ -1,6 +1,6 @@
 ---
 title: PrivacyChoicesLink
-description: Add the Your Privacy Choices footer link in Angular with inth-privacy-choices-link so visitors can reopen the consent dialog.
+description: Add the Your Privacy Choices footer link in Angular with inth-privacy-choices-link so visitors can opt out or reopen the consent dialog.
 group: frameworks
 ---
 
@@ -51,10 +51,10 @@ the dialog.
 The link shows the California Privacy Protection Agency opt-out icon only when
 a right in the policy asks for it, as California's does.
 
-Clicking it always reopens `<inth-consent-banner>` in settings. It never
-records an opt-out on its own, so the visitor sees the choice before making it.
-A click handler that runs first and calls `event.preventDefault()` keeps the
-settings closed.
+<include src="../../../shared/privacy-choices-link-press.mdx" />
+
+The settings open in `<inth-consent-banner>`. A click handler that runs first
+and calls `event.preventDefault()` stops the link.
 
 Under an IAB policy it reads "Your Privacy Choices" and reopens
 `<inth-iab-consent-banner>` expanded to its preferences.
@@ -84,7 +84,7 @@ visible label once.
 Open the page under a US opt-out policy and check the footer. Confirm the
 link shows the right's title, with the opt-out icon when the right sets
 `icon: 'ca-privacy-options'`, as California's stock policy does. Click it and
-confirm
-`<inth-consent-banner>` reopens in settings without recording an opt-out.
+confirm "Request honored" appears after it and `<inth-consent-banner>` stays
+closed.
 Switch to an EU opt-in region and confirm the link reads "Your Privacy
 Choices", shows no icon unless a right asks for it, and reopens settings.

@@ -74,7 +74,8 @@ export const buildFirstPaintSurface = function buildFirstPaintSurface(
 	earlyDraft?: {
 		draft: ReadonlyMap<string, boolean>;
 		onToggle: (control: string, value: boolean) => void;
-	}
+	},
+	onEarlyPressRight?: SessionSurface['persistent']['actions']['pressRight']
 ): SessionSurface {
 	const rawEnvelope = data.envelope as FirstPaintInput['envelope'];
 	const input: FirstPaintInput = {
@@ -180,6 +181,17 @@ export const buildFirstPaintSurface = function buildFirstPaintSurface(
 		host,
 		openSettings: host.openSettings,
 		parts: sessionParts,
+		// The inert controller is disposed: a right pressed before the live
+		// session waits for it.
+		persistent: onEarlyPressRight
+			? {
+					...state.persistent,
+					actions: {
+						...state.persistent.actions,
+						pressRight: onEarlyPressRight,
+					},
+				}
+			: state.persistent,
 		replayTaps: onEarlyAct
 			? (view, own) =>
 					replayEarlyTaps(

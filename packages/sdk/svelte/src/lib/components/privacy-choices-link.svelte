@@ -1,10 +1,15 @@
 <script lang="ts">
 	/**
-	 * `PrivacyChoicesLink`: the footer link that opens the Privacy Choices
-	 * dialog. Reads the policy's rights and wording from the session envelope,
-	 * and shows the CPPA opt-out icon when a right asks for it.
+	 * `PrivacyChoicesLink`: the footer link for privacy choices. Reads the
+	 * policy's rights and wording from the session envelope, and shows the
+	 * CPPA opt-out icon when a right asks for it. When it shows a right's
+	 * title, such as California's "Do Not Sell or Share My Personal
+	 * Information", a press exercises that right as the persistent link
+	 * does and shows its status. Otherwise it opens the Privacy Choices
+	 * dialog.
 	 */
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+	import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 	import { getThemeContext } from '../get-theme-context';
@@ -14,6 +19,7 @@
 
 	let {
 		noStyle = true,
+		onclick,
 		...restProps
 	}: {
 		noStyle?: boolean;
@@ -52,14 +58,28 @@
 		if (!(iconRight || settingsHaveContent || state.rightEntries.length > 0)) {
 			return null;
 		}
+		const rightLabel = primaryRight
+			? state.text.persistentLinkLabel(primaryRight)
+			: '';
 		return {
 			icon: iconRight !== undefined,
-			label:
-				(primaryRight ? state.text.persistentLinkLabel(primaryRight) : '') ||
-				state.slots['link.privacy-choices'],
+			label: rightLabel || state.slots['link.privacy-choices'],
+			// The right the label names: the link exercises it, as the
+			// persistent link with the same title does.
+			right: rightLabel === '' ? undefined : primaryRight,
 			variant: iconRight ? ('privacy-choices' as const) : ('choices' as const),
 		};
 	});
+
+	const handleClick = (event: MouseEvent) => {
+		onclick?.(event);
+		const right = sessionLink?.right;
+		if (event.defaultPrevented || !(surface && right)) {
+			return;
+		}
+		event.preventDefault();
+		surface.actions('persistent').pressRight(right.id, surface.host);
+	};
 </script>
 
 {#if sessionLink}
@@ -68,10 +88,14 @@
 		{noStyle}
 		data-testid="privacy-choices-link"
 		{...restProps}
+		onclick={handleClick}
 	>
 		{sessionLink.label}{#if sessionLink.icon}<OptOutIcon
 				class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
 				sized={!theme.noStyle}
 			/>{/if}
-	</ConsentButton>
+	</ConsentButton>{#if surface && sessionLink.right && rightExercised(sessionLink.right)}<output
+			data-testid="privacy-choices-link-status"
+			>{' '}{surface.state.exercisedText}</output
+		>{/if}
 {/if}

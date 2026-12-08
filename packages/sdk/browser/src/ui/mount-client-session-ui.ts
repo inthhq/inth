@@ -36,6 +36,12 @@ export interface ClientSessionUIHandle extends ConsentUIHandle {
 	closeSurfaces?: () => void;
 	showBanner?: () => boolean;
 	getActiveUI?: () => 'none' | 'banner' | 'dialog' | null;
+	/**
+	 * Presses a right link as the required links press it. Before the UI
+	 * mounts, the press waits for it, like `openSettings`. `false` only once
+	 * the UI is destroyed, so nothing was or will be pressed.
+	 */
+	pressPersistentRight?: (control: string) => boolean;
 }
 
 interface SessionKernelLike {
@@ -191,7 +197,21 @@ const UI_LOAD_RETRY_MS = [1000, 2000];
 const UI_LOAD_TIMEOUT_MS = 10_000;
 
 /** A page action that waits for the UI to mount. */
-type PendingAction = 'open' | 'close' | 'closeSurfaces' | 'showBanner';
+type PendingAction =
+	| 'open'
+	| 'close'
+	| 'closeSurfaces'
+	| 'showBanner'
+	| { readonly pressRight: string };
+
+/** Whether two queued actions do the same: a right press compares by right. */
+const samePendingAction = (
+	last: PendingAction | undefined,
+	action: PendingAction
+): boolean =>
+	typeof last === 'object' && typeof action === 'object'
+		? last.pressRight === action.pressRight
+		: last === action;
 
 /**
  * The lazy mount of one session UI.
@@ -202,8 +222,8 @@ type PendingAction = 'open' | 'close' | 'closeSurfaces' | 'showBanner';
  * - `retryWait`: a load failed; the backoff timer leads back to `loading`.
  * - `mounted`: `handle` is the live UI.
  * - `failed`: the load failed after its retries, or mounting threw. Only an
- *   explicit `openSettings()` or `showBanner()` tries once more; snapshots
- *   never do.
+ *   explicit `openSettings()`, `showBanner()` or right press tries once
+ *   more; snapshots never do. A queued right press waits for that mount.
  * - `destroyed`: nothing runs.
  *
  * `failures` counts failed loads since the last mount.
@@ -283,7 +303,9 @@ const runAction = function runAction(
 	handle: SessionUIHandle,
 	action: PendingAction
 ): void {
-	if (action === 'open') {
+	if (typeof action === 'object') {
+		handle.pressPersistentRight(action.pressRight);
+	} else if (action === 'open') {
 		handle.openSettings();
 	} else if (action === 'close') {
 		handle.closeSettings();
@@ -379,7 +401,12 @@ export const mountClientSessionUI = function mountClientSessionUI(
 	const runner = runFSM(mountMachine, {
 		failed: () => {
 			// Nothing will flush them; a later explicit action queues its own.
+			// A right the visitor pressed stays: the next mount presses it.
+			const rights = pendingActions.filter(
+				(action) => typeof action === 'object'
+			);
 			pendingActions.length = 0;
+			pendingActions.push(...rights);
 		},
 		loading: ({ context: { session } }, scope) => {
 			if (!session) {
@@ -432,7 +459,12 @@ export const mountClientSessionUI = function mountClientSessionUI(
 		if (runner.matches('failed') && !retry) {
 			return;
 		}
-		if (pendingActions.at(-1) !== action) {
+		// A right is pressed once, however often it was clicked.
+		const queued =
+			typeof action === 'object'
+				? pendingActions.some((pending) => samePendingAction(pending, action))
+				: samePendingAction(pendingActions.at(-1), action);
+		if (!queued) {
 			pendingActions.push(action);
 		}
 		if (retry) {
@@ -493,6 +525,20 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			} else if (!isDestroyed()) {
 				queue('open', true);
 			}
+		},
+		pressPersistentRight(control) {
+			const handle = mounted();
+			if (handle) {
+				handle.pressPersistentRight(control);
+				return true;
+			}
+			if (isDestroyed()) {
+				return false;
+			}
+			// The link shows the right's title already: a click before the UI
+			// mounts presses it then, rather than opening settings instead.
+			queue({ pressRight: control }, true);
+			return true;
 		},
 		get root() {
 			const handle = mounted();

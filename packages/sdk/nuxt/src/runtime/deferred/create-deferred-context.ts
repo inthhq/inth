@@ -26,6 +26,7 @@ import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { isRunnableNow } from '@inth/sdk/surface-actions/plain-scripts';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
+import { createHeldRightPresses } from '@inth/sdk/ui/utils/held-right-presses';
 import {
 	reuseDisplayData,
 	snapshotToDisplayData,
@@ -50,7 +51,7 @@ import type {
 	VueConsentKernelContext,
 } from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
 import type { RegisteredScripts } from '@inth/vue/runtime/with-registered-scripts.js';
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
 
 import { scheduleDeferredEngine } from './schedule-deferred-engine';
@@ -203,8 +204,21 @@ export const createDeferredContext = function createDeferredContext(
 		session: inertSession,
 		state: projected,
 	} = createFirstPaintSurface(options.firstPaint, initialSnapshot);
+	// A right pressed on the first paint records nothing there: it starts
+	// the engine and waits for its surface, which presses it once it has an
+	// envelope (or holds it, while it still shows its own first paint).
+	const heldRights = createHeldRightPresses({
+		onHold: () => {
+			requestEngine();
+			heldRights.replay(engineRef.value?.sessionSurface.value);
+		},
+	});
+	const stopHandingRights = watch(
+		() => engineRef.value?.sessionSurface.value,
+		(surface) => heldRights.replay(surface)
+	);
 	const firstPaintSurface: SessionSurface = {
-		...projected,
+		...heldRights.holdOn(projected),
 		controller: inertController,
 		host,
 		openSettings: host.openSettings,
@@ -271,6 +285,7 @@ export const createDeferredContext = function createDeferredContext(
 		dispose() {
 			active = false;
 			stopSchedule?.();
+			stopHandingRights();
 			inertController.dispose();
 			handle.dispose();
 			engine?.dispose();

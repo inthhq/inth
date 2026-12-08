@@ -1,10 +1,10 @@
 ---
 title: PrivacyChoicesLink
-description: Add a PrivacyChoicesLink to your Astro footer so visitors can reopen their privacy choices in ConsentBanner.
+description: Add a PrivacyChoicesLink to your Astro footer so visitors can opt out or reopen their privacy choices in ConsentBanner.
 group: frameworks
 ---
 
-Add a footer link that reopens `ConsentBanner` in settings. Its label comes from the active policy. It renders the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it, as California's does.
+Add a footer link for the visitor's privacy choices. Its label comes from the active policy. Under a US opt-out policy it exercises the opt-out right in one click; elsewhere it reopens `ConsentBanner` in settings. It renders the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it, as California's does.
 
 ## Add the link to your footer
 
@@ -47,7 +47,9 @@ The active policy decides the link's label and icon.
 
 ## Behavior
 
-`PrivacyChoicesLink` renders with `data-inth-action="customize"` and `data-inth-privacy-choices-link`, so clicking it reopens `ConsentBanner` in settings without recording an opt-out on its own. Under an IAB TCF policy it reopens `IABConsentBanner` instead; the link picks the IAB dialog by itself. Keep the banner mounted in the same layout.
+<include src="../../../shared/privacy-choices-link-press.mdx" />
+
+The settings open in `ConsentBanner`, or in `IABConsentBanner` under an IAB TCF policy; the link picks the IAB dialog by itself. Keep the banner mounted in the same layout.
 
 Under a US state opt-out policy, the link shows the active policy's opt-out right title, such as **Do Not Sell or Share My Personal Information** or **Your Privacy Choices**. Elsewhere it shows **Your Privacy Choices** or the policy's configured wording. The California Privacy Protection Agency opt-out icon renders after the label only when a right in the policy asks for it.
 
@@ -61,4 +63,4 @@ The component renders with the `hidden` attribute when no policy is resolved yet
 
 ## Check it works
 
-Open a page under a US opt-out policy and check the footer. Confirm the link displays the active policy's right title, with the trailing opt-out icon when the right sets `icon: 'ca-privacy-options'`, as California's stock policy does, and clicking it reopens `ConsentBanner` in settings without recording an opt-out. Switch to an EU opt-in policy and confirm it displays the policy wording, with no icon unless a right asks for it, and reopens settings with your categories. Under a policy that owes nothing, confirm the element stays `hidden`.
+Open a page under a US opt-out policy and check the footer. Confirm the link displays the active policy's right title, with the trailing opt-out icon when the right sets `icon: 'ca-privacy-options'`, as California's stock policy does, and clicking it shows "Request honored" after it without opening the settings. Switch to an EU opt-in policy and confirm it displays the policy wording, with no icon unless a right asks for it, and reopens settings with your categories. Under a policy that owes nothing, confirm the element stays `hidden`.
