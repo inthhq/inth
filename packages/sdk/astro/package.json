@@ -1,6 +1,6 @@
 {
 	"name": "@inth/astro",
-	"version": "1.0.1",
+	"version": "1.0.0",
 	"description": "Astro cookie consent banner for Inth, with server-rendered markup, preference center islands and geo-aware middleware.",
 	"keywords": [
 		"astro",
@@ -26,6 +26,7 @@
 		"lgpd",
 		"privacy",
 		"react",
+		"solid",
 		"ssr",
 		"svelte",
 		"tcf",
@@ -156,12 +157,15 @@
 	},
 	"devDependencies": {
 		"@astrojs/react": "^6.0.6",
+		"@astrojs/solid-js": "^8.0.0",
 		"@astrojs/svelte": "^9.0.1",
 		"@babel/parser": "7.28.5",
 		"@inth/conformance": "workspace:*",
+		"@inth/solid": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",
 		"@rslib/core": "0.23.2",
+		"@solidjs/web": "2.0.4",
 		"@types/node": "25.5.0",
 		"@types/react": "19.2.17",
 		"@types/react-dom": "19.2.3",
@@ -172,6 +176,7 @@
 		"playwright": "catalog:",
 		"react": "^19.0.0",
 		"react-dom": "^19.0.0",
+		"solid-js": "2.0.4",
 		"svelte": "^5.0.0",
 		"tsrs": "catalog:",
 		"typescript": "6.0.3",
@@ -182,11 +187,14 @@
 	},
 	"peerDependencies": {
 		"@inth/react": "workspace:^",
+		"@inth/solid": "workspace:^",
 		"@inth/svelte": "workspace:^",
 		"@inth/vue": "workspace:^",
+		"@solidjs/web": "^2.0.0",
 		"astro": "^5.0.0 || ^6.0.0 || ^7.0.0",
 		"react": "^18.0.0 || ^19.0.0",
 		"react-dom": "^18.0.0 || ^19.0.0",
+		"solid-js": "^2.0.0",
 		"svelte": "^5.0.0",
 		"vue": "^3.5.0"
 	},
@@ -195,6 +203,15 @@
 			"optional": true
 		},
 		"@inth/react": {
+			"optional": true
+		},
+		"@inth/solid": {
+			"optional": true
+		},
+		"@solidjs/web": {
+			"optional": true
+		},
+		"solid-js": {
 			"optional": true
 		},
 		"@inth/svelte": {

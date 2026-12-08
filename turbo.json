@@ -1467,6 +1467,7 @@
         "packages/sdk/angular/**",
         "packages/sdk/astro/**",
         "packages/sdk/nuxt/**",
+        "packages/sdk/solid/**",
         "packages/sdk/svelte/**",
         "packages/sdk/vue/**",
         "packages/sdk/core/**",

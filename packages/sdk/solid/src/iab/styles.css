@@ -1,0 +1,11 @@
+/**
+ * @inth/solid — IAB TCF component styles.
+ *
+ * Add this stylesheet to the same global CSS entrypoint as your base Inth
+ * styles when using the IAB consent components. Do not import it from
+ * JS/TSX.
+ *
+ * Usage (src/index.css):
+ *   @import "@inth/solid/iab/styles.css";
+ */
+@import '@inth/sdk/ui/iab/styles.css';

@@ -1,0 +1,10 @@
+{
+	"$schema": "https://turborepo.dev/schema.v2.json",
+	"extends": ["//"],
+	"tasks": {
+		"build": {
+			"env": ["VITE_INTH_PROJECT_URL"],
+			"outputs": ["dist/**"]
+		}
+	}
+}

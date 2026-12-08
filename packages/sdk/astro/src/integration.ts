@@ -95,6 +95,7 @@ export const createOwnEntryResolver =
 
 const UI_ADAPTER_INTEGRATIONS: Record<InthUIAdapterName, string> = {
 	react: '@astrojs/react',
+	solid: '@astrojs/solid-js',
 	svelte: '@astrojs/svelte',
 	vue: '@astrojs/vue',
 };

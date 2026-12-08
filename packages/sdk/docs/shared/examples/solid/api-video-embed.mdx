@@ -1,0 +1,27 @@
+{/* Generated from internals/doc-snippets/solid/src/api-video-embed.tsx (docs:api-video-embed) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="src/video-embed.tsx"
+import { ConsentGate } from '@inth/solid';
+
+export const VideoEmbed = () => (
+	<ConsentGate
+		category="analytics"
+		placeholder={
+			<div class="placeholder">
+				<p>Allow analytics to load this YouTube video.</p>
+				<ConsentGate.Button category="analytics">
+					Choose video permissions
+				</ConsentGate.Button>
+			</div>
+		}
+	>
+		<iframe
+			title="YouTube video"
+			sandbox="allow-scripts allow-same-origin allow-presentation"
+			src="https://www.youtube-nocookie.com/embed/czTksCF6X8Y?playsinline=1"
+			allow="encrypted-media; picture-in-picture"
+			allowfullscreen
+		/>
+	</ConsentGate>
+);
+```

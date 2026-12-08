@@ -1,0 +1,60 @@
+---
+title: ConsentGate
+description: Render an iframe or third-party widget in Solid 2 only while its consent category is allowed, with a placeholder until then.
+group: frameworks
+---
+
+Wrap third-party embeds in `ConsentGate` so they stay out of the DOM until the visitor allows their consent category.
+
+## Wrap an embed
+
+Import `ConsentGate` from `@inth/solid` or `@inth/solid/consent-gate`, pass the embed as children, and add an optional `placeholder`:
+
+<include src="../../../shared/examples/solid/components-consent-gate.mdx" />
+
+The iframe stays absent until `functionality` is granted. This placeholder uses `PrivacyChoicesLink`, so visitors can open their choices from the embed's spot.
+
+## What ConsentGate renders
+
+`ConsentGate` renders a `div` that holds its children while the effective permission for `category` is granted, and the placeholder otherwise. While denied, Solid does not render the children, so iframes or widgets inside send no requests. When the visitor withdraws permission, the children leave the DOM.
+
+Permission matches `useConsent(category)()`. It may be granted under an opt-out policy before the visitor acts, and Global Privacy Control can deny a category the visitor granted.
+
+Without a `placeholder`, `ConsentGate` renders a stock card with the `consentGate.title` translation for the category and a button labeled `consentGate.actionButton` that reopens the banner in settings. Under a policy that prohibits the category, the card shows `consentGate.policyBlocked` and no button. Passing `placeholder` replaces the card for both states.
+
+`ConsentGate` also registers `category` with the provider, so the settings list it and the visitor can allow it.
+
+## Props
+
+`ConsentGate` passes every other `div` attribute, such as `class` and `style`, to its wrapper.
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `category` | `'necessary' \| 'functionality' \| 'analytics' \| 'experience' \| 'marketing'` | Required | Category whose permission gates the children. |
+| `children` | `JSX.Element` | | Gated content, such as an iframe. |
+| `placeholder` | `JSX.Element` | Stock card | Content shown while the category is not granted. |
+| `noStyle` | `boolean` | `false` | Drops the stock classes from the stock card. |
+| `theme` | `Theme` | | Theme for the stock card, merged over the provider's. Ignored under `noStyle`. |
+
+## Build your own placeholder
+
+`ConsentGate.Root`, `ConsentGate.Title`, and `ConsentGate.Button` are the stock card's parts. Use them inside `placeholder` to keep the translated copy and change the layout:
+
+<include src="../../../shared/examples/solid/components-consent-gate-parts.mdx" />
+
+`ConsentGate.Button` reopens the banner in settings. Without children it shows the translated label for its `category`.
+
+To restyle the stock card instead, set `root`, `title`, and `button` under the provider's `components['consent-gate']` option. The elements carry `data-testid="consent-gate-placeholder"`, `data-testid="consent-gate-title"`, and `data-testid="consent-gate-button"`.
+
+## Accessibility
+
+Give every iframe a descriptive `title`. Offer another way to reach the content, such as a link or transcript, for visitors who decline the category or visit under a policy that blocks it.
+
+## Verify
+
+Open the page in a private window with the Network tab open. Confirm the placeholder renders with zero requests to the embed host. Allow the category and save to load the iframe, then withdraw it and save to confirm the page reloads without the embed.
+
+## Next steps
+
+- [Embeds](/docs/frameworks/solid/embeds): compare `ConsentGate` with the iframe blocker.
+- [YouTube](/docs/integrations/youtube) and [Google Maps](/docs/integrations/google-maps): follow complete embed guides.

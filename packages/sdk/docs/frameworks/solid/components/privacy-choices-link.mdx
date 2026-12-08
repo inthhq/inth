@@ -1,0 +1,43 @@
+---
+title: PrivacyChoicesLink
+description: Add a PrivacyChoicesLink to your Solid 2 footer so visitors can reopen the Inth consent banner in settings.
+group: frameworks
+---
+
+Add a footer link that reopens the consent banner in settings. Its label comes from the visitor's policy, and it shows the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it.
+
+## Add the link to your footer
+
+Import `PrivacyChoicesLink` from `@inth/solid` or `@inth/solid/privacy-choices-link` and render it in your footer, below `InthProvider`:
+
+<include src="../../../shared/examples/solid/components-privacy-choices-link.mdx" />
+
+## Behavior
+
+`PrivacyChoicesLink` reads its label from the visitor's resolved policy. When a right in the policy carries the opt-out icon, the link takes that right's title, such as "Do Not Sell or Share My Personal Information", and shows the icon after it. When the policy has exactly one right, the link takes that right's title without the icon. Otherwise it shows the policy's `link.privacy-choices` text.
+
+A press opens the settings in [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner), or in [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) under an IAB TCF policy. It records nothing by itself, so visitors see their choices before saving. Keep the banner mounted on every page that shows the link.
+
+`PrivacyChoicesLink` renders nothing before the policy resolves, or when the policy's settings offer no right, no category, and no action.
+
+<include src="../../../shared/privacy-choices-link.mdx" />
+
+## Props
+
+`PrivacyChoicesLink` takes every `button` attribute, such as `class`, `style`, and `onClick`, and passes it to the element.
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `noStyle` | `boolean` | `true` | Leaves the link unstyled so it takes your footer's link style. `false` gives it the stock button look. |
+
+## Accessibility and styling
+
+The component renders a native `<button type="button">` with `data-testid="privacy-choices-link"`. It carries no Inth button classes by default, so your footer CSS controls how it looks. The opt-out icon is decorative, so screen readers announce the visible label once.
+
+## Verify
+
+Open the page under a US opt-out policy and inspect the footer. Confirm the link shows the policy's opt-out title, with the opt-out icon under a California policy. Click it and confirm the banner reopens in settings without recording an opt-out. Switch to an EU opt-in region with `overrides: { country: 'DE' }` and confirm the link shows the policy's wording and no icon.
+
+## Next steps
+
+- [ConsentBannerTrigger](/docs/frameworks/solid/components/consent-banner-trigger): use a floating corner button instead.

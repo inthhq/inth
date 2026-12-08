@@ -12,6 +12,7 @@ const frameworkEntryPoints = [
 	['frameworks/astro/quickstart.md', 'Astro quickstart'],
 	['frameworks/svelte/quickstart.md', 'Svelte quickstart'],
 	['frameworks/sveltekit/quickstart.md', 'SvelteKit quickstart'],
+	['frameworks/solid/quickstart.md', 'Solid quickstart'],
 	['frameworks/angular/quickstart.md', 'Angular quickstart'],
 	['frameworks/html/quickstart.md', 'HTML quickstart'],
 	['frameworks/javascript/quickstart.md', 'JavaScript quickstart'],

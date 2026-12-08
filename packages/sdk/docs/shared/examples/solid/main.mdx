@@ -1,0 +1,21 @@
+{/* Generated from examples/solid/src/main.tsx (docs:main) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="src/main.tsx"
+import { render } from '@solidjs/web';
+
+import { App } from './app';
+import { Consent } from './consent';
+
+const root = document.getElementById('root');
+if (!root) {
+	throw new Error('Missing #root element');
+}
+render(
+	() => (
+		<Consent>
+			<App />
+		</Consent>
+	),
+	root
+);
+```

@@ -1,0 +1,20 @@
+{/* Generated from internals/doc-snippets/solid/src/api-network-blocker.ts (docs:api-network-blocker) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="src/network-blocker.ts"
+import type { UseNetworkBlockerOptions } from '@inth/solid';
+
+export const networkBlocker = {
+	onRequestBlocked: (info) => {
+		console.info('Blocked until consent', info.method, info.url);
+	},
+	rules: [
+		{ category: 'analytics', domain: 'google-analytics.com' },
+		{
+			category: 'marketing',
+			domain: 'facebook.com',
+			methods: ['POST'],
+			pathIncludes: '/tr',
+		},
+	],
+} satisfies UseNetworkBlockerOptions;
+```

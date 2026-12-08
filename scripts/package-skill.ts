@@ -8,6 +8,7 @@ export const frameworkGuides = [
 	['astro', 'Astro'],
 	['svelte', 'Svelte'],
 	['sveltekit', 'SvelteKit'],
+	['solid', 'Solid'],
 	['angular', 'Angular'],
 	['html', 'HTML script tag'],
 	['javascript', 'JavaScript'],

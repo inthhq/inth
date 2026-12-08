@@ -1,0 +1,119 @@
+---
+title: Troubleshooting
+description: Fix @inth/solid errors in a Solid 2 app, such as a missing project URL, no banner, uncalled accessors, and IABUnavailableError.
+group: frameworks
+---
+
+Find the cause of an `@inth/solid` error or a missing banner in a Solid 2 app, and fix it.
+
+## ``@inth/solid: `projectUrl` is required.``
+
+**Check.** `InthProvider` throws this while it renders when `options.projectUrl` is `undefined`. With the quickstart's `projectUrl: import.meta.env.VITE_INTH_PROJECT_URL`, that means Vite did not find the variable.
+
+**Fix.** Set `VITE_INTH_PROJECT_URL` in `.env.local`, then restart `vite`, which reads env files only at startup. For `vite build`, check that a mode file such as `.env.production` does not leave it out, and set it in your host's build settings.
+
+In development the message goes on to say where to pass it.
+
+**Confirm.** Reload. The error is gone and the Network panel shows a `/v1/consent/init` request to your project URL.
+
+## `inth: no kernel in context. Wrap your app with <InthProvider options={...}> from @inth/solid.`
+
+**Check.** A hook such as `useConsent`, or a component such as `ConsentBanner` or `PrivacyChoicesLink`, ran outside `InthProvider`. Common causes are a footer rendered next to the provider instead of inside it, and a second `render()` call for another root.
+
+**Fix.** Move the component under `InthProvider`. Mount the provider once, in `src/main.tsx`, above any router. See [mount the provider](/docs/frameworks/solid/quickstart#mount-the-provider).
+
+## Why is there no banner?
+
+**Check.** Open the Network panel in a private window and look at the `/v1/consent/init` response.
+
+**Fix.** Check these causes in order:
+
+1. **`ConsentBanner` is not rendered.** `InthProvider` renders no banner of its own. Render `<ConsentBanner />` inside it.
+2. **The matched policy needs no banner.** Policies in opt-out regions often show none. See [why the banner may be absent](/docs/concepts/policies#why-the-banner-may-be-absent).
+3. **The policy uses IAB TCF.** `ConsentBanner` stays hidden under an IAB policy. Turn on [IAB TCF](/docs/frameworks/solid/iab) and render `IABConsentBanner`.
+4. **The policy request failed.** `/v1/consent/init` must return 200. A CORS error means your site's origin is missing from your Inth project's trusted origins. While the request fails, Inth hides the UI and denies optional categories.
+5. **A choice is already stored.** Clear site data, or test in a private window.
+6. **Consent is turned off.** `enabled: false` in the provider options grants every category and shows no UI.
+
+To test a region locally, set `overrides: { country: 'DE' }` in the provider options, then remove it.
+
+## The console shows IABUnavailableError
+
+**Check.** The uncaught error has the code `INTH_IAB_UNAVAILABLE` and this message:
+
+```text
+inth: this visitor's policy uses IAB TCF, but `iab` is not set. Pass `iab` to the provider, such as `<InthProvider options={{ iab: {} }}>`, or remove the IAB model from your policy.
+```
+
+The visitor's policy has the `iab-tcf` adapter, and `iab` in the provider options is unset, `false`, or `{ enabled: false }`.
+
+**Fix.** If your site uses IAB TCF, pass `iab: {}` and render `IABConsentBanner` from `@inth/solid/iab`. See [IAB TCF](/docs/frameworks/solid/iab). If it does not, remove the IAB TCF adapter from that policy in Inth.
+
+## A hook's value is always truthy
+
+**Check.** Hooks return accessors. `useConsent('analytics')` is a function, so `if (allowed)` and `<Show when={allowed}>` always pass, also for a visitor who rejected.
+
+**Fix.** Call the accessor where you read the value:
+
+{/* example: fragment */}
+
+```tsx
+const allowed = useConsent('analytics');
+
+<Show when={allowed()}>
+	<AnalyticsNotice />
+</Show>;
+```
+
+Call it in JSX, a `createMemo`, or an effect, not once at the top of the component, or the value never updates.
+
+## A component ignores new props
+
+**Check.** The component destructures its props, as in `({ category }) => ...`. Solid reads a destructured prop once, so later changes never reach the hook or the JSX.
+
+**Fix.** Keep `props` whole and read `props.category` where you use it. Hooks that take an argument also take an accessor:
+
+{/* example: fragment */}
+
+```tsx
+const Gate = (props: { category: 'analytics' | 'marketing' }) => {
+	const allowed = useConsent(() => props.category);
+	return <Show when={allowed()}>Allowed</Show>;
+};
+```
+
+## Changing a provider option does nothing
+
+**Check.** `InthProvider` reads some options once, when it mounts: `projectUrl`, `mode`, `runtime`, `tokens`, `colorScheme`, `iab`, and `gpp`. It follows later changes to `scripts`, `overrides`, `user`, `consentCategories`, and the display options `noStyle`, `disableAnimation`, `scrollLock`, `trapFocus`, `components`, and `legalLinks`.
+
+**Fix.** For an option the provider follows, read the signal or prop inside the `options` object, as in `overrides: { language: props.locale }`. A value copied into a variable first does not update. An option read once needs a new provider.
+
+## The install reports an unmet `solid-js` or `@solidjs/web` peer
+
+**Check.** `@inth/solid` needs `solid-js` and `@solidjs/web` at `^2.0.0`. Solid 1.x has no `@solidjs/web` package, so the SDK cannot run on it. SolidStart and server rendering are not supported either.
+
+**Fix.** Upgrade the app to Solid 2 with Vite, or use [another framework's SDK](/docs/frameworks). Do not force the install past the peer warning.
+
+## `inth: testing() from @inth/solid/testing is for tests and does not run in production.`
+
+**Check.** A production build still passes `mode: testing()`.
+
+**Fix.** Remove `mode: testing()` and set `projectUrl`. Keep `testing()` in test files only.
+
+## Tokens in my CSS do not apply
+
+**Check.** `InthProvider` appends `<style id="inth-css-vars">` to `<head>` with every token, defaults included. A `:root` rule in your stylesheet comes earlier and loses.
+
+**Fix.** Pass the values through `tokens` in the provider options. See [set theme tokens](/docs/frameworks/solid/customize#set-theme-tokens).
+
+## A script loads twice, or before consent
+
+**Check.** Look for a vendor `<script>` tag left in `index.html`, or the vendor's own loader still called from app code, next to the same vendor in `options.scripts`.
+
+**Fix.** Remove the tag and the manual loader. Keep the vendor only in `scripts`. See [scripts](/docs/frameworks/solid/scripts).
+
+**Confirm.** In a private window, the Network panel shows no request to the vendor before you accept.
+
+## More help
+
+[Troubleshoot consent](/docs/guides/troubleshooting) covers problems shared by every framework, such as CORS errors, lost choices, and content blockers. [Verify consent](/docs/guides/verify-consent) walks through a full check.

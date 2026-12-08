@@ -1,0 +1,33 @@
+---
+title: Clear on revocation
+description: Delete first-party cookies and Web Storage keys in a Solid 2 app when a visitor withdraws consent.
+group: frameworks
+---
+
+Delete the first-party cookies and Web Storage keys an optional category owns when a visitor of your Solid app revokes it.
+
+## Configure cleanup
+
+Gating stops new vendor requests. It leaves the cookies and storage entries a vendor already wrote. List the keys each optional category owns:
+
+<include src="../../shared/examples/solid/api-clear-on-revocation.mdx" />
+
+Pass `clearOnRevocation` to `InthProvider` in `src/consent.tsx`:
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx (partial)"
+import { clearOnRevocation } from './clear-on-revocation';
+
+<InthProvider options={{ projectUrl, scripts, clearOnRevocation }}>
+```
+
+`InthProvider` reads `clearOnRevocation` once, when it is created. A provider given an external `runtime` ignores it, so set it where you create that runtime.
+
+<import src="../../shared/scripts/clear-on-revocation.mdx#targets" />
+
+<import src="../../shared/scripts/clear-on-revocation.mdx#when" />
+
+<import src="../../shared/scripts/clear-on-revocation.mdx#limits" />
+
+<import src="../../shared/scripts/clear-on-revocation.mdx#verify" />

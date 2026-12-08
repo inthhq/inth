@@ -1,0 +1,57 @@
+---
+title: IABConsentBanner
+description: Render the IAB TCF consent banner and preference center in a Solid 2 app with IABConsentBanner.
+group: frameworks
+---
+
+Mount `IABConsentBanner` so visitors under an IAB TCF policy get the TCF banner and preference center.
+
+## Mount the IAB banner next to ConsentBanner
+
+`InthProvider` does not switch surfaces for you. Import `IABConsentBanner` from `@inth/solid/iab` and render it beside the standard banner:
+
+<include src="../../../shared/examples/solid/components-iab-consent-banner.mdx" />
+
+Set `iab` in the provider's `options` (see [IAB TCF](/docs/frameworks/solid/iab)). Each visitor sees one of the two. `ConsentBanner` stays closed under an IAB policy, and `IABConsentBanner` renders nothing under any other policy or while `iab` is unset. If `iab` is unset and a visitor's policy uses IAB TCF, the provider throws `IABUnavailableError`.
+
+The IAB code ships only in the `@inth/solid/iab` entry, so apps that never import it leave it out of their bundle.
+
+## What IABConsentBanner renders
+
+`IABConsentBanner` is the folding IAB TCF 2.4 consent surface. It uses the same Card, Banner, and Drawer containers as `ConsentBanner`. A policy that asks for a Pill gets an inset Banner on the same edge.
+
+The collapsed banner lists the purposes your vendors use, with the vendor count as a link. Its footer shows Reject All, Accept All, and Customize.
+
+- Accept All and Reject All save an IAB choice and write the TC String.
+- Customize unfolds the preference center in place, on the tab `initialTab` names.
+- Reopening the settings, from `PrivacyChoicesLink`, `ConsentBannerTrigger`, or `useSetActiveUI()('dialog')`, opens the same surface already expanded, with a close control.
+
+Copy comes from the resolved IAB translations. To build your own IAB UI, use `useHeadlessIABConsentUI()` from `@inth/solid/iab`.
+
+## Props
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `primaryButton` | `'reject' \| 'accept' \| 'customize'` | `'customize'` | Which action gets the primary button style. |
+| `initialTab` | `'purposes' \| 'vendors'` | `'purposes'` | Tab shown when the preference center opens. |
+| `container` | `ConsentContainer` | The policy's container | A Card, Banner, or Drawer, and where it sits. |
+| `edgeStyle` | `'inset' \| 'flush'` | The policy's edge style | `inset` floats a Banner or Drawer off the viewport edges. `flush` pins it to them. A Card is always inset. |
+| `blockUntilChoice` | `boolean` | The policy's blocking | Blocks the page until the visitor chooses, with a backdrop, scroll lock, and focus trap. |
+| `scrollLock`, `trapFocus` | `boolean` | The provider's `scrollLock` and `trapFocus` | `false` in either turns blocking off. `presentation.prompt.blockUntilChoice` wins over both. |
+| `models` | `Model[]` | `['iab']` | Consent models this banner responds to. |
+| `disableAnimation` | `boolean` | The provider's `disableAnimation`, then the visitor's reduced-motion setting | Skips animations. |
+| `noStyle` | `boolean` | The provider's `noStyle` | Drops the stock classes. |
+| `uiSource` | `string` | `'iab_banner'` | UI source recorded with a choice made on the first layer. Reopened settings record `iab_dialog`. |
+
+Keep Accept All and Reject All at equal prominence unless legal review says otherwise.
+
+## Accessibility and styling
+
+When blocking or reopened as settings, the banner is a `dialog`, with `aria-modal="true"` while it blocks. Otherwise it is a `region`.
+
+The provider's `components['iab-banner']` option binds attributes to parts including `root`, `overlay`, `cardShell`, `card`, `header`, `title`, `description`, `partnersLink`, `purposeList`, `footer`, and `actionGroup`.
+
+## Next steps
+
+- [IAB TCF](/docs/frameworks/solid/iab): enable IAB and verify the TC String.
+- [Hooks](/docs/frameworks/solid/hooks): read the TC String and vendor consent from your own components.

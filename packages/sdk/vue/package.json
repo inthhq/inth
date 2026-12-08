@@ -1,6 +1,6 @@
 {
 	"name": "@inth/vue",
-	"version": "1.0.1",
+	"version": "1.0.0",
 	"description": "Vue cookie consent banner, consent dialog and preference center for Inth. Nuxt apps use @inth/nuxt.",
 	"keywords": [
 		"banner",

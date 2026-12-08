@@ -1,0 +1,24 @@
+{/* Generated from internals/doc-snippets/solid/src/components-consent-widget-parts.tsx (docs:components-consent-widget-parts) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="src/privacy-settings.tsx"
+import { ConsentWidget } from '@inth/solid';
+import { createSignal } from 'solid-js';
+
+export const PrivacySettings = () => {
+	const [open, setOpen] = createSignal<string | string[]>('');
+
+	return (
+		<ConsentWidget.Root>
+			<ConsentWidget.OptOut />
+			<ConsentWidget.Accordion
+				type="single"
+				value={open()}
+				onValueChange={setOpen}
+			>
+				<ConsentWidget.AccordionItems />
+			</ConsentWidget.Accordion>
+			<ConsentWidget.PolicyActions />
+		</ConsentWidget.Root>
+	);
+};
+```

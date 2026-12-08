@@ -1,0 +1,59 @@
+---
+title: Vendor consent
+description: Let visitors of a Solid 2 app allow a category and still switch off single vendors, with options.vendors and hooks.
+group: frameworks
+---
+
+Let visitors of a Solid app allow a category such as marketing and still turn off single vendors inside it.
+
+<import src="../../shared/scripts/vendor-consent.mdx#how" />
+
+## Declare the vendors
+
+Declaring one vendor turns on vendor switches. Built-in `@inth/integrations` helpers then list their vendor by name on their own, so declare a vendor only for a custom script, or to replace a helper's display name and privacy policy URL.
+
+Define `vendors` in its own file, with each `id` matching the `vendor` slug on its script:
+
+<include src="../../shared/examples/solid/api-vendors.mdx" />
+
+Pass `vendors` to `InthProvider` in `src/consent.tsx`:
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx (partial)"
+import { vendors } from './vendors';
+
+<InthProvider options={{ projectUrl, scripts, vendors }}>
+```
+
+`InthProvider` reads `vendors` once, when it is created. A provider given an external `runtime` ignores it, so declare the vendors where you create that runtime.
+
+<import src="../../shared/scripts/vendor-consent.mdx#fields" />
+
+<import src="../../shared/scripts/vendor-consent.mdx#targets" />
+
+`ConsentGate` checks a category only. To gate a component on one vendor, read `useVendorAllowed('youtube')()` in a `Show`. See [embeds](/docs/frameworks/solid/embeds) for the iframe blocker's `data-vendor` attribute.
+
+## What the settings show
+
+The banner's settings and [`ConsentWidget`](/docs/frameworks/solid/components/consent-widget) list each declared vendor under its category with its own switch.
+
+<import src="../../shared/scripts/vendor-consent.mdx#dialog" />
+
+## Build your own vendor switch
+
+`useVendorDraft()` reads and stages vendor switches on the same draft the category switches use, so one save records both. `useVendorAllowed(id)` returns whether a vendor may run right now: something declares it, its category is allowed, and the visitor has not switched it off.
+
+<include src="../../shared/examples/solid/api-vendor-switch.mdx" />
+
+Both hooks return accessors, so call `draft()` and `allowed()` where you read them. `save()` resolves `{ ok: false }` and records nothing if the policy or the vendor list changed while the visitor was editing. `draft().isStale` is then `true`, and `reset()` reseeds the draft.
+
+A component that calls `useVendorDraft()` on its own gets its own draft. To stage vendors and categories from different components into one draft, wrap them in `ConsentDraftProvider`. See [hooks](/docs/frameworks/solid/hooks#build-a-preference-form).
+
+<import src="../../shared/scripts/vendor-consent.mdx#undeclared" />
+
+<import src="../../shared/scripts/vendor-consent.mdx#storage" />
+
+<import src="../../shared/scripts/vendor-consent.mdx#limits" />
+
+<import src="../../shared/scripts/vendor-consent.mdx#verify" />

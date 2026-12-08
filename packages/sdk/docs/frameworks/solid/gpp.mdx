@@ -1,0 +1,25 @@
+---
+title: IAB GPP
+description: Turn on the IAB Global Privacy Platform API (__gpp) in a Solid 2 app with InthProvider's gpp option.
+group: frameworks
+---
+
+Install `window.__gpp`, the GPP 1.1 CMP API, in a Solid app so ad tech such as Prebid.js and Google Ad Manager can read US state privacy signals and the TCF EU consent string.
+
+## Turn on GPP
+
+Pass `gpp: true` in the `InthProvider` options:
+
+<include src="../../shared/examples/solid/custom-gpp.mdx" />
+
+The provider loads `@inth/sdk/iab/gpp` after it mounts, so an app without `gpp` never downloads it. `@inth/solid` already depends on `@inth/sdk`, so there is nothing else to install. Disposing the provider removes `window.__gpp`.
+
+The provider reads `gpp` once, when it mounts. To change a default, pass an object in place of `true`, such as `gpp: { usFallback: 'none' }`. The options are in the table below.
+
+The GPP string follows the policy and location Inth resolved for the visitor, US state included. With `testing()` from `@inth/solid/testing`, name the place yourself with `overrides: { country: 'US', region: 'CA' }`.
+
+When you pass `InthProvider` a `runtime` that another part of the page owns, the provider ignores `gpp`. Turn GPP on where that runtime is created.
+
+For the TCF EU section under an `iab` policy, also turn on [IAB TCF](/docs/frameworks/solid/iab).
+
+<include src="../../shared/iab-gpp.mdx" />

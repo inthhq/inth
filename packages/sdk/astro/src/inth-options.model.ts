@@ -40,15 +40,15 @@ import type { AstroFirstPaint } from './banner/first-paint-surface';
 import type { AstroConsentMode } from './mode';
 
 /**
- * Which framework renders the on-demand dialog islands.
+ * The framework of the site's own islands that read consent.
  *
- * Svelte is the default because it is the smallest: its runtime costs
- * roughly 14 KB gzipped against React's ~45 KB. A site that already ships
- * React or Vue reuses it instead of downloading a second framework for one
- * dialog. Unset, the integration picks the one of `@astrojs/svelte`,
- * `@astrojs/react` and `@astrojs/vue` the site registers.
+ * The banners render as `.astro` markup and unfold with no framework, so
+ * this only sets the Vite handling that framework's Inth package needs.
+ * Unset, the integration picks the one of `@astrojs/svelte`,
+ * `@astrojs/react`, `@astrojs/vue` and `@astrojs/solid-js` the site
+ * registers, else Svelte.
  */
-export type InthUIAdapterName = 'svelte' | 'react' | 'vue';
+export type InthUIAdapterName = 'svelte' | 'react' | 'vue' | 'solid';
 
 /**
  * How the consent surfaces pick light or dark.

@@ -1,0 +1,104 @@
+---
+title: ConsentBanner
+description: Render the Inth consent banner in a Solid 2 app, reopen it in settings, and style its parts.
+group: frameworks
+---
+
+Render `ConsentBanner` once inside `InthProvider` so each visitor sees the prompt their policy asks for, and so a footer link can reopen it in settings.
+
+## Render the banner inside `InthProvider`
+
+The [quickstart](/docs/frameworks/solid/quickstart) mounts both in `src/consent.tsx`:
+
+<include src="../../../shared/examples/solid/consent.mdx" />
+
+`InthProvider` does not render a banner by itself. Import `ConsentBanner` from `@inth/solid` or `@inth/solid/consent-banner`.
+
+## What ConsentBanner renders
+
+The banner follows the visitor's policy:
+
+- A `choice` prompt shows the policy's actions, such as Reject All, Accept All, and Customize. Customize opens the category choices inside the banner, with a Save button.
+- A `notice` prompt shows an acknowledgement button and a link that opens the policy's rights in the banner.
+- A policy that owes no prompt shows nothing until something reopens the settings.
+
+It renders nothing before the policy resolves, or when `models` excludes the policy's model. Copy, action order, and the container come from the policy in the Inth Dashboard. The banner has no text props.
+
+After a choice, the banner announces the outcome in a live region.
+
+<include src="../../../shared/privacy-choices-link.mdx" />
+
+## Reopen settings
+
+The banner is also where visitors return to their choices. No separate dialog exists to mount. Each of these reopens the banner with the settings open, whether or not a choice is still owed:
+
+- [`PrivacyChoicesLink`](/docs/frameworks/solid/components/privacy-choices-link) in your footer.
+- [`ConsentBannerTrigger`](/docs/frameworks/solid/components/consent-banner-trigger), a floating corner button.
+- The button in a [`ConsentGate`](/docs/frameworks/solid/components/consent-gate) placeholder.
+- `useSetActiveUI()('dialog')` from your own button. See [hooks](/docs/frameworks/solid/hooks).
+
+While settings show, the banner root carries `data-reopened="true"`. Escape closes reopened settings and returns to the first layer if a choice is still owed. An opt-out confirmation also reopens the banner in settings, unless you mount a standalone `OptOutConfirmation`.
+
+Under an IAB TCF policy, the default `models` keep `ConsentBanner` closed. Mount [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) for those visitors.
+
+## Props
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `legalLinks` | `(keyof LegalLinks)[] \| null` | `['privacyPolicy', 'cookiePolicy']` | Which of the provider's `legalLinks` render after the description. A collapsed Banner or Pill shows only `privacyPolicy`. `null` hides them. |
+| `models` | `Model[]` | `['opt-in', 'opt-out']` | Consent models this banner responds to. |
+| `showPrompt` | `boolean` | `true` | Shows the first layer when the policy owes a choice. Set `false` when your own prompt asks first. The banner then shows only when something reopens its settings. |
+| `disableAnimation` | `boolean` | The provider's `disableAnimation`, then the visitor's reduced-motion setting | Skips the entry animation. |
+| `noStyle` | `boolean` | The provider's `noStyle` | Drops the stock classes from every part. |
+| `uiSource` | `string` | `'banner'` | UI source recorded with a choice made here. |
+
+## Containers
+
+Set the container, edge style, and blocking per region or as the site default in the Inth Dashboard. Every container shows the same copy and the same choices.
+
+| Container | Positions | Shape |
+| --- | --- | --- |
+| Card | `start`, `end`, `center` | A floating card in a bottom corner, or centered over a backdrop. |
+| Banner | `bottom`, `top` | A full-width banner along one edge. |
+| Pill | `bottom`, `top` | A compact rounded bar on one edge. |
+| Drawer | `bottom`, `top`, `start`, `end` | A panel that slides in from one side. |
+
+`start` and `end` are logical, like CSS `inset-inline-start`. The banner resolves a desktop and a phone layout and switches between them with the viewport.
+
+A blocking prompt dims the page behind an overlay and keeps focus inside the prompt until the visitor chooses.
+
+## Accessibility
+
+- A non-blocking prompt is a `region` labeled by its title. The page stays interactive.
+- A blocking prompt puts `role="dialog"` and `aria-modal="true"` on the shell around the card.
+- Escape folds the choices Customize opened. It never dismisses a prompt that still owes a choice.
+- Every action is a native `button`. The root sets `dir` and `lang` from the resolved language.
+
+## Style the banner
+
+[Theme tokens](/docs/customization/tokens) control colors, type, radius, spacing, and motion. The provider's `components.banner` option binds attributes such as `class` or `style` to `root`, `overlay`, `cardShell`, `card`, `header`, `title`, `footer`, and `expand`. `components.description.banner` targets the description. See [component parts](/docs/customization/slots) and [Customize](/docs/frameworks/solid/customize).
+
+The root element exposes these attributes for CSS selectors:
+
+| Attribute | Values |
+| --- | --- |
+| `data-placement` | `card-start`, `card-end`, `card-center`, `banner-bottom`, `banner-top`, `pill-bottom`, `pill-top`, `drawer-bottom`, `drawer-top`, `drawer-start`, `drawer-end` |
+| `data-flow` | `expand-in-place`, `all-in-one` |
+| `data-variant` | `choice`, `notice` |
+| `data-edge-style` | `inset`, `flush` |
+| `data-blocking` | `true`, present only while blocking |
+| `data-expanded` | `true`, present while the choices are open |
+| `data-reopened` | `true`, present while settings show |
+| `data-state` | `open`, always |
+
+For a custom header, `useBannerCopy()` from `@inth/solid/consent-banner` returns an accessor of the resolved `title`, `description`, and `prompt` kind.
+
+## Verify
+
+Open the page in a private window under a policy that asks for a choice. Confirm Reject All and Accept All appear and every button is reachable with Tab. Click Customize to open the choices in place, then reject and reload to confirm the banner stays closed. In Elements, check `data-placement` on `[data-testid="consent-banner-root"]`.
+
+## Next steps
+
+- [PrivacyChoicesLink](/docs/frameworks/solid/components/privacy-choices-link): add a footer link that reopens the banner in settings.
+- [Customize](/docs/frameworks/solid/customize): set tokens and part attributes.
+- [Banner designs](/docs/customization/recipes): explore ready-made designs.

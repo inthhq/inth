@@ -1,0 +1,46 @@
+---
+title: Translations
+description: Control which language the Inth consent banner uses in a Solid 2 app and switch its copy at runtime with useSetLanguage.
+group: frameworks
+---
+
+Show the consent banner and dialog in each visitor's language, and keep them in step with your Solid app's language switcher.
+
+## Where the text comes from
+
+Banner, dialog, and IAB text comes from the translations in your Inth project and arrives with the visitor's policy. Edit copy in Inth, not in Solid code. The `InthProvider` options type has no message override.
+
+See [copy and translations](/docs/customization/translations#write-labels-that-describe-the-action) for guidance on button labels.
+
+## How Inth picks the language
+
+By default the browser's language decides. The browser sends its `Accept-Language` header with the `/v1/consent/init` request, and Inth answers in that language. With `manifest()`, Inth loads the wording from `/v1/consent/wording`.
+
+When your project has no translation for the visitor's language, the project's default language applies. The banner sets `dir` from the language it shows, so Arabic and Hebrew render right to left while the banner stays in the same corner.
+
+To read copy in your own components, call `useTranslations()`. It returns an accessor, and every key has a value before the policy loads. `useConsentTextDirection()` returns `'ltr'` or `'rtl'` for the same language.
+
+## Follow your site's language
+
+If your app already tracks a locale, pass it as `overrides.language` in the provider options:
+
+<include src="../../shared/examples/solid/custom-locale-consent.mdx" />
+
+When `props.locale` changes, the provider applies the new override and resolves the policy again in that language.
+
+## Switch the language from a component
+
+`useSetLanguage()` returns a function that stores the language and fetches the copy for it. Call it from any component inside `InthProvider`:
+
+<include src="../../shared/examples/solid/custom-language-switcher.mdx" />
+
+One call is enough. Calling it again with the same language does nothing.
+
+## Placeholder and trigger text
+
+The `ConsentGate` placeholder reads its text from the same translations, in English until the policy loads. The `ConsentBannerTrigger` label ("Open privacy settings" in English) comes from your policy's `trigger.label`, or the `trigger.label` translation when the policy sets none. Change both in your Inth project.
+
+## Verify
+
+1. Set your browser's preferred language to one your Inth project translates, open the app in a private window, and check that the banner shows that language.
+2. Click a button in your language switcher. The Network panel shows a new `/v1/consent/init` request, and the banner and dialog copy change without a page reload.

@@ -1,0 +1,101 @@
+---
+title: InthProvider
+description: Mount InthProvider in a Solid 2 app and configure your Inth project, scripts, blocking, and consent UI options.
+group: frameworks
+---
+
+Mount one `InthProvider` at the root of your Solid app. It resolves each visitor's policy, stores their choice, and loads consent-gated scripts for the components and hooks below it.
+
+## Mount one provider
+
+The [quickstart](/docs/frameworks/solid/quickstart) mounts `InthProvider` with the banner and a footer link in `src/consent.tsx`:
+
+<include src="../../../shared/examples/solid/consent.mdx" />
+
+With `projectUrl` set, the provider resolves each visitor's policy from `/v1/consent/init` on your Inth project and saves choices to `/v1/consent/commands`. The runtime starts once the provider has mounted and is disposed with it, so keep the provider above your router.
+
+`InthProvider` renders its children and nothing else you place. Add [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner) inside it, or visitors see no prompt.
+
+## Props
+
+| Prop | Type | Behavior |
+| --- | --- | --- |
+| `options` | `InthProviderOptions` | Configuration for a runtime the provider builds and owns. Required unless you pass `runtime`. |
+| `runtime` | `ConsentRuntime` | A runtime your code owns. The provider renders it and never starts or disposes it. |
+| `children` | `JSX.Element` | Your app and the consent components. |
+
+Pass `options` as one object. Solid tracks reads of `props.options`, so return a new object from a signal or memo when an option changes.
+
+## Provider options
+
+| Option | Purpose |
+| --- | --- |
+| `projectUrl` | Your Inth project URL, including any path prefix. |
+| `mode` | Where the policy comes from. Omitted or `hosted()` calls `/v1/consent/init`. `testing()` from `@inth/solid/testing` resolves default policies in memory and throws in production builds. See [Consent modes](/docs/concepts/modes). |
+| `contract` | Policies session options from `policies({...})`, such as a custom `transport`. |
+| `scripts` | Consent-gated vendor scripts. See [Scripts](/docs/frameworks/solid/scripts). |
+| `vendors` | Vendors your code declares, each inside a category. See [Vendor consent](/docs/frameworks/solid/vendor-consent). |
+| `networkBlocker` | Rules that hold matching requests until their category is granted, or `false`. See [Network blocker](/docs/frameworks/solid/network-blocker). |
+| `iframeBlocker` | Gates iframes by category. On by default. Pass `false` to turn it off. See [Embeds](/docs/frameworks/solid/embeds). |
+| `storageConfig` | Storage key and cookie settings for the stored choice. |
+| `clearOnRevocation` | Cookies and storage keys removed when a category is revoked. See [Clear on revocation](/docs/frameworks/solid/clear-on-revocation). |
+| `reloadOnConsentRevoked` | Reloads the page after an accept, reject, save, or opt-out revokes a granted permission. Defaults to `true`. |
+| `consentCategories` | Categories offered in settings, within what the policy allows. |
+| `overrides` | Forces `country`, `region`, `language`, or `gpc`. |
+| `user` | Signed-in identity (`{ externalId, identityToken }`) sent with consent records. |
+| `onIdentityTokenExpired` | Returns a fresh `identityToken` after a 401, or `null` to stay on device scope. |
+| `callbacks` | Functions that run on consent events. See [Callbacks](/docs/frameworks/solid/callbacks). |
+| `iab` | Turns on IAB TCF. See [IAB TCF](/docs/frameworks/solid/iab). |
+| `gpp` | Installs `window.__gpp`. See [GPP](/docs/frameworks/solid/gpp). |
+| `legalLinks` | Privacy policy and other legal link URLs for the banner and widget. |
+| `tokens`, `theme` | Design tokens and part styles. See [Customize](/docs/frameworks/solid/customize). |
+| `components` | Attributes for each part of each component, such as `banner.card`. |
+| `presentation` | Application-owned prompt and preference presentation. |
+| `experiment` | A/B test of `presentation`. See [Banner experiments](/docs/guides/banner-experiments). |
+| `colorScheme` | Light or dark for the consent UI, through the `inth-dark` class on `<html>`. |
+| `noStyle`, `disableAnimation` | Drops the stock classes, or turns animations off. A component's own prop wins. |
+| `scrollLock`, `trapFocus` | Page blocking for the IAB banner and the opt-out confirmations. The stock banner blocks when the policy says so. |
+| `nonce` | Content Security Policy nonce for the `<script>` and `<style>` elements Inth creates. |
+| `webMCP` | The consent tools for AI agents over WebMCP. On by default. |
+| `enabled` | Set `false` only to bypass consent on purpose. |
+
+`enabled: false` grants every category, shows no consent UI, and sends nothing. Never use it to hide a banner in production.
+
+## Options that update live
+
+The provider reads `projectUrl`, `mode`, and `runtime` once. They decide which runtime it builds, so remount the provider to change them.
+
+It applies later changes to these options to the running runtime:
+
+- `scripts` reloads the script list.
+- `overrides` re-resolves the policy.
+- `user` identifies the new user.
+- `consentCategories` updates the offered categories.
+- `noStyle`, `disableAnimation`, `scrollLock`, `trapFocus`, `theme`, `components`, `legalLinks`, and `presentation` reach the components below.
+
+Treat every other option as read on mount.
+
+To switch language from your own control, call `useSetLanguage()` from [hooks](/docs/frameworks/solid/hooks) instead of rebuilding `options`.
+
+## What the provider adds to the page
+
+In the browser, the provider adds two things outside your component tree:
+
+- `<style id="inth-css-vars">` in `document.head`, holding the `tokens` and `theme` CSS variables. Set token values in `options` instead of a `:root` rule. See [theme tokens](/docs/customization/tokens).
+- The links the visitor's policy requires on every page, in an element of their own at the end of `document.body`. No banner or trigger setting removes them.
+
+## Render a runtime you own
+
+Pass `runtime` when something else creates the consent runtime, such as an Astro page that shares it with a Solid island. The owner starts and disposes it.
+
+With `runtime` set, `options` takes everything except `projectUrl`, `mode`, `contract`, and `consentSource`. The provider then leaves the color scheme and the `inth-css-vars` element to the page that owns the runtime.
+
+## Verify
+
+Open the app in a private window under an opt-in policy. Confirm one `/v1/consent/init` request fires, the banner appears, and `<style id="inth-css-vars">` in `<head>` holds your `--inth-*` tokens. Reject, reload, and confirm the banner stays closed.
+
+## Next steps
+
+- [ConsentBanner](/docs/frameworks/solid/components/consent-banner): configure the prompt the provider's policy drives.
+- [Customize](/docs/frameworks/solid/customize): set theme tokens and part attributes.
+- [Hooks](/docs/frameworks/solid/hooks): read and change consent from your own components.

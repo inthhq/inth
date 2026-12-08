@@ -111,6 +111,7 @@ packages/react-native/skills/
 !/examples/react/.env
 !/examples/shopify-nextjs/.env
 !/examples/showcase-nuxt-theme/.env
+!/examples/solid/.env
 !/examples/svelte/.env
 !/examples/sveltekit/.env
 !/examples/tanstack-start/.env

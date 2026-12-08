@@ -1,0 +1,10 @@
+{/* Generated from internals/doc-snippets/solid/src/api-clear-on-revocation.ts (docs:api-clear-on-revocation) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="src/clear-on-revocation.ts"
+import type { ClearOnRevocationConfig } from '@inth/solid';
+
+export const clearOnRevocation: ClearOnRevocationConfig = {
+	analytics: { cookies: ['_ga', '_ga_*'], localStorage: ['analytics:*'] },
+	marketing: { cookies: ['_fbp'], sessionStorage: ['campaign-id'] },
+};
+```

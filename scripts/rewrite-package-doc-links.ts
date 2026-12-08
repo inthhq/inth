@@ -34,6 +34,7 @@ const SDK_FRAMEWORK_SLUGS = new Set([
 	'astro',
 	'svelte',
 	'sveltekit',
+	'solid',
 	'angular',
 	'html',
 	'javascript',

@@ -11,7 +11,7 @@ group: integrations
 
   The vendor guides put helpers in `src/consent-scripts.ts`. If your quickstart already defines a `scripts` array, add the helper to that array instead. Pass `scripts` to your existing Inth provider below rather than mounting a second provider.
 
-  <Tabs items={['Next.js', 'TanStack Start', 'React', 'Nuxt', 'Vue', 'Astro', 'Svelte', 'SvelteKit', 'Angular', 'HTML', 'JavaScript']}>
+  <Tabs items={['Next.js', 'TanStack Start', 'React', 'Nuxt', 'Vue', 'Astro', 'Svelte', 'SvelteKit', 'Solid', 'Angular', 'HTML', 'JavaScript']}>
     <Tab value="Next.js">
       Add `scripts` to `inth.config.ts`, next to `next.config.ts`:
 
@@ -137,6 +137,20 @@ group: integrations
       ```
 
       Import vendor helpers in the layout component, not in `+layout.server.ts`, because server load functions cannot return callbacks. Prerendered, static, and SPA pages use the same `scripts` prop. If you pass an external `runtime`, register `scripts` when creating that runtime instead.
+    </Tab>
+
+    <Tab value="Solid">
+      Pass `scripts` in your existing `InthProvider` options:
+
+      {/* example: fragment */}
+
+      ```tsx title="src/consent.tsx"
+      import { scripts } from './consent-scripts';
+
+      <InthProvider options={{ projectUrl, scripts }}>
+      ```
+
+      `projectUrl` is the value from the [Solid quickstart](/docs/frameworks/solid/quickstart). Keep your banner and preferences link inside the provider. See [Solid scripts](/docs/frameworks/solid/scripts).
     </Tab>
 
     <Tab value="Angular">

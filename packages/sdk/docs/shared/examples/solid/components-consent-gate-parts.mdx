@@ -1,0 +1,24 @@
+{/* Generated from internals/doc-snippets/solid/src/components-consent-gate-parts.tsx (docs:components-consent-gate-parts) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="src/video-embed.tsx"
+import { ConsentGate } from '@inth/solid';
+
+export const VideoEmbed = () => (
+	<ConsentGate
+		category="marketing"
+		placeholder={
+			<ConsentGate.Root>
+				<ConsentGate.Title category="marketing" />
+				<ConsentGate.Button category="marketing">
+					Allow video
+				</ConsentGate.Button>
+			</ConsentGate.Root>
+		}
+	>
+		<iframe
+			src="https://www.youtube-nocookie.com/embed/czTksCF6X8Y"
+			title="Product demo"
+		/>
+	</ConsentGate>
+);
+```
