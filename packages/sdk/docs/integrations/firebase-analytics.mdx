@@ -156,6 +156,35 @@ When Inth starts, it calls `FirebaseAnalytics.getInstance(context)` and runs the
 
 Inth adds no Firebase dependency. If the Firebase SDK is not in the app, or its version is not supported, Inth logs one warning under the `inth` tag and starts without it. List several ids separated by commas, such as `firebaseAnalytics,appsFlyer`. The `inth-android` consumer R8 rules keep the Firebase members Inth calls, so minified builds work. Use the automatic setup or the manual helper below, not both.
 
+## Automatic setup on iOS
+
+Inth can drive Firebase Analytics for you with no helper code. It calls `setConsent` with all four Consent Mode v2 types and `setAnalyticsCollectionEnabled` with the same mapping and order as the helper above.
+
+In a Swift app, add the id to your configuration before you install Inth:
+
+{/* example: fragment */}
+
+```swift
+var configuration = InthAppleConfiguration(backendURL: "https://your-project.inth.app")
+configuration.automaticIntegrations = [.firebaseAnalytics]
+let core = try InthApple.install(configuration)
+```
+
+In bare React Native on iOS, list the id in the `com.inth.integrations` array in `Info.plist`, then rebuild the native app. In Expo, use the plugin's `integrations` option instead (see [Automatic setup in Expo](#automatic-setup-in-expo)); it writes this key for you:
+
+{/* example: fragment */}
+
+```xml title="Info.plist"
+<key>com.inth.integrations</key>
+<array>
+	<string>firebaseAnalytics</string>
+</array>
+```
+
+Inth looks for the Firebase Analytics SDK in your app at runtime and does not link it. If the SDK is missing, or is a version Inth does not drive, Inth logs one warning and connects nothing. Inth keeps the connection for the life of the app, so do not also create the helper yourself. Other ids are `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch`, and `singular`; unknown ids are logged and ignored.
+
+Keep the `Info.plist` defaults from [Control native startup first](#control-native-startup-first). Firebase reads them at launch, before Inth runs, and an app cannot write them at runtime. Inth connects Firebase once `FirebaseApp.configure()` has run. If Inth installs first, as the React Native bridge does before your app delegate, it waits for that call.
+
 ## Connect an Android app
 
 Add this helper using your app's package name:
