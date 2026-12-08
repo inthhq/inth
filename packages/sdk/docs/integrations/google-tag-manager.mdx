@@ -73,11 +73,11 @@ For every non-Google tag, add a consent requirement in its GTM consent settings,
 
 Prefer the `googleTagManager` helper whenever you control site code. Use the GTM Community Template only on sites managed entirely inside GTM, and never run both on the same page.
 
-1. In GTM, open **Templates**, search for **Inth Consent Management**, and add it. If unlisted, download [`template.tpl`](https://github.com/inthhq/inth/blob/main/packages/sdk/browser/gtm-template/template.tpl) and import it under **Tag Templates > New**.
+1. In GTM, open **Templates**, search for **Inth CMP**, and add it. If unlisted, download [`template.tpl`](https://github.com/inthhq/inth-gtm-template/blob/main/template.tpl) and import it under **Tag Templates > New**.
 2. Create a tag with GTM's **Consent Initialization** trigger for all pages.
 3. Set **Inth script URL** to `https://your-project.inth.app/inth.js` for your Inth project, or pin an exact jsDelivr version `https://cdn.jsdelivr.net/npm/@inth/sdk@<version>/lib/browser/dist/inth.js` with **Project URL** set to your Inth project URL. Do not use `latest` or version ranges.
-4. Tick your required **Consent categories** and configure **Default consent state** rows. Include a blank **Region** fallback row if you add region-specific rows.
-5. If your page already loads the Inth script tag directly, untick **Load Inth from this tag** so the template subscribes to the existing instance.
+4. Select your required **Consent categories** and configure **Default consent state** rows. Include a blank **Region** fallback row if you add region-specific rows.
+5. If your page already loads the Inth script tag directly, clear **Load Inth from this tag** so the template subscribes to the existing instance.
 
 When Inth starts, the template sends `update` and pushes `consent-update`. Give every non-Google tag a consent check, a `consent-update` Custom Event trigger, and **Once per page** firing if needed.
 
