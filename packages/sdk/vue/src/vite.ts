@@ -13,6 +13,7 @@
 import { createConsentManifestPlugin } from '@inth/sdk/build';
 import type {
 	ConsentManifestPlugin,
+	InitPrefetchOptions,
 	ManifestBuildErrorMode,
 } from '@inth/sdk/build';
 
@@ -20,6 +21,7 @@ import { VITE_PROJECT_URL_ENV } from './runtime/env-names.model';
 
 export type {
 	ConsentManifestPlugin,
+	InitPrefetchOptions,
 	ManifestBuildErrorMode,
 } from '@inth/sdk/build';
 export type { V3Manifest as ConsentManifest } from '@inth/sdk/schema/v3';
@@ -44,6 +46,13 @@ export interface ConsentManifestPluginOptions {
 	 * @default 'build'
 	 */
 	source?: 'build' | 'runtime';
+	/**
+	 * Injects an inline script into `index.html` that starts `GET /v1/consent/init`
+	 * while the Vue SPA bundle downloads. Skipped in `manifest()` builds.
+	 *
+	 * @default true
+	 */
+	initPrefetch?: boolean | InitPrefetchOptions;
 	/** Custom fetch implementation for tests. @internal */
 	fetch?: typeof globalThis.fetch;
 }
@@ -55,7 +64,7 @@ export const consentManifest = function consentManifest(
 	options: ConsentManifestPluginOptions = {}
 ): ConsentManifestPlugin {
 	return createConsentManifestPlugin(
-		{ ...options, initPrefetch: false, staticBanner: false },
+		{ ...options, staticBanner: false },
 		{
 			dialogChunking: true,
 			envNames: [VITE_PROJECT_URL_ENV],

@@ -19,7 +19,6 @@ import { projectUrl as builtProjectUrl } from '@inth/sdk/generated';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import {
 	assertRemovedOptionsAbsent as assertRemovedOptionsAbsentCore,
-	createManifestTransport,
 	createV2Transport,
 	isRuntimeContract,
 	lazyTransport,
@@ -90,7 +89,9 @@ const buildManifestContract = function buildManifestContract(
 						? undefined
 						: territoryRequestHeaders(effectiveTerritory),
 			})
-		: (() => {
+		: lazyTransport(async () => {
+				const { createManifestTransport } =
+					await import('@inth/sdk/session-manifest');
 				const transportOptions: Parameters<typeof createManifestTransport>[0] =
 					{
 						backendURL,
@@ -107,7 +108,7 @@ const buildManifestContract = function buildManifestContract(
 					transportOptions.territory = modeTerritory;
 				}
 				return createManifestTransport(transportOptions);
-			})();
+			});
 	const sessionOptions: PoliciesOptions = { transport };
 	if (onIdentityTokenExpired) {
 		sessionOptions.onIdentityTokenExpired = onIdentityTokenExpired;
@@ -148,6 +149,9 @@ const modeProjectUrlOf = (
  *
  * @internal
  */
+/** Bundlers replace `process.env.NODE_ENV` at build time so production bundles drop `./testing`. */
+declare const process: { env: { NODE_ENV?: string } };
+
 const buildTestingContract = function buildTestingContract(
 	testingMode: SvelteTestingMode,
 	pkg: string
@@ -157,20 +161,17 @@ const buildTestingContract = function buildTestingContract(
 	if (testingMode.sessionContract) {
 		return testingMode.sessionContract();
 	}
-	if (
-		typeof process !== 'undefined' &&
-		process.env?.NODE_ENV === 'production'
-	) {
-		throw new Error(
-			`${pkg}/testing: testing() cannot be used in production builds.`
-		);
+	if (process.env.NODE_ENV !== 'production') {
+		return policies({
+			transport: lazyTransport(async () => {
+				const { transportForTesting } = await import('./testing');
+				return transportForTesting(testingMode);
+			}),
+		});
 	}
-	return policies({
-		transport: lazyTransport(async () => {
-			const { transportForTesting } = await import('./testing');
-			return transportForTesting(testingMode);
-		}),
-	});
+	throw new Error(
+		`${pkg}/testing: testing() cannot be used in production builds.`
+	);
 };
 
 export const resolveSessionMode = function resolveSessionMode(
