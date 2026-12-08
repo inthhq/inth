@@ -27,6 +27,9 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
+		/* Fill the gate's box with padding and border inside it, on pages
+		   without a global border-box reset too. */
+		box-sizing: border-box;
 		height: 100%;
 		width: 100%;
 		padding: 1rem;
