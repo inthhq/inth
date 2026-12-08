@@ -15,6 +15,11 @@ import { wakeKernelSession } from '@inth/sdk/iab-support';
 import { canonicalChoicePurposes, firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import { clearPendingSessionTap } from '@inth/sdk/surface-actions/instant-commit';
+import {
+	claimPlainScripts,
+	releasePlainScripts,
+	startPlainScripts,
+} from '@inth/sdk/surface-actions/plain-scripts';
 import type { ReactNode } from 'react';
 import { useContext, useEffect, useMemo, useRef } from 'react';
 
@@ -28,6 +33,7 @@ import type { SessionSurface } from '../context/session-surface-context';
 import { useBrowserLayoutEffect } from '../hooks/use-browser-layout-effect';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
 import { useTheme } from '../hooks/use-theme';
+import { holdScriptLoader } from '../module-hooks/script-loader-hold';
 import { InthProvider } from '../provider';
 import type {
 	InthProviderOptions,
@@ -35,6 +41,7 @@ import type {
 } from '../provider';
 import { buildFirstPaintSurface } from '../session/first-paint-surface';
 import { ConsentRequiredLinks } from '../session/required-links';
+import { useUIConfig } from '../use-ui-config';
 import type { DeferredEngine } from './create-deferred-kernel';
 import type { DeferredCommitted } from './deferred-committed.model';
 import type { DeferredModules } from './deferred-registry.model';
@@ -55,7 +62,15 @@ const modules: DeferredModules = {
 		declareScripts(kernel, scripts, source);
 		return () => forgetOwnedVendors(kernel, source);
 	},
+	holdScriptLoader(kernel, read) {
+		return holdScriptLoader(kernel, modules, read);
+	},
 	loadScriptLoader: () => import('./engine-script-loader'),
+	releasePlainScripts,
+	startPlainScripts(scripts, snapshot, owned) {
+		startPlainScripts(scripts, snapshot, undefined);
+		claimPlainScripts(scripts, owned);
+	},
 };
 
 type Permissions = DeferredCommitted['permissions'];
@@ -304,6 +319,7 @@ const Publisher = ({
 		liveSurface.current = surface;
 	}, [surface]);
 	const { theme: resolvedTheme } = useTheme();
+	const { components: resolvedComponents } = useUIConfig();
 	const setSurface = deferredSession?.setSurface;
 	const firstPaintSurface = useMemo(() => {
 		const resolved = normalizeFirstPaint(firstPaint);
@@ -332,11 +348,18 @@ const Publisher = ({
 				surface,
 				resolvedTheme,
 				AttachedRequiredLinks,
-				firstPaintSurface
+				firstPaintSurface,
+				resolvedComponents
 			);
 			onSurfaceReadyRef.current?.();
 		}
-	}, [firstPaintSurface, resolvedTheme, setSurface, surface]);
+	}, [
+		firstPaintSurface,
+		resolvedComponents,
+		resolvedTheme,
+		setSurface,
+		surface,
+	]);
 	useEffect(watchForInput, []);
 	useEffect(() => {
 		if (!inLayout.current) {
@@ -345,11 +368,18 @@ const Publisher = ({
 				surface,
 				resolvedTheme,
 				AttachedRequiredLinks,
-				firstPaintSurface
+				firstPaintSurface,
+				resolvedComponents
 			);
 			onSurfaceReadyRef.current?.();
 		}
-	}, [firstPaintSurface, resolvedTheme, setSurface, surface]);
+	}, [
+		firstPaintSurface,
+		resolvedComponents,
+		resolvedTheme,
+		setSurface,
+		surface,
+	]);
 	useEffect(() => {
 		if (!(kernel && services)) {
 			return;

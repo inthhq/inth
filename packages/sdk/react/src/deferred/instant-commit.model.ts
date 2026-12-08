@@ -24,10 +24,8 @@ import { startPlainScripts } from '@inth/sdk/surface-actions/plain-scripts';
 
 import type { DeferredKernelHandle } from './create-deferred-kernel';
 import type { DeferredCommitConfig } from './deferred-committed.model';
-import {
-	claimDeferredScripts,
-	deferredScripts,
-} from './deferred-registry.model';
+import { deferredScripts } from './deferred-registry.model';
+import { claimDeferredScripts } from './deferred-ssr-scripts';
 
 export { startPlainScripts } from '@inth/sdk/surface-actions/plain-scripts';
 

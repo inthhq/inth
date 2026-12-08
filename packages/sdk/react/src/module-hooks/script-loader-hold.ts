@@ -23,9 +23,9 @@ import type { Script } from '@inth/sdk/modules/script-loader';
 import { attachedKernel } from '../deferred/deferred-registry.model';
 import type { DeferredModules } from '../deferred/deferred-registry.model';
 import {
-	isRunnableNow,
-	observesConsent,
-} from '../deferred/runnable-script.model';
+	isScriptRunnableNow,
+	scriptObservesConsent,
+} from '../deferred/immediate-script.model';
 
 const IAB_FIELDS = [
 	'iab',
@@ -46,8 +46,8 @@ export const loaderHasWork = function loaderHasWork(
 ): boolean {
 	return scripts.some(
 		(script) =>
-			isRunnableNow(script, snapshot) ||
-			observesConsent(script) ||
+			isScriptRunnableNow(script, snapshot) ||
+			scriptObservesConsent(script) ||
 			IAB_FIELDS.some((field) => script[field] !== undefined)
 	);
 };

@@ -117,7 +117,7 @@ const Gate = ({ eager, pick, props }: GateProps): ReactNode => {
 		() => kernel?.getSnapshot().activeUI === 'banner',
 		() => false
 	);
-	const load = eager || !session || showing;
+	const load = eager || !session || (showing && Boolean(session.attached));
 	useEffect(() => {
 		if (!load) {
 			return;
@@ -143,6 +143,9 @@ const Gate = ({ eager, pick, props }: GateProps): ReactNode => {
 			active = false;
 		};
 	}, [load]);
+	if (session && !session.attached && hydrated) {
+		return null;
+	}
 	if (module) {
 		return createElement(pick(module), props);
 	}

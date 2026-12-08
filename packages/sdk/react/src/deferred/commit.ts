@@ -25,10 +25,10 @@ import type {
 	DeferredCommitted,
 } from './deferred-committed.model';
 import {
-	claimDeferredScripts,
 	deferredScripts,
 	loadDeferredScriptLoader,
 } from './deferred-registry.model';
+import { claimDeferredScripts } from './deferred-ssr-scripts';
 import { startPlainScripts } from './instant-commit.model';
 
 /** @internal */

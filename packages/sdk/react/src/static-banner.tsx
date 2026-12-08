@@ -106,8 +106,23 @@ export const renderStaticBanner = function renderStaticBanner(
 			</PromptContainersContext.Provider>
 		</InthProvider>
 	);
-	return html.includes('data-testid="consent-banner-root"') &&
-		!html.includes('data-flow="all-in-one"')
-		? html
-		: undefined;
+	if (
+		!html.includes('data-testid="consent-banner-root"') ||
+		html.includes('data-flow="all-in-one"')
+	) {
+		return undefined;
+	}
+	// `ConsentSessionProvider` emits `SESSION_CSS` (persistent links, opt-out
+	// icon, equal-weight grid). Static banners never render persistent links,
+	// so strip the inline `<style>` unless the banner actually uses
+	// `inth-equal-weight`.
+	if (!html.startsWith('<style>')) {
+		return html;
+	}
+	const end = html.indexOf('</style>');
+	if (end === -1) {
+		return html;
+	}
+	const body = html.slice(end + 8);
+	return body.includes('inth-equal-weight') ? html : body;
 };
