@@ -12,6 +12,7 @@ import type { ConsentManifest, InitOutput } from '@inth/sdk-schema/types';
 import type { V3Manifest } from '@inth/sdk-schema/v3';
 
 import type { FirstPaintPayload } from './consent-kernel.model';
+import { PENDING_TAP_KEY } from './libs/page-globals';
 import {
 	buildStaticBannerScript,
 	buildV3StaticBannerScript,
@@ -151,9 +152,16 @@ export interface StaticBannerChunk {
  *
  * @internal
  */
-export const findPageBanner = function findPageBanner(
+/**
+ * Finds the first module id matching `pattern` reachable via static imports
+ * from `chunk` in `bundle`, or `undefined`.
+ *
+ * @internal
+ */
+export const findModuleInChunkGraph = function findModuleInChunkGraph(
 	chunk: StaticBannerChunk,
-	bundle: Readonly<Record<string, StaticBannerChunk>>
+	bundle: Readonly<Record<string, StaticBannerChunk>>,
+	pattern: RegExp
 ): string | undefined {
 	const seen = new Set<StaticBannerChunk>();
 	const queue = [chunk];
@@ -162,12 +170,9 @@ export const findPageBanner = function findPageBanner(
 			continue;
 		}
 		seen.add(next);
-		const banner = next.moduleIds?.find((id) => BANNER_MODULE.test(id));
-		if (banner) {
-			const match = REACT_PACKAGE.exec(banner);
-			return match
-				? banner.slice(0, match.index + match[0].length - 1)
-				: undefined;
+		const matched = next.moduleIds?.find((id) => pattern.test(id));
+		if (matched) {
+			return matched;
 		}
 		for (const file of next.imports ?? []) {
 			const imported = bundle[file];
@@ -177,6 +182,18 @@ export const findPageBanner = function findPageBanner(
 		}
 	}
 	return undefined;
+};
+
+export const findPageBanner = function findPageBanner(
+	chunk: StaticBannerChunk,
+	bundle: Readonly<Record<string, StaticBannerChunk>>
+): string | undefined {
+	const banner = findModuleInChunkGraph(chunk, bundle, BANNER_MODULE);
+	if (!banner) {
+		return undefined;
+	}
+	const match = REACT_PACKAGE.exec(banner);
+	return match ? banner.slice(0, match.index + match[0].length - 1) : undefined;
 };
 
 /**
@@ -215,7 +232,7 @@ const packInputs = function packInputs(
  */
 const storedNames = function storedNames(storageKey: string | undefined) {
 	const names = storedChoiceNames({ storageKey });
-	return [...names.choice, ...names.notice];
+	return [...names.choice, ...names.notice, PENDING_TAP_KEY];
 };
 
 /** The static banner for a page: markup and reveal script. */

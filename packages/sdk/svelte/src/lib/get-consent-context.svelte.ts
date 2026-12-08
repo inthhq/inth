@@ -29,17 +29,18 @@ import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
 import { mergePolicyAppearanceTheme } from '@inth/sdk/ui/theme';
 import type { PolicyAppearance } from '@inth/sdk/ui/theme';
 import { BROWSER } from 'esm-env';
-import { getContext, setContext } from 'svelte';
 
+import {
+	getRawConsentContext,
+	setRawConsentContext,
+} from './consent-context-key';
 import type {
-	ConsentContextValue,
 	ConsentControllerOptions,
 	ConsentManagerState,
 	SaveType,
 } from './consent-context.model';
 import { sessionSurface } from './session-binding';
 
-const CONSENT_CONTEXT_KEY = Symbol('inth-v3-consent');
 const surfaceActionTokens = new WeakMap<ConsentKernel, number>();
 
 const bumpSurfaceToken = (kernel: ConsentKernel): number => {
@@ -55,7 +56,7 @@ const toActiveUI = function toActiveUI(ui: KernelActiveUI): ActiveUI {
 	return (ui ?? 'none') as ActiveUI;
 };
 
-const createConsentState = function createConsentState(
+export const createConsentState = function createConsentState(
 	getKernel: () => ConsentKernel,
 	options: ConsentControllerOptions
 ): ConsentManagerState {
@@ -332,7 +333,7 @@ export const setConsentContext = function setConsentContext(
 	options: ConsentControllerOptions
 ): void {
 	const consentState = createConsentState(getKernel, options);
-	setContext(CONSENT_CONTEXT_KEY, {
+	setRawConsentContext({
 		clearRecords: options.clearRecords,
 		get explicitIABTab() {
 			return options.getExplicitIABTab?.() ?? null;
@@ -353,18 +354,7 @@ export const setConsentContext = function setConsentContext(
 		get state() {
 			return consentState;
 		},
-	} satisfies ConsentContextValue);
+	});
 };
 
-export const getConsentContext =
-	function getConsentContext(): ConsentContextValue {
-		const context = getContext<ConsentContextValue | undefined>(
-			CONSENT_CONTEXT_KEY
-		);
-		if (!context) {
-			throw new Error(
-				'inth: no consent context. Wrap your app with <InthProvider> from @inth/svelte.'
-			);
-		}
-		return context;
-	};
+export const getConsentContext = getRawConsentContext;

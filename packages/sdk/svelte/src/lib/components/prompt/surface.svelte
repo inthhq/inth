@@ -98,6 +98,10 @@
 		ResolvedConsentPresentation,
 	} from '@inth/sdk/engine';
 	import {
+		isStaticBannerShownInDom,
+		removeStaticBannerFromDom,
+	} from '@inth/sdk/runtime/deferred-boot';
+	import {
 		EARLY_TAP_STYLE_ID,
 		SURFACE_ROOT_ATTRIBUTE,
 	} from '@inth/sdk/runtime/page-globals';
@@ -338,7 +342,7 @@
 		untrack(() => {
 			if (next !== phase) {
 				if (next === 'shown') {
-					lateEntry = isLateEntry();
+					lateEntry = isLateEntry() && !isStaticBannerShownInDom();
 				}
 				phase = next;
 				if (next === 'hidden') {
@@ -431,6 +435,12 @@
 		pendingExpandFocus = false;
 		if (expandedState) {
 			expandedState = false;
+		}
+	});
+
+	$effect(() => {
+		if (rootEl) {
+			removeStaticBannerFromDom();
 		}
 	});
 

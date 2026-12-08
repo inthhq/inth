@@ -57,7 +57,7 @@ Add `consentManifest()` to `plugins` in `vite.config.ts`:
 
 <include src="../../shared/examples/svelte/vite-config.mdx" />
 
-`consentManifest` passes the project URL (and schema-3 manifest snapshot for `manifest()` mode) to `InthProvider`. Without the plugin, pass `projectUrl` directly to `InthProvider`.
+`consentManifest()` passes your project URL to `InthProvider`, prefetches `/v1/consent/init`, and embeds a hidden static banner in production `hosted()` builds so the consent engine stays off the critical path (see [performance](/docs/performance)). Pass `consentManifest({ staticBanner: false })` if you customize banner copy, theme, or slots, or `consentManifest({ initPrefetch: false })` when using `testing()` or custom `hosted()` transport options. Without the plugin, pass `projectUrl` directly to `InthProvider`.
 
 ## Mount the provider
 

@@ -6,6 +6,7 @@
  * each and pass its class names.
  */
 import type { ResolvedConsentLayout } from '@inth/sdk/engine';
+import { removeStaticBannerFromDom } from '@inth/sdk/runtime/deferred-boot';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import type { ConsentLegalLinkKey } from '@inth/sdk/schema/config';
 import { announcementText } from '@inth/sdk/surface-state';
@@ -1022,6 +1023,9 @@ SessionNoticeButton.props = ['inBar'];
 watch(
 	[rootRef, () => sessionSurface.value?.controller],
 	([root]) => {
+		if (root) {
+			removeStaticBannerFromDom();
+		}
 		refs.bind('surface')?.(root);
 	},
 	{ flush: 'post', immediate: true }

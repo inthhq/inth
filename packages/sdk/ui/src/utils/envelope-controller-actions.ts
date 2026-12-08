@@ -810,7 +810,26 @@ export const createControllerActions = function createControllerActions(
 		tap: { action: string; at: number; prompt: string | null },
 		host: SurfaceHost
 	): boolean {
-		const shown = deps.getState().banner;
+		const state = deps.getState();
+		const shown = state.banner;
+		// A tap counts only on the banner whose envelope (or build-time static
+		// banner policy hash) it was made on.
+		const policyHash = shown?.view.policy;
+		if (
+			rt.disposed ||
+			!shown ||
+			(tap.prompt !== shown.view.envelope.hash &&
+				!(policyHash && tap.prompt === policyHash))
+		) {
+			return false;
+		}
+		if (tap.action === 'close') {
+			if (!shown.close) {
+				return false;
+			}
+			void ended('close', shown.view, 'banner');
+			return true;
+		}
 		const action = (
 			{
 				accept: 'accept',
@@ -819,21 +838,11 @@ export const createControllerActions = function createControllerActions(
 				reject: 'reject',
 			} as const
 		)[tap.action as 'accept'];
-		// A tap counts only on the banner whose envelope (or build-time static
-		// banner policy hash) it was made on.
-		const policyHash = shown?.view.policy;
-		if (
-			rt.disposed ||
-			!shown ||
-			action === undefined ||
-			(tap.prompt !== shown.view.envelope.hash &&
-				!(policyHash && tap.prompt === policyHash))
-		) {
+		if (action === undefined) {
 			return false;
 		}
 		// A side Drawer shows the settings footer from first paint: a tap
 		// on a choice only that footer has replays there.
-		const state = deps.getState();
 		const onSettings =
 			(action === 'accept' || action === 'reject') &&
 			state.first?.controls[action] === undefined &&

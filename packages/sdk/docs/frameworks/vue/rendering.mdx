@@ -40,14 +40,36 @@ app.use(inth, { mode: hosted(), scripts });
 
 `hosted()` reads the project URL from `consentManifest()`, or from a top-level
 `projectUrl: 'https://your-project.inth.app'` option passed to `app.use(inth, { mode: hosted(), projectUrl })`. Keep
-`consentManifest()` in `vite.config.ts` either way so Vite excludes Inth's
-`.vue` components from dependency pre-bundling. When the backend URL is an
-absolute `http(s)` URL, the build downloads a manifest even with `hosted()`.
+`consentManifest()` in `vite.config.ts` either way: it excludes Inth's `.vue`
+components from dependency pre-bundling, injects the `<head>` `/v1/consent/init`
+prefetch, and renders the build-time static banner.
 
 Until `/v1/consent/init` completes, optional categories stay denied so gated scripts and
 iframes wait. Deploy the static files to any static host and add your site's
 origin to your Inth project's trusted origins. See
 [data fetching](/docs/concepts/data-fetching) for the tradeoffs.
+
+### Send `/init` before the app loads
+
+<include src="../../shared/vite-init-prefetch.mdx" />
+
+### Show the banner from `index.html`
+
+In production `hosted()` builds, `consentManifest()` downloads your public
+schema-3 manifest, embeds the default opt-in banner hidden in `index.html` with
+minimal first-paint CSS, and defers loading the consent engine. When the
+prefetched `/v1/consent/init` matches and no choice is stored, the inline script
+reveals the banner immediately and keeps the engine unloaded until the visitor
+interacts with a consent control, an action API runs, a gated iframe appears, or
+`/v1/consent/init` mismatches. Early taps hide the banner immediately and replay
+once the engine attaches.
+
+Disable the static banner with `consentManifest({ staticBanner: false })` when
+your initial banner differs from the default (custom `i18n` messages, custom
+`theme`, component slots, custom props on `<ConsentBanner />`, or a headless
+banner). Runtime `legalLinks`, `remoteScripts: true`, `iab`, `gpp`, active
+`networkBlocker`, and `alwaysLoad` / `necessary` scripts wake the live engine
+automatically.
 
 ## Bundle the manifest during builds
 

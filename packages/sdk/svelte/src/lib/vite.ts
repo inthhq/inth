@@ -3,8 +3,11 @@
  *
  * {@link consentManifest} fetches and serves the deployment's schema-3 consent
  * manifest (`V3Manifest`) as `@inth/sdk/generated` / `@inth/svelte/generated`.
- * In a SvelteKit build it also lets `inthHandle` preload the on-demand chunks
- * and keeps `@inth/sdk` bundled in dev SSR.
+ * In a plain Svelte SPA it also prerenders the build-time static banner and
+ * minimal first-paint CSS into `index.html` and defers loading the consent
+ * engine until consent interaction or mismatch. In a SvelteKit build it lets
+ * `inthHandle` preload the on-demand chunks and keeps `@inth/sdk` bundled in
+ * dev SSR.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -14,12 +17,30 @@ import {
 	CORE_FIRST_LOAD_MODULES,
 	coreModulePattern,
 	createConsentManifestPlugin,
+	findModuleInChunkGraph,
 } from '@inth/sdk/build';
 import type {
 	ConsentManifestPlugin,
 	InitPrefetchOptions,
 	ManifestBuildErrorMode,
+	StaticBannerRenderer,
+	StaticBannerSheet,
 } from '@inth/sdk/build';
+import buttonStyles from '@inth/sdk/ui/styles/components/button';
+import bannerStyles from '@inth/sdk/ui/styles/components/consent-banner';
+import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
+import drawerStyles from '@inth/sdk/ui/styles/components/consent-drawer';
+import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import pillStyles from '@inth/sdk/ui/styles/components/consent-pill';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+import * as bannerSheet from '@inth/sdk/ui/styles/sheets/banner';
+import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button';
+import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
+import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
+import * as pillSheet from '@inth/sdk/ui/styles/sheets/pill';
+import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
+import { createStaticBannerRenderer } from '@inth/sdk/ui/utils/static-banner';
 
 // With its extension: Node loads this file straight from `dist`, unbundled.
 import { MODULE_PRELOAD_PLACEHOLDERS } from './kit/module-preload.model.js';
@@ -65,6 +86,15 @@ export interface ConsentManifestPluginOptions {
 	 * @default true
 	 */
 	initPrefetch?: boolean | InitPrefetchOptions;
+	/**
+	 * Prerenders the stock choice banner and its minimal first-paint CSS into
+	 * hosted Svelte SPA `index.html` pages and defers loading the consent engine
+	 * until consent interaction or mismatch. Automatically skipped in SvelteKit
+	 * and `manifest()` builds. Set `false` to opt out.
+	 *
+	 * @default true
+	 */
+	staticBanner?: boolean;
 	/** Fetch implementation for the manifest request. @internal */
 	fetch?: typeof globalThis.fetch;
 }
@@ -72,6 +102,87 @@ export interface ConsentManifestPluginOptions {
 const SVELTEKIT_PLUGIN = 'vite-plugin-sveltekit-setup';
 const ENV_NAMES = ['PUBLIC_INTH_PROJECT_URL', 'VITE_INTH_PROJECT_URL'] as const;
 const USER_CONFIG_ID = '@inth/svelte/user-config';
+
+const SVELTE_PACKAGE =
+	/[\\/](?:node_modules[\\/]@inth[\\/]svelte|packages[\\/]sdk[\\/]svelte)[\\/]/u;
+const SVELTE_BANNER_MODULE =
+	/[\\/](?:@inth[\\/]svelte|packages[\\/]sdk[\\/]svelte)[\\/](?:dist|src[\\/]lib)[\\/]components[\\/]prompt[\\/](?:prompt|deferred-prompt)\.svelte$/u;
+const SVELTE_INDEX_IMPORTER =
+	/[\\/](?:dist|src[\\/]lib)[\\/]index\.[cm]?[jt]s$/u;
+const SVELTE_PROVIDER_IMPORT =
+	/(?:^|[\\/])components[\\/]inth-provider\.svelte$/u;
+const SVELTE_PROMPT_IMPORT =
+	/(?:^|[\\/])components[\\/]prompt[\\/]prompt\.svelte$/u;
+
+let cachedRenderer: StaticBannerRenderer | undefined;
+const getSvelteStaticBannerRenderer = (): StaticBannerRenderer => {
+	cachedRenderer ??= createStaticBannerRenderer({
+		classNames: {
+			banner: bannerStyles,
+			button: buttonStyles,
+			card: cardStyles,
+			drawer: drawerStyles,
+			expand: expandStyles,
+			pill: pillStyles,
+			surface: surfaceStyles,
+		},
+		sheets: {
+			banner: bannerSheet,
+			button: buttonSheet,
+			card: cardSheet,
+			drawer: drawerSheet,
+			pill: pillSheet,
+			surface: surfaceSheet,
+			tokens: tokensSheet,
+		},
+	});
+	return cachedRenderer;
+};
+
+/**
+ * Emits `<style data-inth-styles="<id>">` tags so Svelte's `ensureSurfaceStyles`
+ * recognizes the inlined first-paint sheets and skips fetching deferred CSS chunks.
+ */
+const renderSvelteStaticBannerSheets = (
+	sheets: readonly StaticBannerSheet[]
+): string =>
+	sheets
+		.map(
+			({ css, id }) =>
+				`<style data-inth-styles="${id}">${css.replaceAll('</style', '<\\/style')}</style>`
+		)
+		.join('');
+
+const resolveSvelteClientModule = (
+	id: string,
+	importer: string | undefined
+): string | undefined => {
+	if (!importer) {
+		return undefined;
+	}
+	const match = SVELTE_PACKAGE.exec(importer);
+	if (!match || !SVELTE_INDEX_IMPORTER.test(importer)) {
+		return undefined;
+	}
+	const packageRoot = importer.slice(0, match.index + match[0].length);
+	const inSrc = /[\\/]src[\\/]lib[\\/]/u.test(
+		importer.slice(packageRoot.length)
+	);
+	const base = inSrc ? 'src/lib' : 'dist';
+	if (SVELTE_PROVIDER_IMPORT.test(id)) {
+		return path.join(
+			packageRoot,
+			`${base}/components/deferred-spa-provider.svelte`
+		);
+	}
+	if (SVELTE_PROMPT_IMPORT.test(id)) {
+		return path.join(
+			packageRoot,
+			`${base}/components/prompt/deferred-prompt.svelte`
+		);
+	}
+	return undefined;
+};
 
 /** The slice of Vite's resolved config {@link ServerGeneratedPlugin} edits. */
 interface ExternalConfigLike {
@@ -299,6 +410,10 @@ export const createFirstLoadChunkPlugin =
 				) {
 					return undefined;
 				}
+				const [major = 0, minor = 0] = this.meta.rolldownVersion
+					.split('.')
+					.map(Number);
+				const supportsTags = major > 1 || (major === 1 && minor >= 2);
 				const settings = typeof codeSplitting === 'object' ? codeSplitting : {};
 				return {
 					...options,
@@ -306,11 +421,22 @@ export const createFirstLoadChunkPlugin =
 						...settings,
 						groups: [
 							...(settings.groups ?? []),
-							{
-								debugName: 'inth',
-								name: 'inth',
-								test: FIRST_LOAD_SHARED,
-							},
+							(() => {
+								const group: {
+									debugName: string;
+									name: string;
+									tags?: string[];
+									test: RegExp;
+								} = {
+									debugName: 'inth',
+									name: 'inth',
+									test: FIRST_LOAD_SHARED,
+								};
+								if (supportsTags) {
+									group.tags = ['$initial'];
+								}
+								return group;
+							})(),
 						],
 					},
 				};
@@ -320,8 +446,9 @@ export const createFirstLoadChunkPlugin =
 
 /**
  * Serves the deployment's schema-3 consent manifest (`V3Manifest`) and project
- * URL as `@inth/sdk/generated` / `@inth/svelte/generated`, plus SvelteKit
- * module-preload and chunking helpers.
+ * URL as `@inth/sdk/generated` / `@inth/svelte/generated`, injects build-time
+ * static banners into plain Svelte SPAs, and provides SvelteKit module-preload
+ * and chunking helpers.
  */
 export const consentManifest = (
 	options: ConsentManifestPluginOptions = {}
@@ -331,20 +458,24 @@ export const consentManifest = (
 	ServerGeneratedPlugin,
 	FirstLoadChunkPlugin,
 ] => [
-	createConsentManifestPlugin(
-		{ ...options, staticBanner: false },
-		{
-			consentChunkGroups: false,
-			envNames: ENV_NAMES,
-			label: '@inth/svelte/vite',
-			manifestSchema: 3,
-			packages: ['@inth/svelte'],
-			serverRendered: (config) =>
-				config.plugins?.some((plugin) => plugin.name === SVELTEKIT_PLUGIN) ??
-				false,
-			userConfigId: USER_CONFIG_ID,
-		}
-	),
+	createConsentManifestPlugin(options, {
+		consentChunkGroups: false,
+		envNames: ENV_NAMES,
+		label: '@inth/svelte/vite',
+		manifestSchema: 3,
+		packages: ['@inth/svelte'],
+		serverRendered: (config) =>
+			config.plugins?.some((plugin) => plugin.name === SVELTEKIT_PLUGIN) ??
+			false,
+		staticBanner: {
+			findBanner: (chunk, bundle) =>
+				Boolean(findModuleInChunkGraph(chunk, bundle, SVELTE_BANNER_MODULE)),
+			loadRenderer: () => getSvelteStaticBannerRenderer(),
+			renderSheets: renderSvelteStaticBannerSheets,
+			resolveClientModule: resolveSvelteClientModule,
+		},
+		userConfigId: USER_CONFIG_ID,
+	}),
 	createModulePreloadPlugin(),
 	createServerGeneratedPlugin(),
 	createFirstLoadChunkPlugin(),

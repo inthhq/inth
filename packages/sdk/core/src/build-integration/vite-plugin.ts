@@ -19,7 +19,11 @@ import {
 	renderStaticBannerSheets,
 	renderV3StaticBannerHtml,
 } from '../build-static-banner.model';
-import type { StaticBannerChunk } from '../build-static-banner.model';
+import type {
+	StaticBannerChunk,
+	StaticBannerRenderer,
+	StaticBannerSheet,
+} from '../build-static-banner.model';
 import {
 	inspectStaticUserConfigProjectUrl,
 	loadUserConfigProjectUrlResult,
@@ -192,6 +196,27 @@ export interface ConsentManifestPluginDefaults {
 	 * Vite's dependency pre-bundling cannot load. They stay out of it.
 	 */
 	sourcePackages?: readonly string[];
+	/**
+	 * Framework-specific static banner integration for SPA builds (`@inth/vue/vite`,
+	 * `@inth/svelte/vite`). When omitted, falls back to `@inth/react` detection.
+	 */
+	staticBanner?: {
+		findBanner: (
+			chunk: StaticBannerChunk,
+			bundle: Readonly<Record<string, StaticBannerChunk>>
+		) => string | boolean | undefined;
+		loadRenderer: (
+			found: string | true
+		) =>
+			| Promise<StaticBannerRenderer | undefined>
+			| StaticBannerRenderer
+			| undefined;
+		renderSheets?: (sheets: readonly StaticBannerSheet[]) => string;
+		resolveClientModule?: (
+			id: string,
+			importer: string | undefined
+		) => string | undefined;
+	};
 	/**
 	 * Virtual/stub specifier aliased to the app's `inth.config.*` at the
 	 * project root when present, such as `@inth/tanstack-start/user-config`.
@@ -517,6 +542,21 @@ export const createConsentManifestPlugin = (
 	 * Adds the banner's stylesheets to a page whose entry imports the stock
 	 * banner, and the banner itself when the page got the `/v1/consent/init` script.
 	 */
+	const loadBannerRenderer = (
+		chunk: StaticBannerChunk,
+		bundle: Readonly<Record<string, StaticBannerChunk>>
+	): Promise<StaticBannerRenderer | undefined> => {
+		if (defaults.staticBanner) {
+			const found = defaults.staticBanner.findBanner(chunk, bundle);
+			return Promise.resolve(
+				found ? defaults.staticBanner.loadRenderer(found) : undefined
+			);
+		}
+		const reactRoot = findPageBanner(chunk, bundle);
+		return reactRoot
+			? loadStaticBannerRenderer(reactRoot)
+			: Promise.resolve(undefined);
+	};
 	const addStaticBanner = async (
 		html: string,
 		context: ManifestHtmlContext | undefined,
@@ -526,10 +566,7 @@ export const createConsentManifestPlugin = (
 		if (!(chunk && bundle && staticBannerOn())) {
 			return undefined;
 		}
-		const reactRoot = findPageBanner(chunk, bundle);
-		const renderer = reactRoot
-			? await loadStaticBannerRenderer(reactRoot)
-			: undefined;
+		const renderer = await loadBannerRenderer(chunk, bundle);
 		if (!renderer) {
 			return undefined;
 		}
@@ -561,7 +598,7 @@ export const createConsentManifestPlugin = (
 		return injectStaticBanner(html, {
 			banner: banner?.html,
 			// Only the container the banner shows, when the renderer can say.
-			sheets: renderStaticBannerSheets(
+			sheets: (defaults.staticBanner?.renderSheets ?? renderStaticBannerSheets)(
 				renderer.staticBannerSheets?.(banner?.html) ??
 					renderer.STATIC_BANNER_SHEETS
 			),
@@ -792,13 +829,13 @@ export const createConsentManifestPlugin = (
 			if (isServer) {
 				return undefined;
 			}
-			const clientBanner = staticBannerOn()
-				? clientBannerPath(id, importer)
-				: undefined;
-			if (clientBanner) {
-				// Pages with the static banner load the stock banner's code
-				// after the page's own.
-				return clientBanner;
+			if (staticBannerOn()) {
+				const clientModule =
+					defaults.staticBanner?.resolveClientModule?.(id, importer) ??
+					clientBannerPath(id, importer);
+				if (clientModule) {
+					return clientModule;
+				}
 			}
 			const deferred =
 				serverRendered || staticBannerOn()

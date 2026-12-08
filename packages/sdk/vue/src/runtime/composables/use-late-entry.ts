@@ -1,3 +1,4 @@
+import { isStaticBannerShownInDom } from '@inth/sdk/runtime/deferred-boot';
 import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 import { ref, watch } from 'vue';
 import type { Ref, WatchSource } from 'vue';
@@ -7,8 +8,9 @@ import type { Ref, WatchSource } from 'vue';
  *
  * Decided each time `open` turns on and held until it next opens, so a
  * re-render never restarts the entry. A banner already open at setup,
- * including one hydrated from server HTML, is part of the first paint and
- * stays unmarked; that also keeps hydration matching the server markup.
+ * including one hydrated from server HTML or handed off from a build-time
+ * static banner, is part of the first paint and stays unmarked; that also
+ * keeps hydration matching the server markup.
  *
  * @returns A ref that is `true` when the mount should carry
  * `data-entry="late"`.
@@ -19,7 +21,7 @@ export const useLateEntry = function useLateEntry(
 	const late = ref(false);
 	watch(open, (isOpen, wasOpen) => {
 		if (isOpen && !wasOpen) {
-			late.value = isLateEntry();
+			late.value = isLateEntry() && !isStaticBannerShownInDom();
 		}
 	});
 	return late;

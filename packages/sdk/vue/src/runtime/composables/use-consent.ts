@@ -1,6 +1,8 @@
 import type { CONSENT_CATEGORY } from '@inth/sdk/consent-record';
 import { contractTwoHas } from '@inth/sdk/engine';
 import type { HasTarget, LegacyCondition } from '@inth/sdk/engine';
+import { staticBannerHas } from '@inth/sdk/runtime/deferred-boot';
+import { contractTwoGates } from '@inth/sdk/runtime/page-globals';
 import { computed, inject, toValue } from 'vue';
 import type { ComputedRef, MaybeRefOrGetter } from 'vue';
 
@@ -10,7 +12,7 @@ import { symbolKernelContext } from '../utils/consent-symbols.model';
 import {
 	useConsentKernel,
 	useConsentKernelContext,
-} from './use-consent-kernel';
+} from './use-consent-context';
 
 const useStoredConsent = function useStoredConsent() {
 	return useConsentKernelContext().storedConsent;
@@ -64,6 +66,9 @@ const useHas = function useHas(
 		}
 		if (!context) {
 			return false;
+		}
+		if (contractTwoGates() === null) {
+			return staticBannerHas(context.snapshot.value, value);
 		}
 		return contractTwoHas(context.snapshot.value, value);
 	});

@@ -1,15 +1,13 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, toValue, watch } from 'vue';
 
 import { applyRootOverrides } from '../apply-root-overrides';
-import {
-	useConsentActiveUI,
-	useConsentInit,
-	useConsentKernelContext,
-} from '../composables';
-import { useConsentConfig } from '../composables/config';
+import { useConsentActiveUI } from '../composables/use-consent-active-ui';
+import { useConsentKernelContext } from '../composables/use-consent-context';
+import { useConsentInit } from '../composables/use-consent-init';
 import { useMounted } from '../composables/use-mounted';
 import { useSessionSurface } from '../session-surface';
+import { consentConfigKey } from '../utils/consent-symbols.model';
 import { LazyIabConsentBanner } from './lazy-iab-prompt';
 import { LazyConsentBannerTrigger } from './lazy-panel-trigger';
 import ConsentBanner from './prompt/prompt.vue';
@@ -24,9 +22,10 @@ const props = defineProps<{
 
 const activeUI = useConsentActiveUI();
 const session = useSessionSurface();
-const hasSession = computed(() => session.value !== null);
+const hasSession = computed(() => Boolean(session.value?.controller));
 const init = useConsentInit();
-const config = useConsentConfig();
+const rawConfig = inject(consentConfigKey, undefined);
+const showTrigger = computed(() => Boolean(toValue(rawConfig)?.showTrigger));
 const context = useConsentKernelContext();
 const { iabUnavailable } = context;
 const mounted = useMounted();
@@ -67,7 +66,7 @@ watch(
 		<template v-else-if="!isIab">
 			<ConsentBanner v-if="hasSession" />
 		</template>
-		<LazyConsentBannerTrigger v-if="config.showTrigger && mounted" />
+		<LazyConsentBannerTrigger v-if="showTrigger && mounted" />
 	</template>
 	<slot />
 </template>
