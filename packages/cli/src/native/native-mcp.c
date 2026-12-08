@@ -3,6 +3,14 @@
 #include <string.h>
 #include "../../vendor/tomlc99/toml.h"
 
+static int is_inth_mcp_url(const char *value) {
+  static const char prefix[] = "https://api.inth.com/mcp";
+  const size_t prefix_len = sizeof(prefix) - 1;
+  return strncmp(value, prefix, prefix_len) == 0 &&
+         (value[prefix_len] == '\0' || value[prefix_len] == '?' ||
+          value[prefix_len] == '#');
+}
+
 // -1 malformed/ambiguous, 0 absent, 1 Inth, 2 another server occupies the name.
 int32_t inth_mcp_toml_status(const uint8_t *source, size_t length) {
   if (length > 4 * 1024 * 1024 || memchr(source, 0, length)) return -1;
@@ -17,7 +25,7 @@ int32_t inth_mcp_toml_status(const uint8_t *source, size_t length) {
     toml_table_t *inth = toml_table_in(servers, "inth");
     if (inth) {
       toml_datum_t url = toml_string_in(inth, "url");
-      status = url.ok && strcmp(url.u.s, "https://api.inth.com/mcp") == 0 ? 1 : 2;
+      status = url.ok && is_inth_mcp_url(url.u.s) ? 1 : 2;
       if (url.ok) free(url.u.s);
     } else status = 2;
   }

@@ -10,6 +10,7 @@ Run `inth mcp setup --agent <client> --scope project|global` to configure the In
 ```sh
 inth mcp
 inth mcp setup --agent cursor --scope project
+inth mcp setup --agent cursor --scope project --toolsets core,website-audit --omit-tools start_website_scan
 inth mcp setup --agent fx --scope global
 inth mcp setup --agent codex --scope global --dry-run --json
 inth mcp list --scope project --json
@@ -17,6 +18,22 @@ inth mcp remove --agent cursor --scope project --json
 ```
 
 Bare `inth mcp` asks for a client and project or global scope. Clients that only support global configuration skip the scope picker. Scripts must supply `--agent` and `--scope` for setup and removal. Listing defaults to clients that support project scope; `--scope global` lists all supported clients.
+
+## How do I limit which MCP tools are exposed?
+
+Pass `--toolsets <list>` and `--omit-tools <list>` to `inth mcp setup` (or bare `inth mcp`) to narrow the tools exposed by the hosted MCP server. Values are comma-separated.
+
+Supported toolsets are `core`, `all`, `organizations`, `projects`, `consent`, `script-registry`, `website-audit`, `code-audit`, `inbox`, `billing`, `webhooks`, `integrations`, `agents`, `account`, `support`, and `downloads`.
+
+```sh
+inth mcp setup --agent cursor --scope project --toolsets core --omit-tools start_website_scan
+inth mcp setup --agent codex --scope project --toolsets core,billing --omit-tools start_website_scan
+inth mcp setup --agent cursor --scope project --toolsets all
+```
+
+- For JSON clients, setup writes query parameters on the server URL (`https://api.inth.com/mcp?toolsets=...&omit_tools=...`). Passing `--toolsets all` without `--omit-tools` resets the URL to `https://api.inth.com/mcp`.
+- For TOML clients (Codex and Grok Build), setup keeps `url = "https://api.inth.com/mcp"` and writes `X-Inth-MCP-Toolsets` and `X-Inth-MCP-Omit-Tools` inside `http_headers`.
+- Re-running setup with `--toolsets` or `--omit-tools` updates the existing Inth entry while preserving comments and unrelated settings. Passing `--toolsets` or `--omit-tools` replaces the saved filter selection, clearing any omitted flag. Re-running setup without those flags leaves an existing Inth entry unchanged. `--toolsets` and `--omit-tools` are rejected on `list` and `remove`.
 
 ## Which MCP clients and configuration scopes are supported?
 

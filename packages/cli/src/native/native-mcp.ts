@@ -15,9 +15,20 @@ import {
   mcpClientName,
   mcpLocation,
   mcpSupportsProject,
+  mcpTomlHeaders,
+  parseMcpOmitTools,
+  parseMcpToolsets,
 } from "../mcp-clients.ts";
-import type { McpClient } from "../mcp-clients.ts";
+import type {
+  McpClient,
+  McpEnvironment,
+  McpLocation,
+  McpServerOptions,
+  McpTomlHeaders,
+  McpToolset,
+} from "../mcp-clients.ts";
 import { editMcpJson, mcpJsonKey } from "../mcp-json.ts";
+import type { ConfigEdit } from "../mcp-json.ts";
 import { mcpNextStep, mcpSummary } from "../mcp-output.ts";
 import type { McpResult } from "../mcp-output.ts";
 import { editMcpToml } from "../mcp-toml.ts";
@@ -142,115 +153,245 @@ const editStatus = (
   }
   return remove ? "removed" : "configured";
 };
-export const runMcp = async (
-  options: CliArguments,
-  signal: AbortSignal
-): Promise<void> => {
-  const action = options.argument || "setup";
-  const dryRun = optionValue(options, "dry-run") === "true";
-  const selected = await chooseTargets(options, signal);
-  const { agents } = selected;
-  const selectedScope = selected.scope;
-  const results: McpResult[] = [];
-  const environment = {
-    appData: process.env.APPDATA,
-    clineHome: process.env.CLINE_DIR,
-    codexHome: process.env.CODEX_HOME,
-    cwd: process.cwd(),
-    grokHome: process.env.GROK_HOME,
-    home: homedir(),
-    kimiHome: process.env.KIMI_CODE_HOME,
-    piHome: process.env.PI_CODING_AGENT_DIR,
-    platform: process.platform,
-    xdgConfig: process.env.XDG_CONFIG_HOME,
+interface McpFilterSelection {
+  explicitFilter: boolean;
+  omitTools?: string[];
+  serverOptions: McpServerOptions;
+  tomlHeaders: McpTomlHeaders;
+  toolsets?: McpToolset[];
+}
+
+interface McpPayload {
+  authentication: string;
+  connectionVerified: boolean;
+  dryRun: boolean;
+  omitTools?: string[];
+  results: McpResult[];
+  server: string;
+  toolsets?: string[];
+  url: string;
+}
+
+const resolveFilterSelection = (options: CliArguments): McpFilterSelection => {
+  const rawToolsets = optionValue(options, "toolsets");
+  const rawOmitTools = optionValue(options, "omit-tools");
+  const toolsets =
+    rawToolsets === undefined ? undefined : parseMcpToolsets(rawToolsets);
+  const omitTools =
+    rawOmitTools === undefined ? undefined : parseMcpOmitTools(rawOmitTools);
+  const serverOptions: McpServerOptions = {};
+  if (toolsets !== undefined) {
+    serverOptions.toolsets = toolsets;
+  }
+  if (omitTools !== undefined) {
+    serverOptions.omitTools = omitTools;
+  }
+  return {
+    explicitFilter: toolsets !== undefined || omitTools !== undefined,
+    omitTools,
+    serverOptions,
+    tomlHeaders: mcpTomlHeaders(serverOptions),
+    toolsets,
   };
-  for (const client of agents) {
-    signal.throwIfAborted();
-    const location = mcpLocation(client, selectedScope, environment);
-    for (const candidate of location.candidates) {
-      try {
-        lstatSync(candidate);
-        location.path = candidate;
-        break;
-      } catch (error) {
-        if (!(error instanceof Error) || !missing(error)) {
-          throw error;
-        }
+};
+
+const mcpEnvironment = (): McpEnvironment => ({
+  appData: process.env.APPDATA,
+  clineHome: process.env.CLINE_DIR,
+  codexHome: process.env.CODEX_HOME,
+  cwd: process.cwd(),
+  grokHome: process.env.GROK_HOME,
+  home: homedir(),
+  kimiHome: process.env.KIMI_CODE_HOME,
+  piHome: process.env.PI_CODING_AGENT_DIR,
+  platform: process.platform,
+  xdgConfig: process.env.XDG_CONFIG_HOME,
+});
+
+const resolveExistingCandidate = (location: McpLocation): void => {
+  for (const candidate of location.candidates) {
+    try {
+      lstatSync(candidate);
+      location.path = candidate;
+      return;
+    } catch (error) {
+      if (!(error instanceof Error) || !missing(error)) {
+        throw error;
       }
     }
-    const original = await read(location.path);
-    if (location.format === "json") {
-      location.key = mcpJsonKey(original, client, location.key);
+  }
+};
+
+const writeLockedConfig = async (
+  filename: string,
+  original: string,
+  next: string,
+  signal: AbortSignal
+): Promise<void> => {
+  await mkdir(dirname(filename), { recursive: true });
+  const lock = await configLock(filename);
+  if (lock < 0) {
+    throw new CliError(
+      "config_busy",
+      "Cannot lock the client configuration. Close other setup commands and retry."
+    );
+  }
+  try {
+    if ((await read(filename)) !== original) {
+      throw new CliError(
+        "config_conflict",
+        "Client configuration changed during setup. Retry the command."
+      );
     }
-    const remove = action === "remove" || action === "list";
-    const edit =
-      location.format === "toml"
-        ? editMcpToml(
-            original,
-            remove,
-            (value) => mcpTomlStatus(value),
-            action === "list"
-          )
-        : editMcpJson(
-            original,
-            location.key,
-            location.config,
-            remove,
-            action === "list"
-          );
-    if (action === "list") {
-      results.push({
+    signal.throwIfAborted();
+    if (writeMcpConfig(filename, next) !== 0) {
+      throw new CliError(
+        "config_write_failed",
+        "Cannot save the client configuration."
+      );
+    }
+    if ((await read(filename)) !== next) {
+      throw new CliError(
+        "config_conflict",
+        "The client configuration changed after saving. Retry setup after closing other configuration tools."
+      );
+    }
+  } finally {
+    lockRelease(lock);
+  }
+};
+
+const withFilterMetadata = (entry: McpResult, edit: ConfigEdit): McpResult => {
+  if (edit.toolsets && edit.toolsets.length > 0) {
+    entry.toolsets = edit.toolsets;
+  }
+  if (edit.omitTools && edit.omitTools.length > 0) {
+    entry.omitTools = edit.omitTools;
+  }
+  return entry;
+};
+
+const processMcpClient = async (
+  client: McpClient,
+  selectedScope: string,
+  action: string,
+  dryRun: boolean,
+  environment: McpEnvironment,
+  filters: McpFilterSelection,
+  signal: AbortSignal
+): Promise<McpResult> => {
+  signal.throwIfAborted();
+  const location = mcpLocation(
+    client,
+    selectedScope,
+    environment,
+    action === "setup" ? filters.serverOptions : undefined
+  );
+  resolveExistingCandidate(location);
+  const original = await read(location.path);
+  if (location.format === "json") {
+    location.key = mcpJsonKey(original, client, location.key);
+  }
+  const remove = action === "remove" || action === "list";
+  const updateFilter = action === "setup" && filters.explicitFilter;
+  const edit =
+    location.format === "toml"
+      ? editMcpToml(
+          original,
+          remove,
+          (value) => mcpTomlStatus(value),
+          action === "list",
+          filters.tomlHeaders,
+          updateFilter
+        )
+      : editMcpJson(
+          original,
+          location.key,
+          location.config,
+          remove,
+          action === "list",
+          updateFilter
+        );
+  if (action === "list") {
+    return withFilterMetadata(
+      {
         agent: client,
         changed: false,
         nextStep: null,
         path: location.path,
         scope: selectedScope,
         status: edit.configured ? "configured" : "not-configured",
-      });
-      continue;
-    }
-    if (edit.changed && !dryRun) {
-      await mkdir(dirname(location.path), { recursive: true });
-      const lock = await configLock(location.path);
-      if (lock < 0) {
-        throw new CliError(
-          "config_busy",
-          "Cannot lock the client configuration. Close other setup commands and retry."
-        );
-      }
-      try {
-        if ((await read(location.path)) !== original) {
-          throw new CliError(
-            "config_conflict",
-            "Client configuration changed during setup. Retry the command."
-          );
-        }
-        signal.throwIfAborted();
-        if (writeMcpConfig(location.path, edit.source) !== 0) {
-          throw new CliError(
-            "config_write_failed",
-            "Cannot save the client configuration."
-          );
-        }
-        if ((await read(location.path)) !== edit.source) {
-          throw new CliError(
-            "config_conflict",
-            "The client configuration changed after saving. Retry setup after closing other configuration tools."
-          );
-        }
-      } finally {
-        lockRelease(lock);
-      }
-    }
-    const status = editStatus(edit.changed, dryRun, remove);
-    results.push({
+        url: edit.url ?? location.url,
+      },
+      edit
+    );
+  }
+  if (edit.changed && !dryRun) {
+    await writeLockedConfig(location.path, original, edit.source, signal);
+  }
+  return withFilterMetadata(
+    {
       agent: client,
       changed: edit.changed && !dryRun,
-      nextStep: mcpNextStep(client, selectedScope, action, dryRun),
+      nextStep: mcpNextStep(
+        client,
+        selectedScope,
+        action,
+        dryRun,
+        filters.toolsets,
+        filters.omitTools
+      ),
       path: location.path,
       scope: selectedScope,
-      status,
-    });
+      status: editStatus(edit.changed, dryRun, remove),
+      url: edit.url ?? location.url,
+    },
+    edit
+  );
+};
+
+export const runMcp = async (
+  options: CliArguments,
+  signal: AbortSignal
+): Promise<void> => {
+  const action = options.argument || "setup";
+  const dryRun = optionValue(options, "dry-run") === "true";
+  const filters = resolveFilterSelection(options);
+  const { agents, scope: selectedScope } = await chooseTargets(options, signal);
+  const environment = mcpEnvironment();
+  const results: McpResult[] = [];
+  for (const client of agents) {
+    results.push(
+      await processMcpClient(
+        client,
+        selectedScope,
+        action,
+        dryRun,
+        environment,
+        filters,
+        signal
+      )
+    );
+  }
+  const topUrl =
+    results.length === 1 && results[0]?.url ? results[0].url : MCP_URL;
+  const payload: McpPayload = {
+    authentication: "client-oauth",
+    connectionVerified: false,
+    dryRun,
+    results,
+    server: "inth",
+    url: topUrl,
+  };
+  if (
+    filters.toolsets &&
+    filters.toolsets.length > 0 &&
+    !filters.toolsets.includes("all")
+  ) {
+    payload.toolsets = filters.toolsets;
+  }
+  if (filters.omitTools && filters.omitTools.length > 0) {
+    payload.omitTools = filters.omitTools;
   }
   printResult(
     options.json,
@@ -258,13 +399,6 @@ export const runMcp = async (
       color: colorEnabled(Boolean(process.stdout.isTTY)),
       columns: outputColumns(),
     }),
-    JSON.stringify({
-      authentication: "client-oauth",
-      connectionVerified: false,
-      dryRun,
-      results,
-      server: "inth",
-      url: MCP_URL,
-    })
+    JSON.stringify(payload)
   );
 };

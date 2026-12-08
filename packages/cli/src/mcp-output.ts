@@ -1,6 +1,6 @@
 import { style, textWidth, wrapText } from "./display.ts";
 import type { DisplayOptions } from "./display.ts";
-import { mcpClientName } from "./mcp-clients.ts";
+import { MCP_URL, mcpClientName } from "./mcp-clients.ts";
 import type { McpClient, McpEnvironment } from "./mcp-clients.ts";
 import { terminalText } from "./organizations.ts";
 
@@ -8,6 +8,9 @@ export interface McpResult {
   agent: McpClient;
   scope: string;
   path: string;
+  url?: string;
+  toolsets?: string[];
+  omitTools?: string[];
   status: string;
   changed: boolean;
   nextStep: { command: string; instruction: string } | null;
@@ -108,14 +111,23 @@ export const mcpNextStep = (
   agent: McpClient,
   scope: string,
   action: string,
-  dryRun: boolean
+  dryRun: boolean,
+  toolsets?: string[],
+  omitTools?: string[]
 ): McpResult["nextStep"] => {
   if (action === "list" || (action === "remove" && !dryRun)) {
     return null;
   }
   if (dryRun) {
+    const parts = [`inth mcp ${action} --agent ${agent} --scope ${scope}`];
+    if (action === "setup" && toolsets && toolsets.length > 0) {
+      parts.push(`--toolsets ${toolsets.join(",")}`);
+    }
+    if (action === "setup" && omitTools && omitTools.length > 0) {
+      parts.push(`--omit-tools ${omitTools.join(",")}`);
+    }
     return {
-      command: `inth mcp ${action} --agent ${agent} --scope ${scope}`,
+      command: parts.join(" "),
       instruction: "Apply these changes:",
     };
   }
@@ -189,6 +201,41 @@ const headline = (result: McpResult, action: string): string => {
     : `Inth is configured in ${client}`;
 };
 
+const endpointLines = (
+  result: McpResult,
+  action: string,
+  width: number,
+  display: DisplayOptions
+): string[] => {
+  if (action === "remove" || result.status === "not-configured") {
+    return [];
+  }
+  const hasFilters = Boolean(
+    result.toolsets?.length || result.omitTools?.length
+  );
+  if (!result.url && !hasFilters) {
+    return [];
+  }
+  const lines = [
+    style(
+      `  URL     ${fitPath(terminalText(result.url ?? MCP_URL), width - 10)}`,
+      "2",
+      display.color
+    ),
+  ];
+  if (result.toolsets && result.toolsets.length > 0) {
+    lines.push(
+      `  Toolsets ${wrapText(terminalText(result.toolsets.join(", ")), width - 11, "           ")}`
+    );
+  }
+  if (result.omitTools && result.omitTools.length > 0) {
+    lines.push(
+      `  Omit    ${wrapText(terminalText(result.omitTools.join(", ")), width - 10, "          ")}`
+    );
+  }
+  return lines;
+};
+
 export const mcpSummary = (
   results: McpResult[],
   action: string,
@@ -211,7 +258,8 @@ export const mcpSummary = (
         `  Config  ${fitPath(abbreviatePath(result, environment), width - 10)}`,
         "2",
         display.color
-      )
+      ),
+      ...endpointLines(result, action, width, display)
     );
     if (
       result.agent === "codex" &&
