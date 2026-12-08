@@ -366,15 +366,16 @@ const alwaysOnRow = (state: SurfaceState): PanelCategory => {
 };
 
 /**
- * The purpose rows, with the always-on row first. A pack that offers a
- * switch for strictly necessary uses (US-CT does) already has that row,
- * so the always-on one would repeat its key.
+ * The purpose rows, with the always-on row first. The row shows even when
+ * the pack has no other purpose rows, so a panel is never empty. A pack
+ * that offers a switch for strictly necessary uses (US-CT does) already
+ * has that row, so the always-on one would repeat its key.
  */
 const withAlwaysOn = (
 	purposes: PanelCategory[],
 	state: SurfaceState
 ): PanelCategory[] =>
-	purposes.length === 0 || purposes.some((p) => p.key === 'necessary')
+	purposes.some((p) => p.key === 'necessary')
 		? purposes
 		: [alwaysOnRow(state), ...purposes];
 
