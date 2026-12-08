@@ -41,7 +41,7 @@ All subflows live in `node_modules/@inth/react-native/maestro/`:
 | `accept-all.yaml` | Waits for first layer and taps Accept all (fails if absent) | `INTH_TIMEOUT` (default `15000` ms) |
 | `reject-all.yaml` | Waits for first layer and taps Reject all (fails if absent) | `INTH_TIMEOUT` |
 | `open-preferences.yaml` | Taps Customize or Privacy settings and waits for preferences | `INTH_TIMEOUT` |
-| `toggle-category.yaml` | Toggles one category switch in preferences | `INTH_CATEGORY` (such as `measurement` or `marketing`) |
+| `toggle-category.yaml` | Toggles one category switch in preferences | `INTH_CATEGORY` (such as `analytics` or `marketing`) |
 | `save-preferences.yaml` | Taps Save in category or IAB preferences and waits for close | `INTH_TIMEOUT` |
 | `close-preferences.yaml` | Closes preferences without saving (confirming Discard if prompted) | `INTH_TIMEOUT` |
 
@@ -57,11 +57,11 @@ appId: com.example.app
 - runFlow:
     file: ../node_modules/@inth/react-native/maestro/toggle-category.yaml
     env:
-      INTH_CATEGORY: measurement
+      INTH_CATEGORY: analytics
 - runFlow: ../node_modules/@inth/react-native/maestro/save-preferences.yaml
 ```
 
-Assert after saving that your UI reflects measurement enabled while other optional categories stay off.
+Assert after saving that your UI reflects analytics enabled while other optional categories stay off.
 
 ### Reopen preferences from your app
 
@@ -104,7 +104,7 @@ Rows marked Android exist only on Android. The iOS screens draw the policy's own
 | `inth.notice.acknowledge` | Notice | Got it button |
 | `inth.notice.settings` | Notice | Opens preferences |
 | `inth.prefs` | Preferences | Category list |
-| `inth.prefs.category.<category>.switch` | Preferences | Optional category switch (such as `measurement`) |
+| `inth.prefs.category.<category>.switch` | Preferences | Optional category switch (such as `analytics`) |
 | `inth.prefs.category.<category>.locked` | Preferences (Android) | Locked status for `necessary` |
 | `inth.prefs.category.<category>.restricted` | Preferences (Android) | Restricted optional category indicator |
 | `inth.prefs.accept-all` | Preferences | Accept all |
