@@ -193,6 +193,8 @@ export const TEST_IDS = {
 		title: 'opt-out-confirmation-title',
 	},
 	privacyChoicesLink: 'privacy-choices-link',
+	/** The status after `PrivacyChoicesLink` once the right it is named after is exercised. */
+	privacyChoicesLinkStatus: 'privacy-choices-link-status',
 	/** Contract-2 session surfaces (envelope links, the two-step lift confirmation). */
 	session: {
 		// The stale-view note when the choices are open in place on the banner.

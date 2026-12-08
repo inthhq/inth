@@ -122,9 +122,10 @@ const settingsStory = function settingsStory(
 						gpc: options.gpc,
 					})
 				);
-				return { region };
+				return { flow: options.flow === true, region };
 			},
-			template: '<DialogDemoPage :region="region" /><ConsentBanner />',
+			template:
+				'<DialogDemoPage :region="region" :settings="flow" /><ConsentBanner />',
 		}),
 	};
 	if (options.phone) {

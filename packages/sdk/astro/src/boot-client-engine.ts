@@ -90,6 +90,7 @@ import {
 	CONFIG_KEY,
 	GLOBAL_KEY,
 } from './browser/page-state.model';
+import { registerPrivacyRightHooks } from './browser/privacy-right-hooks';
 import {
 	configScripts,
 	nonceOf,
@@ -1453,6 +1454,19 @@ const createClient = function createClient(
 
 	sessionSurfaces.set(client, getSurfaces);
 	iabSurfaceSync.set(client, syncIABSurface);
+
+	registerPrivacyRightHooks(client, {
+		async press(control) {
+			if (disposed) {
+				return false;
+			}
+			if (!externalSession) {
+				await waitForPolicy();
+			}
+			const surfaces = await getSurfaces();
+			return !disposed && (surfaces?.pressRight(control) ?? false);
+		},
+	});
 
 	registerIABSurfaceHooks(client, {
 		async expand(tab, modality) {

@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import type { PrivacyChoicesLinkState } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
+import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { ConsentManager } from '../core/consent-manager';
@@ -20,8 +22,11 @@ import { ConsentSession } from '../shared/consent-session';
 import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 
 /**
- * The "Your Privacy Choices" footer link: an unstyled button that opens
- * the preference dialog. Driven by the policies session's envelope.
+ * The "Your Privacy Choices" footer link: an unstyled button driven by the
+ * policies session's envelope. When it shows a right's title, such as
+ * California's "Do Not Sell or Share My Personal Information", a press
+ * exercises that right as the persistent link does and shows its status.
+ * Otherwise it opens the preference dialog.
  *
  * @example
  * ```html
@@ -41,6 +46,7 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 		'{{ link.label }}' +
 		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null"></svg>}' +
 		'</button>' +
+		'@if (status(); as status) {<output data-testid="privacy-choices-link-status">{{ status }}</output>}' +
 		'}',
 })
 export class PrivacyChoicesLink {
@@ -64,7 +70,6 @@ export class PrivacyChoicesLink {
 			};
 		}
 		const rights = this.#session.rightControls();
-		const persistentRights = state.persistent.rights;
 		// Settings with nothing to show would not reopen the banner, so the
 		// link would open nothing.
 		const settingsHaveContent =
@@ -74,28 +79,49 @@ export class PrivacyChoicesLink {
 			return null;
 		}
 		const marked = rights.find((control) => control.icon === OPT_OUT_ICON_KIND);
+		const label = this.#right()
+			? state.text.persistentLinkLabel(this.#right() as SurfaceControl)
+			: state.slots['link.privacy-choices'];
 		if (marked) {
-			return {
-				icon: 'cppa-opt-out',
-				label:
-					state.text.persistentLinkLabel(marked) ||
-					state.slots['link.privacy-choices'],
-				variant: 'privacy-choices',
-			};
+			return { icon: 'cppa-opt-out', label, variant: 'privacy-choices' };
 		}
-		let primaryRight;
-		if (persistentRights.length === 1) {
-			[primaryRight] = persistentRights;
-		} else if (persistentRights.length === 0 && rights.length === 1) {
-			[primaryRight] = rights;
+		return { icon: null, label, variant: 'choices' };
+	});
+
+	/**
+	 * The right whose title the link shows: the marked right, else the
+	 * only persistent right, else the only right. A press exercises it, as
+	 * the persistent link with the same title does. `null` when the link
+	 * shows the policy's settings text.
+	 */
+	readonly #right = computed((): SurfaceControl | null => {
+		if (this.#consent.isIABActive() && this.#consent.hasConsentUI()) {
+			return null;
 		}
-		return {
-			icon: null,
-			label:
-				(primaryRight ? state.text.persistentLinkLabel(primaryRight) : '') ||
-				state.slots['link.privacy-choices'],
-			variant: 'choices',
-		};
+		const state = this.#session.state();
+		const rights = this.#session.rightControls();
+		const persistentRights = state.persistent.rights;
+		let primaryRight = rights.find(
+			(control) => control.icon === OPT_OUT_ICON_KIND
+		);
+		if (primaryRight === undefined) {
+			if (persistentRights.length === 1) {
+				[primaryRight] = persistentRights;
+			} else if (persistentRights.length === 0 && rights.length === 1) {
+				[primaryRight] = rights;
+			}
+		}
+		return primaryRight && state.text.persistentLinkLabel(primaryRight) !== ''
+			? primaryRight
+			: null;
+	});
+
+	/** @internal */
+	protected readonly status = computed(() => {
+		const right = this.#right();
+		return right && rightExercised(right)
+			? ` ${this.#session.state().exercisedText}`
+			: null;
 	});
 
 	/** @internal */
@@ -121,6 +147,11 @@ export class PrivacyChoicesLink {
 	/** @internal */
 	protected open(event: Event): void {
 		if (event.defaultPrevented) {
+			return;
+		}
+		const right = this.#right();
+		if (right) {
+			this.#session.pressPersistentRight(right.id);
 			return;
 		}
 		this.#session.openSettings();

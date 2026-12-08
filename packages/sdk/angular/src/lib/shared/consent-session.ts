@@ -165,6 +165,8 @@ export class ConsentSession {
 	readonly #state: ReturnType<typeof signal<SurfaceState>>;
 	readonly #earlyTapHosts = new Map<SurfaceHost, () => void>();
 	readonly #bannerMounts = new Map<symbol, () => void>();
+	/** Right presses made on the first paint, for the live session. */
+	readonly #heldRightPresses = new Set<string>();
 
 	/** The shared controller's state: banner, footers, rows, links, carriers. */
 	readonly state: Signal<SurfaceState>;
@@ -412,6 +414,11 @@ export class ConsentSession {
 				stop();
 				this.#earlyTapHosts.set(host, replayEarlyTaps(next, host));
 			}
+			const held = [...this.#heldRightPresses];
+			this.#heldRightPresses.clear();
+			for (const control of held) {
+				nextState.persistent.actions.pressRight(control, this.#host);
+			}
 		}
 	}
 
@@ -551,6 +558,21 @@ export class ConsentSession {
 			host,
 			right
 		);
+	}
+
+	/**
+	 * A right link placed on every page, pressed as the required links
+	 * press it (source `widget`).
+	 *
+	 * @internal
+	 */
+	pressPersistentRight(control: string): void {
+		// The first paint refuses every press: hold it for the live session.
+		if (this.#activeSession === this.#firstPaintCache?.session) {
+			this.#heldRightPresses.add(control);
+			return;
+		}
+		this.#shown.persistent.actions.pressRight(control, this.#host);
 	}
 
 	/**
@@ -767,8 +789,7 @@ export class ConsentSession {
 			pressNotice: (control) => {
 				void this.#shown.persistent.actions.press(control);
 			},
-			pressRight: (control) =>
-				this.#shown.persistent.actions.pressRight(control, this.#host),
+			pressRight: (control) => this.pressPersistentRight(control),
 		});
 		const look = signal<{
 			linkClass: string | undefined;

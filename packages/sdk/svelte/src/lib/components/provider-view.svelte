@@ -20,7 +20,7 @@
 		ConsentProviderRuntime,
 		ConsentRuntime,
 	} from '@inth/sdk/runtime';
-	import { onKernelSession } from '@inth/sdk/session';
+	import { onKernelSession, wakeKernelSession } from '@inth/sdk/session';
 	import { iabSurfaceActions } from '@inth/sdk/surface-state';
 	import {
 		generatePolicyAppearanceCSS,
@@ -223,7 +223,10 @@
 		? null
 		: createDynamicSessionStore(
 				untrack(() => props.initialSession ?? null),
-				(target) => contractTwoHas(snapshot, target as never)
+				(target) => contractTwoHas(snapshot, target as never),
+				() => {
+					void wakeKernelSession(kernel);
+				}
 			);
 	if (ownedSession) {
 		setSessionStore(ownedSession.store);

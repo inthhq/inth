@@ -58,6 +58,7 @@ import type {
 import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { pressPanelRight } from '@inth/sdk/ui/utils/envelope-primitives';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
+import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 import type {
 	CarrierId,
 	SurfaceAction,
@@ -114,6 +115,13 @@ import type { SessionPromptModel } from '../prompt/session-prompt.model';
 /** Marks a stock `<PrivacyChoicesLink />`. */
 export const PRIVACY_CHOICES_LINK_ATTRIBUTE = 'data-inth-privacy-choices-link';
 
+/**
+ * On a `<PrivacyChoicesLink />` that shows a right's title: the right link
+ * a click presses, as the persistent link with that title does.
+ */
+const PRIVACY_CHOICES_RIGHT_ATTRIBUTE = 'data-inth-right-control';
+const PRIVACY_CHOICES_STATUS_TEST_ID = 'privacy-choices-link-status';
+
 /** Marks a link that shows the resolved label, not slotted content. */
 export const DEFAULT_LABEL_ATTRIBUTE = 'data-inth-default-label';
 
@@ -154,6 +162,12 @@ export interface SessionSurfaces {
 	sync: () => void;
 	/** Render again on a page the router swapped in. */
 	refresh: () => void;
+	/**
+	 * Press the right link `control` as the persistent link does. `false`
+	 * when nothing is rendered yet or the rendered envelope has no right
+	 * link `control`, so nothing was pressed.
+	 */
+	pressRight: (control: string) => boolean;
 	dispose: () => void;
 }
 
@@ -289,6 +303,23 @@ const pressControl = function pressControl(
 	} else if (kind === 'notice-at-collection-link') {
 		void actions.press(id);
 	}
+};
+
+/**
+ * Presses the right link `id` as the persistent link does. `false` when the
+ * rendered envelope has no right link `id`, so nothing was pressed.
+ */
+const pressPersistentRight = function pressPersistentRight(
+	state: SurfaceState | null | undefined,
+	host: SurfaceHost,
+	id: string
+): boolean {
+	const kind = state?.envelope?.controls.find((c) => c.id === id)?.kind;
+	if (!state || kind !== 'right-link') {
+		return false;
+	}
+	state.persistent.actions.pressRight(id, host);
+	return true;
 };
 
 /** The set a legacy wrapper presses through: the banner's while it offers the control, else settings', as `custom-ui`. */
@@ -467,12 +498,38 @@ const syncPrivacyChoicesLinkIcon = function syncPrivacyChoicesLinkIcon(
 	);
 };
 
+/** The status after a link, as the persistent link shows it for its right. */
+const syncPrivacyChoicesStatus = function syncPrivacyChoicesStatus(
+	link: HTMLElement,
+	text: string | null
+): void {
+	const next = link.nextElementSibling;
+	const status =
+		next?.getAttribute('data-testid') === PRIVACY_CHOICES_STATUS_TEST_ID
+			? next
+			: null;
+	if (text === null) {
+		status?.remove();
+		return;
+	}
+	if (status) {
+		status.textContent = text;
+		return;
+	}
+	const output = document.createElement('output');
+	output.setAttribute('data-testid', PRIVACY_CHOICES_STATUS_TEST_ID);
+	output.textContent = text;
+	link.after(output);
+};
+
 /**
  * Keeps every `<PrivacyChoicesLink />` in step with the session: shown
  * while the envelope requires a link or a right, with the CPPA opt-out
- * icon when a right asks for it. A click opens the Privacy Choices
- * dialog, whose rights section acts through the envelope's right links,
- * or the IAB banner under an IAB policy.
+ * icon when a right asks for it. When it shows a right's title, a click
+ * exercises that right as the persistent link does (see
+ * {@link PRIVACY_CHOICES_RIGHT_ATTRIBUTE}) and the right's status follows
+ * the link. Otherwise a click opens the Privacy Choices dialog, or the
+ * IAB banner under an IAB policy.
  */
 const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 	state: SurfaceState,
@@ -493,24 +550,41 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 			state.rowViews.length > 0 ||
 			rights.length > 0 ||
 			state.rightEntries.length > 0);
-	// Read for a shown link only: a slot the pack did not send is reported
-	// when it is looked up, and a page with no link needs no label.
-	const linkLabel = function linkLabel() {
-		const primaryLabel = primaryRight
+	const primaryLabel =
+		shows && primaryRight
 			? state.text.persistentLinkLabelOf(primaryRight)
 			: null;
-		return primaryLabel && primaryLabel.text !== ''
+	const pressedRight =
+		primaryRight && primaryLabel && primaryLabel.text !== ''
+			? primaryRight
+			: undefined;
+	// Read for a shown link only: a slot the pack did not send is reported
+	// when it is looked up, and a page with no link needs no label.
+	const linkLabel = () =>
+		pressedRight && primaryLabel
 			? primaryLabel
 			: state.text.uiOf('link.privacy-choices');
-	};
 	for (const link of document.querySelectorAll<HTMLElement>(
 		`[${PRIVACY_CHOICES_LINK_ATTRIBUTE}]`
 	)) {
 		link.hidden = !shows;
 		if (!shows) {
 			link.removeAttribute('data-testid');
+			link.removeAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE);
+			syncPrivacyChoicesStatus(link, null);
 			continue;
 		}
+		if (pressedRight) {
+			link.setAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE, pressedRight.id);
+		} else {
+			link.removeAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE);
+		}
+		syncPrivacyChoicesStatus(
+			link,
+			pressedRight && rightExercised(pressedRight)
+				? ` ${state.exercisedText}`
+				: null
+		);
 		link.setAttribute('data-testid', 'privacy-choices-link');
 		link.setAttribute('data-inth-dialog', dialog);
 		// Contract 2 records rights through the envelope, never a
@@ -1916,6 +1990,26 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	};
 	document.addEventListener('keydown', onKeyDown);
 
+	// A `<PrivacyChoicesLink />` named after a right presses it, as the
+	// persistent link does. Capture runs before the page's delegated
+	// `data-inth-action` listener, which would open the dialog instead, and
+	// leaves the click to it when the envelope has no such right.
+	const onPrivacyChoicesClick = (event: Event): void => {
+		const link = (event.target as Element | null)?.closest<HTMLElement>(
+			`[${PRIVACY_CHOICES_LINK_ATTRIBUTE}][${PRIVACY_CHOICES_RIGHT_ATTRIBUTE}]`
+		);
+		const id = link?.getAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE);
+		if (!id || event.defaultPrevented) {
+			return;
+		}
+		// The page's own listeners still see the click; the delegated banner
+		// actions skip it because it is handled (`attach-banner-actions.ts`).
+		if (pressPersistentRight(rendered.state, host, id)) {
+			event.preventDefault();
+		}
+	};
+	document.addEventListener('click', onPrivacyChoicesClick, true);
+
 	const media =
 		typeof window.matchMedia === 'function'
 			? window.matchMedia(PHONE_LAYOUT_QUERY)
@@ -2021,6 +2115,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			unsubscribeSurface();
 			unsubscribeKernel();
 			document.removeEventListener('keydown', onKeyDown);
+			document.removeEventListener('click', onPrivacyChoicesClick, true);
 			media?.removeEventListener('change', onMedia);
 			release();
 			unblock();
@@ -2043,6 +2138,8 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		},
 		host,
 		legacy,
+		pressRight: (control) =>
+			pressPersistentRight(rendered.state, host, control),
 		refresh,
 		sync,
 	};

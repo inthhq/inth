@@ -572,6 +572,8 @@ const createSession = function createSession<EngineModule>(
 	let result: CommitTapResult | null = null;
 	/** A session tap applied before the engine, until the engine takes it. */
 	let tapped: SessionTapRecord | undefined;
+	/** A right pressed before the engine, until the engine takes it. */
+	let pressedRight: string | undefined;
 	// The engine's load. `loadEngine` retries its own import; after a
 	// failure this starts over only when it began a new attempt, so the
 	// backoff and the cap stay `loadEngine`'s.
@@ -1147,6 +1149,19 @@ const createSession = function createSession<EngineModule>(
 		getSurface: () => publishedSurface,
 		handle,
 		links,
+		pressRight: (right) => {
+			// The engine's surface may be published before the link re-renders
+			// with it: press there, as nothing would take the press later.
+			if (publishedSurface?.envelope) {
+				publishedSurface.persistent.actions.pressRight(
+					right,
+					publishedSurface.host
+				);
+				return;
+			}
+			pressedRight = right;
+			start();
+		},
 		publishSurface: (nextSurface, nextLinks, nextFirstPaintSurface) => {
 			publishedSurface = nextSurface;
 			requiredLinks = nextLinks;
@@ -1240,6 +1255,11 @@ const createSession = function createSession<EngineModule>(
 				surfaces.set(key, value);
 			}
 			return value;
+		},
+		takeRightPress: () => {
+			const taken = pressedRight;
+			pressedRight = undefined;
+			return taken;
 		},
 		takeTap: () => {
 			const taken = tapped;

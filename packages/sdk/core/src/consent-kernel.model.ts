@@ -160,6 +160,13 @@ export type FirstPaintJson =
 export interface FirstPaintPrivacyChoicesLink {
 	readonly icon: boolean;
 	readonly label: string;
+	/**
+	 * The right-link control the label names. A press on the link before
+	 * the engine loads exercises it, as the persistent link does.
+	 */
+	readonly right?: string;
+	/** The status the link shows beside it when the visitor already exercised `right`. */
+	readonly status?: string;
 }
 
 /**

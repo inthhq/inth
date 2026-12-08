@@ -1,0 +1,13 @@
+What a click does depends on the label:
+
+- **A right's title**, such as "Do Not Sell or Share My Personal
+  Information" under California's policy: the click exercises that right in
+  one step. Inth records the opt-out and shows "Request honored" after the
+  link. The settings stay closed.
+- **The settings text**, "Your Privacy Choices" or the policy's own wording:
+  the click opens the settings, where the visitor can change their choices.
+
+Inth also renders its own link for each right on every page, in
+`<nav data-testid="consent-persistent-links">`, because the policy requires
+one there. Your footer link does not replace it. Both links exercise the same
+right and show the same status.

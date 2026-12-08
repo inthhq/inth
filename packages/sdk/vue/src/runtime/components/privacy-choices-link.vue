@@ -1,10 +1,13 @@
 <script setup lang="ts">
 /**
  * The "Your Privacy Choices" footer link, rendered from the policies
- * session's settings layer and rights. Activating it always opens the
- * preference dialog and never records an opt-out on its own.
+ * session's settings layer and rights. When it shows a right's title, such
+ * as California's "Do Not Sell or Share My Personal Information", a press
+ * exercises that right as the persistent link does and shows its status.
+ * Otherwise it opens the preference dialog.
  */
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
@@ -12,6 +15,9 @@ import { computed } from 'vue';
 
 import { useSessionSurface } from '../session-surface';
 import OptOutIcon from './opt-out-icon.vue';
+
+// The status follows the button, so attributes go to the button only.
+defineOptions({ inheritAttrs: false });
 
 const session = useSessionSurface();
 const iconClass = legalLinkStyles.optOutIcon;
@@ -41,22 +47,33 @@ const link = computed(() => {
 			[primaryRight] = entryRights;
 		}
 	}
+	const rightLabel = primaryRight
+		? current.text.persistentLinkLabel(primaryRight)
+		: '';
 	return {
 		icon: marked !== undefined,
-		label:
-			(primaryRight ? current.text.persistentLinkLabel(primaryRight) : '') ||
-			current.slots['link.privacy-choices'],
+		label: rightLabel || current.slots['link.privacy-choices'],
+		// The right the label names: the link exercises it, as the persistent
+		// link with the same title does.
+		right: rightLabel === '' ? undefined : primaryRight,
 	};
 });
 
 const onClick = function onClick() {
-	session.value?.openSettings();
+	const current = session.value;
+	const right = link.value?.right;
+	if (current && right) {
+		current.persistent.actions.pressRight(right.id, current.host);
+		return;
+	}
+	current?.openSettings();
 };
 </script>
 
 <template>
 	<button
 		v-if="link"
+		v-bind="$attrs"
 		type="button"
 		data-testid="privacy-choices-link"
 		@click="onClick"
@@ -67,4 +84,9 @@ const onClick = function onClick() {
 			:class="iconClass"
 		/>
 	</button>
+	<output
+		v-if="link?.right && rightExercised(link.right)"
+		data-testid="privacy-choices-link-status"
+		>{{ ` ${session?.exercisedText ?? ''}` }}</output
+	>
 </template>

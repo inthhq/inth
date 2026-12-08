@@ -68,8 +68,18 @@ const SettingsLink = ({ label }: { label: string }) => {
 	);
 };
 
-/** A plain page under the banner, with the persistent page links. */
-const DemoPage = ({ region }: { region: Region }) => (
+/**
+ * A plain page under the banner, with the persistent page links. A US
+ * footer link exercises the opt-out right it is named after, so `settings`
+ * adds the site's own link to settings beside it.
+ */
+const DemoPage = ({
+	region,
+	settings = false,
+}: {
+	region: Region;
+	settings?: boolean;
+}) => (
 	<main
 		style={{
 			fontFamily: 'system-ui, sans-serif',
@@ -93,6 +103,9 @@ const DemoPage = ({ region }: { region: Region }) => (
 			{region === 'eu' || region === 'us-opt-in' ? null : (
 				<PrivacyChoicesFooterLink />
 			)}
+			{settings && region !== 'eu' && region !== 'us-opt-in' ? (
+				<SettingsLink label="Privacy settings" />
+			) : null}
 		</footer>
 	</main>
 );
@@ -150,7 +163,10 @@ const settingsStory = function settingsStory(
 					},
 				}}
 			>
-				<DemoPage region={region} />
+				<DemoPage
+					region={region}
+					settings={options.flow}
+				/>
 				<ConsentBanner />
 				{options.flow ? null : <OpenOnMount />}
 			</StorybookConsentProvider>

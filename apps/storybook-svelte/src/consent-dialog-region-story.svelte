@@ -46,7 +46,10 @@
 		vendors: storybookVendors,
 	}}
 >
-	<ConsentDialogDemoPage {region} />
+	<ConsentDialogDemoPage
+		{region}
+		settings={flow}
+	/>
 	<ConsentBanner />
 	{#if !flow}
 		<OpenDialogOnMount />

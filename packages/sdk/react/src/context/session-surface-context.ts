@@ -227,3 +227,13 @@ export const FirstPaintPrivacyChoicesLinkContext =
 export const useFirstPaintPrivacyChoicesLink =
 	(): FirstPaintPrivacyChoicesLink | null =>
 		useContext(FirstPaintPrivacyChoicesLinkContext);
+
+/**
+ * Keeps a press on the right a compact first paint's `PrivacyChoicesLink`
+ * names, made before the live session has a surface, until it has one.
+ *
+ * @internal
+ */
+export const FirstPaintRightPressContext = createContext<
+	((control: string) => void) | null
+>(null);

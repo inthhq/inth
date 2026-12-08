@@ -22,6 +22,7 @@ import type {
 import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
+import { createHeldRightPresses } from '@inth/sdk/ui/utils/held-right-presses';
 import {
 	createContext,
 	Suspense,
@@ -37,6 +38,7 @@ import type { ReactNode } from 'react';
 
 import {
 	FirstPaintPrivacyChoicesLinkContext,
+	FirstPaintRightPressContext,
 	SessionSurfaceContext,
 	useSessionSurface,
 } from '~/context/session-surface-context';
@@ -221,6 +223,15 @@ const StableSessionSurfaceProvider = ({
 			resolve: (ok: boolean) => void;
 		}[]
 	>(() => []);
+	// oxlint-disable-next-line react/hook-use-state -- Held presses shared between early-press callback and drain effect.
+	const [heldRights] = useState(() => createHeldRightPresses());
+	const kernelHost = useMemo<SurfaceHost>(
+		() => ({
+			closeSettings: () => setActiveUI('none'),
+			openSettings: () => setActiveUI('dialog'),
+		}),
+		[setActiveUI]
+	);
 	const [stagedDraft, setStagedDraft] = useState<ReadonlyMap<string, boolean>>(
 		() => new Map()
 	);
@@ -269,6 +280,28 @@ const StableSessionSurfaceProvider = ({
 		},
 		[controller, kernel, pendingEarlyAct]
 	);
+	const queueEarlyPressRight = useCallback(
+		(control: string, targetHost?: SurfaceHost, right?: string): void => {
+			const liveState = controller?.getState();
+			if (liveState?.envelope) {
+				liveState.persistent.actions.pressRight(
+					control,
+					targetHost ?? kernelHost,
+					right
+				);
+				return;
+			}
+			void wakeKernelSession(kernel);
+			heldRights.hold(control, targetHost ?? kernelHost, right);
+		},
+		[controller, heldRights, kernel, kernelHost]
+	);
+	// A compact first paint has no surface to press on: the link's press
+	// waits for the live session, as a first-paint surface's does.
+	const pressFirstPaintRight = useCallback(
+		(control: string) => queueEarlyPressRight(control),
+		[queueEarlyPressRight]
+	);
 
 	const firstPaintSurface = useMemo(() => {
 		if (
@@ -283,7 +316,8 @@ const StableSessionSurfaceProvider = ({
 			firstPaint,
 			setActiveUI,
 			queueEarlyAct,
-			{ draft: stagedDraft, onToggle: queueEarlyToggle }
+			{ draft: stagedDraft, onToggle: queueEarlyToggle },
+			queueEarlyPressRight
 		);
 		// The tap answered the first layer: its banner stays closed until the
 		// live session, which recorded it, takes over. No surface at all
@@ -297,6 +331,7 @@ const StableSessionSurfaceProvider = ({
 		queueEarlyAct,
 		stagedDraft,
 		queueEarlyToggle,
+		queueEarlyPressRight,
 	]);
 
 	useEffect(() => {
@@ -311,6 +346,7 @@ const StableSessionSurfaceProvider = ({
 				state.actions.toggle(control, value);
 			}
 		}
+		heldRights.replay(state);
 		if (pendingEarlyAct.length === 0) {
 			return;
 		}
@@ -321,7 +357,7 @@ const StableSessionSurfaceProvider = ({
 				item.resolve(await actions.acted(item.action, item.host));
 			})();
 		}
-	}, [state, controller, pendingEarlyAct]);
+	}, [state, controller, heldRights, pendingEarlyAct]);
 
 	// Leaving settings by any way but Save drops the draft (§3.4: nothing is recorded).
 	const wasOpen = useRef(false);
@@ -376,10 +412,7 @@ const StableSessionSurfaceProvider = ({
 		if (!(controller && session)) {
 			return null;
 		}
-		const host: SurfaceHost = {
-			closeSettings: () => setActiveUI('none'),
-			openSettings: () => setActiveUI('dialog'),
-		};
+		const host = kernelHost;
 		return {
 			bindRef: (control: string) =>
 				elementRef((element) => controller.bind(control, element)),
@@ -395,7 +428,7 @@ const StableSessionSurfaceProvider = ({
 				replayEarlyTaps(controller, own ?? host, view ?? undefined),
 			session,
 		};
-	}, [controller, session, setActiveUI]);
+	}, [controller, session, kernelHost]);
 
 	const liveSurface = useMemo<SessionSurface | null>(
 		() => (state && fixed ? { ...state, ...fixed } : null),
@@ -432,22 +465,26 @@ const StableSessionSurfaceProvider = ({
 	return (
 		<SessionSurfaceContext.Provider value={surface}>
 			<FirstPaintPrivacyChoicesLinkContext.Provider value={firstPaintLink}>
-				{surface === null || deferred ? null : (
-					<style
-						id={styleId}
-						nonce={nonce}
-						// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
-						dangerouslySetInnerHTML={{ __html: surfaceStyleCSS }}
-					/>
-				)}
-				{children}
-				{shared || externalHost || deferred ? null : (
-					<Suspense fallback={null}>
-						{surface === null ? null : (
-							<ConsentRequiredLinks surface={surface} />
-						)}
-					</Suspense>
-				)}
+				<FirstPaintRightPressContext.Provider
+					value={firstPaintLink?.right ? pressFirstPaintRight : null}
+				>
+					{surface === null || deferred ? null : (
+						<style
+							id={styleId}
+							nonce={nonce}
+							// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
+							dangerouslySetInnerHTML={{ __html: surfaceStyleCSS }}
+						/>
+					)}
+					{children}
+					{shared || externalHost || deferred ? null : (
+						<Suspense fallback={null}>
+							{surface === null ? null : (
+								<ConsentRequiredLinks surface={surface} />
+							)}
+						</Suspense>
+					)}
+				</FirstPaintRightPressContext.Provider>
 			</FirstPaintPrivacyChoicesLinkContext.Provider>
 		</SessionSurfaceContext.Provider>
 	);

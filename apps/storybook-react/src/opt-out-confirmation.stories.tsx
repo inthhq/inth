@@ -2,6 +2,7 @@ import { accountReceiptShown } from '@inth/conformance/play/opt-out-confirmation
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { useSetActiveUI } from '../../../packages/sdk/react/src/hooks';
 import {
 	ConsentBanner,
 	OptOutConfirmation,
@@ -91,12 +92,29 @@ export const AccountCovered: Story = {
 };
 
 /**
- * A Global Privacy Control signal is honored as an opt-out: the link
- * reopens the banner on the sale right, already opted out.
+ * The site's own link to settings. The footer link exercises the opt-out
+ * right it is named after instead.
+ */
+const SettingsLink = () => {
+	const setActiveUI = useSetActiveUI();
+	return (
+		<button
+			type="button"
+			data-testid="consent-dialog-trigger"
+			onClick={() => setActiveUI('dialog')}
+		>
+			Privacy settings
+		</button>
+	);
+};
+
+/**
+ * A Global Privacy Control signal is honored as an opt-out: settings
+ * reopen the banner on the sale right, already opted out.
  */
 const signalHonored: Story['play'] = async () => {
 	const body = within(document.body);
-	await userEvent.click(await body.findByTestId('privacy-choices-link'));
+	await userEvent.click(await body.findByTestId('consent-dialog-trigger'));
 	const root = await body.findByTestId('consent-banner-root');
 	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
 	const row = await body.findByTestId(
@@ -123,6 +141,7 @@ export const SignalHonored: Story = {
 			sessionOptions={{ gpc: true, optOut: 'signal', place: 'US-CA' }}
 		>
 			<PrivacyChoicesLink />
+			<SettingsLink />
 			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>
 	),

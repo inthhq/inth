@@ -314,6 +314,12 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		openSettings() {
 			act('open');
 		},
+		// Rights belong to the ordinary session UI, which waits for its mount.
+		pressPersistentRight(control) {
+			return (
+				!destroyed && (ordinaryUI.pressPersistentRight?.(control) ?? false)
+			);
+		},
 		get root() {
 			return isIabActive(client.getSnapshot()) ? ui.root : ordinaryUI.root;
 		},

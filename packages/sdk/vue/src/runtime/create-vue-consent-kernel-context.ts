@@ -39,6 +39,7 @@ import {
 	isSessionIABPolicy,
 	onKernelSession,
 	territoryOf,
+	wakeKernelSession,
 } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
@@ -47,6 +48,7 @@ import type {
 	SurfaceHost,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import { createHeldRightPresses } from '@inth/sdk/ui/utils/held-right-presses';
 import { computed, shallowRef } from 'vue';
 
 import {
@@ -375,7 +377,16 @@ export const createVueConsentKernelContext =
 		const firstPaintSurface = options.firstPaint
 			? createFirstPaintSurface(options.firstPaint, initialSnapshot)
 			: null;
-		const firstPaintProjected = firstPaintSurface?.state ?? null;
+		// A right pressed on the first paint records nothing there: it waits
+		// for the live session's envelope.
+		const heldRights = createHeldRightPresses({
+			onHold: () => {
+				void wakeKernelSession(kernel);
+			},
+		});
+		const firstPaintProjected = firstPaintSurface
+			? heldRights.holdOn(firstPaintSurface.state)
+			: null;
 		const firstPaintInert = firstPaintSurface
 			? {
 					controller: firstPaintSurface.controller,
@@ -385,6 +396,10 @@ export const createVueConsentKernelContext =
 
 		const sessionRef = shallowRef<VueConsentSession | null>(null);
 		const controllerState = shallowRef<SurfaceState | null>(null);
+		const commitControllerState = (state: SurfaceState) => {
+			controllerState.value = state;
+			heldRights.replay(state);
+		};
 		const promptPending = shallowRef(false);
 
 		const syncBannerWithKernel = () => {
@@ -425,13 +440,13 @@ export const createVueConsentKernelContext =
 			});
 			activeController = controller;
 			sessionRef.value = live;
-			controllerState.value = controller.getState();
+			commitControllerState(controller.getState());
 			if (typeof document !== 'undefined') {
 				unsubscribeController = controller.subscribe(() => {
-					controllerState.value = controller.getState();
+					commitControllerState(controller.getState());
 					syncBannerWithKernel();
 				});
-				controllerState.value = controller.getState();
+				commitControllerState(controller.getState());
 			}
 		};
 

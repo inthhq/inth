@@ -43,7 +43,8 @@ export const AccountCovered: Story = {
 
 const signalHonored: Story['play'] = async () => {
 	const body = within(document.body);
-	await userEvent.click(await body.findByTestId('privacy-choices-link'));
+	// The footer link exercises the right; the page's own link opens settings.
+	await userEvent.click(await body.findByTestId('consent-dialog-trigger'));
 	const root = await body.findByTestId('consent-banner-root');
 	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
 	const row = await body.findByTestId(
