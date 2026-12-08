@@ -22,6 +22,8 @@ export const toClientOptions = function toClientOptions(
 		clientEntrypoint: _clientEntrypoint,
 		middleware: _middleware,
 		onBuildError: _onBuildError,
+		staticBannerManifest: _staticBannerManifest,
+		staticBannerWording: _staticBannerWording,
 		styles: _styles,
 		...client
 	} = resolved;

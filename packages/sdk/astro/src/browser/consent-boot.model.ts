@@ -21,6 +21,8 @@ export interface ConsentBoot {
 	d: boolean;
 	/** Whether the resolved policy carries the `iab-tcf` adapter. */
 	iab?: boolean;
+	/** Whether the page ships a build-time static banner revealed by prefetched `/init`. */
+	sb?: boolean;
 	/** Resolved ISO territory code, if known. */
 	t?: string | null;
 }

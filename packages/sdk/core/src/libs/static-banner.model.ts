@@ -14,11 +14,14 @@
  * @internal
  */
 
-import { PREFETCH_WINDOW_KEY } from './page-globals';
+import {
+	PREFETCH_WINDOW_KEY,
+	STATIC_BANNER_ATTR,
+	STATIC_BANNER_STATE_KEY,
+} from './page-globals';
 import { STORED_NAMES_CHECK } from './storage-keys';
 
-/** Attribute on the element that wraps the static banner. @internal */
-export const STATIC_BANNER_ATTR = 'data-inth-static-banner';
+export { STATIC_BANNER_ATTR };
 
 /** What the reveal script compares the `/v1/consent/init` answer with. @internal */
 export interface StaticBannerKey {
@@ -123,7 +126,7 @@ export const buildV3StaticBannerScript = function buildV3StaticBannerScript(
 		l: key.language,
 		t: key.templateSet,
 	});
-	return `(function(w,d,p){var e=d.currentScript,b=e&&e.previousElementSibling,m,k,o,H=${STORED_NAMES_CHECK};function x(){b&&b.parentNode&&b.parentNode.removeChild(b)}function s(){return H(p.k)}if(!b||!b.hasAttribute('${STATIC_BANNER_ATTR}'))return;if(s())return x();m=w['${PREFETCH_WINDOW_KEY}'];for(k in m)if(o){o=0;break}else o=m[k];if(!o)return x();o.promise.then(function(r){var i=r&&r.init,q=i&&i.policy,g=i&&i.wording,c=false;try{c=w.navigator&&w.navigator.globalPrivacyControl===true}catch{}if(b.parentNode&&i&&i.schema===3&&q&&q.hash===p.f&&!(c&&q.signals&&q.signals.length)&&g&&g.language===p.l&&g.templateSet===p.t&&(i.branding||'inth')===(p.b||'inth')&&!s())b.hidden=false;else x()},x)})(window,document,${config})`;
+	return `(function(w,d,p){var e=d.currentScript,b=e&&e.previousElementSibling,m,k,o,H=${STORED_NAMES_CHECK};function M(u,i){var h=w['${STATIC_BANNER_STATE_KEY}'];if(typeof h==='function')h(u,i);else w['${STATIC_BANNER_STATE_KEY}']={s:u,i:i}}function x(){b&&b.parentNode&&b.parentNode.removeChild(b);M('rejected')}function s(){return H(p.k)}if(!b||!b.hasAttribute('${STATIC_BANNER_ATTR}'))b=d.querySelector('[${STATIC_BANNER_ATTR}]');if(!b)return;if(s())return x();m=w['${PREFETCH_WINDOW_KEY}'];for(k in m)if(o){o=0;break}else o=m[k];if(!o)return x();o.promise.then(function(r){var i=r&&r.init,q=i&&i.policy,g=i&&i.wording,c=false;try{c=w.navigator&&w.navigator.globalPrivacyControl===true}catch{}if(b.parentNode&&i&&i.schema===3&&q&&q.hash===p.f&&!(c&&q.signals&&q.signals.length)&&g&&g.language===p.l&&g.templateSet===p.t&&(i.branding||'inth')===(p.b||'inth')&&!s()){b.hidden=false;b.setAttribute('data-inth-visible','true');M('matched',i)}else x()},x)})(window,document,${config})`;
 };
 
 /**

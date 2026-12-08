@@ -27,6 +27,8 @@ import {
 import type { GlobalVendorList } from '@inth/sdk/schema/types';
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
+	buildPrefetchScript,
+	buildV3StaticBannerScript,
 	DEFAULT_CONSENT_ROUTE_PREFIX,
 	DEFAULT_RESOLVE_TIMEOUT_MS,
 	fetchServerGvl,
@@ -35,6 +37,7 @@ import {
 	resolveRequestOrigin,
 	registrableRootDomainOf,
 	resolveRequestProjectUrl,
+	resolveV3StaticBannerFirstPaint,
 	withResolutionBudget,
 } from '@inth/sdk/server';
 import type {
@@ -76,6 +79,7 @@ import type { PolicyAppearance, Theme } from '@inth/sdk/ui/theme';
 import type { AstroFirstPaint } from './banner/first-paint-surface';
 import type {
 	AstroServerConfig,
+	AstroStaticBanner,
 	InthLocals,
 	InthResolvedOptions,
 } from './inth-options.model';
@@ -537,6 +541,58 @@ const resolveServerBranding = function resolveServerBranding(
 	return mode.type === 'testing' ? DEFAULT_BRANDING : undefined;
 };
 
+const resolvePrerenderedStaticBanner =
+	async function resolvePrerenderedStaticBanner(
+		input: ResolveConsentContextOptions,
+		prerendered: boolean,
+		paint: FirstPaint | null
+	): Promise<AstroStaticBanner | null> {
+		const { options } = input;
+		if (
+			!prerendered ||
+			paint !== null ||
+			options.mode.type === 'testing' ||
+			!options.projectUrl ||
+			isIABConfigured(options.iab) ||
+			options.experiment ||
+			options.gpp ||
+			(options.networkBlocker && options.networkBlocker.enabled !== false)
+		) {
+			return null;
+		}
+		const manifest =
+			options.mode.type === 'manifest'
+				? options.mode.snapshot
+				: options.staticBannerManifest;
+		if (!manifest) {
+			return null;
+		}
+		const candidate = await resolveV3StaticBannerFirstPaint(manifest, {
+			consentCategories: declaredFirstPaintCategories(
+				options,
+				input.firstPaintInput
+			),
+			language: options.i18n?.locale ?? 'en',
+			wording: options.staticBannerWording,
+		});
+		const staticFirstPaint = candidate ? firstPaintOf(candidate.paint) : null;
+		if (
+			!candidate ||
+			!staticFirstPaint ||
+			isIabPolicy(candidate.paint.policy)
+		) {
+			return null;
+		}
+		return {
+			branding: candidate.branding,
+			firstPaint: staticFirstPaint,
+			firstPaintPayload: firstPaintPayload(candidate.paint),
+			language: candidate.language,
+			policyHash: candidate.policyHash,
+			templateSet: candidate.templateSet,
+		};
+	};
+
 const isTestingProductionError = (
 	mode: InthResolvedOptions['mode'],
 	error: unknown
@@ -629,6 +685,12 @@ export const resolveConsentContext = async function resolveConsentContext(
 		? firstPaintGateView(config.initialFirstPaint)
 		: null;
 
+	const staticBanner = await resolvePrerenderedStaticBanner(
+		input,
+		prerendered,
+		paint
+	);
+
 	return {
 		branding: resolveServerBranding(paint, options.mode),
 		config,
@@ -643,6 +705,7 @@ export const resolveConsentContext = async function resolveConsentContext(
 		options,
 		prerendered,
 		shouldShowBanner,
+		staticBanner,
 	};
 };
 
@@ -705,6 +768,61 @@ export const buildBannerRevealScript = function buildBannerRevealScript(
 	return `(function(){try{if((${STORED_NAMES_CHECK})(${json}))return;var root=document.querySelector('[data-testid="${testId}-root"][hidden]'),overlay=document.querySelector('[data-testid="${testId}-overlay"][hidden]');if(root){root.hidden=false;root.setAttribute('data-inth-visible','true');if(overlay)overlay.hidden=false}}catch(e){}})();`;
 };
 
+/**
+ * Build the inline `<head>` script that starts `GET /v1/consent/init`
+ * immediately on prerendered `hosted()` / `manifest()` pages before the
+ * page's JavaScript downloads.
+ */
+export const buildHostedPrefetchScript = function buildHostedPrefetchScript(
+	options: InthResolvedOptions
+): string {
+	if (options.mode.type === 'testing') {
+		return '';
+	}
+	const projectUrl =
+		options.mode.type === 'manifest'
+			? (options.mode.projectUrl ?? options.projectUrl)
+			: options.projectUrl;
+	if (!projectUrl) {
+		return '';
+	}
+	return buildPrefetchScript({
+		credentials: 'omit',
+		experiment: options.experiment,
+		overrides: options.i18n?.locale
+			? { language: options.i18n.locale }
+			: undefined,
+		projectUrl,
+		storageKey: options.storageConfig?.storageKey,
+	});
+};
+
+/**
+ * Build the inline reveal script for a build-time static banner on a
+ * prerendered page: shows the banner when the prefetched schema-3
+ * `/v1/consent/init` matches and no consent record is stored, else removes it.
+ */
+export const buildStaticBannerRevealScript =
+	function buildStaticBannerRevealScript(
+		staticBanner: Pick<
+			AstroStaticBanner,
+			'branding' | 'language' | 'policyHash' | 'templateSet'
+		>,
+		storageConfig: InthResolvedOptions['storageConfig']
+	): string {
+		const stored = storedChoiceNames(storageConfig);
+		const names = [TEST_RECORD_V4_KEY, ...stored.choice, ...stored.notice];
+		return buildV3StaticBannerScript(
+			{
+				branding: staticBanner.branding ?? 'inth',
+				language: staticBanner.language,
+				policy: staticBanner.policyHash,
+				templateSet: staticBanner.templateSet,
+			},
+			names
+		);
+	};
+
 export {
 	consentBrandingHTML,
 	consentTagHTML,
@@ -747,7 +865,10 @@ export {
 	SESSION_CSS_ATTRIBUTE,
 	SESSION_PROMPT_SLOT_ATTRIBUTE,
 } from './banner/prompt-slot.model';
-export type { AstroServerConfig } from './inth-options.model';
+export type {
+	AstroServerConfig,
+	AstroStaticBanner,
+} from './inth-options.model';
 export {
 	firstPaintForRequest,
 	readVerifiedState,
@@ -798,6 +919,7 @@ export {
 	promptFirstPaintSheets,
 	renderSessionPromptHTML,
 	sessionLinksSheets,
+	staticBannerFirstPaintSheets,
 } from './prompt/render-prompt-html';
 export { resolveSessionPromptModel } from './prompt/session-prompt.model';
 export type {

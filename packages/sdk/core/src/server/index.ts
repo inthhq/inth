@@ -159,3 +159,12 @@ export {
 	resolveRequestOrigin,
 } from './request-origin.model';
 export { registrableRootDomainOf } from '../libs/cookie/registrable-domain';
+export { buildPrefetchScript } from '../libs/prefetch/prefetch';
+export type { PrefetchOptions } from '../libs/prefetch/prefetch.model';
+export {
+	buildV3StaticBannerScript,
+	STATIC_BANNER_ATTR,
+} from '../libs/static-banner.model';
+export type { V3StaticBannerKey } from '../libs/static-banner.model';
+export { resolveV3StaticBannerFirstPaint } from '../session/static-banner';
+export type { V3StaticBannerFirstPaint } from '../session/static-banner';

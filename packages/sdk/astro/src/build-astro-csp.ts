@@ -29,6 +29,7 @@
 
 import { applyExperimentTheme } from '@inth/sdk/engine';
 import { isIABConfigured } from '@inth/sdk/runtime';
+import { resolveV3StaticBannerFirstPaint } from '@inth/sdk/server';
 import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand';
 import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
@@ -48,6 +49,8 @@ import {
 import {
 	buildBannerRevealScript,
 	buildColorSchemeScript,
+	buildHostedPrefetchScript,
+	buildStaticBannerRevealScript,
 	buildThemeCSS,
 	EARLY_CONSENT_TAP_SCRIPT,
 } from './server';
@@ -75,10 +78,34 @@ export const buildInlineCodeHashes = async function buildInlineCodeHashes(
 	options: InthResolvedOptions,
 	algorithm: CspHashAlgorithm = 'SHA-256'
 ): Promise<InlineCodeHashes> {
+	const staticManifest =
+		options.mode.type === 'manifest'
+			? options.mode.snapshot
+			: options.staticBannerManifest;
+	const staticCandidate =
+		staticManifest && options.mode.type !== 'testing'
+			? await resolveV3StaticBannerFirstPaint(staticManifest, {
+					consentCategories: options.consentCategories,
+					language: options.i18n?.locale ?? 'en',
+					wording: options.staticBannerWording,
+				})
+			: undefined;
 	const scripts = [
+		buildHostedPrefetchScript(options),
 		buildColorSchemeScript(options.colorScheme),
 		buildBannerRevealScript(options.storageConfig, 'consent-banner'),
 		buildBannerRevealScript(options.storageConfig, 'iab-consent-banner'),
+		staticCandidate
+			? buildStaticBannerRevealScript(
+					{
+						branding: staticCandidate.branding,
+						language: staticCandidate.language,
+						policyHash: staticCandidate.policyHash,
+						templateSet: staticCandidate.templateSet,
+					},
+					options.storageConfig
+				)
+			: '',
 		EARLY_CONSENT_TAP_SCRIPT,
 		// The loader injects an inline `scripts` entry with exactly this text.
 		...(options.scripts ?? []).map((script) => script.textContent ?? ''),
