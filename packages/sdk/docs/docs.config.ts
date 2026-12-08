@@ -129,7 +129,12 @@ export default defineDocsConfig({
 		},
 		{
 			base: 'guides',
-			pages: ['cross-domain-consent', 'verify-consent', 'troubleshooting'],
+			pages: [
+				'cross-domain-consent',
+				'script-registry',
+				'verify-consent',
+				'troubleshooting',
+			],
 			title: 'Verify and troubleshoot',
 		},
 		{
