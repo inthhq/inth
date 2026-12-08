@@ -3,8 +3,280 @@
 import { isAbsolute, join } from "node:path";
 
 import { CliError } from "./cli-error.ts";
+import { terminalText } from "./organizations.ts";
 
 export const MCP_URL = "https://api.inth.com/mcp";
+export type McpToolset =
+  | "core"
+  | "all"
+  | "organizations"
+  | "projects"
+  | "consent"
+  | "script-registry"
+  | "website-audit"
+  | "code-audit"
+  | "inbox"
+  | "billing"
+  | "webhooks"
+  | "integrations"
+  | "agents"
+  | "account"
+  | "support"
+  | "downloads";
+export const MCP_TOOLSETS: McpToolset[] = [
+  "core",
+  "all",
+  "organizations",
+  "projects",
+  "consent",
+  "script-registry",
+  "website-audit",
+  "code-audit",
+  "inbox",
+  "billing",
+  "webhooks",
+  "integrations",
+  "agents",
+  "account",
+  "support",
+  "downloads",
+];
+export const MCP_TOOLSETS_HEADER = "X-Inth-MCP-Toolsets";
+export const MCP_OMIT_TOOLS_HEADER = "X-Inth-MCP-Omit-Tools";
+const MCP_TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]*$/u;
+
+export interface McpServerOptions {
+  toolsets?: McpToolset[];
+  omitTools?: string[];
+}
+
+export interface McpTomlHeaders {
+  toolsets: string | null;
+  omitTools: string | null;
+}
+
+export const isInthMcpUrl = (value: string): boolean =>
+  value === MCP_URL ||
+  value.startsWith(`${MCP_URL}?`) ||
+  value.startsWith(`${MCP_URL}#`);
+
+export const parseMcpToolsets = (value: string): McpToolset[] => {
+  const parts = value
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    throw new CliError(
+      "usage_error",
+      `Provide at least one toolset for --toolsets. Valid toolsets: ${MCP_TOOLSETS.join(", ")}.`
+    );
+  }
+  const result: McpToolset[] = [];
+  for (const part of parts) {
+    const valid = MCP_TOOLSETS.find((item) => item === part);
+    if (!valid) {
+      throw new CliError(
+        "usage_error",
+        `Unknown toolset "${terminalText(part)}". Valid toolsets: ${MCP_TOOLSETS.join(", ")}.`
+      );
+    }
+    if (!result.includes(valid)) {
+      result.push(valid);
+    }
+  }
+  return result;
+};
+
+export const parseMcpOmitTools = (value: string): string[] => {
+  const parts = value
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    throw new CliError(
+      "usage_error",
+      "Provide at least one tool name for --omit-tools."
+    );
+  }
+  const result: string[] = [];
+  for (const part of parts) {
+    if (!MCP_TOOL_NAME_PATTERN.test(part)) {
+      throw new CliError(
+        "usage_error",
+        `Invalid tool name "${terminalText(part)}" in --omit-tools. Tool names must use lowercase letters, digits, and underscores starting with a letter.`
+      );
+    }
+    if (!result.includes(part)) {
+      result.push(part);
+    }
+  }
+  return result;
+};
+
+const effectiveToolsets = (toolsets?: McpToolset[]): McpToolset[] =>
+  !toolsets || toolsets.length === 0 || toolsets.includes("all")
+    ? []
+    : toolsets;
+
+export const mcpServerUrl = (options?: McpServerOptions): string => {
+  const params: string[] = [];
+  const toolsets = effectiveToolsets(options?.toolsets);
+  if (toolsets.length > 0) {
+    params.push(`toolsets=${toolsets.join(",")}`);
+  }
+  if (options?.omitTools && options.omitTools.length > 0) {
+    params.push(`omit_tools=${options.omitTools.join(",")}`);
+  }
+  return params.length > 0 ? `${MCP_URL}?${params.join("&")}` : MCP_URL;
+};
+
+export const mcpTomlHeaders = (options?: McpServerOptions): McpTomlHeaders => {
+  const toolsets = effectiveToolsets(options?.toolsets);
+  return {
+    omitTools:
+      options?.omitTools && options.omitTools.length > 0
+        ? options.omitTools.join(",")
+        : null,
+    toolsets: toolsets.length > 0 ? toolsets.join(",") : null,
+  };
+};
+
+export interface McpParsedUrlOptions {
+  toolsets?: string[];
+  omitTools?: string[];
+}
+
+interface SplitUrlParts {
+  base: string;
+  fragment: string;
+  query: string;
+}
+
+const splitUrlQueryAndFragment = (value: string): SplitUrlParts => {
+  const hashIndex = value.indexOf("#");
+  const withoutFragment = hashIndex === -1 ? value : value.slice(0, hashIndex);
+  const fragment = hashIndex === -1 ? "" : value.slice(hashIndex);
+  const queryIndex = withoutFragment.indexOf("?");
+  if (queryIndex === -1) {
+    return { base: withoutFragment, fragment, query: "" };
+  }
+  return {
+    base: withoutFragment.slice(0, queryIndex),
+    fragment,
+    query: withoutFragment.slice(queryIndex + 1),
+  };
+};
+
+export interface McpParsedUrlQuery {
+  hasOmitToolsParam: boolean;
+  hasToolsetsParam: boolean;
+  options: McpParsedUrlOptions;
+}
+
+export const parseInthMcpUrlQuery = (value: string): McpParsedUrlQuery => {
+  if (!value.startsWith(`${MCP_URL}?`)) {
+    return {
+      hasOmitToolsParam: false,
+      hasToolsetsParam: false,
+      options: {},
+    };
+  }
+  const { query } = splitUrlQueryAndFragment(value);
+  let hasToolsetsParam = false;
+  let hasOmitToolsParam = false;
+  let toolsets: string[] | undefined;
+  let omitTools: string[] | undefined;
+  for (const pair of query.split("&")) {
+    if (!pair) {
+      continue;
+    }
+    const separator = pair.indexOf("=");
+    const rawKey = separator === -1 ? pair : pair.slice(0, separator);
+    const rawValue = separator === -1 ? "" : pair.slice(separator + 1);
+    let key = rawKey;
+    let decoded = rawValue;
+    try {
+      key = decodeURIComponent(rawKey);
+      decoded = decodeURIComponent(rawValue);
+    } catch {
+      continue;
+    }
+    if (key === "toolsets" && !hasToolsetsParam) {
+      hasToolsetsParam = true;
+      const items = decoded
+        .split(",")
+        .map((entry) => entry.trim().toLowerCase())
+        .filter(Boolean);
+      if (items.length > 0) {
+        toolsets = items;
+      }
+    } else if (key === "omit_tools" && !hasOmitToolsParam) {
+      hasOmitToolsParam = true;
+      const items = decoded
+        .split(",")
+        .map((entry) => entry.trim().toLowerCase())
+        .filter(Boolean);
+      if (items.length > 0) {
+        omitTools = items;
+      }
+    }
+  }
+  const options: McpParsedUrlOptions = {};
+  if (toolsets) {
+    options.toolsets = toolsets;
+  }
+  if (omitTools) {
+    options.omitTools = omitTools;
+  }
+  return {
+    hasOmitToolsParam,
+    hasToolsetsParam,
+    options,
+  };
+};
+
+export const parseInthMcpUrlOptions = (value: string): McpParsedUrlOptions =>
+  parseInthMcpUrlQuery(value).options;
+
+export const mergeInthMcpUrl = (
+  existingUrl: string,
+  options: McpParsedUrlOptions
+): string => {
+  const { base, fragment, query } = splitUrlQueryAndFragment(existingUrl);
+  const params: string[] = [];
+  if (query) {
+    for (const pair of query.split("&")) {
+      if (!pair) {
+        continue;
+      }
+      const separator = pair.indexOf("=");
+      const rawKey = separator === -1 ? pair : pair.slice(0, separator);
+      let key = rawKey;
+      try {
+        key = decodeURIComponent(rawKey);
+      } catch {
+        // Preserve unrecognized raw query pairs verbatim.
+      }
+      if (key !== "toolsets" && key !== "omit_tools") {
+        params.push(pair);
+      }
+    }
+  }
+  const toolsets =
+    !options.toolsets ||
+    options.toolsets.length === 0 ||
+    options.toolsets.includes("all")
+      ? []
+      : options.toolsets;
+  if (toolsets.length > 0) {
+    params.push(`toolsets=${toolsets.join(",")}`);
+  }
+  if (options.omitTools && options.omitTools.length > 0) {
+    params.push(`omit_tools=${options.omitTools.join(",")}`);
+  }
+  const nextQuery = params.length > 0 ? `?${params.join("&")}` : "";
+  return `${base}${nextQuery}${fragment}`;
+};
 const CLIENT_DEFINITIONS = [
   { id: "codex", name: "Codex" },
   { id: "claude-code", name: "Claude Code" },
@@ -43,6 +315,7 @@ export interface McpLocation {
   path: string;
   key: string;
   format: string;
+  url: string;
   config: string;
   candidates: string[];
 }
@@ -214,48 +487,53 @@ const configCandidates = (
   return [];
 };
 
-const clientConfig = (agent: McpClient, local: boolean): string => {
+const clientConfig = (
+  agent: McpClient,
+  local: boolean,
+  url: string
+): string => {
   if (agent === "antigravity" || agent === "windsurf") {
-    return JSON.stringify({ serverUrl: MCP_URL });
+    return JSON.stringify({ serverUrl: url });
   }
   if (agent === "cline" || agent === "cline-cli") {
     return JSON.stringify({
       disabled: false,
       type: "streamableHttp",
-      url: MCP_URL,
+      url,
     });
   }
   if (agent === "gemini-cli") {
-    return JSON.stringify({ httpUrl: MCP_URL });
+    return JSON.stringify({ httpUrl: url });
   }
   if (agent === "opencode" || agent === "kilo-code" || agent === "fx") {
     return JSON.stringify({
       enabled: true,
       type: agent === "fx" ? "http" : "remote",
-      url: MCP_URL,
+      url,
     });
   }
   if (agent === "kimi-code") {
-    return JSON.stringify({ transport: "http", url: MCP_URL });
+    return JSON.stringify({ transport: "http", url });
   }
   if (agent === "zed") {
-    return JSON.stringify({ source: "custom", type: "http", url: MCP_URL });
+    return JSON.stringify({ source: "custom", type: "http", url });
   }
   if (agent === "github-copilot-cli" && !local) {
-    return JSON.stringify({ tools: ["*"], type: "http", url: MCP_URL });
+    return JSON.stringify({ tools: ["*"], type: "http", url });
   }
   if (
     ["claude-code", "vscode", "github-copilot-cli", "mcporter"].includes(agent)
   ) {
-    return JSON.stringify({ type: "http", url: MCP_URL });
+    return JSON.stringify({ type: "http", url });
   }
-  return JSON.stringify({ url: MCP_URL });
+  return JSON.stringify({ url });
 };
 
 export const mcpLocation = (
   agent: McpClient,
   scope: string,
-  environment: McpEnvironment
+  environment: McpEnvironment,
+  options?: McpServerOptions
 ): McpLocation => {
   const local = scope === "project";
   if (local && !mcpSupportsProject(agent)) {
@@ -264,15 +542,18 @@ export const mcpLocation = (
       `${mcpClientName(agent)} only supports global MCP configuration. Use --scope global.`
     );
   }
+  const format = agent === "codex" || agent === "grok-build" ? "toml" : "json";
+  const url = format === "toml" ? MCP_URL : mcpServerUrl(options);
   const path = local
     ? join(environment.cwd, PROJECT_PATHS[agent] || "")
     : globalPaths(environment)[agent];
   return {
     agent,
     candidates: configCandidates(agent, path, local, environment.cwd),
-    config: clientConfig(agent, local),
-    format: agent === "codex" || agent === "grok-build" ? "toml" : "json",
+    config: clientConfig(agent, local, url),
+    format,
     key: clientKey(agent, local),
     path,
+    url,
   };
 };

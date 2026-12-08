@@ -10,7 +10,7 @@ import {
 import type { SetupCommand } from "./c15t.ts";
 import { DOCUMENT_HASH_USAGE } from "./document.ts";
 import { FEEDBACK_CATEGORIES, FEEDBACK_SURFACES } from "./feedback.ts";
-import { MCP_CLIENTS } from "./mcp-clients.ts";
+import { MCP_CLIENTS, MCP_TOOLSETS } from "./mcp-clients.ts";
 import { MOBILE_SETUP_USAGE } from "./mobile.ts";
 import { RESOURCE_COMMANDS, acceptsData } from "./resource-commands.ts";
 import type { ResourceCommand } from "./resource-commands.ts";
@@ -355,6 +355,13 @@ export const OPTION_METADATA: OptionMetadata[] = [
     "project",
     "global",
   ]),
+  option(
+    "toolsets",
+    "string",
+    "Comma-separated MCP toolsets to enable",
+    MCP_TOOLSETS
+  ),
+  option("omit-tools", "string", "Comma-separated MCP tool names to exclude"),
   option(
     "dry-run",
     "boolean",
@@ -897,10 +904,16 @@ const localExamples = (
     ];
   }
   if (command === "mcp") {
-    return [
+    const examples = [
       `inth mcp ${action} --agent codex --scope project`,
       `inth mcp ${action} --agent cursor --scope global --json`,
     ];
+    if (action === "setup") {
+      examples.push(
+        "inth mcp setup --agent cursor --scope project --toolsets core,website-audit --omit-tools start_website_scan"
+      );
+    }
+    return examples;
   }
   return [`inth ${command}${action ? ` ${action}` : ""}${positional}`];
 };
@@ -1374,7 +1387,7 @@ export const COMMAND_METADATA: CommandMetadata[] = [
     "mcp",
     "setup",
     "Configure Inth MCP in a coding client",
-    ["agent", "scope", "dry-run"],
+    ["agent", "scope", "toolsets", "omit-tools", "dry-run"],
     "client-oauth",
     ["Writes client configuration. Sign in through the client after setup."]
   ),
