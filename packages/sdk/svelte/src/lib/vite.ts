@@ -17,6 +17,7 @@ import {
 } from '@inth/sdk/build';
 import type {
 	ConsentManifestPlugin,
+	InitPrefetchOptions,
 	ManifestBuildErrorMode,
 } from '@inth/sdk/build';
 
@@ -26,6 +27,7 @@ import type { PreloadChunkName } from './kit/module-preload.model.js';
 
 export type {
 	ConsentManifestPlugin,
+	InitPrefetchOptions,
 	ManifestBuildErrorMode,
 	ManifestPluginConfig,
 	ManifestPluginContext,
@@ -55,6 +57,14 @@ export interface ConsentManifestPluginOptions {
 	 * @default 'build'
 	 */
 	source?: 'build' | 'runtime';
+	/**
+	 * Injects an inline script into `index.html` that starts `GET /v1/consent/init`
+	 * while the Svelte SPA bundle downloads. Skipped in SvelteKit and `manifest()`
+	 * builds.
+	 *
+	 * @default true
+	 */
+	initPrefetch?: boolean | InitPrefetchOptions;
 	/** Fetch implementation for the manifest request. @internal */
 	fetch?: typeof globalThis.fetch;
 }
@@ -322,7 +332,7 @@ export const consentManifest = (
 	FirstLoadChunkPlugin,
 ] => [
 	createConsentManifestPlugin(
-		{ ...options, initPrefetch: false, staticBanner: false },
+		{ ...options, staticBanner: false },
 		{
 			consentChunkGroups: false,
 			envNames: ENV_NAMES,

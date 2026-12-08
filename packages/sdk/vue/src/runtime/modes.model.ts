@@ -15,9 +15,9 @@ import type { HostedMode } from '@inth/sdk/modes';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import type { V3InitOutput, V3Manifest } from '@inth/sdk/schema/v3';
 import {
-	createManifestTransport,
 	createV2Transport,
 	isRuntimeContract,
+	lazyTransport,
 	policies,
 	resolveManifestTerritory,
 } from '@inth/sdk/session';
@@ -184,21 +184,27 @@ const resolveManifestContract = (
 		options.headers || manifestOptions.headers
 			? { ...options.headers, ...manifestOptions.headers }
 			: undefined;
-	const manifestTransportOptions: Parameters<
-		typeof createManifestTransport
-	>[0] = {
-		backendURL: resolvedProjectUrl,
-		fetch: (manifestOptions.fetch ?? options.fetch) as FetchLike | undefined,
-		headers: mergedHeaders,
-	};
-	if (manifestOptions.snapshot) {
-		manifestTransportOptions.snapshot = manifestOptions.snapshot;
-	}
-	if (territory !== undefined) {
-		manifestTransportOptions.territory = territory;
-	}
 	const transport = wrapInitialInit(
-		createManifestTransport(manifestTransportOptions),
+		lazyTransport(async () => {
+			const { createManifestTransport } =
+				await import('@inth/sdk/session-manifest');
+			const manifestTransportOptions: Parameters<
+				typeof createManifestTransport
+			>[0] = {
+				backendURL: resolvedProjectUrl,
+				fetch: (manifestOptions.fetch ?? options.fetch) as
+					| FetchLike
+					| undefined,
+				headers: mergedHeaders,
+			};
+			if (manifestOptions.snapshot) {
+				manifestTransportOptions.snapshot = manifestOptions.snapshot;
+			}
+			if (territory !== undefined) {
+				manifestTransportOptions.territory = territory;
+			}
+			return createManifestTransport(manifestTransportOptions);
+		}),
 		options.initialInit
 	);
 	return {
