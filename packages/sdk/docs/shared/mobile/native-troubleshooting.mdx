@@ -106,3 +106,15 @@ A network failure after a durable local save is a delivery issue, not a save fai
 **Confirm.** Save an IAB choice and rerun the relevant checks in [Verify consent](/docs/frameworks/android/verify).
 
 </section>
+
+<section id="google">
+
+## Google serves limited ads or reports missing consent
+
+**Cause.** Google Mobile Ads or Firebase sees missing consent. The TC String has no Purpose 1 consent or no consent for Google (vendor `755`), the IAB policy lists no Additional Consent providers, Firebase defaults grant consent before Inth starts, or a second CMP such as Google's UMP SDK overwrites the `IABTCF_` keys.
+
+**Fix.** Follow [Fix common Google consent problems](/docs/integrations/google-requirements#fix-common-google-consent-problems). Set the Firebase default consent keys to `false`, and remove other CMPs from the app.
+
+**Confirm.** Ad Inspector shows the TC String and AC string Inth saved, and Firebase logs show denied types before a choice. See Check Google signals in your platform's Verify consent page.
+
+</section>

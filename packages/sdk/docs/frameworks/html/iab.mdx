@@ -38,10 +38,10 @@ model:
 ></script>
 ```
 
-Replace `YOUR_CMP_ID` with the CMP ID IAB Europe assigned your company at
-[registration](https://register.consensu.org/CMP), or configure `cmpId` and
-your vendor allowlist in your Inth project settings. Never ship a demo CMP ID
-in production.
+Replace `YOUR_CMP_ID` with `490`, Inth's IAB CMP ID, when your policy comes
+from a hosted Inth project. Your project also supplies it, with your vendor
+allowlist. If you serve IAB policies from your own backend, use the CMP ID IAB
+Europe assigned you. See [Which CMP ID to use](#which-cmp-id-to-use).
 
 Load only one Inth script bundle per page (`inth.iab.js` throws if another
 bundle loaded first). Outside IAB regions, `inth.iab.js` renders the standard
@@ -105,4 +105,5 @@ client.
 Build `@inth/sdk`, update `projectUrl` in
 `internals/fixtures/script-tag/iab.html`, run
 `bun run --cwd internals/fixtures/script-tag dev` and open `/iab` (replace
-the demo CMP ID before deploying).
+the demo CMP ID before deploying; see
+[Which CMP ID to use](#which-cmp-id-to-use)).

@@ -10,11 +10,9 @@ Strings through `__tcfapi`.
 ## Before you turn on IAB TCF
 
 Use IAB TCF when your ad partners require a TC String. You need an IAB policy
-in your Inth project and a registered CMP ID. IAB Europe assigns a CMP ID
-when a company registers as a CMP
-([register.consensu.org/CMP](https://register.consensu.org/CMP)). Every TC
-String names the CMP that wrote it, so never ship a demo CMP ID in
-production.
+in your Inth project. Every TC String names the CMP that wrote it. With a
+hosted Inth project, that is Inth, under CMP ID 490, and you need no CMP ID of
+your own. See [Which CMP ID to use](#which-cmp-id-to-use).
 
 `@inth/angular` lazy-loads the TCF add-on from `@inth/sdk/iab`. Apps that do
 not set the `iab` option never download it.
@@ -22,8 +20,8 @@ not set the `iab` option never download it.
 ## Add the IAB components
 
 Enable IAB through the `iab` option of `provideInth()`, keeping your existing
-`mode`, `scripts` and other options. Replace `registeredCmpId` with your
-company's IAB Europe CMP ID:
+`mode`, `scripts` and other options. Replace `registeredCmpId` with `490`
+for a hosted Inth project:
 
 <include src="../../shared/examples/angular/iab-config.mdx" />
 
@@ -43,7 +41,7 @@ followed by `@inth/angular/iab/styles.css` to `styles` in `angular.json`. See
 
 | `iab` option | Purpose |
 | --- | --- |
-| `cmpId` | Your registered CMP ID. Inth can supply it from your project settings instead. |
+| `cmpId` | The CMP ID written into the TC String: `490` for a hosted Inth project, which can also supply it. |
 | `cmpVersion` | Your CMP version written into the TC String. |
 | `vendors` | Limit the Global Vendor List to these vendor IDs. |
 | `customVendors` | Vendors outside the IAB list with their purposes and data use. |

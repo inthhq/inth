@@ -1,0 +1,185 @@
+---
+title: Google requirements
+description: Map each Google consent requirement for AdSense, Ad Manager, AdMob, Consent Mode v2 and Firebase to the Inth setup that meets it, on the web and in apps.
+seoTitle: Google consent requirements for ads and Consent Mode with Inth
+seoDescription: Meet Google's CMP, IAB TCF, Consent Mode v2, Firebase, Google Mobile Ads and Additional Consent requirements with Inth on web, iOS and Android.
+group: integrations
+---
+
+This page lists what Google asks of publishers and app developers who collect consent, and the Inth setup for each requirement. Each Google rule links to the Google page it comes from. Follow the links for the full setup.
+
+## Requirements at a glance
+
+| Google requirement | Inth setup |
+| --- | --- |
+| A Google-certified CMP that uses IAB TCF, for ads to users in the EEA, the UK and Switzerland | An IAB policy in your Inth project. See [IAB TCF](#serve-google-ads-in-the-eea-the-uk-and-switzerland). |
+| Consent Mode v2 on the web | The [Google Tag](/docs/integrations/google-tag) helper, the [Google Tag Manager](/docs/integrations/google-tag-manager) helper, or the **Inth CMP** GTM template |
+| Consent Mode in apps | The [Firebase Analytics](/docs/integrations/firebase-analytics) helper |
+| Google Mobile Ads reads the IAB TCF keys | The Inth native core writes the `IABTCF_` keys |
+| Additional Consent for Google ad tech providers | Additional Consent providers in your IAB policy |
+| Consent signals for app attribution partners | The [AppsFlyer](/docs/integrations/appsflyer), [Adjust](/docs/integrations/adjust), [Branch](/docs/integrations/branch) and [Singular](/docs/integrations/singular) helpers |
+| Consent inside WebViews | The WebView helper for [Swift](/docs/frameworks/swift/webview), [Android](/docs/frameworks/android/webview) or [React Native](/docs/frameworks/react-native/webview) |
+
+## Serve Google ads in the EEA, the UK and Switzerland
+
+Google requires a Google-certified CMP that integrates with the IAB Transparency and Consent Framework (TCF) when you serve personalized ads to users in these regions. AdSense, Ad Manager and AdMob state the same dates:
+
+- EEA and UK: "As of 16 January 2024, a certified CMP integrated with the TCF is required when serving personalized ads to users in the EEA and UK."
+- Switzerland: "As of 31 July 2024, a certified CMP integrated with the TCF is required when serving personalized ads to users in Switzerland."
+
+Sources: [AdSense](https://support.google.com/adsense/answer/13554116), [Ad Manager](https://support.google.com/admanager/answer/13554020) and [AdMob](https://support.google.com/admob/answer/13554116). Ad Manager adds: "When these requirements are not met, you will not be eligible to serve personalized ads." AdMob adds: "Traffic from a non-certified CMP may be eligible for non-personalized ads or limited ads". Google keeps the list of certified CMPs on the [AdMob page](https://support.google.com/admob/answer/13554116#google-cmps).
+
+Inth's legal entity, Consent Management Inc., is registered with IAB Europe under CMP ID 490. With a hosted Inth project, Inth writes 490 into every TC String. See [Which CMP ID to use](/docs/frameworks/react/iab#which-cmp-id-to-use). For certification and release status in apps, see Availability for [Swift](/docs/frameworks/swift/availability), [Android](/docs/frameworks/android/availability) or [React Native](/docs/frameworks/react-native/availability).
+
+To set up IAB TCF:
+
+1. Configure an IAB policy in your Inth project for the regions that need it, and include Google (vendor `755`) in your vendors.
+2. On the web, follow the IAB TCF page for your framework, such as [React](/docs/frameworks/react/iab), [Next.js](/docs/frameworks/next/iab) or [HTML](/docs/frameworks/html/iab). Google's ad tags read the TC String through `__tcfapi`.
+3. In apps, follow IAB and ads for [Swift](/docs/frameworks/swift/iab), [Android](/docs/frameworks/android/iab) or [React Native](/docs/frameworks/react-native/iab). The Inth native core writes the `IABTCF_` keys that Google Mobile Ads reads.
+
+### Purpose 1 decides whether Google serves personalized or non-personalized ads
+
+Google's [ad serving modes](https://developers.google.com/admob/android/privacy/ad-serving-modes) list consent to TCF Purpose 1 (store and access information on a device) as a condition for both personalized and non-personalized ads. Limited ads need no Purpose 1 consent: "Limited ads (LTD) disable all personalization and features that require using a local identifier." Google also says: "Both purposes consent and vendor consent are required for any vendor, such as Google, to serve appropriate ads."
+
+## Set up Google Consent Mode v2 on the web
+
+Consent Mode passes the visitor's choice to Google tags. Google [defines](https://developers.google.com/tag-platform/security/concepts/consent-mode) the four types that ads and analytics use:
+
+| Consent type | Google's definition |
+| --- | --- |
+| `ad_storage` | "Enables storage, such as cookies (web) or device identifiers (apps), related to advertising." |
+| `ad_user_data` | "Sets consent for sending user data to Google for online advertising purposes." |
+| `ad_personalization` | "Sets consent for personalized advertising." |
+| `analytics_storage` | "Enables storage, such as cookies (web) or device identifiers (apps), related to analytics, for example, visit duration." |
+
+For users in the EEA, Google [says](https://support.google.com/tagmanager/answer/13695607): "To keep using applicable tags/SDKs for measurement, and for ad personalization, and remarketing features, you must collect consent for use of personal data from end users based in the EEA and share consent signals with Google for these use cases."
+
+Google's [setup guide](https://developers.google.com/tag-platform/security/guides/consent) sets three rules. Inth follows each one:
+
+| Google rule | What Inth does |
+| --- | --- |
+| Call `gtag('consent', 'default', ...)` "on every page of your site before any commands that send measurement data (such as `config` or `event`)." | The helpers send `default` before Google's script loads. |
+| "update the consent status as soon as a user interacts with your consent management solution." | The helpers send `update` each time permissions change. |
+| Set region defaults with "a region (according to ISO 3166-2)". "the one with a more specific region will take effect." | Inth sends the visitor's current permissions, which follow the policy your project matched for the visitor's region. The GTM template also takes **Region** rows. |
+
+Inth maps its categories to Google's types: `analytics` drives `analytics_storage`, and `marketing` drives `ad_storage`, `ad_user_data` and `ad_personalization`. See [how categories map to Google consent types](/docs/integrations/google-tag#how-categories-map-to-google-consent-types).
+
+Choose one of three setups:
+
+- **Google tag (`gtag.js`).** Use the [Google Tag](/docs/integrations/google-tag) helper when your code loads Google Analytics or Google Ads tags.
+- **Google Tag Manager from your code.** Use the [Google Tag Manager](/docs/integrations/google-tag-manager) helper when you control the site code.
+- **Google Tag Manager only.** Use the **Inth CMP** community template when the site is managed only inside GTM. See [Use the GTM template instead](/docs/integrations/google-tag-manager#use-the-gtm-template-instead). Google's [Tag Manager guide](https://support.google.com/tagmanager/answer/10718549) says "The Consent Initialization trigger will always fire before all other tags, including any Initialization triggers", so put the template on that trigger.
+
+Use only one of these setups on a page.
+
+## Set up Google consent in apps
+
+### Firebase Consent Mode
+
+Firebase Analytics takes the same four consent types. Google's [app setup guide](https://developers.google.com/tag-platform/security/guides/app-consent) says "By default, no consent mode values are set." It sets defaults in app metadata and updates them with `setConsent`:
+
+| Platform | Default keys | Update call |
+| --- | --- | --- |
+| iOS (`Info.plist`) | `GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE`, `GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE`, `GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA`, `GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS` | `Analytics.setConsent` |
+| Android (`AndroidManifest.xml` `<meta-data>`) | `google_analytics_default_allow_analytics_storage`, `google_analytics_default_allow_ad_storage`, `google_analytics_default_allow_ad_user_data`, `google_analytics_default_allow_ad_personalization_signals` | `Firebase.analytics.setConsent` |
+
+Set every default to `false` so Firebase denies all four types until Inth knows the user's choice. Google notes that "The value set by the `setConsent` method overrides the default setting and persists across app executions."
+
+The [Firebase Analytics](/docs/integrations/firebase-analytics) helper calls `setConsent` from Inth permission and shows the default keys to add. Pending permission denies every type.
+
+When your app runs IAB TCF, Firebase can also read the TC String. Google's [TCF guide](https://developers.google.com/tag-platform/security/guides/implement-TCF-strings) says "The Google tag and the Google Analytics for Firebase SDK only accept TCF strings that are correctly implemented according to the TCF policies and technical specifications". If Purpose 1 is denied, Firebase sets `ad_storage` and `ad_user_data` to denied. If Purpose 3 or 4 is denied, it sets `ad_personalization` to denied.
+
+### Google Mobile Ads and the IAB TCF keys
+
+Under an IAB policy, the Inth native core saves the user's TCF choice to standard `UserDefaults` on iOS and default `SharedPreferences` on Android. These are the keys Google names:
+
+| Key | Content |
+| --- | --- |
+| `IABTCF_TCString` | The TC String |
+| `IABTCF_gdprApplies` | `1` when GDPR applies, `0` when it does not |
+| `IABTCF_PurposeConsents` | Purpose consent bits |
+| `IABTCF_AddtlConsent` | The Google Additional Consent string |
+
+Inth also writes `IABTCF_CmpSdkID` and the other keys of the IAB TCF in-app specification. Google's GDPR guide for [iOS](https://developers.google.com/admob/ios/privacy/gdpr) and [Android](https://developers.google.com/admob/android/privacy/gdpr) shows how to read these keys. Its [Ad Inspector guide](https://developers.google.com/admob/android/ad-inspector/troubleshoot-privacy-settings) shows `IABTCF_gdprApplies`, `IABTCF_TCString` and `IABTCF_AddtlConsent` in each ad request.
+
+You do not need Google's User Messaging Platform (UMP) SDK to collect consent for Google ads. Google's GDPR guide asks "Do I need to use Google's UMP SDK to meet the CMP requirement?" and answers: "No, you can use any CMP from the List of Google-certified CMP to serve ads." Inth writes the `IABTCF_` keys itself, so do not run UMP next to Inth: two CMPs would overwrite each other's keys.
+
+To drive Google Mobile Ads limited ads, personalization and restricted data processing from Inth consent, use the [AdMob](/docs/integrations/admob) helper.
+
+### Google Additional Consent
+
+Google ad tech providers that are not on the IAB Global Vendor List get consent through Google's Additional Consent (AC) string. Google's [AC specification](https://support.google.com/admanager/answer/9681920) says the AC string is "intended only for use alongside IAB Europe's Transparency & Consent Framework (TCF) v2" and that "An AC string may only be created by an IAB Europe TCF-registered CMP using its assigned CMP ID number".
+
+Google lists the providers and their IDs in [additional-consent-providers.csv](https://storage.googleapis.com/tcfac/additional-consent-providers.csv). Add the providers you work with to your IAB policy. Inth then:
+
+- On the web, returns the AC string as `addtlConsent` from `__tcfapi` and stores it in the `addtl_consent` cookie. See Add Google Additional Consent on your framework's IAB TCF page, such as [React](/docs/frameworks/react/iab#add-google-additional-consent).
+- In apps, writes it to `IABTCF_AddtlConsent`, where Google's [specification](https://support.google.com/admanager/answer/9681920) says "NSUserDefaults (iOS) or SharedPreferences (Android) are used to store the AC string generated by a CMP SDK".
+
+A provider counts as consented only when the user also consented to TCF purposes 1, 3 and 4.
+
+### Consent signals for app attribution partners
+
+Google [requires](https://support.google.com/google-ads/answer/16142339) consent signals for users in the EEA, the UK and Switzerland: "Include parameter values for `ad_user_data` to send consent signals for the regions above that require end-user consent". When an attribution partner sends your app's conversions to Google, the partner's SDK needs the same signals. The Inth helpers pass them from your `marketing` consent:
+
+- [AppsFlyer](/docs/integrations/appsflyer) sends Google DMA consent data with `setConsentData`.
+- [Adjust](/docs/integrations/adjust) sends third-party sharing with Google's `google_dma` options.
+- [Branch](/docs/integrations/branch) calls `setDMAParamsForEEA`.
+- [Singular](/docs/integrations/singular) drives `limitDataSharing`.
+
+### Consent inside WebViews
+
+When your app shows your website in a WebView, the WebView helper passes the app's consent to the page. Web Inth then shows no second banner, and `__tcfapi` in the page answers from the app's TC String. The AC string does not cross into the WebView, so request ads that need it natively. See WebView consent for [Swift](/docs/frameworks/swift/webview), [Android](/docs/frameworks/android/webview) or [React Native](/docs/frameworks/react-native/webview).
+
+### Ask for App Tracking Transparency after the consent choice
+
+On iOS, request App Tracking Transparency (ATT) after the user makes a consent choice. Inth's default `afterConsent` timing shows the consent prompt first and shows Apple's alert only if the user granted marketing. See ATT in IAB and ads for [Swift](/docs/frameworks/swift/iab#ask-for-att-after-the-consent-prompt) or [React Native](/docs/frameworks/react-native/iab#ask-for-att-after-the-consent-prompt). ATT and TCF are separate gates: an ATT grant never grants Inth consent.
+
+## Verify what Google receives
+
+### On the web
+
+- **Tag Assistant.** Follow Verify the Google tag in [Google Tag](/docs/integrations/google-tag#verify-the-google-tag) or [Google Tag Manager](/docs/integrations/google-tag-manager#verify-google-tag-manager). Google's [debugging guide](https://developers.google.com/tag-platform/security/guides/consent-debugging) says to "select the **Consent** tab and check the **On-page Default** column", then the **On-page Update** column.
+- **Google Ads diagnostics.** Google's [verification guide](https://support.google.com/tagmanager/answer/14218557) shows consent mode status in Google Ads: open **Goals**, then **Conversions**, then **Summary**, select a website conversion action, and open the **Diagnostics** tab. Google says "The active consent mode status can take 48 hours to appear in Google Ads, but it may take up to 2 weeks in certain instances."
+- **IAB TCF.** Run `__tcfapi('getTCData', 2, console.log)` and check that `cmpId` is `490`, `tcString` is set after a choice and `addtlConsent` lists your Additional Consent providers.
+
+### In apps
+
+Check Firebase debug logs and Google Mobile Ads Ad Inspector on a test device. The steps are in Check Google signals in Verify consent for [Swift](/docs/frameworks/swift/verify#check-google-signals), [Android](/docs/frameworks/android/verify#check-google-signals) or [React Native](/docs/frameworks/react-native/verify#check-google-signals).
+
+## Fix common Google consent problems
+
+### Google ads or tags load before consent
+
+**Cause.** On the web, a Google snippet in your page loads before Inth, or a helper uses `loadMode: 'always'`, which loads Google's script with denied defaults before a choice. In apps, an ad SDK starts or requests an ad before Inth installs.
+
+**Fix.** Remove hard-coded Google snippets and load Google only through an Inth helper or the GTM template. Set `loadMode: 'after-consent'` if your policy must send no requests to Google before a choice. In apps, install Inth and connect the [AdMob](/docs/integrations/admob) helper before the first ad request.
+
+### Google serves only limited ads
+
+**Cause.** The TC String does not give Purpose 1 consent, or it does not give consent to Google (vendor `755`). Google's [ad serving modes](https://developers.google.com/admob/android/privacy/ad-serving-modes) need both for personalized and non-personalized ads.
+
+**Fix.** Check that your IAB policy lists vendor `755` and Purpose 1. Decode the TC String after Accept all and check purpose 1 and vendor 755. A user who rejects Purpose 1 gets limited ads by design.
+
+### The AC string is missing
+
+**Cause.** Your IAB policy lists no Additional Consent providers, the provider list did not load, or no TC String exists yet. Inth writes an AC string only together with a TC String.
+
+**Fix.** Add the providers from Google's [provider list](https://storage.googleapis.com/tcfac/additional-consent-providers.csv) to your IAB policy, then save a choice again. On the web, check `addtlConsent` in `__tcfapi('getTCData', ...)`. In apps, check `IABTCF_AddtlConsent`. Inside a WebView, the AC string is not available.
+
+### Consent defaults arrive too late
+
+**Cause.** Google's [debugging guide](https://developers.google.com/tag-platform/security/guides/consent-debugging) says "The website needs to set the default consent state before any tags or other code uses or updates consent" and "Don't set default consent states asynchronously." A tag that fires before Inth sends `default` breaks that order.
+
+**Fix.** Let the Inth helper load Google's script, so `default` comes first. In GTM, put the Inth CMP template on the **Consent Initialization - All Pages** trigger. In Tag Assistant, check that `consent` `default` appears before `config`.
+
+### Consent does not reach a WebView
+
+**Cause.** The page's origin is not in the allowlist, the page runs in an iframe, or the helper attached after the first URL loaded.
+
+**Fix.** Add the exact `https://` origin to `allowedOrigins`, and attach the helper before loading the first URL. Then follow Verify the sync in WebView consent for [Swift](/docs/frameworks/swift/webview#verify-the-sync), [Android](/docs/frameworks/android/webview#verify-the-sync) or [React Native](/docs/frameworks/react-native/webview#verify-the-sync).
+
+### New vendors or providers get no consent
+
+**Cause.** A vendor or Additional Consent provider you add to your policy later was not shown to users who already saved a choice. Their saved choice gives it no consent until they review the list and save again.
+
+**Fix.** Keep a Privacy settings entry point on every page and screen so users can review the new list. Check the new vendor in a fresh session before you rely on its consent.

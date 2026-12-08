@@ -1200,7 +1200,7 @@ export default defineDocsConfig({
 					title: 'Commerce',
 				},
 			],
-			pages: ['overview', 'building-integrations'],
+			pages: ['overview', 'google-requirements', 'building-integrations'],
 			slug: 'integrations',
 			title: 'Integrations',
 		},

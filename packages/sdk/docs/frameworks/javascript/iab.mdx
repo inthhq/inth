@@ -35,7 +35,8 @@ if (cmp) {
 }
 ```
 
-Replace `YOUR_CMP_ID` with your registered IAB Europe CMP ID. `acceptAll()`
+Replace `YOUR_CMP_ID` with the CMP ID from [Which CMP ID to use](#which-cmp-id-to-use): `490` with a
+hosted Inth project. `acceptAll()`
 and `rejectAll()` confirm through the CMP under an IAB policy, while
 category-only `save({ ... })` fails; use `saveIAB()`. Outside IAB regions,
 `@inth/sdk/iab-client` renders the standard banner. With `shadow: false`,
@@ -57,10 +58,10 @@ function attachIAB(
 }
 ```
 
-Register your own CMP ID with IAB Europe
-([register.consensu.org/CMP](https://register.consensu.org/CMP)); `createIAB`
-throws unless `cmpId` is an integer between 2 and 4095, and never ship a demo
-ID in production. The module installs `window.__tcfapi`, manages vendor data
+Pass `490` with a hosted Inth project, or the CMP ID IAB Europe assigned
+you if you serve IAB policies from your own backend; see
+[Which CMP ID to use](#which-cmp-id-to-use). `createIAB` throws unless `cmpId` is an integer between 2
+and 4095. Never ship a demo ID in production. The module installs `window.__tcfapi`, manages vendor data
 and encodes TC Strings without rendering UI.
 
 To expose the TC String alongside US state opt-outs through `__gpp`, add
