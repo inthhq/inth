@@ -419,6 +419,98 @@ const verifyMcpFiltering = async (
     "not-configured"
   );
 
+  // Triple-quoted and multiline TOML strings are parsed and reset cleanly.
+  for (const multilineUrl of [
+    '[mcp_servers.inth]\nurl = """https://api.inth.com/mcp?toolsets=core"""\n',
+    '[mcp_servers.inth]\nurl = """\nhttps://api.inth.com/mcp?toolsets=core"""\n',
+    "[mcp_servers.inth]\nurl = '''\nhttps://api.inth.com/mcp?toolsets=core'''\n",
+  ]) {
+    await writeFile(codexFile, multilineUrl);
+    const listedMultiline = invoke([
+      "list",
+      "--agent",
+      "codex",
+      "--scope",
+      "project",
+    ]);
+    assert.equal(listedMultiline.status, 0, listedMultiline.stdout);
+    assert.equal(listedMultiline.data.data.results[0].status, "configured");
+    assert.deepEqual(listedMultiline.data.data.results[0].toolsets, ["core"]);
+
+    const resetMultiline = invoke([
+      "setup",
+      "--agent",
+      "codex",
+      "--scope",
+      "project",
+      "--toolsets",
+      "all",
+    ]);
+    assert.equal(resetMultiline.status, 0, resetMultiline.stdout);
+    assert.equal(resetMultiline.data.data.results[0].changed, true);
+    assert.equal(
+      resetMultiline.data.data.results[0].url,
+      "https://api.inth.com/mcp"
+    );
+    assert.equal(
+      await readFile(codexFile, "utf-8"),
+      '[mcp_servers.inth]\nurl = "https://api.inth.com/mcp"\n'
+    );
+  }
+
+  // Unrewritable url keys fail with config_conflict instead of silently returning unchanged.
+  const escapedUrlKeyFixture =
+    '[mcp_servers.inth]\n"\\u0075rl" = "https://api.inth.com/mcp?toolsets=core"\n';
+  await writeFile(codexFile, escapedUrlKeyFixture);
+  const escapedUrlReset = invoke([
+    "setup",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+    "--toolsets",
+    "all",
+  ]);
+  assert.equal(escapedUrlReset.status, 1, escapedUrlReset.stdout);
+  assert.equal(escapedUrlReset.data.error.code, "config_conflict");
+  assert.equal(await readFile(codexFile, "utf-8"), escapedUrlKeyFixture);
+
+  // [mcp_servers.inth.http_headers] subtable metadata is reported by list and bare setup.
+  const subtableFixture =
+    '[mcp_servers.inth]\nurl = "https://api.inth.com/mcp"\n\n[mcp_servers.inth.http_headers]\n"X-Inth-MCP-Toolsets" = "core"\n"X-Inth-MCP-Omit-Tools" = "start_website_scan"\n';
+  await writeFile(codexFile, subtableFixture);
+  const subtableList = invoke([
+    "list",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+  ]);
+  assert.equal(subtableList.status, 0, subtableList.stdout);
+  assert.equal(subtableList.data.data.results[0].status, "configured");
+  assert.deepEqual(subtableList.data.data.results[0].toolsets, ["core"]);
+  assert.deepEqual(subtableList.data.data.results[0].omitTools, [
+    "start_website_scan",
+  ]);
+  const subtableKeep = invoke([
+    "setup",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+  ]);
+  assert.equal(subtableKeep.status, 0, subtableKeep.stdout);
+  assert.equal(subtableKeep.data.data.results[0].status, "unchanged");
+  assert.deepEqual(subtableKeep.data.data.results[0].toolsets, ["core"]);
+  assert.deepEqual(subtableKeep.data.data.results[0].omitTools, [
+    "start_website_scan",
+  ]);
+  assert.equal(await readFile(codexFile, "utf-8"), subtableFixture);
+  assert.equal(
+    invoke(["remove", "--agent", "codex", "--scope", "project"]).status,
+    0
+  );
+
   // Grok Build uses the same TOML header layout.
   const grokSetup = invoke([
     "setup",

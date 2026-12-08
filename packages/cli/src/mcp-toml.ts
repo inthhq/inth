@@ -35,6 +35,21 @@ interface ScannedTomlString {
   value: string;
 }
 
+interface DecodedEscape {
+  next: number;
+  value: string;
+}
+
+interface HeaderFilterValues {
+  omitTools: string | null;
+  toolsets: string | null;
+}
+
+interface HeaderAssignment {
+  key: string;
+  value: string;
+}
+
 interface ScannedInlineKey {
   end: number;
   key: string;
@@ -60,6 +75,8 @@ interface TextEdit {
 const LAYOUT_CONFLICT_MESSAGE =
   "This TOML layout needs an edit in the client. Use a [mcp_servers.inth] table, then retry. No files were changed.";
 
+const URL_LINE_PATTERN = /^([ \t]*(?:url|"url"|'url')[ \t]*=[ \t]*)(.*)$/u;
+
 const advanceQuoteState = (line: string, initialQuote: string): string => {
   let quote = initialQuote;
   for (let index = 0; index < line.length; index++) {
@@ -70,7 +87,18 @@ const advanceQuoteState = (line: string, initialQuote: string): string => {
         continue;
       }
       if (line.slice(index, index + quote.length) === quote) {
-        index += quote.length - 1;
+        if (quote.length === 3) {
+          let quotes = 3;
+          while (
+            quotes < 5 &&
+            line.charAt(index + quotes) === quote.charAt(0)
+          ) {
+            quotes++;
+          }
+          index += quotes - 1;
+        } else {
+          index += quote.length - 1;
+        }
         quote = "";
       }
     } else {
@@ -127,38 +155,280 @@ const sections = (source: string): Section[] => {
   return result;
 };
 
-const scanTomlString = (
-  text: string,
-  start: number
-): ScannedTomlString | null => {
-  const quote = text.charAt(start);
-  if (quote === '"') {
-    let index = start + 1;
-    while (index < text.length) {
-      const char = text.charAt(index);
-      if (char === "\\") {
-        index += 2;
-        continue;
-      }
-      if (char === '"') {
-        try {
-          // SAFETY: Matching quotes identify a TOML basic string compatible with JSON escapes.
-          const value = JSON.parse(text.slice(start, index + 1)) as string;
-          return { end: index + 1, value };
-        } catch {
-          return null;
-        }
-      }
-      index++;
+const simpleTomlEscape = (code: string): string | null => {
+  switch (code) {
+    case '"': {
+      return '"';
     }
-    return null;
-  }
-  if (quote === "'") {
-    const close = text.indexOf("'", start + 1);
-    if (close === -1) {
+    case "\\": {
+      return "\\";
+    }
+    case "b": {
+      return "\b";
+    }
+    case "f": {
+      return "\f";
+    }
+    case "n": {
+      return "\n";
+    }
+    case "r": {
+      return "\r";
+    }
+    case "t": {
+      return "\t";
+    }
+    default: {
       return null;
     }
-    return { end: close + 1, value: text.slice(start + 1, close) };
+  }
+};
+
+const decodeUnicodeEscape = (
+  text: string,
+  start: number,
+  length: number,
+  limit: number
+): DecodedEscape | null => {
+  const end = start + length;
+  if (end > limit) {
+    return null;
+  }
+  const hex = text.slice(start, end);
+  if (!/^[0-9A-Fa-f]+$/u.test(hex)) {
+    return null;
+  }
+  const code = Number.parseInt(hex, 16);
+  if (code > 0x10_ff_ff || (code >= 0xd8_00 && code <= 0xdf_ff)) {
+    return null;
+  }
+  return { next: end, value: String.fromCodePoint(code) };
+};
+
+const skipMultilineLineBreak = (
+  text: string,
+  start: number,
+  limit: number
+): number => {
+  let cursor = start;
+  while (
+    cursor < limit &&
+    (text.charAt(cursor) === " " || text.charAt(cursor) === "\t")
+  ) {
+    cursor++;
+  }
+  if (
+    cursor + 1 < limit &&
+    text.charAt(cursor) === "\r" &&
+    text.charAt(cursor + 1) === "\n"
+  ) {
+    cursor += 2;
+  } else if (cursor < limit && text.charAt(cursor) === "\n") {
+    cursor++;
+  } else {
+    return -1;
+  }
+  while (cursor < limit) {
+    const char = text.charAt(cursor);
+    if (char === " " || char === "\t" || char === "\n" || char === "\r") {
+      cursor++;
+    } else {
+      break;
+    }
+  }
+  return cursor;
+};
+
+const decodeTomlEscape = (
+  text: string,
+  backslashIndex: number,
+  limit: number,
+  multiline: boolean
+): DecodedEscape | null => {
+  if (backslashIndex + 1 >= limit) {
+    return null;
+  }
+  const code = text.charAt(backslashIndex + 1);
+  const simple = simpleTomlEscape(code);
+  if (simple !== null) {
+    return { next: backslashIndex + 2, value: simple };
+  }
+  if (code === "u") {
+    return decodeUnicodeEscape(text, backslashIndex + 2, 4, limit);
+  }
+  if (code === "U") {
+    return decodeUnicodeEscape(text, backslashIndex + 2, 8, limit);
+  }
+  if (
+    multiline &&
+    (code === " " || code === "\t" || code === "\n" || code === "\r")
+  ) {
+    const next = skipMultilineLineBreak(text, backslashIndex + 1, limit);
+    return next === -1 ? null : { next, value: "" };
+  }
+  return null;
+};
+
+const stripLeadingNewline = (
+  text: string,
+  start: number,
+  limit: number
+): number => {
+  if (
+    start + 1 < limit &&
+    text.charAt(start) === "\r" &&
+    text.charAt(start + 1) === "\n"
+  ) {
+    return start + 2;
+  }
+  if (start < limit && text.charAt(start) === "\n") {
+    return start + 1;
+  }
+  return start;
+};
+
+const scanMultilineBasicString = (
+  text: string,
+  start: number,
+  limit: number
+): ScannedTomlString | null => {
+  let index = stripLeadingNewline(text, start + 3, limit);
+  let value = "";
+  while (index < limit) {
+    const char = text.charAt(index);
+    if (char === "\\") {
+      const escaped = decodeTomlEscape(text, index, limit, true);
+      if (!escaped) {
+        return null;
+      }
+      value += escaped.value;
+      index = escaped.next;
+      continue;
+    }
+    if (
+      char === '"' &&
+      index + 3 <= limit &&
+      text.slice(index, index + 3) === '"""'
+    ) {
+      let quotes = 3;
+      while (index + quotes < limit && text.charAt(index + quotes) === '"') {
+        quotes++;
+      }
+      if (quotes > 5) {
+        return null;
+      }
+      if (quotes > 3) {
+        value += '"'.repeat(quotes - 3);
+      }
+      return { end: index + quotes, value };
+    }
+    value += char;
+    index++;
+  }
+  return null;
+};
+
+const scanMultilineLiteralString = (
+  text: string,
+  start: number,
+  limit: number
+): ScannedTomlString | null => {
+  let index = stripLeadingNewline(text, start + 3, limit);
+  let value = "";
+  while (index < limit) {
+    const char = text.charAt(index);
+    if (
+      char === "'" &&
+      index + 3 <= limit &&
+      text.slice(index, index + 3) === "'''"
+    ) {
+      let quotes = 3;
+      while (index + quotes < limit && text.charAt(index + quotes) === "'") {
+        quotes++;
+      }
+      if (quotes > 5) {
+        return null;
+      }
+      if (quotes > 3) {
+        value += "'".repeat(quotes - 3);
+      }
+      return { end: index + quotes, value };
+    }
+    value += char;
+    index++;
+  }
+  return null;
+};
+
+const scanBasicString = (
+  text: string,
+  start: number,
+  limit: number
+): ScannedTomlString | null => {
+  let index = start + 1;
+  let value = "";
+  while (index < limit) {
+    const char = text.charAt(index);
+    if (char === "\n" || char === "\r") {
+      return null;
+    }
+    if (char === "\\") {
+      const escaped = decodeTomlEscape(text, index, limit, false);
+      if (!escaped) {
+        return null;
+      }
+      value += escaped.value;
+      index = escaped.next;
+      continue;
+    }
+    if (char === '"') {
+      return { end: index + 1, value };
+    }
+    value += char;
+    index++;
+  }
+  return null;
+};
+
+const scanLiteralString = (
+  text: string,
+  start: number,
+  limit: number
+): ScannedTomlString | null => {
+  let index = start + 1;
+  while (index < limit) {
+    const char = text.charAt(index);
+    if (char === "\n" || char === "\r") {
+      return null;
+    }
+    if (char === "'") {
+      return { end: index + 1, value: text.slice(start + 1, index) };
+    }
+    index++;
+  }
+  return null;
+};
+
+const scanTomlString = (
+  text: string,
+  start: number,
+  limit = text.length
+): ScannedTomlString | null => {
+  if (start >= limit) {
+    return null;
+  }
+  const quote = text.charAt(start);
+  if (quote === '"') {
+    if (start + 3 <= limit && text.slice(start, start + 3) === '"""') {
+      return scanMultilineBasicString(text, start, limit);
+    }
+    return scanBasicString(text, start, limit);
+  }
+  if (quote === "'") {
+    if (start + 3 <= limit && text.slice(start, start + 3) === "'''") {
+      return scanMultilineLiteralString(text, start, limit);
+    }
+    return scanLiteralString(text, start, limit);
   }
   return null;
 };
@@ -310,30 +580,124 @@ const sectionLines = (source: string, section: Section): TomlSectionLine[] => {
   return lines;
 };
 
-const extractTomlMetadata = (source: string): TomlMetadata => {
-  const allSections = sections(source);
-  const inthSection = allSections.find((section) => section.exactInth);
-  if (!inthSection) {
-    return { url: MCP_URL };
+const trailingOnLine = (
+  source: string,
+  offset: number,
+  limit: number
+): string => {
+  let end = offset;
+  while (end < limit) {
+    const char = source.charAt(end);
+    if (char === "\n" || char === "\r") {
+      break;
+    }
+    end++;
   }
-  let url = MCP_URL;
-  let toolsetsHeader: string | null = null;
-  let omitToolsHeader: string | null = null;
+  return source.slice(offset, end);
+};
+
+const applyHeaderFilter = (
+  filters: HeaderFilterValues,
+  key: string,
+  value: string | null
+): void => {
+  const lower = key.toLowerCase();
+  if (lower === MCP_TOOLSETS_HEADER.toLowerCase()) {
+    filters.toolsets = value;
+  } else if (lower === MCP_OMIT_TOOLS_HEADER.toLowerCase()) {
+    filters.omitTools = value;
+  }
+};
+
+const extractHeaderFromAssignment = (
+  source: string,
+  sectionEnd: number,
+  line: TomlSectionLine,
+  startOffset: number
+): HeaderAssignment | null => {
+  const keyStart = skipInlineSpaces(line.content, startOffset);
+  if (
+    keyStart >= line.content.length ||
+    line.content.charAt(keyStart) === "#"
+  ) {
+    return null;
+  }
+  const scannedKey = scanInlineKey(line.content, keyStart);
+  if (!scannedKey) {
+    return null;
+  }
+  const equalsIndex = skipInlineSpaces(line.content, scannedKey.end);
+  if (line.content.charAt(equalsIndex) !== "=") {
+    return null;
+  }
+  const valueOffset = skipInlineSpaces(line.content, equalsIndex + 1);
+  const parsed = scanTomlString(source, line.start + valueOffset, sectionEnd);
+  if (!parsed) {
+    return null;
+  }
+  const trailing = trailingOnLine(source, parsed.end, sectionEnd);
+  if (trailing && !/^[ \t]*(?:#.*)?$/u.test(trailing)) {
+    return null;
+  }
+  return { key: scannedKey.key, value: parsed.value };
+};
+
+const readHttpHeadersSection = (
+  source: string,
+  section: Section,
+  filters: HeaderFilterValues
+): void => {
   let quote = "";
-  const lines = sectionLines(source, inthSection);
+  const lines = sectionLines(source, section);
   for (let index = 1; index < lines.length; index++) {
     const line = lines[index];
     if (!line) {
       continue;
     }
     if (!quote) {
-      const urlMatch = /^[ \t]*(?:url|"url"|'url')[ \t]*=[ \t]*(.*)$/u.exec(
-        line.content
+      const assignment = extractHeaderFromAssignment(
+        source,
+        section.end,
+        line,
+        0
       );
-      if (urlMatch?.[1]) {
-        const parsed = scanTomlString(urlMatch[1], 0);
-        if (parsed && isInthMcpUrl(parsed.value)) {
-          url = parsed.value;
+      if (assignment) {
+        applyHeaderFilter(filters, assignment.key, assignment.value);
+      }
+    }
+    quote = advanceQuoteState(line.content, quote);
+  }
+};
+
+const readInthSectionMetadata = (
+  source: string,
+  section: Section,
+  filters: HeaderFilterValues
+): string => {
+  let url = MCP_URL;
+  let quote = "";
+  const lines = sectionLines(source, section);
+  for (let index = 1; index < lines.length; index++) {
+    const line = lines[index];
+    if (!line) {
+      continue;
+    }
+    if (!quote) {
+      const urlMatch = URL_LINE_PATTERN.exec(line.content);
+      if (urlMatch?.[1] !== undefined) {
+        const parsed = scanTomlString(
+          source,
+          line.start + urlMatch[1].length,
+          section.end
+        );
+        if (parsed) {
+          const trailing = trailingOnLine(source, parsed.end, section.end);
+          if (
+            (!trailing || /^[ \t]*(?:#.*)?$/u.test(trailing)) &&
+            isInthMcpUrl(parsed.value)
+          ) {
+            url = parsed.value;
+          }
         }
       }
       const headerMatch =
@@ -344,21 +708,50 @@ const extractTomlMetadata = (source: string): TomlMetadata => {
         const parsed = parseInlineHeaders(headerMatch[1]);
         if (parsed) {
           for (const entry of parsed.entries) {
-            const lower = entry.key.toLowerCase();
-            if (lower === MCP_TOOLSETS_HEADER.toLowerCase()) {
-              toolsetsHeader = entry.value;
-            } else if (lower === MCP_OMIT_TOOLS_HEADER.toLowerCase()) {
-              omitToolsHeader = entry.value;
-            }
+            applyHeaderFilter(filters, entry.key, entry.value);
           }
+        }
+      }
+      const dottedMatch =
+        /^([ \t]*(?:http_headers|"http_headers"|'http_headers')[ \t]*\.[ \t]*)/u.exec(
+          line.content
+        );
+      if (dottedMatch?.[1] !== undefined) {
+        const assignment = extractHeaderFromAssignment(
+          source,
+          section.end,
+          line,
+          dottedMatch[1].length
+        );
+        if (assignment) {
+          applyHeaderFilter(filters, assignment.key, assignment.value);
         }
       }
     }
     quote = advanceQuoteState(line.content, quote);
   }
+  return url;
+};
+
+const extractTomlMetadata = (source: string): TomlMetadata => {
+  const allSections = sections(source);
+  const inthSection = allSections.find((section) => section.exactInth);
+  const httpHeadersSection = allSections.find(
+    (section) => section.inthHttpHeaders
+  );
+  const filters: HeaderFilterValues = {
+    omitTools: null,
+    toolsets: null,
+  };
+  const url = inthSection
+    ? readInthSectionMetadata(source, inthSection, filters)
+    : MCP_URL;
+  if (httpHeadersSection) {
+    readHttpHeadersSection(source, httpHeadersSection, filters);
+  }
   const fromUrl = parseInthMcpUrlOptions(url);
-  const toolsets = splitList(toolsetsHeader) ?? fromUrl.toolsets;
-  const omitTools = splitList(omitToolsHeader) ?? fromUrl.omitTools;
+  const toolsets = splitList(filters.toolsets) ?? fromUrl.toolsets;
+  const omitTools = splitList(filters.omitTools) ?? fromUrl.omitTools;
   const result: TomlMetadata = { url };
   if (toolsets) {
     result.toolsets = toolsets;
@@ -369,28 +762,27 @@ const extractTomlMetadata = (source: string): TomlMetadata => {
   return result;
 };
 
-const buildUrlResetEdit = (line: TomlSectionLine): TextEdit | null => {
-  const urlMatch = /^([ \t]*(?:url|"url"|'url')[ \t]*=[ \t]*)(.*)$/u.exec(
-    line.content
-  );
-  if (urlMatch?.[1] === undefined || urlMatch[2] === undefined) {
-    return null;
-  }
-  const parsed = scanTomlString(urlMatch[2], 0);
+const buildUrlResetEdit = (
+  source: string,
+  sectionEnd: number,
+  valueStart: number
+): TextEdit | null => {
+  const parsed = scanTomlString(source, valueStart, sectionEnd);
   if (!parsed) {
-    return null;
+    throw new CliError("config_conflict", LAYOUT_CONFLICT_MESSAGE);
   }
-  const trailing = urlMatch[2].slice(parsed.end);
+  const trailing = trailingOnLine(source, parsed.end, sectionEnd);
   if (
     (trailing && !/^[ \t]*(?:#.*)?$/u.test(trailing)) ||
-    parsed.value === MCP_URL ||
     !isInthMcpUrl(parsed.value)
   ) {
+    throw new CliError("config_conflict", LAYOUT_CONFLICT_MESSAGE);
+  }
+  if (parsed.value === MCP_URL) {
     return null;
   }
-  const valueStart = line.start + urlMatch[1].length;
   return {
-    end: valueStart + parsed.end,
+    end: parsed.end,
     replacement: `"${MCP_URL}"`,
     start: valueStart,
   };
@@ -469,10 +861,20 @@ const buildAppendHeadersEdit = (
   };
 };
 
-const updateTomlInthSection = (
-  source: string,
-  headers: McpTomlHeaders
-): string => {
+const applyTextEdits = (source: string, edits: TextEdit[]): string => {
+  if (edits.length === 0) {
+    return source;
+  }
+  let next = source;
+  for (const edit of edits.toSorted(
+    (left, right) => right.start - left.start
+  )) {
+    next = next.slice(0, edit.start) + edit.replacement + next.slice(edit.end);
+  }
+  return next;
+};
+
+const findEditableInthSection = (source: string): Section => {
   const allSections = sections(source);
   const exactSections = allSections.filter((section) => section.exactInth);
   const [section] = exactSections;
@@ -483,9 +885,18 @@ const updateTomlInthSection = (
   ) {
     throw new CliError("config_conflict", LAYOUT_CONFLICT_MESSAGE);
   }
+  return section;
+};
+
+const updateTomlInthSection = (
+  source: string,
+  headers: McpTomlHeaders
+): string => {
+  const section = findEditableInthSection(source);
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   const lines = sectionLines(source, section);
   const edits: TextEdit[] = [];
+  let foundUrl = false;
   let foundHeaders = false;
   let quote = "";
   for (let index = 1; index < lines.length; index++) {
@@ -501,9 +912,20 @@ const updateTomlInthSection = (
       ) {
         throw new CliError("config_conflict", LAYOUT_CONFLICT_MESSAGE);
       }
-      const urlEdit = buildUrlResetEdit(line);
-      if (urlEdit) {
-        edits.push(urlEdit);
+      const urlMatch = URL_LINE_PATTERN.exec(line.content);
+      if (urlMatch?.[1] !== undefined) {
+        if (foundUrl) {
+          throw new CliError("config_conflict", LAYOUT_CONFLICT_MESSAGE);
+        }
+        foundUrl = true;
+        const urlEdit = buildUrlResetEdit(
+          source,
+          section.end,
+          line.start + urlMatch[1].length
+        );
+        if (urlEdit) {
+          edits.push(urlEdit);
+        }
       }
       const headerMatch =
         /^([ \t]*)(?:http_headers|"http_headers"|'http_headers')[ \t]*=[ \t]*(.*)$/u.exec(
@@ -527,6 +949,9 @@ const updateTomlInthSection = (
     }
     quote = advanceQuoteState(line.content, quote);
   }
+  if (!foundUrl) {
+    throw new CliError("config_conflict", LAYOUT_CONFLICT_MESSAGE);
+  }
   if (!foundHeaders) {
     const appendEdit = buildAppendHeadersEdit(
       source,
@@ -538,16 +963,7 @@ const updateTomlInthSection = (
       edits.push(appendEdit);
     }
   }
-  if (edits.length === 0) {
-    return source;
-  }
-  let next = source;
-  for (const edit of edits.toSorted(
-    (left, right) => right.start - left.start
-  )) {
-    next = next.slice(0, edit.start) + edit.replacement + next.slice(edit.end);
-  }
-  return next;
+  return applyTextEdits(source, edits);
 };
 
 const updateExistingToml = (
