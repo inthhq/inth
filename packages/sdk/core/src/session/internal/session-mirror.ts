@@ -594,7 +594,8 @@ const withObservedSignals = function withObservedSignals(
 export const gateInput = function gateInput(
 	core: Core,
 	policy: ClientPolicy,
-	scope: Scope = 'device'
+	scope: Scope = 'device',
+	mirror: SessionState = core.mirror
 ): GateInput {
 	const at = core.clock.now();
 	const behind = deviceBehind(core);
@@ -606,10 +607,10 @@ export const gateInput = function gateInput(
 		(s === 'known-person' && personStale);
 	const state =
 		core.awaiting.size === 0 && !behind && !personStale
-			? core.mirror
+			? mirror
 			: {
-					...core.mirror,
-					grants: core.mirror.grants.filter((g) => !hidden(g.scope)),
+					...mirror,
+					grants: mirror.grants.filter((g) => !hidden(g.scope)),
 				};
 	const observed = withObservedSignals(core, policy, state, at);
 	const choicePurposes =
@@ -656,11 +657,15 @@ const tableExpired = (core: Core): boolean =>
 export const ageHeld = (core: Core): boolean =>
 	core.view !== null && (!viewForCurrentAge(core) || tableExpired(core));
 
-const computeGates = function computeGates(
+/** Every operation's gate for `input`, under the session's holds. */
+const gatesFor = function gatesFor(
 	core: Core,
-	policy: ClientPolicy
-): void {
-	const input = gateInput(core, policy);
+	policy: ClientPolicy,
+	input: GateInput
+): {
+	gates: Map<OperationKey, SessionGateResult>;
+	hold: SessionGateInput['hold'];
+} {
 	const gates = new Map<OperationKey, SessionGateResult>();
 	const failed = failedHold(core);
 	const ageHold = ageHeld(core);
@@ -670,7 +675,6 @@ const computeGates = function computeGates(
 	} else if (failed) {
 		hold = 'failed';
 	}
-	core.gateInput = { hold, input };
 	for (const op of policy.operations) {
 		const rawResult = gate(op.key, input);
 		const result: SessionGateResult =
@@ -687,7 +691,63 @@ const computeGates = function computeGates(
 			gates.set(op.key, result);
 		}
 	}
+	return { gates, hold };
+};
+
+const computeGates = function computeGates(
+	core: Core,
+	policy: ClientPolicy
+): void {
+	const input = gateInput(core, policy);
+	const { gates, hold } = gatesFor(core, policy, input);
+	core.gateInput = { hold, input };
 	core.gates = gates;
+};
+
+/**
+ * What the mirror and gates would be once `acts` are queued, without
+ * queueing them: each act is applied to the current mirror as `syncMirror`
+ * would replay it. Nothing on `core` changes.
+ *
+ * @returns The state and gates after the acts, and whether each act takes
+ * effect here (with the reason when it doesn't), keyed by idempotency key.
+ */
+export const previewMirror = function previewMirror(
+	core: Core,
+	policy: ClientPolicy,
+	acts: readonly QueuedAct[]
+): {
+	gates: Map<OperationKey, SessionGateResult>;
+	outcomes: Map<string, { effective: boolean; reason?: IneffectiveReason }>;
+	state: SessionState;
+} {
+	let state = core.mirror;
+	const applied = new Set(openActs(core).map((a) => a.command.requestId));
+	const outcomes = new Map<
+		string,
+		{ effective: boolean; reason?: IneffectiveReason }
+	>();
+	for (const queued of acts) {
+		let effective = false;
+		let reason: IneffectiveReason | undefined;
+		for (const act of overlayActs(core, state, queued, applied)) {
+			const result = applyCommand(state, act, { policy });
+			({ state } = result);
+			effective ||= result.effective;
+			reason ??= result.effective ? undefined : result.reason;
+		}
+		applied.add(queued.command.requestId);
+		outcomes.set(
+			queued.command.idempotencyKey,
+			!effective && reason !== undefined ? { effective, reason } : { effective }
+		);
+	}
+	const { gates } = gatesFor(
+		core,
+		policy,
+		gateInput(core, policy, 'device', state)
+	);
+	return { gates, outcomes, state };
 };
 
 /** The server envelope option's value: itself, or what its function returns. */

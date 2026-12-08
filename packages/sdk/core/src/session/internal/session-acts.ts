@@ -42,6 +42,7 @@ import {
 	ageHeld,
 	effectiveExperimentAssignment,
 	envelopeFor,
+	previewMirror,
 	recompute,
 } from './session-mirror';
 import {
@@ -65,6 +66,7 @@ import type {
 	PressFailure,
 	PressResult,
 	SaveOptions,
+	SavePreview,
 	SessionCapture,
 	SessionSlotText,
 	SubmittedDraft,
@@ -1244,4 +1246,135 @@ export const submit = async function submit(
 		notifyChoiceCommitted(core, committed, ctx, ctx.choiceMeta, observer);
 	}
 	return result;
+};
+
+/**
+ * Where `submit` would refuse `drafts` before it queues anything (a held
+ * age, a missing account, a view the expansion was chosen in that no
+ * longer stands, or a step past its window), else the scope it would
+ * build them at.
+ */
+const previewRefusal = function previewRefusal(
+	core: Core,
+	drafts: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>
+): { reason: PressFailure } | { scope: Scope } {
+	const expanding = drafts.filter(
+		(d) => classifyAction(d.action) === 'expanding'
+	);
+	const withoutAccount =
+		ctx.scope === 'known-person' && core.identityToken === null;
+	if (ageHeld(core)) {
+		return expanding.length > 0
+			? { reason: 'policy-pending' }
+			: { scope: withoutAccount ? 'device' : ctx.scope };
+	}
+	if (withoutAccount) {
+		if (expanding.length === 0) {
+			return { scope: 'device' };
+		}
+		return {
+			reason: ctx.actor.type === 'guardian' ? 'needs-guardian' : 'needs-person',
+		};
+	}
+	if (expanding.length === 0) {
+		return { scope: ctx.scope };
+	}
+	// Only the views the caller pressed in. A capture taken now would compare
+	// the session with itself, and taking it joins clears from other tabs,
+	// which recomputes the session: a dry run must change nothing.
+	const checks: readonly ViewCheck[] = ctx.views ?? [];
+	if (
+		checks.some((c) => overtaken(core, c.drafts ?? expanding, c.capture, ctx))
+	) {
+		return { reason: 'stale-view' };
+	}
+	const expired =
+		(ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt) ||
+		ctx.stepOnePending?.() === false;
+	return expired ? { reason: 'step-expired' } : { scope: ctx.scope };
+};
+
+/**
+ * The acts `submit` would queue for `drafts`, built without queueing them.
+ * Each chains on the one before it, as `submit` queues each act before it
+ * builds the next.
+ */
+const previewActs = function previewActs(
+	core: Core,
+	drafts: readonly SubmittedDraft[],
+	ctx: BuildContext
+): QueuedAct[] {
+	const built: QueuedAct[] = [];
+	for (const [index, draft] of drafts.entries()) {
+		const id = `preview-${index}`;
+		const act = buildAct(core, draft, { ...ctx, requestId: id }, true);
+		const last = built.at(-1);
+		const chains =
+			last !== undefined &&
+			draft.view === undefined &&
+			ctx.expectedRevision === undefined &&
+			(classifyAction(draft.action) !== 'restrictive' || isRestrictive(last));
+		act.command = {
+			...act.command,
+			...(chains && { expectedRevision: `pending:${last.command.requestId}` }),
+			idempotencyKey: id,
+		};
+		built.push(act);
+	}
+	return built;
+};
+
+/**
+ * What `submit` would queue for `drafts` and the gates that would leave,
+ * with nothing queued, sent or stored. It refuses where `submit` refuses
+ * before it queues anything (see `previewRefusal`) or when the batch is
+ * too large to send. It doesn't queue the GPC signal acts `submit` would
+ * queue first, and it previews the whole save at once where `submit`
+ * would wait for open acts to flush before the expansion.
+ */
+export const previewSubmit = function previewSubmit(
+	core: Core,
+	drafts: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>
+):
+	| Exclude<SavePreview, { ok: true }>
+	| Omit<Extract<SavePreview, { ok: true }>, 'has'> {
+	const policy = core.view?.policy;
+	if (policy === undefined) {
+		return { ok: false, reason: 'policy-pending' };
+	}
+	const refusal = previewRefusal(core, drafts, ctx);
+	if ('reason' in refusal) {
+		return { ok: false, reason: refusal.reason };
+	}
+	const observed = observedFor(core, ctx);
+	const buildCtx = { ...ctx, observed, scope: refusal.scope };
+	if (!draftsFitBatch(core, drafts, buildCtx, observed)) {
+		return { ok: false, reason: 'stale-view' };
+	}
+	const built = previewActs(core, drafts, {
+		...buildCtx,
+		gpc: (core.options.readGpc ?? readGpc)(),
+	});
+	const { gates, outcomes, state } = previewMirror(core, policy, built);
+	const hosted = core.transport !== null;
+	return {
+		acts: built.map((act) => {
+			const outcome = outcomes.get(act.command.idempotencyKey);
+			const effective = outcome?.effective ?? false;
+			const entry: PressedAct = {
+				action: act.command.action,
+				effective: hosted ? 'pending' : effective,
+				requestId: act.command.requestId,
+			};
+			if (!effective && outcome?.reason !== undefined) {
+				entry.localReason = outcome.reason;
+			}
+			return entry;
+		}),
+		gates,
+		ok: true,
+		state,
+	};
 };

@@ -76,7 +76,7 @@ Notice acknowledgement reads `common.acknowledge` and falls back to `common.dism
 | Key | Purpose |
 | --- | --- |
 | `consentGate.title` | Placeholder heading; `{category}` expands to the category title. |
-| `consentGate.actionButton` | Preferences button label, with the same `{category}` token. |
+| `consentGate.actionButton` | Label of the button that grants the category, with the same `{category}` token. |
 | `consentGate.policyBlocked` | Replaces the title in React and Vue with no button when strict policy excludes the category. |
 
 Legacy `frame` keys still fall back to `consentGate` with a one-time development warning. Rename `frame` to `consentGate` to clear it.

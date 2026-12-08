@@ -1,7 +1,11 @@
 import type { AllConsentNames } from '@inth/sdk/engine';
-import { forwardRef as createForwardRef } from 'react';
+import { forwardRef as createForwardRef, useCallback } from 'react';
+import type { MouseEvent } from 'react';
 
-import { useConsentGateCopy } from '~/component-hooks/use-consent-gate';
+import {
+	useConsentGateCopy,
+	useGrantConsentGateCategory,
+} from '~/component-hooks/use-consent-gate';
 import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 
@@ -11,14 +15,27 @@ import type { ConsentButtonProps } from '../shared/primitives/consent-button.mod
 const ConsentGateButton = createForwardRef<
 	HTMLButtonElement,
 	Omit<ConsentButtonProps, 'slotKey'> & { category: AllConsentNames }
->(({ children, category, className, style, ...props }, ref) => {
+>(({ children, category, className, onClick, style, ...props }, ref) => {
 	const { actionLabel: defaultText } = useConsentGateCopy(category);
+	const grant = useGrantConsentGateCategory(category);
 	const { components } = useUIConfig();
 	// The gate's slot goes on top of `button.primary`, which the button
 	// applies itself. The button's own class and style win over both.
-	const slotProps = mergeSlotProps(
+	const { onClick: slotOnClick, ...slotProps } = mergeSlotProps(
 		getSlotProps(components, 'consent-gate.button'),
 		{ className, style }
+	);
+	// The slot's handler and the button's own both run; either can call
+	// `preventDefault()` to stop the grant.
+	const handleClick = useCallback(
+		(event: MouseEvent<HTMLButtonElement>) => {
+			slotOnClick?.(event);
+			onClick?.(event);
+			if (!event.defaultPrevented) {
+				grant();
+			}
+		},
+		[grant, onClick, slotOnClick]
 	);
 
 	return (
@@ -29,7 +46,11 @@ const ConsentGateButton = createForwardRef<
 			{...slotProps}
 			{...props}
 			ref={ref}
-			action="open-consent-dialog"
+			// The gate grants its category itself, and opens the dialog only
+			// when the policy can't take that grant on its own.
+			action="set-consent"
+			performDefaultAction={false}
+			onClick={handleClick}
 			category={category}
 			data-testid="consent-gate-button"
 		>

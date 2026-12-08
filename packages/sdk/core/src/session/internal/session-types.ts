@@ -114,6 +114,26 @@ export interface PressedAct {
 }
 
 /**
+ * What a `save()` would record, worked out by `previewSave()` without
+ * recording it.
+ *
+ * @internal
+ */
+export type SavePreview =
+	| {
+			ok: true;
+			/** The acts the save would queue, as its result would report them. */
+			acts: readonly PressedAct[];
+			/** Every operation's gate once those acts are queued. */
+			gates: ReadonlyMap<OperationKey, SessionGateResult>;
+			/** `has()` once those acts are queued. */
+			has: (target: HasTarget | LegacyCondition) => boolean;
+			/** The state once those acts are queued. */
+			state: SessionState;
+	  }
+	| { ok: false; reason: PressFailure };
+
+/**
  * A two-step lift waiting for its second step (§3.4 rule 4, §10.7). Only
  * `confirm(requestId)` takes that step, within 15 minutes of the first on
  * the session clock, under the same authority.
@@ -452,6 +472,16 @@ export interface ConsentSession {
 		options?: Pick<SaveOptions, 'adapters' | 'draft' | 'view' | 'views'>
 	) => boolean;
 	save: (options?: SaveOptions) => Promise<PressResult>;
+	/**
+	 * What `save(options)` would record and the gates it would leave, with
+	 * nothing queued, sent or stored. It checks what `save()` checks before
+	 * it queues anything, except GPC signal acts it would queue first and
+	 * acts another tab queues meanwhile. It covers one `save()`, so it
+	 * can't stand in for a sequence of saves.
+	 *
+	 * @internal
+	 */
+	previewSave: (options?: SaveOptions) => SavePreview;
 	dismiss: (
 		how: 'close' | 'continue',
 		options?: Pick<PressOptions, 'source' | 'actionAt' | 'view'>

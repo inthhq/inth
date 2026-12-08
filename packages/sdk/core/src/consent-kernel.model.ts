@@ -1669,8 +1669,46 @@ export interface ConsentKernel {
 				 * @internal
 				 */
 				rightsControl?: boolean;
+				/**
+				 * `false` records only the categories in an object input: a
+				 * switch the visitor never answered stays unanswered instead of
+				 * being saved at the value the dialog would show. Defaults to
+				 * `true`, as the dialog's Save does.
+				 *
+				 * @internal
+				 */
+				includeUntouched?: false;
+				/**
+				 * `false` keeps a refused save out of `command:error`: the caller
+				 * handles the refusal itself, as the consent gate does by opening
+				 * the settings. The result still reports it.
+				 *
+				 * @internal
+				 */
+				reportRefusal?: false;
 			}
 		) => Promise<SaveResult>;
+		/**
+		 * Whether `save(input, context)` would succeed now, with nothing
+		 * recorded and no `command:error`. It runs the checks `save` runs and
+		 * previews the record it would queue against the current state. A
+		 * save that is accepted can still leave a gate closed, as when a
+		 * refusal kept from an older record covers part of a category.
+		 * `false` without a live policies session, while an external CMP owns
+		 * consent, and for an input that records an objection before a grant
+		 * of the same purpose.
+		 *
+		 * @internal
+		 */
+		canSave?: (
+			input: Exclude<SaveInput, 'all' | 'none'>,
+			context?: {
+				vendors?: Record<string, boolean>;
+				uiSource?: SaveUISource;
+				actionAt?: number;
+				includeUntouched?: false;
+			}
+		) => boolean;
 		/**
 		 * Dismiss the current notice. Only while `promptRequirement.kind === 'notice'`.
 		 *

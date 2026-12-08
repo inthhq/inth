@@ -8,7 +8,7 @@ Wrap third-party iframes or widgets in `ConsentGate` so they mount only when the
 
 ## Gate an embed behind consent
 
-Render `ConsentGate` anywhere inside `InthProvider` from the [quickstart](../quickstart), alongside `ConsentBanner` so the placeholder button can reopen it in settings:
+Render `ConsentGate` anywhere inside `InthProvider` from the [quickstart](../quickstart). Keep `ConsentBanner` mounted too: the placeholder button opens it in settings when the policy can't grant the category on its own.
 
 ```tsx title="src/product-video.tsx"
 import { ConsentGate } from '@inth/react';

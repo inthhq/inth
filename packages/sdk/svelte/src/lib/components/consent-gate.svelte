@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { AllConsentNames, HasTarget } from '@inth/sdk/engine';
+	import { grantConsentGateCategory } from '@inth/sdk/surface-actions';
 	import styles from '@inth/sdk/ui/styles/components/consent-gate';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { Snippet } from 'svelte';
@@ -49,14 +50,23 @@
 		}
 	});
 
+	// The category the gate is on: a category `target`, or `category` when
+	// there is no target. A service or operation target has none. The
+	// label, the policy check and the button's grant all read it, so the
+	// button grants the category it names.
+	const gateCategory = $derived(
+		typeof gateTarget === 'string' ? gateTarget : undefined
+	);
+
 	const translations = $derived(consent.state.copy);
 	const categoryLabel = $derived(
-		category
-			? (translations.consentTypes?.[category]?.title ?? (category as string))
+		gateCategory
+			? (translations.consentTypes?.[gateCategory]?.title ??
+					(gateCategory as string))
 			: 'required'
 	);
 	const policyBlocked = $derived.by(() => {
-		if (!category || category === 'necessary') {
+		if (!gateCategory || gateCategory === 'necessary') {
 			return false;
 		}
 		void surface?.state;
@@ -71,8 +81,8 @@
 				| undefined
 		)?.gates;
 		const gate =
-			sessionGates?.get(`purpose:${category}`) ??
-			consent.state.gates?.get(`purpose:${category}`);
+			sessionGates?.get(`purpose:${gateCategory}`) ??
+			consent.state.gates?.get(`purpose:${gateCategory}`);
 		return (
 			gate?.reasons?.some((reason) => reason.kind === 'prohibited') === true
 		);
@@ -122,6 +132,23 @@
 		})
 	);
 
+	// Grants the category alone. A gate on a service or operation `target`,
+	// or a grant the policy can't take on its own, opens the consent
+	// settings instead.
+	const grantCategory = async function grantCategory() {
+		const granted =
+			gateCategory !== undefined &&
+			(await grantConsentGateCategory(consent.kernel, gateCategory));
+		if (granted) {
+			return;
+		}
+		if (surface) {
+			surface.openSettings();
+		} else {
+			consent.state.setActiveUI('dialog');
+		}
+	};
+
 	let isMounted = $state(false);
 	let isReady = $state(false);
 
@@ -161,7 +188,9 @@
 			</div>
 			{#if !policyBlocked}
 				<ConsentButton
-					action="open-consent-dialog"
+					action="set-consent"
+					performDefaultAction={false}
+					onclick={grantCategory}
 					variant="primary"
 					mode="stroke"
 					size="small"

@@ -88,24 +88,36 @@ export class ConsentGateHarness extends ContentContainerComponentHarness {
 	}
 
 	/**
-	 * Whether the built-in placeholder offers a button that opens the
-	 * consent dialog. A strict policy that leaves the category out offers
-	 * none, since no choice can allow the content.
+	 * Whether the built-in placeholder offers its button. A policy that
+	 * prohibits the category offers none, since no choice can allow the
+	 * content.
 	 */
-	async canOpenPreferences(): Promise<boolean> {
+	async canEnable(): Promise<boolean> {
 		await this.#settle();
 		return (await this.#button()) !== null;
 	}
 
 	/**
-	 * Click the built-in placeholder's button: opens the consent dialog,
-	 * where the visitor can allow the category.
+	 * Click the built-in placeholder's button. It grants the gate's category
+	 * alone, or opens the consent dialog when the policy can't take that
+	 * grant on its own (an IAB TCF policy, or a category it doesn't offer or
+	 * has locked).
 	 *
 	 * @throws {Error} When the built-in placeholder or its button is not shown.
 	 */
-	async openPreferences(): Promise<void> {
+	async enable(): Promise<void> {
 		await this.#settle();
-		await clickAction(await this.#button(), 'consent gate', 'customize');
+		await clickAction(await this.#button(), 'consent gate', 'enable');
+	}
+
+	/** @deprecated The button grants the category. Use {@link canEnable}. */
+	canOpenPreferences(): Promise<boolean> {
+		return this.canEnable();
+	}
+
+	/** @deprecated The button grants the category. Use {@link enable}. */
+	openPreferences(): Promise<void> {
+		return this.enable();
 	}
 
 	/** The gate's text: the content's, or the placeholder's. */

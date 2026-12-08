@@ -55,9 +55,21 @@ first browser render. For gated content in the initial server HTML, use
 
 The built-in placeholder displays `consentGate.title` and a button labelled
 with `consentGate.actionButton` (replacing `{category}` with the translated
-category name). Clicking the button reopens `<inth-consent-banner>` in
-settings, so keep the banner rendered. When a policy blocks the category
-completely, the button is omitted.
+category name). Clicking the button records an explicit grant of the gate's
+category and loads the content. Every other category keeps its current
+value. A category the visitor hasn't answered stays unanswered, so a
+first-visit banner stays open until they answer it.
+
+The button opens the preference dialog instead when it can't record that one
+grant, so keep `<inth-consent-banner>` rendered. That happens on a gate with a
+`vendor`, under an IAB TCF policy, while an external consent tool manages
+consent, and when no consent session can start. It also happens when the
+policy has no switch for the category, which is the case under an opt-out
+policy, when it has locked the switch, when the category needs another answer
+too, such as a parent or guardian's consent, and when the save would be
+refused. It also opens it after a grant that leaves the content blocked, such
+as when an earlier refusal of one of the category's services still stands.
+When a policy blocks the category completely, the button is omitted.
 
 `<inth-consent-gate>` does not add its category to the preference dialog; keep
 the category in your policy scope and `consentCategories`.

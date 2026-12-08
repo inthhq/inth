@@ -21,7 +21,7 @@ Wrap the iframe in `ConsentGate` anywhere inside `InthProvider`:
 
 <include src="../../shared/examples/solid/api-video-embed.mdx" />
 
-`ConsentGate` does not create the iframe until the visitor allows `analytics`, and renders the `placeholder` in its place. `ConsentGate.Button` opens the consent dialog. If the visitor withdraws `analytics`, the iframe is removed.
+`ConsentGate` does not create the iframe until the visitor allows `analytics`, and renders the `placeholder` in its place. `ConsentGate.Button` grants `analytics`. If the visitor withdraws `analytics`, the iframe is removed.
 
 Pick the category that matches what the embed does. The example uses `analytics` for YouTube because its player tracks views. A map or chat widget usually belongs under `functionality` or `experience`. See [`ConsentGate`](/docs/frameworks/solid/components/consent-gate) for the stock placeholder and every prop.
 
