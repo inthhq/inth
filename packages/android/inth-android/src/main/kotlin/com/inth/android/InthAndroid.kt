@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.inth.android.integrations.AutomaticIntegrations
+import com.inth.android.integrations.SingularCredentials
+import com.inth.core.AutomaticIntegration
 import com.inth.core.ConsentCore
 import com.inth.core.Inth
 import com.inth.core.InthInternalApi
@@ -51,6 +54,12 @@ object InthAndroid {
 	const val META_GPP_TCF = "com.inth.GPP_TCF"
 	const val META_GPC = "com.inth.FORCE_GPC"
 	const val META_VENDORS = "com.inth.VENDORS"
+	/** Comma-separated [AutomaticIntegration] ids, such as `firebaseAnalytics,appsFlyer`. */
+	const val META_INTEGRATIONS = "com.inth.INTEGRATIONS"
+	/** Singular SDK key, for the automatic Singular integration, which initializes Singular. */
+	const val META_SINGULAR_SDK_KEY = "com.inth.SINGULAR_SDK_KEY"
+	/** Singular SDK secret, for the automatic Singular integration. */
+	const val META_SINGULAR_SDK_SECRET = "com.inth.SINGULAR_SDK_SECRET"
 
 	@Volatile
 	private var foregroundObserver: InthForegroundObserver? = null
@@ -192,7 +201,25 @@ object InthAndroid {
 		// project is still unclaimed: log it once (a debug or preview build), never block consent.
 		core.warnWhileUnclaimed { Log.w(TAG, it) }
 		registerObservers(appContext, executor, observeForeground, observeReachability)
+		// Vendor SDKs listed in the configuration are connected without app code. A missing
+		// SDK logs a warning and is skipped; nothing here stops consent from starting.
+		AutomaticIntegrations.start(appContext, core, config.automaticIntegrations) { singularCredentials(appContext) }
 		return core
+	}
+
+	private fun singularCredentials(context: Context): SingularCredentials? {
+		val bundle = try {
+			context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA).metaData
+		} catch (error: PackageManager.NameNotFoundException) {
+			null
+		}
+		return singularCredentials { key -> InthManifestValue.raw(bundle, key) }
+	}
+
+	internal fun singularCredentials(read: (String) -> Any?): SingularCredentials? {
+		val key = InthManifestValue.string(read(META_SINGULAR_SDK_KEY)) ?: return null
+		val secret = InthManifestValue.string(read(META_SINGULAR_SDK_SECRET)) ?: return null
+		return SingularCredentials(key, secret)
 	}
 
 	private fun startLegacy(
@@ -231,7 +258,8 @@ object InthAndroid {
 	private fun alreadyInstalled(config: NativeConfig): ConsentCore? {
 		val existing = Inth.current ?: return null
 		if (existing.config.backendUrl != config.backendUrl || existing.config.iab != config.iab ||
-			existing.config.consentCategories != config.consentCategories || existing.config.gpp != config.gpp
+			existing.config.consentCategories != config.consentCategories || existing.config.gpp != config.gpp ||
+			existing.config.automaticIntegrations != config.automaticIntegrations
 		) {
 			Log.w(TAG, "Inth is already installed; this install's configuration is ignored. Call Inth.uninstall() first to change it.")
 		}
@@ -372,8 +400,36 @@ object InthAndroid {
 				},
 				detectedGpc = InthManifestValue.boolean(read(META_GPC)),
 				gpp = declaredGpp(read),
+				automaticIntegrations = declaredIntegrations(read(META_INTEGRATIONS)),
 			),
 		)
+	}
+
+	/** Unknown ids already reported, so each is logged once per process. */
+	private val reportedUnknownIntegrations = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+	/**
+	 * Parse `com.inth.INTEGRATIONS`: comma-separated [AutomaticIntegration] ids, matched
+	 * exactly, spaces trimmed. An unknown id is logged once and ignored.
+	 */
+	internal fun declaredIntegrations(
+		raw: Any?,
+		warn: (String) -> Unit = { Log.w(TAG, it) },
+	): Set<AutomaticIntegration> {
+		val text = InthManifestValue.string(raw) ?: return emptySet()
+		val declared = LinkedHashSet<AutomaticIntegration>()
+		for (entry in text.split(',').map { it.trim() }.filter { it.isNotEmpty() }) {
+			val integration = AutomaticIntegration.fromId(entry)
+			if (integration != null) {
+				declared += integration
+			} else if (reportedUnknownIntegrations.add(entry)) {
+				warn(
+					"$META_INTEGRATIONS names an unknown integration, \"$entry\", which is ignored. " +
+						"Known ids: ${AutomaticIntegration.entries.joinToString { it.id }}.",
+				)
+			}
+		}
+		return declared
 	}
 
 	internal fun declaredGpp(read: (String) -> Any?): GppOptions? {

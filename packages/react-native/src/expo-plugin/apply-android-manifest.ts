@@ -113,6 +113,14 @@ export const buildMetaDataPairs = function buildMetaDataPairs(
 	if (params.forceGPC) {
 		pairs.push({ name: ANDROID_META.forceGpc, value: 'true' });
 	}
+	// The comma-separated spelling `InthAndroid.declaredIntegrations` parses. No
+	// key means no automatic integration.
+	if (params.integrations.length > 0) {
+		pairs.push({
+			name: ANDROID_META.integrations,
+			value: params.integrations.join(','),
+		});
+	}
 	// `InthAndroid.declaredGpp` reads these. Absent keys leave GPP off, and an
 	// absent option keeps the core's default.
 	if (params.gpp !== null) {
@@ -256,7 +264,9 @@ export const applyAndroidManifest = function applyAndroidManifest(
 			(item) =>
 				!RETIRED_ANDROID_META_KEYS.includes(item.$['android:name']) &&
 				item.$['android:name'] !== ANDROID_META.dryRun &&
-				item.$['android:name'] !== ANDROID_META.allowUnclaimedSandbox
+				item.$['android:name'] !== ANDROID_META.allowUnclaimedSandbox &&
+				// Owned too: a removed `integrations` option must stop connecting vendors.
+				item.$['android:name'] !== ANDROID_META.integrations
 		);
 	}
 
