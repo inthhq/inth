@@ -180,6 +180,6 @@ Check Firebase debug logs and Google Mobile Ads Ad Inspector on a test device. T
 
 ### New vendors or providers get no consent
 
-**Cause.** A vendor or Additional Consent provider you add to your policy later was not shown to users who already saved a choice. Their saved choice gives it no consent until they review the list and save again.
+**Cause.** A vendor or Additional Consent provider you add to your policy later was not shown to users who already saved a choice. Their saved choice gives it no consent.
 
-**Fix.** Keep a Privacy settings entry point on every page and screen so users can review the new list. Check the new vendor in a fresh session before you rely on its consent.
+**Fix.** In iOS and Android apps, Inth asks again on its own when the vendor disclosure changes: a vendor is added or removed, purposes or legal bases change, or the TCF policy version changes. A new vendor list version with the same content does not ask again. A change to Additional Consent providers does not ask again either; providers no longer disclosed lose their consent, and new ones get none until the user saves again. Keep a Privacy settings entry point on every page and screen so users can review the list at any time, and check a new vendor in a fresh session before you rely on its consent.
