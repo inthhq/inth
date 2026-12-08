@@ -1,6 +1,6 @@
 # Inth GTM community template
 
-`template.tpl` is the Inth Consent Management tag template for the Google Tag
+`template.tpl` is the Inth CMP tag template for the Google Tag
 Manager Community Template Gallery. It loads the `@inth/sdk` script-tag
 build and forwards Inth's permissions to Google Consent Mode through the
 existing `window.inth` queue.
@@ -28,7 +28,7 @@ the real sandbox.
 
 The gallery reads templates from a public GitHub repository with
 `template.tpl`, `metadata.yaml` and a `LICENSE` at its root.
-[`inthhq/c15t-gtm-template`](https://github.com/inthhq/c15t-gtm-template) is
+[`inthhq/inth-gtm-template`](https://github.com/inthhq/inth-gtm-template) is
 that repository. Keep it as a copy of this directory:
 
 1. Copy `template.tpl` and the root `LICENSE` into the mirror repository and
