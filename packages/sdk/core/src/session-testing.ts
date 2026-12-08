@@ -376,6 +376,12 @@ export interface SessionTestingTransportOptions {
 	presentation?: SessionTestingPresentation;
 	/** Clock for test responses. Defaults to `Date.now`. */
 	now?: () => number;
+	/**
+	 * Languages the transport serves stock wording in, such as
+	 * `['en', 'de', 'ar']`. A session that asks for one of them gets its
+	 * wording; any other language gets English. Defaults to `['en']`.
+	 */
+	languages?: readonly string[];
 }
 
 // Re-exported for `@inth/sdk/testing`. Session code imports it from
@@ -428,10 +434,18 @@ export const createSessionTestingTransport =
 					? (options.territory ?? 'DE')
 					: (territoryOverride ?? 'DE');
 			const first = resolve(artifact, { age, at, place });
+			// English, plus the requested language's stock wording when the
+			// transport offers it, so a language switch shows translated copy.
+			// Any other language keeps English slots, as before.
+			const language = query.lang ?? 'en';
+			const languages =
+				language !== 'en' && options.languages?.includes(language)
+					? ['en', language]
+					: ['en'];
 			const templates = policyTemplateSet({
 				artifact,
 				languageDefault: 'en',
-				languages: ['en'],
+				languages,
 				place,
 				policy: first,
 				vendors: [
@@ -450,7 +464,6 @@ export const createSessionTestingTransport =
 				templateSet: templates,
 			});
 			const templateSet = resolved.templateSet ?? templateSetHash(templates);
-			const language = query.lang ?? 'en';
 			const slots = (
 				templates.languages[language] ??
 				templates.languages.en ??
@@ -542,7 +555,7 @@ export const createSessionTestingTransport =
 				wording: {
 					default: 'en',
 					language,
-					offer: ['en'],
+					offer: languages,
 					placeholders: {},
 					slots,
 					templateSet,
