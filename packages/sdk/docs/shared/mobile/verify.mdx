@@ -69,6 +69,88 @@ For apps using [IAB](/docs/frameworks/react-native/iab), compare purpose, vendor
 
 Verify your exact ad and mediation SDK versions actually read the signals and change network behavior; a valid TC String alone does not confirm SDK compliance.
 
+</section>
+
+<section id="google">
+
+## Check Google signals
+
+If your app uses [Firebase Analytics](/docs/integrations/firebase-analytics) or [AdMob](/docs/integrations/admob), check what Google's SDKs received from Inth. Use a test device and Google's own tools. [Google requirements](/docs/integrations/google-requirements) explains what Google expects.
+
+</section>
+
+<section id="firebase-swift">
+
+### Check Firebase consent on iOS
+
+1. In Xcode, edit the scheme and add `-FIRAnalyticsVerboseLoggingEnabled` under **Arguments Passed On Launch**, as Firebase's [event logging guide](https://firebase.google.com/docs/analytics/events?platform=ios) shows.
+2. Launch with no saved choice. In the Xcode debug console, find the lines for `ad_storage`, `analytics_storage`, `ad_user_data` and `ad_personalization`. Google's [consent guide](https://developers.google.com/tag-platform/security/guides/app-consent?platform=ios) shows the format, such as `ad_storage is granted.` All four are denied before a choice.
+3. Grant `analytics` only. `analytics_storage` becomes granted and the three ad types stay denied.
+4. Grant `marketing`. `ad_storage`, `ad_user_data` and `ad_personalization` become granted. Withdraw it and confirm they return to denied.
+5. To see events arrive in the Firebase console, add `-FIRDebugEnabled` and open [DebugView](https://firebase.google.com/docs/analytics/debugview). Debug mode stays on until you launch with `-FIRDebugDisabled`.
+
+</section>
+
+<section id="firebase-android">
+
+### Check Firebase consent on Android
+
+1. Turn on verbose logging with the commands from Firebase's [event logging guide](https://firebase.google.com/docs/analytics/events?platform=android):
+
+   ```sh
+   adb shell setprop log.tag.FA VERBOSE
+   adb shell setprop log.tag.FA-SVC VERBOSE
+   adb logcat -v time -s FA FA-SVC
+   ```
+
+2. Launch with no saved choice. In logcat, find the message that starts with `Setting consent`. Google's [consent guide](https://developers.google.com/tag-platform/security/guides/app-consent?platform=android) shows the format, such as `Setting consent, ... AD_STORAGE=granted`. All four types are denied before a choice.
+3. Grant `analytics` only. `ANALYTICS_STORAGE` becomes granted and the three ad types stay denied.
+4. Grant `marketing`. `AD_STORAGE`, `AD_USER_DATA` and `AD_PERSONALIZATION` become granted. Withdraw it and confirm they return to denied.
+5. To see events arrive in the Firebase console, run `adb shell setprop debug.firebase.analytics.app <package name>` and open [DebugView](https://firebase.google.com/docs/analytics/debugview). Turn it off with `adb shell setprop debug.firebase.analytics.app .none.`.
+
+</section>
+
+<section id="ad-inspector">
+
+### Check Google Mobile Ads with Ad Inspector
+
+Google Mobile Ads Ad Inspector shows the privacy signals sent with each ad request. It "launches only on *test devices*" ([iOS](https://developers.google.com/admob/ios/ad-inspector), [Android](https://developers.google.com/admob/android/ad-inspector)). Open it with the gesture you chose in the AdMob UI, or from code:
+
+</section>
+
+<section id="ad-inspector-swift">
+
+```swift
+MobileAds.shared.presentAdInspector(from: viewController) { error in
+    // error is non-nil if Ad Inspector closed because of an error.
+}
+```
+
+</section>
+
+<section id="ad-inspector-android">
+
+```kotlin
+MobileAds.openAdInspector(context) { error ->
+    // error is non-null if Ad Inspector closed because of an error.
+}
+```
+
+</section>
+
+<section id="ad-inspector-checks">
+
+Then follow Google's guide to troubleshoot privacy settings on [iOS](https://developers.google.com/admob/ios/ad-inspector/troubleshoot-privacy-settings) or [Android](https://developers.google.com/admob/android/ad-inspector/troubleshoot-privacy-settings):
+
+1. Tap a request in **SDK request log**, then select **Privacy signals**. Compare `IABTCF_gdprApplies`, `IABTCF_TCString` and `IABTCF_AddtlConsent` with the values Inth saved.
+2. Open the **Privacy** tab. It shows the name and ID of the CMP that wrote the TC String.
+3. Look for partners marked **Missing**: an ad partner configured in mediation, but not in the TC or AC string. Add them to your IAB policy or remove them from mediation.
+4. Reject all and load a new ad. The TC String in the next request shows no Purpose 1 consent, and Google serves limited ads.
+
+</section>
+
+<section id="accessibility">
+
 ## Check accessibility and layout
 
 </section>

@@ -108,6 +108,14 @@ Never bypass a missing banner by disabling Inth or granting all categories. Unre
 
 **Confirm.** Reload in a private window with **Disable cache** on; optional vendor domains stay absent until allowed.
 
+## Google ads or Consent Mode signals look wrong
+
+**Cause.** Google sees missing or late consent: a Google snippet loads before Inth, `consent` `default` arrives after `config`, the IAB policy leaves out Purpose 1 or Google (vendor `755`), or it lists no Additional Consent providers.
+
+**Fix.** Follow [Fix common Google consent problems](/docs/integrations/google-requirements#fix-common-google-consent-problems) for the cause you see.
+
+**Confirm.** In Tag Assistant, `consent` `default` appears before `config`, and `__tcfapi('getTCData', 2, console.log)` returns your `tcString` and `addtlConsent`.
+
 ## Saved choices disappear on reload
 
 **Cause.** `persistence: false` is set, the browser blocks storage (sandboxed iframe or strict privacy mode), the origin/subdomain changed between visits, or the policy updated since the visitor chose.

@@ -111,10 +111,12 @@ window.__tcfapi('getTCData', 2, (data, success) => {
 });
 ```
 
-### Ask Google to list your CMP ID
+### Which CMP creates the AC string
 
-Google accepts AC strings only from a CMP registered with IAB Europe, using
-its own CMP ID. It lists the CMPs it has certified on its
-[Additional Consent page](https://support.google.com/admanager/answer/9681920).
-Ask Google to list your CMP ID through its CMP intake form before you rely on
-the AC string in production.
+Google's [Additional Consent technical specification](https://support.google.com/admanager/answer/9681920)
+says "An AC string may only be created by an IAB Europe TCF-registered CMP
+using its assigned CMP ID number". With a hosted Inth project, Inth creates the
+AC string under its CMP ID, 490, next to the TC String. Do not build AC strings
+in your own code or let a vendor build them. See
+[Google requirements](/docs/integrations/google-requirements) for what else
+Google checks.

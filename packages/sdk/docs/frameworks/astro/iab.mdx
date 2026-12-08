@@ -10,9 +10,8 @@ Use IAB TCF when your site works with advertising vendors that read a TC
 String. You need:
 
 - An Inth project whose policy for the relevant regions uses the `iab` model.
-- A CMP ID. IAB Europe assigns one when a company registers as a CMP at
-  [register.consensu.org/CMP](https://register.consensu.org/CMP). Every TC
-  String names the CMP that wrote it, so use the ID your company registered.
+- A CMP ID. Every TC String names the CMP that wrote it. With a hosted Inth
+  project, that is Inth, under CMP ID 490. See [Which CMP ID to use](#which-cmp-id-to-use).
 
 `@inth/astro` includes the IAB code, so there is nothing else to
 install.
@@ -26,8 +25,8 @@ Add `iab` to the integration options from the
 inth({ iab: { cmpId: 123 } });
 ```
 
-Replace `123` with your registered CMP ID. A hosted backend can supply the CMP
-ID through `/v1/consent/init`, so `cmpId` is optional when your Inth project has one.
+Replace `123` with `490` for a hosted Inth project. Your project also supplies
+the CMP ID through `/v1/consent/init`, so `cmpId` is optional there.
 The integration inlines the IAB banner's rules once per page. Its preference
 center rules load before the IAB dialog opens, so there is no IAB stylesheet
 request before the page's first paint. Tailwind CSS 3 sites use the full
@@ -48,7 +47,7 @@ as opt-in.
 
 | Option | Effect |
 | --- | --- |
-| `cmpId` | Your registered CMP ID |
+| `cmpId` | The CMP ID written into the TC String: `490` for a hosted Inth project |
 | `cmpVersion` | The CMP version `__tcfapi` reports |
 | `vendors` | Limits the vendor list to these vendor IDs |
 | `publisherCountryCode` | Publisher country written into the TC String |

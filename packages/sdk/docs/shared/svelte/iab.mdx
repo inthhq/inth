@@ -3,12 +3,10 @@
 ## Before you turn on IAB TCF
 
 Use IAB TCF when your ad partners require a TC String. It needs an IAB policy
-in your Inth project and a CMP ID. IAB Europe assigns a CMP ID to a company
-when it registers as a CMP
-([register.consensu.org/CMP](https://register.consensu.org/CMP)). Every TC
-String names the CMP that wrote it, so an ID you did not register attributes
-your visitors' consent to someone else. Example CMP IDs in Inth demos are not
-production configuration.
+in your Inth project and a CMP ID. Every TC String names the CMP that wrote
+it. With a hosted Inth project, that is Inth, under CMP ID 490. See
+[Which CMP ID to use](#which-cmp-id-to-use). Example CMP IDs in Inth demos are not production
+configuration.
 
 `@inth/svelte` loads the TCF add-on from `@inth/sdk/iab`, which it installs as a
 dependency. The add-on is a separate chunk that apps without IAB never
@@ -17,8 +15,8 @@ download.
 ## Add the IAB components
 
 Turn IAB on with the provider's `iab` prop, keeping your existing mode or `state`,
-`scripts` and other props. `registeredCmpId` stands for the number IAB Europe
-assigned to your company. The standard and IAB components add their styles
+`scripts` and other props. `registeredCmpId` stands for `490` with a hosted
+Inth project. The standard and IAB components add their styles
 automatically:
 
 {/* example: fragment */}
@@ -51,7 +49,7 @@ explains when to use that option.
 
 | `iab` option | Purpose |
 | --- | --- |
-| `cmpId` | Your registered CMP ID. A hosted backend can supply it instead. |
+| `cmpId` | The CMP ID written into the TC String: `490` for a hosted Inth project, which can also supply it. |
 | `vendors` | Limit the Global Vendor List to these vendor IDs. |
 | `customVendors` | Vendors outside the IAB list, with their purposes and data use. |
 | `publisherRestrictions` | Override how vendors may use a purpose. See below. |
