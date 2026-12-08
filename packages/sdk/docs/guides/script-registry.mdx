@@ -1,0 +1,97 @@
+---
+title: Script Registry
+description: Enable Dashboard script loading (remoteScripts) and verified registry script copies (experimentalScriptRegistry) in Inth web SDKs.
+group: guides
+experimental: true
+---
+
+Configure the two sides of Script Registry in any Inth web SDK: **loading** Dashboard-managed vendor scripts (`remoteScripts`) and **securing** vendor scripts with verified copies from your Inth project address (`experimentalScriptRegistry`).
+
+Both options are independent, read once at startup, and accepted by every Inth web framework package.
+
+| Side | SDK option | Default | What it does |
+| --- | --- | --- | --- |
+| **Loading** | `remoteScripts` | `false` on npm; `true` on `inth.js` | Loads supported `@inth/integrations` scripts configured in the Dashboard alongside `scripts`, gated by consent. |
+| **Securing** | `experimentalScriptRegistry` | `false` | Loads `@inth/integrations` scripts from your project's checked copies with Subresource Integrity and release signatures. |
+
+## Enable Dashboard script loading (`remoteScripts`)
+
+Set `remoteScripts: true` where you initialize Inth to load scripts added in the Dashboard without deploying code:
+
+{/* example: fragment */}
+
+```ts
+createConsentRuntime({
+	projectUrl: 'https://your-project.inth.app',
+	scripts,
+	remoteScripts: true,
+});
+```
+
+| Framework | Configuration |
+| --- | --- |
+| React, Next.js, TanStack Start | `<InthProvider options={{ projectUrl, remoteScripts: true }}>` |
+| Vue | `app.use(inth, { projectUrl, remoteScripts: true })` |
+| Nuxt | `inth: { projectUrl, remoteScripts: true }` in `nuxt.config.ts` |
+| Svelte, SvelteKit | `<InthProvider options={{ projectUrl, remoteScripts: true }}>` |
+| Angular | `provideInth({ projectUrl, remoteScripts: true })` |
+| Astro | `inth({ projectUrl, remoteScripts: true })` in `astro.config.mjs` |
+| JavaScript (`@inth/sdk`) | `init({ projectUrl, remoteScripts: true })` or `createConsentRuntime({ projectUrl, remoteScripts: true })` |
+| Plain HTML (`inth.js`) | On by default; set `data-remote-scripts="false"` or `inth.push(['config', { remoteScripts: false }])` to opt out |
+
+- **Code wins.** A script declared in `scripts` for the same integration overrides the Dashboard entry.
+- **Custom runtimes.** When using `createConsentRuntimeWith`, pass `loadManifestRuntime` from `@inth/sdk/runtime` (already included in `defaultRuntimeModules` and `onDemandRuntimeModules`). Without it, `remoteScripts` logs a development warning and loads nothing.
+- **Deferred boot.** On pages with `remoteScripts: true` and no local `scripts`, the SDK boots the consent engine immediately whenever a Dashboard-listed script may run under the active policy.
+
+## Enable verified registry copies (`experimentalScriptRegistry`)
+
+<Callout type="warn">
+  Check each vendor's terms of service before enabling
+  `experimentalScriptRegistry`. Securing a script caches a copy of the vendor's
+  JavaScript and serves it from your Inth project address instead of the
+  vendor's servers, which some vendors prohibit in their terms of service.
+  Using `remoteScripts` alone loads scripts directly from each vendor's servers.
+</Callout>
+
+Set `experimentalScriptRegistry: true` in the same options object (or pass both `remoteScripts: true` and `experimentalScriptRegistry: true` together):
+
+{/* example: fragment */}
+
+```ts
+createConsentRuntime({
+	projectUrl: 'https://your-project.inth.app',
+	scripts,
+	remoteScripts: true,
+	experimentalScriptRegistry: true,
+});
+```
+
+Pass an options object to customize signature verification:
+
+{/* example: fragment */}
+
+```ts
+createConsentRuntime({
+	projectUrl: 'https://your-project.inth.app',
+	scripts,
+	experimentalScriptRegistry: {
+		requireSignatures: true,
+		signingKeys: 'production',
+	},
+});
+```
+
+- **Local overrides win.** Entries in `scriptLoader.sources` override the registry list and apply without waiting for `/v1/consent/init`.
+- **No silent downgrade.** If a registry copy fails its integrity check or HTTP fetch, Inth calls `onError` and does not fall back to the vendor URL.
+- **Init failure fallback.** Inth remembers the last received registry list in `localStorage` for up to 7 days (disabled when `persistence: false`).
+
+See the [script registry reference](/docs/frameworks/javascript/script-registry) for wire schemas, algorithm-agile signature verification, secondary file pinning, `refuseIfSet` guards, and Content Security Policy rules.
+
+## Verify in DevTools Network
+
+Open your production build in a private window with DevTools **Network** open:
+
+1. Before a choice under an opt-in policy, confirm optional Dashboard and local scripts make zero requests.
+2. Grant the script's category.
+3. With `remoteScripts: true` only, confirm the Dashboard script loads from its vendor URL.
+4. With `experimentalScriptRegistry: true`, confirm secured scripts load from `https://your-project.inth.app/scripts/...` with `integrity` and `crossorigin="anonymous"` on the `<script>` element.
