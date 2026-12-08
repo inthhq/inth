@@ -15,8 +15,10 @@ import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import {
 	buildBannerRevealScript,
 	buildColorSchemeScript,
+	buildHostedPrefetchScript,
 	buildLocalsBootJSON,
 	buildPolicyAppearanceCSS,
+	buildStaticBannerRevealScript,
 	buildThemeCSS,
 	buildConfigJSON,
 	EARLY_CONSENT_TAP_SCRIPT,
@@ -76,8 +78,14 @@ const baseTheme = applyExperimentTheme(
 );
 const nonce = nonceProp ?? inth.nonce;
 
+const isStaticBanner =
+	envelope === undefined &&
+	inth.firstPaint === null &&
+	Boolean(inth.staticBanner);
 let effectivePaint: AstroFirstPaint | null =
-	envelope === undefined ? inth.firstPaint : envelope;
+	envelope === undefined
+		? (inth.firstPaint ?? inth.staticBanner?.firstPaint ?? null)
+		: envelope;
 
 const policyAppearance = effectivePaint?.view?.policy.appearance;
 const theme = mergePolicyAppearanceTheme(baseTheme, policyAppearance);
@@ -115,7 +123,7 @@ if (
 
 const sessionModel = effectivePaint
 	? resolveSessionPromptModel({
-			branding: inth.branding,
+			branding: isStaticBanner ? inth.staticBanner?.branding : inth.branding,
 			classNames: sessionPromptClassNames,
 			hostname: Astro.url.hostname,
 			options: promptOptions,
@@ -128,6 +136,10 @@ const sessionModel = effectivePaint
 const shouldRender = sessionModel?.session.banner === true;
 const hidden = inth.prerendered && !force && envelope === undefined;
 const emitConfig = markConfigEmitted(Astro.locals);
+const prefetchScript =
+	emitConfig && inth.prerendered
+		? buildHostedPrefetchScript(inth.options)
+		: '';
 const colorSchemeScript = emitConfig
 	? buildColorSchemeScript(inth.options.colorScheme)
 	: '';
@@ -136,8 +148,22 @@ const policyAppearanceCSS =
 		? buildPolicyAppearanceCSS(policyAppearance, inth.options.colorScheme)
 		: '';
 const themeCSS = emitConfig ? buildThemeCSS(baseTheme) : '';
-const earlyTaps = shouldRender && !hidden && !inth.prerendered;
+const earlyTaps =
+	(shouldRender && !hidden && !inth.prerendered) ||
+	(shouldRender && isStaticBanner);
 ---
+
+{
+	prefetchScript && (
+		<script
+			is:inline
+			id="inth-consent-prefetch"
+			data-inth-inline
+			nonce={nonce}
+			set:html={prefetchScript}
+		/>
+	)
+}
 
 {
 	emitConfig && colorSchemeScript && (
@@ -230,7 +256,18 @@ const earlyTaps = shouldRender && !hidden && !inth.prerendered;
 
 {
 	sessionModel && (
-		<Fragment set:html={renderSessionPromptHTML(sessionModel, hidden)} />
+		<Fragment
+			set:html={renderSessionPromptHTML(
+				sessionModel,
+				hidden,
+				isStaticBanner && inth.staticBanner
+					? {
+							promptHash: inth.staticBanner.policyHash,
+							staticBanner: true,
+						}
+					: undefined
+			)}
+		/>
 	)
 }
 
@@ -240,16 +277,17 @@ const earlyTaps = shouldRender && !hidden && !inth.prerendered;
 			is:inline
 			data-inth-inline
 			nonce={nonce}
-			set:html={buildBannerRevealScript(
-				inth.options.storageConfig,
-				'consent-banner'
-			)}
+			set:html={
+				isStaticBanner && inth.staticBanner
+					? buildStaticBannerRevealScript(
+							inth.staticBanner,
+							inth.options.storageConfig
+						)
+					: buildBannerRevealScript(
+							inth.options.storageConfig,
+							'consent-banner'
+						)
+			}
 		/>
 	)
 }
-
-<script>
-	import { attachBannerActions } from '@inth/astro/client';
-
-	attachBannerActions();
-</script>

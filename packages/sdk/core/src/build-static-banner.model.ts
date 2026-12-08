@@ -9,12 +9,7 @@
 import { join } from 'node:path';
 
 import type { ConsentManifest, InitOutput } from '@inth/sdk-schema/types';
-import type { V3InitOutput, V3Manifest } from '@inth/sdk-schema/v3';
-import {
-	expandManifestWording,
-	resolveManifestWordingLanguage,
-	V3_FALLBACK_TERRITORY,
-} from '@inth/sdk-schema/v3-wire';
+import type { V3Manifest } from '@inth/sdk-schema/v3';
 
 import type { FirstPaintPayload } from './consent-kernel.model';
 import {
@@ -24,8 +19,8 @@ import {
 	staticBannerCopyHash,
 } from './libs/static-banner.model';
 import { storedChoiceNames } from './libs/storage-keys';
-import { firstPaintPayload, resolveFirstPaint } from './session/server';
-import type { V2Transport } from './session/transport';
+import { firstPaintPayload } from './session/server';
+import { resolveV3StaticBannerFirstPaint } from './session/static-banner';
 import { resolveManifestInit } from './transports/manifest-cache';
 
 /** A stylesheet from `@inth/sdk/ui/styles/sheets/*`. */
@@ -288,39 +283,6 @@ export const renderStaticBannerHtml = function renderStaticBannerHtml(
 };
 
 /**
- * Candidate policies in a schema-3 manifest ordered by how many non-fallback
- * territory rows in `manifest.table` map to each hash, so the most common
- * choice policy (such as `europe-opt-in`) is rendered into `index.html`.
- */
-const rankedV3Policies = function rankedV3Policies(manifest: V3Manifest) {
-	const counts = new Map<string, number>();
-	const sampleTerritory = new Map<string, string>();
-	for (const [territory, , hash] of manifest.table) {
-		if (territory === V3_FALLBACK_TERRITORY) {
-			continue;
-		}
-		counts.set(hash, (counts.get(hash) ?? 0) + 1);
-		if (!sampleTerritory.has(hash)) {
-			sampleTerritory.set(hash, territory);
-		}
-	}
-	return Object.values(manifest.policies)
-		.filter((policy) => policy.settings.firstLayerFloor === 'choice')
-		.sort((left, right) => {
-			const leftActive = left.coverage.status === 'active' ? 1 : 0;
-			const rightActive = right.coverage.status === 'active' ? 1 : 0;
-			if (leftActive !== rightActive) {
-				return rightActive - leftActive;
-			}
-			return (counts.get(right.hash) ?? 0) - (counts.get(left.hash) ?? 0);
-		})
-		.map((policy) => ({
-			policy,
-			territory: sampleTerritory.get(policy.hash) ?? null,
-		}));
-};
-
-/**
  * Renders the stock banner for the primary choice policy in a schema-3
  * manifest, hidden, followed by the schema-3 reveal script that shows it
  * when the page's prefetched `/v1/consent/init` answers with the same policy,
@@ -333,96 +295,40 @@ export const renderV3StaticBannerHtml = async function renderV3StaticBannerHtml(
 	manifest: V3Manifest,
 	options: { language: string; storageKey?: string }
 ): Promise<StaticBanner | undefined> {
-	const resolvedLang = resolveManifestWordingLanguage(
-		manifest.wording,
-		options.language
-	);
-	const wording = expandManifestWording(
-		manifest.wording,
-		manifest.wording.templateSet,
-		resolvedLang
-	);
-	if (!wording) {
+	const candidate = await resolveV3StaticBannerFirstPaint(manifest, {
+		language: options.language,
+	});
+	if (!candidate) {
 		return undefined;
 	}
-	const branding = manifest.branding ?? 'inth';
-	const issuedAtMs = Date.parse(manifest.issuedAt);
-	const now = Number.isFinite(issuedAtMs) ? issuedAtMs : Date.now();
-	const candidates = await Promise.all(
-		rankedV3Policies(manifest).map(async ({ policy, territory }) => {
-			const view: V3InitOutput = {
-				ageBounds: manifest.ageBounds,
-				artifact: manifest.artifact,
-				branding,
-				envelopeInputs: manifest.envelopeInputs,
-				policy: {
-					...policy,
-					coverage:
-						policy.coverage.status === 'active'
-							? { ...policy.coverage, territory }
-							: policy.coverage,
-				},
-				resolution: {
-					age: { input: 'unknown', source: 'none' },
-					at: manifest.issuedAt,
-					packs: [],
-					place: { source: 'cdn', territory },
-					registration: 'none',
-				},
-				schema: 3,
-				scriptRegistry: manifest.scriptRegistry,
-				serverTime: manifest.issuedAt,
-				wording,
-			};
-			const transport: V2Transport = {
-				commands: () => Promise.reject(new Error('unused')),
-				init: () => Promise.resolve(view),
-				state: () => Promise.reject(new Error('unused')),
-			};
-			try {
-				const resolved = await resolveFirstPaint({
-					headers: {},
-					now,
-					transport,
-				});
-				return { paint: firstPaintPayload(resolved), policy };
-			} catch {
-				return undefined;
-			}
-		})
+	const markup = renderer.renderStaticBanner(
+		firstPaintPayload(candidate.paint)
 	);
-	for (const candidate of candidates) {
-		if (!candidate || candidate.paint.firstLayer !== 'choice') {
-			continue;
-		}
-		const markup = renderer.renderStaticBanner(candidate.paint);
-		if (!markup) {
-			continue;
-		}
-		const script = buildV3StaticBannerScript(
-			{
-				branding: branding ?? null,
-				language: wording.language,
-				policy: candidate.policy.hash,
-				templateSet: wording.templateSet,
-			},
-			storedNames(options.storageKey)
-		);
-		// The build-time static banner does not know app-level `consentCategories`
-		// overrides that narrow settings switches and change the envelope hash,
-		// while the reveal script verifies the exact `policy.hash`, `templateSet`,
-		// `language`, and `branding` from `/v1/consent/init`. Stamp `data-prompt`
-		// with `policy.hash` so early taps replay when the live banner mounts.
-		const staticMarkup = markup.replace(
-			/\bdata-prompt="[^"]*"/u,
-			`data-prompt="${candidate.policy.hash}"`
-		);
-		return {
-			html: `<div ${STATIC_BANNER_ATTR} hidden>${staticMarkup}</div><script>${script}</script>`,
-			policyId: candidate.policy.hash,
-		};
+	if (!markup) {
+		return undefined;
 	}
-	return undefined;
+	const script = buildV3StaticBannerScript(
+		{
+			branding: candidate.branding ?? null,
+			language: candidate.language,
+			policy: candidate.policyHash,
+			templateSet: candidate.templateSet,
+		},
+		storedNames(options.storageKey)
+	);
+	// The build-time static banner does not know app-level `consentCategories`
+	// overrides that narrow settings switches and change the envelope hash,
+	// while the reveal script verifies the exact `policy.hash`, `templateSet`,
+	// `language`, and `branding` from `/v1/consent/init`. Stamp `data-prompt`
+	// with `policy.hash` so early taps replay when the live banner mounts.
+	const staticMarkup = markup.replace(
+		/\bdata-prompt="[^"]*"/u,
+		`data-prompt="${candidate.policyHash}"`
+	);
+	return {
+		html: `<div ${STATIC_BANNER_ATTR} hidden>${staticMarkup}</div><script>${script}</script>`,
+		policyId: candidate.policyHash,
+	};
 };
 
 /**

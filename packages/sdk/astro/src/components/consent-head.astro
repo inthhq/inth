@@ -10,6 +10,7 @@ import { applyExperimentTheme } from '@inth/sdk/engine';
 import {
 	browserReadPreloads,
 	buildColorSchemeScript,
+	buildHostedPrefetchScript,
 	buildPolicyAppearanceCSS,
 	buildThemeCSS,
 	buildConfigJSON,
@@ -31,12 +32,17 @@ const shouldEmit = inth !== undefined && markConfigEmitted(Astro.locals);
 const readPreloads = shouldEmit
 	? browserReadPreloads(inth.options, inth.config)
 	: [];
+const prefetchScript =
+	shouldEmit && inth.prerendered
+		? buildHostedPrefetchScript(inth.options)
+		: '';
 const colorSchemeScript = shouldEmit
 	? buildColorSchemeScript(inth.options.colorScheme)
 	: '';
+const appearanceSource = inth?.firstPaint ?? inth?.staticBanner?.firstPaint;
 const policyAppearanceCSS = shouldEmit
 	? buildPolicyAppearanceCSS(
-			inth.firstPaint?.view?.policy.appearance,
+			appearanceSource?.view?.policy.appearance,
 			inth.options.colorScheme
 		)
 	: '';
@@ -61,6 +67,18 @@ const themeCSS = shouldEmit
 			data-astro-transition-persist={`inth-read:${encodeURIComponent(href)}`}
 		/>
 	))
+}
+
+{
+	prefetchScript && (
+		<script
+			is:inline
+			id="inth-consent-prefetch"
+			data-inth-inline
+			nonce={inth?.nonce}
+			set:html={prefetchScript}
+		/>
+	)
 }
 
 {

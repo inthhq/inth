@@ -32,6 +32,8 @@ import {
 	EARLY_TAP_NOTIFY_KEY,
 	EARLY_TAP_ROOT,
 	earlyTapQueue,
+	STATIC_BANNER_ATTR,
+	STATIC_BANNER_STATE_KEY,
 } from '@inth/sdk/runtime/page-globals';
 import { mountToolStubsOnDemand } from '@inth/sdk/runtime/stand-in-kernel';
 import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
@@ -41,6 +43,7 @@ import type {
 	AstroConsentSaveInput,
 	AstroEngineClient,
 } from '../astro-consent-client.model';
+import { hasImmediateScript } from '../banner/immediate-script.model';
 import type {
 	InthClientOptionsExtension,
 	InthResolvedOptions,
@@ -86,10 +89,26 @@ const assertRemovedExtensionOptionsAbsent =
 		}
 	};
 
+const STATIC_BANNER_OPEN_PAYLOAD = {
+	firstLayer: 'choice',
+	open: ['purpose:necessary'],
+	operations: [
+		'purpose:necessary',
+		'purpose:functionality',
+		'purpose:experience',
+		'purpose:analytics',
+		'purpose:marketing',
+	],
+};
+
 const firstPaintSnapshot = function firstPaintSnapshot(
 	boot: ConsentBoot
 ): ConsentSnapshot {
-	const { fp } = boot;
+	const fp =
+		boot.fp ??
+		(boot.sb
+			? (STATIC_BANNER_OPEN_PAYLOAD as unknown as ConsentBoot['fp'])
+			: null);
 	const openSet = new Set(fp?.open);
 	const effectivePermissions: ConsentState = {
 		analytics: openSet.has('purpose:analytics'),
@@ -138,22 +157,131 @@ const firstPaintSnapshot = function firstPaintSnapshot(
 	}) as unknown as ConsentSnapshot;
 };
 
+interface StaticBannerSignal {
+	s?: 'matched' | 'rejected';
+	i?: unknown;
+}
+
+type StaticBannerListener = (
+	status: 'matched' | 'rejected',
+	init?: unknown
+) => void;
+
+const resolvedStaticSnapshot = function resolvedStaticSnapshot(
+	base: ConsentSnapshot,
+	init?: unknown
+): ConsentSnapshot {
+	const raw = init as
+		| {
+				branding?: ConsentSnapshot['branding'];
+				policy?: ConsentSnapshot['policy'];
+				wording?: ConsentSnapshot['wording'];
+		  }
+		| undefined;
+	return Object.freeze({
+		...base,
+		activeUI: 'banner',
+		branding: raw?.branding ?? base.branding,
+		explicitChoice: null,
+		firstLayer: 'choice',
+		policy: raw?.policy ?? base.policy,
+		policyPending: false,
+		resolution: { status: 'matched' },
+		wording: raw?.wording ?? null,
+	}) as unknown as ConsentSnapshot;
+};
+
+const scheduleStaticBannerEngine = function scheduleStaticBannerEngine(
+	start: () => void,
+	onPress: (action: string) => void
+): () => void {
+	const cleanups: (() => void)[] = [];
+	let done = false;
+	const fire = (): void => {
+		if (done) {
+			return;
+		}
+		done = true;
+		for (const cleanup of cleanups.splice(0)) {
+			cleanup();
+		}
+		start();
+	};
+	const listen = (
+		target: EventTarget,
+		type: string,
+		handler: (event: Event) => void,
+		capture = true
+	): void => {
+		target.addEventListener(type, handler, capture);
+		cleanups.push(() => target.removeEventListener(type, handler, capture));
+	};
+	const isConsentSurface = (target: Element | null): boolean =>
+		Boolean(
+			target?.closest?.(
+				`${EARLY_TAP_ROOT},[data-inth-action],[data-inth-surface="trigger"],[data-inth-privacy-choices-link]`
+			)
+		);
+	const onIntent = (event: Event): void => {
+		const target = event.target as Element | null;
+		if (!isConsentSurface(target)) {
+			return;
+		}
+		const action =
+			target?.closest?.('[data-action]')?.getAttribute('data-action') ??
+			target?.closest?.('[data-inth-action]')?.getAttribute('data-inth-action');
+		if (action) {
+			onPress(action);
+		}
+		fire();
+	};
+	const onHover = (event: Event): void => {
+		const target = event.target as Element | null;
+		const button = target?.closest?.(`${EARLY_TAP_ROOT} [data-action]`);
+		if (!button) {
+			return;
+		}
+		const action = button.getAttribute('data-action');
+		if (action) {
+			onPress(action);
+		}
+		fire();
+	};
+	listen(document, 'pointerdown', onIntent, true);
+	listen(document, 'keydown', onIntent, true);
+	listen(document, 'focusin', onIntent, true);
+	listen(document, 'click', onIntent, true);
+	listen(document, 'pointerover', onHover, true);
+	listen(document, 'astro:after-swap', fire, false);
+	return () => {
+		done = true;
+		for (const cleanup of cleanups.splice(0)) {
+			cleanup();
+		}
+	};
+};
+
 const canWait = function canWait(
 	boot: ConsentBoot,
-	extension: InthClientOptionsExtension
+	extension: InthClientOptionsExtension,
+	options: InthResolvedOptions
 ): boolean {
 	const blocker = extension.networkBlocker;
+	const isStatic = boot.sb === true;
+	const hasReadyBanner = isStatic
+		? document.querySelector(`[${STATIC_BANNER_ATTR}]`) !== null
+		: boot.fp !== null && boot.fp.firstLayer !== 'none';
 	return (
 		boot.d &&
-		boot.fp !== null &&
-		boot.fp.firstLayer !== 'none' &&
+		hasReadyBanner &&
 		!boot.iab &&
 		!document.querySelector('[data-blocking="true"]') &&
 		!document.querySelector(`${EARLY_TAP_ROOT}[data-flow="all-in-one"]`) &&
 		!extension.consentSource &&
 		!extension.session &&
 		!(blocker && blocker.enabled !== false) &&
-		(extension.scripts?.length ?? 0) === 0 &&
+		!hasImmediateScript(options.scripts, boot.fp) &&
+		!hasImmediateScript(extension.scripts, boot.fp) &&
 		!document.querySelector(
 			'script[data-inth-category="necessary"], script[data-inth-purpose="necessary"]'
 		) &&
@@ -214,8 +342,17 @@ export const startDeferredClient = function startDeferredClient(
 		return null;
 	}
 
-	const snapshot = firstPaintSnapshot(boot);
-	const gateView = boot.fp ? firstPaintGateView(boot.fp) : null;
+	let snapshot = firstPaintSnapshot(boot);
+	const resolveInitialGateView = () => {
+		if (boot.fp) {
+			return firstPaintGateView(boot.fp);
+		}
+		if (boot.sb) {
+			return firstPaintGateView(STATIC_BANNER_OPEN_PAYLOAD as never);
+		}
+		return null;
+	};
+	const gateView = resolveInitialGateView();
 	const replays: ('all' | 'none')[] = [];
 	const listeners = new Set<(next: ConsentSnapshot) => void>();
 	let resolveReady: () => void = () => undefined;
@@ -414,25 +551,70 @@ export const startDeferredClient = function startDeferredClient(
 		},
 	});
 
-	const waits = canWait(boot, extension);
-	if (waits) {
-		stopTrigger = scheduleDeferredEngine(request, (action) => {
-			if (action === 'customize' || action === 'opt-out') {
-				void warmDialog(client);
-			}
-		});
+	const armEarlyTapNotify = (wakeOnQueued: boolean): void => {
 		const queue = earlyTapQueue();
-		if (queue?.taps) {
-			queue[EARLY_TAP_NOTIFY_KEY] = request;
-			if (queue.taps.length > 0) {
+		if (!queue?.taps) {
+			return;
+		}
+		queue[EARLY_TAP_NOTIFY_KEY] = request;
+		if (wakeOnQueued && queue.taps.length > 0) {
+			request();
+		}
+	};
+
+	const onBannerPress = (action: string): void => {
+		if (action === 'customize' || action === 'opt-out') {
+			void warmDialog(client);
+		}
+	};
+
+	const armStaticBanner = (): (() => void) => {
+		const host = browserWindow as unknown as Record<string, unknown>;
+		const stopStaticListener = (): void => {
+			if (typeof host[STATIC_BANNER_STATE_KEY] === 'function') {
+				Reflect.deleteProperty(host, STATIC_BANNER_STATE_KEY);
+			}
+		};
+		const stopIntent = scheduleStaticBannerEngine(request, onBannerPress);
+		const onStaticSignal: StaticBannerListener = (status, init) => {
+			if (disposed || engine) {
+				return;
+			}
+			stopStaticListener();
+			if (status === 'matched') {
+				snapshot = resolvedStaticSnapshot(snapshot, init);
+				notify();
+			} else {
 				request();
 			}
+		};
+		const existingSignal = host[STATIC_BANNER_STATE_KEY] as
+			| StaticBannerSignal
+			| StaticBannerListener
+			| undefined;
+		if (
+			existingSignal &&
+			typeof existingSignal === 'object' &&
+			(existingSignal.s === 'matched' || existingSignal.s === 'rejected')
+		) {
+			onStaticSignal(existingSignal.s, existingSignal.i);
+		} else {
+			host[STATIC_BANNER_STATE_KEY] = onStaticSignal;
 		}
+		return () => {
+			stopStaticListener();
+			stopIntent();
+		};
+	};
+
+	const waits = canWait(boot, extension, options);
+	if (waits) {
+		stopTrigger = boot.sb
+			? armStaticBanner()
+			: scheduleDeferredEngine(request, onBannerPress);
+		armEarlyTapNotify(true);
 	} else {
-		const queue = earlyTapQueue();
-		if (queue?.taps) {
-			queue[EARLY_TAP_NOTIFY_KEY] = request;
-		}
+		armEarlyTapNotify(false);
 		request();
 	}
 	return client;

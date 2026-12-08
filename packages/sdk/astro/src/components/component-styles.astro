@@ -11,6 +11,7 @@ import {
 	markStylesEmitted,
 	promptFirstPaintSheets,
 	sessionLinksSheets,
+	staticBannerFirstPaintSheets,
 } from '@inth/astro/server';
 import type { PromptContainerType } from '@inth/astro/server';
 
@@ -37,12 +38,13 @@ const iabConfigured = isIABConfigured(inth?.options.iab);
 // `<ConsentBanner />` means no banner is painted on the server.
 let derivedContainer: PromptContainerType | null = Astro.props.container ?? null;
 let derivedLinks = Astro.props.sessionLinks === true;
+const firstPaintForStyles = inth?.firstPaint ?? inth?.staticBanner?.firstPaint;
 if (
 	Astro.props.container === undefined &&
 	!derivedLinks &&
-	inth?.firstPaint
+	firstPaintForStyles
 ) {
-	const state = projectFirstPaint(inth.firstPaint);
+	const state = projectFirstPaint(firstPaintForStyles);
 	if (state.banner && state.layout) {
 		derivedContainer = state.layout.desktop.type;
 	} else if (
@@ -66,9 +68,12 @@ const emit =
 	markStylesEmitted(Astro.locals);
 const nonce = Astro.props.nonce ?? inth?.nonce;
 const container = emit ? derivedContainer : null;
+const isStaticBannerStyles = !inth?.firstPaint && Boolean(inth?.staticBanner);
 let containerSheets: ReturnType<typeof promptFirstPaintSheets> = [];
 if (container) {
-	containerSheets = promptFirstPaintSheets(container);
+	containerSheets = isStaticBannerStyles
+		? staticBannerFirstPaintSheets(container)
+		: promptFirstPaintSheets(container);
 } else if (emit && derivedLinks) {
 	containerSheets = sessionLinksSheets();
 }

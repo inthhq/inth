@@ -213,6 +213,17 @@ export const earlyTapQueue = (): EarlyConsentTapQueue | undefined =>
 export const PREFETCH_WINDOW_KEY = '__inthInitialDataPromises';
 
 /**
+ * Window property where `buildV3StaticBannerScript()` reports whether the
+ * prefetched `/v1/consent/init` matched the build-time static banner
+ * (`{ s: 'matched' | 'rejected', i?: unknown }`) or invokes a callback
+ * registered by a deferred shell. @internal
+ */
+/** Attribute on the build-time static banner element or wrapper. @internal */
+export const STATIC_BANNER_ATTR = 'data-inth-static-banner';
+
+export const STATIC_BANNER_STATE_KEY = '__inthStaticBanner';
+
+/**
  * The listeners script-loader debug events go to: a `Set` of functions.
  * @internal
  */

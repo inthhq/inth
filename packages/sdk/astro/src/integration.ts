@@ -27,8 +27,16 @@ import {
 } from '@inth/sdk/build';
 import type { BuildEnvSource } from '@inth/sdk/build';
 import { isIABConfigured } from '@inth/sdk/runtime';
-import { parseV3Manifest, V3_ROUTES } from '@inth/sdk/schema/v3';
+import {
+	parseV3Manifest,
+	parseV3Wording,
+	V3_ROUTES,
+} from '@inth/sdk/schema/v3';
 import type { V3Manifest } from '@inth/sdk/schema/v3';
+import {
+	expandManifestWording,
+	resolveManifestWordingLanguage,
+} from '@inth/sdk/schema/v3-wire';
 import {
 	DEFAULT_CONSENT_ROUTE_PREFIX,
 	normalizeRoutePrefix,
@@ -651,6 +659,14 @@ const verifySkippedAstroClaim = async (
 			: undefined;
 
 	if (mode.type !== 'manifest') {
+		if (
+			mode.type === 'hosted' &&
+			command === 'build' &&
+			claimCheckProjectUrl &&
+			/^https?:\/\//iu.test(claimCheckProjectUrl)
+		) {
+			return false;
+		}
 		if (command === 'build' && claimCheckProjectUrl) {
 			await verifyProjectClaimedForBuild(
 				{ projectUrl: claimCheckProjectUrl },
@@ -754,6 +770,112 @@ const manifestUrlForProject = (base: string | undefined): string | undefined =>
 		? `${base.endsWith('/') ? base.slice(0, -1) : base}${V3_ROUTES.manifest}`
 		: undefined;
 
+const fetchHostedStaticBannerWording =
+	async function fetchHostedStaticBannerWording(
+		resolved: InthResolvedOptions,
+		snapshot: V3Manifest,
+		base: string | undefined
+	): Promise<void> {
+		if (!base || !/^https?:\/\//iu.test(base)) {
+			return;
+		}
+		const requestedLang = resolved.i18n?.locale ?? 'en';
+		const resolvedLang = resolveManifestWordingLanguage(
+			snapshot.wording,
+			requestedLang
+		);
+		if (
+			expandManifestWording(
+				snapshot.wording,
+				snapshot.wording.templateSet,
+				resolvedLang
+			)
+		) {
+			return;
+		}
+		try {
+			const trimmed = base.endsWith('/') ? base.slice(0, -1) : base;
+			const qs = new URLSearchParams({
+				lang: resolvedLang,
+				set: snapshot.wording.templateSet,
+			}).toString();
+			const wordingRes = await globalThis.fetch(
+				`${trimmed}${V3_ROUTES.wording}?${qs}`,
+				{
+					headers: {
+						accept: 'application/json',
+						...inthVersionHeaders(),
+					},
+					method: 'GET',
+					signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
+				}
+			);
+			if (wordingRes.ok) {
+				resolved.staticBannerWording = parseV3Wording(await wordingRes.json());
+			}
+		} catch {
+			// Best-effort: static banner is skipped if wording is unavailable.
+		}
+	};
+
+interface BuildManifestTarget {
+	base: string | undefined;
+	errorMode: 'fail' | 'runtime';
+	headers: Record<string, string> | undefined;
+	isHostedBannerFetch: boolean;
+	rawUrl: string | undefined;
+}
+
+const resolveBuildManifestTarget = function resolveBuildManifestTarget(
+	resolved: InthResolvedOptions,
+	command: 'build' | 'dev',
+	envSource: BuildEnvSource
+): BuildManifestTarget | null {
+	const { mode } = resolved;
+	if (mode.type === 'manifest') {
+		const base = mode.projectUrl ?? resolved.projectUrl;
+		return {
+			base,
+			errorMode: resolveBuildErrorMode(resolved.onBuildError, envSource),
+			headers: mode.headers,
+			isHostedBannerFetch: false,
+			rawUrl: mode.manifestUrl ?? manifestUrlForProject(base),
+		};
+	}
+	if (mode.type === 'hosted' && command === 'build') {
+		return {
+			base: resolved.projectUrl,
+			errorMode: 'runtime',
+			headers: undefined,
+			isHostedBannerFetch: true,
+			rawUrl: manifestUrlForProject(resolved.projectUrl),
+		};
+	}
+	return null;
+};
+
+const checkBuildManifestResponse = async function checkBuildManifestResponse(
+	response: Response,
+	rawUrl: string,
+	command: 'build' | 'dev'
+): Promise<V3Manifest> {
+	if (response.status === 410 && command === 'build') {
+		const text = await response.text().catch(() => '');
+		if (isTemporarySandboxUrl(rawUrl) || text.includes('sandbox_expired')) {
+			assertManifestClaimedForBuild(
+				{ unclaimed: { expiresAt: 'expired' } },
+				{ command, label: '@inth/astro' }
+			);
+		}
+	}
+	if (!response.ok) {
+		throw new Error(`HTTP ${response.status}`);
+	}
+	const snapshot: V3Manifest = parseV3Manifest(await response.json());
+	assertManifestClaimedForBuild(snapshot, { command, label: '@inth/astro' });
+	return snapshot;
+};
+
 const bundleBuildManifest = async function bundleBuildManifest(
 	resolved: InthResolvedOptions,
 	command: 'build' | 'dev',
@@ -763,13 +885,11 @@ const bundleBuildManifest = async function bundleBuildManifest(
 	if (await verifySkippedAstroClaim(resolved, command, logger, envSource)) {
 		return;
 	}
-	const { mode } = resolved;
-	if (mode.type !== 'manifest') {
+	const target = resolveBuildManifestTarget(resolved, command, envSource);
+	if (!target) {
 		return;
 	}
-	const errorMode = resolveBuildErrorMode(resolved.onBuildError, envSource);
-	const base = mode.projectUrl ?? resolved.projectUrl;
-	const rawUrl = mode.manifestUrl ?? manifestUrlForProject(base);
+	const { base, errorMode, headers, isHostedBannerFetch, rawUrl } = target;
 	if (!rawUrl || !/^https?:\/\//iu.test(rawUrl)) {
 		if (errorMode === 'fail') {
 			throw new Error(
@@ -779,7 +899,13 @@ const bundleBuildManifest = async function bundleBuildManifest(
 		logger.info(
 			`skipped the consent manifest fetch because ${JSON.stringify(rawUrl ?? '')} is not an absolute http(s) URL; the server fetches it at runtime.`
 		);
-		await verifyAstroSandboxFallback(mode, base, command, logger, envSource);
+		await verifyAstroSandboxFallback(
+			resolved.mode,
+			base,
+			command,
+			logger,
+			envSource
+		);
 		return;
 	}
 	try {
@@ -787,36 +913,35 @@ const bundleBuildManifest = async function bundleBuildManifest(
 			headers: {
 				accept: 'application/json',
 				...inthVersionHeaders(),
-				...mode.headers,
+				...headers,
 			},
 			method: 'GET',
 			signal: AbortSignal.timeout(BUILD_MANIFEST_TIMEOUT_MS),
 		});
-		if (response.status === 410 && command === 'build') {
-			const text = await response.text().catch(() => '');
-			if (isTemporarySandboxUrl(rawUrl) || text.includes('sandbox_expired')) {
-				assertManifestClaimedForBuild(
-					{ unclaimed: { expiresAt: 'expired' } },
-					{ command, label: '@inth/astro' }
-				);
-			}
+		const snapshot = await checkBuildManifestResponse(
+			response,
+			rawUrl,
+			command
+		);
+		if (resolved.mode.type === 'manifest') {
+			const { source: _source, ...rest } = resolved.mode;
+			resolved.mode = { ...rest, snapshot };
+		} else {
+			resolved.staticBannerManifest = snapshot;
+			await fetchHostedStaticBannerWording(resolved, snapshot, base);
 		}
-		if (!response.ok) {
-			throw new Error(`HTTP ${response.status}`);
-		}
-		const snapshot: V3Manifest = parseV3Manifest(await response.json());
-		assertManifestClaimedForBuild(snapshot, {
-			command,
-			label: '@inth/astro',
-		});
-		const { source: _source, ...rest } = mode;
-		resolved.mode = { ...rest, snapshot };
 	} catch (error) {
 		if (error instanceof UnclaimedSandboxBuildError) {
 			throw error;
 		}
 		if (errorMode !== 'fail') {
-			await verifyAstroSandboxFallback(mode, base, command, logger, envSource);
+			await verifyAstroSandboxFallback(
+				resolved.mode,
+				base,
+				command,
+				logger,
+				envSource
+			);
 		}
 		const reason = error instanceof Error ? error.message : String(error);
 		if (errorMode === 'fail') {
@@ -826,7 +951,9 @@ const bundleBuildManifest = async function bundleBuildManifest(
 			);
 		}
 		logger.warn(
-			`could not fetch the schema-3 consent manifest from ${rawUrl} during ${command} (${reason}). The server fetches it at runtime instead.`
+			isHostedBannerFetch
+				? `could not fetch the schema-3 consent manifest from ${rawUrl} during ${command} (${reason}), so static pages skip the build-time static banner.`
+				: `could not fetch the schema-3 consent manifest from ${rawUrl} during ${command} (${reason}). The server fetches it at runtime instead.`
 		);
 	}
 };

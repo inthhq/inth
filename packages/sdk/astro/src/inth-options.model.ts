@@ -32,6 +32,7 @@ import type {
 	RuntimeNetworkBlockerOptions,
 } from '@inth/sdk/runtime';
 import type { GlobalVendorList } from '@inth/sdk/schema/types';
+import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import type { FirstPaintPayload } from '@inth/sdk/server';
 import type { Theme } from '@inth/sdk/ui/theme';
 import type { ControllerSession } from '@inth/sdk/ui/utils/envelope-controller';
@@ -352,6 +353,18 @@ export interface InthResolvedOptions extends Omit<
 		Pick<InthMiddlewareOptions, 'timeoutMs'>;
 	inlineStyles: boolean;
 	csp?: BrowserCsp;
+	/**
+	 * Schema-3 manifest fetched during `astro build` for `hosted()` static
+	 * banner prerendering. Server-only; stripped by `toClientOptions()`.
+	 * @internal
+	 */
+	staticBannerManifest?: V3Manifest;
+	/**
+	 * Wording fetched during `astro build` when the manifest does not inline
+	 * wording strings. Server-only; stripped by `toClientOptions()`.
+	 * @internal
+	 */
+	staticBannerWording?: V3Wording;
 }
 
 /**
@@ -385,6 +398,20 @@ export interface AstroServerConfig {
 		cmpId?: number | null;
 		gvl?: GlobalVendorList | null;
 	};
+}
+
+/**
+ * Build-time static banner resolved for prerendered `hosted()` pages from the
+ * deployment's schema-3 manifest, revealed in the browser only when the
+ * prefetched `/v1/consent/init` matches.
+ */
+export interface AstroStaticBanner {
+	branding: ConsentSnapshot['branding'];
+	firstPaint: AstroFirstPaint;
+	firstPaintPayload: FirstPaintPayload;
+	language: string;
+	policyHash: string;
+	templateSet: string;
 }
 
 /** Consent context the middleware attaches to every request. */
@@ -430,4 +457,9 @@ export interface InthLocals {
 	 * the Inth backend (for example on `manifest()` or prerendered pages).
 	 */
 	branding?: ConsentSnapshot['branding'];
+	/**
+	 * Build-time static banner for prerendered `hosted()` / `manifest()` pages,
+	 * revealed in the browser when the prefetched `/v1/consent/init` matches.
+	 */
+	staticBanner?: AstroStaticBanner | null;
 }

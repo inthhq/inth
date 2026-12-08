@@ -5,6 +5,7 @@
  * @internal
  */
 
+import { STATIC_BANNER_ATTR } from '@inth/sdk/runtime/page-globals';
 import * as bannerSheet from '@inth/sdk/ui/styles/sheets/banner';
 import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button';
 import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
@@ -63,6 +64,25 @@ export const promptFirstPaintSheets = function promptFirstPaintSheets(
 };
 
 /**
+ * The minimal sheets a build-time static banner needs at first paint:
+ * tokens, buttons, shell, its own container, and the hidden rule (matching
+ * `CONTAINER_SHEET_IDS` and React's `staticBannerSheets`, omitting trigger
+ * and consent-gate rules that are only loaded if those surfaces render).
+ */
+export const staticBannerFirstPaintSheets =
+	function staticBannerFirstPaintSheets(
+		container: PromptContainerType
+	): StyleSheet[] {
+		return [
+			tokensSheet,
+			buttonSheet,
+			surfaceSheet,
+			CONTAINERS[container],
+			HIDDEN_SHEET,
+		];
+	};
+
+/**
  * The sheets a session page with no banner inlines for its required links and
  * page status region: only the theme tokens and the link/hidden rules.
  */
@@ -81,7 +101,8 @@ export const sessionLinksSheets = function sessionLinksSheets(): StyleSheet[] {
  */
 export const renderSessionPromptHTML = function renderSessionPromptHTML(
 	model: SessionPromptModel,
-	hidden = false
+	hidden = false,
+	options?: { promptHash?: string; staticBanner?: boolean }
 ): string {
 	let banner: VElement | null = model.session.banner
 		? renderPrompt(model, {
@@ -92,13 +113,21 @@ export const renderSessionPromptHTML = function renderSessionPromptHTML(
 				status: '',
 			})
 		: null;
-	if (banner && hidden) {
-		banner = {
-			...banner,
-			attrs: { ...banner.attrs, 'data-inth-visible': 'false', hidden: '' },
-		};
+	if (banner && (hidden || options?.staticBanner)) {
+		const nextAttrs = { ...banner.attrs };
+		if (hidden) {
+			nextAttrs['data-inth-visible'] = 'false';
+			nextAttrs.hidden = '';
+		}
+		if (options?.staticBanner) {
+			nextAttrs[STATIC_BANNER_ATTR] = '';
+		}
+		if (options?.promptHash) {
+			nextAttrs['data-prompt'] = options.promptHash;
+		}
+		banner = { ...banner, attrs: nextAttrs };
 	}
-	const required = renderRequiredLinks(model);
+	const required = options?.staticBanner ? null : renderRequiredLinks(model);
 	return toHTML([
 		renderPageStatus(model),
 		...(banner ? [banner] : []),

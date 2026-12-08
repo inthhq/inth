@@ -11,6 +11,7 @@ import type { FirstPaintPayload } from '@inth/sdk/server';
 import { isFirstPaintRemoteScriptOpen } from '@inth/sdk/session';
 
 import type { InthLocals, InthResolvedOptions } from '../inth-options.model';
+import { hasImmediateScript } from './immediate-script.model';
 
 type DeferOptions = Pick<
 	InthResolvedOptions,
@@ -42,7 +43,7 @@ export const canDeferEngine = function canDeferEngine(
 	if (options.networkBlocker && options.networkBlocker.enabled !== false) {
 		return false;
 	}
-	if ((options.scripts?.length ?? 0) > 0) {
+	if (hasImmediateScript(options.scripts, firstPaint)) {
 		return false;
 	}
 	// Only the engine's loader runs the scripts the Inth server lists, but
@@ -70,16 +71,24 @@ export const canDeferEngine = function canDeferEngine(
 export const buildConsentBootJSON = function buildConsentBootJSON(
 	firstPaint: FirstPaintPayload | null,
 	defer: boolean,
-	extra: { isIAB?: boolean; territory?: string | null } = {}
+	extra: {
+		isIAB?: boolean;
+		staticBanner?: boolean;
+		territory?: string | null;
+	} = {}
 ): string {
 	const payload: {
 		d: boolean;
 		fp: FirstPaintPayload | null;
 		iab?: true;
+		sb?: true;
 		t?: string;
 	} = { d: defer, fp: firstPaint };
 	if (extra.isIAB) {
 		payload.iab = true;
+	}
+	if (extra.staticBanner) {
+		payload.sb = true;
 	}
 	if (extra.territory) {
 		payload.t = extra.territory;
@@ -107,9 +116,23 @@ const withoutInit = function withoutInit(
 export const buildLocalsBootJSON = function buildLocalsBootJSON(
 	locals: Pick<
 		InthLocals,
-		'config' | 'isIAB' | 'options' | 'prerendered' | 'shouldShowBanner'
+		| 'config'
+		| 'isIAB'
+		| 'options'
+		| 'prerendered'
+		| 'shouldShowBanner'
+		| 'staticBanner'
 	>
 ): string {
+	if (locals.prerendered && locals.staticBanner) {
+		const deferStatic =
+			!locals.isIAB &&
+			canDeferEngine(locals.staticBanner.firstPaintPayload, locals.options);
+		return buildConsentBootJSON(null, deferStatic, {
+			isIAB: locals.isIAB,
+			staticBanner: deferStatic,
+		});
+	}
 	const firstPaint = withoutInit(locals.config.initialFirstPaint);
 	const defer =
 		!locals.prerendered &&
