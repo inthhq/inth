@@ -89,7 +89,8 @@
     "tsrs": "catalog:",
     "turbo": "2.11.7",
     "ultracite": "7.10.8",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "yaml": "2.9.0"
   },
   "engines": {
     "node": "24.x"
