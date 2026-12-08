@@ -35,12 +35,12 @@ export const scripts = [clarity({ id: 'YOUR_PROJECT_ID' })];
 
 ## Loading and revocation
 
-`clarity` gates on the `analytics` category. Before the loader runs, the helper queues `clarity('consentv2', ...)` with `analytics_Storage` from `analytics` and `ad_Storage` from `marketing`. While Clarity is mounted, every permission change sends a new `consentv2` call, so granting `marketing` later enables `ad_Storage` without reloading Clarity.
+`clarity` gates on the `analytics` category. Before the loader runs, the helper queues `clarity('consentv2', ...)` with `analytics_Storage` from `analytics` and `ad_Storage` from `marketing`. Under a category-only policy, `clarity` declares only `analytics` in the preference panel; `ad_Storage` is sent as `'denied'` unless your site declares `marketing` through `consentCategories` or another script. While Clarity is mounted, every permission change sends a new `consentv2` call, so when `marketing` is declared, granting it later enables `ad_Storage` without reloading Clarity.
 
 On `analytics` withdrawal, the helper keeps Clarity mounted and sends `consentv2` with `analytics_Storage: 'denied'`. Re-allowing `analytics` before reload sends `granted`. Turning off the `microsoft-clarity` vendor denies both channels. Denied storage limits what Clarity stores rather than blocking all requests. See Microsoft's [Consent V2 API](https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-consent-api-v2).
 
 ## Verify Microsoft Clarity
 
-Allow only `marketing` first and confirm Clarity does not load. Then allow `analytics` and confirm `www.clarity.ms/tag/<id>` loads without a page reload.
+Before choosing (and with only `marketing` allowed if your site declares it), confirm Clarity does not load. Then allow `analytics` and confirm `www.clarity.ms/tag/<id>` loads without a page reload.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />

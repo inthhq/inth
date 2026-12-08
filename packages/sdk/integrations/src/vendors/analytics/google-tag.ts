@@ -1,4 +1,4 @@
-import type { AllConsentNames, Script } from '@inth/sdk/engine';
+import type { AllConsentNames, HasCondition, Script } from '@inth/sdk/engine';
 
 import { resolvedManifestToScript } from '../../engine/runtime';
 import { defineRemote } from '../../remote-define';
@@ -17,7 +17,11 @@ import {
 	withOptionalConsentMapping,
 	withOptionalConsentSignalDefaults,
 } from '../_shared/google-consent';
-import { loadModeOption } from '../_shared/remote-options';
+import {
+	loadModeOption,
+	resolveRemoteCategory,
+	withExplicitConsentCategories,
+} from '../_shared/remote-options';
 import { readId, skipMissingId } from '../_shared/required-id.model';
 
 declare global {
@@ -95,12 +99,14 @@ export interface GtagOptions {
 	id: string;
 
 	/**
-	 * The consent category to use for the gtag script. This is typically marketing (Ads & Floodlight) or measurement (Analytics)
+	 * Consent condition for the gtag script. This is typically `'analytics'`
+	 * (Google Analytics), `'marketing'` (Ads & Floodlight), or
+	 * `{ or: ['analytics', 'marketing'] }` when one tag serves both.
 	 *
-	 * With `loadMode: 'after-consent'`, `gtag/js` waits for this category.
+	 * With `loadMode: 'after-consent'`, `gtag/js` waits for this condition.
 	 * @example 'marketing'
 	 */
-	category: AllConsentNames;
+	category: HasCondition<AllConsentNames>;
 
 	/**
 	 * Custom mapping from Inth consent categories to Google Consent Mode v2 types.
@@ -221,7 +227,7 @@ export const remote =
 				default: 'analytics',
 				kind: 'enum',
 				label: 'Consent category',
-				values: ['analytics', 'marketing'],
+				values: ['analytics', 'marketing', 'analytics-and-marketing'],
 			},
 			id: {
 				example: 'G-ABC123XYZ',
@@ -232,7 +238,11 @@ export const remote =
 			},
 			loadMode: loadModeOption,
 		},
-		resolveGtagManifest
+		(options) =>
+			resolveGtagManifest({
+				...options,
+				category: resolveRemoteCategory(options.category),
+			})
 	);
 
 /**
@@ -265,7 +275,10 @@ export const gtag = function gtag(options: GtagOptions): Script {
 		});
 	}
 
-	return resolvedManifestToScript(
-		resolveGtagManifest({ ...options, id: normalizedId })
+	return withExplicitConsentCategories(
+		resolvedManifestToScript(
+			resolveGtagManifest({ ...options, id: normalizedId })
+		),
+		options.consentMapping
 	);
 };

@@ -9,6 +9,7 @@ import type {
 	VendorManifest,
 } from '../../vendor-manifest.model';
 import { isHostname } from '../_shared/hostname';
+import { withExplicitConsentCategories } from '../_shared/remote-options';
 import {
 	readId,
 	skipMissingId,
@@ -662,10 +663,16 @@ export const rudderstack = function rudderstack({
 		);
 	}
 
-	return withScriptUrl(
-		resolvedManifestToScript(
-			resolveRudderstackManifest({ ...options, ...dataPlane, writeKey })
+	const manifest = resolveRudderstackManifest({
+		...options,
+		...dataPlane,
+		writeKey,
+	});
+	return withExplicitConsentCategories(
+		withScriptUrl(
+			resolvedManifestToScript(manifest),
+			httpsScriptUrl('rudderstack', scriptUrl)
 		),
-		httpsScriptUrl('rudderstack', scriptUrl)
+		options.consentManagement ? manifest.consentMapping : undefined
 	);
 };

@@ -45,6 +45,8 @@ The helper inserts an `async defer` HTTPS script with ID `hs-script-loader`. Reg
 
 `necessary` and `experience` have no field here because HubSpot manages necessary cookies separately.
 
+Under a category-only policy, `hubspot` declares only its `category` (by default `marketing`) in the preference panel, not `analytics` or `functionality`. All three `_hsp` fields are still sent on every consented load, with `analytics` and `functionality` set to `false` unless your site declares those categories through `category`, `consentCategories`, another script, or a custom `consentMapping`.
+
 Before startup is permitted, Inth creates no HubSpot globals or queues. On grant and on every consent change, it calls `_hsp.push(['setHubSpotConsent', ...])`. HubSpot does not save these values in its cookies, so Inth resends them on every consented load.
 
 HubSpot's loader can inject analytics, ads pixels, forms, surveys, and chat per portal settings. Its internal fields do not separately gate those network requests, and HubSpot documents anonymous aggregate analytics after refusal.
@@ -58,7 +60,7 @@ For chat visitor identification tokens and manual control, see the [HubSpot conv
 
 ## Withdrawal and page reload
 
-When the loader's consent condition becomes denied (by default, when `marketing` is withdrawn), Inth sends the updated `setHubSpotConsent` state and then calls `_hsp.push(['revokeCookieConsent'])`. Withdrawing only `analytics` or `functionality` while `marketing` stays allowed sends an updated `setHubSpotConsent` payload without calling `revokeCookieConsent`.
+When the loader's consent condition becomes denied (by default, when `marketing` is withdrawn), Inth sends the updated `setHubSpotConsent` state and then calls `_hsp.push(['revokeCookieConsent'])`. When your site also declares `analytics` or `functionality`, withdrawing those while `marketing` stays allowed sends an updated `setHubSpotConsent` payload without calling `revokeCookieConsent`.
 
 Inth keeps the `#hs-script-loader` element across withdrawal so HubSpot's bootstrap does not run twice. Keep `reloadOnConsentRevoked` enabled. `revokeCookieConsent` does not unload child scripts or clear all storage; reloading stops the running page and prevents a fresh load.
 
@@ -72,9 +74,9 @@ Check your portal's non-HubSpot forms, ads pixels, and Breeze Intelligence setti
 
 Open a private window with DevTools Network open:
 
-1. Before choosing, and with only `analytics` or `functionality` allowed, confirm no HubSpot requests fire.
-2. Allow `marketing` and confirm one `hs-script-loader` request to your portal URL and no HubSpot banner.
-3. Toggle `analytics` or `functionality` and confirm `_hsp.push(['setHubSpotConsent', ...])` fires with the updated fields.
+1. Before choosing (and with only other categories allowed if your site declares them), confirm no HubSpot requests fire.
+2. Allow `marketing` and confirm one `hs-script-loader` request to your portal URL, no HubSpot banner, and `_hsp.push(['setHubSpotConsent', { advertisement: true, analytics: false, functionality: false }])` (with `analytics` or `functionality` set to `true` only if declared and allowed).
+3. If your site also declares `analytics` or `functionality`, toggle it in Privacy settings and confirm `_hsp.push(['setHubSpotConsent', ...])` fires with the updated fields.
 4. Withdraw `marketing` and confirm `_hsp.push(['setHubSpotConsent', ...])` and `_hsp.push(['revokeCookieConsent'])` fire before the page reloads.
 
 HubSpot portals contact `*.hs-scripts.com`, `*.hs-analytics.net`, `*.hs-banner.com`, `*.hscollectedforms.net`, `*.usemessages.com`, `*.hsadspixel.net`, `*.hubspot.com`, `*.hubspotfeedback.com`, and `*.hubapi.com`. See [HubSpot's CSP guidance](https://knowledge.hubspot.com/domains-and-urls/ssl-and-domain-security-in-hubspot).

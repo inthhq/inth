@@ -9,6 +9,10 @@ import type {
 	ResolvedManifest,
 	VendorManifest,
 } from '../../vendor-manifest.model';
+import {
+	resolveRemoteCategory,
+	withExplicitConsentCategories,
+} from '../_shared/remote-options';
 import { readId, skipMissingId } from '../_shared/required-id.model';
 import { trimToUndefined, withScriptUrl } from '../_shared/script-url.model';
 
@@ -194,6 +198,17 @@ export const remote =
 	defineRemote(
 		'hubspot',
 		{
+			category: {
+				default: 'marketing',
+				kind: 'enum',
+				label: 'Consent category',
+				values: [
+					'marketing',
+					'analytics',
+					'analytics-and-marketing',
+					'functionality',
+				],
+			},
 			chat: {
 				default: false,
 				kind: 'boolean',
@@ -213,7 +228,11 @@ export const remote =
 				values: ['none', 'na1', 'na2', 'eu1'],
 			},
 		},
-		resolveHubSpotManifest
+		(options) =>
+			resolveHubSpotManifest({
+				...options,
+				category: resolveRemoteCategory(options.category),
+			})
 	);
 
 /**
@@ -254,17 +273,20 @@ export const hubspot = function hubspot(options: HubSpotOptions): Script {
 			);
 		}
 	}
-	const base = withScriptUrl(
-		resolvedManifestToScript(
-			resolveHubSpotManifest({
-				category,
-				chat,
-				consentMapping: options.consentMapping,
-				portalId,
-				region: isListedRegion(region) ? region : 'none',
-			})
+	const base = withExplicitConsentCategories(
+		withScriptUrl(
+			resolvedManifestToScript(
+				resolveHubSpotManifest({
+					category,
+					chat,
+					consentMapping: options.consentMapping,
+					portalId,
+					region: isListedRegion(region) ? region : 'none',
+				})
+			),
+			scriptUrl
 		),
-		scriptUrl
+		options.consentMapping
 	);
 	const nonce = trimToUndefined(options.nonce);
 	return nonce ? { ...base, nonce } : base;
