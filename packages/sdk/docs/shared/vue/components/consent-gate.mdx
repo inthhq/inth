@@ -21,8 +21,20 @@ group: reference
 
   Without a `placeholder` slot, `ConsentGate` renders a default card showing
   `consentGate.title` with the category name and a button labeled
-  `consentGate.actionButton` that opens preferences. Under a policy that
-  forbids the category, it shows `consentGate.policyBlocked` with no button.
+  `consentGate.actionButton` that grants the category: the one a `target`
+  names, else the `category` prop. The label names that same category. Every other category keeps its current value. A
+  category the visitor hasn't answered stays unanswered, so a first-visit
+  banner stays open until they answer it. The button opens preferences instead
+  when it can't record that one grant: on a gate with a service or operation
+  `target`, under an IAB TCF policy, while an external consent tool manages
+  consent, when no consent session can start, when the policy has no switch
+  for the category, as under an opt-out policy, or has locked it, when the
+  category needs another answer too, such as a parent or guardian's consent,
+  and when the save would be refused. It also opens them after a grant that
+  leaves the content blocked, such as when an earlier refusal of one of the
+  category's services still stands.
+  Under a policy that forbids the category, it shows `consentGate.policyBlocked`
+  with no button.
   Copy uses the visitor's language once init delivers translations, defaulting
   to English until then. Theme tokens and `--consent-gate-placeholder-*`
   variables style the card. Providing a `placeholder` slot replaces it

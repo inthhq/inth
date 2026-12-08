@@ -2008,7 +2008,10 @@ export const createSessionKernel = function createSessionKernel(
 				c.disabled !== true
 		);
 
-	const hasOperation = (current: ConsentSession, op: OperationKey): boolean => {
+	const hasOperation = (
+		current: Pick<ConsentSession, 'has'>,
+		op: OperationKey
+	): boolean => {
 		const slash = op.indexOf('/');
 		if (slash !== -1) {
 			return current.has({
@@ -3329,16 +3332,23 @@ export const createSessionKernel = function createSessionKernel(
 		return null;
 	};
 
+	/**
+	 * The keys of a planned save that didn't take effect, read from the
+	 * session after the save or from a preview of it (`outcome`, read with
+	 * `session`'s policy and switches).
+	 */
 	const unmetSaveIssues = (
-		current: ConsentSession | null,
-		planned: Extract<PlannedSave, { ok: true }>
+		session: ConsentSession | null,
+		planned: Extract<PlannedSave, { ok: true }>,
+		outcome: Pick<ConsentSession, 'gates' | 'has' | 'state'> | null = session
 	): RecordIssue[] => {
-		if (!current) {
+		if (!session || !outcome) {
 			return [];
 		}
+		const current = outcome;
 		const issues: RecordIssue[] = [];
-		const { policy } = current;
-		const controls = current.envelope?.controls ?? [];
+		const { policy } = session;
+		const controls = session.envelope?.controls ?? [];
 		for (const [vendorKey, { operation, value }] of planned.expectedVendors) {
 			if (hasOperation(current, operation) !== value) {
 				issues.push({ code: 'invalid-value', path: `vendors.${vendorKey}` });
@@ -3411,10 +3421,16 @@ export const createSessionKernel = function createSessionKernel(
 
 	const currentSubjectId = (): string | undefined => live()?.subjectId;
 
-	const failSave = (reason: string, issues?: RecordIssue[]): SaveResult => {
+	const failSave = (
+		reason: string,
+		issues?: RecordIssue[],
+		quiet = false
+	): SaveResult => {
 		commit();
 		const error = new Error(`Consent save rejected: ${reason}`);
-		eventBus.emit({ command: 'save', error, type: 'command:error' });
+		if (!quiet) {
+			eventBus.emit({ command: 'save', error, type: 'command:error' });
+		}
 		return issues && issues.length > 0
 			? { error, issues, ok: false, subjectId: currentSubjectId() }
 			: { error, ok: false, subjectId: currentSubjectId() };
@@ -3458,10 +3474,31 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
+	/** The options of the session save that records a planned save's draft. */
+	const plannedSaveOptions = function plannedSaveOptions(
+		planned: Extract<PlannedSave, { ok: true }>,
+		options: PressOptions,
+		includeUntouched: boolean
+	): SaveOptions {
+		const explicitCategories = [...planned.expectedPurposes.keys()].filter(
+			isOptionalCategory
+		);
+		const vendorOnly = explicitCategories.length === 0;
+		return {
+			...options,
+			choiceCategories: explicitCategories,
+			draft: planned.draft,
+			includeUntouched: includeUntouched && !vendorOnly,
+			renewUnchanged: !vendorOnly,
+		};
+	};
+
 	const applyPlannedSave = async function applyPlannedSave(
 		session: ConsentSession,
 		planned: Extract<PlannedSave, { ok: true }>,
-		options: PressOptions
+		options: PressOptions,
+		includeUntouched = true,
+		quiet = false
 	): Promise<SaveResult> {
 		const preparedCodeVendors =
 			planned.codeVendorDecisions.size > 0
@@ -3481,35 +3518,25 @@ export const createSessionKernel = function createSessionKernel(
 				if (refused !== null) {
 					preparedCodeVendors?.rollback();
 					settledCodeVendors = true;
-					return failSave(refused, unmetSaveIssues(session, planned));
+					return failSave(refused, unmetSaveIssues(session, planned), quiet);
 				}
 			}
 			if (planned.overlappingObjectOff.length > 0) {
 				await flushQuietly();
 			}
-			const explicitCategories = [...planned.expectedPurposes.keys()].filter(
-				isOptionalCategory
-			);
-			const vendorOnly = explicitCategories.length === 0;
 			const heldChoices: Extract<KernelEvent, { type: 'choice:recorded' }>[] =
 				[];
 			if (planned.draft.size > 0) {
 				const main = await saveHoldingChoices(
 					session,
-					{
-						...options,
-						choiceCategories: explicitCategories,
-						draft: planned.draft,
-						includeUntouched: !vendorOnly,
-						renewUnchanged: !vendorOnly,
-					},
+					plannedSaveOptions(planned, options, includeUntouched),
 					heldChoices
 				);
 				const refused = localRefusalReason(main);
 				if (refused !== null) {
 					preparedCodeVendors?.rollback();
 					settledCodeVendors = true;
-					return failSave(refused, unmetSaveIssues(session, planned));
+					return failSave(refused, unmetSaveIssues(session, planned), quiet);
 				}
 			}
 			if (preparedCodeVendors) {
@@ -3520,7 +3547,11 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			const unmet = unmetSaveIssues(session, planned);
 			if (unmet.length > 0) {
-				return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
+				return failSave(
+					unmet.map((issue) => issue.path).join(', '),
+					unmet,
+					quiet
+				);
 			}
 			emitHeldChoices(heldChoices);
 			return { ok: true, subjectId: currentSubjectId() };
@@ -3543,6 +3574,39 @@ export const createSessionKernel = function createSessionKernel(
 			}
 		},
 		commands: {
+			canSave(saveInput, context = {}) {
+				const session = readyLive();
+				if (externalPermissions !== undefined || !session) {
+					return false;
+				}
+				const vendors =
+					saveInput.vendors || context.vendors
+						? { ...saveInput.vendors, ...context.vendors }
+						: undefined;
+				const planned = planSaveDraft(session, saveInput, vendors);
+				// An objection `save` records before the rest isn't previewed.
+				if (!planned.ok || planned.overlappingObjectOff.length > 0) {
+					return false;
+				}
+				if (planned.draft.size === 0) {
+					return unmetSaveIssues(session, planned).length === 0;
+				}
+				const preview = session.previewSave(
+					plannedSaveOptions(
+						planned,
+						{
+							actionAt: context.actionAt,
+							source: sourceOf(context.uiSource ?? snapshot.activeUI),
+						},
+						context.includeUntouched !== false
+					)
+				);
+				return (
+					preview.ok &&
+					localRefusalReason(preview) === null &&
+					unmetSaveIssues(session, planned, preview).length === 0
+				);
+			},
 			async dismissNotice(context = {}) {
 				const session = readyLive() ?? (await resolveActiveSession());
 				if (!session || snapshot.firstLayer !== 'notice') {
@@ -3630,7 +3694,13 @@ export const createSessionKernel = function createSessionKernel(
 							subjectId: session.subjectId,
 						};
 					}
-					return applyPlannedSave(session, planned, options);
+					return applyPlannedSave(
+						session,
+						planned,
+						options,
+						context.includeUntouched !== false,
+						context.reportRefusal === false
+					);
 				}
 				return pressResult(await session.save(options));
 			},

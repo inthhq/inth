@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { contractTwoHas } from '@inth/sdk/engine';
 import type { AllConsentNames, HasTarget } from '@inth/sdk/engine';
+import { grantConsentGateCategory } from '@inth/sdk/surface-actions';
 import gateStyles from '@inth/sdk/ui/styles/components/consent-gate';
 
 import '@inth/sdk/ui/styles/components/consent-gate.css';
@@ -52,12 +53,19 @@ watch(
 	{ immediate: true }
 );
 
+// The category the gate is on: a category `target`, or `category` when
+// there is no target. A service or operation target has none. The label,
+// the policy check and the button's grant all read it, so the button
+// grants the category it names.
+const gateCategory = computed<AllConsentNames | undefined>(() => {
+	const gate = props.target ?? props.category;
+	return typeof gate === 'string' ? gate : undefined;
+});
+
 const categoryTitle = computed(() => {
 	const name =
-		props.category ??
-		(typeof props.target === 'string'
-			? props.target
-			: (props.target?.service ?? ''));
+		gateCategory.value ??
+		(typeof props.target === 'object' ? props.target.service : '');
 	const { consentTypes } = translations.value;
 	return (
 		consentTypes[name as keyof typeof consentTypes]?.title ??
@@ -66,7 +74,7 @@ const categoryTitle = computed(() => {
 });
 
 const policyBlocked = computed(() => {
-	const { category } = props;
+	const category = gateCategory.value;
 	if (!category || category === 'necessary') {
 		return false;
 	}
@@ -88,8 +96,17 @@ const actionLabel = computed(() =>
 	)
 );
 
-const openPreferences = function openPreferences() {
-	activeUI.value = 'dialog';
+// Grants the category alone. A gate on a service or operation `target`, or
+// a grant the policy can't take on its own, opens the consent dialog
+// instead.
+const grantCategory = async function grantCategory() {
+	const category = gateCategory.value;
+	const granted =
+		category !== undefined &&
+		(await grantConsentGateCategory(kernel, category));
+	if (!granted) {
+		activeUI.value = 'dialog';
+	}
 };
 </script>
 
@@ -126,7 +143,7 @@ const openPreferences = function openPreferences() {
 				mode="stroke"
 				size="small"
 				data-testid="consent-gate-button"
-				@click="openPreferences"
+				@click="grantCategory"
 			>
 				{{ actionLabel }}
 			</ConsentButton>

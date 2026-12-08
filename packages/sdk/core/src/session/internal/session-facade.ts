@@ -29,6 +29,7 @@ import {
 	captureOf,
 	explicitVendorDecisions,
 	observedOfCapture,
+	previewSubmit,
 	queueSignals,
 	slotText,
 	stillViewed,
@@ -361,6 +362,25 @@ export const facade = function facade(
 			}
 		);
 	};
+	const hasIn = (
+		gates: ReadonlyMap<OperationKey, SessionGateResult>,
+		target: Parameters<ConsentSession['has']>[0]
+	): boolean => {
+		const codeServices = core.codeServices ?? undefined;
+		return gateHas(
+			{
+				available: core.view !== null && !ageHeld(core),
+				codeServices,
+				codeVendors: codeServices ? codeVendorsOf(codeServices) : undefined,
+				contract: 2,
+				gates,
+				refusedServices: core.codeVendors?.refused,
+				registration: core.view?.registration,
+				warn: warnHas,
+			},
+			target
+		);
+	};
 	const session: ConsentSession = {
 		acknowledge: (options = {}) => {
 			const current = envelopeFor(core, scope);
@@ -592,22 +612,7 @@ export const facade = function facade(
 		get gates() {
 			return core.gates;
 		},
-		has(target) {
-			const codeServices = core.codeServices ?? undefined;
-			return gateHas(
-				{
-					available: core.view !== null && !ageHeld(core),
-					codeServices,
-					codeVendors: codeServices ? codeVendorsOf(codeServices) : undefined,
-					contract: 2,
-					gates: core.gates,
-					refusedServices: core.codeVendors?.refused,
-					registration: core.view?.registration,
-					warn: warnHas,
-				},
-				target
-			);
-		},
+		has: (target) => hasIn(core.gates, target),
 		get iabVendorCheck() {
 			return core.iabVendorCheck;
 		},
@@ -686,6 +691,50 @@ export const facade = function facade(
 			return policyOf();
 		},
 		press: (control, options) => press(core, actor, scope, control, options),
+		previewSave(options = {}) {
+			const acting = actingActor(actor, options);
+			const policy = policyOf();
+			const current = envelopeFor(core, scope);
+			if (policy === null || current === null) {
+				return { ok: false, reason: 'policy-pending' };
+			}
+			if (
+				options.viewRevision !== undefined &&
+				options.viewRevision !== (core.server?.revision ?? 'root')
+			) {
+				return { ok: false, reason: 'stale-view' };
+			}
+			const draft = options.draft ?? core.draft;
+			const wrong = wrongSaveActor(draft, current, acting, options);
+			if (wrong !== null) {
+				return { ok: false, reason: wrong };
+			}
+			const planned = planSave(core, policy, current, new Map(draft), options);
+			if (!planned.ok) {
+				return planned;
+			}
+			const preview = previewSubmit(
+				core,
+				attachAdapters(planned.drafts, options.adapters),
+				{
+					actionAt: options.actionAt,
+					actor: acting,
+					env: planned.env,
+					expectedRevision: planned.expectedRevision,
+					explicitNotExpanding: planned.explicitNotExpanding,
+					observed: planned.observed,
+					scope,
+					source: actingSource(options),
+					surface: 'settings',
+					views: planned.views,
+				}
+			);
+			if (!preview.ok) {
+				return preview;
+			}
+			const { gates } = preview;
+			return { ...preview, has: (target) => hasIn(gates, target) };
+		},
 		get record() {
 			return core.record;
 		},

@@ -81,6 +81,14 @@ export class ConsentButton {
 	readonly size = input<ConsentButtonSize>('small');
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);
+	/**
+	 * Run `action` on a click. `false` leaves the click to the caller's own
+	 * `(click)` handler and binds no envelope control, as the consent gate's
+	 * button does.
+	 *
+	 * @defaultValue true
+	 */
+	readonly performDefaultAction = input(true);
 
 	/** @internal */
 	protected readonly resolvedNoStyle = resolveNoStyle(this.noStyle);
@@ -107,6 +115,9 @@ export class ConsentButton {
 
 	/** The envelope control the action presses. @internal */
 	protected readonly control = computed(() => {
+		if (!this.performDefaultAction()) {
+			return undefined;
+		}
 		const state = this.#session.state();
 		const actions =
 			this.#layer === 'first' ? state.banner?.footer : state.settings;
@@ -127,7 +138,7 @@ export class ConsentButton {
 		}
 		const destroyRef = inject(DestroyRef);
 		afterNextRender(() => {
-			if (this.action() === 'customize') {
+			if (this.action() === 'customize' && this.performDefaultAction()) {
 				destroyRef.onDestroy(
 					holdIdleDialogWarming(this.#theme.preloadDialog())
 				);
@@ -137,14 +148,14 @@ export class ConsentButton {
 
 	/** @internal */
 	protected warm(): void {
-		if (this.action() === 'customize') {
+		if (this.action() === 'customize' && this.performDefaultAction()) {
 			warmDialog();
 		}
 	}
 
 	/** @internal */
 	protected run(event: Event): void {
-		if (event.defaultPrevented) {
+		if (event.defaultPrevented || !this.performDefaultAction()) {
 			return;
 		}
 		const action = this.action();

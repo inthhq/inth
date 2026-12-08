@@ -1,10 +1,11 @@
 import type { AllConsentNames, Translations } from '@inth/sdk/engine';
+import { grantConsentGateCategory } from '@inth/sdk/surface-actions';
 import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import { createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { Accessor } from 'solid-js';
 
-import { useConsentContext } from '../context';
+import { useConsentContext, useKernel } from '../context';
 import {
 	useHas,
 	useRegisterConsentCategories,
@@ -51,7 +52,13 @@ export interface ConsentGateCopy {
 export interface UseConsentGateResult extends ConsentGateCopy {
 	/** What to render. See {@link ConsentGateState}. */
 	state: ConsentGateState;
-	/** Opens the consent dialog on its usual view. */
+	/**
+	 * Records an explicit grant of this category alone, as the stock gate
+	 * button does. Every other category keeps its current value. When the
+	 * policy can't take a grant of this category on its own (an IAB TCF
+	 * policy, or a category it doesn't offer or has locked), it opens the
+	 * consent dialog instead.
+	 */
 	requestConsent: () => void;
 }
 
@@ -141,8 +148,30 @@ const operationHasTarget = function operationHasTarget(operation: string): {
 };
 
 /**
+ * The gate button's action: grant `category` alone through the policies
+ * session, or open the consent dialog when the policy can't take that
+ * grant on its own. See `UseConsentGateResult.requestConsent`.
+ *
+ * @internal
+ */
+export const useGrantConsentGateCategory = function useGrantConsentGateCategory(
+	category: MaybeAccessor<AllConsentNames>
+): () => void {
+	const kernel = useKernel();
+	const setActiveUI = useSetActiveUI();
+	const grant = async () => {
+		if (!(await grantConsentGateCategory(kernel, read(category)))) {
+			setActiveUI('dialog');
+		}
+	};
+	return () => {
+		void grant();
+	};
+};
+
+/**
  * What a consent gate on one category renders, with its translated copy
- * and an action that opens the consent dialog. Use it to build a custom
+ * and an action that grants the category. Use it to build a custom
  * gate around an iframe or widget; the stock `ConsentGate` uses it too, so
  * a custom gate follows the same rules:
  *
@@ -179,7 +208,7 @@ export const useConsentGate = function useConsentGate(
 	const kernelAllowed = useHas(() => read(category));
 	const surface = useSessionSurface();
 	const registerConsentCategories = useRegisterConsentCategories();
-	const setActiveUI = useSetActiveUI();
+	const requestConsent = useGrantConsentGateCategory(category);
 	const copy = useConsentGateCopy(category);
 	const [mounted, setMounted] = createSignal(false);
 	onSettled(() => {
@@ -239,9 +268,6 @@ export const useConsentGate = function useConsentGate(
 				?.reasons?.some((reason) => reason.kind === 'prohibited') === true
 		);
 	});
-
-	// The dialog has no per-category view, so this opens its usual view.
-	const requestConsent = () => setActiveUI('dialog');
 
 	return createMemo(() => {
 		let state: ConsentGateState = policyBlocked() ? 'policy-blocked' : 'denied';

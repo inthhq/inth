@@ -72,7 +72,7 @@ throw if the active policy does not expose that action.
 | `ConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPrompt()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `getActions()`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `isCategoryEnabled(category)`, `setCategory(category, enabled)`, `save()`, `dismiss()` |
 | `ConsentWidgetHarness` | `getCategories()`, `getCategoryTitle(category)`, `getCategorySwitch(category)`, `isCategoryChecked(category)`, `isCategoryDisabled(category)`, `toggleCategory(category)`, `setCategory(category, allowed)`, `getActions()`, `acceptAll()`, `rejectAll()`, `save()` |
 | `ConsentBannerTriggerHarness` | `getLabel()`, `openPreferences()` |
-| `ConsentGateHarness` | `isPlaceholderShown()`, `getPlaceholderText()`, `canOpenPreferences()`, `openPreferences()`, `getText()`, plus container loader methods |
+| `ConsentGateHarness` | `isPlaceholderShown()`, `getPlaceholderText()`, `canEnable()`, `enable()`, `getText()`, plus container loader methods |
 | `ConsentButtonHarness` | `getText()`, `getAction()`, `isDisabled()`, `click()` |
 | `IABConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPurposes()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `isReopened()`, `getSelectedTab()`, `selectTab(tab)`, `getSwitches(filters)`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `openVendors()`, `save()`, `close()` |
 | `SwitchHarness` | `isChecked()`, `isDisabled()`, `getLabel()`, `toggle()`, `check()`, `uncheck()`, `focus()`, `blur()`, `isFocused()` |
@@ -124,8 +124,15 @@ const gate = await loader.getHarness(
 `ConsentGateHarness` waits one animation frame before reading because the
 gate populates one frame after first render. `isPlaceholderShown()` reports
 the built-in placeholder. With a custom `inthConsentGatePlaceholder`, read it
-with `getText()` or your own harness. `openPreferences()` clicks the built-in
-placeholder button to open the dialog.
+with `getText()` or your own harness. `enable()` clicks the built-in
+placeholder button. Under an opt-in policy that offers the category, that
+grants it and the content renders. With a `vendor`, under an IAB TCF policy,
+while an external consent tool manages consent, under an opt-out policy, which
+has no switch for the category, or when the policy has locked the category,
+the click opens the preference dialog instead. Set up the policy your test
+expects. `canOpenPreferences()`
+and `openPreferences()` remain as deprecated names for `canEnable()` and
+`enable()`.
 
 ## Test the IAB surfaces
 

@@ -20,7 +20,7 @@ The iframe stays absent until `functionality` is granted. This placeholder uses 
 
 Permission matches `useConsent(category)()`. It may be granted under an opt-out policy before the visitor acts, and Global Privacy Control can deny a category the visitor granted.
 
-Without a `placeholder`, `ConsentGate` renders a stock card with the `consentGate.title` translation for the category and a button labeled `consentGate.actionButton` that reopens the banner in settings. Under a policy that prohibits the category, the card shows `consentGate.policyBlocked` and no button. Passing `placeholder` replaces the card for both states.
+Without a `placeholder`, `ConsentGate` renders a stock card with the `consentGate.title` translation for the category and a button labeled `consentGate.actionButton` that grants the category. Under a policy that prohibits the category, the card shows `consentGate.policyBlocked` and no button. Passing `placeholder` replaces the card for both states.
 
 `ConsentGate` also registers `category` with the provider, so the settings list it and the visitor can allow it.
 
@@ -42,7 +42,7 @@ Without a `placeholder`, `ConsentGate` renders a stock card with the `consentGat
 
 <include src="../../../shared/examples/solid/components-consent-gate-parts.mdx" />
 
-`ConsentGate.Button` reopens the banner in settings. Without children it shows the translated label for its `category`.
+`ConsentGate.Button` records an explicit grant of its `category`. Every other category keeps its current value. A category the visitor hasn't answered stays unanswered, so a first-visit banner stays open until they answer it. The button reopens the banner in settings instead when it can't record that one grant: under an IAB TCF policy, while an external consent tool manages consent, when no consent session can start, when the policy has no switch for the category, as under an opt-out policy, or has locked it, when the category needs another answer too, such as a parent or guardian's consent, and when the save would be refused. It also reopens it after a grant that leaves the content blocked, such as when an earlier refusal of one of the category's services still stands. Without children it shows the translated label for its `category`.
 
 To restyle the stock card instead, set `root`, `title`, and `button` under the provider's `components['consent-gate']` option. The elements carry `data-testid="consent-gate-placeholder"`, `data-testid="consent-gate-title"`, and `data-testid="consent-gate-button"`.
 

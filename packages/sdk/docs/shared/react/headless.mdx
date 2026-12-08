@@ -31,9 +31,9 @@ group: reference
 </section>
 
 <section id="consent-gate">
-  `useConsentGate(category)` tells a custom gate what to render for one consent category, with translated copy and an action that opens the preference center. Use it when the built-in `ConsentGate` placeholder does not fit your design, such as a design system card in front of a video or map embed. `ConsentGate` uses the same hook, so both follow identical rules.
+  `useConsentGate(category)` tells a custom gate what to render for one consent category, with translated copy and an action that grants the category. Use it when the built-in `ConsentGate` placeholder does not fit your design, such as a design system card in front of a video or map embed. `ConsentGate` uses the same hook, so both follow identical rules.
 
-  This gate renders its children once `marketing` is granted and the page has hydrated, shows the policy message when the policy blocks `marketing`, and otherwise renders a placeholder with a button that opens the preference center:
+  This gate renders its children once `marketing` is granted and the page has hydrated, shows the policy message when the policy blocks `marketing`, and otherwise renders a placeholder with a button that grants `marketing`:
 </section>
 
 <section id="consent-gate-api">
@@ -44,7 +44,7 @@ group: reference
   | `title` | `string` or `undefined` | `consentGate.title`, `Accept {category} consent to view this content.`, with `{category}` replaced by `categoryTitle`. |
   | `actionLabel` | `string` or `undefined` | `consentGate.actionButton`, `Enable {category} consent`, with `{category}` replaced by `categoryTitle`. |
   | `policyBlockedMessage` | `string` | `consentGate.policyBlocked`, or the English message if missing. |
-  | `requestConsent` | `() => void` | Opens the preference center. |
+  | `requestConsent` | `() => void` | Records an explicit grant of the category. Every other category keeps its current value, and one the visitor hasn't answered stays unanswered. Opens the preference center instead when it can't record that one grant: under an IAB TCF policy, while an external consent tool manages consent, when no consent session can start, when the policy has no switch for the category, as under an opt-out policy, or has locked it, when the category needs another answer too, when the save would be refused, and after a grant that leaves the content blocked. |
 
   The result type is `UseConsentGateResult` and the state type is `ConsentGateState`. Render from `state`:
 
@@ -57,7 +57,7 @@ group: reference
 
   Granted content never appears in server HTML. When the server snapshot grants the category, `state` is `'pending'` in server HTML and during hydration, then turns `'granted'`, so an iframe inside a streamed `Suspense` boundary loads once. Server rendering and hydration evaluate the snapshot at its own evaluation time without reading the clock, so the gate works in statically prerendered pages.
 
-  `requestConsent` does not grant the category because the visitor still has to save. It reopens `ConsentBanner` in settings, so keep a `ConsentBanner` mounted inside the same provider. Pass it `showPrompt={false}` if your own markup draws the first layer.
+  When `requestConsent` can't grant the category on its own, it reopens `ConsentBanner` in settings, so keep a `ConsentBanner` mounted inside the same provider. Pass it `showPrompt={false}` if your own markup draws the first layer.
 
   When it mounts, the hook registers the category with the provider just like `ConsentGate` so the preference center lists it. If you set `options.consentCategories` on the provider, include the category there too so the preference center shows it before any gate mounts.
 

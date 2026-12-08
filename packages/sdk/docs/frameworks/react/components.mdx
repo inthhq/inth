@@ -27,7 +27,7 @@ Most apps start with three components: `InthProvider`, `ConsentBanner`, and a fo
 
 <include src="../../shared/examples/react/consent.mdx" />
 
-Add `ConsentWidget`, `ConsentBannerTrigger`, or `ConsentGate` where pages need them. Keep `ConsentBanner` mounted even when you add `ConsentWidget`, because the footer link, the trigger and the gate's button all reopen the banner.
+Add `ConsentWidget`, `ConsentBannerTrigger`, or `ConsentGate` where pages need them. Keep `ConsentBanner` mounted even when you add `ConsentWidget`, because the footer link and the trigger reopen the banner, and so does the gate's button when the policy can't grant its category on its own.
 
 ## Server-rendered React apps
 

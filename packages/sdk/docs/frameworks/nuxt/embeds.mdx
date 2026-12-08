@@ -11,7 +11,7 @@ category, using either `ConsentGate` or the built-in iframe blocker.
 
 | Method | Use it when |
 | --- | --- |
-| `ConsentGate` | You render the iframe in a Vue component and want a placeholder with a button to open preferences. Server HTML respects the visitor's stored choice. |
+| `ConsentGate` | You render the iframe in a Vue component and want a placeholder with a button that grants the category. Server HTML respects the visitor's stored choice. |
 | Iframe blocker | The iframe comes from raw HTML such as CMS content, or you want no wrapper component. |
 
 Both approaches omit `src` until permission is granted, so the embed host

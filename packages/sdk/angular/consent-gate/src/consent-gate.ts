@@ -20,6 +20,7 @@ import {
 	input,
 	signal,
 	TemplateRef,
+	untracked,
 } from '@angular/core';
 import {
 	CONSENT_GATE_SHEETS,
@@ -33,6 +34,7 @@ import {
 	ɵresolveNoStyle as resolveNoStyle,
 } from '@inth/angular';
 import type { AllConsentNames } from '@inth/sdk/engine';
+import { grantConsentGateCategory } from '@inth/sdk/surface-actions';
 import styles from '@inth/sdk/ui/styles/components/consent-gate';
 import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 
@@ -119,6 +121,8 @@ export class ConsentGatePlaceholder {
 						<button
 							inth-consent-button
 							[action]="'customize'"
+							[performDefaultAction]="false"
+							(click)="grant()"
 							[variant]="'primary'"
 							[mode]="'stroke'"
 							[size]="'small'"
@@ -281,6 +285,23 @@ export class ConsentGate {
 	protected readonly buttonStyleAttribute = computed(
 		() => toStyleAttributeValue(this.buttonStyle().style) ?? ''
 	);
+
+	/**
+	 * The built-in button's action: grant the category alone. Every other
+	 * category keeps its current value. A gate with a `vendor`, or a grant
+	 * the policy can't take on its own, opens the consent dialog instead.
+	 *
+	 * @internal
+	 */
+	protected async grant(): Promise<void> {
+		const kernel = untracked(this.#consent.kernel);
+		const granted =
+			this.vendor() === undefined &&
+			(await grantConsentGateCategory(kernel, this.category()));
+		if (!granted) {
+			this.#consent.setActiveUI('dialog');
+		}
+	}
 
 	/** @internal */
 	protected readonly placeholderContext = computed(

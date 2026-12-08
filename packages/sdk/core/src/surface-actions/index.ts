@@ -38,6 +38,7 @@ export {
 	EARLY_CONSENT_TAP_SCRIPT_WITH_PENDING_TAP,
 	EARLY_TAP_OPT_OUT,
 } from './early-consent-tap-script';
+export { grantConsentGateCategory } from './consent-gate';
 export { replayEarlyConsentTaps } from './replay-early-consent-taps';
 export {
 	claimOptInConfirmationHost,
