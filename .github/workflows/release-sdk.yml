@@ -30,9 +30,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
-      # The sdk@<version> tag, the GitHub release and the version PR.
+      # The sdk@<version> tag and the GitHub release.
       contents: write
-      pull-requests: write
       # The OIDC token npm exchanges for a publish credential.
       id-token: write
     env:
@@ -51,8 +50,7 @@ jobs:
           RELEASE_ENABLED: ${{ vars.SDK_RELEASE_ENABLED }}
         run: node tools/ci/release-guard.ts sdk
       - uses: ./.github/actions/setup-sdk
-      # Only a pending publish lock publishes. Otherwise the release step opens
-      # or updates the version pull request, which needs no build.
+      # Only a pending publish lock publishes; pushes without one exit cleanly.
       - name: Check the publish lock
         id: status
         run: |
@@ -71,16 +69,11 @@ jobs:
         env:
           pnpm_config_ignore_scripts: "true"
       # Publishes the files the step above checked, without running prepack again.
+      # Version PRs are drafted in the source repository before mirroring.
       - name: Publish packages
         if: steps.status.outputs.status == 'pending'
-        run: pnpm tegami:sdk release
+        run: pnpm tegami:sdk publish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
           pnpm_config_ignore_scripts: "true"
-      - name: Version packages
-        if: steps.status.outputs.status != 'pending'
-        run: pnpm tegami:sdk release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"

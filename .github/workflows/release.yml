@@ -16,9 +16,8 @@ concurrency:
 permissions: {}
 
 jobs:
-  # Most pushes to main only open or update the version pull request. Only a
-  # pending publish lock publishes, so only then does this run build, sign and
-  # test the native packages.
+  # Only a pending publish lock triggers verify, signing and publishing. Pushes
+  # without a pending publish lock exit cleanly here.
   status:
     name: Check for a pending publish
     if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
@@ -127,17 +126,16 @@ jobs:
 
   release:
     needs: [status, verify, sign-macos, test-signed-macos]
-    # Without a pending publish, verify and signing are skipped and this job
-    # only versions. With one, every job before it must pass.
+    # Publish only when a versioned publish lock is pending. Version PRs are
+    # drafted in the source repository before mirroring.
     if: >-
-      !cancelled() && needs.status.result == 'success' && (needs.status.outputs.publish != 'true' || (needs.verify.result == 'success' && needs.sign-macos.result == 'success' && needs.test-signed-macos.result == 'success'))
+      !cancelled() && needs.status.outputs.publish == 'true' && needs.verify.result == 'success' && needs.sign-macos.result == 'success' && needs.test-signed-macos.result == 'success'
     # npm trusted publishing requires a GitHub-hosted runner.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       actions: read
       contents: write
-      pull-requests: write
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -152,10 +150,9 @@ jobs:
         with:
           cache: true
       # Tegami, the docs bundle and the CLI's prepack need only the CLI and the
-      # root packages. Versioning updates the lockfile with --lockfile-only.
+      # root packages.
       - run: pnpm install --frozen-lockfile --filter "@inth/cli..."
       - name: Download verified native packages
-        if: needs.status.outputs.publish == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: inth-*
@@ -163,8 +160,8 @@ jobs:
           path: packages/cli/artifacts
       - name: Generate package documentation
         run: pnpm docs:bundle
-      - name: Version or publish packages
-        run: pnpm tegami ci
+      - name: Publish packages
+        run: pnpm tegami publish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"

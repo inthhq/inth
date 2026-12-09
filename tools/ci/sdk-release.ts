@@ -1,8 +1,8 @@
 // Tegami for the SDK: the @inth packages in packages/sdk. The public ones
 // publish to npm. The private @inth/sdk-* parts never publish, but take every
 // version bump, because each build writes its version into the code @inth/sdk
-// ships. Run it as `pnpm tegami:sdk <command>`; the workflow runs
-// `pnpm tegami:sdk release`. See .tegami/sdk/README.md.
+// ships. Run it as `pnpm tegami:sdk <command>`; the publish workflow runs
+// `pnpm tegami:sdk publish` when a lock is pending. See .tegami/sdk/README.md.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -74,6 +74,8 @@ export const createSdkRelease = (
 ) => {
   const packages = sdkPackages(cwd);
   const names = packages.map(({ manifest }) => manifest.name);
+  const targetRepo = process.env.GITHUB_REPOSITORY || sdkRepo;
+  const isPublishRepo = targetRepo === sdkRepo;
   return tegami({
     changelogDir: ".tegami/sdk",
     cwd,
@@ -100,8 +102,12 @@ export const createSdkRelease = (
     plugins: [
       formatManifests,
       github({
-        repo: sdkRepo,
-        versionPr: { base: "main", branch: "tegami/sdk-version-packages" },
+        createTags: isPublishRepo,
+        release: isPublishRepo,
+        repo: targetRepo,
+        versionPr: isPublishRepo
+          ? false
+          : { base: "main", branch: "tegami/sdk-version-packages" },
       }),
     ],
   });

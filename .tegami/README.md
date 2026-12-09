@@ -26,9 +26,9 @@ Use `patch`, `minor`, or `major`. Include a Markdown heading. A changelog for `@
 The initial `0.0.0` release already has generated changelogs and a publish lock. After npm setup, merging this setup into `main` publishes that exact version. Subsequent releases use version PRs:
 
 1. Merge the change and its changelog into `main`.
-2. The Release workflow runs documentation checks, lint, typechecks, unit tests, and native/package tests on all four supported targets: Apple silicon Macs, Linux arm64/x64, and Windows x64.
-3. `pnpm tegami ci` opens or updates the version PR with package versions, changelogs, and the publish lock.
-4. Merge the version PR. The next run rebuilds and tests those versions, signs the macOS binary, checks the downloaded native artifacts, publishes the platform packages, then publishes `@inth/cli` and creates one GitHub release.
+2. Tegami opens or updates the `Version Packages` PR with package versions, changelogs, and the publish lock in the source repository.
+3. Merge the version PR and mirror to `inthhq/inth` `main`.
+4. The `Release CLI` workflow on `inthhq/inth` builds and verifies the native packages across all four targets (macOS arm64, Linux arm64/x64, Windows x64), signs the macOS binary, publishes the platform packages and `@inth/cli` with npm provenance, and creates the `inth@<version>` tag and GitHub release.
 
 Leadtype bundles CLI documentation before native packaging and again before publishing the launcher. Both package types include `AGENTS.md`, `SKILL.md`, and the generated topics. See [documentation maintenance](../.github/DOCUMENTATION.md).
 
@@ -47,7 +47,7 @@ The main package uses Node.js to select and launch the native executable. Users 
 
 ## One-time repository and npm setup
 
-GitHub Actions must allow workflows to create and approve pull requests so Tegami can open the version PR. This setting is already enabled for `inthhq/inth`. The workflow uses `GITHUB_TOKEN` for PRs and GitHub releases.
+GitHub Actions must allow workflows to create and approve pull requests in the source repository so Tegami can open the version PR. On `inthhq/inth`, the publish workflow uses `GITHUB_TOKEN` only for git tags and GitHub releases.
 
 Configure npm trusted publishing for all five package names with owner `inthhq`, repository `inth`, workflow `release.yml`, and no environment restriction. Enable the allowed action **npm publish** for direct publication. The workflow grants `id-token: write` and publishes with provenance.
 
