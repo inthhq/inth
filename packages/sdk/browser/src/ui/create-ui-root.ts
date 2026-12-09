@@ -52,15 +52,230 @@ export const createStyle = function createStyle(
 	return style;
 };
 
+const PAGE_THEME_ATTRIBUTES = [
+	'data-theme',
+	'data-color-scheme',
+	'data-bs-theme',
+	'data-mode',
+] as const;
+
+const PAGE_OBSERVED_ATTRIBUTES = ['class', 'style', ...PAGE_THEME_ATTRIBUTES];
+
+interface RGBA {
+	r: number;
+	g: number;
+	b: number;
+	a: number;
+}
+
+const readExplicitScheme = function readExplicitScheme(
+	element: Element | null
+): 'dark' | 'light' | null {
+	if (!element) {
+		return null;
+	}
+	if (
+		element.classList.contains('inth-dark') ||
+		element.classList.contains('dark')
+	) {
+		return 'dark';
+	}
+	if (element.classList.contains('light')) {
+		return 'light';
+	}
+	for (const attr of PAGE_THEME_ATTRIBUTES) {
+		const raw = element.getAttribute(attr)?.trim().toLowerCase();
+		if (raw === 'dark' || raw === 'light') {
+			return raw;
+		}
+	}
+	return null;
+};
+
+const readCssColorScheme = function readCssColorScheme(
+	element: HTMLElement | null
+): 'dark' | 'light' | 'dual' | null {
+	if (!element) {
+		return null;
+	}
+	const raw =
+		(typeof getComputedStyle === 'function'
+			? getComputedStyle(element).colorScheme
+			: '') ||
+		element.style.colorScheme ||
+		'';
+	const tokens = raw.toLowerCase().split(/\s+/u).filter(Boolean);
+	const hasDark = tokens.includes('dark');
+	const hasLight = tokens.includes('light');
+	if (hasDark && hasLight) {
+		return 'dual';
+	}
+	if (hasDark) {
+		return 'dark';
+	}
+	if (hasLight) {
+		return 'light';
+	}
+	return null;
+};
+
+const parseAlpha = function parseAlpha(raw: string | undefined): number {
+	if (!raw) {
+		return 1;
+	}
+	const trimmed = raw.trim();
+	const parsed = Number.parseFloat(trimmed);
+	if (!Number.isFinite(parsed)) {
+		return 1;
+	}
+	const normalized = trimmed.endsWith('%') ? parsed / 100 : parsed;
+	return Math.min(1, Math.max(0, normalized));
+};
+
+const parseRgbChannel = function parseRgbChannel(
+	raw: string,
+	unitScale: number
+): number | null {
+	const trimmed = raw.trim();
+	const parsed = Number.parseFloat(trimmed);
+	if (!Number.isFinite(parsed)) {
+		return null;
+	}
+	const normalized = trimmed.endsWith('%') ? parsed / 100 : parsed / unitScale;
+	return Math.min(1, Math.max(0, normalized));
+};
+
+const parseRgbTuple = function parseRgbTuple(
+	parts: readonly string[],
+	unitScale: number,
+	alphaRaw: string | undefined
+): RGBA | null {
+	if (parts.length < 3) {
+		return null;
+	}
+	const r = parseRgbChannel(parts[0] ?? '', unitScale);
+	const g = parseRgbChannel(parts[1] ?? '', unitScale);
+	const b = parseRgbChannel(parts[2] ?? '', unitScale);
+	if (r === null || g === null || b === null) {
+		return null;
+	}
+	return { a: parseAlpha(alphaRaw), b, g, r };
+};
+
+const parseCssColor = function parseCssColor(value: string): RGBA | null {
+	const trimmed = value.trim().toLowerCase();
+	if (!trimmed || trimmed === 'transparent') {
+		return null;
+	}
+	const rgbMatch = /^rgba?\((?<channels>.+)\)$/u.exec(trimmed);
+	if (rgbMatch) {
+		const [colorPart = '', slashAlpha] = (
+			rgbMatch.groups?.channels ?? ''
+		).split('/');
+		const parts = colorPart.includes(',')
+			? colorPart.split(',')
+			: colorPart.trim().split(/\s+/u);
+		return parseRgbTuple(parts, 255, slashAlpha ?? parts[3]);
+	}
+	const srgbMatch = /^color\(srgb\s+(?<channels>.+)\)$/u.exec(trimmed);
+	if (srgbMatch) {
+		const [colorPart = '', slashAlpha] = (
+			srgbMatch.groups?.channels ?? ''
+		).split('/');
+		return parseRgbTuple(colorPart.trim().split(/\s+/u), 1, slashAlpha);
+	}
+	return null;
+};
+
+const readBackgroundColor = function readBackgroundColor(
+	element: HTMLElement | null
+): RGBA | null {
+	if (!element) {
+		return null;
+	}
+	const raw =
+		(typeof getComputedStyle === 'function'
+			? getComputedStyle(element).backgroundColor
+			: '') ||
+		element.style.backgroundColor ||
+		'';
+	const parsed = parseCssColor(raw);
+	return parsed && parsed.a > 0 ? parsed : null;
+};
+
+const compositeOver = function compositeOver(fg: RGBA, bg: RGBA): RGBA {
+	const inv = 1 - fg.a;
+	const a = fg.a + bg.a * inv;
+	if (a <= 0) {
+		return { a: 0, b: 0, g: 0, r: 0 };
+	}
+	return {
+		a,
+		b: (fg.b * fg.a + bg.b * bg.a * inv) / a,
+		g: (fg.g * fg.a + bg.g * bg.a * inv) / a,
+		r: (fg.r * fg.a + bg.r * bg.a * inv) / a,
+	};
+};
+
+const linearizeChannel = function linearizeChannel(channel: number): number {
+	return channel <= 0.03928
+		? channel / 12.92
+		: ((channel + 0.055) / 1.055) ** 2.4;
+};
+
+const isDarkColor = function isDarkColor(color: RGBA): boolean {
+	const luminance =
+		0.2126 * linearizeChannel(color.r) +
+		0.7152 * linearizeChannel(color.g) +
+		0.0722 * linearizeChannel(color.b);
+	// WCAG relative-luminance contrast midpoint between white and black.
+	return luminance < 0.179;
+};
+
+const resolvePageDarkMode = function resolvePageDarkMode(
+	systemDark: boolean
+): boolean {
+	const { body, documentElement: html } = document;
+
+	const explicit = readExplicitScheme(html) ?? readExplicitScheme(body);
+	if (explicit !== null) {
+		return explicit === 'dark';
+	}
+
+	const htmlCss = readCssColorScheme(html);
+	if (htmlCss === 'dark' || htmlCss === 'light') {
+		return htmlCss === 'dark';
+	}
+	const bodyCss = readCssColorScheme(body);
+	if (bodyCss === 'dark' || bodyCss === 'light') {
+		return bodyCss === 'dark';
+	}
+	const dualScheme = htmlCss === 'dual' || bodyCss === 'dual';
+
+	const bodyBg = readBackgroundColor(body);
+	const htmlBg = readBackgroundColor(html);
+	if (bodyBg || htmlBg) {
+		const canvas: RGBA =
+			dualScheme && systemDark
+				? { a: 1, b: 0, g: 0, r: 0 }
+				: { a: 1, b: 1, g: 1, r: 1 };
+		const underBody = htmlBg ? compositeOver(htmlBg, canvas) : canvas;
+		const effective = bodyBg ? compositeOver(bodyBg, underBody) : underBody;
+		return isDarkColor(effective);
+	}
+
+	return dualScheme ? systemDark : false;
+};
+
 /**
  * Follow the configured colour scheme on the UI wrapper.
  *
  * The stylesheet keys dark tokens off a `.inth-dark` ancestor of
  * `.inth-theme-root`; inside a shadow root nothing on `<html>` reaches
- * it, so the wrapper carries the class itself. For the same reason `null`
- * cannot simply leave the class alone, as it does in the framework
- * providers: the page's class would never reach the UI. It copies it
- * instead, from either `dark` or `inth-dark` on `<html>`.
+ * it, so the wrapper carries the class itself. When `scheme` is `null`
+ * (the default for `createUIRoot`), the UI follows the page's colour
+ * scheme via explicit theme classes/attributes, computed CSS
+ * `color-scheme`, and painted page background luminance.
  *
  * @param wrapper - The `.inth-host` wrapper.
  * @returns Stops following it.
@@ -78,17 +293,24 @@ export const applyColorScheme = function applyColorScheme(
 		host.style.colorScheme = dark ? 'dark' : 'light';
 	};
 	if (scheme === null) {
-		const html = document.documentElement;
+		const { body, documentElement: html } = document;
+		const query =
+			typeof window.matchMedia === 'function'
+				? window.matchMedia('(prefers-color-scheme: dark)')
+				: null;
 		const follow = function follow(): void {
-			set(
-				html.classList.contains('dark') || html.classList.contains('inth-dark')
-			);
+			set(resolvePageDarkMode(Boolean(query?.matches)));
 		};
 		follow();
 		const observer = new MutationObserver(follow);
-		observer.observe(html, { attributeFilter: ['class'] });
+		observer.observe(html, { attributeFilter: PAGE_OBSERVED_ATTRIBUTES });
+		if (body) {
+			observer.observe(body, { attributeFilter: PAGE_OBSERVED_ATTRIBUTES });
+		}
+		query?.addEventListener('change', follow);
 		return () => {
 			observer.disconnect();
+			query?.removeEventListener('change', follow);
 		};
 	}
 	if (scheme !== 'system' || typeof window.matchMedia !== 'function') {
@@ -193,10 +415,9 @@ export const createUIRoot = function createUIRoot(
 	const releaseScheme = applyColorScheme(
 		wrapper,
 		host,
-		// `'system'` rather than the React provider's `.dark` mirroring: a
-		// plain HTML page has no `.dark` convention, and a page that has
-		// one opts in with `null`.
-		options.colorScheme === undefined ? 'system' : options.colorScheme
+		// Follow the page's colour scheme by default so light sites never render
+		// a dark banner under OS dark mode; pass `'system'` to follow the OS.
+		options.colorScheme === undefined ? null : options.colorScheme
 	);
 	return {
 		host,

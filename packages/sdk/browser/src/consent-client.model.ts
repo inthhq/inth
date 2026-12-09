@@ -94,9 +94,11 @@ export interface ConsentUIOptions {
 	/** @deprecated Use {@link useShadowDom}. Kept for c15t backwards compatibility. */
 	shadow?: boolean;
 	/**
-	 * Colour scheme. `'system'` follows `prefers-color-scheme`. `null`
-	 * follows the `dark` or `inth-dark` class on `<html>`.
-	 * @default 'system'
+	 * Colour scheme. Unset or `null` follows the page's colour scheme
+	 * (`dark`/`inth-dark`/`light` classes, `data-theme`/`data-color-scheme`
+	 * attributes, CSS `color-scheme`, and painted page background luminance).
+	 * `'system'` follows `prefers-color-scheme`.
+	 * @default null
 	 */
 	colorScheme?: 'light' | 'dark' | 'system' | null;
 	/** Theme tokens, consent action styles and per-part `slots`. */
