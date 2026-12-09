@@ -81,7 +81,16 @@ export const createRelease = (
         createTags: isPublishRepo,
         release: isPublishRepo,
         repo: targetRepo,
-        versionPr: isPublishRepo ? false : { base: "main" },
+        versionPr: isPublishRepo
+          ? false
+          : {
+              base: "main",
+              commit: (opts) =>
+                opts.type === "version-packages"
+                  ? { title: "Version Packages (cli)" }
+                  : undefined,
+              create: () => ({ title: "Version Packages (cli)" }),
+            },
       }),
     ],
   });
