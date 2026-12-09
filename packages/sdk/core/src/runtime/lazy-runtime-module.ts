@@ -225,7 +225,11 @@ export const lazyRuntimeModule = function lazyRuntimeModule<
 					try {
 						const create = await loading;
 						if (scope.active) {
-							lifecycle.send({ inner: create(options), type: 'loaded' });
+							const inner = create(options);
+							lifecycle.send({ inner, type: 'loaded' });
+							// A factory that returns another lazy handle, such as a held
+							// module, loads when that handle does.
+							await (inner as { [LOADED]?: Promise<void> })[LOADED];
 						}
 					} catch (error) {
 						// Inert: the page works without the module. Say why, since a

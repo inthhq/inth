@@ -246,4 +246,13 @@ export interface VueConsentContextOptions {
 	onIABUnavailable?: (error: IABUnavailableError) => void;
 	/** Whether to fall back to `@inth/sdk/generated`'s `projectUrl`. Defaults to `true`. */
 	useGeneratedProjectUrl?: boolean;
+	/**
+	 * Holds the script loader until it settles. The static-banner shell
+	 * passes one that settles once a tap on the static banner has replayed
+	 * into the session, so the loader adopts the scripts the tap started
+	 * instead of removing them and inserting them again.
+	 *
+	 * @internal
+	 */
+	holdScriptLoader?: PromiseLike<unknown>;
 }

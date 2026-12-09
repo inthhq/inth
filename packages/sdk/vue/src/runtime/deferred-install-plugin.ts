@@ -248,82 +248,99 @@ export const createDeferredStaticBannerContext =
 			if (!active) {
 				return undefined;
 			}
-			const created = mod.createVuePluginEngine(app, options);
-			if (!active) {
-				created.cleanup();
-				return undefined;
-			}
-			mountedEngine = created;
-			const real = created.context;
-			const flushQueuedState = (): void => {
-				if (queuedOverrides.length > 0) {
-					for (const patch of queuedOverrides.splice(0)) {
-						real.setOverrides(patch);
+			// The loader waits until a static-banner tap has replayed into the
+			// session. Its first pass then sees the visitor's choice and adopts
+			// the scripts the tap started, rather than removing them and
+			// inserting them again once the choice arrives.
+			let releaseScriptLoader: () => void = () => undefined;
+			const scriptLoaderHold = new Promise<void>((resolve) => {
+				releaseScriptLoader = resolve;
+			});
+			const created = mod.createVuePluginEngine(
+				app,
+				options,
+				undefined,
+				scriptLoaderHold
+			);
+			try {
+				if (!active) {
+					created.cleanup();
+					return undefined;
+				}
+				mountedEngine = created;
+				const real = created.context;
+				const flushQueuedState = (): void => {
+					if (queuedOverrides.length > 0) {
+						for (const patch of queuedOverrides.splice(0)) {
+							real.setOverrides(patch);
+						}
+					}
+					if (queuedLanguage !== undefined) {
+						const nextLanguage = queuedLanguage;
+						queuedLanguage = undefined;
+						real.setLanguage(nextLanguage);
+					}
+					for (const [token, scripts] of registered) {
+						if (!handovers.has(token)) {
+							handovers.set(token, real.registerScripts(scripts));
+						}
+					}
+				};
+				flushQueuedState();
+				if (mounted) {
+					real.start();
+					await real.kernel.commands.init();
+					if (!active) {
+						handovers.clear();
+						created.cleanup();
+						mountedEngine = undefined;
+						return undefined;
 					}
 				}
-				if (queuedLanguage !== undefined) {
-					const nextLanguage = queuedLanguage;
-					queuedLanguage = undefined;
-					real.setLanguage(nextLanguage);
-				}
-				for (const [token, scripts] of registered) {
-					if (!handovers.has(token)) {
-						handovers.set(token, real.registerScripts(scripts));
-					}
-				}
-			};
-			flushQueuedState();
-			if (mounted) {
-				real.start();
-				await real.kernel.commands.init();
+				await whenNotPressingStaticBanner();
 				if (!active) {
 					handovers.clear();
 					created.cleanup();
 					mountedEngine = undefined;
 					return undefined;
 				}
-			}
-			await whenNotPressingStaticBanner();
-			if (!active) {
-				handovers.clear();
-				created.cleanup();
-				mountedEngine = undefined;
-				return undefined;
-			}
-			stopWake?.();
-			stopWake = undefined;
-			engine = real;
-			flushQueuedState();
-			handle.attach(real.kernel);
-			const replayedDecisive = mod.replayDecisiveEarlyTap(real);
-			if (
-				replayedDecisive &&
-				real.kernel.getSnapshot().explicitChoice === null
-			) {
-				await new Promise<void>((resolve) => {
-					let stop = (): void => undefined;
-					const timer = setTimeout(() => {
-						stop();
-						resolve();
-					}, 500);
-					stop = real.kernel.subscribe((next) => {
-						if (next.explicitChoice !== null) {
-							clearTimeout(timer);
+				stopWake?.();
+				stopWake = undefined;
+				engine = real;
+				flushQueuedState();
+				handle.attach(real.kernel);
+				const replayedDecisive = mod.replayDecisiveEarlyTap(real);
+				if (
+					replayedDecisive &&
+					real.kernel.getSnapshot().explicitChoice === null
+				) {
+					await new Promise<void>((resolve) => {
+						let stop = (): void => undefined;
+						const timer = setTimeout(() => {
 							stop();
 							resolve();
-						}
+						}, 500);
+						stop = real.kernel.subscribe((next) => {
+							if (next.explicitChoice !== null) {
+								clearTimeout(timer);
+								stop();
+								resolve();
+							}
+						});
 					});
-				});
+				}
+				engineRef.value = real;
+				if (
+					replayedDecisive ||
+					(!real.sessionSurface.value?.banner &&
+						real.snapshot.value.activeUI !== 'dialog')
+				) {
+					removeStaticBannerFromDom();
+				}
+				return real;
+			} finally {
+				releaseScriptLoader();
 			}
-			engineRef.value = real;
-			if (
-				replayedDecisive ||
-				(!real.sessionSurface.value?.banner &&
-					real.snapshot.value.activeUI !== 'dialog')
-			) {
-				removeStaticBannerFromDom();
-			}
-			return real;
 		};
 
 		const loadEngine = (): Promise<VueConsentKernelContext | undefined> => {

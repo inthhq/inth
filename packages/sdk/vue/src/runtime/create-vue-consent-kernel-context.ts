@@ -20,6 +20,7 @@ import { createWindowDebug } from '@inth/sdk/modules/window-debug';
 import {
 	createLazyIABFactory,
 	isIABConfigured,
+	lazyRuntimeModule,
 	mountRuntimeIAB,
 } from '@inth/sdk/runtime';
 import type {
@@ -245,12 +246,18 @@ export const createVueConsentKernelContext =
 					}).create
 				: undefined;
 
+			const { holdScriptLoader } = options;
+			const createLoader = holdScriptLoader
+				? lazyRuntimeModule(async () => {
+						await holdScriptLoader;
+						return onDemandRuntimeModules.createScriptLoader;
+					})
+				: onDemandRuntimeModules.createScriptLoader;
 			const modules: SessionRuntimeModules = {
 				...onDemandRuntimeModules,
 				createIframeBlocker,
 				createScriptLoader: (loaderOptions) => {
-					const handle =
-						onDemandRuntimeModules.createScriptLoader(loaderOptions);
+					const handle = createLoader(loaderOptions);
 					ownedLoader = handle;
 					return handle;
 				},
@@ -566,6 +573,7 @@ export const createVueConsentKernelContext =
 							check();
 						});
 					}
+					await options.holdScriptLoader;
 					if (!active) {
 						return;
 					}

@@ -98,17 +98,21 @@ export interface MountedVuePluginEngine {
  * Builds the live policies session context, theme styles, and policy appearance
  * watcher for a Vue app.
  *
+ * @param holdScriptLoader - Holds the script loader until it settles; see
+ * `VueConsentContextOptions.holdScriptLoader`.
  * @internal
  */
 export const createVuePluginEngine = function createVuePluginEngine(
 	_app: App,
 	options: InthVuePluginOptions,
-	deferredScripts?: ReadonlyMap<symbol, readonly Script[]>
+	deferredScripts?: ReadonlyMap<symbol, readonly Script[]>,
+	holdScriptLoader?: PromiseLike<unknown>
 ): MountedVuePluginEngine {
 	const { projectUrl, mode, runtime, ...rest } = options;
 	const config = rest as RuntimeConsentConfig;
 	const context = createVueConsentKernelContext({
 		config,
+		holdScriptLoader,
 		mode: runtime ? undefined : mode,
 		projectUrl: runtime ? undefined : projectUrl,
 		runtime,

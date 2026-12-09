@@ -137,9 +137,19 @@
 		onThemeChange: (theme: Theme | undefined) => void;
 	} = $props();
 
+	// The loader waits until a static-banner tap has replayed into the
+	// session. Its first pass then sees the visitor's choice and adopts the
+	// scripts the tap started, rather than removing them and inserting them
+	// again once the choice arrives.
+	let releaseScriptLoader: () => void = () => undefined;
+	const scriptLoaderHold = new Promise<void>((resolve) => {
+		releaseScriptLoader = resolve;
+	});
 	const ownedRuntime: ConsentProviderRuntime | undefined =
 		untrack(() => externalRuntime) === undefined
-			? untrack(() => createOwnedRuntime(runtimeOptionsFor(options)))
+			? untrack(() =>
+					createOwnedRuntime(runtimeOptionsFor(options), scriptLoaderHold)
+				)
 			: undefined;
 	const runtime: ConsentRuntime =
 		untrack(() => externalRuntime) ?? (ownedRuntime as ConsentProviderRuntime);
@@ -282,6 +292,30 @@
 		return false;
 	};
 
+	/**
+	 * Lets the script loader start once a replayed tap's choice is in the
+	 * session, or after 500 ms, as the Vue shell waits for it.
+	 */
+	const releaseAfterReplay = async (replayed: boolean): Promise<void> => {
+		if (replayed && runtime.kernel.getSnapshot().explicitChoice === null) {
+			await new Promise<void>((resolve) => {
+				let stop = (): void => undefined;
+				const timer = setTimeout(() => {
+					stop();
+					resolve();
+				}, 500);
+				stop = runtime.kernel.subscribe((next) => {
+					if (next.explicitChoice !== null) {
+						clearTimeout(timer);
+						stop();
+						resolve();
+					}
+				});
+			});
+		}
+		releaseScriptLoader();
+	};
+
 	onMount(() => {
 		let active = true;
 		onReducedMotionChange(prefersReducedMotion());
@@ -293,24 +327,33 @@
 			ownedRuntime.start();
 		}
 		void (async () => {
-			await sessionSettled(runtime);
-			await whenNotPressingStaticBanner();
-			if (!active) {
-				return;
+			let replayed = false;
+			try {
+				await sessionSettled(runtime);
+				await whenNotPressingStaticBanner();
+				if (!active) {
+					return;
+				}
+				iabHandle = (runtime.iab as IABHandle | null) ?? null;
+				followIABStore(iabHandle);
+				onReady({
+					owned: ownedRuntime,
+					replayDecisiveTap: () => {
+						replayed = replayDecisiveTap();
+						return replayed;
+					},
+					runtime,
+					state: fullState,
+					store: ownedSession.store,
+				});
+			} finally {
+				await releaseAfterReplay(replayed);
 			}
-			iabHandle = (runtime.iab as IABHandle | null) ?? null;
-			followIABStore(iabHandle);
-			onReady({
-				owned: ownedRuntime,
-				replayDecisiveTap,
-				runtime,
-				state: fullState,
-				store: ownedSession.store,
-			});
 		})();
 		return () => {
 			active = false;
 			stopMotion();
+			releaseScriptLoader();
 			ownedRuntime?.dispose();
 		};
 	});
