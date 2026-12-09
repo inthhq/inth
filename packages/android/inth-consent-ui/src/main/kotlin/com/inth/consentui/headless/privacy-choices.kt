@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * does on the web.
  */
 enum class OptOutLinkVariant(val wireName: String) {
-    /** The statutory Do Not Sell or Share title (`rights.optOut`), with no icon. The default. */
+    /** The statutory Do Not Sell or Share title (`rights.optOut`), without the CPPA icon. The default. */
     DO_NOT_SELL("do-not-sell"),
     /** "Your Privacy Choices", with the CPPA opt-out icon. */
     PRIVACY_CHOICES("privacy-choices"),
@@ -37,7 +37,8 @@ enum class PrivacyChoicesLinkAction {
  *
  * @property label The link text.
  * @property showsOptOutIcon Draw the CPPA opt-out icon beside [label]. It marks an opt-out right,
- *   so it shows only beside an opt-out link's Privacy Choices titles.
+ *   so it shows only beside an opt-out link's Privacy Choices titles. Without it the stock link
+ *   draws the choicemark.
  * @property action What a tap does.
  * @property variant The opt-out title in use, or `null` for a link that only opens settings.
  */
@@ -53,8 +54,8 @@ data class PrivacyChoicesLinkState(
  *
  * Port of `resolvePrivacyChoicesLink` in `packages/sdk/core`. Under an `opt-out` rule it is the
  * opt-out link with the host's [variant] title, and a tap records the opt-out. Under an `opt-in`
- * rule it reads "Your Privacy Choices" with no icon and opens settings, since no opt-out right is
- * offered. Nothing shows before a policy resolves, or under IAB or a `none` rule.
+ * rule it reads "Your Privacy Choices" without the CPPA icon and opens settings, since no opt-out
+ * right is offered. Nothing shows before a policy resolves, or under IAB or a `none` rule.
  */
 fun resolvePrivacyChoicesLink(
     snapshot: ConsentSnapshot,

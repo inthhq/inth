@@ -5,7 +5,10 @@ import type { SessionSurface } from '../../runtime/session-surface';
 
 /** What `PrivacyChoicesLink` shows for a session surface. */
 export interface PrivacyChoicesLinkProjection {
-	/** Whether a right asks for the California opt-out icon. */
+	/**
+	 * Whether a right asks for the California opt-out icon. Without it the
+	 * link carries the choicemark.
+	 */
 	readonly icon: boolean;
 	/** The link's text. */
 	readonly label: string;

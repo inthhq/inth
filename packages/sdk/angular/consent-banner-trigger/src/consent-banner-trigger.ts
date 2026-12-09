@@ -29,9 +29,13 @@ import {
 	warmDialog,
 	ɵBrandMarkIcon as BrandMarkIcon,
 	ɵNoStyleScope as NoStyleScope,
+	ɵPrivacyChoicesIcon as PrivacyChoicesIcon,
 	ɵresolveNoStyle as resolveNoStyle,
 } from '@inth/angular';
-import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
+import type {
+	ConsentBannerTriggerIcon as SchemaTriggerIcon,
+	ConsentBannerTriggerVisibility,
+} from '@inth/sdk/schema/config';
 import { resolveTriggerLabels } from '@inth/sdk/surface-state';
 import styles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 import type { ClassNameStyle } from '@inth/sdk/ui/theme';
@@ -74,6 +78,16 @@ export type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
 export type ConsentBannerTriggerSize = 'sm' | 'md' | 'lg';
 
 /**
+ * Icon inside the trigger.
+ * - `'privacy-choices'` - The choicemark (https://choicemark.org), the default
+ * - `'branding'` - The c15t or INTH mark, following the branding setting
+ */
+export type ConsentBannerTriggerIcon = Extract<
+	SchemaTriggerIcon,
+	'privacy-choices' | 'branding'
+>;
+
+/**
  * The trigger `<inth-provider>` renders when `showTrigger` is an object:
  * the inputs of `<inth-consent-banner-trigger>`.
  */
@@ -82,6 +96,7 @@ export interface ConsentBannerTriggerOptions {
 	persistPosition?: boolean;
 	showWhen?: ConsentBannerTriggerVisibility;
 	size?: ConsentBannerTriggerSize;
+	icon?: ConsentBannerTriggerIcon;
 	noStyle?: boolean;
 	rootClass?: string;
 }
@@ -103,14 +118,24 @@ const joinStyles = function joinStyles(
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [BrandMarkIcon, DevToolsIcon, NgTemplateOutlet, Portal],
+	imports: [
+		BrandMarkIcon,
+		DevToolsIcon,
+		NgTemplateOutlet,
+		Portal,
+		PrivacyChoicesIcon,
+	],
 	providers: [NoStyleScope],
 	selector: 'inth-consent-banner-trigger',
-	template: `<ng-template #brandingIcon>
-			<svg
-				inth-brand-mark-icon
-				[mark]="brandMark()"
-			></svg>
+	template: `<ng-template #triggerIcon>
+			@if (icon() === 'branding') {
+				<svg
+					inth-brand-mark-icon
+					[mark]="brandMark()"
+				></svg>
+			} @else {
+				<svg inth-privacy-choices-icon></svg>
+			}
 		</ng-template>
 		@if (visible()) {
 			<div inthPortal>
@@ -186,7 +211,7 @@ const joinStyles = function joinStyles(
 											[class]="iconStyle().className || ''"
 											[attr.style]="styleOf(iconStyle())"
 										>
-											<ng-container [ngTemplateOutlet]="brandingIcon" />
+											<ng-container [ngTemplateOutlet]="triggerIcon" />
 										</span>
 									</span>
 								</button>
@@ -216,7 +241,7 @@ const joinStyles = function joinStyles(
 							[attr.style]="styleOf(iconStyle())"
 							aria-hidden="true"
 						>
-							<ng-container [ngTemplateOutlet]="brandingIcon" />
+							<ng-container [ngTemplateOutlet]="triggerIcon" />
 						</span>
 					</button>
 				}
@@ -240,6 +265,8 @@ export class ConsentBannerTrigger {
 	readonly persistPosition = input(true);
 	readonly showWhen = input<ConsentBannerTriggerVisibility>('always');
 	readonly size = input<ConsentBannerTriggerSize>('md');
+	/** Icon inside the trigger. */
+	readonly icon = input<ConsentBannerTriggerIcon>('privacy-choices');
 	readonly noStyle = input<boolean | undefined>(undefined);
 	readonly rootClass = input<string | undefined>(undefined);
 	readonly #resolvedNoStyle = resolveNoStyle(this.noStyle);

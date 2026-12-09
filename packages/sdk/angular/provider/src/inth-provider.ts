@@ -43,6 +43,7 @@ import type { ConsentBannerTriggerOptions } from '@inth/angular/consent-banner-t
 					[persistPosition]="trigger.persistPosition ?? true"
 					[showWhen]="trigger.showWhen ?? 'always'"
 					[size]="trigger.size ?? 'md'"
+					[icon]="trigger.icon ?? 'privacy-choices'"
 					[noStyle]="trigger.noStyle ?? noStyle()"
 					[rootClass]="trigger.rootClass"
 				/>

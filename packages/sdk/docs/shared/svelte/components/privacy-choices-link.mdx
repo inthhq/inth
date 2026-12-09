@@ -16,7 +16,8 @@ The link's label and icon come from the active policy.
   icon, the link shows the right's title, such as "Do Not Sell or Share My
   Personal Information". Elsewhere it reads "Your Privacy Choices" (or the
   active policy's wording). It shows the California Privacy Protection Agency
-  opt-out icon only when a right in the policy asks for it.
+  opt-out icon when a right in the policy asks for it, and the
+  [choicemark](https://choicemark.org) everywhere else.
 - The settings open in `ConsentBanner`, or in `IABConsentBanner` under an IAB
   TCF policy. Keep the banner mounted in the same `InthProvider`.
 - It renders nothing before a policy resolves, when an external consent source
@@ -29,8 +30,9 @@ The link's label and icon come from the active policy.
 ## Accessibility
 
 The component renders a native `<button type="button">` with
-`data-testid="privacy-choices-link"`, activating with Enter and Space. The
-opt-out icon is decorative, so screen readers announce the visible label once.
+`data-testid="privacy-choices-link"`, activating with Enter and Space. Both
+icons are decorative, so screen readers announce the visible label once. The
+choicemark carries `data-testid="privacy-choices-icon"`.
 
 ## Verify
 
@@ -38,5 +40,5 @@ Open the page under a US opt-out policy and check the footer. Confirm the link
 shows the policy's opt-out title, with the opt-out icon under a California
 policy. Click it and confirm
 "Request honored" appears after it and `ConsentBanner` stays closed. Switch to an
-EU opt-in region and confirm the link reads "Your Privacy Choices", shows no
-icon, and reopens `ConsentBanner` in settings.
+EU opt-in region and confirm the link reads "Your Privacy Choices", shows the
+choicemark, and reopens `ConsentBanner` in settings.

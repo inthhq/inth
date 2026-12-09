@@ -7,8 +7,10 @@ import type { KernelBranding } from '@inth/sdk/engine';
 import type { ConsentBannerTriggerIcon } from '@inth/sdk/schema/config';
 
 import ConsentBrandingIcon from './branding-icon.vue';
+import PrivacyChoicesIcon from './privacy-choices-icon.vue';
 
 defineProps<{
+	/** Defaults to `'privacy-choices'`, the choicemark. */
 	icon?: ConsentBannerTriggerIcon;
 	branding?: KernelBranding;
 }>();
@@ -61,7 +63,8 @@ defineProps<{
 		/>
 	</svg>
 	<ConsentBrandingIcon
-		v-else
+		v-else-if="icon === 'branding'"
 		:branding="branding"
 	/>
+	<PrivacyChoicesIcon v-else />
 </template>

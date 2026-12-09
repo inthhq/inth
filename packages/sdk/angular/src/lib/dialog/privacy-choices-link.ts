@@ -20,6 +20,10 @@ import { ConsentTheme } from '../core/consent-theme';
 import { holdIdleDialogWarming, warmDialog } from '../core/warm-dialog';
 import { ConsentSession } from '../shared/consent-session';
 import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
+import { PrivacyChoicesIcon } from '../shared/privacy-choices-icon';
+
+/** The choicemark's own size where no stylesheet sizes it. */
+const PRIVACY_CHOICES_ICON_SIZE = 18;
 
 /**
  * The "Your Privacy Choices" footer link: an unstyled button driven by the
@@ -36,13 +40,16 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { style: 'display: contents' },
-	imports: [OptOutIcon],
+	imports: [OptOutIcon, PrivacyChoicesIcon],
 	selector: 'inth-privacy-choices-link',
 	// Single-quoted template concatenation keeps icon and label adjacent without
 	// formatter-injected whitespace between {{ link.label }} and <svg>.
+	// The choicemark leads the label outside California; California's opt-out
+	// icon follows it where a right asks for it.
 	template:
 		'@if (link(); as link) {' +
 		'<button type="button" [attr.class]="rootClass() ?? null" data-testid="privacy-choices-link" (click)="open($event)" (focus)="warm()" (pointerenter)="warm()">' +
+		'@if (!link.icon) {<svg inth-privacy-choices-icon data-testid="privacy-choices-icon" [attr.class]="choicesIconClass()" [attr.width]="choicesIconSize()" [attr.height]="choicesIconSize()"></svg>}' +
 		'{{ link.label }}' +
 		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null"></svg>}' +
 		'</button>' +
@@ -132,6 +139,16 @@ export class PrivacyChoicesLink {
 	/** @internal */
 	protected readonly iconClass = computed(() =>
 		this.#theme.noStyle() ? null : (legalLinkStyles.optOutIcon ?? null)
+	);
+
+	/** @internal */
+	protected readonly choicesIconSize = computed(() =>
+		this.#theme.noStyle() ? null : PRIVACY_CHOICES_ICON_SIZE
+	);
+
+	/** @internal */
+	protected readonly choicesIconClass = computed(() =>
+		this.#theme.noStyle() ? null : (legalLinkStyles.privacyChoicesIcon ?? null)
 	);
 
 	constructor() {

@@ -13,21 +13,26 @@ import {
 	CPPA_OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
 } from '@inth/sdk-ui/utils/opt-out-icon';
+import { PRIVACY_CHOICES_ICON } from '@inth/sdk-ui/utils/privacy-choices-icon';
 
 import type { ConsentClient } from '../consent-client.model';
 import { classes } from '../generated/styles';
 import { createOptOutIcon } from './create-opt-out-icon';
+import { createPrivacyChoicesIcon } from './create-privacy-choices-icon';
 import { sessionOf } from './mount-client-session-ui';
 import type { ClientSessionUIHandle } from './mount-client-session-ui';
 
 /** The opt-out icon's height in the link, in CSS pixels. */
 const OPT_OUT_ICON_HEIGHT = 14;
 
+/** The choicemark's size in the link, in CSS pixels, as React's. */
+const CHOICEMARK_ICON_SIZE = 18;
+
 /** Options for {@link createPrivacyChoicesLink}. */
 export interface PrivacyChoicesLinkOptions {
 	/** Class names for the button. */
 	className?: string;
-	/** Leave the opt-out icon unsized, for fully custom CSS. */
+	/** Leave the link's icon unsized and unclassed, for fully custom CSS. */
 	noStyle?: boolean;
 }
 
@@ -75,7 +80,8 @@ const pressOnSession = function pressOnSession(
  * Otherwise a click opens the preference dialog.
  *
  * Hidden before a policy resolves or while an external consent source owns
- * consent. Shows the CPPA opt-out icon when a right asks for it.
+ * consent. Shows the CPPA opt-out icon when a right asks for it, and the
+ * choicemark (https://choicemark.org) otherwise.
  *
  * @example
  * ```ts
@@ -212,25 +218,38 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 		element.hidden = false;
 		element.setAttribute('data-inth-rights', rights);
 		element.setAttribute('data-opt-out-variant', 'privacy-choices');
-		if (hasIcon) {
-			const icon = createOptOutIcon(
-				options.noStyle ? undefined : classes.legalLinks.optOutIcon
-			);
-			if (!options.noStyle) {
-				const [, , width = 30, height = 14] = CPPA_OPT_OUT_ICON.viewBox
-					.split(/\s+/u)
-					.map(Number);
-				icon.setAttribute('height', String(OPT_OUT_ICON_HEIGHT));
-				icon.setAttribute(
-					'width',
-					String(Math.round((OPT_OUT_ICON_HEIGHT * width) / height))
+		// California's opt-out icon follows the label where a right asks for
+		// it; everywhere else the choicemark leads it.
+		const icon = hasIcon
+			? createOptOutIcon(
+					options.noStyle ? undefined : classes.legalLinks.optOutIcon
+				)
+			: createPrivacyChoicesIcon(
+					options.noStyle ? undefined : classes.legalLinks.privacyChoicesIcon
 				);
-				icon.style.verticalAlign = 'middle';
+		if (!options.noStyle) {
+			const [, , width = 1, height = 1] = (
+				hasIcon ? CPPA_OPT_OUT_ICON : PRIVACY_CHOICES_ICON
+			).viewBox
+				.split(/\s+/u)
+				.map(Number);
+			const iconHeight = hasIcon ? OPT_OUT_ICON_HEIGHT : CHOICEMARK_ICON_SIZE;
+			icon.setAttribute('height', String(iconHeight));
+			icon.setAttribute(
+				'width',
+				String(Math.round((iconHeight * width) / height))
+			);
+			icon.style.verticalAlign = 'middle';
+			if (hasIcon) {
 				icon.style.marginInlineStart = '0.25em';
+			} else {
+				icon.style.marginInlineEnd = '0.25em';
 			}
+		}
+		if (hasIcon) {
 			element.replaceChildren(label, icon);
 		} else {
-			element.replaceChildren(label);
+			element.replaceChildren(icon, label);
 		}
 	};
 

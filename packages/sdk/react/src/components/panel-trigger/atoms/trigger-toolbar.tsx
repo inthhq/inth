@@ -153,7 +153,7 @@ const createToolbarItems = function createToolbarItems(
 		{
 			className: preferences.className,
 			focusId: 'preferences',
-			icon: preferences.icon ?? 'branding',
+			icon: preferences.icon ?? 'privacy-choices',
 			id: 'preferences',
 			kind: 'preferences',
 			label: defaultLabel,

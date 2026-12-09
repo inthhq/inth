@@ -193,6 +193,8 @@ export const TEST_IDS = {
 		title: 'opt-out-confirmation-title',
 	},
 	privacyChoicesLink: 'privacy-choices-link',
+	/** The choicemark beside `PrivacyChoicesLink` where no right asks for the CPPA icon. */
+	privacyChoicesLinkIcon: 'privacy-choices-icon',
 	/** The status after `PrivacyChoicesLink` once the right it is named after is exercised. */
 	privacyChoicesLinkStatus: 'privacy-choices-link-status',
 	/** Contract-2 session surfaces (envelope links, the two-step lift confirmation). */

@@ -64,7 +64,7 @@ export interface ConsentBannerTriggerCompound extends Component<ConsentBannerTri
 	Root: typeof TriggerRoot;
 	/** The button a press or drag lands on. */
 	Button: typeof TriggerButton;
-	/** The brand mark, a named icon or a custom one. */
+	/** The choicemark, another named icon or a custom one. */
 	Icon: typeof TriggerIcon;
 	/** A text label inside the button. */
 	Text: typeof TriggerText;

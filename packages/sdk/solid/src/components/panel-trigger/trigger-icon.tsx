@@ -9,11 +9,11 @@ import { ConsentTriggerIcon } from '../trigger-icon';
 import type { TriggerIcon as TriggerIconType } from './panel-trigger.model';
 import { useTriggerContext } from './trigger-context';
 
-type BuiltInIcon = 'branding' | 'fingerprint' | 'settings';
+type BuiltInIcon = 'privacy-choices' | 'branding' | 'fingerprint' | 'settings';
 
 /**
  * The trigger's glyph: a built-in icon by name, or the caller's element.
- * Any other text draws the brand mark, as an unknown name does.
+ * Any other text draws the choicemark, as an unknown name does.
  *
  * @internal
  */
@@ -23,6 +23,9 @@ export const TriggerGlyph: Component<{ icon?: TriggerIconType }> = (props) => {
 	const icon = children(() => props.icon);
 	const builtIn = (): BuiltInIcon | undefined => {
 		const value = icon();
+		if (value === 'branding') {
+			return 'branding';
+		}
 		if (value === 'fingerprint') {
 			return 'fingerprint';
 		}
@@ -30,7 +33,7 @@ export const TriggerGlyph: Component<{ icon?: TriggerIconType }> = (props) => {
 			return 'settings';
 		}
 		return value === undefined || value === null || typeof value !== 'object'
-			? 'branding'
+			? 'privacy-choices'
 			: undefined;
 	};
 
@@ -52,10 +55,11 @@ export const TriggerGlyph: Component<{ icon?: TriggerIconType }> = (props) => {
 /** Props for {@link TriggerIcon}. */
 export interface TriggerIconProps {
 	/**
-	 * The icon to draw: `'branding'` for the c15t or Inth mark,
+	 * The icon to draw: `'privacy-choices'` for the choicemark
+	 * (https://choicemark.org), `'branding'` for the c15t or Inth mark,
 	 * `'fingerprint'`, `'settings'`, or a custom element.
 	 *
-	 * @defaultValue 'branding'
+	 * @defaultValue 'privacy-choices'
 	 */
 	icon?: TriggerIconType;
 	/** A class for the icon's wrapper. */

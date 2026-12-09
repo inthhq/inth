@@ -14,6 +14,7 @@ Render the component inside `InthProvider`.
 
 | Prop | Type | Default | Behavior |
 | --- | --- | --- | --- |
+| `icon` | `'privacy-choices'`, `'branding'`, `'fingerprint'` or `'settings'` | `'privacy-choices'` | Icon inside the button. `'privacy-choices'` is the [choicemark](https://choicemark.org); `'branding'` is the Inth or c15t mark. |
 | `defaultPosition` | `'bottom-right'`, `'bottom-left'`, `'top-right'` or `'top-left'` | `'bottom-right'` | The corner it starts in. |
 | `persistPosition` | `boolean` | `true` | Remembers the corner a visitor drags it to, in local storage. |
 | `showWhen` | `'always'`, `'after-consent'` or `'never'` | `'always'` | `'after-consent'` shows it once no prompt is owed; `'never'` hides it. |
@@ -29,7 +30,8 @@ Render the component inside `InthProvider`.
   and hides while the dialog is open.
 - Visitors can drag it. On release it snaps to the nearest corner in the
   direction of the drag. A drag does not open the dialog; a click does.
-- The icon follows the project's branding.
+- It shows the [choicemark](https://choicemark.org) unless `icon` picks
+  another. With `'branding'`, the mark follows the project's branding.
 - It is rendered into `document.body`, so a parent's `overflow` or
   `transform` does not clip it.
 - It starts loading the dialog chunk in idle time and on hover or focus, like

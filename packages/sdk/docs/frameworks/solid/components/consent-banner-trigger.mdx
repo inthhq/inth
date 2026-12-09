@@ -33,7 +33,7 @@ The trigger stays hidden before the visitor's policy resolves, while the setting
 
 | Prop | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `icon` | `'branding' \| 'fingerprint' \| 'settings' \| JSX.Element` | `'branding'` | Icon inside the button. |
+| `icon` | `'privacy-choices' \| 'branding' \| 'fingerprint' \| 'settings' \| JSX.Element` | `'privacy-choices'` | Icon inside the button. `'privacy-choices'` is the [choicemark](https://choicemark.org); `'branding'` is the Inth or c15t mark. |
 | `defaultPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | `'bottom-right'` | Corner the button starts in. |
 | `persistPosition` | `boolean` | `true` | Saves the corner the visitor dragged it to in `localStorage` under `inth-trigger-position`. |
 | `showWhen` | `'always' \| 'after-consent' \| 'never'` | `'always'` | When the button shows. `after-consent` waits until no choice or notice is owed. |

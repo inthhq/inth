@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
 	 * `PrivacyChoicesLink`: the footer link for privacy choices. Reads the
-	 * policy's rights and wording from the session envelope, and shows the
-	 * CPPA opt-out icon when a right asks for it. When it shows a right's
+	 * policy's rights and wording from the session envelope. It shows the
+	 * CPPA opt-out icon when a right asks for it, and the choicemark
+	 * (https://choicemark.org) everywhere else. When it shows a right's
 	 * title, such as California's "Do Not Sell or Share My Personal
 	 * Information", a press exercises that right as the persistent link
 	 * does and shows its status. Otherwise it opens the Privacy Choices
@@ -16,6 +17,7 @@
 	import { getSessionSurface } from '../session-binding';
 	import ConsentButton from './action-button.svelte';
 	import OptOutIcon from './icons/opt-out-icon.svelte';
+	import PrivacyChoicesIcon from './icons/privacy-choices-icon.svelte';
 
 	let {
 		noStyle = true,
@@ -90,10 +92,14 @@
 		{...restProps}
 		onclick={handleClick}
 	>
-		{sessionLink.label}{#if sessionLink.icon}<OptOutIcon
+		{#if sessionLink.icon}{sessionLink.label}<OptOutIcon
 				class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
 				sized={!theme.noStyle}
-			/>{/if}
+			/>{:else}<PrivacyChoicesIcon
+				class={theme.noStyle ? '' : legalLinkStyles.privacyChoicesIcon || ''}
+				data-testid="privacy-choices-icon"
+				sized={!theme.noStyle}
+			/>{sessionLink.label}{/if}
 	</ConsentButton>{#if surface && sessionLink.right && rightExercised(sessionLink.right)}<output
 			data-testid="privacy-choices-link-status"
 			>{' '}{surface.state.exercisedText}</output

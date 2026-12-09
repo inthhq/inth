@@ -70,7 +70,6 @@ const LayoutStory = defineComponent({
 				cookiePolicy: { href: '#cookies' },
 				privacyPolicy: { href: '#privacy' },
 			},
-			triggerIcon: 'branding',
 			triggerShowWhen: 'always',
 		});
 		const session = shallowRef<VueConsentSession | null>(null);

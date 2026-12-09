@@ -913,7 +913,10 @@ export {
 } from './prompt/prompt-class-names';
 export type { PromptClassNames } from './prompt/prompt-class-names';
 export type { PromptContainerType } from './prompt/prompt-presentation.model';
-export { privacyChoicesLinkIconSvg } from './parts/privacy-choices-link-icon.model';
+export {
+	privacyChoicesLinkChoicemarkSvg,
+	privacyChoicesLinkIconSvg,
+} from './parts/privacy-choices-link-icon.model';
 export type { PromptProps } from './prompt/prompt.model';
 export {
 	promptFirstPaintSheets,

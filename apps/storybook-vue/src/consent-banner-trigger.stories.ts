@@ -47,7 +47,6 @@ export const Default: Story = {
 		components: { ConsentBanner, ConsentBannerTrigger },
 		setup() {
 			setupStorybookConsent(null, {
-				triggerIcon: 'branding',
 				triggerShowWhen: 'always',
 			});
 		},
@@ -61,7 +60,6 @@ export const SettingsFocusManagement: Story = {
 		components: { ConsentBanner, ConsentBannerTrigger },
 		setup() {
 			setupStorybookConsent(null, {
-				triggerIcon: 'branding',
 				triggerShowWhen: 'always',
 			});
 		},
@@ -91,7 +89,6 @@ export const CustomOffset: Story = {
 		setup() {
 			setupStorybookConsent(null, {
 				components: { trigger: { root: { style: '--cdt-offset: 28px' } } },
-				triggerIcon: 'branding',
 				triggerShowWhen: 'always',
 			});
 		},

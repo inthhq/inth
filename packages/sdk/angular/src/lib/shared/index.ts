@@ -15,6 +15,7 @@ export type {
 } from './consent-button';
 export { BrandMarkIcon } from './brand-mark-icon';
 export { OptOutIcon } from './opt-out-icon';
+export { PrivacyChoicesIcon } from './privacy-choices-icon';
 export { InlineLegalLinks } from './inline-legal-links';
 export type { LegalLinkSelection } from './inline-legal-links';
 export { PolicyActions } from './policy-actions';

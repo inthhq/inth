@@ -396,8 +396,10 @@ export const captureDomSnapshot = function captureDomSnapshot(
 		// and every other attribute stay compared.
 		const ASTRO_BOOT_HOOKS = new Set([
 			'data-inth-action',
+			'data-inth-choicemark-class',
 			'data-inth-default-label',
 			'data-inth-dialog',
+			'data-inth-icon',
 			'data-inth-icon-class',
 			'data-inth-privacy-choices-link',
 			'data-inth-right-control',

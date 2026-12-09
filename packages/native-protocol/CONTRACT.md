@@ -3273,7 +3273,9 @@ and Dismiss `cancel-lift`, both naming that `requestId`. The device clock
 plays no part. A right a signal holds (`rights[id].held`) has no lift. An
 `alternativeGroup` with more than one right is one entry that opens the
 choice of its rights. A control or right with `icon: ca-privacy-options` shows
-the CPPA icon after its label.
+the CPPA icon after its label. The app's `PrivacyChoicesLink` row shows the
+CPPA icon after its title when a right link carries that icon, and the
+choicemark (https://choicemark.org) in the title's color otherwise.
 
 Delivery is per element. Native sends `delivered` for a surface's body (no
 `control`): the first layer's text and the settings list; and for each link

@@ -106,7 +106,11 @@ export const promptClassNames: PromptClassNames = {
 		'tagSlot',
 	]),
 	expand: pick(expandStyles, ['group', 'inner', 'panel', 'scroll']),
-	legalLinks: pick(legalLinkStyles, ['legalLink', 'optOutIcon']),
+	legalLinks: pick(legalLinkStyles, [
+		'legalLink',
+		'optOutIcon',
+		'privacyChoicesIcon',
+	]),
 	pill: pick(pillStyles, [
 		'actionGroup',
 		'actions',

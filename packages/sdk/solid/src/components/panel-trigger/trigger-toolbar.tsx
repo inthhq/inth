@@ -268,7 +268,7 @@ export const TriggerToolbar: Component<TriggerToolbarProps> = (props) => {
 			list.push({
 				class: props.preferences.class,
 				focusId: 'preferences',
-				icon: props.preferences.icon ?? 'branding',
+				icon: props.preferences.icon ?? 'privacy-choices',
 				id: 'preferences',
 				kind: 'preferences',
 				label:

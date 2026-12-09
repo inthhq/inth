@@ -48,8 +48,9 @@ Under an `opt-in` policy, in the US or the EU, it reads "Your Privacy
 Choices", because no opt-out right is offered. It is still the way back into
 the dialog.
 
-The link shows the California Privacy Protection Agency opt-out icon only when
-a right in the policy asks for it, as California's does.
+The link shows the California Privacy Protection Agency opt-out icon when a
+right in the policy asks for it, as California's does, and the
+[choicemark](https://choicemark.org) everywhere else.
 
 <include src="../../../shared/privacy-choices-link-press.mdx" />
 
@@ -76,8 +77,8 @@ consent source owns consent.
 ## Accessibility
 
 The link renders a native `<button type="button">` and activates with Enter
-and Space. The opt-out icon is decorative, so screen readers announce the
-visible label once.
+and Space. The icon is decorative, so screen readers announce the visible
+label once.
 
 ## Verify it
 
@@ -87,4 +88,4 @@ link shows the right's title, with the opt-out icon when the right sets
 confirm "Request honored" appears after it and `<inth-consent-banner>` stays
 closed.
 Switch to an EU opt-in region and confirm the link reads "Your Privacy
-Choices", shows no icon unless a right asks for it, and reopens settings.
+Choices", shows the choicemark, and reopens settings.

@@ -41,7 +41,15 @@ export type ConsentBannerTriggerVisibility =
 
 export type ConsentBannerTriggerSize = 'sm' | 'md' | 'lg';
 
-export type ConsentBannerTriggerIcon = 'fingerprint' | 'settings' | 'branding';
+/**
+ * Icon inside the consent dialog trigger. `'privacy-choices'` is the
+ * choicemark (https://choicemark.org), the default.
+ */
+export type ConsentBannerTriggerIcon =
+	| 'privacy-choices'
+	| 'fingerprint'
+	| 'settings'
+	| 'branding';
 
 /** Standard consent category keys aligned with GDPR purpose groups. */
 export type ConsentCategory =

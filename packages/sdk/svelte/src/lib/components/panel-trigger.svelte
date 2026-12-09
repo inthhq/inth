@@ -1,5 +1,8 @@
 <script lang="ts">
-	import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
+	import type {
+		ConsentBannerTriggerIcon,
+		ConsentBannerTriggerVisibility,
+	} from '@inth/sdk/schema/config';
 	import { resolveTriggerLabels } from '@inth/sdk/surface-state';
 	import styles from '@inth/sdk/ui/styles/components/consent-banner-trigger';
 	import {
@@ -39,11 +42,12 @@
 	import { TRIGGER_SHEETS } from '../surface-styles';
 	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
 	import { useOptOutConfirmationState } from './confirmation/use-opt-out-confirmation-state.svelte';
-	import BrandMark from './icons/brand-mark.svelte';
 	import DevToolsIcon from './icons/dev-tools-icon.svelte';
+	import TriggerIcon from './icons/trigger-icon.svelte';
 	import SurfaceStyles from './surface-styles.svelte';
 
 	let {
+		icon = 'privacy-choices' as ConsentBannerTriggerIcon,
 		defaultPosition = 'bottom-right' as CornerPosition,
 		persistPosition = true,
 		showWhen = 'always' as ConsentBannerTriggerVisibility,
@@ -53,6 +57,11 @@
 		onclick,
 		onPositionChange,
 	}: {
+		/**
+		 * The icon in the button: the choicemark (`privacy-choices`) by
+		 * default, or `branding`, `fingerprint` or `settings`.
+		 */
+		icon?: ConsentBannerTriggerIcon;
 		defaultPosition?: CornerPosition;
 		persistPosition?: boolean;
 		/** `always`, `after-consent` (once no prompt is owed) or `never`. */
@@ -322,8 +331,11 @@
 	);
 </script>
 
-{#snippet brandingIcon()}
-	<BrandMark mark={brandMark} />
+{#snippet triggerIcon()}
+	<TriggerIcon
+		{icon}
+		mark={brandMark}
+	/>
 {/snippet}
 
 {#if visible}
@@ -404,7 +416,7 @@
 									class={iconStyle.className || ''}
 									style={toStyleAttributeValue(iconStyle.style)}
 								>
-									{@render brandingIcon()}
+									{@render triggerIcon()}
 								</span>
 							</span>
 						</button>
@@ -434,7 +446,7 @@
 					style={toStyleAttributeValue(iconStyle.style)}
 					aria-hidden="true"
 				>
-					{@render brandingIcon()}
+					{@render triggerIcon()}
 				</span>
 			</button>
 		{/if}

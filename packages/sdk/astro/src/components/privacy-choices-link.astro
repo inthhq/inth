@@ -6,6 +6,7 @@
 import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import {
+	privacyChoicesLinkChoicemarkSvg,
 	privacyChoicesLinkIconSvg,
 	promptClassNames,
 } from '@inth/astro/server';
@@ -16,7 +17,7 @@ interface Props {
 	class?: string;
 	/** Render an `<a href="#">` instead of a `<button>`. */
 	as?: 'button' | 'a';
-	/** Leave the opt-out icon without the bundled stylesheet's class. */
+	/** Leave the icon unsized and without the bundled stylesheet's class. */
 	noStyle?: boolean;
 }
 
@@ -54,8 +55,16 @@ const label =
 	rightLabel || (state ? (state.text.uiOf('link.privacy-choices')?.text ?? '') : '');
 // Named after a right: a click presses it, even before the engine attaches.
 const rightControl = shows && rightLabel && primaryRight ? primaryRight.id : undefined;
+// The choicemark leads the label outside California; California's opt-out
+// icon follows it where a right asks for it.
 const hasIcon = iconRight !== undefined;
 const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
+const choicemarkClass = noStyle
+	? undefined
+	: promptClassNames.legalLinks.privacyChoicesIcon;
+const iconSvg = hasIcon
+	? privacyChoicesLinkIconSvg(iconClass, !noStyle)
+	: privacyChoicesLinkChoicemarkSvg(choicemarkClass, !noStyle);
 ---
 
 <ComponentStyles />
@@ -65,6 +74,7 @@ const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 	data-inth-action="customize"
 	data-inth-default-label=""
 	data-inth-dialog={inth?.isIAB ? 'iab' : 'preferences'}
+	data-inth-choicemark-class={choicemarkClass}
 	data-inth-icon-class={iconClass}
 	data-inth-privacy-choices-link=""
 	data-inth-right-control={rightControl}
@@ -72,7 +82,7 @@ const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 	hidden={shows ? undefined : true}
 	href={as === 'a' ? '#inth-preferences' : undefined}
 	type={as === 'button' ? 'button' : undefined}
->{label}{shows && hasIcon && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}</Tag>
+>{shows && !hasIcon && <Fragment set:html={iconSvg} />}{label}{shows && hasIcon && <Fragment set:html={iconSvg} />}</Tag>
 
 <script>
 	import { attachBannerActions } from '@inth/astro/client';

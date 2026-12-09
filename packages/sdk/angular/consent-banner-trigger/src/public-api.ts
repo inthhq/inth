@@ -7,6 +7,7 @@
 
 export { ConsentBannerTrigger } from './consent-banner-trigger';
 export type {
+	ConsentBannerTriggerIcon,
 	ConsentBannerTriggerOptions,
 	ConsentBannerTriggerPosition,
 	ConsentBannerTriggerSize,
