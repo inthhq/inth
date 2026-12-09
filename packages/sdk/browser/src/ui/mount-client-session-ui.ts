@@ -443,13 +443,31 @@ export const mountClientSessionUI = function mountClientSessionUI(
 		},
 	});
 
-	/** While no session exists yet, look for it. */
+	const sessionNeedsUI = function sessionNeedsUI(
+		session: ConsentSession
+	): boolean {
+		if (pendingActions.length > 0) {
+			return true;
+		}
+		const snapshot = client.kernel.getSnapshot();
+		if (snapshot.activeUI !== 'none') {
+			return true;
+		}
+		return (
+			snapshot.externalPermissions === undefined &&
+			session.envelope !== null &&
+			session.envelope.firstLayer !== null &&
+			session.envelope.firstLayer !== 'none'
+		);
+	};
+
+	/** Load the UI bundle once a session exists and a surface is owed or requested. */
 	const findSession = function findSession(): void {
 		if (!runner.matches('waitingForSession')) {
 			return;
 		}
 		const session = sessionOf(client.kernel);
-		if (session) {
+		if (session && sessionNeedsUI(session)) {
 			runner.send({ session, type: 'session' });
 		}
 	};

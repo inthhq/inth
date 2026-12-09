@@ -9,7 +9,16 @@ import type { Plugin } from 'vite-plus';
  * The script-tag build's files a page with a backend loads. `inth.js` loads
  * `inth.hosted.js` and `inth.session.js` from its own folder.
  */
-const SCRIPT_FILES = ['inth.js', 'inth.hosted.js', 'inth.session.js'];
+const SCRIPT_FILES = [
+	'inth.js',
+	'inth.hosted.js',
+	'inth.card.js',
+	'inth.strip.js',
+	'inth.pill.js',
+	'inth.drawer.js',
+	'inth.engine.js',
+	'inth.session.js',
+];
 
 /**
  * Stands in for the CDN: emits `@inth/sdk`'s script-tag build next to

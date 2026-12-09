@@ -488,7 +488,12 @@ const adoptToRevoke = function adoptToRevoke(
 	snapshot: ConsentSnapshot
 ): StartedElement | undefined {
 	const started = serverStartedFor(script);
-	if (!started || started.__inthAdopted || started.__inthScript !== script.id) {
+	if (
+		!started ||
+		started.__inthAdopted ||
+		started.__inthEarly ||
+		started.__inthScript !== script.id
+	) {
 		return;
 	}
 	adoptServerStarted(

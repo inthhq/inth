@@ -5,7 +5,6 @@ import {
 	declareOwnedVendors,
 	forgetOwnedVendors,
 	IABUnavailableError,
-	resolveOptOutLink,
 } from '@inth/sdk-core';
 import type {
 	AllConsentNames,
@@ -871,11 +870,11 @@ export const createConsentClientWith = function createConsentClientWith(
 				break;
 			}
 			case 'opt-out': {
-				const { variant } = resolveOptOutLink(
-					undefined,
-					resolvedPresentation()?.optOutLink
-				);
-				if (variant === 'privacy-choices') {
+				const optOutLink = resolvedPresentation()?.optOutLink;
+				if (
+					optOutLink === 'privacy-choices' ||
+					optOutLink === 'california-privacy-choices'
+				) {
 					openDialog();
 				} else {
 					void optOut();

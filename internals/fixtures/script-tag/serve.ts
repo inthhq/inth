@@ -54,14 +54,19 @@ const projectUrl = process.env.INTH_PROJECT_URL;
 // itself, so the server carries them too.
 const bundles: Record<string, string> = Object.fromEntries(
 	[
+		'inth.card.js',
 		'inth.devtools.js',
+		'inth.drawer.js',
+		'inth.engine.js',
 		'inth.gpp.js',
 		'inth.headless.js',
 		'inth.hosted.js',
 		'inth.iab.js',
 		'inth.js',
 		'inth.manifests.js',
+		'inth.pill.js',
 		'inth.session.js',
+		'inth.strip.js',
 		'inth.testing.js',
 	].map((file) => [
 		`/${file}`,

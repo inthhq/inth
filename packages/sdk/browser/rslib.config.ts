@@ -29,8 +29,11 @@ import { modeBundleBoundary } from './scripts/mode-bundle-boundary';
 /** Script builds allowed to contain `@inth/sdk-iab` code. */
 const IAB_BUNDLES = new Set(['inth.iab', 'inth.gpp']);
 
+/** Script builds that run thin hosted boot + first-layer banner only. */
+const THIN_BUNDLES = new Set(['inth', 'inth.hosted']);
+
 /** Script builds that run hosted mode only. */
-const HOSTED_BUNDLES = new Set(['inth', 'inth.hosted']);
+const HOSTED_BUNDLES = new Set(['inth.engine']);
 
 /** Script builds that run production policies without testing transport. */
 const PRODUCTION_BUNDLES = new Set([
@@ -97,6 +100,7 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 								]
 							: []),
 						...(IAB_BUNDLES.has(name) ? [] : [iabBundleBoundary()]),
+						...(THIN_BUNDLES.has(name) ? [modeBundleBoundary('thin')] : []),
 						...(HOSTED_BUNDLES.has(name) ? [modeBundleBoundary('hosted')] : []),
 						...(name === 'inth.session' ? [modeBundleBoundary('session')] : []),
 						...(PRODUCTION_BUNDLES.has(name)
@@ -133,6 +137,11 @@ export default defineConfig({
 		},
 		scriptTagLib('inth', './src/entries/cdn.ts'),
 		scriptTagLib('inth.hosted', './src/entries/cdn.ts'),
+		scriptTagLib('inth.card', './src/entries/cdn-card.ts'),
+		scriptTagLib('inth.strip', './src/entries/cdn-strip.ts'),
+		scriptTagLib('inth.pill', './src/entries/cdn-pill.ts'),
+		scriptTagLib('inth.drawer', './src/entries/cdn-drawer.ts'),
+		scriptTagLib('inth.engine', './src/entries/cdn-engine.ts'),
 		scriptTagLib('inth.session', './src/entries/cdn-session.ts'),
 		scriptTagLib('inth.manifests', './src/entries/cdn-manifests.ts'),
 		scriptTagLib('inth.testing', './src/entries/cdn-testing.ts'),

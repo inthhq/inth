@@ -19,7 +19,15 @@ const inthOut = path.join(outDir, "inth");
 rmSync(outDir, { force: true, recursive: true });
 mkdirSync(inthOut, { recursive: true });
 
-for (const file of ["inth.js", "inth.session.js"]) {
+for (const file of [
+  "inth.js",
+  "inth.card.js",
+  "inth.strip.js",
+  "inth.pill.js",
+  "inth.drawer.js",
+  "inth.engine.js",
+  "inth.session.js",
+]) {
   const src = path.join(browserDist, file);
   if (existsSync(src)) {
     copyFileSync(src, path.join(inthOut, file));
