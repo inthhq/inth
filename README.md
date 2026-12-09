@@ -12,18 +12,18 @@
 
 **[Docs](https://inth.com/docs)** · **[SDK quickstarts](https://inth.com/docs/sdk/concepts/choose-your-setup)** · **[Pricing](https://inth.com/pricing)** · **[Migrate from c15t](https://inth.com/docs/sdk/migrate-from-c15t)** · **[Discord](https://inth.com/discord)**
 
-[Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage) is a consent management and privacy change management platform. This repository holds the Apache 2.0 licensed `@inth/*` consent SDKs for web frameworks, Node.js, React Native, Swift, and Android, plus `@inth/cli`.
+[Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage) is a consent management and privacy change management platform. This repository holds Inth's Apache 2.0 consent SDKs and CLI: `@inth/*` packages for web frameworks, Node.js, and React Native, native SDKs for Swift and Android, and `@inth/cli`.
 
-The SDKs connect to the hosted Inth platform, which stores consent records, serves regional policies, and includes Code Audit, Website Audit, and Inth Agent. Start free with no credit card on [inth.com](https://inth.com/pricing). If you want a self-hosted open-source cookie banner, use [c15t](https://github.com/c15t/c15t), the community edition maintained by Inth.
+The SDKs connect to the hosted Inth platform, which stores consent records, serves regional policies, and includes Code Audit, Website Audit, and Inth Agent. Inth has a free plan; see [pricing](https://inth.com/pricing). For a self-hosted, open-source cookie banner, use [c15t](https://github.com/c15t/c15t), the community edition that Inth maintains.
 
 ## Why Inth
 
 - **Consent lives in your code.** The banner ships in your bundle and renders with your app instead of loading from a third-party snippet after your page.
-- **Server-resolved consent on SSR routes.** On server-rendered routes, Next.js, Nuxt, Astro, TanStack Start, SvelteKit, and Angular resolve each visitor's policy on the server without waiting on a browser round trip (in Next.js App Router, await `resolveConsent()` to place the banner in the first HTML instead of streaming it). Static exports and SPA modes resolve consent in the browser; see [choose your setup](https://inth.com/docs/sdk/concepts/choose-your-setup).
+- **Server-resolved consent on SSR routes.** Next.js, Nuxt, Astro, TanStack Start, SvelteKit, and Angular resolve each visitor's policy on the server, with no browser round trip. In the Next.js App Router, await `resolveConsent()` to put the banner in the first HTML. Static exports and SPAs resolve it in the browser. See [choose your setup](https://inth.com/docs/sdk/concepts/choose-your-setup).
 - **70+ vendor loaders built in.** `@inth/integrations` gates Google Tag Manager, GA4, Meta Pixel, PostHog, Segment, HubSpot, Klaviyo, Sentry, YouTube, Google Maps, and more.
 - **Regional policies and standards.** Serve EU GDPR opt-in, US state opt-out (CCPA/CPRA), Google Consent Mode v2, managed IAB TCF 2.4 (registered CMP ID 490), IAB GPP, and Global Privacy Control from one setup.
 - **Prebuilt UI or headless primitives.** Use the folding `ConsentBanner` and preference center with theme tokens and 53 languages, or build your own UI on headless hooks and composables.
-- **Native mobile engines.** SwiftUI, UIKit, Kotlin/Jetpack Compose, and React Native share a native consent core that gates SDKs before JavaScript starts.
+- **Native mobile SDKs.** SwiftUI, UIKit, Kotlin with Jetpack Compose, and React Native share one native consent core. In React Native, native SDKs can check consent before JavaScript starts.
 
 ## Get started
 
