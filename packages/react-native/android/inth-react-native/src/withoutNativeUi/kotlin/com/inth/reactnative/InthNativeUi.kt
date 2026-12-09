@@ -17,6 +17,9 @@ internal object InthNativeUi {
 	/** There are no stock screens to draw, so there is no presentation to set. */
 	fun usePresentation(value: String?) = Unit
 
+	/** There are no stock screens to draw, so there is no runtime theme to set. */
+	fun useTheme(themeJson: String?) = Unit
+
 	fun present(
 		activity: Activity,
 		core: ConsentCore,

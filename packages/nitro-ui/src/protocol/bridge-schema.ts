@@ -127,6 +127,8 @@ export const BRIDGE_PAYLOADS = {
 		// The provider's `presentation`; a binary that predates it ignores it.
 		presentation: { enum: NATIVE_PRESENTATIONS, optional: true },
 		privacyPolicyURL: 'string | null',
+		// The provider's runtime `theme` overlay; a binary that predates it ignores it.
+		theme: 'object?',
 	},
 	bootstrap: {
 		commitRevision: 'boolean',

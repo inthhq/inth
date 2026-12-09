@@ -461,8 +461,13 @@ object InthPayload {
 		},
 	)
 
-	/** What `configureAutoPresent` reads: whether native presents by itself, and the URL. */
-	data class AutoPresentSettings(val autoPresent: Boolean, val privacyPolicyUrl: String?, val presentation: String? = null)
+	/** What `configureAutoPresent` reads: whether native presents by itself, the URL, presentation, and runtime theme JSON. */
+	data class AutoPresentSettings(
+		val autoPresent: Boolean,
+		val privacyPolicyUrl: String?,
+		val presentation: String? = null,
+		val themeJson: String? = null,
+	)
 
 	/**
 	 * Read a `configureAutoPresent` body, the `NativeAutoPresentSettings` shape.
@@ -473,7 +478,8 @@ object InthPayload {
 		val body = parseObject(raw) ?: return null
 		val autoPresent = (body["autoPresent"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null
 		val url = (body["privacyPolicyURL"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-		return AutoPresentSettings(autoPresent, url, presentationOf(body))
+		val themeJson = (body["theme"] as? JsonObject)?.let(::encode)
+		return AutoPresentSettings(autoPresent, url, presentationOf(body), themeJson)
 	}
 
 	/** A session screen's `presentation`, or `null` when it carries none or does not parse. */

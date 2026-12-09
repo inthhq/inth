@@ -34,6 +34,15 @@ internal object InthNativeUi {
 		ConsentTheme.current = theme.copy(presentation = presentation)
 	}
 
+	/**
+	 * Apply the provider's runtime `theme` overlay JSON on top of manifest `<meta-data>` so
+	 * Fast Refresh updates the native Compose screens immediately without rebuilding. `null`
+	 * clears the runtime overlay and restores the build-time theme.
+	 */
+	fun useTheme(themeJson: String?) {
+		ConsentTheme.setRuntimeOverlay(themeJson)
+	}
+
 	fun present(
 		activity: Activity,
 		core: ConsentCore,

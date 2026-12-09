@@ -84,6 +84,15 @@ internal object InthNativeUi {
 	}
 
 	/**
+	 * Apply the provider's runtime `theme` overlay JSON on top of manifest `<meta-data>` so
+	 * Fast Refresh updates the native Compose screens immediately without rebuilding. `null`
+	 * clears the runtime overlay and restores the build-time theme.
+	 */
+	fun useTheme(themeJson: String?) {
+		ConsentTheme.setRuntimeOverlay(themeJson)
+	}
+
+	/**
 	 * Show the contract-2 screens for [screen], a `NativeSessionScreen`, or update them; [emit]
 	 * carries each intent to JavaScript.
 	 *

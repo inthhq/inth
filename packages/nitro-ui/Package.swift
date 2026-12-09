@@ -153,7 +153,7 @@ if buildNitroModule {
     targets.append(
         .testTarget(
             name: "InthNitroUITests",
-            dependencies: ["InthNitroUIBridge", "InthCore", "InthApple"],
+            dependencies: ["InthNitroUIBridge", "InthCore", "InthApple", "InthConsentUI"],
             path: "ios/Tests/InthNitroUITests",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )

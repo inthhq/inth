@@ -77,6 +77,7 @@ import {
 	useConsentThemeColors,
 } from './theme/create-consent-theme';
 import type {
+	ConsentPresentation,
 	ConsentTheme,
 	ConsentThemeColors,
 } from './theme/create-consent-theme';
@@ -93,11 +94,7 @@ export interface ConsentBannerBrand {
 	readonly name?: string;
 }
 
-/**
- * How the first layer and the notice are drawn, as `ConsentTheme.presentation`
- * on the native screens.
- */
-export type ConsentPresentation = 'fullPage' | 'card';
+export type { ConsentPresentation };
 
 export interface ConsentBannerProps {
 	/**
@@ -291,7 +288,7 @@ const SessionLink = ({
 		return (
 			<Text
 				color={colors.textMuted}
-				fontSize={theme.typography.captionSize}
+				fontSize={theme.typography.fontSize.sm}
 			>
 				{controlLabel(text, control)}
 			</Text>
@@ -321,7 +318,7 @@ const SessionLink = ({
 				.map(([id, slot]) => (
 					<Text
 						color={colors.textMuted}
-						fontSize={theme.typography.captionSize}
+						fontSize={theme.typography.fontSize.sm}
 						key={id}
 					>
 						{slot.text}
@@ -330,7 +327,7 @@ const SessionLink = ({
 			{exercised ? (
 				<Text
 					color={colors.textMuted}
-					fontSize={theme.typography.captionSize}
+					fontSize={theme.typography.fontSize.sm}
 				>
 					{uiText(text, 'status.exercised')}
 				</Text>
@@ -414,7 +411,7 @@ const ConsentBannerClose = ({
 		>
 			<Text
 				color={colors.textMuted}
-				fontSize={theme.typography.titleSize}
+				fontSize={theme.typography.fontSize.lg}
 				fontWeight="semibold"
 			>
 				×
@@ -548,8 +545,8 @@ const ConsentBannerSessionActions = ({
 		<View layout={{ gap: theme.spacing.xs }}>
 			{failure === null || failure === '' ? null : (
 				<Text
-					color={colors.error}
-					fontSize={theme.typography.captionSize}
+					color={colors.textMuted}
+					fontSize={theme.typography.fontSize.sm}
 				>
 					{failure}
 				</Text>
@@ -713,8 +710,8 @@ const ConsentBannerLegacyActions = ({
 	<>
 		{errorMessage === null ? null : (
 			<Text
-				color={colors.error}
-				fontSize={theme.typography.captionSize}
+				color={colors.textMuted}
+				fontSize={theme.typography.fontSize.sm}
 			>
 				{errorMessage}
 			</Text>
@@ -894,7 +891,7 @@ const PageBrand = ({
 	return name === undefined ? null : (
 		<Text
 			color={colors.text}
-			fontSize={theme.typography.bodySize}
+			fontSize={theme.typography.fontSize.base}
 			fontWeight="bold"
 			textAlign="center"
 		>
@@ -944,7 +941,7 @@ const UnfoldedSettings = ({
 		>
 			<Text
 				color={colors.text}
-				fontSize={theme.typography.bodySize}
+				fontSize={theme.typography.fontSize.base}
 				fontWeight="semibold"
 			>
 				{label}
@@ -999,7 +996,7 @@ const FullPage = ({
 			right: 0,
 			top: 0,
 		}}
-		style={{ background: colors.background }}
+		style={{ background: colors.surface }}
 	>
 		{settings ?? (
 			<>
@@ -1007,8 +1004,8 @@ const FullPage = ({
 					<ScrollViewContent
 						layout={{
 							gap: theme.spacing.md,
-							paddingHorizontal: theme.spacing.xl,
-							paddingTop: theme.spacing.xl * 3,
+							paddingHorizontal: theme.spacing.lg,
+							paddingTop: theme.spacing.lg * 3,
 						}}
 					>
 						{heading}
@@ -1020,11 +1017,11 @@ const FullPage = ({
 				 * padded footer with `bottom: 100%`, the pill was drawn behind
 				 * Customize, and the body's last line could scroll under it.
 				 */}
-				<View layout={{ paddingHorizontal: theme.spacing.xl }}>{pill}</View>
+				<View layout={{ paddingHorizontal: theme.spacing.lg }}>{pill}</View>
 				<View
 					layout={{
 						gap: theme.spacing.xs,
-						paddingHorizontal: theme.spacing.xl,
+						paddingHorizontal: theme.spacing.lg,
 						paddingVertical: theme.spacing.md,
 					}}
 				>
@@ -1073,7 +1070,7 @@ const BottomCard = ({
 					padding: theme.spacing.lg,
 				}}
 				style={{
-					background: colors.background,
+					background: colors.surface,
 					borderColor: colors.border,
 					cornerRadius: theme.radius.lg,
 				}}
@@ -1092,7 +1089,7 @@ const BottomCard = ({
 	return blocks ? (
 		<View
 			layout={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}
-			style={{ background: colors.backdrop }}
+			style={{ background: colors.overlay }}
 		>
 			{card}
 		</View>
@@ -1163,8 +1160,8 @@ const ConsentBannerSurface = ({
 				color={colors.text}
 				fontSize={
 					page
-						? Math.round(theme.typography.titleSize * PAGE_TITLE_SCALE)
-						: theme.typography.titleSize
+						? Math.round(theme.typography.fontSize.lg * PAGE_TITLE_SCALE)
+						: theme.typography.fontSize.lg
 				}
 				fontWeight="bold"
 				textAlign={align}
@@ -1176,7 +1173,7 @@ const ConsentBannerSurface = ({
 	const text = (
 		<Text
 			color={colors.textMuted}
-			fontSize={theme.typography.bodySize}
+			fontSize={theme.typography.fontSize.base}
 			textAlign={align}
 		>
 			{description}

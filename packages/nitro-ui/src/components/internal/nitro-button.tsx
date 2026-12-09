@@ -38,24 +38,24 @@ const lookColors = (
 	const accent = look.variant === 'primary';
 	if (look.mode === 'filled') {
 		return accent
-			? { background: colors.primary, border: null, text: colors.primaryText }
-			: { background: colors.text, border: null, text: colors.background };
+			? { background: colors.primary, border: null, text: colors.textOnPrimary }
+			: { background: colors.text, border: null, text: colors.surface };
 	}
 	if (look.mode === 'ghost') {
 		return {
 			background: 'transparent',
 			border: null,
-			text: accent ? colors.primary : colors.text,
+			text: accent ? colors.primaryText : colors.text,
 		};
 	}
 	return accent
 		? {
-				background: colors.background,
+				background: colors.surface,
 				border: colors.primary,
-				text: colors.primary,
+				text: colors.primaryText,
 			}
 		: {
-				background: colors.background,
+				background: colors.surface,
 				border: colors.border,
 				text: colors.text,
 			};
@@ -69,12 +69,12 @@ const buttonBackground = (
 		return colors.primary;
 	}
 	if (variant === 'secondary') {
-		return colors.secondary;
+		return colors.surfaceHover;
 	}
 	if (variant === 'link') {
 		return 'transparent';
 	}
-	return colors.background;
+	return colors.surface;
 };
 
 export const NitroButton = ({
@@ -89,13 +89,13 @@ export const NitroButton = ({
 	const isLink = look === undefined && variant === 'link';
 	let background = buttonBackground(variant, colors);
 	let border: string | null = variant === 'outline' ? colors.border : null;
-	let textColor = colors.secondaryText;
+	let textColor = colors.text;
 	if (look !== undefined) {
 		({ background, border, text: textColor } = lookColors(look, colors));
 	} else if (variant === 'primary') {
-		textColor = colors.primaryText;
+		textColor = colors.textOnPrimary;
 	} else if (isLink) {
-		textColor = colors.primary;
+		textColor = colors.primaryText;
 	}
 
 	return (
@@ -107,20 +107,20 @@ export const NitroButton = ({
 				flex: isLink ? undefined : 1,
 				justifyContent: 'center',
 				minHeight: isLink ? 36 : 44,
-				paddingHorizontal: isLink ? theme.spacing.xs : theme.spacing.md,
+				paddingHorizontal: isLink ? theme.spacing.sm : theme.spacing.md,
 				paddingVertical: isLink ? theme.spacing.xs : theme.spacing.sm,
 			}}
 			onPress={onPress}
 			style={{
 				background,
 				borderColor: border ?? colors.border,
-				cornerRadius: theme.radius.sm,
+				cornerRadius: theme.radius.md,
 			}}
 		>
 			<Text
 				color={textColor}
 				fontSize={
-					isLink ? theme.typography.captionSize : theme.typography.bodySize
+					isLink ? theme.typography.fontSize.sm : theme.typography.fontSize.base
 				}
 				fontWeight="semibold"
 			>

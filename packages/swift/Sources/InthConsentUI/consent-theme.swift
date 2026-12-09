@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 #if canImport(InthCore)
 import InthCore
@@ -554,7 +555,7 @@ public struct ConsentTheme: Equatable, Sendable {
     /// `positive`). Anything else is unreadable.
     private func size(_ value: Any?, positive: Bool = false) -> CGFloat? {
         let number: Double?
-        if let value = value as? NSNumber {
+        if let value = value as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID() {
             number = value.doubleValue
         } else if let text = string(value) {
             number = Double(text)
@@ -580,9 +581,139 @@ public struct ConsentTheme: Equatable, Sendable {
         }
     }
 
-    /// ``current`` with the bundle's `Info.plist` values applied over it.
+    /// ``current`` with the bundle's `Info.plist` values applied over it, followed by any
+    /// runtime overlay set via ``runtimeOverlayJSON``.
     @MainActor public static func resolved(bundle: Bundle = .main) -> ConsentTheme {
-        current.applying(infoDictionary: bundle.infoDictionary ?? [:])
+        let buildTime = current.applying(infoDictionary: bundle.infoDictionary ?? [:])
+        guard let overlay = ConsentThemeRuntime.shared.object else { return buildTime }
+        return buildTime.applying(runtimeTheme: overlay)
+    }
+
+    /// Live runtime theme overlay JSON applied on top of `Info.plist` (such as from React Native
+    /// or NitroUI `<InthProvider theme={...}>`), so Fast Refresh updates the native consent
+    /// screens immediately without rebuilding the binary. Setting `nil` restores the build-time
+    /// theme.
+    @MainActor public static var runtimeOverlayJSON: String? {
+        get { ConsentThemeRuntime.shared.json }
+        set { ConsentThemeRuntime.shared.set(newValue) }
+    }
+
+    /// Apply a runtime `ConsentThemeOptions` JSON payload over this theme.
+    /// Unreadable fields keep their existing value; a theme never half-applies.
+    public func applying(runtimeJSON json: String) -> ConsentTheme {
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return self }
+        return applying(runtimeTheme: object)
+    }
+
+    /// Apply a decoded runtime `ConsentThemeOptions` dictionary over this theme.
+    func applying(runtimeTheme object: [String: Any]) -> ConsentTheme {
+        var theme = self
+        let lightColors = object["colors"] as? [String: Any]
+        let darkColors = object["dark"] as? [String: Any]
+
+        func singleHex(_ value: Any?) -> UInt32? {
+            guard let text = value as? String, !text.contains(","),
+                  let parsed = ConsentThemeColor(hex: text) else { return nil }
+            return parsed.light
+        }
+
+        func applyColor(_ key: String, _ path: WritableKeyPath<Colors, ConsentThemeColor>) {
+            let light = singleHex(lightColors?[key])
+            let dark = singleHex(darkColors?[key])
+            if let light {
+                theme.colors[keyPath: path] = ConsentThemeColor(light: light, dark: dark ?? light)
+            } else if let dark {
+                theme.colors[keyPath: path].dark = dark
+            }
+        }
+
+        applyColor("primary", \.primary)
+        applyColor("textOnPrimary", \.textOnPrimary)
+        applyColor("canvas", \.canvas)
+        applyColor("surface", \.surface)
+        applyColor("surfaceMuted", \.surfaceMuted)
+        applyColor("text", \.text)
+        applyColor("textMuted", \.textMuted)
+        applyColor("decision", \.decision)
+        applyColor("textOnDecision", \.textOnDecision)
+
+        if let radius = object["radius"] as? [String: Any] {
+            if let value = size(radius["sm"]) { theme.radius.sm = value }
+            if let value = size(radius["md"]) { theme.radius.md = value }
+            if let value = size(radius["lg"]) { theme.radius.lg = value }
+        }
+
+        if let spacing = object["spacing"] as? [String: Any] {
+            if let value = size(spacing["xs"]) { theme.spacing.xs = value }
+            if let value = size(spacing["sm"]) { theme.spacing.sm = value }
+            if let value = size(spacing["md"]) { theme.spacing.md = value }
+            if let value = size(spacing["lg"]) { theme.spacing.lg = value }
+            if let value = size(spacing["xl"]) { theme.spacing.xl = value }
+        }
+
+        if let typography = object["typography"] as? [String: Any] {
+            if let name = fontName(typography["fontFamily"]) { theme.typography.fontFamily = name }
+            if let name = fontName(typography["headlineFont"]) { theme.typography.headlineFont = HeadlineFont(name: name) }
+            if let fontSize = typography["fontSize"] as? [String: Any] {
+                if let value = size(fontSize["sm"], positive: true) { theme.typography.fontSize.sm = value }
+                if let value = size(fontSize["base"], positive: true) { theme.typography.fontSize.base = value }
+                if let value = size(fontSize["lg"], positive: true) { theme.typography.fontSize.lg = value }
+            }
+        }
+
+        if let slots = object["slots"] as? [String: Any] {
+            for slot in Slot.allCases {
+                guard let spec = slots[slot.rawValue] as? [String: Any] else { continue }
+                var style = theme.slot(slot)
+                if let value = slotColor(spec["color"], existing: style.color) { style.color = value }
+                if let value = slotColor(spec["backgroundColor"], existing: style.backgroundColor) { style.backgroundColor = value }
+                if let value = size(spec["borderRadius"]) { style.borderRadius = value }
+                if let value = size(spec["fontSize"], positive: true) { style.fontSize = value }
+                if style != SlotStyle() { theme.slots[slot] = style }
+            }
+        }
+
+        if let brand = object["brand"] as? [String: Any] {
+            if let name = string(brand["name"]) { theme.brand.name = name }
+            if let mark = string(brand["mark"]) { theme.brand.markImageName = mark }
+            if let rawHidden = brand["hidden"] as? NSNumber,
+               CFGetTypeID(rawHidden) == CFBooleanGetTypeID() {
+                theme.brand.isHidden = rawHidden.boolValue
+            }
+        }
+
+        if let presentation = (string(object["presentation"]) ?? string(object["firstLayer"]))
+            .flatMap(Presentation.init(plist:)) { theme.presentation = presentation }
+        if let appearance = string(object["appearance"]).flatMap({ Appearance(rawValue: $0.lowercased()) }) {
+            theme.appearance = appearance
+        }
+        if let placement = string(object["savePlacement"]).flatMap({ SavePlacement(rawValue: $0.lowercased()) }) {
+            theme.savePlacement = placement
+        }
+
+        return theme
+    }
+
+    private func fontName(_ value: Any?) -> String? {
+        if let name = string(value) { return name }
+        if let map = value as? [String: Any] { return string(map["ios"]) }
+        return nil
+    }
+
+    private func slotColor(_ value: Any?, existing: ConsentThemeColor?) -> ConsentThemeColor? {
+        if let text = value as? String { return ConsentThemeColor(hex: text) }
+        guard let pair = value as? [String: Any] else { return nil }
+        func single(_ raw: Any?) -> UInt32? {
+            guard let text = raw as? String, !text.contains(","),
+                  let parsed = ConsentThemeColor(hex: text) else { return nil }
+            return parsed.light
+        }
+        let light = single(pair["light"])
+        let dark = single(pair["dark"])
+        if let light { return ConsentThemeColor(light: light, dark: dark ?? light) }
+        if let dark, let existing { return ConsentThemeColor(light: existing.light, dark: dark) }
+        return nil
     }
 
     /// IAB TCF policy wants each primary first-layer action at 5:1 text contrast or more.
@@ -823,6 +954,28 @@ extension ConsentTheme {
         case "acknowledge": return buttons.dismiss
         default: return nil
         }
+    }
+}
+
+/// Live runtime theme overlay store observed by SwiftUI consent views so Fast Refresh
+/// updates already-presented screens immediately without rebuilding the binary.
+@MainActor
+final class ConsentThemeRuntime: ObservableObject {
+    static let shared = ConsentThemeRuntime()
+    @Published private(set) var version: Int = 0
+    private(set) var json: String?
+    private(set) var object: [String: Any]?
+
+    func set(_ next: String?) {
+        guard next != json else { return }
+        json = next
+        if let next, let data = next.data(using: .utf8),
+           let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            object = parsed
+        } else {
+            object = nil
+        }
+        version &+= 1
     }
 }
 

@@ -27,6 +27,7 @@ import type {
 } from '../native/presenter';
 import type { NativePresentation } from '../protocol/consent-snapshot.model';
 import { isPrivacyPolicyUrl } from './privacy-policy-url';
+import type { NativeThemePayload } from './serialize-native-theme';
 
 /**
  * The code a native presenter rejects with when it refuses the privacy-policy URL.
@@ -375,16 +376,31 @@ export const configureAutoPresent = function configureAutoPresent(
 export const primeNativePresentation = function primeNativePresentation(
 	client: ConsentClient,
 	presentation: NativePresentation | undefined,
-	privacyPolicyUrl: string | undefined
+	privacyPolicyUrl: string | undefined,
+	theme?: NativeThemePayload
 ): void {
-	if (presentation === undefined || mirrorFor(client).sent !== null) {
+	if (
+		(presentation === undefined && theme === undefined) ||
+		mirrorFor(client).sent !== null
+	) {
 		return;
 	}
-	configureAutoPresent(client, {
+	const settings: {
+		autoPresent: false;
+		presentation?: NativePresentation;
+		privacyPolicyURL: string | null;
+		theme?: NativeThemePayload;
+	} = {
 		autoPresent: false,
-		presentation,
 		privacyPolicyURL: privacyPolicyUrl ?? null,
-	});
+	};
+	if (presentation !== undefined) {
+		settings.presentation = presentation;
+	}
+	if (theme !== undefined) {
+		settings.theme = theme;
+	}
+	configureAutoPresent(client, settings);
 };
 
 /**

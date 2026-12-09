@@ -140,8 +140,7 @@ public extension View {
         let host = theme ?? ConsentTheme.resolved()
         presenter.presentation = host.presentation
         return modifier(ConsentPresentationModifier(presenter: presenter, privacyPolicyURL: privacyPolicyURL,
-            host: host, stock: host.withSystemAppearance(tint: .appAccent()).withReadableDecisions(),
-            onNoticeFrameChange: onNoticeFrameChange))
+            explicitTheme: theme, onNoticeFrameChange: onNoticeFrameChange))
     }
 }
 
@@ -184,11 +183,13 @@ private final class PresentedCovers {
 
 private struct ConsentPresentationModifier: ViewModifier {
     @ObservedObject var presenter: ConsentPresenter
+    @ObservedObject private var runtimeTheme = ConsentThemeRuntime.shared
     let privacyPolicyURL: URL
-    /// The theme the app passed, and that theme with its stock colours resolved.
-    let host: ConsentTheme
-    let stock: ConsentTheme
+    /// Explicit theme passed to `.inth(..., theme:)`, or `nil` to follow ``ConsentTheme/resolved(bundle:)``.
+    let explicitTheme: ConsentTheme?
     let onNoticeFrameChange: ((CGRect) -> Void)?
+    private var host: ConsentTheme { explicitTheme ?? ConsentTheme.resolved() }
+    private var stock: ConsentTheme { host.withSystemAppearance(tint: .appAccent()).withReadableDecisions() }
     /// The policy's `appearance` under what the app set in code.
     private var theme: ConsentTheme {
         let tagged = stock.withTag(presenter.snapshot.branding)
@@ -287,6 +288,9 @@ private struct ConsentPresentationModifier: ViewModifier {
             }
             .onChange(of: presenter.presentationID) { _ in requestCover() }
             .onChange(of: presenter.presentationStyle) { _ in requestCover() }
+            .onChange(of: runtimeTheme.version) { _ in
+                if explicitTheme == nil { presenter.presentation = host.presentation }
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in requestCover() }
             .onDisappear { presenter.coverHostGone() }
     }

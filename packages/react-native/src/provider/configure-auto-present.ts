@@ -27,6 +27,7 @@ import type {
 } from '../native/presenter';
 import type { NativePresentation } from '../protocol/consent-snapshot.model';
 import { isPrivacyPolicyUrl } from './privacy-policy-url';
+import type { NativeThemePayload } from './serialize-native-theme';
 
 /**
  * The code a native presenter rejects with when it refuses the privacy-policy URL.
@@ -362,29 +363,46 @@ export const configureAutoPresent = function configureAutoPresent(
 };
 
 /**
- * Hand native the provider's `presentation` before anything else is sent for
- * `client`, while the provider renders, so a prompt a child effect asks for
- * draws with it. React runs child effects before the parent's, so the
- * provider's own settings arrive after such a prompt was built. Auto-present
- * stays off here; the provider's effect sends its real settings next.
+ * Hand native the provider's `presentation` and runtime `theme` before
+ * anything else is sent for `client`, while the provider renders, so a prompt
+ * a child effect asks for draws with them. React runs child effects before the
+ * parent's, so the provider's own settings arrive after such a prompt was
+ * built. Auto-present stays off here; the provider's effect sends its real
+ * settings next.
  *
  * @param client - The client.
  * @param presentation - The provider's `presentation`, if any.
  * @param privacyPolicyUrl - The provider's privacy policy, if any.
+ * @param theme - The provider's serialized runtime theme overlay, if any.
  */
 export const primeNativePresentation = function primeNativePresentation(
 	client: ConsentClient,
 	presentation: NativePresentation | undefined,
-	privacyPolicyUrl: string | undefined
+	privacyPolicyUrl: string | undefined,
+	theme?: NativeThemePayload
 ): void {
-	if (presentation === undefined || mirrorFor(client).sent !== null) {
+	if (
+		(presentation === undefined && theme === undefined) ||
+		mirrorFor(client).sent !== null
+	) {
 		return;
 	}
-	configureAutoPresent(client, {
+	const settings: {
+		autoPresent: false;
+		presentation?: NativePresentation;
+		privacyPolicyURL: string | null;
+		theme?: NativeThemePayload;
+	} = {
 		autoPresent: false,
-		presentation,
 		privacyPolicyURL: privacyPolicyUrl ?? null,
-	});
+	};
+	if (presentation !== undefined) {
+		settings.presentation = presentation;
+	}
+	if (theme !== undefined) {
+		settings.theme = theme;
+	}
+	configureAutoPresent(client, settings);
 };
 
 /**

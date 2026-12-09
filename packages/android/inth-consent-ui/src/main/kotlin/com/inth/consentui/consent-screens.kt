@@ -141,7 +141,8 @@ private val InfoBackground = ConsentThemeColor(0xE8ECFA, 0x1E2440)
 fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeModifier: Modifier = Modifier.fillMaxSize(), theme: ConsentTheme? = null) {
     val context = LocalContext.current
     val appearance = presenter.policyAppearance
-    val base = remember(theme) { theme ?: ConsentTheme.resolve(context) }
+    val overlayVersion = ConsentTheme.runtimeOverlayVersion
+    val base = remember(theme, overlayVersion) { theme ?: ConsentTheme.resolve(context) }
     // The policy's look fills what the app's theme leaves stock; the accent is read from the app's
     // theme only when the system colours are used.
     val resolved = remember(base, appearance) { base.resolved(appearance) { ConsentTheme.appAccent(context) } }
