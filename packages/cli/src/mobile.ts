@@ -3,12 +3,14 @@ import { CliError } from "./cli-error.ts";
 import { terminalText } from "./organizations.ts";
 
 export const MOBILE_SETUP_USAGE =
-  "Usage: inth mobile setup --backend-url <url> --privacy-policy-url <url> [--categories <list>] [--overwrite] [--dry-run] [--json]";
+  "Usage: inth mobile setup --project-url <url> --privacy-policy-url <url> [--categories <list>] [--overwrite] [--dry-run] [--json]";
 
 /** Arguments for `inth mobile setup`, which runs without sign-in. */
 export interface MobileSetupArguments {
   /** "" until checked; the project URL from the Inth dashboard. */
   backendUrl: string;
+  /** Which flag supplied backendUrl ("--project-url" or "--backend-url"), or "". */
+  backendUrlOption: string;
   privacyPolicyUrl: string;
   /** Comma-separated, or "" for the defaults. */
   categories: string;
@@ -17,6 +19,7 @@ export interface MobileSetupArguments {
 }
 
 const VALUE_OPTIONS = new Set([
+  "project-url",
   "backend-url",
   "privacy-policy-url",
   "categories",
@@ -30,16 +33,26 @@ const setValue = (
   if (value === "" || value.startsWith("--")) {
     throw new CliError("usage_error", `Provide a value for --${option}.`);
   }
+  if (option === "project-url" || option === "backend-url") {
+    if (mobile.backendUrl !== "") {
+      throw new CliError(
+        "usage_error",
+        mobile.backendUrlOption === `--${option}`
+          ? `Use --${option} only once.`
+          : "Use --project-url or --backend-url, not both."
+      );
+    }
+    mobile.backendUrl = value;
+    mobile.backendUrlOption = `--${option}`;
+    return;
+  }
   const seen =
-    (option === "backend-url" && mobile.backendUrl !== "") ||
     (option === "privacy-policy-url" && mobile.privacyPolicyUrl !== "") ||
     (option === "categories" && mobile.categories !== "");
   if (seen) {
     throw new CliError("usage_error", `Use --${option} only once.`);
   }
-  if (option === "backend-url") {
-    mobile.backendUrl = value;
-  } else if (option === "privacy-policy-url") {
+  if (option === "privacy-policy-url") {
     mobile.privacyPolicyUrl = value;
   } else {
     mobile.categories = value;
@@ -61,6 +74,7 @@ export const parseMobileArguments = (
 ): MobileSetupArguments => {
   const mobile: MobileSetupArguments = {
     backendUrl: "",
+    backendUrlOption: "",
     categories: "",
     dryRun: false,
     overwrite: false,

@@ -36,8 +36,8 @@ object InthProtocol {
 	/** Platform tag for the Android side of `@inth/nitro-ui`. */
 	const val PLATFORM_NITRO_UI = "nitro-ui"
 
-	/** Default SDK version, kept in step with the `@inth/sdk-core` alpha line. */
-	const val DEFAULT_SDK_VERSION = "3.0.0-alpha.1"
+	/** Default SDK version, kept in step with the native Android release line. */
+	const val DEFAULT_SDK_VERSION = "0.1.0-alpha.0"
 
 	/** The telemetry header every Inth-bound request carries. */
 	fun protocolHeaders(

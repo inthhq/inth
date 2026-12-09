@@ -7,7 +7,7 @@
 
 import { CliError } from "../../cli-error.ts";
 import { JsonDocument } from "../../mcp-json.ts";
-import { REACT_NATIVE_PACKAGE } from "./detect.ts";
+import { NITRO_UI_PACKAGE, REACT_NATIVE_PACKAGE } from "./detect.ts";
 import type { MobileProject } from "./detect.ts";
 
 /**
@@ -20,7 +20,7 @@ export const EXPO_PLUGIN = "@inth/react-native/expo-plugin";
  * The native artifact version the Android steps print.
  * test/mobile/setup.test.ts compares it with packages/android/gradle.properties.
  */
-export const ANDROID_SDK_VERSION = "3.0.0-alpha.1";
+export const ANDROID_SDK_VERSION = "0.1.0-alpha.0";
 
 /** Consent categories the native cores know, in their order. */
 export const MOBILE_CATEGORIES = [
@@ -76,13 +76,7 @@ export interface ProjectFiles {
 /** No root component was found, so the step names the provider by its path. */
 export const UNKNOWN_ROOT_COMPONENT = "your root component";
 
-/**
- * Where the guides are. The mobile SDKs are a private prerelease and their
- * pages are not published yet, so the steps point at copies a developer has:
- * the Markdown the React Native package bundles, or the SDK source.
- */
-const RN_DOCS = `node_modules/${REACT_NATIVE_PACKAGE}/docs`;
-const SOURCE_DOCS = "packages/sdk/docs";
+const SWIFT_PACKAGE_URL = "https://github.com/inthhq/inth";
 
 const quote = (value: string): string => JSON.stringify(value);
 
@@ -421,7 +415,7 @@ export const planReactNativeSetup = (
   const plan: MobileSetupPlan = { files: [], skipped: [], steps: [] };
   if (!project.installed) {
     plan.steps.push(
-      `Install the ${REACT_NATIVE_PACKAGE} tarball you were given (the mobile SDK is a private prerelease): ${files.installCommand} /absolute/path/to/inth-react-native.tgz`
+      `Install ${REACT_NATIVE_PACKAGE}: ${files.installCommand} ${REACT_NATIVE_PACKAGE}`
     );
   }
   const providerFile = providerPath(project.typescript, files.hasSrc);
@@ -442,17 +436,45 @@ export const planReactNativeSetup = (
   plan.steps.push(wrapStep(files, providerFile, options.privacyPolicyUrl));
   if (project.kind === "expo") {
     plan.steps.push(
-      `Android resolves the native SDK from the private Maven repository you were given. Add it with the plugin's androidMavenRepository option. See ${RN_DOCS}/frameworks/react-native/expo.md.`,
-      "Build a native app: npx expo prebuild, then npx expo run:ios or npx expo run:android. Expo Go cannot load the native module."
+      "Build a native app: npx expo prebuild, then npx expo run:ios or npx expo run:android. Expo Go cannot load the native module. Android resolves com.inth artifacts from Maven Central automatically."
     );
     return plan;
   }
   plan.steps.push(
     `iOS: add these entries inside the root <dict> of your app target's Info.plist, then run pod install in ios/.\n${infoPlistEntries(options)}`,
-    `Android: add the private Maven repository you were given to android/build.gradle (${RN_DOCS}/frameworks/react-native/bare.md, Set up Android), and these entries inside <application> in android/app/src/main/AndroidManifest.xml:\n${androidManifestEntries(options)}`,
+    `Android: ensure mavenCentral() is enabled in your project repositories, then add these entries inside <application> in android/app/src/main/AndroidManifest.xml:\n${androidManifestEntries(options)}`,
     "Rebuild both apps; native configuration needs a new binary."
   );
   return plan;
+};
+
+/**
+ * Plan the setup for a NitroUI app. Prints steps only so the app's native
+ * manifests and root component stay under the developer's control.
+ * @param project From detectMobileProject.
+ * @param options The setup answers.
+ * @returns The steps to run.
+ */
+export const planNitroUiSetup = (
+  project: MobileProject,
+  options: MobileSetupOptions
+): MobileSetupPlan => {
+  const steps: string[] = [];
+  if (project.installed) {
+    steps.push(
+      "Run `bun run nitro-ui prepare` so NitroUI links the native iOS and Android modules."
+    );
+  } else {
+    steps.push(
+      `Install ${NITRO_UI_PACKAGE} and prepare native modules:\nbun add ${NITRO_UI_PACKAGE}\nbun run nitro-ui prepare`
+    );
+  }
+  steps.push(
+    `iOS: add these entries inside the root <dict> of ios/NitroUI/Info.plist and keep nitroUIRegisterAppModules() in ios/NitroUI/AppDelegate.swift before super.application:\n${infoPlistEntries(options)}`,
+    `Android: ensure mavenCentral() is enabled in android/settings.gradle.kts, then add these entries inside <application> in android/app/src/main/AndroidManifest.xml:\n${androidManifestEntries(options)}`,
+    `Wrap your root component in InthProvider from '${NITRO_UI_PACKAGE}':\n<InthProvider privacyPolicyUrl=${quote(options.privacyPolicyUrl)}>\n\t{/* Your app */}\n</InthProvider>`
+  );
+  return { files: [], skipped: [], steps };
 };
 
 const kotlinCategories = (categories: string[]): string =>
@@ -565,7 +587,7 @@ privacySettings.setOnClickListener { consent.presentPreferences() }`;
 
 /** Opens privacy settings from the app's own control on Android. */
 export const KOTLIN_PRIVACY_SETTINGS =
-  "ConsentPrompt.current?.presentPreferences()";
+  "ConsentPrompt.of(core).presentPreferences()";
 
 /** The Kotlin imports kotlinInstall needs. */
 export const KOTLIN_INSTALL_IMPORTS = [
@@ -606,13 +628,13 @@ export const planNativeSetup = (
   const steps: string[] = [];
   if (platforms.includes("ios")) {
     steps.push(
-      "iOS: the Swift SDK is private source. In Xcode, choose File > Add Package Dependencies > Add Local and select your checkout of the Inth SDK source. Add the InthCore, InthApple and InthConsentUI products to your app target.",
+      `iOS: in Xcode, choose File > Add Package Dependencies and enter ${SWIFT_PACKAGE_URL}. Add the InthCore, InthApple and InthConsentUI products to your app target.`,
       swiftInstallStep(options)
     );
   }
   if (platforms.includes("android")) {
     steps.push(
-      `Android: add the private Maven repository you were given to dependencyResolutionManagement.repositories in settings.gradle.kts, with includeGroup("com.inth"), as ${SOURCE_DOCS}/frameworks/android/quickstart.mdx in the SDK source shows.`,
+      "Android: ensure mavenCentral() is enabled in dependencyResolutionManagement.repositories in settings.gradle.kts.",
       `Android: add to app/build.gradle.kts:\nimplementation("com.inth:inth-android:${ANDROID_SDK_VERSION}")\nimplementation("com.inth:inth-consent-ui:${ANDROID_SDK_VERSION}")`,
       androidInstallStep(options)
     );

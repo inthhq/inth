@@ -5,7 +5,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-export type ReleaseProduct = "android" | "react-native" | "sdk" | "swift";
+export type ReleaseProduct =
+  | "android"
+  | "nitro-ui"
+  | "react-native"
+  | "sdk"
+  | "swift";
 
 const c15tName = /^(?:c15t$|@c15t\/)/u;
 
@@ -36,6 +41,9 @@ export const releaseNames = (root: string, product: ReleaseProduct) => {
     return [
       readJson(path.join(root, "packages/react-native/package.json")).name,
     ];
+  }
+  if (product === "nitro-ui") {
+    return [readJson(path.join(root, "packages/nitro-ui/package.json")).name];
   }
   if (product === "android") {
     const publishing = readFileSync(
@@ -83,13 +91,13 @@ export const releaseRefusals = (
 };
 
 const isReleaseProduct = (value: string): value is ReleaseProduct =>
-  ["android", "react-native", "sdk", "swift"].includes(value);
+  ["android", "nitro-ui", "react-native", "sdk", "swift"].includes(value);
 
 if (import.meta.main) {
   const [product = ""] = process.argv.slice(2);
   if (!isReleaseProduct(product)) {
     throw new Error(
-      "Usage: node tools/ci/release-guard.ts <sdk|react-native|swift|android>"
+      "Usage: node tools/ci/release-guard.ts <sdk|react-native|nitro-ui|swift|android>"
     );
   }
   const refusals = releaseRefusals(

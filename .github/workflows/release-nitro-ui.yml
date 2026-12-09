@@ -1,0 +1,140 @@
+name: Release NitroUI
+
+# Publishes @inth/nitro-ui to npm with npm trusted publishing, then tags
+# nitro-ui@<version> and creates a GitHub release. Never creates a bare
+# version tag: SwiftPM reads those as Swift releases. Runbook:
+# packages/sdk/docs/internal/mobile-releases.md.
+#
+# tools/ci/release-guard.ts stops the publish job before it installs anything
+# until the NITRO_UI_RELEASE_ENABLED repository variable is "true".
+#
+# Keep this file name: npm trusted publishing for @inth/nitro-ui names
+# release-nitro-ui.yml, so a rename makes npm reject the publish.
+on:
+  workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: npm dist-tag to publish under (alpha or latest)
+        required: true
+        type: choice
+        default: alpha
+        options:
+          - alpha
+          - latest
+
+permissions: {}
+
+concurrency:
+  group: release-nitro-ui
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify NitroUI
+    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-sdk
+      - name: Check vendored Swift sources
+        run: bun packages/nitro-ui/scripts/sync-vendored-swift.ts --check
+      - name: Build, check types, and test @inth/nitro-ui
+        run: pnpm turbo run build check-types test --concurrency=2 --filter=./packages/nitro-ui
+
+  publish:
+    name: Publish NitroUI
+    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
+    needs: verify
+    # npm trusted publishing requires a GitHub-hosted runner. The package's
+    # trusted publisher names this environment, which only main can use.
+    environment: npm-mobile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      # The nitro-ui@<version> tag and GitHub release.
+      contents: write
+      # The OIDC token npm exchanges for a publish credential.
+      id-token: write
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+      - name: Refuse while disabled or while artifacts carry c15t names
+        env:
+          RELEASE_ENABLED: ${{ vars.NITRO_UI_RELEASE_ENABLED }}
+        run: node tools/ci/release-guard.ts nitro-ui
+      - name: Read package version and validate dist-tag
+        id: meta
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          case "${DIST_TAG}" in
+            alpha|latest) ;;
+            *)
+              echo "::error::dist_tag must be alpha or latest."
+              exit 1
+              ;;
+          esac
+          VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync('packages/nitro-ui/package.json', 'utf8')).version")"
+          if [[ ! "${VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid @inth/nitro-ui version: ${VERSION}"
+            exit 1
+          fi
+          if [[ "${DIST_TAG}" == "latest" && "${VERSION}" == *-* ]]; then
+            echo "::error::Refusing to publish prerelease ${VERSION} under the latest dist-tag."
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "tag=nitro-ui@${VERSION}" >> "${GITHUB_OUTPUT}"
+      - uses: ./.github/actions/setup-sdk
+      - name: Build @inth/nitro-ui
+        run: pnpm turbo run build --concurrency=4 --filter=./packages/nitro-ui
+      - name: Pack and verify package artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/nitro-ui-pack"
+          pnpm --dir packages/nitro-ui pack --pack-destination "${RUNNER_TEMP}/nitro-ui-pack"
+      - name: Publish @inth/nitro-ui with provenance
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+          NPM_CONFIG_PROVENANCE: "true"
+          PACKAGE_VERSION: ${{ steps.meta.outputs.version }}
+          pnpm_config_ignore_scripts: "true"
+        run: |
+          set -euo pipefail
+          if npm view "@inth/nitro-ui@${PACKAGE_VERSION}" version >/dev/null 2>&1; then
+            echo "@inth/nitro-ui@${PACKAGE_VERSION} is already published on npm; skipping publish."
+            exit 0
+          fi
+          pnpm --dir packages/nitro-ui publish --no-git-checks --access public --tag "${DIST_TAG}"
+      - name: Tag and create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" --repo "${RELEASE_REPO}" >/dev/null 2>&1; then
+            echo "GitHub release ${RELEASE_TAG} already exists."
+            exit 0
+          fi
+          args=(release create "${RELEASE_TAG}" --repo "${RELEASE_REPO}" --target "${TARGET_SHA}" --title "${RELEASE_TAG}" --generate-notes)
+          if [[ "${PACKAGE_VERSION}" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"

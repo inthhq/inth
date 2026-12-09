@@ -1,21 +1,19 @@
 name: Release Swift
 
-# DISABLED. Its packages carry Inth names; this release line turns on once
-# the owner adds registry credentials. Until then it runs
-# only by hand, and tools/ci/release-guard.ts stops the publish job: it
-# refuses while the SWIFT_RELEASE_ENABLED repository variable is not "true",
-# and it refuses any c15t, @c15t/* or com.c15t artifact even when the variable
-# is set. The publish step is a placeholder that fails; nothing here can
-# publish.
+# Creates a plain semver git tag (such as 0.1.0-alpha.0 or 0.1.0) and GitHub
+# release on inthhq/inth so SwiftPM can resolve the root Package.swift. Only
+# this release line creates bare version tags. Runbook:
+# packages/sdk/docs/internal/mobile-releases.md.
 #
-# Releases: a git tag on this repository; SwiftPM reads the root
-# Package.swift. Tags: plain semver such as 1.2.3, which is what SwiftPM
-# resolves from the root Package.swift. Only this line may create bare version
-# tags. To enable: wire the publish step, grant it the permissions it needs,
-# put the credentials in a protected environment and set SWIFT_RELEASE_ENABLED
-# to "true".
+# tools/ci/release-guard.ts stops the publish job until the
+# SWIFT_RELEASE_ENABLED repository variable is "true".
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Plain semver tag to release for SwiftPM (for example 0.1.0-alpha.0 or 0.1.0). No v prefix.
+        required: true
+        type: string
 
 permissions: {}
 
@@ -36,14 +34,17 @@ jobs:
 
   publish:
     name: Publish Swift
+    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      contents: read
+      # The plain semver tag and GitHub release.
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
@@ -52,7 +53,30 @@ jobs:
         env:
           RELEASE_ENABLED: ${{ vars.SWIFT_RELEASE_ENABLED }}
         run: node tools/ci/release-guard.ts swift
-      - name: Publish
+      - name: Validate SwiftPM semver tag and create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+          VERSION: ${{ inputs.version }}
         run: |
-          echo "::error::Swift publishing is not wired yet. See the comment at the top of this workflow."
-          exit 1
+          set -euo pipefail
+          if [[ ! "${VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::Swift release version must be plain semver without a leading v (got: ${VERSION})."
+            exit 1
+          fi
+          if existing_sha="$(git rev-parse --verify "refs/tags/${VERSION}^{commit}" 2>/dev/null)"; then
+            if [[ "${existing_sha}" != "${TARGET_SHA}" ]]; then
+              echo "::error::Tag ${VERSION} already exists at ${existing_sha}, not ${TARGET_SHA}."
+              exit 1
+            fi
+          fi
+          if gh release view "${VERSION}" --repo "${RELEASE_REPO}" >/dev/null 2>&1; then
+            echo "GitHub release ${VERSION} already exists."
+            exit 0
+          fi
+          args=(release create "${VERSION}" --repo "${RELEASE_REPO}" --target "${TARGET_SHA}" --title "${VERSION}" --generate-notes)
+          if [[ "${VERSION}" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"
