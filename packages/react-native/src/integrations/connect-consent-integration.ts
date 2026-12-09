@@ -1,6 +1,11 @@
-import { isCategoryAllowed } from '../lib/consent-selectors.model';
+import {
+	categoryDecision,
+	isCategoryAllowed,
+} from '../lib/consent-selectors.model';
+import type { ConsentDecision } from '../lib/consent-selectors.model';
 import { getConsentClient } from '../native/create-consent-client';
 import type { ConsentClient } from '../native/create-consent-client';
+import type { ConsentSnapshot } from '../protocol';
 import { OPTIONAL_CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
 import type {
 	AllConsentNames,
@@ -61,10 +66,27 @@ export interface AnalyticsIntegrationOptions {
  * the vendor enabled and a regrant cannot finish before the withdrawal. `apply`
  * must read `current()` before each call that enables collection.
  */
-export const connectConsentState = <StateType>(
+/** Reader passed to {@link connectSnapshotState} so helpers can read decisions, opt-out and GPP state. */
+export interface ConsentStateReader {
+	readonly connected: boolean;
+	readonly snapshot: ConsentSnapshot;
+	readonly client: ConsentClient;
+	readonly isAllowed: (category: AllConsentNames) => boolean;
+	readonly decision: (category: AllConsentNames) => ConsentDecision;
+	readonly recordGrant: (token: string) => void;
+}
+
+/**
+ * Serialize async vendor calls for state derived from a consent snapshot.
+ *
+ * Generalized core behind {@link connectConsentState}, letting helpers read
+ * three-state {@link ConsentDecision} values, opt-out state and GPP state while
+ * keeping the same withdrawal-preemption guarantees.
+ */
+export const connectSnapshotState = <StateType>(
 	options: Pick<AnalyticsIntegrationOptions, 'client' | 'onError'>,
 	categories: readonly AllConsentNames[],
-	read: (isAllowed: (category: AllConsentNames) => boolean) => StateType,
+	read: (reader: ConsentStateReader) => StateType,
 	apply: (
 		current: () => StateType,
 		previous: StateType | undefined
@@ -78,31 +100,54 @@ export const connectConsentState = <StateType>(
 	let last: { readonly state: StateType } | undefined;
 	let tail = Promise.resolve();
 	// Every apply that has not settled, oldest first: the state it works toward and
-	// each category granted in any publication it has seen.
+	// each permission token granted in any publication it has seen.
 	const unsettled = new Map<
 		number,
-		{ readonly state: StateType; readonly granted: Set<AllConsentNames> }
+		{ readonly state: StateType; readonly granted: Set<string> }
 	>();
-	// The categories granted in the last publication seen.
-	let lastGranted: ReadonlySet<AllConsentNames> = new Set();
+	// The permission tokens granted in the last publication seen.
+	let lastGranted: ReadonlySet<string> = new Set();
 	// Bumped by every apply; only the newest may record what it left the vendor in.
 	let generation = 0;
 	// Set by a withdrawal that ran beside the queue: the next apply must not skip.
 	let reapply = false;
 	let disconnected: Promise<void> | undefined;
-	const current = () =>
-		read((category) => connected && client.isAllowed(category));
-	const readGranted = () => {
-		const granted = new Set<AllConsentNames>();
-		const state = read((category) => {
-			const allowed = connected && client.isAllowed(category);
-			if (allowed) {
-				granted.add(category);
-			}
-			return allowed;
-		});
-		return { granted, state };
+	const readFromSnapshot = (
+		snapshot: ConsentSnapshot,
+		isConnected: boolean
+	) => {
+		const granted = new Set<string>();
+		const reader: ConsentStateReader = {
+			client,
+			connected: isConnected,
+			decision: (category) => {
+				if (!isConnected) {
+					return 'denied';
+				}
+				const value = categoryDecision(snapshot, category);
+				if (value === 'granted') {
+					granted.add(category);
+				}
+				return value;
+			},
+			isAllowed: (category) => {
+				const allowed = isConnected && isCategoryAllowed(snapshot, category);
+				if (allowed) {
+					granted.add(category);
+				}
+				return allowed;
+			},
+			recordGrant: (token) => {
+				if (isConnected) {
+					granted.add(token);
+				}
+			},
+			snapshot,
+		};
+		return { granted, state: read(reader) };
 	};
+	const readGranted = () => readFromSnapshot(client.getSnapshot(), connected);
+	const current = () => readGranted().state;
 	const reportFailure = async (update: Promise<void>): Promise<void> => {
 		try {
 			await update;
@@ -154,7 +199,7 @@ export const connectConsentState = <StateType>(
 		void reportFailure(update);
 		return update;
 	};
-	// Apply a withdrawal beside the queue when it takes back a category an apply
+	// Apply a withdrawal beside the queue when it takes back a permission an apply
 	// that has not settled may have enabled. Disconnecting withdraws everything,
 	// so it never waits behind an apply that has not settled.
 	const preemptWithdrawal = (everything = false): Promise<void> | undefined => {
@@ -164,14 +209,14 @@ export const connectConsentState = <StateType>(
 		let withdrawn = everything && unsettled.size > 0;
 		let newest: StateType | undefined;
 		for (const entry of unsettled.values()) {
-			for (const category of entry.granted) {
-				if (before.has(category) && !next.granted.has(category)) {
+			for (const token of entry.granted) {
+				if (before.has(token) && !next.granted.has(token)) {
 					withdrawn = true;
 				}
 			}
 			// It may enable anything granted while it waits.
-			for (const category of next.granted) {
-				entry.granted.add(category);
+			for (const token of next.granted) {
+				entry.granted.add(token);
 			}
 			newest = entry.state;
 		}
@@ -190,8 +235,7 @@ export const connectConsentState = <StateType>(
 		return update;
 	};
 	const unsubscribe = client.subscribe(
-		(snapshot) =>
-			JSON.stringify(read((category) => isCategoryAllowed(snapshot, category))),
+		(snapshot) => JSON.stringify(readFromSnapshot(snapshot, true).state),
 		() => {
 			if (!preemptWithdrawal()) {
 				enqueue();
@@ -224,7 +268,23 @@ export const connectConsentState = <StateType>(
 	};
 };
 
-const optionalCategory = (
+export const connectConsentState = <StateType>(
+	options: Pick<AnalyticsIntegrationOptions, 'client' | 'onError'>,
+	categories: readonly AllConsentNames[],
+	read: (isAllowed: (category: AllConsentNames) => boolean) => StateType,
+	apply: (
+		current: () => StateType,
+		previous: StateType | undefined
+	) => Promise<StateType>
+): ConsentIntegration =>
+	connectSnapshotState(
+		options,
+		categories,
+		(reader) => read(reader.isAllowed),
+		apply
+	);
+
+export const optionalCategory = (
 	options: AnalyticsIntegrationOptions,
 	fallback: OptionalConsentCategory
 ): OptionalConsentCategory => {
@@ -233,6 +293,64 @@ const optionalCategory = (
 		throw new TypeError('Analytics integrations require an optional category.');
 	}
 	return category;
+};
+
+/** Normalized mapping from vendor consent IDs to the optional Inth categories that grant each ID. */
+export interface NormalizedCategoryMapping {
+	readonly categories: readonly OptionalConsentCategory[];
+	readonly requirements: readonly (readonly [
+		string,
+		readonly OptionalConsentCategory[],
+	])[];
+}
+
+/** Validate and normalize an Inth-to-vendor category mapping. */
+export const normalizeCategoryMapping = (
+	mapping: Partial<Record<OptionalConsentCategory, readonly string[]>>
+): NormalizedCategoryMapping => {
+	const entries = Object.entries(mapping);
+	if (entries.length === 0) {
+		throw new TypeError(
+			'Category mapping must contain at least one optional category.'
+		);
+	}
+	const byId = new Map<string, OptionalConsentCategory[]>();
+	const categorySet = new Set<OptionalConsentCategory>();
+	for (const [rawCategory, rawIds] of entries) {
+		if (
+			!OPTIONAL_CONSENT_CATEGORIES.includes(
+				rawCategory as OptionalConsentCategory
+			)
+		) {
+			throw new TypeError(
+				'Category mapping requires optional consent categories.'
+			);
+		}
+		const category = rawCategory as OptionalConsentCategory;
+		const ids = (rawIds ?? [])
+			.map((id) => id.trim())
+			.filter((id) => id.length > 0);
+		if (ids.length === 0) {
+			throw new TypeError(
+				`Category ${category} must map to at least one non-blank ID.`
+			);
+		}
+		categorySet.add(category);
+		for (const id of ids) {
+			const list = byId.get(id) ?? [];
+			if (!list.includes(category)) {
+				list.push(category);
+			}
+			byId.set(id, list);
+		}
+	}
+	const categories = OPTIONAL_CONSENT_CATEGORIES.filter((category) =>
+		categorySet.has(category)
+	);
+	const requirements = [...byId.keys()]
+		.sort()
+		.map((id) => [id, byId.get(id) ?? []] as const);
+	return { categories, requirements };
 };
 
 /** Serialize async vendor calls and re-read native authority before each apply. */

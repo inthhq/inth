@@ -246,7 +246,7 @@ The script tag loads these integrations by default; set `data-remote-scripts="fa
 
 ## Mobile SDKs
 
-Bundled mobile helpers ship in `InthApple`, `inth-android`, and `@inth/react-native/integrations`. They add no vendor dependencies; install only the vendor SDKs your app uses.
+Bundled mobile helpers ship in `InthApple`, `inth-android`, `@inth/react-native/integrations`, and `@inth/nitro-ui/integrations`. They add no vendor dependencies; install only the vendor SDKs your app uses.
 
 | Service | Mobile support | Guide |
 | --- | --- | --- |
@@ -255,11 +255,16 @@ Bundled mobile helpers ship in `InthApple`, `inth-android`, and `@inth/react-nat
 | Expo Observe | React hook toggling Observe upload; device recording continues | [Expo Observe](/docs/integrations/expo-observe) |
 | Mixpanel | Bundled tracking helper for Swift, Kotlin, RN/Expo | [Mixpanel](/docs/integrations/mixpanel-analytics#mobile) |
 | Amplitude Analytics | Bundled opt-out helper for Swift, Kotlin, RN/Expo | [Amplitude](/docs/integrations/amplitude#mobile) |
+| Datadog RUM | Bundled helper mapping `ConsentDecision` 1:1 to `TrackingConsent` | [Datadog RUM](/docs/integrations/datadog) |
+| Segment | Bundled helper mapping Inth categories to `categoryPreferences` and optional `enabled` | [Segment](/docs/integrations/segment#mobile) |
+| RudderStack | Bundled helper for `putOptOut` and destination consent ID maps | [RudderStack](/docs/integrations/rudderstack#mobile) |
 | Sentry Session Replay | Bundled manual replay helper; crash reporting stays app-configured | [Sentry Replay](/docs/integrations/sentry#mobile) |
 | AdMob | Bundled marketing helper for limited ads and RDP; EEA still needs a TC string | [AdMob](/docs/integrations/admob) |
+| AppLovin MAX | Bundled helper for `setHasUserConsent` and `setDoNotSell` from marketing, opt-out, and GPP state | [AppLovin MAX](/docs/integrations/applovin-max) |
 | AppsFlyer | Bundled helper for start, stop, and DMA consent data | [AppsFlyer](/docs/integrations/appsflyer) |
 | Adjust | Bundled helper for enable, disable, and Google DMA sharing | [Adjust](/docs/integrations/adjust) |
 | Meta App Events | Bundled helper for auto events, advertiser ID, and Limited Data Use | [Meta App Events](/docs/integrations/meta-app-events) |
+| TikTok App Events | Bundled helper for tracking enable/disable, advertiser tracking, and Limited Data Use | [TikTok App Events](/docs/integrations/tiktok-app-events) |
 | Braze | Bundled helper for enable, disable, and DMA consent attributes | [Braze](/docs/integrations/braze) |
 | Branch | Bundled helper for attribution level and DMA; deep links keep working | [Branch](/docs/integrations/branch) |
 | Singular | Bundled helper starting on first grant, then stop, resume, and data-sharing limits | [Singular](/docs/integrations/singular) |
@@ -272,6 +277,6 @@ Bundled mobile helpers ship in `InthApple`, `inth-android`, and `@inth/react-nat
 - **Install Inth first.** Complete your [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and attach helpers to that engine.
 - **Keep one app-lifetime connection.** Do not recreate helpers on re-render or close them on Activity rotation. Detach with `cancel()` in Swift, `close()` in Kotlin, or `disconnect()` in React Native, and call `sync()` after any vendor reset.
 - **Guard native startup.** Firebase and PostHog persist earlier grants across launches. For zero pre-consent traffic, defer SDK init behind a [native startup gate](/docs/frameworks/react-native/native-behaviour). React hooks cannot block an SDK that already started natively.
-- **Wire routers and ads natively.** Segment and RudderStack need per-destination consent mappings through native gates, not web helpers. IAB signals, ATT, and notification permissions stay separate from category consent.
+- **Keep platform signals separate.** Use the bundled Segment and RudderStack helpers for per-destination mobile consent mappings, not the web script helpers. IAB signals, ATT, and notification permissions stay separate from category consent.
 - **Handle failures explicitly.** React Native requires `onError` and `await ready`; Kotlin requires a non-throwing error handler; Swift callbacks are synchronous and non-throwing. Call vendor APIs directly in callbacks so updates stay ordered, and retry failed disable calls.
 - **Verify on a real build.** Check fresh install, saved grant, refusal, withdrawal, and reset with mobile verification for [Swift](/docs/frameworks/swift/verify), [Android](/docs/frameworks/android/verify), or [React Native](/docs/frameworks/react-native/verify).

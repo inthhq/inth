@@ -1,0 +1,17 @@
+{/* Generated from internals/fixtures/react-native-bare/src/documentation/rudderstack-integration.ts (docs:rn-rudderstack-integration) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="rudderstack-consent.ts"
+import { connectRudderStack } from '@inth/react-native/integrations';
+import type {
+	ConsentIntegration,
+	RudderStackCategoryMapping,
+	RudderStackClient,
+} from '@inth/react-native/integrations';
+
+export const connectAppRudderStack = (
+	rudderStack: RudderStackClient,
+	categoryMapping: RudderStackCategoryMapping,
+	onError: (error: unknown) => void
+): ConsentIntegration =>
+	connectRudderStack(rudderStack, { categoryMapping, onError });
+```

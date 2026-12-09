@@ -1,0 +1,14 @@
+{/* Generated from internals/fixtures/react-native-bare/src/documentation/datadog-integration.ts (docs:rn-datadog-integration) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="datadog-consent.ts"
+import { connectDatadog } from '@inth/react-native/integrations';
+import type {
+	ConsentIntegration,
+	DatadogClient,
+} from '@inth/react-native/integrations';
+
+export const connectAppDatadog = (
+	datadog: DatadogClient,
+	onError: (error: unknown) => void
+): ConsentIntegration => connectDatadog(datadog, { onError });
+```

@@ -1,0 +1,16 @@
+{/* Generated from internals/fixtures/react-native-bare/src/documentation/segment-integration.ts (docs:rn-segment-integration) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="segment-consent.ts"
+import { connectSegment } from '@inth/react-native/integrations';
+import type {
+	ConsentIntegration,
+	SegmentCategoryMapping,
+	SegmentClient,
+} from '@inth/react-native/integrations';
+
+export const connectAppSegment = (
+	segment: SegmentClient,
+	categoryMapping: SegmentCategoryMapping,
+	onError: (error: unknown) => void
+): ConsentIntegration => connectSegment(segment, { categoryMapping, onError });
+```

@@ -1,0 +1,14 @@
+{/* Generated from internals/fixtures/react-native-bare/src/documentation/applovin-max-integration.ts (docs:rn-applovin-max-integration) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="applovin-max-consent.ts"
+import { connectAppLovinMax } from '@inth/react-native/integrations';
+import type {
+	AppLovinMaxClient,
+	ConsentIntegration,
+} from '@inth/react-native/integrations';
+
+export const connectAppAppLovinMax = (
+	applovin: AppLovinMaxClient,
+	onError: (error: unknown) => void
+): ConsentIntegration => connectAppLovinMax(applovin, { onError });
+```
