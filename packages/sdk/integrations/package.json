@@ -54,7 +54,7 @@
 		"vercel-speed-insights",
 		"x-pixel"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/integrations/overview",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

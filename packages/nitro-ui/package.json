@@ -12,15 +12,19 @@
 		"consent-management-platform",
 		"gdpr",
 		"headless",
+		"iab-tcf",
 		"inth",
 		"ios",
+		"kotlin",
 		"mobile",
 		"nitro",
 		"nitro-ui",
+		"preference-center",
 		"privacy",
+		"swift",
 		"typescript"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/nitro-ui/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

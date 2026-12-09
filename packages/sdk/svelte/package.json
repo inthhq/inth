@@ -1,7 +1,7 @@
 {
 	"name": "@inth/svelte",
 	"version": "1.0.4",
-	"description": "Svelte cookie consent banner for Svelte and SvelteKit, with a consent dialog and preference center. The Svelte package for Inth.",
+	"description": "Svelte 5 and SvelteKit cookie consent banner and preference center for Inth, with server request loading and headless primitives.",
 	"keywords": [
 		"banner",
 		"ccpa",
@@ -19,6 +19,7 @@
 		"google-consent-mode",
 		"headless",
 		"iab-tcf",
+		"inth",
 		"lgpd",
 		"preference-center",
 		"privacy",
@@ -30,7 +31,7 @@
 		"user-consent",
 		"web-privacy"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/svelte/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

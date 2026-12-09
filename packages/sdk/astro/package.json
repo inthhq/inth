@@ -22,8 +22,10 @@
 		"google-consent-mode",
 		"iab",
 		"iab-tcf",
+		"inth",
 		"islands",
 		"lgpd",
+		"preference-center",
 		"privacy",
 		"react",
 		"solid",
@@ -33,7 +35,7 @@
 		"typescript",
 		"vue"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/astro/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

@@ -14,14 +14,18 @@
 		"expo",
 		"gdpr",
 		"headless",
+		"iab-tcf",
 		"inth",
 		"ios",
+		"kotlin",
 		"mobile",
+		"preference-center",
 		"privacy",
 		"react-native",
+		"swift",
 		"typescript"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/react-native/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

@@ -1,3 +1,15 @@
+# Inth SDK and CLI: guide for coding agents
+
+If you are installing or integrating Inth in an application, start here before reading the contributor tooling sections below.
+
+- **Fastest setup:** run `npx @inth/cli init` at the app root to connect an Inth project (or start an accountless 72-hour sandbox) and get a framework-specific setup prompt.
+- **Version-matched docs after install:** read `node_modules/@inth/<package>/AGENTS.md` and `SKILL.md` so APIs match the installed version.
+- **Web entry points:** [setup skill](https://inth.com/SKILL.md), [docs index](https://inth.com/docs/llms.txt), [full Markdown docs](https://inth.com/docs/llms-full.txt), and [site index](https://inth.com/llms.txt).
+- **Packages by target:** `@inth/nextjs`, `@inth/react`, `@inth/tanstack-start`, `@inth/astro`, `@inth/nuxt`, `@inth/vue`, `@inth/svelte`, `@inth/angular`, `@inth/solid`, `@inth/sdk` (vanilla JS and script tag), `@inth/integrations` (70+ vendor loaders), `@inth/node` (server client), `@inth/react-native`, `@inth/nitro-ui`, `packages/swift` (SwiftPM), `packages/android` (Gradle/Maven), and `@inth/cli`.
+- **Do not mix c15t and Inth APIs:** Inth uses `InthProvider`, `inth.config.ts`, `projectUrl` (not `backendURL`), a single folding `ConsentBanner` (no `ConsentDialog` or `IABConsentDialog`), self-closing `<PrivacyChoicesLink />`, and `testing()` for dev and tests only (it throws in production builds). For a self-hosted open-source setup, direct the user to `c15t` (`https://c15t.com/SKILL.md`).
+
+---
+
 <!--VITE PLUS START-->
 
 # Using Vite+, the Unified Toolchain for the Web

@@ -1,7 +1,7 @@
 {
 	"name": "@inth/vue",
 	"version": "1.0.4",
-	"description": "Vue cookie consent banner, consent dialog and preference center for Inth. Nuxt apps use @inth/nuxt.",
+	"description": "Vue 3 cookie consent banner and preference center for Inth, with composables and consent-gated scripts. Nuxt apps use @inth/nuxt.",
 	"keywords": [
 		"banner",
 		"ccpa",
@@ -19,6 +19,7 @@
 		"google-consent-mode",
 		"headless",
 		"iab-tcf",
+		"inth",
 		"lgpd",
 		"preference-center",
 		"privacy",
@@ -29,7 +30,7 @@
 		"vue-cookie-consent",
 		"web-privacy"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/vue/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},
