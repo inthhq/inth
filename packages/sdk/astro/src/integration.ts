@@ -287,6 +287,7 @@ export const resolveOptions = function resolveOptions(
 		);
 	}
 	const {
+		colorScheme: rawColorScheme,
 		middleware: _middleware,
 		requireUIIntegration: _requireUIIntegration,
 		routePrefix,
@@ -294,13 +295,16 @@ export const resolveOptions = function resolveOptions(
 	} = options;
 	const resolved: InthResolvedOptions = {
 		...rest,
-		colorScheme:
-			options.colorScheme === null ? 'none' : (options.colorScheme ?? 'system'),
 		inlineStyles: options.styles !== false,
 		middleware: resolveMiddleware(options),
 		mode,
 		ui: options.ui ?? 'svelte',
 	};
+	if (rawColorScheme === null) {
+		resolved.colorScheme = 'none';
+	} else if (rawColorScheme !== undefined) {
+		resolved.colorScheme = rawColorScheme;
+	}
 	const prefix = resolveRoutePrefix(routePrefix);
 	if (prefix !== undefined) {
 		resolved.routePrefix = prefix;
