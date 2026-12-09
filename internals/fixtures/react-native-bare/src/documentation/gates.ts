@@ -1,9 +1,9 @@
-// #region docs:headless-gate title="use-measurement.ts"
+// #region docs:headless-gate title="use-analytics.ts"
 import { useConsent, useIsTrackingAllowed } from '@inth/react-native';
 import { useEffect } from 'react';
 
 // start must return cleanup that stops this SDK's optional collection.
-export const useMeasurement = (start: () => () => void) => {
+export const useAnalytics = (start: () => () => void) => {
 	const allowed = useConsent('analytics');
 	useEffect(() => {
 		if (allowed) {

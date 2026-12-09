@@ -39,8 +39,8 @@ Invoke saves only from explicit user actions. Reading permissions or mounting `I
 
 | Function | Behavior |
 | --- | --- |
-| `presentConsentPrompt(privacyPolicyUrl)` | Opens the initial prompt only when the policy owes an interaction. |
-| `presentPreferences(privacyPolicyUrl)` | Opens standing privacy settings anytime, even after a saved choice. |
+| `presentConsentPrompt(privacyPolicyUrl?)` | Opens the initial prompt only when the policy owes an interaction. Reuses `privacyPolicyUrl` from `InthProvider` when omitted. |
+| `presentPreferences(privacyPolicyUrl?)` | Opens standing privacy settings anytime, even after a saved choice. Reuses `privacyPolicyUrl` from `InthProvider` when omitted. |
 
 See the [quickstart Privacy settings button](/docs/frameworks/react-native/quickstart#keep-privacy-settings-reachable). Both return a `ConsentPresenterSession`:
 

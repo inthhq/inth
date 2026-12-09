@@ -19,3 +19,9 @@ group: frameworks
 <include src="../../shared/mobile/native-troubleshooting.mdx#iab-swift" />
 
 <include src="../../shared/mobile/native-troubleshooting.mdx#google" />
+
+## A release build does not install against a sandbox project
+
+A project created by `npx @inth/cli init` without an account is a 72-hour temporary sandbox (`sandbox-…-inth-sandbox.inth.app`). A debug build installs against it and logs its expiry. A release build throws `unclaimedSandboxInReleaseBuild` at install, because the sandbox stops answering when it expires. Run `npx @inth/cli login` to claim the project, then update `projectURL` to the claimed URL.
+
+For a TestFlight or preview release build against a sandbox, set `configuration.allowUnclaimedSandbox = true`. `core.unclaimed` holds the expiry reported by `/v1/consent/init`.

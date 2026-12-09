@@ -8,9 +8,9 @@ Pass `NativeConfig` to `InthAndroid.install` once during app startup. The [Andro
 
 ## Set your Inth project URL
 
-The Android SDK connects to Inth hosted projects only. Set `backendUrl` to the project URL from your Inth dashboard, such as `https://your-project.inth.app`. The app fetches policy from that project and sends consent records to it.
+The Android SDK connects to Inth hosted projects only. Set `projectUrl` to the project URL from your Inth dashboard, such as `https://your-project.inth.app`. The app fetches policy from that project and sends consent records to it.
 
-`InthAndroid.install` normalizes `backendUrl` to `https://your-project.inth.app`:
+`InthAndroid.install` normalizes `projectUrl` to `https://your-project.inth.app`:
 
 - A missing scheme defaults to `https`, so `your-project.inth.app` works.
 - Trailing slashes and surrounding whitespace are trimmed, and scheme and host are lowercased.
@@ -21,10 +21,10 @@ An invalid value throws `InthProjectUrlException` with `reason` (`empty`, `malfo
 {/* example: fragment */}
 
 ```txt
-backendUrl must be the project URL from your Inth dashboard, such as https://your-project.inth.app. Got "https://consent.example.com": the host must be a project host under inth.app.
+projectUrl must be the project URL from your Inth dashboard, such as https://your-project.inth.app. Got "https://consent.example.com": the host must be a project host under inth.app.
 ```
 
-The installer handles HTTP transport, foreground refresh, and reconnect retry. With an [offline policy](/docs/frameworks/android/offline), it queues offline choices and delivers them on reconnect.
+The installer handles HTTP transport, foreground refresh, and reconnect retry. It caches the last fetched policy on the device, queues offline choices, and delivers them on reconnect. See [Mobile offline consent](/docs/frameworks/android/offline).
 
 ## Run without sending records
 
@@ -38,7 +38,7 @@ The app still fetches live policy from `/v1/consent/init`:
 InthAndroid.install(
 	context,
 	NativeConfig(
-		backendUrl = "https://your-project.inth.app",
+		projectUrl = "https://your-project.inth.app",
 		dryRun = BuildConfig.DEBUG,
 	),
 )
@@ -100,10 +100,10 @@ Add `xmlns:tools="http://schemas.android.com/tools"` to the manifest root. Disab
 
 | Setting | Purpose |
 | --- | --- |
-| `backendUrl` | Required. Project URL from your Inth dashboard. |
+| `projectUrl` | Required. Project URL from your Inth dashboard. |
 | `dryRun` | Development and CI switch that drops consent records (default `false`; refused in non-debuggable builds). |
 | `allowUnclaimedSandbox` | Lets a non-debuggable build install against a temporary sandbox project URL, for a preview build (default `false`). |
-| `domain` | Domain reported with consent records (defaults to the project URL host). |
+| `property` | Property reported with consent records (defaults to the application ID, lowercased). |
 | `consentCategories` | App category scope. |
 | `vendors` | Optional IAB vendor scope (omitting keeps the served list). |
 | `iab` | Inth's CMP ID (`490`) and publisher settings for an IAB policy. |
@@ -117,9 +117,15 @@ Add `xmlns:tools="http://schemas.android.com/tools"` to the manifest root. Disab
 
 Keep `platform` as `android` in Kotlin and Java apps. In a React Native app that disables `AUTO_BOOTSTRAP` and installs natively, set `platform = InthProtocol.PLATFORM_REACT_NATIVE` (`rn`); automatic React Native startup sets `rn` automatically. Pass `null` to omit the header.
 
-Matching manifest keys use the `com.inth.` prefix: `BACKEND_URL`, `DRY_RUN`, `ALLOW_UNCLAIMED_SANDBOX`, `BACKEND_DOMAIN`, `CATEGORIES`, and `INTEGRATIONS`. `INTEGRATIONS` takes comma-separated ids: `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch` and `singular`. Inth logs an unknown id once and ignores it.
+Matching manifest keys use the `com.inth.` prefix: `BACKEND_URL`, `DRY_RUN`, `ALLOW_UNCLAIMED_SANDBOX`, `BACKEND_PROPERTY`, `CATEGORIES`, and `INTEGRATIONS`. `INTEGRATIONS` takes comma-separated ids: `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch` and `singular`. Inth logs an unknown id once and ignores it.
 
 Manifest startup rejects invalid project URLs, `DRY_RUN` in non-debuggable builds, a sandbox project URL in non-debuggable builds without `ALLOW_UNCLAIMED_SANDBOX`, and retired keys (`com.inth.MODE`, `com.inth.BACKEND_INIT_URL`, `com.inth.POLICY_RESOURCE`, `com.inth.POLICY_RULES`). It logs an error under the `inth` tag and leaves the engine uninstalled (every read answers deny-all). Remove retired keys and use `com.inth.DRY_RUN` in debug builds.
+
+## Attach to a View-based Activity
+
+For View-based Activities without Jetpack Compose, call `attachConsent` after `setContentView`:
+
+<include src="../../shared/examples/native/examples/consent-demo/android-views.mdx" />
 
 ## Handle identity and reset
 

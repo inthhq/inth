@@ -1054,6 +1054,19 @@ export default defineDocsConfig({
 					slug: 'android',
 					title: 'Android',
 				},
+				{
+					base: 'nitro-ui',
+					children: [
+						{
+							pages: ['/guides/verify-consent', '/guides/troubleshooting'],
+							slug: 'verify-and-troubleshoot',
+							title: 'Verify and troubleshoot',
+						},
+					],
+					pages: ['quickstart', '/integrations/overview'],
+					slug: 'nitro-ui',
+					title: 'NitroUI',
+				},
 			],
 			pages: ['index'],
 			slug: 'frameworks',

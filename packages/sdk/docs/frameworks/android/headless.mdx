@@ -69,9 +69,22 @@ Each save passes the snapshot revision the draft read. The core rejects stale wr
 
 ### Opt out of sale and sharing
 
-Under an opt-out policy, `draft.privacyChoicesLink(variant)` gives the link's title, whether it carries the CPPA icon, and whether a tap opts out or opens your settings. `draft.optOut()` records the opt-out in one step. `draft.optOutReceipt()` gives what to show once one is held: the heading, the honored status, where it holds, and when it was recorded.
+Under a US state opt-out policy, add `PrivacyChoicesLink` to your app's settings list as the row after **Privacy settings**. It draws a full-width settings row, so place it in your list rather than in a bar over your content, and keep `InthConsent` on screen:
 
-Opting back in takes two steps (11 CCR §7028(a)). Ask with `draft.optOutCopy.optInTitle` and `optInSentence(rights)`, and call `draft.optIn()` only from the confirm button. `draft.optOutCopy` holds the rest of the opt-out copy in the served language. When the person's account holds the opt-out, the lift waits for the backend. A lift that does not reach the backend stays queued and replays, and the opt-out stays until the backend answers. `draft.isChangingOptOut` is `true` while either runs.
+{/* example: fragment */}
+
+```kotlin
+LazyColumn {
+    item { PrivacySettingsRow() }
+    item { PrivacyChoicesLink() }
+}
+```
+
+The policy decides the link: a right with the California privacy options icon names it, and otherwise it reads "Your Privacy Choices" with the CPPA opt-out icon after the title (before it in right-to-left layouts). A tap opens **Privacy settings**. The link renders nothing before a policy resolves, when settings hold no choice, or under IAB.
+
+When building your own controls, `draft.privacyChoicesLink(variant)` gives the link's title, whether it carries the CPPA icon, and whether a tap opts out or opens your settings. `draft.optOut()` records the opt-out in one step. `draft.optOutReceipt()` gives what to show once one is held: the heading, the honored status, where it holds, and when it was recorded.
+
+Opting back in takes two steps where the policy requires them (11 CCR §7028(a)): the lift action, then a confirmation. Ask with `draft.optOutCopy.optInTitle` and `optInSentence(rights)`, and call `draft.optIn()` only from the confirm button. `draft.optOutCopy` holds the rest of the opt-out copy in the served language. When the person's account holds the opt-out, the lift waits for the backend. A lift that does not reach the backend stays queued and replays, and the opt-out stays until the backend answers. `draft.isChangingOptOut` is `true` while either runs.
 
 Without a draft, call `Inth.optOut()` and `Inth.optIn()`. They behave like the web SDK's: `optOut()` exercises every right the policy offers that is not exercised yet, and `optIn()` lifts them all or none. `optIn()` answers `GPC_ACTIVE` while Global Privacy Control holds a right, and `HELD_BY_ACCOUNT` when a right is still exercised after the lift, such as one the account holds that the backend did not lift. Pass `uiSource` (`ActSource.BANNER`, `DIALOG` or `WIDGET`) to name the surface the person used; by default the acts name the open banner, or `custom-ui`.
 
@@ -196,7 +209,7 @@ Declare a vendor the policy does not list, and it gets a gate and a per-vendor s
 
 ```kotlin
 NativeConfig(
-    backendUrl = "https://your-project.inth.app",
+    projectUrl = "https://your-project.inth.app",
     codeVendors = listOf(
         CodeVendor(
             id = "meta-pixel",

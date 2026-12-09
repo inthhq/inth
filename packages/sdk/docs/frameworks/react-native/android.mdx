@@ -8,9 +8,9 @@ The React Native Android adapter depends on versioned `com.inth` Maven artifacts
 
 ## Resolve the native modules
 
-Prerelease Android artifacts use group `com.inth` and version `3.0.0-alpha.1` (`inth-core` JVM JAR, `inth-android` AAR, and `inth-consent-ui` AAR). Keep all three on the exact native version pinned by `@inth/react-native`, regardless of the npm package semver.
+Android artifacts ship on Maven Central under group `com.inth` at version `0.1.0` (`inth-core` JVM JAR, `inth-android` AAR, and `inth-consent-ui` AAR). Keep all three on the exact native version pinned by `@inth/react-native`, regardless of the npm package semver.
 
-Configure your supplied Maven repository in Gradle dependency resolution and pass credentials through your build environment (never in manifests or app code). Minimum floors are Android API 24, compile SDK 36 (37 for RN 0.87, RN 0.88, and Expo 58), and JDK 17. Keep your host's compatible Gradle, AGP, and Kotlin versions; see [Compatibility and updates](/docs/frameworks/react-native/platform-support).
+Ensure `mavenCentral()` is enabled in Gradle dependency resolution. Minimum floors are Android API 24, compile SDK 36 (37 for RN 0.87, RN 0.88, and Expo 58), and JDK 17. Keep your host's compatible Gradle, AGP, and Kotlin versions; see [Compatibility and updates](/docs/frameworks/react-native/platform-support).
 
 ## Install before SDK startup
 
@@ -26,7 +26,7 @@ Disable vendor auto-initializers that can fire before `Application.onCreate`. Ke
 
 `Inth.decision` distinguishes `PENDING`, `DENIED`, and `GRANTED`. Retain a `gate` or `gateDecision` subscription and close it when its owner ends so withdrawal stops optional collection immediately.
 
-In `NativeConfig`, `backendUrl` must be your Inth project URL (any other host throws). Policy comes from that project; the installer replays queued saves on foreground and reconnect.
+In `NativeConfig`, `projectUrl` must be your Inth project URL (any other host throws). Policy comes from that project; the installer replays queued saves on foreground and reconnect.
 
 ## Present Compose screens
 

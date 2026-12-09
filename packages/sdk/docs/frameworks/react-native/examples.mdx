@@ -28,7 +28,7 @@ pnpm install --frozen-lockfile
 bun run --cwd packages/react-native build
 ```
 
-React Native Android builds require the versioned `com.inth` Maven repository from [Bare React Native](/docs/frameworks/react-native/bare); the standalone Android demo uses the local Gradle project.
+React Native Android builds resolve `com.inth` from Maven Central automatically (see [Bare React Native](/docs/frameworks/react-native/bare)); the standalone Android demo uses the local Gradle project.
 
 ## Run the SwiftUI app
 

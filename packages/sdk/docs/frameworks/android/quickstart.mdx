@@ -4,58 +4,126 @@ description: Add native Inth consent screens to a Kotlin Android app with Jetpac
 group: frameworks
 ---
 
-Add a native consent prompt and Privacy settings entry to a Kotlin Android app with Jetpack Compose. Inth persists choices locally, loads policy from your project, and exposes synchronous SDK gates at launch.
+Add a native consent prompt and Privacy settings entry to a Kotlin Android app with Jetpack Compose. Inth stores choices locally, loads policy from your project, and exposes synchronous SDK gates at launch.
+
+## Set up with the CLI
+
+Run `npx @inth/cli mobile setup` at your app root to generate starter consent files wired to your Inth project URL and privacy policy URL.
+
+```sh
+npx @inth/cli mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy
+```
+
+<Prompt title="Add Inth consent to this Android app" description="Paste into Claude Code, Codex, Cursor, or another coding agent at the root of your Android project.">
+  Add Inth consent management to this Kotlin Android app.
+
+  1. Check that the app targets Android API 24 or newer with compile SDK 36+ and JDK 17. If it uses React Native, Expo, or NitroUI, stop and tell me.
+  2. Add `implementation("com.inth:inth-android:0.1.0")` and `implementation("com.inth:inth-consent-ui:0.1.0")` from Maven Central in `app/build.gradle.kts`. Read `AGENTS.md` in the `inth-android` sources JAR (or the Android quickstart) before writing code. Do not guess API names from memory.
+  3. Ask me for my Inth project URL (`https://your-project.inth.app`) and HTTPS privacy policy URL. Call `InthAndroid.install` in `Application.onCreate` with `NativeConfig(projectUrl = ..., consentCategories = listOf(ConsentCategory.NECESSARY, ConsentCategory.ANALYTICS, ConsentCategory.MARKETING))`. Never configure `domain`, `BACKEND_DOMAIN`, or an embedded policy.
+  4. Mount `InthConsent(privacyPolicyUrl = ...)` in your root Compose screen (or `attachConsent(...)` in a View-based Activity) and add a standing Privacy settings button calling `ConsentPrompt.of(core).presentPreferences()`.
+  5. Disable auto-initializers on optional analytics and marketing SDKs and wire them to retained `gate` subscriptions so collection starts on `GRANTED` and stops on withdrawal.
+  6. Build and run on an emulator or device. Verify that no optional SDK fires before consent, Reject all persists across relaunch, and Privacy settings updates the gate.
+
+  Then list the files you changed, any SDK still outside consent, and how you verified the flow.
+</Prompt>
 
 ## Prerequisites
 
 - Android API 24+, compile SDK 36+, JDK 17, Jetpack Compose, and Material 3.
 - An [Inth project](https://inth.com) with regional policies, `analytics` category, and its HTTPS project URL (`https://your-project.inth.app`).
 - Your app's HTTPS privacy policy URL.
-- Private prerelease Maven access for `com.inth` (`3.0.0-alpha.1`); see [mobile availability](/docs/frameworks/android/availability).
 
 ## Add the dependencies
 
-Add your Maven repository in `settings.gradle.kts` inside `dependencyResolutionManagement.repositories`, scoped to `com.inth`:
-
-{/* example: fragment */}
-
-```kotlin title="settings.gradle.kts"
-exclusiveContent {
-	forRepository {
-		maven {
-			url = uri(providers.gradleProperty("inth.repository").get())
-			if (url.scheme == "https") {
-				credentials {
-					username = providers.environmentVariable("INTH_MAVEN_USERNAME").orNull
-					password = providers.environmentVariable("INTH_MAVEN_TOKEN").orNull
-				}
-			}
-		}
-	}
-	filter { includeGroup("com.inth") }
-}
-```
-
-Set `inth.repository` in Gradle properties and export credentials for authenticated repositories. Add the dependencies in `app/build.gradle.kts` (omit `inth-consent-ui` for [custom UI](/docs/frameworks/android/headless)):
+Ensure `mavenCentral()` is enabled in `settings.gradle.kts`, then add the `0.1.0` artifacts in `app/build.gradle.kts` (omit `inth-consent-ui` for [custom UI](/docs/frameworks/android/headless)):
 
 {/* example: fragment */}
 
 ```kotlin title="app/build.gradle.kts"
-implementation("com.inth:inth-android:3.0.0-alpha.1")
-implementation("com.inth:inth-consent-ui:3.0.0-alpha.1")
+implementation("com.inth:inth-android:0.1.0")
+implementation("com.inth:inth-consent-ui:0.1.0")
 ```
+
+Keep `inth-core`, `inth-android`, and `inth-consent-ui` on the same version.
 
 ## Install and mount the screens
 
 Create `ConsentApplication.kt`, update the package name, and replace both placeholder URLs:
 
-<include src="../../shared/examples/native/examples/consent-demo/android-quickstart.mdx" />
+```kotlin title="ConsentApplication.kt"
+package com.inth.demo
 
-`InthAndroid.install` hydrates saved choices synchronously and starts policy resolution before optional SDKs boot (disable vendor auto-initializers). `InthConsent` presents an owed prompt across rotations, as a full page by default or as a card at the bottom of the screen when you choose it ([Customize](/docs/frameworks/android/customize)). The policy decides only whether it blocks the app; place **Privacy settings** in your app settings calling `ConsentPrompt.of(core).presentPreferences()`. Enable [`dryRun`](/docs/frameworks/android/configuration#run-without-sending-records) in debug builds to drop outgoing records.
+import android.app.Application
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import com.inth.android.InthAndroid
+import com.inth.android.decisionFlow
+import com.inth.consentui.ConsentPrompt
+import com.inth.consentui.InthConsent
+import com.inth.core.Inth
+import com.inth.core.NativeConfig
+import com.inth.core.model.ConsentCategory
+import com.inth.core.model.ConsentDecision
 
-For View-based Activities without Compose, call `attachConsent` after `setContentView`:
+fun installConsent(context: Context) {
+    InthAndroid.install(
+        context,
+        NativeConfig(
+            projectUrl = "https://your-project.inth.app",
+            consentCategories = listOf(
+                ConsentCategory.NECESSARY,
+                ConsentCategory.ANALYTICS,
+                ConsentCategory.MARKETING,
+            ),
+        ),
+    )
+}
 
-<include src="../../shared/examples/native/examples/consent-demo/android-views.mdx" />
+fun analyticsMayStart(): Boolean = Inth.isAllowed(ConsentCategory.ANALYTICS)
+
+class ConsentApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        installConsent(this)
+        // Start optional SDKs only through a consent gate.
+    }
+}
+
+class ConsentActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val core = checkNotNull(Inth.current) { "Install Inth in Application first" }
+        setContent {
+            MaterialTheme {
+                val analytics by core.decisionFlow(ConsentCategory.ANALYTICS).collectAsState()
+                Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    Column {
+                        Text(if (analytics == ConsentDecision.GRANTED) "Analytics allowed" else "Analytics off")
+                        Button(onClick = { ConsentPrompt.of(core).presentPreferences() }) {
+                            Text("Privacy settings")
+                        }
+                    }
+                    InthConsent(privacyPolicyUrl = "https://your-app.example/privacy")
+                }
+            }
+        }
+    }
+}
+```
+
+`InthAndroid.install` hydrates saved choices synchronously before optional SDKs boot (disable vendor auto-initializers). `InthConsent` presents an owed prompt across rotations; for View-based Activities without Compose, see [Attach to a View-based Activity](/docs/frameworks/android/configuration#attach-to-a-view-based-activity). Under US state opt-out policies, add `PrivacyChoicesLink` to your settings list; see [Opt out of sale and sharing](/docs/frameworks/android/headless#opt-out-of-sale-and-sharing). Enable [`dryRun`](/docs/frameworks/android/configuration#run-without-sending-records) in debug builds to drop outgoing records.
 
 ## Register the manifest entries
 
@@ -74,24 +142,7 @@ Add permissions and register your classes in `AndroidManifest.xml`:
 
 ## Gate analytics
 
-Wire each optional SDK to a retained [measurement gate](/docs/frameworks/android/headless#keep-analytics-in-sync) so collection starts on `GRANTED` and stops on withdrawal.
-
-## Add the opt-out link
-
-Under a US state opt-out policy, add `PrivacyChoicesLink` to your app's settings list, as the row after **Privacy settings**. It draws a full-width settings row, so place it in your list rather than in a bar over your content. Keep `InthConsent` on screen, since it draws Privacy settings:
-
-{/* example: fragment */}
-
-```kotlin
-LazyColumn {
-    item { PrivacySettingsRow() }
-    item { PrivacyChoicesLink() }
-}
-```
-
-The policy decides the link, as on the web: a right that carries the California privacy options icon names it; otherwise it reads the policy's "Your Privacy Choices". The CPPA opt-out icon shows after the title (before it in a right-to-left layout) in every region. A tap opens **Privacy settings**, where the person exercises the right. `variant` is ignored. The link shows nothing before a policy resolves, when settings would hold no choice, or under IAB.
-
-Privacy settings then show the right as exercised. Lifting it takes two steps where the policy asks for them: the lift action, then a confirmation (11 CCR §7028(a)). A save in settings that would end the opt-out asks the same question first.
+Wire each optional SDK to a retained [analytics gate](/docs/frameworks/android/headless#keep-analytics-in-sync) so collection starts on `GRANTED` and stops on withdrawal.
 
 ## Check it works
 
@@ -103,13 +154,13 @@ Launch against an opt-in policy:
 4. Disable Analytics, save, and relaunch: collection stays off.
 5. Reject offline, then reconnect: refusal persists and delivers on reconnect.
 
-Offline first launches require an [offline policy](/docs/frameworks/android/offline).
+See [Mobile offline consent](/docs/frameworks/android/offline) for cached policy and reconnect delivery.
 
 ## Next steps
 
 - [Connect mobile SDKs](/docs/integrations/overview#mobile-sdks): wire Firebase Analytics and PostHog.
-- [Configuration](/docs/frameworks/android/configuration): set URLs, `dryRun`, manifest startup, and identity.
+- [Configuration](/docs/frameworks/android/configuration): set URLs, `dryRun`, manifest startup, and View-based Activities.
 - [Customize](/docs/frameworks/android/customize): theme branding, colors, typography, layout, and copy.
-- [Build your own UI](/docs/frameworks/android/headless): build custom Compose screens and gates.
+- [Build your own UI](/docs/frameworks/android/headless): build custom Compose screens, opt-out links, and gates.
 - [Mobile IAB and ads](/docs/frameworks/android/iab): configure TCF, Additional Consent, and ad gates.
 - [Verify mobile consent](/docs/frameworks/android/verify): run the release checklist.

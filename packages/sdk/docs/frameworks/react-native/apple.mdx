@@ -32,7 +32,7 @@ For host-owned installation in a CocoaPods React Native app:
 
 1. Set `com.inth.reactnative.AutoBootstrap` to `false` in `Info.plist`.
 2. Import only `InthReactNative`.
-3. Create `InthAppleConfiguration(backendURL:)` with `configuration.platform = "rn"` so requests attribute to React Native rather than Swift.
+3. Create `InthAppleConfiguration(projectURL:)` with `configuration.platform = "rn"` so requests attribute to React Native rather than Swift.
 4. Call `InthApple.install(configuration)` and then `InthReactNativeBootstrap.install(core)` before starting the React Native bridge.
 
 ## Manage ATT and lifecycle

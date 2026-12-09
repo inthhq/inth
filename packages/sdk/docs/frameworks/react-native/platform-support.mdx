@@ -8,7 +8,7 @@ group: frameworks
 
 ## Check supported versions
 
-The current private prerelease supports:
+`@inth/react-native` `0.1.0` supports:
 
 | Component | Requirement |
 | --- | --- |
@@ -37,7 +37,7 @@ Inth compatibility does not extend upstream framework maintenance. As of Novembe
 
 ## Keep native artifacts aligned
 
-The npm version (`3.0.0-alpha.2`) and Android native artifact version (`3.0.0-alpha.1`) version independently. Let `@inth/react-native` select the Android native version and keep `inth-core`, `inth-android`, and `inth-consent-ui` on that exact version. On iOS, `InthReactNative.podspec` compiles vendored Swift sources; do not link standalone SwiftPM products alongside it.
+`@inth/react-native` (`0.1.0`) and the Android native artifacts (`com.inth:*:0.1.0` on Maven Central) version independently. Let `@inth/react-native` select the Android native version and keep `inth-core`, `inth-android`, and `inth-consent-ui` on that exact version. On iOS, `InthReactNative.podspec` compiles vendored Swift sources; do not link standalone SwiftPM products alongside it.
 
 ## Know when to rebuild the binary
 
@@ -48,7 +48,6 @@ The npm version (`3.0.0-alpha.2`) and Android native artifact version (`3.0.0-al
 | SwiftUI or Compose stock screens | Yes |
 | Native theme, brand assets, or copy metadata | Yes |
 | Permissions, ATT description, or native config | Yes |
-| Bundled offline policy JSON | Yes |
 | Hosted Inth dashboard policy or disclosure edits | No; loaded at runtime |
 
 `InthProvider` validates native protocol version `1` on attach and throws `InthProtocolMismatchError` on mismatch. Rebuild whenever a native command reports a missing capability.

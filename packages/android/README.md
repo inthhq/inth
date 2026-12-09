@@ -5,9 +5,8 @@ Native consent management for Kotlin Android apps and the Android side of
 SDK permissions. Jetpack Compose consent screens are optional.
 
 Start with the [Android quickstart](../sdk/docs/frameworks/android/quickstart.mdx).
-It covers dependency resolution, Application startup, Compose presentation and a
-permanent privacy-settings action. The SDK is a private prerelease; obtain the
-matching versioned Maven artifacts from the maintainer.
+It covers Maven Central dependencies, Application startup, Compose presentation,
+and a permanent privacy-settings action.
 
 ## Guides
 
@@ -31,9 +30,9 @@ matching versioned Maven artifacts from the maintainer.
 | `com.inth:inth-android` | Android installation, protected storage, HTTP transport and foreground/reconnect services. Exposes core types. |
 | `com.inth:inth-consent-ui` | Optional Compose screens and a ViewModel-owned presenter. |
 
-Use the same native version for all three modules. The current version is
-`3.0.0-alpha.1`; RN's npm version is separate. An app with its own UI needs only
-`inth-android`. Native [Maven artifact preparation](../sdk/docs/internal/android-artifacts.md)
+Use the same native version for all three modules (`0.1.0` on Maven Central);
+RN's npm version is separate. An app with its own UI needs only `inth-android`.
+Native [Maven artifact preparation](../sdk/docs/internal/android-artifacts.md)
 and [publication setup](../sdk/docs/internal/mobile-releases.md) are maintainer
 instructions.
 

@@ -164,7 +164,7 @@ Passing `expectedRevision` prevents stale drafts from overwriting newer choices.
 Declare a vendor in code to give it a gate and a switch, as the web SDK's `vendors` option does. Its gate follows its category until the person switches the vendor off:
 
 ```swift
-var configuration = InthAppleConfiguration(backendURL: "https://your-project.inth.app")
+var configuration = InthAppleConfiguration(projectURL: "https://your-project.inth.app")
 configuration.codeVendors = [
     CodeVendor(
         id: "acme-chat",
@@ -191,7 +191,17 @@ if core.has(.service("acme-chat")) {
 
 ## Offer an opt-out link
 
-Under a policy with opt-out rights, such as California's, show a "Do Not Sell or Share" link that reads `optOutState()` and calls `optOut()`:
+Under a policy with opt-out rights, such as California's, add `PrivacyChoicesLink` as a row in your app's settings list beside **Privacy settings**. The stock screens draw no Privacy Choices link over your app, so this row is where people find it:
+
+{/* example: fragment */}
+
+```swift
+Section { PrivacyChoicesLink() }
+```
+
+The policy decides its title: a right with the California privacy options icon names it, and otherwise it reads "Your Privacy Choices" with the CPPA opt-out icon after the title (before it in right-to-left languages). A tap opens **Privacy settings**, and it shows nothing when settings hold no choice. To offer a one-tap opt-out from your own button with stock confirmation UI, call `ConsentPrompt.current?.optOut()` while `.inth(...)` is mounted.
+
+For custom opt-out UI without the stock confirmation, read `optOutState()` and call `optOut()` directly:
 
 ```swift
 let state = core.optOutState()

@@ -1,0 +1,116 @@
+---
+title: Quickstart
+description: Add native Inth consent screens and React hooks to a NitroUI iOS and Android app without React Native.
+group: frameworks
+---
+
+Add native SwiftUI and Jetpack Compose consent screens, durable preference storage, and React hooks to a NitroUI app without depending on `react-native`. Native code owns policy resolution and storage, bridged through the `InthNitro` Nitro v1 `HybridObject`.
+
+## Set up with the CLI
+
+Run `npx @inth/cli mobile setup` at your app root to validate your Inth project URL and privacy policy URL, then follow the agent prompt below to wire NitroUI native startup and React hooks.
+
+```sh
+npx @inth/cli mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy
+```
+
+<Prompt title="Add Inth consent to this NitroUI app" description="Paste into Claude Code, Codex, Cursor, or another coding agent at the root of your NitroUI app.">
+  Add Inth consent management to this NitroUI app.
+
+  1. Check that the app uses `nitro-ui-renderer` (>= 0.2.0) and `nitro-core` v1 with React 19.2 or 19.3. If it uses React Native or Expo instead, stop and tell me.
+  2. Install `@inth/nitro-ui` and run `bun run nitro-ui prepare`. Read `node_modules/@inth/nitro-ui/AGENTS.md` and follow the NitroUI quickstart. Never import `react-native` or Expo modules.
+  3. Ask me for my Inth project URL (`https://your-project.inth.app`) and HTTPS privacy policy URL. Add `com.inth.backend.url` to `ios/NitroUI/Info.plist` (keeping `nitroUIRegisterAppModules()` before `super.application` in `AppDelegate.swift`) and `com.inth.BACKEND_URL` to `android/app/src/main/AndroidManifest.xml`. If installing the core manually, pass `projectURL` on iOS or `projectUrl` on Android.
+  4. Wrap the root view in `InthProvider` with `privacyPolicyUrl`. Keep `autoPresent` enabled so the accessible stock native screens render by default, and add a standing Privacy settings action calling `presentPreferences()`.
+  5. Disable auto-start on optional analytics and marketing SDKs and gate them on `useConsent('analytics')` or `@inth/nitro-ui/integrations`.
+  6. Build and run on iOS and Android. Verify that no optional SDK fires before consent, Reject all persists across relaunch, and Privacy settings updates the gate.
+
+  Then list the files you changed, any SDK still outside consent, and how you verified the flow.
+</Prompt>
+
+## Prerequisites
+
+- NitroUI (`nitro-ui-renderer` >= 0.2.0, `nitro-core` v1 bare environment) and React `19.2` or `19.3`.
+- iOS 16.0+ (Xcode 26+ / Swift 6.2+) and Android API 26+ (`compileSdk` 36, JDK 17).
+- An [Inth project](https://inth.com) with regional policies, `analytics` category, its HTTPS `projectUrl` (`https://your-project.inth.app`), and your HTTPS privacy policy URL.
+
+## Install the SDK
+
+<CommandTabs command="@inth/nitro-ui" mode="install" />
+
+Run `nitro-ui prepare` to run Nitrogen codegen, link the SwiftPM package on iOS, and register `InthNitroActivityInitializer` on Android:
+
+```sh
+bun run nitro-ui prepare
+```
+
+Ensure `mavenCentral()` is enabled in `android/settings.gradle.kts` so Gradle resolves `com.inth:inth-core:0.1.0`, `com.inth:inth-android:0.1.0`, and `com.inth:inth-consent-ui:0.1.0` automatically.
+
+## Configure iOS and Android
+
+Add your Inth `projectUrl` to `ios/NitroUI/Info.plist` and keep `nitroUIRegisterAppModules()` before `super.application` in `ios/NitroUI/AppDelegate.swift`:
+
+```xml title="ios/NitroUI/Info.plist"
+<key>com.inth.backend.url</key>
+<string>https://your-project.inth.app</string>
+```
+
+Add the matching uppercase entry inside `<application>` in `android/app/src/main/AndroidManifest.xml`:
+
+```xml title="android/app/src/main/AndroidManifest.xml"
+<meta-data
+	android:name="com.inth.BACKEND_URL"
+	android:value="https://your-project.inth.app" />
+```
+
+For manual core installation instead of metadata auto-bootstrap, set `com.inth.nitroui.AutoBootstrap` (iOS) or `com.inth.nitroui.AUTO_BOOTSTRAP` (Android) to `false` and call `InthApple.install(InthAppleConfiguration(projectURL: ...))` or `InthAndroid.install(this, NativeConfig(projectUrl = ..., platform = InthProtocol.PLATFORM_NITRO_UI))`. Use `com.inth.dryRun` / `com.inth.DRY_RUN` only in debug and CI builds (release builds refuse it).
+
+## Mount the provider and gate analytics
+
+Wrap your root view in `InthProvider`, keep a standing Privacy settings action calling `presentPreferences()`, and read `useConsent('analytics')`:
+
+{/* example: fragment */}
+
+```tsx title="src/App.tsx"
+import { InthProvider, presentPreferences, useConsent } from '@inth/nitro-ui';
+import { TapGestureRecognizer, Text, View } from 'nitro-ui-renderer';
+
+function AnalyticsStatus() {
+	const allowed = useConsent('analytics');
+	return <Text>{allowed ? 'Analytics enabled' : 'Analytics off'}</Text>;
+}
+
+export function App() {
+	return (
+		<InthProvider privacyPolicyUrl="https://example.com/privacy">
+			<View
+				layout={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24 }}
+			>
+				<AnalyticsStatus />
+				<TapGestureRecognizer onTap={() => void presentPreferences()}>
+					<View layout={{ paddingVertical: 12 }}>
+						<Text>Privacy settings</Text>
+					</View>
+				</TapGestureRecognizer>
+			</View>
+		</InthProvider>
+	);
+}
+```
+
+Keep stock native screens (`autoPresent`, the default) enabled for production apps. In `nitro-ui-renderer` `0.3.0`, `View` does not expose accessibility label, role, or state properties, so JavaScript components (`ConsentBanner`, `ConsentDialog`, `ConsentPreferences`) can only announce screen titles and cannot label individual controls for VoiceOver or TalkBack.
+
+## Check it works
+
+Build and launch on iOS and Android under an opt-in policy:
+
+1. Fresh install: native prompt opens; analytics stays off.
+2. Tap **Reject all** and relaunch: prompt stays closed; analytics stays off.
+3. Tap **Privacy settings**, enable Analytics, and save: `useConsent('analytics')` switches to `true`.
+4. Disable Analytics, save, and relaunch: analytics stays off.
+
+## Next steps
+
+- [Connect mobile SDKs](/docs/integrations/overview#mobile-sdks): wire Firebase Analytics, PostHog, and other helpers from `@inth/nitro-ui/integrations`.
+- [Verify consent](/docs/guides/verify-consent): check startup gating, persistence, and withdrawal behavior.
+- [Troubleshooting](/docs/guides/troubleshooting): diagnose startup, linking, and policy issues.
+- [All frameworks](/docs/frameworks): see React Native, Swift, and Android guides.
