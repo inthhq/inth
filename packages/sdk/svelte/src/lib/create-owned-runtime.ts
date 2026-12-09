@@ -11,6 +11,7 @@
 import { watchRevocationReload } from '@inth/sdk/engine';
 import { createIframeBlocker } from '@inth/sdk/modules/iframe-blocker';
 import { createWindowDebug } from '@inth/sdk/modules/window-debug';
+import { lazyRuntimeModule } from '@inth/sdk/runtime';
 import type {
 	ConsentProviderRuntime,
 	ConsentRuntime,
@@ -73,12 +74,26 @@ export const createSessionConsentRuntime = function createSessionConsentRuntime(
 /**
  * Creates the policies session provider runtime that `<InthProvider>` owns.
  *
+ * @param holdScriptLoader - Holds the script loader until it settles. The
+ * static-banner shell passes one that settles once a tap on the static
+ * banner has replayed into the session, so the loader adopts the scripts
+ * the tap started instead of removing them and inserting them again.
  * @internal
  */
 export const createOwnedRuntime = function createOwnedRuntime(
-	options: OwnedRuntimeOptions
+	options: OwnedRuntimeOptions,
+	holdScriptLoader?: PromiseLike<unknown>
 ): ConsentProviderRuntime {
 	const pkg = options.pkg ?? '@inth/svelte';
+	const modules: SessionRuntimeModules = holdScriptLoader
+		? {
+				...SESSION_MODULES,
+				createScriptLoader: lazyRuntimeModule(async () => {
+					await holdScriptLoader;
+					return SESSION_MODULES.createScriptLoader;
+				}),
+			}
+		: SESSION_MODULES;
 	const resolved = resolveSessionMode({ ...options, pkg });
 	// A definition the session refuses would throw while the provider mounts.
 	const experiment = acceptedSessionExperiment(options.experiment, pkg);
@@ -98,7 +113,7 @@ export const createOwnedRuntime = function createOwnedRuntime(
 					pkg,
 					projectUrl: resolved.projectUrl,
 				},
-				SESSION_MODULES
+				modules
 			),
 		mergeUpdate: true,
 		pkg,
