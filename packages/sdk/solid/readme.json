@@ -1,0 +1,33 @@
+{
+	"title": "@inth/solid: Solid cookie banner and cookie consent components",
+	"description": "Solid 2 cookie banner and preference center for Vite apps, with consent-gated scripts and consent policies resolved by visitor location. Use headless hooks and primitives when you want your own design.",
+	"features": [
+		"Works with Solid 2 (`solid-js` 2 and `@solidjs/web` 2) on Vite",
+		"Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system",
+		"Accessor-based hooks (`useConsent`) and headless primitives for a custom design",
+		"Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog",
+		"IAB TCF 2.4 `IABConsentBanner` through the `@inth/solid/iab` subpath",
+		"`ConsentGate` to hold third-party iframes such as YouTube and Google Maps until consent allows them"
+	],
+	"prerequisites": [
+		"Solid 2 (`solid-js` 2 and `@solidjs/web` 2) built with Vite",
+		"Node.js 20.19 or later",
+		"An [Inth project](https://inth.com), or `testing()` for development and tests"
+	],
+	"manualInstallation": [
+		"",
+		"```bash\npnpm add @inth/solid @inth/integrations\n```",
+		"",
+		"Components inject their own styles automatically, so no stylesheet import is needed."
+	],
+	"usage": [
+		"Set `VITE_INTH_PROJECT_URL` to your Inth project URL in `.env.local`",
+		"Wrap your app in `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink`",
+		"```tsx\n// src/consent.tsx\nimport { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/solid';\nimport type { JSX } from '@solidjs/web';\n\nexport const Consent = (props: { children: JSX.Element }) => (\n  <InthProvider options={{ projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string }}>\n    {props.children}\n    <ConsentBanner />\n    <footer>\n      <PrivacyChoicesLink />\n    </footer>\n  </InthProvider>\n);\n```",
+		"For the full setup, see the [Solid quickstart](https://inth.com/docs/sdk/solid/quickstart)"
+	],
+	"docsLink": "https://inth.com/docs/sdk/solid/quickstart",
+	"quickStartLink": "https://inth.com/docs/sdk/solid/quickstart",
+	"showCLIGeneration": true,
+	"showHosting": true
+}

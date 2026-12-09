@@ -1,23 +1,33 @@
 {
 	"name": "@inth/nuxt",
 	"version": "1.0.4",
-	"description": "Nuxt module for Inth cookie consent: banner, consent dialog, preference center, consent route and build-time manifest.",
+	"description": "Nuxt 3 and 4 module for Inth cookie consent: folding banner, preference center, SSR policy resolution, consent route, and build-time manifest.",
 	"keywords": [
 		"banner",
 		"ccpa",
 		"cmp",
 		"consent",
 		"consent-banner",
+		"consent-management",
+		"consent-management-platform",
+		"consent-mode-v2",
 		"cookie-banner",
 		"cookie-consent",
 		"gdpr",
+		"global-privacy-control",
+		"google-consent-mode",
 		"iab-tcf",
+		"inth",
 		"nuxt",
 		"nuxt-cookie-consent",
 		"nuxt-module",
-		"privacy"
+		"preference-center",
+		"privacy",
+		"ssr",
+		"typescript",
+		"vue"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/nuxt/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

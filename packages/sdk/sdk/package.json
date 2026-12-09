@@ -1,22 +1,30 @@
 {
 	"name": "@inth/sdk",
 	"version": "1.0.4",
-	"description": "The Inth consent SDK: the vanilla JavaScript client, the consent engine, UI styles, translations and IAB TCF support. Framework packages such as @inth/react build on it.",
+	"description": "The Inth consent SDK: vanilla JavaScript client, script-tag cookie banner, consent engine, UI styles, translations, and IAB TCF/GPP support.",
 	"keywords": [
+		"ccpa",
 		"cmp",
 		"consent",
 		"consent-banner",
 		"consent-management",
+		"consent-management-platform",
+		"consent-mode-v2",
 		"cookie-banner",
 		"cookie-consent",
 		"gdpr",
+		"global-privacy-control",
+		"google-consent-mode",
 		"iab-tcf",
+		"inth",
 		"javascript",
+		"preference-center",
 		"privacy",
 		"script-blocking",
-		"script-tag"
+		"script-tag",
+		"typescript"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/javascript/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

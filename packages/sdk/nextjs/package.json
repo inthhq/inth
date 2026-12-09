@@ -1,7 +1,7 @@
 {
 	"name": "@inth/nextjs",
 	"version": "1.0.4",
-	"description": "Next.js cookie consent banner and consent management platform for Inth. Server-rendered for the App Router and Pages Router, with a consent dialog and preference center.",
+	"description": "Next.js cookie consent banner and preference center for Inth. Server-rendered for the App Router and Pages Router, with a folding banner and consent-gated scripts.",
 	"keywords": [
 		"app-router",
 		"banner",
@@ -22,6 +22,7 @@
 		"headless",
 		"iab",
 		"iab-tcf",
+		"inth",
 		"lgpd",
 		"next",
 		"next-cmp",
@@ -42,7 +43,7 @@
 		"tracking-consent",
 		"typescript"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/next/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

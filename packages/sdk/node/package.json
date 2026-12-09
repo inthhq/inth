@@ -4,14 +4,21 @@
 	"description": "Server client for the Inth API: check what a user consents to and identify users, with an experimental API to publish, check and record acceptance of legal documents. Runs on Node.js, Vercel Functions and Cloudflare Workers.",
 	"keywords": [
 		"ccpa",
+		"cloudflare-workers",
 		"consent",
+		"consent-management",
 		"gdpr",
 		"inth",
 		"legal-documents",
+		"nodejs",
 		"privacy",
-		"terms-of-service"
+		"sdk",
+		"server",
+		"terms-of-service",
+		"typescript",
+		"vercel"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/node/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

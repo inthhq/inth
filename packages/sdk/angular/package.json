@@ -2,7 +2,7 @@
 	"name": "@inth/angular",
 	"version": "1.0.0",
 	"private": true,
-	"description": "Angular cookie consent banner for Inth, with a consent dialog and preference center. Standalone components, signals and zoneless change detection.",
+	"description": "Angular cookie consent banner and preference center for Inth. Standalone components, signals, zoneless change detection, and SSR for Angular 20, 21, and 22.",
 	"keywords": [
 		"angular",
 		"angular-cookie-consent",
@@ -22,13 +22,15 @@
 		"google-consent-mode",
 		"headless",
 		"iab-tcf",
+		"inth",
 		"preference-center",
 		"privacy",
 		"signals",
+		"ssr",
 		"typescript",
 		"user-consent"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/angular/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},

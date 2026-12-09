@@ -21,6 +21,7 @@
 		"headless",
 		"iab",
 		"iab-tcf",
+		"inth",
 		"lgpd",
 		"preference-center",
 		"privacy",
@@ -37,7 +38,7 @@
 		"tracking-consent",
 		"typescript"
 	],
-	"homepage": "https://inth.com",
+	"homepage": "https://inth.com/docs/sdk/tanstack-start/quickstart",
 	"bugs": {
 		"url": "https://github.com/inthhq/inth/issues"
 	},
