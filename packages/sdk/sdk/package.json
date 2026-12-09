@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk",
-	"version": "1.0.2",
+	"version": "1.0.3",
 	"description": "The Inth consent SDK: the vanilla JavaScript client, the consent engine, UI styles, translations and IAB TCF support. Framework packages such as @inth/react build on it.",
 	"keywords": [
 		"cmp",
