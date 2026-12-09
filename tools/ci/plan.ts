@@ -9,6 +9,7 @@ import path from "node:path";
 
 import { browserGroups } from "./browser-groups.ts";
 import type { BrowserGroup } from "./browser-groups.ts";
+import { extractCliLockfileInputs } from "./cli-cache-key.ts";
 
 export type Product = "cli" | "sdk" | "mobile";
 
@@ -68,8 +69,9 @@ export const isDocumentation = (file: string) =>
   /^packages\/sdk\/[^/]+\/readme\.json$/u.test(file);
 
 // Root files that only the CLI jobs read. Everything else at the root, such
-// as the lockfile, turbo.json, pnpm-workspace.yaml and .github/workflows,
-// selects every product.
+// as turbo.json, pnpm-workspace.yaml and .github/workflows, selects every
+// product. The lockfile selects every SDK and mobile job, and the CLI jobs
+// only when it changes what a CLI install resolves.
 const cliRootFiles = [
   ".agents/",
   ".claude/",
@@ -83,7 +85,14 @@ const cliRootFiles = [
   "docs/",
   "install.sh",
 ];
-const sdkRootFiles = ["oxfmt.sdk.config.ts", "oxlint.sdk.config.ts"];
+// The SDK and React Native release lines keep their changelogs under
+// .tegami/; the rest of .tegami/ is the CLI's.
+const sdkRootFiles = [
+  ".tegami/react-native/",
+  ".tegami/sdk/",
+  "oxfmt.sdk.config.ts",
+  "oxlint.sdk.config.ts",
+];
 // Both root lint (vite.config.ts) and SDK lint (oxlint.sdk.config.ts) load
 // plugins from tools/oxlint/.
 const sharedLintRootFiles = ["tools/oxlint/"];
@@ -273,9 +282,15 @@ export const fullPlan = (
 };
 
 // oxlint-disable-next-line complexity -- Each branch is one routing rule from the table in .github/CI.md.
-export const createPlan = (files: string[], workspaces: Workspace[]): Plan => {
+export const createPlan = (
+  files: string[],
+  workspaces: Workspace[],
+  /** Whether the change touches what a CLI install resolves from pnpm-lock.yaml. */
+  cliLockfileChanged = true
+): Plan => {
   const owners = new Set<string>();
   let cli = false;
+  let lockfile = false;
   let sdk = false;
   let sdkAll = false;
   let native = { ...noNative };
@@ -292,7 +307,12 @@ export const createPlan = (files: string[], workspaces: Workspace[]): Plan => {
     } else if (isDocumentation(file)) {
       // SDK and mobile docs need the SDK lint and format job only. Docs
       // outside both are linted by the CLI's root lint.
-      if (product || isMobilePath(file) || file.startsWith("packages/sdk/")) {
+      if (
+        product ||
+        isMobilePath(file) ||
+        file.startsWith("packages/sdk/") ||
+        matches(file, sdkRootFiles)
+      ) {
         sdk = true;
       } else {
         cli = true;
@@ -307,13 +327,18 @@ export const createPlan = (files: string[], workspaces: Workspace[]): Plan => {
     } else if (matches(file, sharedLintRootFiles)) {
       cli = true;
       sdk = true;
-    } else if (matches(file, cliRootFiles)) {
-      cli = true;
     } else if (matches(file, sdkRootFiles)) {
       sdk = true;
+    } else if (matches(file, cliRootFiles)) {
+      cli = true;
+    } else if (file === "pnpm-lock.yaml") {
+      lockfile = true;
     } else {
       return fullPlan(workspaces);
     }
+  }
+  if (lockfile) {
+    return { ...fullPlan(workspaces), cli: cli || cliLockfileChanged };
   }
   // Follow the graph from each changed workspace. A web SDK change can reach
   // @inth/react-native through @inth/sdk/engine, but the mobile jobs run only for
@@ -416,6 +441,35 @@ const changedFiles = (base: string) =>
     .split("\0")
     .filter(Boolean);
 
+/**
+ * Whether the change touches what a CLI install resolves from pnpm-lock.yaml.
+ * CI checks out the base commit's lockfile to CI_BASE_LOCKFILE, because the
+ * planner's clone has no file contents. Locally it reads it from git.
+ */
+const cliLockfileChanged = (base: string) => {
+  try {
+    const before = process.env.CI_BASE_LOCKFILE
+      ? readFileSync(process.env.CI_BASE_LOCKFILE, "utf-8")
+      : execFileSync(
+          "git",
+          [
+            "show",
+            `${execFileSync("git", ["merge-base", base, "HEAD"], { encoding: "utf-8" }).trim()}:pnpm-lock.yaml`,
+          ],
+          { encoding: "utf-8", maxBuffer: 256 * 1024 * 1024 }
+        );
+    return (
+      extractCliLockfileInputs(before) !==
+      extractCliLockfileInputs(readFileSync("pnpm-lock.yaml", "utf-8"))
+    );
+  } catch {
+    process.stderr.write(
+      "Cannot read the base pnpm-lock.yaml; selecting the CLI jobs.\n"
+    );
+    return true;
+  }
+};
+
 const isProductOption = (value: string): value is ProductOption =>
   productOptions.has(value);
 
@@ -453,7 +507,13 @@ if (import.meta.main) {
         `Cannot diff against ${base}; selecting a full run.\n`
       );
     }
-    plan = files ? createPlan(files, workspaces) : fullPlan(workspaces);
+    plan = files
+      ? createPlan(
+          files,
+          workspaces,
+          files.includes("pnpm-lock.yaml") && cliLockfileChanged(base)
+        )
+      : fullPlan(workspaces);
   }
   const json = JSON.stringify(plan, null, 2);
   process.stdout.write(`${json}\n`);

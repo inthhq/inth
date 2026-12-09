@@ -56,42 +56,170 @@ const walkFiles = (
   return files;
 };
 
-/**
- * Extracts only the CLI-relevant sections of `pnpm-lock.yaml`:
- * - the `packages/cli` importer entry (direct deps, devDeps, patch hashes, resolved catalog versions)
- * - every `@scriptc/*` package entry (compiler/LLVM/runtime binaries)
- *
- * Unrelated SDK or mobile dependency bumps in `pnpm-lock.yaml` do not change
- * the extracted text, so they do not bust the native CLI cache.
- */
-export const extractCliLockfileInputs = (lockfileText: string): string => {
-  const lines = lockfileText.split(/\r?\n/u);
-  const sections: string[] = [];
-  let inImporters = false;
-  let inPackages = false;
-  let capturing = false;
+const unquote = (value: string) =>
+  value.startsWith("'") && value.endsWith("'")
+    ? value.slice(1, -1).replaceAll("''", "'")
+    : value;
 
-  for (const line of lines) {
+/** Every two-space-indented entry of each top-level lockfile section. */
+const lockfileEntries = (lockfileText: string) => {
+  const sections = new Map<string, Map<string, string[]>>();
+  let section: Map<string, string[]> | undefined;
+  let entry: string[] | undefined;
+  for (const line of lockfileText.split(/\r?\n/u)) {
     if (/^\S/u.test(line)) {
-      inImporters = line === "importers:";
-      inPackages = line === "packages:";
-      capturing = false;
+      section = new Map();
+      sections.set(line.replace(/:.*$/u, ""), section);
+      entry = undefined;
       continue;
     }
-
-    if (inImporters && /^ {2}\S/u.test(line)) {
-      capturing = line === "  packages/cli:" || line === "  'packages/cli':";
-    } else if (inPackages && /^ {2}\S/u.test(line)) {
-      capturing =
-        line.startsWith("  '@scriptc/") || line.startsWith("  @scriptc/");
+    const key = /^ {2}(?<key>\S.*?):(?: |$)/u.exec(line)?.groups?.key;
+    if (section && key !== undefined) {
+      entry = [line];
+      section.set(unquote(key), entry);
+    } else if (entry && line.trim() !== "") {
+      entry.push(line);
     }
+  }
+  return sections;
+};
 
-    if (capturing) {
-      sections.push(line);
+const dependencyFields = new Set([
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+]);
+
+const peerFields = new Set(["peerDependencies"]);
+
+/** `[name, version]` for each dependency an importer or snapshot entry lists. */
+const entryDependencies = (lines: string[], fields = dependencyFields) => {
+  const found: [string, string][] = [];
+  let field = "";
+  let name = "";
+  for (const line of lines) {
+    const fieldName = /^ {4}(?<field>\S+):/u.exec(line)?.groups?.field;
+    if (fieldName !== undefined) {
+      field = fieldName;
+      continue;
+    }
+    if (!fields.has(field)) {
+      continue;
+    }
+    // Snapshots list `name: version`; importers list `name:` and then
+    // `specifier` and `version` beneath it.
+    const dependency = /^ {6}(?<name>\S.*?):(?: (?<version>.+))?$/u.exec(
+      line
+    )?.groups;
+    if (dependency?.name !== undefined) {
+      name = unquote(dependency.name);
+      if (dependency.version !== undefined) {
+        found.push([name, unquote(dependency.version)]);
+      }
+      continue;
+    }
+    const version = /^ {8}version: (?<version>.+)$/u.exec(line)?.groups
+      ?.version;
+    if (version !== undefined) {
+      found.push([name, unquote(version)]);
+    }
+  }
+  return found;
+};
+
+/** `name@1.0.0` from a lockfile key such as `name@1.0.0(peer@2.0.0)`. */
+const packageId = (key: string) => key.split("(")[0] ?? key;
+
+/** The package a dependency resolves to, or nothing for a workspace link. */
+const dependencyId = (name: string, version: string) => {
+  if (version.startsWith("link:")) {
+    return;
+  }
+  const id = packageId(version);
+  // An alias such as `typescript5: typescript@5.9.3` names its own package.
+  return id.lastIndexOf("@") > 0 ? id : `${name}@${id}`;
+};
+
+const isCliImporter = (importer: string) =>
+  importer === "." ||
+  importer === "packages/cli" ||
+  importer.startsWith("npm/");
+
+/**
+ * Extracts what a CLI install resolves from `pnpm-lock.yaml`: the root,
+ * `packages/cli` and `npm/*` importers, and every package they reach through
+ * dependencies, transitive ones included. The native CLI jobs install only
+ * these (`pnpm install --filter @inth/cli...`).
+ *
+ * Each package counts by `name@version`, its `packages` entry (integrity,
+ * engines, platforms) and its patch. Peer dependencies are not followed, and
+ * the peer suffixes pnpm adds to versions are dropped: when another workspace
+ * adds Next.js, pnpm resolves the optional `next` peer of a CLI dev tool to
+ * it, which changes no package the CLI build uses.
+ *
+ * So a dependency change in an SDK or mobile workspace leaves the extracted
+ * text unchanged. It neither busts the native CLI cache nor selects the
+ * native CLI jobs in tools/ci/plan.ts.
+ */
+export const extractCliLockfileInputs = (lockfileText: string): string => {
+  const sections = lockfileEntries(lockfileText);
+  const section = (name: string) =>
+    sections.get(name) ?? new Map<string, string[]>();
+  const importers = section("importers");
+  const packages = section("packages");
+  const patches = section("patchedDependencies");
+  // One package version can have several snapshots, one per peer context.
+  const snapshots = new Map<string, string[]>();
+  for (const [key, lines] of section("snapshots")) {
+    const id = packageId(key);
+    snapshots.set(id, [...(snapshots.get(id) ?? []), ...lines]);
+  }
+
+  const output: string[] = [];
+  const pending: string[] = [];
+  for (const importer of [...importers.keys()]
+    .filter(isCliImporter)
+    .toSorted((left, right) => left.localeCompare(right))) {
+    for (const [name, version] of entryDependencies(
+      importers.get(importer) ?? []
+    )) {
+      const id = dependencyId(name, version);
+      output.push(`importer ${importer}: ${name} ${id ?? version}`);
+      if (id !== undefined) {
+        pending.push(id);
+      }
     }
   }
 
-  return sections.join("\n");
+  const reached = new Set<string>();
+  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+    if (reached.has(id)) {
+      continue;
+    }
+    reached.add(id);
+    const peers = new Set(
+      entryDependencies(packages.get(id) ?? [], peerFields).map(
+        ([name]) => name
+      )
+    );
+    for (const [name, version] of entryDependencies(snapshots.get(id) ?? [])) {
+      const next = dependencyId(name, version);
+      if (next !== undefined && !peers.has(name)) {
+        pending.push(next);
+      }
+    }
+  }
+
+  for (const id of [...reached].toSorted((left, right) =>
+    left.localeCompare(right)
+  )) {
+    output.push(
+      `package ${id}`,
+      ...(packages.get(id) ?? []),
+      ...(patches.get(id) ?? [])
+    );
+  }
+  return output.join("\n");
 };
 
 export interface CliCacheKeyOptions {
