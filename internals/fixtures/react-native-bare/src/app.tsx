@@ -15,11 +15,13 @@
 import {
 	ConsentBanner,
 	ConsentPreferences,
-	isStatusPromptOwed,
-	useConsentStyles,
 	useConsentStatus,
 	useTrackingRequest,
 } from '@inth/react-native';
+import {
+	isStatusPromptOwed,
+	useConsentStyles,
+} from '@inth/react-native/advanced';
 import { Component, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, Text as NativeText, View } from 'react-native';

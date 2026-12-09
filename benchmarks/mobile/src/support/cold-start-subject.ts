@@ -67,11 +67,12 @@ const native: BenchNativeModule = installBenchNativeModule(
 );
 
 const moduleStart = now();
-const boundary = await import('@inth/react-native');
+await import('@inth/react-native');
+const advanced = await import('@inth/react-native/advanced');
 const moduleLoadMs = now() - moduleStart;
 
 const attachStart = now();
-const client = boundary.createConsentClient(
+const client = advanced.createConsentClient(
 	native as never,
 	{ addListener: () => ({ remove: () => undefined }) } as never
 );

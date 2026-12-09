@@ -71,6 +71,12 @@
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
 		},
+		"./advanced": {
+			"types": "./dist-types/advanced/index.d.ts",
+			"react-native": "./dist/advanced/index.js",
+			"import": "./dist/advanced/index.js",
+			"default": "./dist/advanced/index.js"
+		},
 		"./bridge-schema": {
 			"types": "./dist-types/protocol/bridge-schema.d.ts",
 			"react-native": "./dist/protocol/bridge-schema.js",
@@ -82,6 +88,12 @@
 			"react-native": "./dist/integrations/index.js",
 			"import": "./dist/integrations/index.js",
 			"default": "./dist/integrations/index.js"
+		},
+		"./protocol": {
+			"types": "./dist-types/protocol/index.d.ts",
+			"react-native": "./dist/protocol/index.js",
+			"import": "./dist/protocol/index.js",
+			"default": "./dist/protocol/index.js"
 		},
 		"./session": {
 			"types": "./dist-types/session/index.d.ts",

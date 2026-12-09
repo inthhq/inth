@@ -12,7 +12,7 @@
  * Spawned as its own process by `measure/idle.ts`.
  */
 
-import { createConsentClient } from '@inth/react-native';
+import { createConsentClient } from '@inth/react-native/advanced';
 
 import { ensureReactGlobalForDist } from './ensure-react-global';
 import { installBenchNativeModule } from './fake-native';

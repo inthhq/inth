@@ -14,19 +14,24 @@
  *   checks the protocol handshake, and presents the native consent prompt when
  *   one is owed (`autoPresent={false}` turns that off).
  * - The read hooks ({@link useSnapshot}, {@link useConsent},
- *   {@link useConsentStatus}, {@link useConsentSelector}) subscribe to the slice a component actually
- *   reads, so a consent change rerenders the components whose value moved.
+ *   {@link useConsentDecision}, {@link useConsentStatus},
+ *   {@link useConsentSelector}) subscribe to the slice a component reads, so a
+ *   consent change rerenders only the components whose value moved.
  *   The action hooks ({@link useSaveConsents}, {@link useIdentify},
  *   {@link useSetOverrides}, {@link useDismissNotice},
  *   {@link useConsentActions}) forward decisions to the native core.
- * - The headless components (`ConsentGate`, `ConsentReady`, `ConsentPrompt`)
- *   call a function with that slice, for apps that build their own UI.
+ * - The stock components (`ConsentBanner`, `ConsentPreferences`,
+ *   `PrivacyChoicesLink`, `OptOutConfirmation`) and headless components
+ *   (`ConsentGate`, `ConsentReady`, `ConsentPrompt`) render consent UI when you
+ *   present it in JavaScript instead of native screens.
+ *
+ * Low-level bridge, selector, and protocol utilities live under
+ * `@inth/react-native/advanced` and `@inth/react-native/protocol`.
  *
  * @example
  * ```tsx
  * import {
  *     InthProvider,
- *     ConsentGate,
  *     useConsent,
  *     useSaveConsents,
  * } from '@inth/react-native';
@@ -44,36 +49,24 @@ export {
 	ConsentPreferences,
 	OptOutConfirmation,
 	PrivacyChoicesLink,
-	CONSENT_APPEARANCES,
-	CONSENT_COLOR_SCHEMES,
-	CONSENT_FIRST_LAYERS,
-	CONSENT_PRESENTATIONS,
-	CONSENT_SAVE_PLACEMENTS,
-	CONSENT_THEME_PARTS,
-	consentColorsFor,
 	createConsentTheme,
 	defaultConsentTheme,
-	isConsentThemePart,
-	resolveConsentColorScheme,
-	resolveConsentTypeRoles,
-	useConsentStyles,
 } from './components';
 export type {
-	ConsentBannerProps,
 	ConsentAppearance,
+	ConsentBannerProps,
 	ConsentColorScheme,
 	ConsentFirstLayer,
-	ConsentPresentation,
-	ConsentSavePlacement,
-	ConsentPartStyles,
-	ConsentPreferencesProps,
-	OptOutConfirmationProps,
-	PrivacyChoicesLinkProps,
-	ConsentStyles,
-	ConsentTheme,
+	ConsentFontName,
 	ConsentNativeSlot,
 	ConsentNativeSlotStyle,
 	ConsentNativeThemeColors,
+	ConsentPartStyles,
+	ConsentPreferencesProps,
+	ConsentPresentation,
+	ConsentSavePlacement,
+	ConsentStyles,
+	ConsentTheme,
 	ConsentThemeColorOptions,
 	ConsentThemeColors,
 	ConsentThemeMotion,
@@ -81,11 +74,18 @@ export type {
 	ConsentThemePart,
 	ConsentThemeRadius,
 	ConsentThemeSpacing,
-	ConsentFontName,
 	ConsentThemeTypography,
 	ConsentTypeRoles,
 	ConsentTypeStyle,
+	OptOutConfirmationProps,
+	PrivacyChoicesLinkProps,
 } from './components';
+export { ConsentDraftProvider, useConsentDraft } from './draft';
+export type {
+	ConsentDraftHandle,
+	ConsentDraftProviderProps,
+	ConsentDraftState,
+} from './draft';
 export { ConsentGate, ConsentPrompt, ConsentReady } from './headless';
 export type {
 	ConsentGateProps,
@@ -95,150 +95,72 @@ export type {
 	ConsentReadyProps,
 	ConsentReadyState,
 } from './headless';
-export { useInthBootstrap, useGPPString, useSnapshot } from './hooks';
-export { useWebViewConsent } from './webview/use-webview-consent';
-export type {
-	UseWebViewConsentOptions,
-	WebViewConsentMessageEvent,
-	WebViewConsentProps,
-	WebViewConsentTarget,
-} from './webview/use-webview-consent';
 export {
-	useConsentActions,
-	useDismissNotice,
-	useIdentify,
-	useSaveConsents,
-	useSetOverrides,
-} from './hooks';
-export type {
-	ConsentActions,
-	SaveConsentsInput,
-	SaveConsentsOptions,
-} from './hooks';
-export {
-	useConsentSession,
-	useContinue,
-	useControl,
-	useEnvelope,
-	useHas,
-	useSessionText,
-} from './hooks';
-export type { ConsentControl, ContinueOptions } from './hooks';
-export type {
-	ConsentSession,
-	HasTarget,
-	PressOptions,
-	SessionGateResult,
-} from './session/types';
-export type { SessionSlotText, SessionText } from './session/session-text';
-export { ConsentDraftProvider, useConsentDraft } from './draft';
-export {
+	useAdTechProviderAllowed,
 	useAdTechProviderConsent,
+	useCodeVendors,
+	useConsent,
+	useConsentActions,
+	useConsentDecision,
+	useConsentEvents,
+	useConsentSafeArea,
+	useConsentSelector,
+	useConsentStatus,
+	useDismissNotice,
+	useGPPString,
 	useIAB,
 	useIABEnabled,
 	useIABSnapshot,
+	useIABVendorAllowed,
+	useIdentify,
+	useInthBootstrap,
+	useIsTrackingAllowed,
+	useOptIn,
+	useOptOut,
+	useOptOutState,
 	usePurposeConsent,
+	useSaveConsents,
+	useSetAge,
+	useSetOverrides,
+	useSnapshot,
 	useSpecialFeatureOptIn,
 	useTCString,
+	useTrackingAuthorization,
+	useTrackingRequest,
 	useVendorConsent,
 } from './hooks';
-export type { IABDraftHandle } from './hooks';
 export type {
-	ConsentDraftHandle,
-	ConsentDraftProviderProps,
-	ConsentDraftState,
-} from './draft';
-export { useConsentSelector } from './hooks';
-export { useConsentStatus } from './hooks';
-export { useConsentSafeArea } from './hooks';
-export type { ConsentSafeArea } from './hooks';
-export { useConsent, useConsentDecision } from './hooks';
-export { useConsentEvents } from './hooks';
-export { useOptIn, useOptOut, useOptOutState } from './hooks';
-export {
-	useAdTechProviderAllowed,
-	useCodeVendors,
-	useIABVendorAllowed,
-	useSetAge,
-} from './hooks';
-export type { CodeVendorsHandle } from './hooks';
-export type { ConsentEventHandlers } from './hooks';
-export { useIsTrackingAllowed, useTrackingAuthorization } from './hooks';
-export { useTrackingRequest } from './hooks';
-export type {
+	CodeVendorsHandle,
+	ConsentActions,
+	ConsentEventHandlers,
+	ConsentSafeArea,
+	IABDraftHandle,
+	SaveConsentsInput,
+	SaveConsentsOptions,
 	TrackingRequest,
 	TrackingRequestPreferences,
 	UseTrackingRequestOptions,
 } from './hooks';
-export {
-	DEFAULT_TRACKING_CATEGORIES,
-	isAdditionalInformationPause,
-	MAX_TRACKING_REQUEST_TURNS,
-	mayAskPlatformAgain,
-} from './tracking/tracking-journey.model';
-export {
-	denyAllSnapshot,
-	INVALID_NATIVE_SNAPSHOT_CODE,
-} from './lib/deny-all-snapshot';
-export {
-	isPlatformTrackingSatisfied,
-	isTrackingPermitted,
-} from './tracking/tracking-permission.model';
-export {
-	categoryDecision,
-	isCategoryAllowed,
-	isConsentStatusEqual,
-	isSnapshotReady,
-	isPromptOwed,
-	isStatusPromptOwed,
-	selectConsentStatus,
-	shallowEqual,
-} from './lib/consent-selectors.model';
 export type {
 	ConsentDecision,
 	ConsentStatus,
 } from './lib/consent-selectors.model';
 export {
 	InthProtocolMismatchError,
-	createConsentClient,
-	getConsentClient,
-	getNativeInth,
-	getNativeInthEvents,
-	hasNativeInthSurface,
 	NativeBridgeError,
 	NativeInthUnavailableError,
 } from './native';
 export type {
 	ConsentClient,
-	NativeInthTurboModule,
 	NativeEventSubscription,
 	NativeEventsLike,
+	NativeInthTurboModule,
 	SnapshotEquality,
 	SnapshotSelector,
 } from './native';
-export * from './protocol';
-export {
-	InthProvider,
-	ConsentClientContext,
-	useConsentClient,
-} from './provider';
-export type {
-	InthProviderBaseProps,
-	InthProviderPromptProps,
-	InthProviderProps,
-	ConsentTrackingReprompt,
-	ConsentTrackingRequest,
-} from './provider';
-export type { ConsentSafeAreaInsets } from './provider';
-
-// The Codegen spec is exported as types only. Importing it for values would
-// resolve the TurboModule at import time, which only works inside a React
-// Native runtime with the New Architecture enabled.
-export type { Spec as NativeInthSpec } from './specs/NativeInth';
 export {
 	closeConsentPresenter,
 	onConsentPresenterOutcome,
-	parseConsentPresenterOutcome,
 	presentConsentPrompt,
 	presentPreferences,
 } from './native/presenter';
@@ -246,3 +168,22 @@ export type {
 	ConsentPresenterOutcome,
 	ConsentPresenterSession,
 } from './native/presenter';
+export type * from './protocol';
+export { InthProvider } from './provider';
+export type {
+	ConsentSafeAreaInsets,
+	ConsentTrackingReprompt,
+	ConsentTrackingRequest,
+	InthProviderBaseProps,
+	InthProviderPromptProps,
+	InthProviderProps,
+} from './provider';
+export type { ConsentSession } from './session/types';
+export type { Spec as NativeInthSpec } from './specs/NativeInth';
+export { useWebViewConsent } from './webview/use-webview-consent';
+export type {
+	UseWebViewConsentOptions,
+	WebViewConsentMessageEvent,
+	WebViewConsentProps,
+	WebViewConsentTarget,
+} from './webview/use-webview-consent';

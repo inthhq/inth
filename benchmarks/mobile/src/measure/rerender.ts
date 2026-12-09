@@ -7,12 +7,8 @@
  * the number is React's render pass and not an estimate.
  */
 
-import {
-	InthProvider,
-	getConsentClient,
-	useConsentStatus,
-	useConsent,
-} from '@inth/react-native';
+import { InthProvider, useConsentStatus, useConsent } from '@inth/react-native';
+import { getConsentClient } from '@inth/react-native/advanced';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { act, create } from 'react-test-renderer';

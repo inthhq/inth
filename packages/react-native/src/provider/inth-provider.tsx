@@ -37,6 +37,7 @@ import {
 	onConsentPresenterOutcome,
 	presentPreferences,
 	sessionPrivacyPolicyUrl,
+	setDefaultPrivacyPolicyUrl,
 	setSessionScreens,
 } from '../native/presenter';
 import type { NativeAutoPresentSettings } from '../native/presenter';
@@ -92,7 +93,10 @@ export type InthProviderPromptProps =
 	| {
 			/** Present nothing by itself. The manual presenter APIs work as before. */
 			readonly autoPresent: false;
-			/** Unused while `autoPresent` is `false`. */
+			/**
+			 * Optional HTTPS privacy-policy URL remembered as the default for
+			 * {@link presentConsentPrompt} and {@link presentPreferences}.
+			 */
 			readonly privacyPolicyUrl?: string;
 	  }
 	| {
@@ -172,23 +176,17 @@ export interface InthProviderBaseProps {
 	 */
 	readonly client?: ConsentClient;
 	/**
-	 * Opt in to contract 2 (policies): the consent session from
-	 * `createNativeConsentSession` in `@inth/react-native/session`.
+	 * Optional consent session from `createNativeConsentSession` in
+	 * `@inth/react-native/session`.
 	 *
-	 * The hooks and the stock JavaScript components then read and record
-	 * through it, and the provider starts it. While the session runs
-	 * contract 2 the provider shows the stock native screens rendering the
-	 * session's envelope (a binary whose module has `showSessionScreen`),
-	 * and they record through the session too; with `autoPresent={false}`,
-	 * render `<ConsentBanner />` instead. Without a session, or when an older
-	 * native binary holds the session on contract 1,
-	 * everything runs on the native core as before, auto-presentation and
-	 * its `privacyPolicyUrl` check included. A nested provider inherits the
-	 * ancestor's session.
+	 * When provided, the hooks and stock components read and record through
+	 * the session and the provider starts it automatically. With
+	 * `autoPresent={false}`, render `<ConsentBanner />` instead of the native
+	 * screens. A nested provider inherits the ancestor's session.
 	 *
 	 * @example
 	 * ```tsx
-	 * const session = createNativeConsentSession({ backendURL, storage });
+	 * const session = createNativeConsentSession({ projectUrl, storage });
 	 *
 	 * <InthProvider autoPresent={false} session={session}>
 	 *     <App />
@@ -270,7 +268,7 @@ export interface InthProviderBaseProps {
 const noSubscription = (): (() => void) => () => undefined;
 
 /**
- * Say why native refused the contract-2 screens, once per reason for one
+ * Say why native refused the session screens, once per reason for one
  * connection. The screens are sent again by themselves, so only a refused
  * URL, which no retry can fix, is an error in every build.
  *
@@ -406,6 +404,9 @@ export const InthProvider = ({
 	// open a session, whether or not this provider presents. Idempotent per client.
 	if (inherited === null) {
 		recordConsentPresenter(client);
+		// Remember the provider's URL during render so child effects can call
+		// presentConsentPrompt() / presentPreferences() with no arguments.
+		setDefaultPrivacyPolicyUrl(privacyPolicyUrl);
 		// Before any child effect can call presentConsentPrompt, for the same reason.
 		syncBeforeConsentPrompt(client, trackingRequest === 'beforeConsent');
 		// The presentation too, so the first prompt a child opens draws with it.
@@ -418,6 +419,13 @@ export const InthProvider = ({
 			onTrackingAdditionalInformation !== undefined || linksNativeUI(client)
 		);
 	}
+
+	useEffect(() => {
+		if (inherited !== null) {
+			return;
+		}
+		return setDefaultPrivacyPolicyUrl(privacyPolicyUrl);
+	}, [inherited, privacyPolicyUrl]);
 
 	useEffect(() => {
 		if (session !== null) {

@@ -21,15 +21,15 @@
  * subtree to resubscribe. That is the same thing a process restart does.
  */
 
+import { InthProvider } from '@inth/react-native';
+import type { ConsentClient } from '@inth/react-native';
 import {
-	InthProvider,
 	ConsentClientContext,
 	createConsentClient,
 	getConsentClient,
 	getNativeInth,
 	hasNativeInthSurface,
-} from '@inth/react-native';
-import type { ConsentClient } from '@inth/react-native';
+} from '@inth/react-native/advanced';
 import {
 	createContext,
 	useCallback,

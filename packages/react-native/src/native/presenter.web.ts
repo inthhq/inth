@@ -110,6 +110,20 @@ export const sessionPrivacyPolicyUrl = (
 };
 
 /**
+ * Web has no native screens to store a default privacy-policy URL for.
+ *
+ * @internal
+ * @param url - Unused.
+ * @returns A no-op.
+ */
+export const setDefaultPrivacyPolicyUrl = (
+	url: string | undefined
+): (() => void) => {
+	void url;
+	return nothing;
+};
+
+/**
  * Accepts the provider's hook. Nothing on web opens a native prompt to wait for.
  *
  * @internal
@@ -131,7 +145,7 @@ export const setBeforeConsentPrompt = (
  * @throws {Error} With `code: 'INTH_NATIVE_UI_EXCLUDED'`.
  */
 export const presentConsentPrompt = (
-	privacyPolicyUrl: string
+	privacyPolicyUrl?: string
 ): Promise<ConsentPresenterSession> => {
 	void privacyPolicyUrl;
 	return Promise.reject(noNativeScreens('presentConsentPrompt'));
@@ -145,7 +159,7 @@ export const presentConsentPrompt = (
  * @throws {Error} With `code: 'INTH_NATIVE_UI_EXCLUDED'`.
  */
 export const presentPreferences = (
-	privacyPolicyUrl: string
+	privacyPolicyUrl?: string
 ): Promise<ConsentPresenterSession> => {
 	void privacyPolicyUrl;
 	return Promise.reject(noNativeScreens('presentPreferences'));
