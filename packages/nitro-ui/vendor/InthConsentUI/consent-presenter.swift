@@ -1,5 +1,5 @@
 #if canImport(InthCore)
-import InthCore
+@_spi(InthInternal) import InthCore
 #endif
 import Combine
 import Foundation

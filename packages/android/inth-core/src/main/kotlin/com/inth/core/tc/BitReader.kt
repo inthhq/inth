@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * A cursor over the bit string one TC String segment decodes to.
  *
@@ -20,6 +22,7 @@ package com.inth.core.tc
  *
  * @see BitWriter, the same rules pointed the other way.
  */
+@InthInternalApi
 class BitReader(private val bits: String) {
 	/** The bit the next read starts at. Every offset table for this format is absolute, so this is the number a test pins. */
 	var position: Int = 0

@@ -1,6 +1,7 @@
 package com.inth.android
 
 import android.util.Log
+import com.inth.core.InthInternalApi
 import com.inth.core.spi.HttpClient
 import com.inth.core.spi.HttpRequest
 import com.inth.core.spi.HttpResponse
@@ -20,6 +21,7 @@ import javax.net.ssl.HttpsURLConnection
  * thread, so a short timeout is what keeps a queued write from holding the queue.
  * @param readTimeoutMs read budget for the response body.
  */
+@InthInternalApi
 class InthHttpClient(
 	private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
 	private val readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,

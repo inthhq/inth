@@ -90,7 +90,7 @@ final class EvidenceHostModel: ObservableObject {
                     ? IABConfiguration(cmpId: 53, cmpVersion: 1, publisherCountryCode: "GB")
                     : nil
                 let appConfig = InthAppleConfiguration(
-                    backendURL: "https://evidence.inth.app",
+                    projectURL: "https://evidence.inth.app",
                     dryRun: false,
                     storage: .keychain(service: service),
                     property: "com.inth.evidence.ui",

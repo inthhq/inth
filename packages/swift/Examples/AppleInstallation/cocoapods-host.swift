@@ -8,7 +8,7 @@ enum CocoaPodsHostConsent {
     @discardableResult
     static func install() throws -> Bool {
         let core = try InthApple.install(InthAppleConfiguration(
-            backendURL: "https://your-project.inth.app",
+            projectURL: "https://your-project.inth.app",
             consentCategories: [.necessary, .analytics, .marketing]
         ))
         return InthReactNativeBootstrap.install(core)

@@ -34,7 +34,7 @@ import kotlinx.serialization.json.contentOrNull
  * spelled the same in both shapes, so dropping a stored consent action to police it
  * would be a worse outcome than replaying the same bytes.
  */
-object RetiredWireFields {
+internal object RetiredWireFields {
 	/** Snapshot key an alpha build wrote for standing privacy directives. */
 	const val OPT_OUT_DIRECTIVES = "optOutDirectives"
 

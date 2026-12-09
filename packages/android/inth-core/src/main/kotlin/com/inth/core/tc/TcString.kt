@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * A section that follows the core segment, after its own 3-bit SegmentType.
  *
@@ -8,6 +10,7 @@ package com.inth.core.tc
  * after the core "may appear in any order because each includes a segment ID", so a decoder that
  * normalised them into fixed slots would be free to emit a different string than it read.
  */
+@InthInternalApi
 sealed interface TcSection {
 	/** The SegmentType id written in front of this section's body. */
 	val segmentTypeId: Int
@@ -56,6 +59,7 @@ sealed interface TcSection {
  * @property core The core segment, which every TC String must carry and which must come first.
  * @property sections The dot-segments after the core, in the order they were written.
  */
+@InthInternalApi
 data class TcString(
 	val core: TcCoreSegment,
 	val sections: List<TcSection>,

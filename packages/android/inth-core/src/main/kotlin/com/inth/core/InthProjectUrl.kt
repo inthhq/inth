@@ -1,7 +1,7 @@
 package com.inth.core
 
 /**
- * A `backendUrl` that is not an Inth project URL.
+ * A `projectUrl` that is not an Inth project URL.
  *
  * @property reason The code from `packages/native-protocol/project-url/cases.json`: `empty`,
  * `malformed`, `scheme`, `credentials`, `host`, `port`, `path` or `query`.
@@ -146,7 +146,7 @@ object InthProjectUrl {
 
 	private fun refuse(input: String, reason: String, detail: String): Nothing = throw InthProjectUrlException(
 		reason,
-		"backendUrl must be the project URL from your Inth dashboard, such as " +
+		"projectUrl must be the project URL from your Inth dashboard, such as " +
 			"https://your-project.inth.app. Got \"$input\": $detail.",
 	)
 }

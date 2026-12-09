@@ -1,5 +1,6 @@
 package com.inth.core.store
 
+import com.inth.core.InthInternalApi
 import com.inth.core.spi.KeyValueStore
 
 /**
@@ -27,6 +28,7 @@ import com.inth.core.spi.KeyValueStore
  * It must not try to migrate in that case, because moving the id from a store to
  * itself would delete it.
 */
+@InthInternalApi
 class SubjectPreservingStore(
 	private val records: KeyValueStore,
 	private val identity: KeyValueStore,

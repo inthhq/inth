@@ -6,7 +6,7 @@ import Foundation
 /// `queued → sent → acknowledged | rejected | undelivered`, back to `queued`
 /// from `sent` for a retry, and from `queued` straight to `rejected` for an
 /// act that cannot be sent at all.
-public enum QueuedActStatus: String, Codable, Equatable, Sendable {
+@_spi(InthInternal) public enum QueuedActStatus: String, Codable, Equatable, Sendable {
     case queued
     case sent
     case acknowledged
@@ -26,7 +26,7 @@ public enum QueuedActStatus: String, Codable, Equatable, Sendable {
     }
 }
 
-public struct QueuedActView: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct QueuedActView: Codable, Equatable, Hashable, Sendable {
     public let age: String
     public let artifact: String
     public let language: String
@@ -55,7 +55,7 @@ public struct QueuedActView: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public struct QueuedAct: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct QueuedAct: Codable, Equatable, Sendable {
     public var v: Int
     public var command: SessionWireCommand
     public var digest: String
@@ -138,7 +138,7 @@ public struct QueuedAct: Codable, Equatable, Sendable {
     }
 }
 
-public struct OutboxStreamLedger: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct OutboxStreamLedger: Codable, Equatable, Sendable {
     public var settled: Int
     public var exceptions: [Int]
     public var next: Int
@@ -156,7 +156,7 @@ public struct OutboxStreamLedger: Codable, Equatable, Sendable {
     }
 }
 
-public struct OutboxDoc: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct OutboxDoc: Codable, Equatable, Sendable {
     public var v: Int
     public var clearGen: Int
     public var acts: [QueuedAct]
@@ -170,13 +170,13 @@ public struct OutboxDoc: Codable, Equatable, Sendable {
     }
 }
 
-public struct PlannedBatch: Sendable {
+@_spi(InthInternal) public struct PlannedBatch: Sendable {
     public let acts: [QueuedAct]
     public let passUntil: Int64
 }
 
 /// Append-only durable outbox persisted to `ConsentStore` (`outbox.ts` semantics, single-process).
-public final class SessionOutbox: @unchecked Sendable {
+@_spi(InthInternal) public final class SessionOutbox: @unchecked Sendable {
     public static let maxActs = 500
     public static let maxBytes = 512 * 1024
     public static let backoffStartMs: Int64 = 1_000

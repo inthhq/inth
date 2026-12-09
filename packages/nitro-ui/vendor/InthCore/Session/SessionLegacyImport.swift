@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Legacy Stored Choice Import (Port of legacy-import.model.ts + Old Swift StoredEnvelope Reader)
 
 /// Records from an older SDK version to import once into the policies session.
-public struct LegacyConsentImportInput: Sendable, Equatable {
+@_spi(InthInternal) public struct LegacyConsentImportInput: Sendable, Equatable {
     public struct CategoryEntry: Sendable, Equatable {
         public let value: Bool
         public let confirmedAtMs: Int64
@@ -52,7 +52,7 @@ public struct LegacyConsentImportInput: Sendable, Equatable {
     }
 }
 
-public struct LegacyImportResult: Equatable, Sendable {
+@_spi(InthInternal) public struct LegacyImportResult: Equatable, Sendable {
     /// Restrictive acts the mirror applies until the server state answers them.
     public let restrictions: [Policy.Act]
     /// Category grants, kept as `legacy` decisions for the server to confirm.
@@ -61,7 +61,7 @@ public struct LegacyImportResult: Equatable, Sendable {
     public let imported: Bool
 }
 
-public enum SessionLegacyImport {
+@_spi(InthInternal) public enum SessionLegacyImport {
     private static let rightActivities: [String: Policy.Activity] = [
         "limit_sensitive": .sensitiveUse,
         "sale": .sale,

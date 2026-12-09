@@ -20,7 +20,7 @@ import com.inth.core.Inth
  * Kept free of Android types for the same reason `StorePaths` is: it is the part of this
  * module whose wrong answer is silent, and it is testable without a device.
  */
-class ReachabilityGate(private val onGained: () -> Unit) {
+internal class ReachabilityGate(private val onGained: () -> Unit) {
 	private var seeded = false
 
 	// Per network: on a switch the new network can be reported before the old one's loss, and a
@@ -61,7 +61,7 @@ class ReachabilityGate(private val onGained: () -> Unit) {
  * The callback never sends a pending body inline, so recovery does not open HTTP on the
  * main thread. Refresh schedules its own work through the core's executor.
  */
-class InthReachability private constructor(
+internal class InthReachability private constructor(
 	private val manager: ConnectivityManager,
 	private val callback: ConnectivityManager.NetworkCallback,
 ) {

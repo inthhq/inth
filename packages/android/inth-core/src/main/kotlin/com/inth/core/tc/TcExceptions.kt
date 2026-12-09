@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * A TC String this build cannot read.
  *
@@ -14,6 +16,7 @@ package com.inth.core.tc
  * unusable stored value keeps handling it, and only code that cares which half of the codec
  * spoke has to import anything.
  */
+@InthInternalApi
 class TcDecodingException(message: String) : IllegalArgumentException(message)
 
 /**
@@ -23,4 +26,5 @@ class TcDecodingException(message: String) : IllegalArgumentException(message)
  * any value that will not fit the width the format gives it. Silence is the alternative, and a
  * consent string that quietly drops a restriction is worse than one that was never written.
  */
+@InthInternalApi
 class TcEncodingException(message: String) : IllegalArgumentException(message)

@@ -8,13 +8,13 @@ extension ConsentCore {
     /// The session's ``SessionOptions/readGpc`` is the only GPC source for this core:
     /// ``setOverrides(_:)`` does not change GPC, and the snapshot reports what the
     /// session reads.
-    public convenience init(session: ConsentSession) {
+    @_spi(InthInternal) public convenience init(session: ConsentSession) {
         self.init()
         attachSession(session)
     }
 
     /// The underlying policies session when this core runs on wire schema 3.
-    public var session: ConsentSession? {
+    @_spi(InthInternal) public var session: ConsentSession? {
         lock.withLock { activeSession }
     }
 

@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * Reads a TC String into a [TcString].
  *
@@ -15,6 +17,7 @@ package com.inth.core.tc
  * string is refused rather than read against a v2 table; and bits left over at the end of a
  * segment are a failure unless they are base64url padding, where the oracle looks past them.
  */
+@InthInternalApi
 object TcStringDecoder {
 	/**
 	 * Decode [encoded], which may be a whole TC String or any prefix of its dot-segments.

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Why a model could not be written as a TC String.
-public enum TcEncodeFailureReason: String, Sendable, Equatable {
+@_spi(InthInternal) public enum TcEncodeFailureReason: String, Sendable, Equatable {
     /// A value does not fit the width the format gives its field.
     case valueTooWide = "value-too-wide"
     /// A two-letter code is not two letters A through Z.

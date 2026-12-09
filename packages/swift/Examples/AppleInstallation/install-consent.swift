@@ -8,7 +8,7 @@ enum InstallConsent {
     @discardableResult
     static func install() throws -> ConsentCore {
         try InthApple.install(InthAppleConfiguration(
-            backendURL: "https://your-project.inth.app",
+            projectURL: "https://your-project.inth.app",
             consentCategories: [.necessary, .analytics, .marketing]
         ))
     }

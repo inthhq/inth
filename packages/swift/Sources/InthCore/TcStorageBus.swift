@@ -1,14 +1,14 @@
 import Foundation
 
 /// Native types from the IAB CMP API in-app storage table.
-public enum TcBusValue: Sendable, Equatable {
+@_spi(InthInternal) public enum TcBusValue: Sendable, Equatable {
     case number(Int)
     case text(String)
 }
 
 /// IAB CMP API v2, "What is the CMP in-app internal structure for the defined API?".
 /// Numbered publisher restrictions and Google's Additional Consent extension are included.
-public enum TcStorageBusKeys {
+@_spi(InthInternal) public enum TcStorageBusKeys {
     public static let cmpSdkID = "IABTCF_CmpSdkID"
     public static let cmpSdkVersion = "IABTCF_CmpSdkVersion"
     public static let policyVersion = "IABTCF_PolicyVersion"
@@ -127,7 +127,7 @@ enum TcStorageBus {
 
 /// Replace the entire owned table. Implementations serialize publications and never read
 /// vendor values as consent. A failed mirror cannot undo an authoritative commit.
-public protocol TcStorageBusWriting: Sendable {
+@_spi(InthInternal) public protocol TcStorageBusWriting: Sendable {
     func write(_ values: [String: TcBusValue])
     func clear()
 }
@@ -136,7 +136,7 @@ public protocol TcStorageBusWriting: Sendable {
 /// TCString is removed first and published last, after associated values pass readback.
 /// UserDefaults provides no multi-key reader transaction; consumers must observe TCString
 /// changes and reread the associated values. This does not prove power-loss durability.
-public final class UserDefaultsStorageBus: TcStorageBusWriting, @unchecked Sendable {
+@_spi(InthInternal) public final class UserDefaultsStorageBus: TcStorageBusWriting, @unchecked Sendable {
     private let defaults: UserDefaults
     private let lock = NSRecursiveLock()
     private let onWriteFailure: @Sendable () -> Void

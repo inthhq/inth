@@ -23,7 +23,7 @@ mobile SDKs are public, the pages are at `https://inth.com/docs/sdk/swift`.
 - Install one engine, once, at launch, with
   `InthApple.install(InthAppleConfiguration(...))`, and keep the returned core.
   `Inth.current` returns it later. Never install a second engine.
-- `backendURL` is the project URL from the Inth dashboard, such as
+- `projectURL` is the project URL from the Inth dashboard, such as
   `https://your-project.inth.app`. Mobile works only with Inth: no self-hosted
   backend, no offline mode, no custom transport, no `initURL`.
 - `dryRun: true` drops consent records and is for development and CI. A release

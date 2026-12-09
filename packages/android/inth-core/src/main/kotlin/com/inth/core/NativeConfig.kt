@@ -13,7 +13,7 @@ import com.inth.core.transport.InthProtocol
  * never compiles or resolves rule packs on the device.
  */
 data class NativeConfig(
-	val backendUrl: String,
+	val projectUrl: String,
 	val property: String? = null,
 	val sdkVersion: String = InthProtocol.DEFAULT_SDK_VERSION,
 	val platform: String? = InthProtocol.PLATFORM_ANDROID,
@@ -70,8 +70,13 @@ data class NativeConfig(
 ) {
 	init {
 		require(iabListMaxAgeMs > 0)
-		require(backendUrl.isNotBlank()) { "NativeConfig.backendUrl must not be blank" }
+		require(projectUrl.isNotBlank()) { "NativeConfig.projectUrl must not be blank" }
 	}
+
+	/** Legacy alias for [projectUrl]. */
+	@Deprecated("Use projectUrl instead.", replaceWith = ReplaceWith("projectUrl"))
+	val backendUrl: String
+		get() = projectUrl
 
 	/**
 	 * The `property` sent on `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions`:
@@ -80,3 +85,56 @@ data class NativeConfig(
 	internal val resolvedProperty: String?
 		get() = property?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()
 }
+
+/** Legacy factory kept for downstream callers migrating from `backendUrl` to `projectUrl`. */
+@Deprecated("Use NativeConfig(projectUrl = ...) instead.")
+@Suppress("FunctionName")
+fun NativeConfig(
+	dryRun: Boolean = false,
+	backendUrl: String,
+	property: String? = null,
+	sdkVersion: String = InthProtocol.DEFAULT_SDK_VERSION,
+	platform: String? = InthProtocol.PLATFORM_ANDROID,
+	consentCategories: List<ConsentCategory>? = null,
+	vendors: List<Int>? = null,
+	iab: com.inth.core.iab.IabConfiguration? = null,
+	iabListMaxAgeMs: Long = 604_800_000,
+	overrides: KernelOverrides = KernelOverrides(),
+	detectedGpc: Boolean? = null,
+	extraHeaders: Map<String, String> = emptyMap(),
+	maxPendingSaves: Int = 20,
+	gpp: com.inth.core.gpp.GppOptions? = null,
+	allowUnclaimedSandbox: Boolean = false,
+	age: AgeInput = AgeInput.Unknown,
+	registration: String? = null,
+	testContext: String? = null,
+	onIdentityTokenExpired: (() -> String?)? = null,
+	experiment: com.inth.core.session.ConsentExperiment? = null,
+	codeVendors: List<CodeVendor> = emptyList(),
+	customVendors: List<com.inth.core.iab.IabCustomVendor> = emptyList(),
+	automaticIntegrations: Set<AutomaticIntegration> = emptySet(),
+): NativeConfig = NativeConfig(
+	projectUrl = backendUrl,
+	property = property,
+	sdkVersion = sdkVersion,
+	platform = platform,
+	consentCategories = consentCategories,
+	vendors = vendors,
+	iab = iab,
+	iabListMaxAgeMs = iabListMaxAgeMs,
+	overrides = overrides,
+	detectedGpc = detectedGpc,
+	extraHeaders = extraHeaders,
+	maxPendingSaves = maxPendingSaves,
+	gpp = gpp,
+	dryRun = dryRun,
+	allowUnclaimedSandbox = allowUnclaimedSandbox,
+	age = age,
+	registration = registration,
+	testContext = testContext,
+	onIdentityTokenExpired = onIdentityTokenExpired,
+	experiment = experiment,
+	codeVendors = codeVendors,
+	customVendors = customVendors,
+	automaticIntegrations = automaticIntegrations,
+)

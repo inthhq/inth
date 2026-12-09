@@ -27,7 +27,7 @@ extension Inth {
     ///
     /// A hint about bytes, never the answer about disclosure. The vendor list request
     /// carries the same scope as its `vendorIds` parameter.
-    public static let vendorScopeHeader = "x-inth-vendors"
+    @_spi(InthInternal) public static let vendorScopeHeader = "x-inth-vendors"
 
     /// How many declared ids this build will still put on one request line.
     ///
@@ -39,7 +39,7 @@ extension Inth {
     /// local prune above the cap, so the web answer for a 609-id publisher is "ask
     /// for everything, show your own partners", and this must not be the build that
     /// silently truncates a header into a different scope.
-    public static let maxVendorScopeHeaderIds = 500
+    @_spi(InthInternal) public static let maxVendorScopeHeaderIds = 500
 
     /// The `x-inth-vendors` value for a declared scope, or `nil` for no header.
     ///
@@ -56,7 +56,7 @@ extension Inth {
     ///
     /// - Parameter vendorIds: The declared ids, in whatever order the host wrote them.
     /// - Returns: The ids as `1,2,3`, or `nil` when no header should be sent.
-    public static func vendorScopeHeaderValue(_ vendorIds: [Int]?) -> String? {
+    @_spi(InthInternal) public static func vendorScopeHeaderValue(_ vendorIds: [Int]?) -> String? {
         guard let vendorIds, !vendorIds.isEmpty else { return nil }
         guard vendorIds.count <= maxVendorScopeHeaderIds else { return nil }
         let ids = Set(vendorIds).sorted()
@@ -90,7 +90,7 @@ public enum InthError: Error, Sendable, Equatable {
 
 /// A request the core wants to make, in a form a test can assert on without a
 /// socket.
-public struct HTTPRequest: Sendable, Equatable {
+@_spi(InthInternal) public struct HTTPRequest: Sendable, Equatable {
     public enum Method: String, Sendable, Equatable {
         case get = "GET"
         case post = "POST"
@@ -110,7 +110,7 @@ public struct HTTPRequest: Sendable, Equatable {
 }
 
 /// A response, reduced to what the core reads.
-public struct HTTPResponse: Sendable, Equatable {
+@_spi(InthInternal) public struct HTTPResponse: Sendable, Equatable {
     public let status: Int
     public let headers: [String: String]
     public let body: Data

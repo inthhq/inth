@@ -11,7 +11,7 @@ package com.inth.core
 @RequiresOptIn(
 	level = RequiresOptIn.Level.ERROR,
 	message = "This is internal Inth API for Inth's own modules and tests. " +
-		"Apps set NativeConfig.backendUrl to their Inth project URL and call InthAndroid.install.",
+		"Apps set NativeConfig.projectUrl to their Inth project URL and call InthAndroid.install.",
 )
 @Retention(AnnotationRetention.BINARY)
 @Target(

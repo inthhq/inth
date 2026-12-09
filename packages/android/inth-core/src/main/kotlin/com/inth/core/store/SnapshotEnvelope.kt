@@ -1,5 +1,6 @@
 package com.inth.core.store
 
+import com.inth.core.InthInternalApi
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.tc.GlobalVendorList
 import kotlinx.serialization.SerialName
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * The native policy session persists Record v4 under `com.inth.session.record`
  * and imports any pre-upgrade `com.inth.snapshot` once via [com.inth.core.session.readLegacyAndroidRecords].
  */
+@InthInternalApi
 @Serializable
 data class SnapshotEnvelope(
 	val snapshot: ConsentSnapshot,

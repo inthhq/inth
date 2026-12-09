@@ -11,7 +11,7 @@ package com.inth.core.gpp
  *
  * `core-swift`'s `GPPEncoder.swift` mirrors this file function for function.
  */
-object GppEncoder {
+internal object GppEncoder {
 	/** Section ID of the GPP header. */
 	const val HEADER_ID: Int = 3
 
@@ -168,7 +168,7 @@ object GppEncoder {
 }
 
 /** One field of a GPP subsection: its specification name, width, and list length. */
-class GppField(val name: String, val bits: Int, val count: Int? = null)
+internal class GppField(val name: String, val bits: Int, val count: Int? = null)
 
 /** One encoded section of a GPP string. */
 data class GppSection(val id: Int, val encoded: String)
@@ -180,7 +180,7 @@ data class GppSection(val id: Int, val encoded: String)
  * Version 3 (November 2026) replaced every field. No IAB reference decoder reads it
  * yet, and web Inth encodes version 2, so this build does too. See `packages/native-protocol/CONTRACT.md`.
  */
-object GppUsNational {
+internal object GppUsNational {
 	const val ID: Int = 7
 	const val VERSION: Int = 2
 	const val PREFIX: String = "usnat"
@@ -210,13 +210,13 @@ object GppUsNational {
 }
 
 /** Section ID of IAB TCF EU v2 inside a GPP string. */
-const val GPP_TCF_EU_SECTION_ID: Int = 2
+internal const val GPP_TCF_EU_SECTION_ID: Int = 2
 
 /**
  * One US section Inth encodes, national or state: `USSectionDefinition` in
  * `packages/sdk/iab/src/gpp/gpp-sections.model.ts`.
  */
-class GppUsSection(
+internal class GppUsSection(
 	val id: Int,
 	val prefix: String,
 	val version: Int,

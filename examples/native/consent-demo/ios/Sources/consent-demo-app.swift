@@ -122,7 +122,7 @@ final class DemoSession: ObservableObject {
                     let service = (Bundle.main.bundleIdentifier ?? "com.inth.prototype.consent") + ".iab-review"
                     core = try await Task.detached {
                         try InthApple.install(InthAppleConfiguration(
-                            backendURL: review.backendURL.absoluteString, dryRun: dryRun,
+                            projectURL: review.backendURL.absoluteString, dryRun: dryRun,
                             storage: .keychain(service: service),
                             consentCategories: [.necessary, .functionality, .experience, .analytics, .marketing],
                             vendors: review.vendorIDs,
@@ -134,12 +134,15 @@ final class DemoSession: ObservableObject {
                     reviewReconnect = true
                     consentUIEnabled = !inspectBeforeShowingConsent
                 } else {
-                    let raw = url ?? Bundle.main.object(forInfoDictionaryKey: "InthBackendURL") as? String ?? ""
+                    let raw = url
+                        ?? Bundle.main.object(forInfoDictionaryKey: "InthProjectURL") as? String
+                        ?? Bundle.main.object(forInfoDictionaryKey: "InthBackendURL") as? String
+                        ?? ""
                     let privacy = policy ?? Bundle.main.object(forInfoDictionaryKey: "InthPrivacyPolicyURL") as? String ?? ""
-                    guard let backend = URL(string: raw), backend.scheme == "https", backend.host != nil,
+                    guard let project = URL(string: raw), project.scheme == "https", project.host != nil,
                         let policyURL = URL(string: privacy), policyURL.scheme == "https", policyURL.host != nil else { return }
                     self.policyURL = policyURL
-                    let config = InthAppleConfiguration(backendURL: backend.absoluteString, dryRun: dryRun, consentCategories: [.necessary, .functionality, .experience, .analytics, .marketing])
+                    let config = InthAppleConfiguration(projectURL: project.absoluteString, dryRun: dryRun, consentCategories: [.necessary, .functionality, .experience, .analytics, .marketing])
                     core = try await Task.detached { try InthApple.install(config) }.value
                 }
             }

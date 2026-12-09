@@ -6,7 +6,7 @@ import Foundation
 /// restores subject state (`/v1/consent/state`), builds the mirror (server
 /// state + unacknowledged acts), evaluates gates synchronously, and delivers
 /// commands durably via `SessionOutbox` to `/v1/consent/commands`.
-public final class ConsentSession: @unchecked Sendable {
+@_spi(InthInternal) public final class ConsentSession: @unchecked Sendable {
     static let maxBodyRetries = 1
     static let maxStaleViewRetries = 2
     static let terminalBatchStatuses: Set<Int> = [400, 401, 404, 409, 413, 422]

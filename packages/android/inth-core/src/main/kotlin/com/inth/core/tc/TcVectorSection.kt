@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * How a list of ids is packed inside a vendor section.
  *
@@ -8,6 +10,7 @@ package com.inth.core.tc
  * the field `IsRangeEncoding` and states "1 Range 0 BitField"; `VectorEncodingType` in the oracle
  * agrees, with `FIELD = 0` and `RANGE = 1`.
  */
+@InthInternalApi
 enum class TcVectorEncoding(val bitValue: Int) {
 	/** One bit per id from 1 to maxId, leftmost first. */
 	FIXED_BITFIELD(0),
@@ -28,6 +31,7 @@ enum class TcVectorEncoding(val bitValue: Int) {
  *
  * `start == end` is a single id, which is what `IsARange = 0` writes: one 16-bit id and no end.
  */
+@InthInternalApi
 data class TcIdRange(val start: Int, val end: Int)
 
 /**
@@ -49,6 +53,7 @@ data class TcIdRange(val start: Int, val end: Int)
  * @property encoding Which of the two packings [payloadBits] is in.
  * @property payloadBits The bitfield or range entries, exactly as read.
  */
+@InthInternalApi
 class TcVectorSection(
 	val maxId: Int,
 	val encoding: TcVectorEncoding,

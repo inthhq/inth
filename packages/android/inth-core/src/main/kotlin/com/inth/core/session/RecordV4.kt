@@ -1,5 +1,6 @@
 package com.inth.core.session
 
+import com.inth.core.InthInternalApi
 import com.inth.core.policies.Act
 import com.inth.core.policies.Activity
 import com.inth.core.policies.ActorType
@@ -41,6 +42,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** Storage keys used by the policy session over [com.inth.core.spi.KeyValueStore]. */
+@InthInternalApi
 public object SessionStoreKeys {
 	public const val RECORD: String = "com.inth.session.record"
 	public const val OUTBOX: String = "com.inth.session.outbox"
@@ -128,6 +130,7 @@ public sealed class StoredLiftEntry {
  * Persisted in [SessionStoreKeys.RECORD] so choices, server state, deliveries,
  * hashes, lifts, and legacy-import status survive process restart.
  */
+@InthInternalApi
 public data class StoredStateV4(
 	val v: Int = 4,
 	val subject: StoredSubject? = null,

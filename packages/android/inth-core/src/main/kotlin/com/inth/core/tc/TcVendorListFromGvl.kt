@@ -17,7 +17,7 @@ package com.inth.core.tc
  * (`packages/sdk/iab/src/tcf/tc-string.model.ts`), which is the only way the reference gets a vendor list into
  * `TCModel` at all.
  */
-fun GlobalVendorList.toTcVendorList(): TcVendorList = TcVendorList(
+internal fun GlobalVendorList.toTcVendorList(): TcVendorList = TcVendorList(
 	vendorListVersion = vendorListVersion.toEncoderNumber(),
 	tcfPolicyVersion = tcfPolicyVersion.toEncoderNumber(),
 	vendors = vendors.map { (id, entry) -> entry.toTcVendor(id) },
@@ -83,5 +83,5 @@ private fun Long.toIntInRangeOrNull(): Int? =
  * is a state the type has no way to write. There is no fourth encode parameter to add, and the
  * hand-in route the shared fixtures use is untouched.
  */
-fun TcConsentInput.withServedVendorList(vendorList: GlobalVendorList): TcConsentInput =
+internal fun TcConsentInput.withServedVendorList(vendorList: GlobalVendorList): TcConsentInput =
 	copy(vendorList = vendorList.toTcVendorList())

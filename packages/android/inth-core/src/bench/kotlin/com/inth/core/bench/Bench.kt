@@ -217,7 +217,7 @@ object Bench {
 		)
 
 		fun kernel(): ConsentCore = ConsentCore(
-			config = NativeConfig(backendUrl = "https://bench.c15t.app", property = "app.example"),
+			config = NativeConfig(projectUrl = "https://bench.c15t.app", property = "app.example"),
 			store = store(),
 			clock = Clock { now },
 			policyTransport = UnreachableTransport,
@@ -225,7 +225,7 @@ object Bench {
 		).apply { bootstrap() }
 
 		fun coldKernel(): ConsentCore = ConsentCore(
-			config = NativeConfig(backendUrl = "https://bench.c15t.app", property = "app.example"),
+			config = NativeConfig(projectUrl = "https://bench.c15t.app", property = "app.example"),
 			store = store(),
 			clock = Clock { now },
 			policyTransport = UnreachableTransport,

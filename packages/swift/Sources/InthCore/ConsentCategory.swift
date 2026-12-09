@@ -154,7 +154,7 @@ public enum PromptReason: String, Sendable, Codable {
 ///
 /// Only needed because `CodingKeyRepresentable` wants a concrete key type; the
 /// name is the wire key, with no integer form.
-public struct CategoryCodingKey: CodingKey, Hashable {
+struct CategoryCodingKey: CodingKey, Hashable {
     public let stringValue: String
     public var intValue: Int? { nil }
 

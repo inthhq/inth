@@ -1,5 +1,6 @@
 package com.inth.core.session
 
+import com.inth.core.InthInternalApi
 import com.inth.core.policies.Action
 import com.inth.core.policies.Envelope
 import com.inth.core.policies.Observed
@@ -38,6 +39,7 @@ private const val BACKOFF_START_MS: Long = 1000L
 private const val BACKOFF_MAX_MS: Long = 60L * 60L * 1000L
 private const val WRAPPER_ALLOWANCE: Int = 2048
 
+@InthInternalApi
 public enum class QueuedActStatus(public val wire: String) {
 	QUEUED("queued"),
 	SENT("sent"),
@@ -65,6 +67,7 @@ public enum class QueuedActStatus(public val wire: String) {
 	}
 }
 
+@InthInternalApi
 public data class QueuedActView(
 	val artifact: String,
 	val policy: String,
@@ -73,6 +76,7 @@ public data class QueuedActView(
 	val language: String,
 )
 
+@InthInternalApi
 public data class QueuedAct(
 	val v: Int = 2,
 	val command: V3WireCommand,
@@ -251,6 +255,7 @@ internal fun planBatch(
  * Single-process persistent append-only outbox over [KeyValueStore].
  * Survives process kill and keeps envelope bodies for queued acts.
  */
+@InthInternalApi
 public class SessionOutbox(
 	private val store: KeyValueStore?,
 	private val outboxKey: String = SessionStoreKeys.OUTBOX,

@@ -224,7 +224,7 @@ private fun encodeSwitch(v: SwitchValue): JsonPrimitive =
  * Builds the exact same [ConsentEnvelopeScreen] from a native [ConsentSession]
  * that React Native passes across the bridge, so both platforms share one set of Compose views.
  */
-fun buildNativeEnvelopeScreen(
+internal fun buildNativeEnvelopeScreen(
     session: ConsentSession,
     layer: Envelope?,
     staged: Map<String, Boolean>,

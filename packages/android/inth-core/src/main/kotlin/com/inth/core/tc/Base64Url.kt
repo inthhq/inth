@@ -15,7 +15,7 @@ package com.inth.core.tc
  * (`Base64Url.LCM = 24` in `lib/mjs/encoder/Base64Url.js`), which is what makes the two
  * interchangeable on real strings.
  */
-object Base64Url {
+internal object Base64Url {
 	/** The alphabet. Positions 62 and 63 are `-` and `_`, which is the whole difference from base64. */
 	const val DICT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 

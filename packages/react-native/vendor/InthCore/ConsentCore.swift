@@ -49,7 +49,7 @@ public struct CoreConfig: @unchecked Sendable {
     /// which is what S1's CMP API table tells a vendor SDK to read); a host
     /// that ships no ad SDK leaves this `nil` and the core's behavior is
     /// byte-identical to a build with no bus at all.
-    public let storageBus: (any TcStorageBusWriting)?
+    @_spi(InthInternal) public let storageBus: (any TcStorageBusWriting)?
     /// Turns on the IAB GPP string: ``ConsentSnapshot/gppString`` and the `IABGPP_*`
     /// rows on ``storageBus``. `nil`, the default, writes no GPP signal.
     public let gpp: GPPOptions?
@@ -96,7 +96,7 @@ public struct CoreConfig: @unchecked Sendable {
     @_spi(InthInternal) public let scheduler: any StateMachineScheduler
 
     /// Internal API for tests and first-party fixtures. Apps install through
-    /// `InthApple.install(InthAppleConfiguration(backendURL:))`.
+    /// `InthApple.install(InthAppleConfiguration(projectURL:))`.
     @_spi(InthInternal) public init(
         store: any ConsentStore = InMemoryStore(),
         dryRun: Bool = false,
@@ -436,7 +436,7 @@ public final class ConsentCore: @unchecked Sendable {
     /// with no network. A first launch with nothing stored stays fail-closed until
     /// `/init` answers. ``refresh()`` and ``replayThenRefresh()`` retry it.
     ///
-    /// Internal API. Apps install through `InthApple.install(InthAppleConfiguration(backendURL:))`.
+    /// Internal API. Apps install through `InthApple.install(InthAppleConfiguration(projectURL:))`.
     /// A `dryRun` configuration in a release build is refused: nothing starts and
     /// reads stay deny-all.
     @_spi(InthInternal) public func bootstrap(_ config: CoreConfig) {

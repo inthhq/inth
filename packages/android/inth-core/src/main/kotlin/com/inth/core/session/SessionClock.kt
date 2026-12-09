@@ -1,5 +1,6 @@
 package com.inth.core.session
 
+import com.inth.core.InthInternalApi
 import com.inth.core.policies.parseInstant
 import com.inth.core.spi.Clock
 import java.math.BigInteger
@@ -24,6 +25,7 @@ internal fun parseIsoToEpochMs(instant: String): Long {
 /**
  * Session clock (`serverTime + (monotonic - t0)`), re-anchored on every `/v1/consent/init`.
  */
+@InthInternalApi
 public class SessionClock(
 	private val monotonicMs: () -> Long = { System.nanoTime() / 1_000_000L },
 	private val wallClockMs: () -> Long = { System.currentTimeMillis() },

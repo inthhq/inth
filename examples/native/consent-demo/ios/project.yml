@@ -71,7 +71,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: Consent demo
-        INFOPLIST_KEY_InthBackendURL: $(INTH_PROJECT_URL)
+        INFOPLIST_KEY_InthProjectURL: $(INTH_PROJECT_URL)
         INFOPLIST_KEY_InthPrivacyPolicyURL: $(INTH_PRIVACY_POLICY_URL)
   InthUIKitDemo:
     type: application
@@ -122,7 +122,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: Consent UIKit demo
-        INFOPLIST_KEY_InthBackendURL: $(INTH_PROJECT_URL)
+        INFOPLIST_KEY_InthProjectURL: $(INTH_PROJECT_URL)
         INFOPLIST_KEY_InthPrivacyPolicyURL: $(INTH_PRIVACY_POLICY_URL)
   InthUIKitDemoUITests:
     type: bundle.ui-testing

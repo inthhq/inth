@@ -1,5 +1,6 @@
 package com.inth.core.session
 
+import com.inth.core.InthInternalApi
 import com.inth.core.SubjectIdGenerator
 import com.inth.core.policies.Act
 import com.inth.core.policies.ActSource
@@ -27,18 +28,21 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.longOrNull
 
 /** One category decision read from an old Android SDK stored snapshot envelope. */
+@InthInternalApi
 public data class LegacyCategoryChoice(
 	val value: Boolean,
 	val confirmedAt: Long,
 )
 
 /** Old opt-out record read from an old Android SDK stored snapshot envelope. */
+@InthInternalApi
 public data class LegacyOptOutRecord(
 	val rights: List<String>,
 	val recordedAt: Long,
 )
 
 /** Old vendor denials read from a legacy record. */
+@InthInternalApi
 public data class LegacyVendorChoice(
 	val denied: List<String>,
 	val confirmedAt: Long,
@@ -48,6 +52,7 @@ public data class LegacyVendorChoice(
  * Legacy records extracted once from the old Android SDK's `com.inth.snapshot`
  * and `com.inth.subject` slots on upgrade.
  */
+@InthInternalApi
 public data class LegacyRecords(
 	val subjectId: String? = null,
 	val externalId: String? = null,
@@ -61,6 +66,7 @@ public data class LegacyRecords(
 }
 
 /** Result of importing [LegacyRecords] against a [ResolvedPolicy], matching `importV3`. */
+@InthInternalApi
 public data class LegacyImportResult(
 	val restrictions: List<Act>,
 	val legacyDecisions: Map<String, StoredDecision>,
@@ -135,6 +141,7 @@ private fun optOutRightsOf(policy: ResolvedPolicy, purpose: Purpose): List<Strin
  * - Vendor denials of known declared operations become `migration` `refuse` acts.
  * - Opt-out records exercise matching policy rights by activity.
  */
+@InthInternalApi
 public fun importLegacyRecords(
 	records: LegacyRecords,
 	policy: ResolvedPolicy,
@@ -225,6 +232,7 @@ public fun importLegacyRecords(
  * wire-shaped `explicitChoice.categories`, and standalone `com.inth.subject`).
  * Returns null if nothing usable exists.
  */
+@InthInternalApi
 public fun readLegacyAndroidRecords(store: KeyValueStore): LegacyRecords? {
 	var subjectId: String? = null
 	var externalId: String? = null

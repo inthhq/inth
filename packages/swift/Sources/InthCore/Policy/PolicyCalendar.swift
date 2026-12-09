@@ -3,7 +3,7 @@ import Foundation
 /// Exact ISO 8601 calendar period and RFC 3339 UTC instant arithmetic without
 /// `Date` or `Calendar`, matching `@inth/policies/period` (spec D7).
 @_spi(InthInternal)
-public enum PolicyCalendar {
+@_spi(InthInternal) public enum PolicyCalendar {
     /// An instant or deadline, exact to the nanosecond and unbounded in years.
     @_spi(InthInternal)
     public struct ExactInstant: Comparable, Equatable, Hashable, Sendable {

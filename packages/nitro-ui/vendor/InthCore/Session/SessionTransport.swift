@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Request Errors
 
 /// A consent request the backend answered with a non-2xx status (`ConsentRequestError` in transport.ts).
-public struct SessionRequestError: Error, Equatable, Sendable, CustomStringConvertible {
+@_spi(InthInternal) public struct SessionRequestError: Error, Equatable, Sendable, CustomStringConvertible {
     public let status: Int
     public let code: String?
     public let reason: String?
@@ -37,7 +37,7 @@ public struct SessionRequestError: Error, Equatable, Sendable, CustomStringConve
 }
 
 /// `/v1/consent/init` answered a body that is not wire schema 3.
-public struct UnsupportedInitSchemaError: Error, Equatable, Sendable, CustomStringConvertible {
+@_spi(InthInternal) public struct UnsupportedInitSchemaError: Error, Equatable, Sendable, CustomStringConvertible {
     public init() {}
     public var description: String { "/v1/consent/init answered a body that is not schema 3" }
 }
@@ -47,7 +47,7 @@ public struct UnsupportedInitSchemaError: Error, Equatable, Sendable, CustomStri
 /// Schema-3 consent transport: `GET /v1/consent/init`, `POST /v1/consent/state`,
 /// `POST /v1/consent/commands`, and `POST /v1/consent/impressions`, plus optional
 /// IAB GVL / Additional Consent fetches.
-public protocol SessionTransport: Sendable {
+@_spi(InthInternal) public protocol SessionTransport: Sendable {
     func fetchInit(_ query: SessionInitQuery) async throws -> SessionInitOutput
     func fetchState(_ request: SessionStateRequest) async throws -> SessionWireState
     func sendCommands(_ batch: SessionCommandBatch) async throws -> SessionCommandsResponse
@@ -63,9 +63,9 @@ public protocol SessionTransport: Sendable {
 
 /// The transport has no `/v1/consent/records` route, so queued legacy records have
 /// nowhere to go.
-public struct SessionLegacyRecordUnsupportedError: Error, Equatable, Sendable {}
+@_spi(InthInternal) public struct SessionLegacyRecordUnsupportedError: Error, Equatable, Sendable {}
 
-public extension SessionTransport {
+@_spi(InthInternal) public extension SessionTransport {
     func sendImpression(_ impression: SessionImpressionRequest) async throws {}
     func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList? { nil }
     func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]? { nil }
@@ -79,7 +79,7 @@ public extension SessionTransport {
 /// counts as failed (`transport.ts`). A failed request is retried like any
 /// network failure, so a hung backend cannot hold start-up, the banner or the
 /// send loop.
-public struct SessionTransportTimeouts: Equatable, Sendable {
+@_spi(InthInternal) public struct SessionTransportTimeouts: Equatable, Sendable {
     /// `/init` and `/commands`: the most the hosted consent route takes to answer.
     public var initMs: Int64
     public var commandsMs: Int64
@@ -98,7 +98,7 @@ public struct SessionTransportTimeouts: Equatable, Sendable {
 }
 
 /// A request that did not answer within its deadline.
-public struct SessionRequestTimeoutError: Error, Equatable, Sendable, CustomStringConvertible {
+@_spi(InthInternal) public struct SessionRequestTimeoutError: Error, Equatable, Sendable, CustomStringConvertible {
     public let route: String
     public let timeoutMs: Int64
     public var description: String { "\(route) did not answer within \(timeoutMs) ms" }
@@ -172,7 +172,7 @@ func withSessionDeadline<T: Sendable>(
 
 /// Talks to an Inth backend's schema-3 routes:
 /// `GET /v1/consent/init`, `POST /v1/consent/state`, `POST /v1/consent/commands`.
-public struct HostedSessionTransport: SessionTransport, Sendable {
+@_spi(InthInternal) public struct HostedSessionTransport: SessionTransport, Sendable {
     public static let testContextHeader = "x-inth-test-context"
     public static let defaultGVLEndpoint = URL(string: "https://gvl.inth.app")!
     public static let defaultAdTechProvidersEndpoint = URL(string: "https://gvl.inth.app/additional-consent")!

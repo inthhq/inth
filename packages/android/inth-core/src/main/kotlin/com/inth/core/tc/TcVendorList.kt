@@ -20,7 +20,7 @@ package com.inth.core.tc
  * positive signal for it is not a real signal, so the encoder drops it. The reference tests this
  * field for truthiness, which is why a blank string counts as not deleted here too.
  */
-data class TcVendor(
+internal data class TcVendor(
 	val id: Int,
 	val purposes: List<Int> = emptyList(),
 	val legIntPurposes: List<Int> = emptyList(),
@@ -64,7 +64,7 @@ data class TcVendor(
  * why [TcSemanticPreEncoder] does the same: the string must describe the purposes in the language
  * the user actually read. Defaults to the reference's `GVL.DEFAULT_LANGUAGE`.
  */
-data class TcVendorList(
+internal data class TcVendorList(
 	val vendorListVersion: Int,
 	val tcfPolicyVersion: Int,
 	val vendors: List<TcVendor>,

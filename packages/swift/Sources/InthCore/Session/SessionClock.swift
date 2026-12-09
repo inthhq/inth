@@ -2,7 +2,7 @@ import Foundation
 
 /// Server-anchored session clock (`serverTime + (monotonic - t0)`), matching
 /// `packages/sdk/core/src/session/clock.ts`.
-public final class SessionClock: @unchecked Sendable {
+@_spi(InthInternal) public final class SessionClock: @unchecked Sendable {
     private let lock = Lock()
     private let monotonic: @Sendable () -> Int64
     private let wall: @Sendable () -> Int64

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The last Close or Continue the session accepted while its policy is current.
-public struct SessionDismissal: Equatable, Sendable {
+@_spi(InthInternal) public struct SessionDismissal: Equatable, Sendable {
     public enum How: String, Codable, Hashable, Sendable {
         case close
         case `continue`

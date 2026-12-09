@@ -2,6 +2,8 @@
 
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.StructureKind
@@ -46,6 +48,7 @@ import kotlinx.serialization.json.contentOrNull
  * [com.inth.core.transport.MappedInit.gvl] answers null for both the absent and the refused case,
  * the kernel latches, and so a refused list cannot take back a list the device already had either.
  */
+@InthInternalApi
 object GlobalVendorListJson {
 	/**
 	 * Format for a body that leaves this process: the RN bridge. Nothing stored uses it.
@@ -197,7 +200,8 @@ object GlobalVendorListJson {
 }
 
 /** Only the GVL tolerates unknown fields; the surrounding envelope stays strict. */
-internal object GlobalVendorListSerializer : KSerializer<GlobalVendorList> {
+@InthInternalApi
+object GlobalVendorListSerializer : KSerializer<GlobalVendorList> {
 	override val descriptor: SerialDescriptor get() = GlobalVendorList.generatedSerializer().descriptor
 
 	override fun serialize(encoder: Encoder, value: GlobalVendorList) {

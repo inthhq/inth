@@ -8,11 +8,11 @@ import FoundationNetworking
 
 /// Installation failures leave optional SDKs gated. Retry after protected data is available.
 public enum InthAppleInstallationError: Error, Equatable, Sendable, LocalizedError, CustomStringConvertible {
-    /// `backendURL` is not an Inth project URL. The value says which rule failed.
-    case invalidBackendURL(InthProjectURLError)
+    /// `projectURL` is not an Inth project URL. The value says which rule failed.
+    case invalidProjectURL(InthProjectURLError)
     /// `dryRun` is on in a release build. No core was started.
     case dryRunInReleaseBuild
-    /// `backendURL` is an unclaimed temporary sandbox and the build is a release build.
+    /// `projectURL` is an unclaimed temporary sandbox and the build is a release build.
     /// No core was started. The value is the host.
     case unclaimedSandboxInReleaseBuild(String)
     /// The IAB settings are outside the TCF ranges. No CMP ID is written for them.
@@ -24,7 +24,7 @@ public enum InthAppleInstallationError: Error, Equatable, Sendable, LocalizedErr
 
     public var description: String {
         switch self {
-        case let .invalidBackendURL(error): return error.message
+        case let .invalidProjectURL(error): return error.message
         case .dryRunInReleaseBuild: return InthBuild.dryRunRefusal()
         case let .unclaimedSandboxInReleaseBuild(host): return InthBuild.unclaimedSandboxRefusal(host: host)
         case .invalidIABConfiguration:
@@ -49,7 +49,7 @@ public struct InthAppleConfiguration: Sendable {
         /// Preview only. Nothing survives relaunch.
         case memory
 
-        public func makeStore() throws -> any ConsentStore {
+        @_spi(InthInternal) public func makeStore() throws -> any ConsentStore {
             switch self {
             case let .keychain(service):
                 #if canImport(Security)
@@ -68,10 +68,13 @@ public struct InthAppleConfiguration: Sendable {
 
     /// The project URL from your Inth dashboard, such as `https://your-project.inth.app`.
     /// A missing scheme means `https`. Any other host is refused at install.
-    public let backendURL: String
+    public let projectURL: String
+    /// Legacy alias for ``projectURL``.
+    @available(*, deprecated, renamed: "projectURL")
+    public var backendURL: String { projectURL }
     /// Development and CI only. Everything works as normal and consent records are
     /// dropped: not queued, not sent. A release build refuses to install with it. In a
-    /// debug build it also lets `backendURL` be any `https` URL or `http` on a loopback host.
+    /// debug build it also lets `projectURL` be any `https` URL or `http` on a loopback host.
     public var dryRun: Bool
     /// Lets a release build install against a temporary sandbox project URL
     /// (`sandbox-…-inth-sandbox.inth.app`), for a TestFlight or other preview build.
@@ -91,10 +94,10 @@ public struct InthAppleConfiguration: Sendable {
     public var overrides: ConsentOverrides
     public var gpc: Bool?
     /// Retired. Policies come from the Inth backend. See ``BundledPolicyResource``.
-    @available(*, unavailable, message: "bundledPolicy is retired: policies are resolved by the Inth backend. Remove it and keep backendURL set. A launch without network starts from the last policy the device fetched.")
+    @available(*, unavailable, message: "bundledPolicy is retired: policies are resolved by the Inth backend. Remove it and keep projectURL set. A launch without network starts from the last policy the device fetched.")
     public var bundledPolicy: BundledPolicyResource? { get { nil } set {} }
     /// Retired. Policies come from the Inth backend. See ``ConsentPolicy``.
-    @available(*, unavailable, message: "policy is retired: policies are resolved by the Inth backend and never compiled on the device. Remove it and keep backendURL set.")
+    @available(*, unavailable, message: "policy is retired: policies are resolved by the Inth backend and never compiled on the device. Remove it and keep projectURL set.")
     public var policy: ConsentPolicy? { get { nil } set {} }
     /// Registered CMP identity and publisher settings. `nil` turns IAB TCF off.
     ///
@@ -120,7 +123,7 @@ public struct InthAppleConfiguration: Sendable {
     /// The host reported as `x-inth-platform: <platform>-><version>` on hosted
     /// requests. `apple` for a Swift app; the React Native bridge sets `rn`, so the
     /// backend can tell the two apart.
-    public var platform = "apple"
+    @_spi(InthInternal) public var platform = "apple"
 
     /// Vendor SDKs Inth connects to native consent without app code. Empty by default.
     ///
@@ -130,6 +133,40 @@ public struct InthAppleConfiguration: Sendable {
     public var automaticIntegrations: Set<AutomaticIntegration> = []
 
     /// Keychain is the default store.
+    public init(
+        projectURL: String,
+        dryRun: Bool = false,
+        storage: Storage = .keychain(),
+        property: String? = nil,
+        consentCategories: [ConsentCategory]? = nil,
+        vendors: [Int]? = nil,
+        overrides: ConsentOverrides = .default(),
+        gpc: Bool? = nil,
+        iab: IABConfiguration? = nil,
+        gpp: GPPOptions? = nil,
+        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
+        experiment: SessionExperiment? = nil,
+        user: KernelUser? = nil,
+        identityToken: String? = nil
+    ) {
+        self.projectURL = projectURL
+        self.dryRun = dryRun
+        self.storage = storage
+        self.property = property
+        self.consentCategories = consentCategories
+        self.vendors = vendors
+        self.overrides = overrides
+        self.gpc = gpc
+        self.iab = iab
+        self.gpp = gpp
+        self.onIdentityTokenExpired = onIdentityTokenExpired
+        self.experiment = experiment
+        self.user = user
+        self.identityToken = identityToken
+    }
+
+    /// Legacy initializer kept for downstream bridges migrating from `backendURL` to `projectURL`.
+    @available(*, deprecated, renamed: "init(projectURL:dryRun:storage:property:consentCategories:vendors:overrides:gpc:iab:gpp:onIdentityTokenExpired:experiment:user:identityToken:)")
     public init(
         backendURL: String,
         dryRun: Bool = false,
@@ -146,26 +183,28 @@ public struct InthAppleConfiguration: Sendable {
         user: KernelUser? = nil,
         identityToken: String? = nil
     ) {
-        self.backendURL = backendURL
-        self.dryRun = dryRun
-        self.storage = storage
-        self.property = property
-        self.consentCategories = consentCategories
-        self.vendors = vendors
-        self.overrides = overrides
-        self.gpc = gpc
-        self.iab = iab
-        self.gpp = gpp
-        self.onIdentityTokenExpired = onIdentityTokenExpired
-        self.experiment = experiment
-        self.user = user
-        self.identityToken = identityToken
+        self.init(
+            projectURL: backendURL,
+            dryRun: dryRun,
+            storage: storage,
+            property: property,
+            consentCategories: consentCategories,
+            vendors: vendors,
+            overrides: overrides,
+            gpc: gpc,
+            iab: iab,
+            gpp: gpp,
+            onIdentityTokenExpired: onIdentityTokenExpired,
+            experiment: experiment,
+            user: user,
+            identityToken: identityToken
+        )
     }
 
     /// Retired. A configuration with an in-code or bundled policy does not compile.
-    @available(*, unavailable, message: "bundledPolicy and policy are retired: policies are resolved by the Inth backend. Remove both arguments and keep backendURL set.")
+    @available(*, unavailable, message: "bundledPolicy and policy are retired: policies are resolved by the Inth backend. Remove both arguments and keep projectURL set.")
     public init(
-        backendURL: String,
+        projectURL: String,
         dryRun: Bool = false,
         storage: Storage = .keychain(),
         property: String? = nil,
@@ -187,21 +226,26 @@ public struct InthAppleConfiguration: Sendable {
     /// The same string reaches the transport and the bundled policy binding. The save
     /// body's `property` is not derived from it.
     /// - Throws: ``InthAppleInstallationError/dryRunInReleaseBuild`` for `dryRun` in a
-    ///   release build, ``InthAppleInstallationError/invalidBackendURL(_:)``, or
+    ///   release build, ``InthAppleInstallationError/invalidProjectURL(_:)``, or
     ///   ``InthAppleInstallationError/unclaimedSandboxInReleaseBuild(_:)`` for a
     ///   sandbox project URL in a release build without ``allowUnclaimedSandbox``.
-    public func normalizedBackendURL() throws -> URL {
+    public func normalizedProjectURL() throws -> URL {
         if dryRun, !InthBuild.isDebug { throw InthAppleInstallationError.dryRunInReleaseBuild }
         let url: URL
         do {
-            url = try InthProjectURL.normalize(backendURL, relaxed: dryRun)
+            url = try InthProjectURL.normalize(projectURL, relaxed: dryRun)
         } catch let error as InthProjectURLError {
-            throw InthAppleInstallationError.invalidBackendURL(error)
+            throw InthAppleInstallationError.invalidProjectURL(error)
         }
         if InthProjectURL.isTemporarySandbox(url), !InthBuild.isDebug, !allowUnclaimedSandbox {
-            throw InthAppleInstallationError.unclaimedSandboxInReleaseBuild(url.host ?? backendURL)
+            throw InthAppleInstallationError.unclaimedSandboxInReleaseBuild(url.host ?? projectURL)
         }
         return url
+    }
+
+    @available(*, deprecated, renamed: "normalizedProjectURL()")
+    public func normalizedBackendURL() throws -> URL {
+        try normalizedProjectURL()
     }
 
     /// Build the hosted schema-3 policies session transport for the checked project URL.
@@ -211,7 +255,7 @@ public struct InthAppleConfiguration: Sendable {
         var headers = ["x-inth-platform": "\(platform)->\(InthApple.version)"]
         if let scope = Inth.vendorScopeHeaderValue(vendors) { headers[Inth.vendorScopeHeader] = scope }
         return HostedSessionTransport(
-            baseURL: try normalizedBackendURL(),
+            baseURL: try normalizedProjectURL(),
             property: resolvedPropertyName(),
             extraHeaders: headers,
             client: client
@@ -227,7 +271,7 @@ public struct InthAppleConfiguration: Sendable {
     /// Configure one core with protected storage and the schema-3 policies session transport.
     /// Internal API: `InthApple.install(InthAppleConfiguration)` calls it.
     /// - Throws: ``InthAppleInstallationError/invalidIABConfiguration`` when ``iab`` is out of range,
-    ///   and the errors of ``normalizedBackendURL()``, before any store is built.
+    ///   and the errors of ``normalizedProjectURL()``, before any store is built.
     @_spi(InthInternal) public func makeCoreConfiguration() throws -> CoreConfig {
         try makeCoreConfiguration(sessionTransport: try makeSessionTransport())
     }
@@ -247,7 +291,7 @@ public struct InthAppleConfiguration: Sendable {
                 throw InthAppleInstallationError.invalidExperiment(error)
             }
         }
-        _ = try normalizedBackendURL()
+        _ = try normalizedProjectURL()
         return CoreConfig(
             store: try storage.makeStore(),
             dryRun: dryRun,
@@ -284,7 +328,7 @@ public enum InthApple {
     /// Install once. Later calls return the same hydrated core and keep its original config.
     /// Each call connects the ``InthAppleConfiguration/automaticIntegrations`` not yet
     /// connected in this process.
-    /// - Throws: An installation error when `backendURL` is not an Inth project URL,
+    /// - Throws: An installation error when `projectURL` is not an Inth project URL,
     ///   `dryRun` is on in a release build, or durable storage is unavailable.
     @discardableResult
     public static func install(_ configuration: InthAppleConfiguration) throws -> ConsentCore {

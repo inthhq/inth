@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Reads JWT payload claims without verifying the signature (the server
 /// verifies) and never stores the token.
-public enum SessionIdentity {
+@_spi(InthInternal) public enum SessionIdentity {
     /// Decodes the unverified JSON claims of a three-part JWT, or `nil` for opaque tokens.
     private static func claimsOf(_ token: String) -> [String: Any]? {
         let parts = token.split(separator: ".", omittingEmptySubsequences: false)

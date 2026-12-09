@@ -299,7 +299,7 @@ public struct SessionSaveOptions: Sendable {
     }
 }
 
-public struct SessionAcknowledgeOptions: Sendable {
+@_spi(InthInternal) public struct SessionAcknowledgeOptions: Sendable {
     public var source: Policy.ActSource
     public var actionAtMs: Int64?
     public var viewRevision: String?
@@ -328,7 +328,7 @@ public struct SessionInvalidAgeError: Error, Equatable, Sendable, CustomStringCo
 
 // MARK: - Session Options
 
-public struct SessionOptions: Sendable {
+@_spi(InthInternal) public struct SessionOptions: Sendable {
     public var property: String?
     public var subjectId: String?
     public var sdk: String

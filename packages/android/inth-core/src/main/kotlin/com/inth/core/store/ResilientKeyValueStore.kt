@@ -1,5 +1,6 @@
 package com.inth.core.store
 
+import com.inth.core.InthInternalApi
 import com.inth.core.crypto.KeyLoss
 import com.inth.core.spi.KeyValueStore
 
@@ -26,6 +27,7 @@ import com.inth.core.spi.KeyValueStore
  * consent records: the subject id lives elsewhere, through
  * [SubjectPreservingStore], so a keystore reset never mints a second identity.
  */
+@InthInternalApi
 class ResilientKeyValueStore(
 	private val primary: KeyValueStore,
 	private val fallback: KeyValueStore,

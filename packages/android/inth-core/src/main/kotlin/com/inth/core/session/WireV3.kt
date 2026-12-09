@@ -1,5 +1,6 @@
 package com.inth.core.session
 
+import com.inth.core.InthInternalApi
 import com.inth.core.policies.Act
 import com.inth.core.policies.ActAdapterRecord
 import com.inth.core.policies.ActSource
@@ -103,6 +104,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 
 /** Schema-3 wire route paths under the Inth project URL. */
+@InthInternalApi
 public object V3Routes {
 	public const val INIT: String = "/v1/consent/init"
 	public const val STATE: String = "/v1/consent/state"
@@ -204,6 +206,7 @@ internal fun wireAge(age: AgeInput, ageBounds: List<Int>?): AgeInput {
 // ---------------------------------------------------------------------------
 // Init v3 wire types
 
+@InthInternalApi
 public data class V3InitQuery(
 	val b: String? = null,
 	val age: String? = null,
@@ -311,6 +314,7 @@ public data class V3Policy(
 	val templateSet: String? = null,
 )
 
+@InthInternalApi
 public data class V3InitOutput(
 	val schema: Int = 3,
 	val ageBounds: List<Int>,
@@ -373,6 +377,7 @@ public data class PolicyView(
 )
 
 /** Decodes `/init` schema-3 output into the engine's [ResolvedPolicy] (`toClientPolicy`). */
+@InthInternalApi
 public fun toClientPolicy(init: V3InitOutput): ResolvedPolicy {
 	val wire = init.policy
 	val activitiesByOperation = LinkedHashMap<String, LinkedHashMap<String, MutableSet<Activity>>>()
@@ -446,6 +451,7 @@ public fun toClientPolicy(init: V3InitOutput): ResolvedPolicy {
 	)
 }
 
+@InthInternalApi
 public fun toPolicyView(init: V3InitOutput): PolicyView =
 	PolicyView(
 		policy = toClientPolicy(init),
@@ -470,6 +476,7 @@ public fun toPolicyView(init: V3InitOutput): PolicyView =
 // ---------------------------------------------------------------------------
 // State v3 wire types & seeding
 
+@InthInternalApi
 public data class V3StateRequest(
 	val subjectId: String,
 	val property: String?,
@@ -564,6 +571,7 @@ public data class V3StateSignal(
 	val status: String,
 )
 
+@InthInternalApi
 public data class V3State(
 	val adapters: V3StateAdapters = V3StateAdapters(),
 	val grants: List<V3StateGrant> = emptyList(),
@@ -800,6 +808,7 @@ internal fun serverDeliveries(server: V3State?): Map<String, String> {
 // ---------------------------------------------------------------------------
 // Commands v3 wire types
 
+@InthInternalApi
 public enum class V3CommandKind(public val wire: String) {
 	CONSENT_SAVED("consent.saved"),
 	NOTICE_ACKNOWLEDGED("notice.acknowledged"),
@@ -844,6 +853,7 @@ public data class V3CommandWording(
 	val variables: Map<String, V3WordingVariable>,
 )
 
+@InthInternalApi
 public data class V3WireCommand(
 	val kind: V3CommandKind,
 	val action: Action,
@@ -894,6 +904,7 @@ public data class V3CommandBatchExperiment(
 	}
 }
 
+@InthInternalApi
 public data class V3CommandBatch(
 	val subjectId: String,
 	val property: String?,
@@ -921,6 +932,7 @@ public data class V3ImpressionJourney(
 	val scope: String,
 )
 
+@InthInternalApi
 public data class V3ImpressionRequest(
 	val subjectId: String,
 	val property: String?,
@@ -932,6 +944,7 @@ public data class V3ImpressionRequest(
 	public fun toJsonElement(): JsonObject = encodeV3ImpressionRequest(this)
 }
 
+@InthInternalApi
 public sealed class V3CommandResult {
 	public abstract val idempotencyKey: String
 
@@ -952,6 +965,7 @@ public sealed class V3CommandResult {
 	) : V3CommandResult()
 }
 
+@InthInternalApi
 public data class V3CommandsResponse(
 	val results: List<V3CommandResult>,
 	val state: V3State,
