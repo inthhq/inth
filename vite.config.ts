@@ -13,6 +13,7 @@ export default defineConfig({
     ...ultraciteFmt,
     ignorePatterns: [
       ...ultraciteFmt.ignorePatterns,
+      "tools/ci/schemas/**",
       "tools/oxlint/anti-slop/**",
       "**/inrepo_modules/**",
       "**/.inrepo/**",
@@ -31,6 +32,7 @@ export default defineConfig({
     extends: [core],
     ignorePatterns: [
       ...core.ignorePatterns,
+      "tools/ci/schemas/**",
       "tools/oxlint/anti-slop/**",
       "**/inrepo_modules/**",
       "**/.inrepo/**",
