@@ -25,6 +25,7 @@ import {
 	useSyncExternalStore,
 } from 'react';
 
+import type { ConsentThemeOptions } from '../components/theme/create-consent-theme';
 import { isSnapshotReady } from '../lib/consent-selectors.model';
 import {
 	getConsentClient,
@@ -82,6 +83,8 @@ import { ConsentPresentingContext } from './consent-presenting-context';
 import type { ConsentSafeAreaInsets } from './consent-safe-area-context';
 import { ConsentSessionContext, startSession } from './consent-session-context';
 import { SafeAreaBridge } from './nitro-safe-area';
+import { serializeNativeTheme } from './serialize-native-theme';
+import type { NativeThemePayload } from './serialize-native-theme';
 
 /**
  * Whether the provider presents the native consent prompt by itself.
@@ -135,6 +138,45 @@ const withPresentation = function withPresentation(
 	return { ...settings, presentation };
 };
 
+const withNativeSettings = function withNativeSettings(
+	settings: NativeAutoPresentSettings,
+	presentation: NativePresentation | undefined,
+	theme: NativeThemePayload | undefined
+): NativeAutoPresentSettings {
+	const withPres = withPresentation(settings, presentation);
+	if (theme === undefined) {
+		return withPres;
+	}
+	return { ...withPres, theme };
+};
+
+const resolveProviderTheme = function resolveProviderTheme(
+	theme: ConsentThemeOptions | undefined,
+	presentation: NativePresentation | undefined
+): NativeThemePayload | undefined {
+	const raw = serializeNativeTheme(theme);
+	if (
+		raw !== undefined &&
+		presentation !== undefined &&
+		raw.presentation !== undefined
+	) {
+		return { ...raw, presentation };
+	}
+	return raw;
+};
+
+const useNativeTheme = function useNativeTheme(
+	theme: ConsentThemeOptions | undefined,
+	presentation: NativePresentation | undefined
+): NativeThemePayload | undefined {
+	const resolved = resolveProviderTheme(theme, presentation);
+	const key = resolved === undefined ? '' : JSON.stringify(resolved);
+	return useMemo<NativeThemePayload | undefined>(
+		() => (key === '' ? undefined : (JSON.parse(key) as NativeThemePayload)),
+		[key]
+	);
+};
+
 export type InthProviderProps = InthProviderBaseProps & InthProviderPromptProps;
 
 /**
@@ -151,6 +193,16 @@ export interface InthProviderBaseProps {
 	 * same value to `ConsentBanner` when you draw the prompt with NitroUI.
 	 */
 	readonly presentation?: NativePresentation;
+	/**
+	 * Live theme overrides for the stock native SwiftUI and Compose screens.
+	 *
+	 * Applied at runtime on top of any `Info.plist` / `AndroidManifest.xml`
+	 * theme so edits during Fast Refresh update native consent screens
+	 * immediately without rebuilding the native binary. Accepts the same
+	 * {@link ConsentThemeOptions} object as `createConsentTheme`. Passing
+	 * `undefined` or unmounting restores the build-time theme.
+	 */
+	readonly theme?: ConsentThemeOptions;
 	/**
 	 * The consent client to publish, instead of the one attached to the native
 	 * module in the running binary.
@@ -371,6 +423,7 @@ export const InthProvider = ({
 	privacyPolicyUrl,
 	safeAreaInsets,
 	session: sessionProp,
+	theme,
 	trackingRequest = 'afterConsent',
 	trackingReprompt = 'never',
 	onTrackingAdditionalInformation,
@@ -380,6 +433,12 @@ export const InthProvider = ({
 	const inheritedPresenting = useContext(ConsentPresentingContext);
 	const inheritedSession = useContext(ConsentSessionContext);
 	const session = sessionProp ?? inheritedSession;
+	const nativeTheme = useNativeTheme(theme, presentation);
+	const themeRef = useRef<NativeThemePayload | undefined>(nativeTheme);
+	const syncAutoPresentRef = useRef<(() => void) | null>(null);
+	useLayoutEffect(() => {
+		themeRef.current = nativeTheme;
+	}, [nativeTheme]);
 	// The handshake runs here, during render, on purpose. A binary that cannot
 	// speak this protocol is a configuration error, and the app should stop at
 	// the provider rather than render a consent UI over state it cannot trust.
@@ -436,9 +495,14 @@ export const InthProvider = ({
 		setProviderPrivacyPolicyUrl(privacyPolicyUrl);
 		// Before any child effect can call presentConsentPrompt, for the same reason.
 		syncBeforeConsentPrompt(client, trackingRequest === 'beforeConsent');
-		// The presentation too, so the first prompt a child opens draws with it.
+		// The presentation and runtime theme too, so the first prompt a child opens draws with them.
 		if (linksNativeUI(client)) {
-			primeNativePresentation(client, presentation, privacyPolicyUrl);
+			primeNativePresentation(
+				client,
+				presentation,
+				privacyPolicyUrl,
+				nativeTheme
+			);
 		}
 		setTrackingReprompt(client, trackingReprompt);
 		setTrackingInformationHandled(
@@ -509,7 +573,7 @@ export const InthProvider = ({
 		if (inherited !== null) {
 			return;
 		}
-		const off = (): void => {
+		const reset = (): void => {
 			configureAutoPresent(
 				client,
 				withPresentation(
@@ -519,8 +583,24 @@ export const InthProvider = ({
 			);
 		};
 		if (!presents || privacyPolicyUrl === undefined) {
-			off();
-			return;
+			const syncOff = (): void => {
+				configureAutoPresent(
+					client,
+					withNativeSettings(
+						{ autoPresent: false, privacyPolicyURL: privacyPolicyUrl ?? null },
+						presentation,
+						themeRef.current
+					)
+				);
+			};
+			syncAutoPresentRef.current = syncOff;
+			syncOff();
+			return () => {
+				syncAutoPresentRef.current = null;
+				if (themeRef.current !== undefined) {
+					reset();
+				}
+			};
 		}
 		const token = createSequenceToken();
 		const sync = (): void => {
@@ -529,7 +609,7 @@ export const InthProvider = ({
 			}
 			configureAutoPresent(
 				client,
-				withPresentation(
+				withNativeSettings(
 					{
 						autoPresent: !holdsAutoPresent(
 							client,
@@ -539,10 +619,12 @@ export const InthProvider = ({
 						),
 						privacyPolicyURL: privacyPolicyUrl,
 					},
-					presentation
+					presentation,
+					themeRef.current
 				)
 			);
 		};
+		syncAutoPresentRef.current = sync;
 		sync();
 		// Only the ATT hold reads these; native follows the core by itself.
 		const stops =
@@ -557,11 +639,12 @@ export const InthProvider = ({
 				: [];
 
 		return () => {
+			syncAutoPresentRef.current = null;
 			cancelSequence(token);
 			for (const stop of stops) {
 				stop();
 			}
-			off();
+			reset();
 		};
 	}, [
 		client,
@@ -571,6 +654,16 @@ export const InthProvider = ({
 		privacyPolicyUrl,
 		trackingRequest,
 	]);
+
+	// Push runtime theme edits live during Fast Refresh without tearing down
+	// auto-present or flashing back to the build-time theme.
+	useEffect(() => {
+		if (inherited !== null) {
+			return;
+		}
+		themeRef.current = nativeTheme;
+		syncAutoPresentRef.current?.();
+	}, [inherited, nativeTheme]);
 
 	// With beforeConsent, a prompt the app opens itself waits for Apple's alert
 	// too. The wait was installed while rendering; this keeps it through strict

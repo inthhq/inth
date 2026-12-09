@@ -78,7 +78,7 @@ export const ConsentDialog = ({
 				right: 0,
 				top: 0,
 			}}
-			style={{ background: colors.background }}
+			style={{ background: colors.surface }}
 		>
 			<View
 				layout={{
@@ -90,7 +90,7 @@ export const ConsentDialog = ({
 					paddingVertical: theme.spacing.xs,
 				}}
 				style={{
-					background: colors.background,
+					background: colors.surface,
 					borderColor: colors.border,
 				}}
 			>
@@ -105,7 +105,7 @@ export const ConsentDialog = ({
 				>
 					<Text
 						color={colors.text}
-						fontSize={theme.typography.bodySize}
+						fontSize={theme.typography.fontSize.base}
 						fontWeight="semibold"
 					>
 						{closeLabel}

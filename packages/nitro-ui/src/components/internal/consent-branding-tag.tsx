@@ -61,7 +61,7 @@ export const ConsentBrandingTag = ({
 				gap: theme.spacing.xs,
 				// Floats 8 above the card or the page's footer at its end side,
 				// flush with the card's edge, as the native screens place it.
-				marginBottom: theme.spacing.xs,
+				marginBottom: theme.spacing.sm,
 				paddingHorizontal: theme.spacing.sm,
 				paddingVertical: theme.spacing.xs,
 			}}
@@ -69,20 +69,21 @@ export const ConsentBrandingTag = ({
 				onOpenUrl?.(tag.href);
 			}}
 			style={{
-				background: colors.background,
+				background: colors.surface,
 				borderColor: colors.border,
-				cornerRadius: theme.radius.sm,
+				// `--inth-radius-nested`: the tag's own corner, whatever the card's.
+				cornerRadius: 8,
 			}}
 		>
 			<Text
 				color={colors.textMuted}
-				fontSize={theme.typography.captionSize}
+				fontSize={theme.typography.fontSize.sm}
 			>
 				{label}
 			</Text>
 			<Text
 				color={colors.text}
-				fontSize={theme.typography.captionSize}
+				fontSize={theme.typography.fontSize.sm}
 				fontWeight="semibold"
 			>
 				{tag.brand}

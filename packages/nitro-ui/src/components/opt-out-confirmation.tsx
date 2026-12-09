@@ -193,7 +193,7 @@ export const OptOutConfirmation = ({
 				right: 0,
 				top: 0,
 			}}
-			style={{ background: colors.backdrop }}
+			style={{ background: colors.overlay }}
 		>
 			<View
 				layout={{
@@ -204,7 +204,7 @@ export const OptOutConfirmation = ({
 					width: '100%',
 				}}
 				style={{
-					background: colors.background,
+					background: colors.surface,
 					borderColor: colors.border,
 					cornerRadius: theme.radius.md,
 				}}
@@ -212,14 +212,14 @@ export const OptOutConfirmation = ({
 				<View layout={{ gap: theme.spacing.xs }}>
 					<Text
 						color={colors.text}
-						fontSize={theme.typography.titleSize}
+						fontSize={theme.typography.fontSize.lg}
 						fontWeight="bold"
 					>
 						{title}
 					</Text>
 					<Text
 						color={colors.textMuted}
-						fontSize={theme.typography.bodySize}
+						fontSize={theme.typography.fontSize.base}
 					>
 						{receipt.via === 'signal' ? copy.statusSignal : copy.statusRequest}
 					</Text>
@@ -227,7 +227,7 @@ export const OptOutConfirmation = ({
 				<View layout={{ gap: theme.spacing.sm }}>
 					<Text
 						color={colors.textMuted}
-						fontSize={theme.typography.bodySize}
+						fontSize={theme.typography.fontSize.base}
 					>
 						{receiptSentence(copy, receipt)}
 					</Text>
@@ -235,14 +235,14 @@ export const OptOutConfirmation = ({
 						<View layout={{ gap: 2 }}>
 							<Text
 								color={colors.textMuted}
-								fontSize={theme.typography.captionSize}
+								fontSize={theme.typography.fontSize.sm}
 								fontWeight="semibold"
 							>
 								{copy.recordedLabel}
 							</Text>
 							<Text
 								color={colors.text}
-								fontSize={theme.typography.bodySize}
+								fontSize={theme.typography.fontSize.base}
 							>
 								{recordedAt(receipt.at)}
 							</Text>
@@ -252,14 +252,14 @@ export const OptOutConfirmation = ({
 						<View layout={{ gap: 2 }}>
 							<Text
 								color={colors.textMuted}
-								fontSize={theme.typography.captionSize}
+								fontSize={theme.typography.fontSize.sm}
 								fontWeight="semibold"
 							>
 								{copy.referenceLabel}
 							</Text>
 							<Text
 								color={colors.text}
-								fontSize={theme.typography.bodySize}
+								fontSize={theme.typography.fontSize.base}
 							>
 								{receipt.reference}
 							</Text>

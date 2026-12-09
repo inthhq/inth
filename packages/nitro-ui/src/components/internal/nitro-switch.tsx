@@ -30,7 +30,7 @@ export const NitroSwitch = ({
 			onValueChange(!value);
 		}}
 		style={{
-			background: value ? colors.switchOn : colors.switchOff,
+			background: value ? colors.switchTrackActive : colors.switchTrackOff,
 			cornerRadius: 15,
 		}}
 	>

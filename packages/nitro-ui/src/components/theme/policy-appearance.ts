@@ -140,22 +140,42 @@ export const contrastColor = function contrastColor(
 	return (own + 0.05) / 0.05 >= 1.05 / (own + 0.05) ? '#000000' : '#FFFFFF';
 };
 
-/**
- * The palette as this package's theme colours, before the app's own win. The
- * card is `background` here, and `primaryText` is the label on the accent.
- */
+/** `color-mix(in srgb, color, black 14%)`, matching `@inth/react-native`. */
+const darken = function darken(color: string): string | null {
+	const rgb = channels(color);
+	if (rgb === null) {
+		return null;
+	}
+	return `#${rgb
+		.map((value) =>
+			Math.round(value * 0.86)
+				.toString(16)
+				.padStart(2, '0')
+		)
+		.join('')
+		.toUpperCase()}`;
+};
+
+/** The palette's colours as theme colours, before the app's own win. */
 const paletteColors = function paletteColors(
 	palette: PolicyPalette
 ): Partial<ConsentThemeColors> {
-	return {
-		background: palette.surface,
+	const colors = {
 		border: palette.border,
+		focus: palette.button,
 		primary: palette.button,
-		primaryText: contrastColor(palette.button),
-		switchOn: palette.button,
+		primaryText: palette.button,
+		surface: palette.surface,
+		switchTrackActive: palette.button,
 		text: palette.text,
 		textMuted: palette.textMuted,
+		textOnPrimary: contrastColor(palette.button),
 	};
+	const edge = darken(palette.button);
+	if (edge === null) {
+		return colors;
+	}
+	return { ...colors, primaryBorder: edge };
 };
 
 /**
@@ -179,8 +199,8 @@ const mergePalette = function mergePalette(
 	}
 	// A label colour the app left stock reads against the fill actually drawn,
 	// which is the app's own primary when it set one.
-	if (colors.primaryText === stock.primaryText) {
-		merged.primaryText = contrastColor(merged.primary ?? palette.button);
+	if (colors.textOnPrimary === stock.textOnPrimary) {
+		merged.textOnPrimary = contrastColor(merged.primary ?? palette.button);
 	}
 	return merged as unknown as ConsentThemeColors;
 };
@@ -189,7 +209,6 @@ const mergePalette = function mergePalette(
  * Lay a policy's appearance under a theme. A field the theme moved off
  * {@link defaultConsentTheme} is the app's and wins; every other field takes
  * the policy's value. A palette for one colour scheme leaves the other stock.
- * Cards here are `radius.lg` and buttons `radius.sm`.
  *
  * @param theme - The app's theme, or the stock one.
  * @param appearance - The policy's appearance, if any.
@@ -209,20 +228,14 @@ export const mergePolicyAppearance = function mergePolicyAppearance(
 	}
 	if (
 		appearance.buttonRadius !== undefined &&
-		theme.radius.sm === stock.radius.sm
+		theme.radius.md === stock.radius.md
 	) {
-		radius.sm = appearance.buttonRadius;
+		radius.md = appearance.buttonRadius;
 	}
 	return {
 		...theme,
-		colors: {
-			dark: mergePalette(theme.colors.dark, stock.colors.dark, appearance.dark),
-			light: mergePalette(
-				theme.colors.light,
-				stock.colors.light,
-				appearance.light
-			),
-		},
+		colors: mergePalette(theme.colors, stock.colors, appearance.light),
+		dark: mergePalette(theme.dark, stock.dark, appearance.dark),
 		radius,
 	};
 };

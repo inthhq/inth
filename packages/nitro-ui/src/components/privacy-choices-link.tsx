@@ -189,7 +189,7 @@ export const PrivacyChoicesLink = ({
 			<View layout={{ flexShrink: 1 }}>
 				<Text
 					color={colors.text}
-					fontSize={theme.typography.bodySize}
+					fontSize={theme.typography.fontSize.base}
 					fontWeight="semibold"
 				>
 					{label}

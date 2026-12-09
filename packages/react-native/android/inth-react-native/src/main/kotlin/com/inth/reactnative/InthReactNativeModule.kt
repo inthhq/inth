@@ -435,6 +435,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 			val application = context.applicationContext as android.app.Application
 			try {
 				InthNativeUi.usePresentation(parsed.presentation)
+				InthNativeUi.useTheme(parsed.themeJson)
 				InthNativeUi.configure(application, context.currentActivity, core, parsed.autoPresent, parsed.privacyPolicyUrl, owner = this, emit = ::publish)
 				followed = core
 				promise.resolve(null)

@@ -532,11 +532,17 @@ public enum InthPayload {
 
     /// Read a `configureAutoPresent` body, the `NativeAutoPresentSettings` shape.
     /// - Returns: The settings, or `nil` when `autoPresent` is not a boolean.
-    public static func autoPresentSettings(_ raw: String) -> (autoPresent: Bool, privacyPolicyURL: String?, presentation: String?)? {
+    public static func autoPresentSettings(_ raw: String) -> (autoPresent: Bool, privacyPolicyURL: String?, presentation: String?, theme: String?)? {
         guard let data = raw.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let autoPresent = object["autoPresent"] as? Bool else { return nil }
-        return (autoPresent, object["privacyPolicyURL"] as? String, presentation(object))
+        return (autoPresent, object["privacyPolicyURL"] as? String, presentation(object), themeJSON(object))
+    }
+
+    private static func themeJSON(_ object: [String: Any]) -> String? {
+        guard let theme = object["theme"] as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: theme, options: [.sortedKeys]) else { return nil }
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// A session screen's `presentation`: the provider's, or `nil` when it set none.

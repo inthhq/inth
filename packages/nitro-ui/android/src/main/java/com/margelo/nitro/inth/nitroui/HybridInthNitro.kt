@@ -328,6 +328,7 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 			}
 			try {
 				InthNativeUi.usePresentation(parsed.presentation)
+				InthNativeUi.useTheme(parsed.themeJson)
 				InthNativeUi.configure(
 					application,
 					InthNitroActivityInitializer.currentActivity,

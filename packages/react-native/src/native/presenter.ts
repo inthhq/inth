@@ -1,4 +1,5 @@
 import type { NativePresentation } from '../protocol/consent-snapshot.model';
+import type { NativeThemePayload } from '../provider/serialize-native-theme';
 import { getNativeInth, getNativeInthEvents } from './get-native-inth';
 
 /** What an open native session shows: the owed prompt or standing settings. */
@@ -64,6 +65,12 @@ export interface NativeAutoPresentSettings {
 	readonly presentation?: NativePresentation;
 	/** The HTTPS privacy policy an automatic prompt links to; `null` while off. */
 	readonly privacyPolicyURL: string | null;
+	/**
+	 * Live runtime theme overlay applied on top of `Info.plist` /
+	 * `AndroidManifest.xml` for Fast Refresh without rebuilding. Absent when
+	 * the app set none.
+	 */
+	readonly theme?: NativeThemePayload;
 }
 
 /** Decode the compact native outcome without trusting a mismatched binary.

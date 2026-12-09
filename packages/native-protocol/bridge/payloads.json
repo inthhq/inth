@@ -34,6 +34,11 @@
 					"nullable": true,
 					"required": true,
 					"type": "string"
+				},
+				"theme": {
+					"nullable": false,
+					"required": false,
+					"type": "object"
 				}
 			}
 		},

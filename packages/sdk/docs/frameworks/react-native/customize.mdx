@@ -4,13 +4,13 @@ description: Theme native Inth consent screens and React Native components from 
 group: frameworks
 ---
 
-The default React Native setup presents native SwiftUI and Compose consent screens. Style them through the Expo plugin's `theme` option or native metadata; React `style` props and CSS affect only React-rendered components. Both renderers share web token names so one theme object maps cleanly across platforms.
+The default React Native setup presents native SwiftUI and Compose consent screens. Style them live at runtime with `<InthProvider theme={...}>`, or bake defaults into the native binary through the Expo plugin's `theme` option or native metadata; React `style` props and CSS affect only React-rendered components. Both renderers share web token names so one theme object maps cleanly across platforms.
 
 ## Choose what to change
 
 | Customization | Approach |
 | --- | --- |
-| Colors, radii, spacing, and typography | Share one theme object across the Expo plugin `theme` option and `createConsentTheme`, or write bare native metadata. |
+| Colors, radii, spacing, and typography | Share one theme object across `<InthProvider theme={...}>`, the Expo plugin `theme` option, and `createConsentTheme`, or write bare native metadata. |
 | Single screen part (such as decision buttons) | Set `slots` on the theme object. |
 | App name and logo | Configure native `brand` settings. |
 | Full page or card | Set `presentation` on the Expo theme, `InthProvider` or `ConsentBanner`. |
@@ -45,7 +45,28 @@ In Expo, store your theme in a JSON file so Node reads it in `app.config.ts` and
 }
 ```
 
-Pass the object to the Expo config plugin `theme` option so prebuild writes `Info.plist` and `AndroidManifest.xml`:
+Pass the object to `<InthProvider theme={consentTheme}>` to apply theme changes live to the native SwiftUI and Compose screens during Fast Refresh without rebuilding the native binary:
+
+{/* example: fragment */}
+
+```tsx title="src/app.tsx"
+import { InthProvider } from '@inth/react-native';
+
+import consentTheme from './inth/consent-theme.json';
+
+export function App() {
+	return (
+		<InthProvider
+			privacyPolicyUrl="https://example.com/privacy"
+			theme={consentTheme}
+		>
+			<Root />
+		</InthProvider>
+	);
+}
+```
+
+Pass the same object to the Expo config plugin `theme` option so prebuild bakes the same defaults into `Info.plist` and `AndroidManifest.xml` for cold-start native prompts before JavaScript mounts:
 
 <include src="../../shared/examples/expo-dev/expo-theme.mdx" />
 
@@ -55,7 +76,7 @@ Pass the same object to `createConsentTheme` for `ConsentBanner` and `ConsentPre
 
 Type the object with `ConsentThemeOptions` from `@inth/react-native`. Each renderer reads its supported keys and ignores the other renderer's keys (`motion`, `fontWeight`, `lineHeight`, and `border` are React-only; `slots`, `brand`, `branding`, `canvas`, `surfaceMuted`, `decision`, and `textOnDecision` are native-only). Prebuild still fails on invalid native values (such as `hsl()`) or unsupported web fields (`shadows`).
 
-Any color in `colors` applies in both appearances unless overridden in `dark`. Rebuild the native binary after theme edits and verify light mode, dark mode, and large text. See [Theme the native screens](/docs/frameworks/react-native/expo#theme-the-native-screens).
+Any color in `colors` applies in both appearances unless overridden in `dark`. Runtime updates via `<InthProvider theme={...}>` overlay the build-time theme immediately (passing `undefined` or unmounting restores the build-time values); rebuild the native binary once your defaults are final so cold-start prompts match, and verify light mode, dark mode, and large text. See [Theme the native screens](/docs/frameworks/react-native/expo#theme-the-native-screens).
 
 ## Set theme values in a bare app
 

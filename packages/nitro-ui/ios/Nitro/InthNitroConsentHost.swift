@@ -86,6 +86,13 @@ final class InthNitroConsentHost {
         }
     }
 
+    /// Apply the provider's runtime `theme` overlay JSON on top of the `Info.plist` theme so
+    /// Fast Refresh updates the native SwiftUI consent screens immediately without rebuilding.
+    /// `nil` clears the runtime overlay and restores the build-time theme.
+    static func useTheme(_ json: String?) {
+        ConsentTheme.runtimeOverlayJSON = json
+    }
+
     func configure(autoPresent: Bool, privacyPolicyURL: String?) throws {
         guard let core = Inth.current else { throw HostError.noCore }
         do {

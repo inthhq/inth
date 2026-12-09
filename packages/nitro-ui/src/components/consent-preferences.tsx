@@ -119,7 +119,7 @@ const SessionObjectionRow = ({
 				padding: theme.spacing.md,
 			}}
 			style={{
-				background: colors.surface,
+				background: colors.surfaceHover,
 				borderColor: colors.border,
 				cornerRadius: theme.radius.md,
 			}}
@@ -127,7 +127,7 @@ const SessionObjectionRow = ({
 			<View layout={{ flex: 1, gap: 4 }}>
 				<Text
 					color={colors.text}
-					fontSize={theme.typography.headingSize}
+					fontSize={theme.typography.fontSize.base}
 					fontWeight="semibold"
 				>
 					{category.title}
@@ -135,7 +135,7 @@ const SessionObjectionRow = ({
 				{category.description === '' ? null : (
 					<Text
 						color={colors.textMuted}
-						fontSize={theme.typography.captionSize}
+						fontSize={theme.typography.fontSize.sm}
 					>
 						{category.description}
 					</Text>
@@ -203,7 +203,7 @@ const SessionCategoryRow = ({
 				padding: theme.spacing.md,
 			}}
 			style={{
-				background: colors.surface,
+				background: colors.surfaceHover,
 				borderColor: colors.border,
 				cornerRadius: theme.radius.md,
 			}}
@@ -219,7 +219,7 @@ const SessionCategoryRow = ({
 				<View layout={{ flex: 1, gap: 4 }}>
 					<Text
 						color={colors.text}
-						fontSize={theme.typography.headingSize}
+						fontSize={theme.typography.fontSize.base}
 						fontWeight="semibold"
 					>
 						{category.title}
@@ -227,7 +227,7 @@ const SessionCategoryRow = ({
 					{category.description === '' ? null : (
 						<Text
 							color={colors.textMuted}
-							fontSize={theme.typography.captionSize}
+							fontSize={theme.typography.fontSize.sm}
 						>
 							{category.description}
 						</Text>
@@ -258,14 +258,14 @@ const SessionCategoryRow = ({
 					<View layout={{ flex: 1, gap: 2 }}>
 						<Text
 							color={colors.text}
-							fontSize={theme.typography.bodySize}
+							fontSize={theme.typography.fontSize.base}
 						>
 							{vendor.name}
 						</Text>
 						{vendor.purpose === '' ? null : (
 							<Text
 								color={colors.textMuted}
-								fontSize={theme.typography.captionSize}
+								fontSize={theme.typography.fontSize.sm}
 							>
 								{vendor.purpose}
 							</Text>
@@ -313,7 +313,7 @@ const SessionRightRow = ({
 			padding: theme.spacing.md,
 		}}
 		style={{
-			background: colors.surface,
+			background: colors.surfaceHover,
 			borderColor: colors.border,
 			cornerRadius: theme.radius.md,
 		}}
@@ -321,7 +321,7 @@ const SessionRightRow = ({
 		<View layout={{ gap: 4 }}>
 			<Text
 				color={colors.text}
-				fontSize={theme.typography.headingSize}
+				fontSize={theme.typography.fontSize.base}
 				fontWeight="semibold"
 			>
 				{right.title}
@@ -329,7 +329,7 @@ const SessionRightRow = ({
 			{right.description === '' ? null : (
 				<Text
 					color={colors.textMuted}
-					fontSize={theme.typography.captionSize}
+					fontSize={theme.typography.fontSize.sm}
 				>
 					{right.description}
 				</Text>
@@ -361,7 +361,7 @@ const SessionRightRow = ({
 			<View layout={{ gap: theme.spacing.xs }}>
 				<Text
 					color={colors.text}
-					fontSize={theme.typography.bodySize}
+					fontSize={theme.typography.fontSize.base}
 					fontWeight="semibold"
 				>
 					{copy.confirmTitle}
@@ -369,7 +369,7 @@ const SessionRightRow = ({
 				{copy.confirmDescription === '' ? null : (
 					<Text
 						color={colors.textMuted}
-						fontSize={theme.typography.captionSize}
+						fontSize={theme.typography.fontSize.sm}
 					>
 						{copy.confirmDescription}
 					</Text>
@@ -443,7 +443,7 @@ const SessionPreferencesLink = ({
 		return (
 			<Text
 				color={colors.textMuted}
-				fontSize={theme.typography.captionSize}
+				fontSize={theme.typography.fontSize.sm}
 			>
 				{controlLabel(text, control)}
 			</Text>
@@ -589,7 +589,7 @@ const ConsentSessionPreferences = ({
 	return (
 		<View
 			layout={{ flex: 1 }}
-			style={{ background: colors.background }}
+			style={{ background: colors.surface }}
 		>
 			<ScrollView
 				contentInsetAdjustmentBehavior="never"
@@ -605,21 +605,21 @@ const ConsentSessionPreferences = ({
 				>
 					<Text
 						color={colors.text}
-						fontSize={theme.typography.titleSize}
+						fontSize={theme.typography.fontSize.lg}
 						fontWeight="bold"
 					>
 						{uiText(text, 'dialog.title')}
 					</Text>
 					<Text
 						color={colors.textMuted}
-						fontSize={theme.typography.bodySize}
+						fontSize={theme.typography.fontSize.base}
 					>
 						{uiText(text, 'dialog.intro')}
 					</Text>
 					{failure === null || failure === '' ? null : (
 						<Text
-							color={colors.error}
-							fontSize={theme.typography.captionSize}
+							color={colors.textMuted}
+							fontSize={theme.typography.fontSize.sm}
 						>
 							{failure}
 						</Text>
@@ -627,7 +627,7 @@ const ConsentSessionPreferences = ({
 					{headed ? (
 						<Text
 							color={colors.text}
-							fontSize={theme.typography.headingSize}
+							fontSize={theme.typography.fontSize.base}
 							fontWeight="bold"
 						>
 							{uiText(text, 'dialog.heading.rights')}
@@ -658,7 +658,7 @@ const ConsentSessionPreferences = ({
 					{headed ? (
 						<Text
 							color={colors.text}
-							fontSize={theme.typography.headingSize}
+							fontSize={theme.typography.fontSize.base}
 							fontWeight="bold"
 						>
 							{uiText(text, 'dialog.heading.choices')}
@@ -708,7 +708,7 @@ const ConsentSessionPreferences = ({
 					paddingTop: theme.spacing.md,
 				}}
 				style={{
-					background: colors.background,
+					background: colors.surface,
 					borderColor: colors.border,
 				}}
 			>
@@ -859,7 +859,7 @@ export const ConsentPreferences = ({
 	return (
 		<View
 			layout={{ flex: 1 }}
-			style={{ background: colors.background }}
+			style={{ background: colors.surface }}
 		>
 			<ScrollView
 				contentInsetAdjustmentBehavior="never"
@@ -875,21 +875,21 @@ export const ConsentPreferences = ({
 				>
 					<Text
 						color={colors.text}
-						fontSize={theme.typography.titleSize}
+						fontSize={theme.typography.fontSize.lg}
 						fontWeight="bold"
 					>
 						{copy.dialogTitle}
 					</Text>
 					<Text
 						color={colors.textMuted}
-						fontSize={theme.typography.bodySize}
+						fontSize={theme.typography.fontSize.base}
 					>
 						{copy.dialogDescription}
 					</Text>
 					{errorMessage === null ? null : (
 						<Text
-							color={colors.error}
-							fontSize={theme.typography.captionSize}
+							color={colors.textMuted}
+							fontSize={theme.typography.fontSize.sm}
 						>
 							{errorMessage}
 						</Text>
@@ -911,7 +911,7 @@ export const ConsentPreferences = ({
 										padding: theme.spacing.md,
 									}}
 									style={{
-										background: colors.surface,
+										background: colors.surfaceHover,
 										borderColor: colors.border,
 										cornerRadius: theme.radius.md,
 									}}
@@ -919,14 +919,14 @@ export const ConsentPreferences = ({
 									<View layout={{ flex: 1, gap: 4 }}>
 										<Text
 											color={colors.text}
-											fontSize={theme.typography.headingSize}
+											fontSize={theme.typography.fontSize.base}
 											fontWeight="semibold"
 										>
 											{categoryCopy.title}
 										</Text>
 										<Text
 											color={colors.textMuted}
-											fontSize={theme.typography.captionSize}
+											fontSize={theme.typography.fontSize.sm}
 										>
 											{categoryCopy.description}
 										</Text>
@@ -966,7 +966,7 @@ export const ConsentPreferences = ({
 					paddingTop: theme.spacing.md,
 				}}
 				style={{
-					background: colors.background,
+					background: colors.surface,
 					borderColor: colors.border,
 				}}
 			>

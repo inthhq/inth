@@ -334,6 +334,7 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
             }
             do {
                 InthNitroConsentHost.usePresentation(parsed.presentation)
+                InthNitroConsentHost.useTheme(parsed.theme)
                 try self.host().configure(autoPresent: parsed.autoPresent, privacyPolicyURL: parsed.privacyPolicyURL)
                 self.followed = Inth.current.map(ObjectIdentifier.init)
                 promise.resolve()

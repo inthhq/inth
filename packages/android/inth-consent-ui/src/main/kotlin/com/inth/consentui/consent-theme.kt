@@ -10,6 +10,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
@@ -19,6 +22,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.floatOrNull
 import kotlin.math.max
 import kotlin.math.min
 
@@ -507,6 +516,154 @@ data class ConsentTheme(
         )
     }
 
+    /**
+     * Apply a runtime `ConsentThemeOptions` JSON payload over this theme. Unreadable fields keep
+     * the existing value; a theme never half-applies. Resources are resolved against [context].
+     */
+    fun applyingRuntimeTheme(json: String?, context: Context): ConsentTheme {
+        if (json.isNullOrBlank()) return this
+        val root = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return this
+        return applyingRuntimeTheme(root, context)
+    }
+
+    internal fun applyingRuntimeTheme(root: JsonObject, context: Context): ConsentTheme {
+        fun stringOf(element: JsonElement?): String? =
+            (element as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+
+        fun singleHex(element: JsonElement?): Int? {
+            val text = stringOf(element)?.takeIf { !it.contains(",") } ?: return null
+            return ConsentThemeColor.parse(text)?.light
+        }
+
+        fun numberOf(element: JsonElement?, positive: Boolean = false): Float? {
+            val primitive = element as? JsonPrimitive ?: return null
+            val number = if (primitive.isString) primitive.content.trim().toFloatOrNull()
+            else primitive.takeIf { it.booleanOrNull == null }?.floatOrNull
+            return number?.takeIf { it.isFinite() && if (positive) it > 0f else it >= 0f }
+        }
+
+        fun dpOf(element: JsonElement?): Dp? = numberOf(element)?.dp
+        fun spOf(element: JsonElement?): TextUnit? = numberOf(element, positive = true)?.sp
+
+        fun resourceId(name: String?, type: String): Int? =
+            name?.let { context.resources.getIdentifier(it.removePrefix("@$type/"), type, context.packageName) }
+                ?.takeIf { it != 0 }
+
+        fun fontName(element: JsonElement?): String? =
+            stringOf(element) ?: (element as? JsonObject)?.let { stringOf(it["android"]) }
+
+        fun slotColor(element: JsonElement?, existing: ConsentThemeColor?): ConsentThemeColor? {
+            stringOf(element)?.let { return ConsentThemeColor.parse(it) }
+            val pair = element as? JsonObject ?: return null
+            val light = singleHex(pair["light"])
+            val dark = singleHex(pair["dark"])
+            return when {
+                light != null -> ConsentThemeColor(light, dark ?: light)
+                dark != null && existing != null -> ConsentThemeColor(existing.light, dark)
+                else -> null
+            }
+        }
+
+        val lightMap = root["colors"] as? JsonObject
+        val darkMap = root["dark"] as? JsonObject
+        fun applyColor(key: String, current: ConsentThemeColor): ConsentThemeColor {
+            val light = singleHex(lightMap?.get(key))
+            val dark = singleHex(darkMap?.get(key))
+            return when {
+                light != null -> ConsentThemeColor(light, dark ?: light)
+                dark != null -> ConsentThemeColor(current.light, dark)
+                else -> current
+            }
+        }
+
+        val c = colors
+        val radiusObj = root["radius"] as? JsonObject
+        val spacingObj = root["spacing"] as? JsonObject
+        val typoObj = root["typography"] as? JsonObject
+        val fontSizeObj = typoObj?.get("fontSize") as? JsonObject
+
+        val headlineFont = when (val name = fontName(typoObj?.get("headlineFont"))) {
+            null -> typography.headlineFont
+            else -> when (name.lowercase()) {
+                "serif" -> HeadlineFont.Serif
+                "sans", "sans-serif", "sansserif", "system", "rounded" -> HeadlineFont.SansSerif
+                else -> resourceId(name, "font")?.let { HeadlineFont.Custom(FontFamily(Font(it))) } ?: typography.headlineFont
+            }
+        }
+        val bodyFont = resourceId(fontName(typoObj?.get("fontFamily")), "font")?.let { FontFamily(Font(it)) } ?: typography.fontFamily
+
+        val slotsObj = root["slots"] as? JsonObject
+        val nextSlots = slots.toMutableMap()
+        if (slotsObj != null) {
+            for (slot in Slot.entries) {
+                val spec = slotsObj[slot.key] as? JsonObject ?: continue
+                val currentSlot = slot(slot)
+                val updated = currentSlot.copy(
+                    color = slotColor(spec["color"], currentSlot.color) ?: currentSlot.color,
+                    backgroundColor = slotColor(spec["backgroundColor"], currentSlot.backgroundColor) ?: currentSlot.backgroundColor,
+                    borderRadius = dpOf(spec["borderRadius"]) ?: currentSlot.borderRadius,
+                    fontSize = spOf(spec["fontSize"]) ?: currentSlot.fontSize,
+                )
+                if (updated != SlotStyle()) nextSlots[slot] = updated
+            }
+        }
+
+        val brandObj = root["brand"] as? JsonObject
+        val brandName = stringOf(brandObj?.get("name")) ?: brand.name
+        val brandMark = resourceId(stringOf(brandObj?.get("mark")), "drawable") ?: brand.markResId
+        val brandHidden = (brandObj?.get("hidden") as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: brand.hidden
+
+        val nextPresentation = stringOf(root["presentation"])?.let(Presentation::of)
+            ?: stringOf(root["firstLayer"])?.let(Presentation::ofFirstLayer)
+            ?: presentation
+        val nextAppearance = stringOf(root["appearance"])?.let { value ->
+            Appearance.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        } ?: appearance
+        val nextSavePlacement = stringOf(root["savePlacement"])?.let { value ->
+            SavePlacement.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        } ?: savePlacement
+
+        return copy(
+            colors = Colors(
+                canvas = applyColor("canvas", c.canvas),
+                surface = applyColor("surface", c.surface),
+                surfaceMuted = applyColor("surfaceMuted", c.surfaceMuted),
+                text = applyColor("text", c.text),
+                textMuted = applyColor("textMuted", c.textMuted),
+                primary = applyColor("primary", c.primary),
+                textOnPrimary = applyColor("textOnPrimary", c.textOnPrimary),
+                decision = applyColor("decision", c.decision),
+                textOnDecision = applyColor("textOnDecision", c.textOnDecision),
+            ),
+            radius = Radius(
+                sm = dpOf(radiusObj?.get("sm")) ?: radius.sm,
+                md = dpOf(radiusObj?.get("md")) ?: radius.md,
+                lg = dpOf(radiusObj?.get("lg")) ?: radius.lg,
+            ),
+            spacing = Spacing(
+                xs = dpOf(spacingObj?.get("xs")) ?: spacing.xs,
+                sm = dpOf(spacingObj?.get("sm")) ?: spacing.sm,
+                md = dpOf(spacingObj?.get("md")) ?: spacing.md,
+                lg = dpOf(spacingObj?.get("lg")) ?: spacing.lg,
+                xl = dpOf(spacingObj?.get("xl")) ?: spacing.xl,
+            ),
+            typography = Typography(
+                fontFamily = bodyFont,
+                headlineFont = headlineFont,
+                fontSize = FontSize(
+                    sm = spOf(fontSizeObj?.get("sm")) ?: typography.fontSize.sm,
+                    base = spOf(fontSizeObj?.get("base")) ?: typography.fontSize.base,
+                    lg = spOf(fontSizeObj?.get("lg")) ?: typography.fontSize.lg,
+                ),
+            ),
+            slots = nextSlots,
+            brand = Brand(name = brandName, markResId = brandMark, hidden = brandHidden),
+            presentation = nextPresentation,
+            appearance = nextAppearance,
+            savePlacement = nextSavePlacement,
+        )
+    }
+
     /** The Material scheme the screens are built on. Anything Material draws takes these. */
     @Composable @ReadOnlyComposable
     fun colorScheme(): ColorScheme {
@@ -706,13 +863,35 @@ data class ConsentTheme(
         /** The theme hosts that present without passing one get. Set it once at launch. */
         @Volatile var current: ConsentTheme? = null
 
-        /** [current] with the application's manifest `<meta-data>` applied over it. */
+        /**
+         * Live runtime theme overlay JSON applied on top of manifest `<meta-data>` (such as from
+         * React Native or NitroUI `<InthProvider theme={...}>`), so Fast Refresh updates native
+         * Compose screens immediately without rebuilding. `null` restores the build-time theme.
+         */
+        @Volatile private var runtimeOverlayJson: String? = null
+        @Volatile private var runtimeOverlayObject: JsonObject? = null
+        internal var runtimeOverlayVersion by mutableIntStateOf(0)
+            private set
+
+        /** Set or clear (`null`) the live runtime theme overlay. */
+        fun setRuntimeOverlay(json: String?) {
+            if (json == runtimeOverlayJson) return
+            runtimeOverlayJson = json
+            runtimeOverlayObject = json?.let {
+                runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull()
+            }
+            runtimeOverlayVersion += 1
+        }
+
+        /** [current] with manifest `<meta-data>` and any runtime overlay applied over it. */
         fun resolve(context: Context): ConsentTheme {
-            val application = context.applicationContext
+            val application = context.applicationContext ?: context
             val bundle = runCatching {
                 application.packageManager.getApplicationInfo(application.packageName, PackageManager.GET_META_DATA).metaData
             }.getOrNull()
-            return (current ?: default).applying(bundle, application)
+            val buildTime = (current ?: default).applying(bundle, application)
+            val overlay = runtimeOverlayObject ?: return buildTime
+            return buildTime.applyingRuntimeTheme(overlay, application)
         }
     }
 }

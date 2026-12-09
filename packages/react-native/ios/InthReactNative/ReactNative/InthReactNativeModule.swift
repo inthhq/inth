@@ -423,6 +423,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
             guard let self else { return }
             do {
                 InthConsentHost.usePresentation(parsed.presentation)
+                InthConsentHost.useTheme(parsed.theme)
                 try self.host().configure(autoPresent: parsed.autoPresent, privacyPolicyURL: parsed.privacyPolicyURL)
                 self.followed = Inth.current.map(ObjectIdentifier.init)
                 resolve(nil)
