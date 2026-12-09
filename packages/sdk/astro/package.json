@@ -187,7 +187,6 @@
 	},
 	"peerDependencies": {
 		"@inth/react": "workspace:^",
-		"@inth/solid": "workspace:^",
 		"@inth/svelte": "workspace:^",
 		"@inth/vue": "workspace:^",
 		"@solidjs/web": "^2.0.0",
@@ -203,9 +202,6 @@
 			"optional": true
 		},
 		"@inth/react": {
-			"optional": true
-		},
-		"@inth/solid": {
 			"optional": true
 		},
 		"@solidjs/web": {
