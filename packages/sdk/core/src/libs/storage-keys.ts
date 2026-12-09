@@ -340,3 +340,22 @@ export const v4CookieSubjectOf = function v4CookieSubjectOf(
  */
 export const STORED_NAMES_CHECK =
 	'function(n){try{if(document.cookie.split("; ").some(function(c){return n.some(function(k){if(c.indexOf(k+"=")!==0)return false;var v=c.slice(k.length+1);return v.length>0&&(!/^v(=|%3D)4(&|%26)/.test(v)||/(&|%26)t(=|%3D)\\w/.test(v.replace(/(&|%26)s(=|%3D).*$/,"")))})}))return true}catch(e){}try{return n.some(function(k){var v=localStorage.getItem(k);return v!==null&&v!==""&&(!(/^\\s*\\{/.test(v)&&/"v"\\s*:\\s*4(?=[,}\\s])/.test(v))||/"decisions"\\s*:\\s*\\{\\s*"/.test(v))})}catch(e){return false}}';
+
+/**
+ * ES5 source of a function expression that returns whether the outbox
+ * holds an act the record may not hold yet: a shared document
+ * ({@link OUTBOX_V2_KEY}), a per-tab document (`${OUTBOX_V2_KEY}:<tab>`,
+ * without Web Locks) or a tab's pending key (`${OUTBOX_V2_KEY}-pending:<tab>`)
+ * that lists at least one act, or the same under {@link TEST_OUTBOX_V2_KEY}.
+ *
+ * A page that unloads after the engine queued a choice but before it wrote
+ * the record leaves the choice only there. The static banner's reveal
+ * script steps aside when this returns true, so the engine loads at once
+ * and applies the act. The outbox key never follows `storageKey`.
+ *
+ * Only the static banner uses it. A match the engine then drops (another
+ * property's act, or one a clear dropped) costs only the fast static
+ * paint: the engine renders its own banner. A document a clear left with
+ * no acts does not match.
+ */
+export const UNSETTLED_OUTBOX_CHECK = `function(){try{var s=localStorage,b=${JSON.stringify([OUTBOX_V2_KEY, TEST_OUTBOX_V2_KEY])},i,j,k,v;for(i=0;i<s.length;i++){k=s.key(i);if(k===null)continue;for(j=0;j<b.length;j++){if(k===b[j]||k.indexOf(b[j]+":")===0||k.indexOf(b[j]+"-pending:")===0){v=s.getItem(k);if(v&&/"acts"\\s*:\\s*\\[\\s*\\{/.test(v))return true}}}}catch(e){}return false}`;

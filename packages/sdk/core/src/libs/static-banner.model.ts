@@ -19,7 +19,7 @@ import {
 	STATIC_BANNER_ATTR,
 	STATIC_BANNER_STATE_KEY,
 } from './page-globals';
-import { STORED_NAMES_CHECK } from './storage-keys';
+import { STORED_NAMES_CHECK, UNSETTLED_OUTBOX_CHECK } from './storage-keys';
 
 export { STATIC_BANNER_ATTR };
 
@@ -110,8 +110,8 @@ export interface V3StaticBannerKey {
  * Source of the inline script that follows a schema-3 static banner.
  * Shows the banner when the prefetched schema-3 `/v1/consent/init` answers
  * with the same policy hash, wording language, wording templateSet and
- * branding, and nothing is stored under the consent storage keys; otherwise
- * removes it.
+ * branding, nothing is stored under the consent storage keys and the
+ * outbox holds no act (`UNSETTLED_OUTBOX_CHECK`); otherwise removes it.
  *
  * @internal
  */
@@ -126,14 +126,15 @@ export const buildV3StaticBannerScript = function buildV3StaticBannerScript(
 		l: key.language,
 		t: key.templateSet,
 	});
-	return `(function(w,d,p){var e=d.currentScript,b=e&&e.previousElementSibling,m,k,o,H=${STORED_NAMES_CHECK};function M(u,i){var h=w['${STATIC_BANNER_STATE_KEY}'];if(typeof h==='function')h(u,i);else w['${STATIC_BANNER_STATE_KEY}']={s:u,i:i}}function x(){b&&b.parentNode&&b.parentNode.removeChild(b);M('rejected')}function s(){return H(p.k)}if(!b||!b.hasAttribute('${STATIC_BANNER_ATTR}'))b=d.querySelector('[${STATIC_BANNER_ATTR}]');if(!b)return;if(s())return x();m=w['${PREFETCH_WINDOW_KEY}'];for(k in m)if(o){o=0;break}else o=m[k];if(!o)return x();o.promise.then(function(r){var i=r&&r.init,q=i&&i.policy,g=i&&i.wording,c=false;try{c=w.navigator&&w.navigator.globalPrivacyControl===true}catch{}if(b.parentNode&&i&&i.schema===3&&q&&q.hash===p.f&&!(c&&q.signals&&q.signals.length)&&g&&g.language===p.l&&g.templateSet===p.t&&(i.branding||'inth')===(p.b||'inth')&&!s()){b.hidden=false;b.setAttribute('data-inth-visible','true');M('matched',i)}else x()},x)})(window,document,${config})`;
+	return `(function(w,d,p){var e=d.currentScript,b=e&&e.previousElementSibling,m,k,o,H=${STORED_NAMES_CHECK},O=${UNSETTLED_OUTBOX_CHECK};function M(u,i){var h=w['${STATIC_BANNER_STATE_KEY}'];if(typeof h==='function')h(u,i);else w['${STATIC_BANNER_STATE_KEY}']={s:u,i:i}}function x(){b&&b.parentNode&&b.parentNode.removeChild(b);M('rejected')}function s(){return H(p.k)||O()}if(!b||!b.hasAttribute('${STATIC_BANNER_ATTR}'))b=d.querySelector('[${STATIC_BANNER_ATTR}]');if(!b)return;if(s())return x();m=w['${PREFETCH_WINDOW_KEY}'];for(k in m)if(o){o=0;break}else o=m[k];if(!o)return x();o.promise.then(function(r){var i=r&&r.init,q=i&&i.policy,g=i&&i.wording,c=false;try{c=w.navigator&&w.navigator.globalPrivacyControl===true}catch{}if(b.parentNode&&i&&i.schema===3&&q&&q.hash===p.f&&!(c&&q.signals&&q.signals.length)&&g&&g.language===p.l&&g.templateSet===p.t&&(i.branding||'inth')===(p.b||'inth')&&!s()){b.hidden=false;b.setAttribute('data-inth-visible','true');M('matched',i)}else x()},x)})(window,document,${config})`;
 };
 
 /**
  * Source of the inline script that follows the static banner. It shows the
  * banner when the page's prefetched `/v1/consent/init` names the banner's policy,
- * presentation, language, branding and copy, and nothing is stored under the consent
- * storage keys; otherwise it removes it. A stored choice removes it before
+ * presentation, language, branding and copy, nothing is stored under the consent
+ * storage keys and the outbox holds no act (`UNSETTLED_OUTBOX_CHECK`);
+ * otherwise it removes it. A stored choice removes it before
  * `/v1/consent/init` answers, so a returning visitor never sees it. An
  * answer whose policy has a `surface` but no presentation fingerprint is
  * incomplete: the client reader rejects it, so the banner goes too.
@@ -160,5 +161,5 @@ export const buildStaticBannerScript = function buildStaticBannerScript(
 		p: key.presentation ?? null,
 		x: COPY_PATHS,
 	});
-	return `(function(w,d,p){var e=d.currentScript,b=e&&e.previousElementSibling,m,k,o,H=${STORED_NAMES_CHECK},U=${SURFACE_LAYOUT_CHECK};function x(){b&&b.parentNode&&b.parentNode.removeChild(b)}function s(){return H(p.k)}function h(t){var v=p.x.map(function(a){var g=t&&t[a[0]],y=g&&g[a[1]];return typeof y==='string'?y:''}).join('\\n'),n=2166136261,i;for(i=0;i<v.length;i++)n=Math.imul(n^v.charCodeAt(i),16777619)>>>0;return n}if(!b||!b.hasAttribute('${STATIC_BANNER_ATTR}'))return;if(s())return x();m=w['${PREFETCH_WINDOW_KEY}'];for(k in m)if(o){o=0;break}else o=m[k];if(!o)return x();o.promise.then(function(r){var i=r&&r.init,q=i&&i.policyResolution,t=i&&i.translations;if(b.parentNode&&q&&q.status==='matched'&&q.fingerprints&&q.fingerprints.policy===p.f&&(q.fingerprints.presentation||null)===p.p&&!(!q.fingerprints.presentation&&U(q.policy))&&t&&t.language===p.l&&(i.branding||null)===p.b&&!i.gvl&&!i.gvlReference&&!(i.vendors&&i.vendors.length)&&!(i.customVendors&&i.customVendors.length)&&h(t.translations)===p.c&&!s())b.hidden=false;else x()},x)})(window,document,${config})`;
+	return `(function(w,d,p){var e=d.currentScript,b=e&&e.previousElementSibling,m,k,o,H=${STORED_NAMES_CHECK},O=${UNSETTLED_OUTBOX_CHECK},U=${SURFACE_LAYOUT_CHECK};function x(){b&&b.parentNode&&b.parentNode.removeChild(b)}function s(){return H(p.k)||O()}function h(t){var v=p.x.map(function(a){var g=t&&t[a[0]],y=g&&g[a[1]];return typeof y==='string'?y:''}).join('\\n'),n=2166136261,i;for(i=0;i<v.length;i++)n=Math.imul(n^v.charCodeAt(i),16777619)>>>0;return n}if(!b||!b.hasAttribute('${STATIC_BANNER_ATTR}'))return;if(s())return x();m=w['${PREFETCH_WINDOW_KEY}'];for(k in m)if(o){o=0;break}else o=m[k];if(!o)return x();o.promise.then(function(r){var i=r&&r.init,q=i&&i.policyResolution,t=i&&i.translations;if(b.parentNode&&q&&q.status==='matched'&&q.fingerprints&&q.fingerprints.policy===p.f&&(q.fingerprints.presentation||null)===p.p&&!(!q.fingerprints.presentation&&U(q.policy))&&t&&t.language===p.l&&(i.branding||null)===p.b&&!i.gvl&&!i.gvlReference&&!(i.vendors&&i.vendors.length)&&!(i.customVendors&&i.customVendors.length)&&h(t.translations)===p.c&&!s())b.hidden=false;else x()},x)})(window,document,${config})`;
 };
