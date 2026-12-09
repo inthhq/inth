@@ -53,10 +53,14 @@ export const releaseIgnore = [
   ),
 ];
 
+const publishRepo = "inthhq/inth";
+
 export const createRelease = (
   cwd = fileURLToPath(new URL("../../../", import.meta.url))
-) =>
-  tegami({
+) => {
+  const targetRepo = process.env.GITHUB_REPOSITORY || publishRepo;
+  const isPublishRepo = targetRepo === publishRepo;
+  return tegami({
     cwd,
     groups: {
       inth: { npm: { distTag: "latest" }, syncBump: true, syncGitTag: true },
@@ -73,9 +77,15 @@ export const createRelease = (
         : undefined,
     plugins: [
       nativeRelease,
-      github({ repo: "inthhq/inth", versionPr: { base: "main" } }),
+      github({
+        createTags: isPublishRepo,
+        release: isPublishRepo,
+        repo: targetRepo,
+        versionPr: isPublishRepo ? false : { base: "main" },
+      }),
     ],
   });
+};
 
 if (import.meta.main) {
   const release = createRelease();

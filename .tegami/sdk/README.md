@@ -30,7 +30,7 @@ All eleven packages already exist on npm from the `0.0.0-alpha.0` publish, so tr
    gh variable set SDK_RELEASE_ENABLED --body true --repo inthhq/inth
    ```
 
-4. Run **Release SDK** from the Actions tab on `main`. Because `.tegami/sdk/publish-lock.yaml` has `1.0.0` pending, `pnpm tegami:sdk release` publishes all eleven packages to `latest` with provenance, creates and pushes `sdk@1.0.0`, and creates that GitHub release.
+4. Run **Release SDK** from the Actions tab on `main`. Because `.tegami/sdk/publish-lock.yaml` has `1.0.0` pending, `pnpm tegami:sdk publish` publishes the public packages to `latest` with provenance, creates and pushes `sdk@1.0.0`, and creates that GitHub release.
 
    If a run fails partway, use **Re-run failed jobs** on that run. It builds the same commit and skips the versions already on npm. A new run would build whatever `main` is by then.
 
@@ -49,9 +49,9 @@ All eleven packages already exist on npm from the `0.0.0-alpha.0` publish, so tr
    What changed for a site that uses the SDK.
    ```
 
-2. Run **Release SDK** on `main`. Tegami opens or updates a version PR on `tegami/sdk-version-packages`. It moves every SDK package to the next stable version and writes the publish lock.
-3. The version PR's checks wait for approval, because the workflow's token opened it. Select **Approve workflows to run**, wait for the checks to pass, then merge.
-4. Run **Release SDK** again. It publishes the new versions to `latest`, tags `sdk@<version>` and creates a GitHub release. Until every package in the publish lock is on npm and tagged, a run finishes that release and drafts nothing new.
+2. Tegami opens or updates the `Version Packages` PR on `tegami/sdk-version-packages` in the source repository, moving every SDK package to the next stable version and writing the publish lock.
+3. Merge the version PR and mirror to `inthhq/inth` `main`.
+4. **Release SDK** runs on `inthhq/inth` `main` whenever a pending publish lock lands. It builds, packs, publishes the new versions to `latest` with npm provenance, tags `sdk@<version>`, and creates the GitHub release. Pushes without a pending publish lock skip the build and publish steps.
 
 ## Connect trusted publishing
 
