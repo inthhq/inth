@@ -36,6 +36,7 @@ internal object VendorNames {
 	const val BRANCH_ATTRIBUTION_LEVEL = "io.branch.referral.Defines\$BranchAttributionLevel"
 	const val SINGULAR = "com.singular.sdk.Singular"
 	const val SINGULAR_CONFIG = "com.singular.sdk.SingularConfig"
+	const val POSTHOG = "com.posthog.PostHog"
 }
 
 /** Finds a vendor class by name, or answers `null` when the app does not include it. */
@@ -89,6 +90,7 @@ internal val AutomaticIntegration.vendorName: String
 		AutomaticIntegration.ADJUST -> "Adjust"
 		AutomaticIntegration.BRANCH -> "Branch"
 		AutomaticIntegration.SINGULAR -> "Singular"
+		AutomaticIntegration.POSTHOG -> "PostHog"
 	}
 
 /**
@@ -166,6 +168,7 @@ internal class AutomaticIntegrationSession(
 			AutomaticIntegration.ADJUST -> adjust(reflect, eea, onError)
 			AutomaticIntegration.BRANCH -> branch(reflect, eea, onError)
 			AutomaticIntegration.SINGULAR -> singular(reflect, onError)
+			AutomaticIntegration.POSTHOG -> posthog(reflect, onError)
 		}
 	}
 
@@ -334,6 +337,22 @@ internal class AutomaticIntegrationSession(
 			stopAllTracking = { stopAllTracking.call(null) },
 			resumeAllTracking = { resumeAllTracking.call(null) },
 			trackingOptIn = { trackingOptIn.call(null) },
+			onError = onError,
+		)
+	}
+
+	/**
+	 * PostHog: static `PostHog.optIn()` and `PostHog.optOut()`, through
+	 * [PostHogIntegration].
+	 */
+	private fun posthog(reflect: Reflect, onError: (Exception) -> Unit): AutoCloseable {
+		val posthog = reflect.type(VendorNames.POSTHOG)
+		val optIn = reflect.method(posthog, "optIn")
+		val optOut = reflect.method(posthog, "optOut")
+		return PostHogIntegration(
+			core = core,
+			optIn = { optIn.call(null) },
+			optOut = { optOut.call(null) },
 			onError = onError,
 		)
 	}

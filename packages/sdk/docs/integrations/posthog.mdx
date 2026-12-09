@@ -7,7 +7,7 @@ icon: posthog
 group: integrations
 ---
 
-Connect PostHog capture to Inth `analytics` consent on [the web](#web) or in [Swift, Android, React Native, and Expo apps](#mobile). Web setup uses `@inth/integrations/posthog`; mobile helpers ship in `InthApple`, `inth-android`, and `@inth/react-native/integrations`.
+Connect PostHog capture to Inth `analytics` consent on [the web](#web) or in [Swift, Android, React Native, and Expo apps](#mobile). Web setup uses `@inth/integrations/posthog`; mobile helpers ship in `InthApple`, `inth-android`, `@inth/react-native/integrations`, and `@inth/nitro-ui/integrations`.
 
 ## Web
 
@@ -106,8 +106,8 @@ Option caveats:
 `window.posthog` exists before the SDK loads, so check current `analytics` permission from your framework, such as `useConsent('analytics')` in React, before calling `capture`:
 
 ```ts title="src/track-signup.ts"
-export function trackSignupStarted(measurementAllowed: boolean) {
-	if (!measurementAllowed) return;
+export function trackSignupStarted(analyticsAllowed: boolean) {
+	if (!analyticsAllowed) return;
 	window.posthog?.capture('signup_started');
 }
 ```
@@ -165,6 +165,68 @@ The bundled mobile helper keeps your configured PostHog client in sync with Inth
 Set `optOut = true` in native config or `defaultOptIn: false` in React Native. Earlier persisted opt-ins override defaults, so reconcile with Inth on every launch.
 
 Opt-out stops event capture, not remote config or `/flags` requests. If your policy forbids all PostHog traffic before consent, defer constructing the client behind a [native startup gate](/docs/frameworks/react-native/native-behaviour), then connect the helper once created. For Expo, rebuild the native binary; Expo Go does not load Inth's native engine.
+
+### Automatic setup
+
+Inth can drive the native PostHog SDK without manual helper code. At launch, Inth looks up `PostHogSDK.shared` on iOS or `com.posthog.PostHog` on Android at runtime and connects it to the same `PostHogIntegration` helper (`analytics` category). Inth does not link PostHog; if the SDK is missing or unsupported, Inth logs one warning and skips it. Use automatic setup or the manual helper below, not both.
+
+**Expo.** Add `posthog` to `integrations` in `app.json` and run prebuild:
+
+{/* example: fragment */}
+
+```json title="app.json"
+{
+	"plugins": [
+		[
+			"@inth/react-native",
+			{
+				"projectUrl": "https://your-project.inth.app",
+				"integrations": ["posthog"]
+			}
+		]
+	]
+}
+```
+
+Prebuild writes `com.inth.INTEGRATIONS` on Android and `com.inth.integrations` in `Info.plist` on iOS. Keep PostHog initialized with `optOut = true` (native) so capture stays off until Inth connects. Note that `posthog-react-native` creates a JavaScript `PostHog` instance rather than driving the native `PostHogSDK.shared` / `com.posthog.PostHog` singleton; if you use `posthog-react-native` from JavaScript, connect it with [Connect React Native or Expo](#connect-react-native-or-expo) instead.
+
+**iOS (Swift).** Add `.posthog` to `InthAppleConfiguration`:
+
+{/* example: fragment */}
+
+```swift
+var configuration = InthAppleConfiguration(projectURL: "https://your-project.inth.app")
+configuration.automaticIntegrations = [.posthog]
+let core = try InthApple.install(configuration)
+```
+
+In bare React Native on iOS with the native PostHog SDK, list `posthog` in `com.inth.integrations` in `Info.plist`.
+
+**Android (Kotlin).** Add `AutomaticIntegration.POSTHOG` to `NativeConfig`:
+
+{/* example: fragment */}
+
+```kotlin
+InthAndroid.install(
+	this,
+	NativeConfig(
+		projectUrl = "https://your-project.inth.app",
+		automaticIntegrations = setOf(AutomaticIntegration.POSTHOG),
+	),
+)
+```
+
+Or declare it in `AndroidManifest.xml` inside `<application>`:
+
+{/* example: fragment */}
+
+```xml title="AndroidManifest.xml"
+<meta-data
+	android:name="com.inth.INTEGRATIONS"
+	android:value="posthog" />
+```
+
+On Android, Inth connects after `Application.onCreate` returns, once `PostHogAndroid.setup` has run. Consumer R8 rules in `inth-android` keep `com.posthog.PostHog.optIn()` and `optOut()` in minified builds.
 
 ### Connect a Swift app
 

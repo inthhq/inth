@@ -31,6 +31,8 @@ export type {
 	FirebaseAnalyticsConsent,
 	FirebaseAnalyticsOptions,
 } from './connect-firebase-analytics';
+export { connectFirebaseCrashlytics } from './connect-firebase-crashlytics';
+export type { FirebaseCrashlyticsClient } from './connect-firebase-crashlytics';
 export {
 	GOOGLE_CONSENT_MODE_CATEGORIES,
 	GOOGLE_CONSENT_TYPES,
@@ -46,8 +48,12 @@ export { connectMetaAppEvents } from './connect-meta-app-events';
 export type { MetaAppEventsClient } from './connect-meta-app-events';
 export { connectMixpanel } from './connect-mixpanel';
 export type { MixpanelClient } from './connect-mixpanel';
+export { connectOneSignal } from './connect-onesignal';
+export type { OneSignalClient } from './connect-onesignal';
 export { connectPostHog } from './connect-posthog';
 export type { PostHogClient } from './connect-posthog';
+export { connectRevenueCat } from './connect-revenuecat';
+export type { RevenueCatClient } from './connect-revenuecat';
 export { connectRudderStack } from './connect-rudderstack';
 export type {
 	RudderStackCategoryMapping,

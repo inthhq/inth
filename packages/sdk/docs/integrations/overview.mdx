@@ -251,7 +251,8 @@ Bundled mobile helpers ship in `InthApple`, `inth-android`, `@inth/react-native/
 | Service | Mobile support | Guide |
 | --- | --- | --- |
 | Firebase Analytics | Bundled helper for Swift, Kotlin, RN/Expo; sends four Consent Mode v2 signals | [Firebase Analytics](/docs/integrations/firebase-analytics) |
-| PostHog | Bundled capture-permission helper for Swift, Kotlin, RN/Expo | [PostHog](/docs/integrations/posthog#mobile), [EAS setup](/docs/integrations/posthog#apps-set-up-with-the-eas-posthog-integration) |
+| Firebase Crashlytics | Bundled collection helper for Swift, Kotlin, RN/Expo; separate from Firebase Analytics | [Firebase Crashlytics](/docs/integrations/firebase-crashlytics) |
+| PostHog | Automatic native setup and bundled capture-permission helper for Swift, Kotlin, RN/Expo | [PostHog](/docs/integrations/posthog#mobile), [EAS setup](/docs/integrations/posthog#apps-set-up-with-the-eas-posthog-integration) |
 | Expo Observe | React hook toggling Observe upload; device recording continues | [Expo Observe](/docs/integrations/expo-observe) |
 | Mixpanel | Bundled tracking helper for Swift, Kotlin, RN/Expo | [Mixpanel](/docs/integrations/mixpanel-analytics#mobile) |
 | Amplitude Analytics | Bundled opt-out helper for Swift, Kotlin, RN/Expo | [Amplitude](/docs/integrations/amplitude#mobile) |
@@ -266,8 +267,10 @@ Bundled mobile helpers ship in `InthApple`, `inth-android`, `@inth/react-native/
 | Meta App Events | Bundled helper for auto events, advertiser ID, and Limited Data Use | [Meta App Events](/docs/integrations/meta-app-events) |
 | TikTok App Events | Bundled helper for tracking enable/disable, advertiser tracking, and Limited Data Use | [TikTok App Events](/docs/integrations/tiktok-app-events) |
 | Braze | Bundled helper for enable, disable, and DMA consent attributes | [Braze](/docs/integrations/braze) |
+| OneSignal | Bundled privacy consent helper (`setConsentRequired` / `setConsentGiven`) | [OneSignal](/docs/integrations/onesignal) |
 | Branch | Bundled helper for attribution level and DMA; deep links keep working | [Branch](/docs/integrations/branch) |
 | Singular | Bundled helper starting on first grant, then stop, resume, and data-sharing limits | [Singular](/docs/integrations/singular) |
+| RevenueCat | Bundled attribution and device identifier helper; core purchases stay ungated | [RevenueCat](/docs/integrations/revenuecat) |
 | Other analytics SDKs | App-owned wiring with native subscriptions or React hooks | [Native startup gates](/docs/frameworks/react-native/native-behaviour) |
 | IAB-aware ad SDKs | Native TCF and Additional Consent signals plus vendor/purpose gates | Mobile IAB for [Swift](/docs/frameworks/swift/iab), [Android](/docs/frameworks/android/iab), or [React Native](/docs/frameworks/react-native/iab) |
 | Web pixels and tags | Browser-only helpers; use the vendor's mobile SDK instead | [Custom integrations](/docs/integrations/building-integrations) |

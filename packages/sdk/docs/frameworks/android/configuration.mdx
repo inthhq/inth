@@ -117,7 +117,7 @@ Add `xmlns:tools="http://schemas.android.com/tools"` to the manifest root. Disab
 
 Keep `platform` as `android` in Kotlin and Java apps. In a React Native app that disables `AUTO_BOOTSTRAP` and installs natively, set `platform = InthProtocol.PLATFORM_REACT_NATIVE` (`rn`); automatic React Native startup sets `rn` automatically. Pass `null` to omit the header.
 
-Matching manifest keys use the `com.inth.` prefix: `BACKEND_URL`, `DRY_RUN`, `ALLOW_UNCLAIMED_SANDBOX`, `BACKEND_PROPERTY`, `CATEGORIES`, and `INTEGRATIONS`. `INTEGRATIONS` takes comma-separated ids: `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch` and `singular`. Inth logs an unknown id once and ignores it.
+Matching manifest keys use the `com.inth.` prefix: `BACKEND_URL`, `DRY_RUN`, `ALLOW_UNCLAIMED_SANDBOX`, `BACKEND_PROPERTY`, `CATEGORIES`, and `INTEGRATIONS`. `INTEGRATIONS` takes comma-separated ids: `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch`, `singular` and `posthog`. Inth logs an unknown id once and ignores it.
 
 Manifest startup rejects invalid project URLs, `DRY_RUN` in non-debuggable builds, a sandbox project URL in non-debuggable builds without `ALLOW_UNCLAIMED_SANDBOX`, and retired keys (`com.inth.MODE`, `com.inth.BACKEND_INIT_URL`, `com.inth.POLICY_RESOURCE`, `com.inth.POLICY_RULES`). It logs an error under the `inth` tag and leaves the engine uninstalled (every read answers deny-all). Remove retired keys and use `com.inth.DRY_RUN` in debug builds.
 

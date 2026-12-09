@@ -77,6 +77,12 @@
     public com.singular.sdk.SingularConfig withLimitDataSharing(boolean);
 }
 
+# PostHog
+-keep class com.posthog.PostHog {
+    public static void optIn();
+    public static void optOut();
+}
+
 # The library names these classes only as strings, so an app without an SDK has nothing
 # for these rules to match.
 -dontwarn com.google.firebase.analytics.FirebaseAnalytics
@@ -91,3 +97,4 @@
 -dontwarn io.branch.referral.Defines$BranchAttributionLevel
 -dontwarn com.singular.sdk.Singular
 -dontwarn com.singular.sdk.SingularConfig
+-dontwarn com.posthog.PostHog

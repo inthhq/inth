@@ -182,7 +182,7 @@ export interface InthPluginProps {
 	gpp?: boolean | InthGppPluginProps;
 	/**
 	 * Vendor SDKs Inth connects to consent with no app code: `firebaseAnalytics`,
-	 * `appsFlyer`, `adjust`, `branch` and `singular`.
+	 * `appsFlyer`, `adjust`, `branch`, `singular` and `posthog`.
 	 *
 	 * Written as the `com.inth.INTEGRATIONS` meta-data on Android and the
 	 * `com.inth.integrations` array in `Info.plist`. At launch the native SDK

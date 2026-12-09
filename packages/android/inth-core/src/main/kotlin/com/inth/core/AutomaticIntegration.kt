@@ -28,6 +28,9 @@ enum class AutomaticIntegration(val id: String) {
 
 	/** Singular Android SDK: initialization, tracking and data sharing. */
 	SINGULAR("singular"),
+
+	/** PostHog Android SDK: event capture opt-in and opt-out. */
+	POSTHOG("posthog"),
 	;
 
 	companion object {
