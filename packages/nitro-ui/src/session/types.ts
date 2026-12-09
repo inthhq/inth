@@ -25,6 +25,7 @@ import type {
 	SessionView,
 } from '../protocol/consent-snapshot.model';
 import type { AllConsentNames } from '../protocol/consent-vocabulary.model';
+import type { SiteAge } from '../protocol/gates.model';
 
 /** `has(purpose)`, `has({ service })` or `has({ service, operation })`. */
 export type HasTarget =
@@ -214,6 +215,8 @@ export interface ConsentSession {
 	) => Promise<PressResult>;
 	/** Drops the lift `requestId` names; the next lift starts at step 1. */
 	cancel: (requestId: string) => void;
+	/** Why lifting `right` is refused now: `signal-active` while a live signal holds it. */
+	liftRefusal: (right: string) => string | undefined;
 	/**
 	 * A wording slot formatted with the variables acts record; `null` when
 	 * the wording has no such slot or it does not format.
@@ -229,6 +232,8 @@ export interface ConsentSession {
 	 * session from `createNativeConsentSession` has it.
 	 */
 	loadWordingFormatter?: () => Promise<void>;
+	/** What the app knows of the person's age; gates close until its policy arrives. */
+	setAge: (age: SiteAge) => Promise<void>;
 	setLanguage: (tag: string) => Promise<void>;
 	identify: (identityToken: string) => Promise<void>;
 	flush: () => Promise<void>;

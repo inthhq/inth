@@ -45,6 +45,19 @@ import {
 	PROMPT_REASONS,
 } from './consent-vocabulary.model';
 import {
+	CONSENT_ACTIONS,
+	PROMPT_SURFACES,
+	SAVE_UI_SOURCES,
+} from './native-events.model';
+import {
+	OPT_IN_REFUSALS,
+	OPT_OUT_LOCKS,
+	OPT_OUT_RECEIPT_SCOPES,
+	OPT_OUT_RECEIPT_SOURCES,
+	OPT_OUT_REFUSALS,
+	OPT_OUT_VIAS,
+} from './opt-out.model';
+import {
 	TRACKING_AUTHORIZATION_STATUSES,
 	TRACKING_PRESENTATIONS,
 	TRACKING_REQUEST_STAGES,
@@ -90,6 +103,13 @@ export interface BridgeFields {
 	readonly [key: string]: BridgeFieldSpec;
 }
 
+/** An experiment assignment, as the consent events carry it. */
+const EXPERIMENT_FIELDS = {
+	arm: 'string',
+	assignedBy: { enum: ['host', 'inth'] },
+	id: 'string',
+} as const satisfies BridgeFields;
+
 /**
  * Every bridge payload, by name.
  *
@@ -98,6 +118,10 @@ export interface BridgeFields {
  * are what the native decoders read.
  */
 export const BRIDGE_PAYLOADS = {
+	ageInput: {
+		atLeast: 'number?',
+		below: 'number?',
+	},
 	autoPresentSettings: {
 		autoPresent: 'boolean',
 		// The provider's `presentation`; a binary that predates it ignores it.
@@ -113,6 +137,24 @@ export const BRIDGE_PAYLOADS = {
 		nativeUI: 'boolean',
 		protocolVersion: 'number',
 		subjectId: 'string | null',
+	},
+	choiceRecordedEvent: {
+		actionAt: 'number',
+		confirmed: 'array',
+		consentAction: { enum: CONSENT_ACTIONS },
+		experiment: { fields: EXPERIMENT_FIELDS, optional: true },
+		revision: 'number',
+		timeToDecisionMs: 'number?',
+		uiSource: { enum: SAVE_UI_SOURCES },
+	},
+	codeVendorDecisions: {
+		vendors: 'object',
+	},
+	codeVendors: {
+		vendors: 'array',
+	},
+	codeVendorsSaved: {
+		ok: 'boolean',
 	},
 	commitIntent: {
 		action: { enum: ['all', 'necessary', 'explicit', 'iab'] },
@@ -134,17 +176,66 @@ export const BRIDGE_PAYLOADS = {
 		code: 'string',
 		message: 'string',
 	},
+	gateAnswer: {
+		allowed: 'boolean',
+	},
+	hasTarget: {
+		operation: 'string?',
+		purpose: 'string?',
+		service: 'string?',
+	},
 	initializedEvent: {
 		dirty: 'boolean',
 		policyPending: 'boolean',
 		ready: 'boolean',
 		revision: 'number',
 	},
+	optInResult: {
+		ok: 'boolean',
+		reason: { enum: OPT_IN_REFUSALS, optional: true },
+	},
+	optOutRequest: {
+		uiSource: { enum: SAVE_UI_SOURCES, optional: true },
+	},
+	optOutResult: {
+		changed: 'boolean?',
+		ok: 'boolean',
+		optOut: {
+			fields: {
+				heldBy: { enum: OPT_OUT_HOLDERS },
+				method: { enum: OPT_OUT_METHODS },
+				recordedAt: 'number',
+				rights: 'array',
+			},
+			nullable: true,
+			optional: true,
+		},
+		reason: { enum: OPT_OUT_REFUSALS, optional: true },
+	},
+	optOutState: {
+		at: 'number | null',
+		available: 'boolean',
+		categories: 'array',
+		decidingCategory: 'string | null',
+		honored: 'boolean',
+		lock: { enum: OPT_OUT_LOCKS, nullable: true },
+		optInPromptAllowedAt: 'number | null',
+		optedOut: 'boolean',
+		reference: 'string | null',
+		rights: 'array',
+		scope: { enum: OPT_OUT_RECEIPT_SCOPES, nullable: true },
+		source: { enum: OPT_OUT_RECEIPT_SOURCES, nullable: true },
+		via: { enum: OPT_OUT_VIAS, nullable: true },
+	},
 	overridesInput: {
 		country: 'string? | null',
 		gpc: 'boolean? | null',
 		language: 'string?',
 		region: 'string? | null',
+	},
+	permissionsChangedEvent: {
+		previous: 'object',
+		revision: 'number',
 	},
 	presenterOutcome: {
 		kind: { enum: ['committed', 'acknowledged', 'dismissed', 'unavailable'] },
@@ -344,6 +435,7 @@ export const BRIDGE_PAYLOADS = {
 			},
 		},
 		ready: 'boolean',
+		refusedServices: 'array',
 		resolution: {
 			fields: {
 				fingerprint: 'string | null',
@@ -389,11 +481,27 @@ export const BRIDGE_PAYLOADS = {
 			},
 			nullable: true,
 		},
+		surfaceShownAt: {
+			fields: {
+				banner: 'number | null',
+				dialog: 'number | null',
+			},
+		},
 		translations: 'object | null',
+		unclaimed: {
+			fields: { expiresAt: 'string' },
+			nullable: true,
+		},
 	},
 	snapshotEvent: {
 		dirty: 'boolean',
 		revision: 'number',
+	},
+	surfaceShownEvent: {
+		experiment: { fields: EXPERIMENT_FIELDS, optional: true },
+		revision: 'number',
+		shownAt: 'number',
+		surface: { enum: PROMPT_SURFACES },
 	},
 	trackingAuthorization: {
 		answeredAt: 'number?',

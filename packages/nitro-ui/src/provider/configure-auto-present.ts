@@ -37,8 +37,8 @@ export const PRESENTER_INVALID_URL_CODE = 'INTH_PRESENTER_INVALID_URL';
 
 /**
  * The code presenters reject with in a binary built without the stock native screens
- * (`inth.nativeUI=false`, the Expo plugin's `nativeUI: false`). Permanent: the binary
- * cannot gain them, so it is reported once.
+ * (`inth.nativeUI=false` on Android or `INTH_NO_NATIVE_UI` on iOS). Permanent: the
+ * binary cannot gain them, so it is reported once.
  */
 export const NATIVE_UI_EXCLUDED_CODE = 'INTH_NATIVE_UI_EXCLUDED';
 

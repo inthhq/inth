@@ -1,12 +1,9 @@
 /**
  * The context that carries the host's safe-area measurements.
  *
- * The consent kernel owns consent state and nothing about the screen, so the
- * insets arrive from the app: it already runs an inset source, usually
- * `react-native-safe-area-context`, and passing the numbers here keeps this
- * package free of a peer it cannot import conditionally. Metro resolves every
- * static `import` at bundle time, so an optional peer read from inside the
- * bundle is a hard resolution failure for the hosts that did not install it.
+ * `InthProvider` reads insets automatically from `nitro-ui-renderer`'s
+ * `useSafeAreaInsets()` when rendered inside a NitroUI `ViewControllerContext`,
+ * or accepts explicit `safeAreaInsets` from the host app.
  *
  * The value is the raw measurement, never a fallback. Keeping the two apart is
  * what lets {@link useConsentSafeArea} say which one a surface laid out against.

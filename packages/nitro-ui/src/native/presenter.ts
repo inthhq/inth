@@ -263,6 +263,42 @@ export const setBeforeConsentPrompt = (
 	};
 };
 
+/** The outermost `<InthProvider>`'s privacy-policy URL, when set. */
+let providerUrlEntry: { readonly url: string | undefined } | null = null;
+
+/**
+ * Record the privacy-policy URL passed to the outermost `<InthProvider>`, so
+ * `presentConsentPrompt()` and `presentPreferences()` can omit it.
+ *
+ * @internal
+ * @param url - The provider's `privacyPolicyUrl`, or `undefined`.
+ * @returns Clear this registration on unmount if still active.
+ */
+export const setProviderPrivacyPolicyUrl = (
+	url: string | undefined
+): (() => void) => {
+	const entry = { url };
+	providerUrlEntry = entry;
+	return () => {
+		if (providerUrlEntry === entry) {
+			providerUrlEntry = null;
+		}
+	};
+};
+
+const resolvePrivacyPolicyUrl = (
+	explicit: string | undefined,
+	caller: 'presentConsentPrompt' | 'presentPreferences'
+): string => {
+	const url = explicit ?? providerUrlEntry?.url;
+	if (url === undefined) {
+		throw new TypeError(
+			`${caller}() requires privacyPolicyUrl when <InthProvider> did not receive one.`
+		);
+	}
+	return url;
+};
+
 const callNativePrompt = async (
 	privacyPolicyUrl: string
 ): Promise<ConsentPresenterSession> =>
@@ -271,31 +307,38 @@ const callNativePrompt = async (
 		privacyPolicyUrl
 	);
 
-/** Open an owed native prompt on the installed engine. With a provider set to
+/**
+ * Open an owed native prompt on the installed engine. With a provider set to
  * `trackingRequest="beforeConsent"`, Apple's tracking alert comes first.
- * @param privacyPolicyUrl - The app's HTTPS privacy-policy URL.
+ *
+ * @param privacyPolicyUrl - The app's HTTPS privacy-policy URL. Optional when
+ *   `<InthProvider>` already received `privacyPolicyUrl`.
  * @returns Presentation identity. Decisions arrive through onConsentPresenterOutcome.
  */
 export const presentConsentPrompt = async (
-	privacyPolicyUrl: string
+	privacyPolicyUrl?: string
 ): Promise<ConsentPresenterSession> => {
+	const resolvedUrl = resolvePrivacyPolicyUrl(
+		privacyPolicyUrl,
+		'presentConsentPrompt'
+	);
 	// The app asked, so the prompt opens even if the provider left meanwhile.
 	if (beforeConsentPrompt !== null) {
 		await beforeConsentPrompt();
 	}
-	return announce(await callNativePrompt(privacyPolicyUrl), 'prompt');
+	return announce(await callNativePrompt(resolvedUrl), 'prompt');
 };
 
-/** The session id `presentPreferences` answers with while the contract-2 screens show settings. */
+/** The session id `presentPreferences` answers with while the session screens show settings. */
 const SESSION_SCREEN_ID = 'session-screen';
 
-/** The contract-2 native screens the provider connected, or `null`. */
+/** The session native screens the provider connected, or `null`. */
 let sessionScreens: { readonly showSettings: () => void } | null = null;
 
 /**
- * Route `presentPreferences` to the contract-2 native screens while they
+ * Route `presentPreferences` to the session native screens while they
  * are connected, so it opens the session's settings rather than the
- * contract-1 ones.
+ * legacy ones.
  *
  * @internal
  * @param screens - The connected screens.
@@ -312,13 +355,25 @@ export const setSessionScreens = (screens: {
 	};
 };
 
-/** Open native standing preferences, including when no prompt is owed.
- * Under contract 2 they are the session's settings on the native screens.
- * @param privacyPolicyUrl - The app's HTTPS privacy-policy URL.
+/**
+ * Whether the provider connected the session native screens, so
+ * `presentPreferences` opens the session's settings.
+ *
+ * @internal
+ * @returns `true` while they are connected.
+ */
+export const hasSessionScreens = (): boolean => sessionScreens !== null;
+
+/**
+ * Open native standing preferences, including when no prompt is owed.
+ *
+ * @param privacyPolicyUrl - The app's HTTPS privacy-policy URL. Optional when
+ *   `<InthProvider>` already received `privacyPolicyUrl` or when session native
+ *   screens are connected.
  * @returns The existing or newly opened session.
  */
 export const presentPreferences = async (
-	privacyPolicyUrl: string
+	privacyPolicyUrl?: string
 ): Promise<ConsentPresenterSession> => {
 	if (sessionScreens !== null) {
 		sessionScreens.showSettings();
@@ -328,10 +383,14 @@ export const presentPreferences = async (
 			status: 'presented',
 		};
 	}
+	const resolvedUrl = resolvePrivacyPolicyUrl(
+		privacyPolicyUrl,
+		'presentPreferences'
+	);
 	return announce(
 		remember(
-			parseSession(await getNativeInth().presentPreferences(privacyPolicyUrl)),
-			privacyPolicyUrl
+			parseSession(await getNativeInth().presentPreferences(resolvedUrl)),
+			resolvedUrl
 		),
 		'preferences'
 	);

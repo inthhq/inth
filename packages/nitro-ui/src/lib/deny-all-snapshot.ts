@@ -61,10 +61,13 @@ export const denyAllSnapshot = function denyAllSnapshot(
 		promptOwedSince: null,
 		promptRequirement: { kind: 'none' },
 		ready: false,
+		refusedServices: [],
 		resolution: { fingerprint: null, policyId: null, status: 'failed' },
 		restrictions: {},
 		revision,
 		subject: null,
+		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
+		unclaimed: null,
 	};
 };

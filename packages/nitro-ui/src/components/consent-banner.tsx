@@ -71,6 +71,7 @@ import {
 } from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
 import { useNativeIabPrompt } from './internal/use-native-iab-screens';
+import { OptOutConfirmation } from './opt-out-confirmation';
 import {
 	defaultConsentTheme,
 	useConsentThemeColors,
@@ -1420,6 +1421,10 @@ export const ConsentBanner = ({
 					theme={theme}
 				/>
 			) : null}
+			<OptOutConfirmation
+				onOpenPreferences={customize}
+				theme={theme}
+			/>
 		</>
 	);
 };

@@ -216,7 +216,7 @@ export interface NativeSnapshotError {
 /**
  * The IAB half of a snapshot.
  *
- * This React Native snapshot projection carries the GVL disclosure only.
+ * This snapshot projection carries the GVL disclosure only.
  * CMP configuration, committed TC Strings and purpose/vendor vectors remain in
  * native authority; their absence here does not mean the native core lacks them.
  * Use native IAB APIs and gates for consent decisions. Holding a GVL is not a grant.
@@ -504,11 +504,12 @@ export interface ConsentSnapshot {
 	/**
 	 * The IAB GPP string for this state, or `null`.
 	 *
-	 * `null` while GPP is off, which it is until the app turns it on with the Expo
-	 * plugin's `gpp` option or the native `gpp` setting, and whenever no section
-	 * applies. The native core derives it from the matched rule, the location and
-	 * the committed TC String, and writes the same string to `IABGPP_HDR_GppString`.
-	 * Read it with `useGPPString()`.
+	 * `null` while GPP is off, which it is until the app turns it on with
+	 * `com.inth.gpp` in `Info.plist` / `com.inth.GPP` in `AndroidManifest.xml`
+	 * or the native `gpp` setting, and whenever no section applies. The native
+	 * core derives it from the matched rule, the location and the committed TC
+	 * String, and writes the same string to `IABGPP_HDR_GppString`. Read it with
+	 * `useGPPString()`.
 	 */
 	readonly gppString: string | null;
 	/**
@@ -530,6 +531,25 @@ export interface ConsentSnapshot {
 	 * binary built before it existed omits it, and the client reads that as `null`.
 	 */
 	readonly promptOwedSince: number | null;
+	/**
+	 * Ids of the code-declared vendors the person switched off on this device,
+	 * sorted. Empty when none are, and on a binary that predates it.
+	 */
+	readonly refusedServices: readonly string[];
+	/**
+	 * Set while the project is an unclaimed temporary sandbox, with the time it
+	 * stops answering (RFC 3339). Consent works as usual until then; claim the
+	 * project before you ship. `null` otherwise, and on a binary that predates it.
+	 */
+	readonly unclaimed: { readonly expiresAt: string } | null;
+	/**
+	 * When each prompt surface was first shown in the native core's life, in epoch
+	 * milliseconds, or `null` while it has not been.
+	 */
+	readonly surfaceShownAt: {
+		readonly banner: number | null;
+		readonly dialog: number | null;
+	};
 	/**
 	 * Under an IAB TCF policy, whether the committed TC String grants the
 	 * `marketing` category: every TCF purpose it maps to that some vendor asks

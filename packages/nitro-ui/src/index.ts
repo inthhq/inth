@@ -7,10 +7,7 @@
  *
  * @example
  * ```tsx
- * import {
- *     InthProvider,
- *     useConsent,
- * } from '@inth/nitro-ui';
+ * import { InthProvider, useConsent } from '@inth/nitro-ui';
  *
  * function Analytics() {
  *     const allowed = useConsent('analytics');
@@ -23,6 +20,8 @@ export {
 	ConsentBanner,
 	ConsentDialog,
 	ConsentPreferences,
+	OptOutConfirmation,
+	PrivacyChoicesLink,
 	consentColorsFor,
 	createConsentTheme,
 	defaultConsentTheme,
@@ -30,32 +29,27 @@ export {
 	useConsentThemeColors,
 } from './components';
 export type {
+	ConsentBannerBrand,
 	ConsentBannerProps,
 	ConsentColorScheme,
 	ConsentDialogProps,
-	ConsentIabDialogData,
-	ConsentIabDisplayConsentRow,
-	ConsentIabDisplayModel,
-	ConsentIabDisplayRow,
-	ConsentIabDisplayRowKind,
-	ConsentIabDisplayStackRow,
-	ConsentIabDisplayToggle,
-	ConsentIabProcessedFeature,
-	ConsentIabProcessedPurpose,
-	ConsentIabProcessedSpecialFeature,
-	ConsentIabProcessedStack,
-	ConsentIabProcessedVendor,
-	ConsentIabSelection,
-	ConsentIabTab,
-	ConsentIabVendorId,
 	ConsentPreferencesProps,
+	ConsentPresentation,
 	ConsentTheme,
 	ConsentThemeColors,
 	ConsentThemeOptions,
 	ConsentThemeRadius,
 	ConsentThemeSpacing,
 	ConsentThemeTypography,
+	OptOutConfirmationProps,
+	PrivacyChoicesLinkProps,
 } from './components';
+export { ConsentDraftProvider, useConsentDraft } from './draft';
+export type {
+	ConsentDraftHandle,
+	ConsentDraftProviderProps,
+	ConsentDraftState,
+} from './draft';
 export { ConsentGate, ConsentPrompt, ConsentReady } from './headless';
 export type {
 	ConsentGateProps,
@@ -66,29 +60,32 @@ export type {
 	ConsentReadyState,
 } from './headless';
 export {
+	useAdTechProviderAllowed,
 	useAdTechProviderConsent,
+	useCodeVendors,
 	useConsent,
 	useConsentActions,
 	useConsentDecision,
+	useConsentEvents,
 	useConsentSafeArea,
 	useConsentSelector,
-	useConsentSession,
 	useConsentStatus,
-	useContinue,
-	useControl,
 	useDismissNotice,
-	useEnvelope,
 	useGPPString,
 	useHas,
 	useIAB,
 	useIABEnabled,
 	useIABSnapshot,
+	useIABVendorAllowed,
 	useIdentify,
 	useInthBootstrap,
 	useIsTrackingAllowed,
+	useOptIn,
+	useOptOut,
+	useOptOutState,
 	usePurposeConsent,
 	useSaveConsents,
-	useSessionText,
+	useSetAge,
 	useSetOverrides,
 	useSnapshot,
 	useSpecialFeatureOptIn,
@@ -98,10 +95,10 @@ export {
 	useVendorConsent,
 } from './hooks';
 export type {
+	CodeVendorsHandle,
 	ConsentActions,
-	ConsentControl,
+	ConsentEventHandlers,
 	ConsentSafeArea,
-	ContinueOptions,
 	IABDraftHandle,
 	SaveConsentsInput,
 	SaveConsentsOptions,
@@ -110,88 +107,46 @@ export type {
 	UseTrackingRequestOptions,
 } from './hooks';
 export type {
-	ConsentSession,
-	HasTarget,
-	PressOptions,
-	SessionGateResult,
-} from './session/types';
-export type { SessionSlotText, SessionText } from './session/session-text';
-export { ConsentDraftProvider, useConsentDraft } from './draft';
-export type {
-	ConsentDraftHandle,
-	ConsentDraftProviderProps,
-	ConsentDraftState,
-} from './draft';
-export { useWebViewConsent } from './webview/use-webview-consent';
-export type {
-	UseWebViewConsentOptions,
-	WebViewConsentMessageEvent,
-	WebViewConsentProps,
-	WebViewConsentTarget,
-} from './webview/use-webview-consent';
-export {
-	DEFAULT_TRACKING_CATEGORIES,
-	isAdditionalInformationPause,
-	MAX_TRACKING_REQUEST_TURNS,
-	mayAskPlatformAgain,
-} from './tracking/tracking-journey.model';
-export {
-	denyAllSnapshot,
-	INVALID_NATIVE_SNAPSHOT_CODE,
-} from './lib/deny-all-snapshot';
-export {
-	isPlatformTrackingSatisfied,
-	isTrackingPermitted,
-} from './tracking/tracking-permission.model';
-export {
-	categoryDecision,
-	isCategoryAllowed,
-	isConsentStatusEqual,
-	isPromptOwed,
-	isSnapshotReady,
-	isStatusPromptOwed,
-	selectConsentStatus,
-	shallowEqual,
-} from './lib/consent-selectors.model';
-export type {
 	ConsentDecision,
 	ConsentStatus,
 } from './lib/consent-selectors.model';
 export {
 	closeConsentPresenter,
-	createConsentClient,
-	getConsentClient,
-	getNativeAppLifecycle,
-	getNativeInth,
-	getNativeInthEvents,
-	hasNativeInthSurface,
 	InthProtocolMismatchError,
 	NativeBridgeError,
 	NativeInthUnavailableError,
-	normalizeNitroError,
 	onConsentPresenterOutcome,
-	parseConsentPresenterOutcome,
 	presentConsentPrompt,
 	presentPreferences,
 } from './native';
 export type {
-	AppLifecycleLike,
-	ConsentClient,
 	ConsentPresenterOutcome,
 	ConsentPresenterSession,
-	NativeEventSubscription,
-	NativeEventsLike,
-	NativeInthModule,
-	NativeInthTurboModule,
-	SnapshotEquality,
-	SnapshotSelector,
 } from './native';
-export * from './protocol';
-export {
-	ConsentClientContext,
-	InthProvider,
-	useConsentClient,
-} from './provider';
+export type {
+	AllConsentNames,
+	BootstrapPayload,
+	ChoiceRecordedEvent,
+	CodeVendor,
+	CommitIntent,
+	CommitResult,
+	ConsentEventMap,
+	ConsentSnapshot,
+	ConsentState,
+	IABLegalBasis,
+	NativeOverridesInput,
+	NativePresentation,
+	OptInResult,
+	OptionalConsentCategory,
+	OptOutRequest,
+	OptOutResult,
+	OptOutState,
+	PermissionsChangedEvent,
+	SiteAge,
+	SurfaceShownEvent,
+	TrackingAuthorization,
+} from './protocol';
+export { InthProvider } from './provider';
 export type {
 	ConsentSafeAreaInsets,
 	ConsentTrackingReprompt,
@@ -200,7 +155,11 @@ export type {
 	InthProviderPromptProps,
 	InthProviderProps,
 } from './provider';
+export type { HasTarget } from './session/types';
+export { useWebViewConsent } from './webview/use-webview-consent';
 export type {
-	InthEventSubscription,
-	InthNitro as InthNitroSpec,
-} from './specs/InthNitro.nitro';
+	UseWebViewConsentOptions,
+	WebViewConsentMessageEvent,
+	WebViewConsentProps,
+	WebViewConsentTarget,
+} from './webview/use-webview-consent';

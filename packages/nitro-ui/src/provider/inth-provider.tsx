@@ -40,6 +40,7 @@ import {
 	onConsentPresenterOutcome,
 	presentPreferences,
 	sessionPrivacyPolicyUrl,
+	setProviderPrivacyPolicyUrl,
 	setSessionScreens,
 } from '../native/presenter';
 import type { NativeAutoPresentSettings } from '../native/presenter';
@@ -173,23 +174,20 @@ export interface InthProviderBaseProps {
 	 */
 	readonly client?: ConsentClient;
 	/**
-	 * Opt in to contract 2 (policies): the consent session from
-	 * `createNativeConsentSession` in `@inth/nitro-ui/session`.
+	 * Optional policies consent session from `createNativeConsentSession` in
+	 * `@inth/nitro-ui/session`.
 	 *
-	 * The hooks and the stock JavaScript components then read and record
-	 * through it, and the provider starts it. While the session runs
-	 * contract 2 the provider shows the stock native screens rendering the
-	 * session's envelope (a binary whose module has `showSessionScreen`),
-	 * and they record through the session too; with `autoPresent={false}`,
-	 * render `<ConsentBanner />` instead. Without a session, or when an older
-	 * native binary holds the session on contract 1,
-	 * everything runs on the native core as before, auto-presentation and
-	 * its `privacyPolicyUrl` check included. A nested provider inherits the
-	 * ancestor's session.
+	 * When passed, hooks and built-in NitroUI components read and record through
+	 * the session and the provider starts it automatically. When the native
+	 * binary supports session screens, native prompts render the session's
+	 * envelope too; pass `autoPresent={false}` and mount `<ConsentBanner />` to
+	 * draw the prompt in NitroUI instead. Without a session, everything runs
+	 * directly on the native core. A nested provider inherits the ancestor's
+	 * session.
 	 *
 	 * @example
 	 * ```tsx
-	 * const session = createNativeConsentSession({ backendURL, storage });
+	 * const session = createNativeConsentSession({ projectUrl, storage });
 	 *
 	 * <InthProvider autoPresent={false} session={session}>
 	 *     <App />
@@ -199,17 +197,17 @@ export interface InthProviderBaseProps {
 	 */
 	readonly session?: ConsentSession;
 	/**
-	 * The system-reserved bands to lay the consent surfaces outside of.
+	 * Explicit safe-area insets to lay the NitroUI consent surfaces outside of.
 	 *
-	 * Pass the live measurement, not a constant, so rotation and the collapsing
-	 * iOS home indicator re-measure without a remount. A host already running
-	 * `react-native-safe-area-context` reads these from `useSafeAreaInsets()`
-	 * and hands them over; a host that measures nothing gets a reserved floor
-	 * instead, documented on {@link useConsentSafeArea}.
+	 * By default `InthProvider` reads live insets from `nitro-ui-renderer`'s
+	 * `useSafeAreaInsets()` whenever it is rendered inside a NitroUI
+	 * `ViewControllerContext`, falling back to conservative device defaults
+	 * otherwise (see {@link useConsentSafeArea}). Pass `safeAreaInsets` only
+	 * when you want to supply or override those measurements yourself.
 	 *
 	 * @example
 	 * ```tsx
-	 * import { useSafeAreaInsets } from 'react-native-safe-area-context';
+	 * import { useSafeAreaInsets } from 'nitro-ui-renderer';
 	 *
 	 * function App() {
 	 *     const insets = useSafeAreaInsets();
@@ -226,10 +224,10 @@ export interface InthProviderBaseProps {
 	/**
 	 * When to ask for App Tracking Transparency on iOS.
 	 *
-	 * Runs only when the app enabled it (`enableAppTrackingTransparency` in the
-	 * Expo plugin, or `NSUserTrackingUsageDescription` in `Info.plist`) and Apple
-	 * has not been answered yet. Android has no such alert, so this does nothing
-	 * there. Apple's answer never changes stored consent.
+	 * Runs only when `NSUserTrackingUsageDescription` is declared in
+	 * `ios/NitroUI/Info.plist` and Apple has not been answered yet. Android has
+	 * no such alert, so this does nothing there. Apple's answer never changes
+	 * stored consent.
 	 *
 	 * - `afterConsent`: the prompt first, then Apple's alert once the prompt has
 	 *   closed, and only while marketing is granted. Saving marketing as granted
@@ -341,8 +339,10 @@ const reportScreenFailure = function reportScreenFailure(): (
  * @param props.onTrackingAdditionalInformation - Your own controls for Apple's
  *   Additional Information button, when you draw your own consent UI.
  * @returns The children, with consent available through the hooks.
- * @throws {NativeInthUnavailableError} When the native module is not in the
- *   running binary, for example in Expo Go.
+ * @throws {NativeInthUnavailableError} When the `InthNitro` HybridObject is not
+ *   linked in the running binary (for example, `bun run nitro-ui prepare` was
+ *   not run, the native app was not rebuilt, or `nitroUIRegisterAppModules()`
+ *   is missing from `ios/NitroUI/AppDelegate.swift`).
  * @throws {InthProtocolMismatchError} When the embedded native build speaks a
  *   protocol this bundle does not support. The message names both sides and the
  *   fix, which is a rebuild rather than a JavaScript update.
@@ -420,6 +420,7 @@ export const InthProvider = ({
 	// open a session, whether or not this provider presents. Idempotent per client.
 	if (inherited === null) {
 		recordConsentPresenter(client);
+		setProviderPrivacyPolicyUrl(privacyPolicyUrl);
 		// Before any child effect can call presentConsentPrompt, for the same reason.
 		syncBeforeConsentPrompt(client, trackingRequest === 'beforeConsent');
 		// The presentation too, so the first prompt a child opens draws with it.
@@ -432,6 +433,13 @@ export const InthProvider = ({
 			onTrackingAdditionalInformation !== undefined || linksNativeUI(client)
 		);
 	}
+
+	useEffect(() => {
+		if (inherited !== null) {
+			return;
+		}
+		return setProviderPrivacyPolicyUrl(privacyPolicyUrl);
+	}, [inherited, privacyPolicyUrl]);
 
 	useEffect(() => {
 		if (session !== null) {
