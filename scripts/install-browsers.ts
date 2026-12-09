@@ -103,6 +103,34 @@ export const runBounded = async function runBounded(
 	}
 };
 
+/**
+ * Retry a command that must exit on its own (such as `apt-get` via Playwright's
+ * `install-deps`) so transient Ubuntu mirror sync 404s or checksum mismatches
+ * recover without interrupting an active package manager transaction.
+ */
+export const runWithRetries = async function runWithRetries(
+	command: string[],
+	{ attempts = 4, backoff = 3000 } = {},
+	options: SpawnOptions = {}
+): Promise<void> {
+	for (let attempt = 1; ; attempt += 1) {
+		try {
+			// oxlint-disable-next-line no-await-in-loop -- Attempts are sequential.
+			await runCommand(command, options);
+			return;
+		} catch (error) {
+			if (attempt >= attempts) {
+				throw error;
+			}
+			process.stderr.write(
+				`${command.join(' ')} failed (attempt ${attempt}/${attempts}); retrying.\n`
+			);
+			// oxlint-disable-next-line no-await-in-loop -- Back off between attempts.
+			await delay(backoff * attempt);
+		}
+	}
+};
+
 export const installBrowsers = async function installBrowsers(
 	root = '.',
 	withDependencies = false,
@@ -117,10 +145,11 @@ export const installBrowsers = async function installBrowsers(
 	for (const [version, cli] of browserInstallations(root)) {
 		process.stdout.write(`Installing Chromium for Playwright ${version}.\n`);
 		// Install system libraries apart from the bounded download so a
-		// stopped attempt never interrupts apt.
+		// stopped attempt never interrupts apt, while still retrying on
+		// transient Ubuntu mirror 404s or index sync mismatches.
 		if (withDependencies) {
 			// oxlint-disable-next-line no-await-in-loop -- Apt and browser installations share locks.
-			await runCommand(['node', cli, 'install-deps', 'chromium']);
+			await runWithRetries(['node', cli, 'install-deps', 'chromium']);
 		}
 		// Run Playwright on Node: under Bun its download socket timeout never
 		// fires, so a download stuck at 0% never gets its own retry.
