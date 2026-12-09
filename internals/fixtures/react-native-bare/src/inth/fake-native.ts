@@ -31,12 +31,6 @@
  * snapshot are the ones this file was handed.
  */
 
-import {
-	defaultNativeOverrides,
-	denyAllSnapshot,
-	EMPTY_OPT_OUT_STATE,
-	PROTOCOL_VERSION,
-} from '@inth/react-native';
 import type {
 	CommitIntent,
 	CommitResult,
@@ -47,6 +41,12 @@ import type {
 	NativeOverrides,
 	NativeOverridesInput,
 } from '@inth/react-native';
+import { denyAllSnapshot } from '@inth/react-native/advanced';
+import {
+	defaultNativeOverrides,
+	EMPTY_OPT_OUT_STATE,
+	PROTOCOL_VERSION,
+} from '@inth/react-native/protocol';
 
 import { readIntent } from './read-intent';
 

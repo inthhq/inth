@@ -12,7 +12,7 @@
  */
 
 import type { AllConsentNames, ConsentSnapshot } from '@inth/react-native';
-import { CONSENT_CATEGORIES } from '@inth/react-native';
+import { CONSENT_CATEGORIES } from '@inth/react-native/protocol';
 
 /**
  * What the package shows when the bundle does not name a category.

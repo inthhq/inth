@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { median } from '@inth/benchmarking/utils';
-import { createConsentClient } from '@inth/react-native';
+import { createConsentClient } from '@inth/react-native/advanced';
 
 import { ensureReactGlobalForDist } from '../support/ensure-react-global';
 import { installBenchNativeModule } from '../support/fake-native';

@@ -31,6 +31,7 @@ import {
 	applyGoogleConsentDefaultsToApplication,
 	applyGoogleConsentDefaultsToInfoPlist,
 } from './google-consent-defaults.model';
+import { hasPackageDependency } from './package-dependencies';
 import { resolveParams } from './params';
 import type { InthPluginProps, ResolvedInthParams } from './params';
 import {
@@ -172,12 +173,21 @@ export const applyParamsOnConfig = function applyParamsOnConfig(
 	const theme = resolveTheme(props?.theme);
 	const nativeUI = resolveNativeUI(props?.nativeUI, props?.theme);
 
+	const projectRoot = context.projectRoot ?? resolveProjectRoot(config);
+
 	assertCustomNativeBuild(params, {
 		argv: context.argv,
 		env: context.env,
-		projectRoot: context.projectRoot ?? resolveProjectRoot(config),
+		projectRoot,
 	});
 	assertUpdatesCannotOutrunTheBinary(config);
+
+	// Only inject Google Consent Mode v2 defaults when the app actually uses
+	// Firebase Analytics (either through Inth's automatic integration or by
+	// declaring `@react-native-firebase/analytics` in package.json).
+	const injectGoogleConsentDefaults =
+		params.integrations.includes('firebaseAnalytics') ||
+		hasPackageDependency(projectRoot, '@react-native-firebase/analytics');
 
 	let next: ExportedConfig = {
 		...config,
@@ -188,12 +198,15 @@ export const applyParamsOnConfig = function applyParamsOnConfig(
 	next = withInthNativeUI(next, nativeUI);
 	next = withIosDeploymentTargetFloor(next);
 
-	next = withInfoPlist(next, (configWithPlist) => ({
-		...configWithPlist,
-		modResults: applyGoogleConsentDefaultsToInfoPlist(
-			applyInfoPlist(params, configWithPlist.modResults)
-		),
-	}));
+	next = withInfoPlist(next, (configWithPlist) => {
+		const plist = applyInfoPlist(params, configWithPlist.modResults);
+		return {
+			...configWithPlist,
+			modResults: injectGoogleConsentDefaults
+				? applyGoogleConsentDefaultsToInfoPlist(plist)
+				: plist,
+		};
+	});
 
 	// Localized prompt copy has no mod of its own in the config plugin versions
 	// this package supports, so it goes through the Xcode project, which is where
@@ -210,7 +223,7 @@ export const applyParamsOnConfig = function applyParamsOnConfig(
 			if (configWithProject.modRequest.introspect) {
 				return configWithProject;
 			}
-			const { projectRoot } = configWithProject.modRequest;
+			const { projectRoot: modProjectRoot } = configWithProject.modRequest;
 			return {
 				...configWithProject,
 				modResults: await applyLocalizedMarkdownDescriptions(params, {
@@ -218,10 +231,10 @@ export const applyParamsOnConfig = function applyParamsOnConfig(
 					projectName:
 						configWithProject.modRequest.projectName ??
 						iosConfig.XcodeUtils.getHackyProjectName(
-							projectRoot,
+							modProjectRoot,
 							configWithProject
 						),
-					projectRoot,
+					projectRoot: modProjectRoot,
 				}),
 			};
 		});
@@ -232,9 +245,11 @@ export const applyParamsOnConfig = function applyParamsOnConfig(
 			params,
 			configWithManifest.modResults
 		);
-		const application =
-			androidConfig.Manifest.getMainApplicationOrThrow(manifest);
-		applyGoogleConsentDefaultsToApplication(application);
+		if (injectGoogleConsentDefaults) {
+			const application =
+				androidConfig.Manifest.getMainApplicationOrThrow(manifest);
+			applyGoogleConsentDefaultsToApplication(application);
+		}
 		return { ...configWithManifest, modResults: manifest };
 	});
 

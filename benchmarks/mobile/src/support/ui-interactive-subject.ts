@@ -11,12 +11,11 @@
  */
 
 import { median } from '@inth/benchmarking/utils';
+import { InthProvider, ConsentBanner } from '@inth/react-native';
 import {
-	InthProvider,
-	ConsentBanner,
 	ConsentClientContext,
 	createConsentClient,
-} from '@inth/react-native';
+} from '@inth/react-native/advanced';
 import { createElement } from 'react';
 import { act, create } from 'react-test-renderer';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';

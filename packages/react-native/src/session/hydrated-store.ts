@@ -47,7 +47,7 @@ export interface HydratedSessionStore extends SessionKeyValueStore {
  * import AsyncStorage from '@react-native-async-storage/async-storage';
  *
  * const storage = await createHydratedSessionStore(AsyncStorage);
- * const session = createNativeConsentSession({ backendURL, storage });
+ * const session = createNativeConsentSession({ projectUrl, storage });
  * ```
  *
  * @param store - The asynchronous store to back it.

@@ -13,7 +13,7 @@
  * `/e2e/state` and the vendor traffic from `/captured`.
  */
 
-import { getConsentClient } from '@inth/react-native';
+import { getConsentClient } from '@inth/react-native/advanced';
 import { useCallback, useEffect, useState } from 'react';
 
 import { startRealVendorSdks } from './real-sdks';

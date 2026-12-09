@@ -1,4 +1,4 @@
-import { getNativeInth } from '@inth/react-native';
+import { getNativeInth } from '@inth/react-native/advanced';
 import { useEffect } from 'react';
 
 import { useConsentSource } from './inth/consent-source';

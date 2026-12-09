@@ -1,13 +1,23 @@
 /**
- * `@inth/react-native/session`: opt in to contract 2 (policies).
+ * `@inth/react-native/session` — Policies consent session for React Native.
  *
- * This entry runs `@inth/sdk/session` in Hermes, so an app that imports it
- * installs `@inth/sdk`. The main entry never imports it, so the core
- * session engine stays out of the default entry.
+ * Runs `@inth/sdk/session` in Hermes, so an app that imports this subpath
+ * installs `@inth/sdk`. The root entry never imports it, keeping the session
+ * runtime out of the default bundle.
  *
  * @packageDocumentation
  */
 
+export {
+	useConsentSession,
+	useContinue,
+	useControl,
+	useEnvelope,
+	useHas,
+	useSessionText,
+	type ConsentControl,
+	type ContinueOptions,
+} from '../hooks/use-consent-session';
 export {
 	createNativeConsentSession,
 	type NativeConsentSession,
@@ -28,3 +38,10 @@ export {
 	type NativeGateSink,
 } from './native-gate-state';
 export { createProcessLocks, type ProcessLockManager } from './process-locks';
+export type { SessionSlotText, SessionText } from './session-text';
+export type {
+	ConsentSession,
+	HasTarget,
+	PressOptions,
+	SessionGateResult,
+} from './types';

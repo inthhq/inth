@@ -5,6 +5,8 @@
 import { useCallback, useMemo } from 'react';
 
 import { useConsentDraftStore } from '../draft/consent-draft-provider';
+import { presentConsentPrompt, presentPreferences } from '../native/presenter';
+import type { ConsentPresenterSession } from '../native/presenter';
 import type {
 	CommitIntent,
 	CommitResult,
@@ -92,6 +94,24 @@ export interface ConsentActions {
 	 * @returns The platform arm after the request settled.
 	 */
 	requestTrackingAuthorization: () => Promise<TrackingAuthorization>;
+	/**
+	 * Open an owed native consent prompt.
+	 *
+	 * Uses the `privacyPolicyUrl` passed to `<InthProvider>` by default, or an
+	 * explicit override URL when provided.
+	 */
+	presentConsentPrompt: (
+		privacyPolicyUrl?: string
+	) => Promise<ConsentPresenterSession>;
+	/**
+	 * Open native standing privacy preferences.
+	 *
+	 * Uses the `privacyPolicyUrl` passed to `<InthProvider>` by default, or an
+	 * explicit override URL when provided.
+	 */
+	presentPreferences: (
+		privacyPolicyUrl?: string
+	) => Promise<ConsentPresenterSession>;
 }
 
 /**
@@ -105,6 +125,10 @@ export const useConsentActions = function useConsentActions(): ConsentActions {
 	return useMemo(
 		() => ({
 			logout: () => client.logout(),
+			presentConsentPrompt: (privacyPolicyUrl?: string) =>
+				presentConsentPrompt(privacyPolicyUrl),
+			presentPreferences: (privacyPolicyUrl?: string) =>
+				presentPreferences(privacyPolicyUrl),
 			refresh: () => client.refresh(),
 			requestTrackingAuthorization: () => client.requestTrackingAuthorization(),
 			reset: () => client.reset(),

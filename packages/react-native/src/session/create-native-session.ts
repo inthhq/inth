@@ -44,6 +44,7 @@ import { wordingFormatterChanged } from './session-text';
 /** Options for {@link createNativeConsentSession}. */
 export interface NativeConsentSessionOptions extends Omit<
 	ConsentSessionOptions,
+	| 'backendURL'
 	| 'contract'
 	| 'cookie'
 	| 'indexedDB'
@@ -53,6 +54,15 @@ export interface NativeConsentSessionOptions extends Omit<
 	| 'v3StorageKey'
 	| 'writeV3Projection'
 > {
+	/**
+	 * The project URL from your Inth dashboard, such as
+	 * `https://your-project.inth.app`.
+	 */
+	readonly projectUrl?: string;
+	/**
+	 * @deprecated Use `projectUrl` instead.
+	 */
+	readonly backendURL?: string;
 	/**
 	 * Where the gate state goes after every change. Default: the native
 	 * module's `setSessionGateState`, with its `clearSessionGateState`. A
@@ -366,6 +376,13 @@ const holdOnContractOne = function holdOnContractOne(
 	session.start = () => Promise.resolve();
 };
 
+const resolveSessionBackendUrl = function resolveSessionBackendUrl(
+	projectUrl: string | undefined,
+	backendURL: string | undefined
+): string | undefined {
+	return projectUrl ?? backendURL;
+};
+
 /**
  * Create the contract-2 consent session for a React Native app.
  *
@@ -382,18 +399,25 @@ const holdOnContractOne = function holdOnContractOne(
  * } from '@inth/react-native/session';
  *
  * const session = createNativeConsentSession({
- * 	backendURL: 'https://example.inth.app',
+ * 	projectUrl: 'https://example.inth.app',
  * 	storage: await createHydratedSessionStore(AsyncStorage),
  * });
  * ```
  *
- * @param options - Backend, storage, subject and the session's other options.
+ * @param options - Project URL, storage, subject and the session's other options.
  * @returns The session, started unless `autoStart` is `false`.
  */
 export const createNativeConsentSession = function createNativeConsentSession(
 	options: NativeConsentSessionOptions
 ): NativeConsentSession {
-	const { autoStart = true, consentCategories, nativeGate, ...rest } = options;
+	const {
+		autoStart = true,
+		backendURL,
+		consentCategories,
+		nativeGate,
+		projectUrl,
+		...rest
+	} = options;
 	const scope = choiceScope(rest.choicePurposes, consentCategories);
 	if (rest.storage === undefined) {
 		warnOnce(
@@ -401,7 +425,7 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		);
 	}
 	const clock = rest.clock ?? createSessionClock();
-	const session = createConsentSession({
+	const sessionOptions: ConsentSessionOptions = {
 		readGpc: () => false,
 		...rest,
 		choicePurposes: scope.current(),
@@ -414,7 +438,12 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		storage: rest.storage ?? null,
 		storageEvents: null,
 		writeV3Projection: false,
-	});
+	};
+	const resolvedBackendURL = resolveSessionBackendUrl(projectUrl, backendURL);
+	if (resolvedBackendURL !== undefined) {
+		sessionOptions.backendURL = resolvedBackendURL;
+	}
+	const session = createConsentSession(sessionOptions);
 	if (rest.onDiagnostic !== undefined) {
 		registerDiagnostics(session, rest.onDiagnostic);
 	}

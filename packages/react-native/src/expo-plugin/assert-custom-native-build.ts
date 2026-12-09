@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { InthPluginError } from './inth-plugin-error';
+import { hasPackageDependency } from './package-dependencies';
 import type { ResolvedInthParams } from './params';
 
 /**
@@ -56,6 +57,10 @@ const EXPO_GO_FLAGS = new Set(['--go', '-g']);
 const BUNDLER_WORKER_ENTRY =
 	/(?:^|\/)jest-worker\/build\/workers\/(?:threadChild|processChild)\.js$/u;
 
+const hasExpoGoFlag = function hasExpoGoFlag(argv: readonly string[]): boolean {
+	return argv.some((token) => EXPO_GO_FLAGS.has(token.trim()));
+};
+
 const isNativeBuildInvocation = function isNativeBuildInvocation(
 	argv: readonly string[]
 ): boolean {
@@ -70,7 +75,7 @@ const isNativeBuildInvocation = function isNativeBuildInvocation(
 		argv.some((token) => token.trim().startsWith('--dev-client')) ||
 		// Web runs the browser engine, so no native core is missing there.
 		(argv.some((token) => WEB_START_FLAGS.has(token.trim())) &&
-			!argv.some((token) => EXPO_GO_FLAGS.has(token.trim())))
+			!hasExpoGoFlag(argv))
 	);
 };
 
@@ -122,7 +127,14 @@ export const assertCustomNativeBuild = function assertCustomNativeBuild(
 	if (isEasBuild(env) || isNativeBuildInvocation(argv)) {
 		return;
 	}
-	if (hasNativeProject(context.projectRoot)) {
+	// Modern Expo CNG apps ignore `ios/` and `android/` and run plain
+	// `npx expo start`, which auto-selects `expo-dev-client` when installed
+	// unless `--go` / `-g` explicitly forces Expo Go.
+	if (
+		!hasExpoGoFlag(argv) &&
+		(hasNativeProject(context.projectRoot) ||
+			hasPackageDependency(context.projectRoot, 'expo-dev-client'))
+	) {
 		return;
 	}
 

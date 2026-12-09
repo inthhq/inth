@@ -9,10 +9,8 @@
  */
 
 import type { ConsentColorScheme, ConsentTheme } from '@inth/react-native';
-import {
-	defaultConsentTheme,
-	resolveConsentColorScheme,
-} from '@inth/react-native';
+import { defaultConsentTheme } from '@inth/react-native';
+import { resolveConsentColorScheme } from '@inth/react-native/advanced';
 import { useColorScheme } from 'react-native';
 
 /** What the reviewer picked in the header control. */

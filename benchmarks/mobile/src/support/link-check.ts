@@ -8,7 +8,8 @@
  * built package links, including the components.
  */
 
-import { createConsentClient, useConsentSafeArea } from '@inth/react-native';
+import { useConsentSafeArea } from '@inth/react-native';
+import { createConsentClient } from '@inth/react-native/advanced';
 
 process.stdout.write(
 	`${JSON.stringify({
