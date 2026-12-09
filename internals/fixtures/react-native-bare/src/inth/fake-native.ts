@@ -423,9 +423,6 @@ class FakeCore {
 			dismissNotice: () => {
 				this.dismissNotice();
 			},
-			setIdentityTokenRefresh: async () => {
-				await settle();
-			},
 			getBootstrap: () => this.bootstrap(),
 			// The fake core's policy has no opt-out right: nothing to offer or hold.
 			// The fixtures declare no vendors in code.
@@ -496,6 +493,9 @@ class FakeCore {
 			},
 			saveCodeVendors: () => Promise.resolve(JSON.stringify({ ok: true })),
 			setAge: () => Promise.resolve(),
+			setIdentityTokenRefresh: async () => {
+				await settle();
+			},
 			setOverrides: async (overrides) => {
 				this.setOverrides(overrides);
 				await settle();
