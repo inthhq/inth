@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 export const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "../../..");
 
@@ -226,13 +227,43 @@ export const installOsPackages = async (options: {
       ...process.env,
       DEBIAN_FRONTEND: "noninteractive",
     };
-    await runCommand("apt-get", ["update", "-qq"], { env });
-    await runCommand(
-      "apt-get",
-      ["install", "-y", "-qq", "--no-install-recommends", ...apt],
-      { env }
-    );
-    return;
+    const attempts = 3;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- Sequential retry on transient mirror sync failures
+        await runCommand(
+          "apt-get",
+          ["update", "-qq", "-o", "Acquire::Retries=3"],
+          {
+            env,
+          }
+        );
+        // oxlint-disable-next-line no-await-in-loop -- Sequential retry on transient mirror sync failures
+        await runCommand(
+          "apt-get",
+          [
+            "install",
+            "-y",
+            "-qq",
+            "-o",
+            "Acquire::Retries=3",
+            "--no-install-recommends",
+            ...apt,
+          ],
+          { env }
+        );
+        return;
+      } catch (error) {
+        if (attempt >= attempts) {
+          throw error;
+        }
+        console.warn(
+          `[ci] apt-get install failed (attempt ${attempt}/${attempts}); retrying...`
+        );
+        // oxlint-disable-next-line no-await-in-loop -- Backoff between retries
+        await delay(attempt * 3000);
+      }
+    }
   }
   const dnf = options.dnf ?? [];
   if (dnf.length === 0) {
