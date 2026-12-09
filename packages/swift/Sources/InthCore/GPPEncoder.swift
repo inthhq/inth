@@ -7,7 +7,7 @@ import Foundation
 /// `core-android`'s `GppEncoder.kt`. `packages/native-protocol/gpp/cases.json` holds the strings
 /// both cores and the web encoder must produce, and the `@inth/sdk-iab` test
 /// `native-gpp-fixtures.test.ts` decodes every one with the IAB reference library.
-public enum GPPEncoder {
+@_spi(InthInternal) public enum GPPEncoder {
     /// Section ID of the GPP header.
     public static let headerID = 3
     /// Version of the GPP header.
@@ -156,7 +156,7 @@ public enum GPPEncoder {
 }
 
 /// One field of a GPP subsection: its specification name, width, and list length.
-public struct GPPField: Sendable, Equatable {
+@_spi(InthInternal) public struct GPPField: Sendable, Equatable {
     public let name: String
     public let bits: Int
     public let count: Int?
@@ -184,7 +184,7 @@ public struct GPPSection: Sendable, Equatable {
 ///
 /// Version 3 (November 2026) replaced every field. No IAB reference decoder reads it
 /// yet, and web Inth encodes version 2, so this build does too. See `packages/native-protocol/CONTRACT.md`.
-public enum GPPUSNational {
+@_spi(InthInternal) public enum GPPUSNational {
     public static let id = 7
     public static let version = 2
     public static let prefix = "usnat"
@@ -214,11 +214,11 @@ public enum GPPUSNational {
 }
 
 /// Section ID of IAB TCF EU v2 inside a GPP string.
-public let gppTCFEUSectionID = 2
+@_spi(InthInternal) public let gppTCFEUSectionID = 2
 
 /// One US GPP section definition (national or state), mirroring `USSectionDefinition`
 /// in `packages/sdk/iab/src/gpp/gpp-sections.model.ts`.
-public struct GPPUSSectionDefinition: Sendable, Equatable {
+@_spi(InthInternal) public struct GPPUSSectionDefinition: Sendable, Equatable {
     public let id: Int
     public let prefix: String
     public let version: Int

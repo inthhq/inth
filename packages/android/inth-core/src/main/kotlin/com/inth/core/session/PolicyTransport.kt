@@ -1,5 +1,6 @@
 package com.inth.core.session
 
+import com.inth.core.InthInternalApi
 import com.inth.core.iab.AdTechProvider
 import com.inth.core.iab.AdditionalConsent
 import com.inth.core.policies.PolicyDecodeException
@@ -22,6 +23,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /** A consent request the backend answered with a non-2xx HTTP status. */
+@InthInternalApi
 public class ConsentRequestError(
 	public val status: Int,
 	public val code: String?,
@@ -39,16 +41,19 @@ public class ConsentRequestError(
  * A consent request that did not answer within its time. It reads as a network
  * failure ([IOException]): the session keeps what it had and retries.
  */
+@InthInternalApi
 public class RequestTimeoutException(
 	public val route: String,
 	public val timeoutMs: Long,
 ) : IOException("$route did not answer within $timeoutMs ms")
 
 /** `/v1/consent/init` answered a body that is not wire schema 3. */
+@InthInternalApi
 public class UnsupportedInitSchemaError :
 	RuntimeException("/v1/consent/init answered a body that is not schema 3")
 
 /** Schema-3 transport: `GET /v1/consent/init`, `POST /v1/consent/state`, `POST /v1/consent/commands`, `POST /v1/consent/impressions`. */
+@InthInternalApi
 public interface PolicyTransport {
 	public fun init(query: V3InitQuery): V3InitOutput
 	public fun state(body: V3StateRequest): V3State
@@ -108,9 +113,10 @@ internal fun parseV1ErrorBody(body: String?): Pair<String?, String?> {
  * for; the platform's own main-thread refusal still answers at once. A limit of 0
  * turns it off.
  */
+@InthInternalApi
 public class PolicyHttpTransport(
 	private val httpClient: HttpClient,
-	backendUrl: String,
+	projectUrl: String,
 	private val headers: Map<String, String> = emptyMap(),
 	private val testContext: String? = null,
 	private val initTimeoutMs: Long = INIT_TIMEOUT_MS,
@@ -118,7 +124,7 @@ public class PolicyHttpTransport(
 	private val stateTimeoutMs: Long = STATE_TIMEOUT_MS,
 	private val impressionsTimeoutMs: Long = IMPRESSIONS_TIMEOUT_MS,
 ) : PolicyTransport {
-	private val baseUrl: String = backendUrl.trimEnd('/')
+	private val baseUrl: String = projectUrl.trimEnd('/')
 
 	public companion object {
 		public const val INIT_TIMEOUT_MS: Long = 10_000L

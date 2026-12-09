@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * The bits of one TC String segment, in the order the segment writes them.
  *
@@ -13,6 +15,7 @@ package com.inth.core.tc
  * truncated instead would emit a string that decodes to a different consent state, which is the
  * one failure mode a consent tool cannot have.
  */
+@InthInternalApi
 class BitWriter {
 	private val bits = StringBuilder()
 

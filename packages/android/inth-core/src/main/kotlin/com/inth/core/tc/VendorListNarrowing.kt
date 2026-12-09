@@ -31,7 +31,7 @@ import kotlinx.serialization.json.JsonObject
  * half of the pair, which is why [narrowVendorListElement] and this function read the empty case the
  * same way and say so out loud rather than leaving it to a caller's memory.
  */
-fun GlobalVendorList.narrowToVendorIds(vendorIds: Collection<Int>?): GlobalVendorList {
+internal fun GlobalVendorList.narrowToVendorIds(vendorIds: Collection<Int>?): GlobalVendorList {
 	if (vendorIds.isNullOrEmpty()) {
 		return this
 	}
@@ -84,7 +84,7 @@ fun GlobalVendorList.narrowToVendorIds(vendorIds: Collection<Int>?): GlobalVendo
  * the web's filter gives and reads as no vendors downstream. Untouched values are shared and not
  * copied, which costs nothing because a [JsonElement] is immutable.
  */
-fun narrowVendorListElement(element: JsonElement?, vendorIds: Collection<Int>?): JsonElement? {
+internal fun narrowVendorListElement(element: JsonElement?, vendorIds: Collection<Int>?): JsonElement? {
 	if (vendorIds.isNullOrEmpty()) {
 		return element
 	}

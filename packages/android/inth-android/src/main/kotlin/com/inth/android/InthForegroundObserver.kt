@@ -29,7 +29,7 @@ import java.util.concurrent.Executors
  * a host that registers this observer by hand; [InthAndroid.install] passes the core's
  * executor instead.
  */
-class InthForegroundObserver(
+internal class InthForegroundObserver(
 	private val replayExecutor: TaskExecutor = OFF_MAIN,
 ) : DefaultLifecycleObserver {
 	override fun onStart(owner: LifecycleOwner) {

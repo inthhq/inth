@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * The core segment of a TC String: who collected the consent, when, in what language, and for
  * which purposes and vendors.
@@ -42,6 +44,7 @@ package com.inth.core.tc
  * @property consentLanguage Two-letter ISO 639-1 code, uppercase, as the spec encodes it.
  * @property publisherCountryCode Two-letter ISO 3166-1 alpha-2 code of the publisher.
  */
+@InthInternalApi
 data class TcCoreSegment(
 	val version: Int,
 	val createdDeciseconds: Long,

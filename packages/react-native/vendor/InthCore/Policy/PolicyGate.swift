@@ -106,7 +106,7 @@ extension Policy {
 }
 
 @_spi(InthInternal)
-public enum PolicyGateEngine {
+@_spi(InthInternal) public enum PolicyGateEngine {
     enum NoticeKind: String {
         case firstLayer = "first-layer"
         case settingsLink = "settings-link"

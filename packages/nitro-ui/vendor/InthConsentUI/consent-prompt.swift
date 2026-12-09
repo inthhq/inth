@@ -493,7 +493,7 @@ public extension View {
     /// ```swift
     /// WindowGroup {
     ///     ContentView().inth(
-    ///         InthAppleConfiguration(backendURL: "https://your-project.inth.app"),
+    ///         InthAppleConfiguration(projectURL: "https://your-project.inth.app"),
     ///         privacyPolicyURL: URL(string: "https://example.com/privacy")!
     ///     )
     /// }
@@ -519,7 +519,7 @@ public extension View {
     }
 
     /// Add the stock consent prompt and settings for a core the app installed itself, such as an
-    /// IAB core from `InthApple.install(InthAppleConfiguration(backendURL:iab:))`. Behaves like the configuration form and
+    /// IAB core from `InthApple.install(InthAppleConfiguration(projectURL:iab:))`. Behaves like the configuration form and
     /// attaches once a core is installed.
     @MainActor
     func inth(privacyPolicyURL: URL, theme: ConsentTheme? = nil, autoPresent: Bool = true,
@@ -636,7 +636,7 @@ private struct ConsentPromptHost: View {
 /// ```swift
 /// window.rootViewController = ConsentRootViewController(
 ///     root: MainViewController(),
-///     configuration: InthAppleConfiguration(backendURL: "https://your-project.inth.app"),
+///     configuration: InthAppleConfiguration(projectURL: "https://your-project.inth.app"),
 ///     privacyPolicyURL: URL(string: "https://example.com/privacy")!
 /// )
 /// ```

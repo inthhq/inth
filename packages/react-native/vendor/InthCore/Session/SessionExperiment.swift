@@ -15,7 +15,7 @@ public struct SessionExperimentError: Error, Equatable, Sendable, CustomStringCo
 }
 
 /// Wire `{ id, arm }` experiment reference attached to command batches and impressions.
-public struct SessionExperimentRef: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionExperimentRef: Codable, Equatable, Hashable, Sendable {
     public let arm: String
     public let id: String
 
@@ -354,7 +354,7 @@ public struct SessionExperimentAssignment: Codable, Equatable, Hashable, Sendabl
 // MARK: - POST /v1/consent/impressions (Schema 3)
 
 /// What the visitor was shown when an experiment's first layer appeared.
-public struct SessionImpressionShown: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionImpressionShown: Codable, Equatable, Hashable, Sendable {
     public let age: String
     public let artifact: String
     public let language: String
@@ -384,7 +384,7 @@ public struct SessionImpressionShown: Codable, Equatable, Hashable, Sendable {
 }
 
 /// Request body of `POST /v1/consent/impressions` for first-layer experiment reporting.
-public struct SessionImpressionRequest: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionImpressionRequest: Codable, Equatable, Hashable, Sendable {
     public let experiment: SessionExperimentRef
     public let property: String?
     public let sdk: String?

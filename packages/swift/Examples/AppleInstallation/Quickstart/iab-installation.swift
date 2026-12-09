@@ -4,13 +4,13 @@ import InthCore
 import Foundation
 
 func installIABConsent(
-    backendURL: String,
+    projectURL: String,
     cmpID: Int,
     cmpVersion: Int,
     publisherCountryCode: String
 ) throws -> ConsentCore {
     try InthApple.install(InthAppleConfiguration(
-        backendURL: backendURL,
+        projectURL: projectURL,
         iab: IABConfiguration(
             cmpId: cmpID,
             cmpVersion: cmpVersion,

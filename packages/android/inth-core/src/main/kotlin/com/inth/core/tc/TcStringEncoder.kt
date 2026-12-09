@@ -32,7 +32,7 @@ package com.inth.core.tc
  * creation time: TCF requires Created and LastUpdated to hold the same value, and `tc-string.model.ts`
  * sets both to the confirmation day.
  */
-data class TcConsentInput(
+internal data class TcConsentInput(
 	val cmpId: Int,
 	val confirmedAtMillis: Long,
 	val vendorList: TcVendorList,
@@ -83,7 +83,7 @@ data class TcConsentInput(
  * so the absence of a canonical form for range encoding never comes up. It refuses rather than
  * drops -- see [TcCoreSegment.fieldBlockingEncode].
  */
-object TcStringEncoder {
+internal object TcStringEncoder {
 	/**
 	 * Author a TC String for [input].
 	 *

@@ -12,6 +12,7 @@ import com.inth.core.model.QueuedSave
 import com.inth.core.model.SavePayload
 
 /** Context the core passes to `init`. */
+@InthInternalApi
 data class InitContext(
 	val overrides: KernelOverrides,
 	val subject: ConsentSubject?,
@@ -116,6 +117,7 @@ interface InthTransport {
 }
 
 /** A transport failure the core surfaces to the host. */
+@InthInternalApi
 fun transportError(
 	reason: String,
 	detail: String?,
@@ -125,10 +127,12 @@ fun transportError(
 )
 
 /** Whether a save outcome means "remove from the queue". */
+@InthInternalApi
 val SaveOutcome.delivered: Boolean
 	get() = this is SaveOutcome.Delivered
 
 /** The resolution reason a failed init should record, or `null` on success. */
+@InthInternalApi
 fun TransportOutcome.failureReason(): String? = when (this) {
 	is TransportOutcome.HttpFailure -> PolicyResolution.REASON_TRANSPORT
 	is TransportOutcome.NetworkFailure -> PolicyResolution.REASON_TRANSPORT

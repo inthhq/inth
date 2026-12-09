@@ -22,9 +22,9 @@ Once the mobile SDKs are public, the pages are at
 ## Rules the integration keeps
 
 - Install one engine, once, in `Application.onCreate`, with
-  `InthAndroid.install(context, NativeConfig(backendUrl = ...))`. Read it later
+  `InthAndroid.install(context, NativeConfig(projectUrl = ...))`. Read it later
   through `Inth.current`. Never install a second engine.
-- `backendUrl` is the project URL from the Inth dashboard, such as
+- `projectUrl` is the project URL from the Inth dashboard, such as
   `https://your-project.inth.app`. No other host is accepted, and there is no
   custom transport or offline mode.
 - Use `NativeConfig(dryRun = true)` only in debug builds and CI. It drops consent

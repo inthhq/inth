@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * The segment a TC String dot-segment is, from the 3-bit `SegmentType` that opens it.
  *
@@ -12,6 +14,7 @@ package com.inth.core.tc
  * the v2 formats document, which lists only 0, 1 and 3; `SegmentIDs.ID_TO_KEY` has it at 2,
  * and the oracle wins, as it always does here.
  */
+@InthInternalApi
 enum class TcSegmentType(val id: Int) {
 	/** Transparency and consent: version, timestamps, purposes, vendor lists, restrictions. */
 	CORE(0),

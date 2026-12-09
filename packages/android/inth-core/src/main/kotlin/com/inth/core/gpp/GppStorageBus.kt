@@ -1,5 +1,6 @@
 package com.inth.core.gpp
 
+import com.inth.core.InthInternalApi
 import com.inth.core.iab.IabCommittedConsent
 import com.inth.core.store.TcBusValue
 import com.inth.core.store.TcStorageBusKeys
@@ -15,6 +16,7 @@ import com.inth.core.store.TcStorageBusProjection
  * so both are written. No document defines per-field keys for US National, so none are
  * written; a vendor reads the section from `IABGPP_7_String` or the full string.
  */
+@InthInternalApi
 object GppStorageBusKeys {
 	const val HDR_VERSION: String = "IABGPP_HDR_Version"
 	const val HDR_SECTIONS: String = "IABGPP_HDR_Sections"

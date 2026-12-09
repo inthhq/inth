@@ -10,7 +10,7 @@ struct MyApp: App {
             ContentView()
                 .inth(
                     InthAppleConfiguration(
-                        backendURL: "https://your-project.inth.app",
+                        projectURL: "https://your-project.inth.app",
                         consentCategories: [.necessary, .analytics, .marketing]
                     ),
                     privacyPolicyURL: URL(string: "https://example.com/privacy")!

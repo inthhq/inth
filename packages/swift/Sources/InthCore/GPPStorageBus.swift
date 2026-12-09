@@ -8,7 +8,7 @@ import Foundation
 /// String at `IABGPP_2_TCString`. The two documents name the TC String's key differently,
 /// so both are written. No document defines per-field keys for US National, so none are
 /// written; a vendor reads the section from `IABGPP_7_String` or the full string.
-public enum GPPStorageBusKeys {
+@_spi(InthInternal) public enum GPPStorageBusKeys {
     public static let hdrVersion = "IABGPP_HDR_Version"
     public static let hdrSections = "IABGPP_HDR_Sections"
     public static let hdrGppString = "IABGPP_HDR_GppString"

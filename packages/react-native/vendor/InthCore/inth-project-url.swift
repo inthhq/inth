@@ -10,10 +10,10 @@ public struct InthProjectURLError: Error, Equatable, Sendable, LocalizedError, C
     public let reason: Reason
     /// The value as the app gave it.
     public let input: String
-    /// The option the value came from, such as `backendURL`.
+    /// The option the value came from, such as `projectURL`.
     public let option: String
 
-    public init(reason: Reason, input: String, option: String = "backendURL") {
+    public init(reason: Reason, input: String, option: String = "projectURL") {
         self.reason = reason
         self.input = input
         self.option = option
@@ -74,7 +74,7 @@ public enum InthProjectURL {
     ///   the port and path.
     /// - Throws: ``InthProjectURLError`` carrying the first rule that failed.
     public static func normalize(
-        _ input: String, relaxed: Bool = false, option: String = "backendURL"
+        _ input: String, relaxed: Bool = false, option: String = "projectURL"
     ) throws -> URL {
         func refuse(_ reason: InthProjectURLError.Reason) -> InthProjectURLError {
             InthProjectURLError(reason: reason, input: input, option: option)

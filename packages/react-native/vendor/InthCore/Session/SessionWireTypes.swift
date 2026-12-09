@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Schema 3 Wire Constants & Semantics
 
 /// Schema-3 wire route paths and protocol limits.
-public enum SessionWire {
+@_spi(InthInternal) public enum SessionWire {
     public static let initPath = "/v1/consent/init"
     public static let statePath = "/v1/consent/state"
     public static let commandsPath = "/v1/consent/commands"
@@ -51,7 +51,7 @@ public enum SessionWire {
 
 // MARK: - Age Parameter Encoding / Widening
 
-public enum SessionAge {
+@_spi(InthInternal) public enum SessionAge {
     /// Whether `range` is a valid schema-3 wire range: whole years 0...150, at least
     /// one bound, `atLeast < below`, and `below >= 1`.
     public static func isValidRange(_ range: Policy.AgeRange) -> Bool {
@@ -151,7 +151,7 @@ public enum SessionAge {
 // MARK: - /v1/consent/init (Schema 3)
 
 /// Query parameters for `GET /v1/consent/init`.
-public struct SessionInitQuery: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionInitQuery: Codable, Equatable, Sendable {
     public var b: String?
     public var age: String?
     public var lang: String?
@@ -189,7 +189,7 @@ public struct SessionInitQuery: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionArtifactInfo: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionArtifactInfo: Codable, Equatable, Sendable {
     public let config: String
     public let digest: String
     public let engine: String
@@ -218,7 +218,7 @@ public struct SessionArtifactInfo: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionVendorInfo: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionVendorInfo: Codable, Equatable, Sendable {
     public let id: String
     public let legalName: String?
     public let name: String
@@ -232,7 +232,7 @@ public struct SessionVendorInfo: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionServiceInput: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionServiceInput: Codable, Equatable, Sendable {
     public let id: String
     public let operations: [String]
     public let purpose: Policy.Purpose
@@ -246,7 +246,7 @@ public struct SessionServiceInput: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionEnvelopeInputs: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionEnvelopeInputs: Codable, Equatable, Sendable {
     public let adapters: [Policy.ResolvedAdapter]
     public let agentOptOutRequiresSignedPermission: Bool
     public let legalLinks: [String: String]
@@ -281,7 +281,7 @@ public struct SessionEnvelopeInputs: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionWireOperation: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionWireOperation: Codable, Equatable, Sendable {
     public let alsoServes: [Policy.Purpose]?
     public let id: String
     public let purpose: Policy.Purpose
@@ -309,7 +309,7 @@ public struct SessionWireOperation: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionWirePresentation: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionWirePresentation: Codable, Equatable, Sendable {
     public let appearance: Policy.Value?
     public let block: Bool
     public let close: Bool
@@ -358,7 +358,7 @@ public struct SessionWirePresentation: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionWireRight: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionWireRight: Codable, Equatable, Sendable {
     public let activities: [Policy.Activity]
     public let agentPermissionMayBeRequired: Bool?
     public let alternativeGroup: String?
@@ -422,7 +422,7 @@ public struct SessionWireRight: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionWirePolicy: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionWirePolicy: Codable, Equatable, Sendable {
     public let adapters: [Policy.ResolvedAdapter]
     public let constraints: [Policy.Constraint]
     public let coverage: Policy.CoverageStatus
@@ -506,7 +506,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
 }
 
 /// `[slot, text, locked, lang]` tuple from `/v1/consent/init` and `/v1/consent/wording`.
-public struct SessionWordingSlot: Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionWordingSlot: Equatable, Hashable, Sendable {
     public let slot: String
     public let text: String
     public let locked: Bool
@@ -538,7 +538,7 @@ extension SessionWordingSlot: Codable {
     }
 }
 
-public struct SessionWording: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionWording: Codable, Equatable, Sendable {
     public let `default`: String
     public let language: String
     public let offer: [String]
@@ -592,7 +592,7 @@ public struct SessionWording: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionResolution: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionResolution: Codable, Equatable, Sendable {
     public struct Age: Codable, Equatable, Sendable {
         public enum Source: String, Codable, Equatable, Sendable {
             case site, none, test
@@ -649,7 +649,7 @@ public struct SessionResolution: Codable, Equatable, Sendable {
 }
 
 /// Complete response body of `GET /v1/consent/init` (schema 3).
-public struct SessionInitOutput: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionInitOutput: Codable, Equatable, Sendable {
     public let ageBounds: [Int]
     public let artifact: SessionArtifactInfo
     public let envelopeInputs: SessionEnvelopeInputs
@@ -731,7 +731,7 @@ public struct SessionUnclaimed: Codable, Equatable, Sendable {
 // MARK: - PolicyView (Decoded /init for Session)
 
 /// Everything `/v1/consent/init` carries as read by the session (`PolicyView` in client-policy.model.ts).
-public struct SessionPolicyView: Equatable, Sendable {
+@_spi(InthInternal) public struct SessionPolicyView: Equatable, Sendable {
     public struct Hashes: Equatable, Sendable {
         public let artifact: String
         public let release: String
@@ -873,7 +873,7 @@ public struct SessionPolicyView: Equatable, Sendable {
 
 // MARK: - /v1/consent/state (Schema 3)
 
-public struct SessionWireStateAdapter: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionWireStateAdapter: Codable, Equatable, Hashable, Sendable {
     public let kind: Policy.AdapterKind
     public let nativeInput: String?
     public let output: String
@@ -915,7 +915,7 @@ public struct SessionWireStateAdapter: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public struct SessionWireStateAdapters: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionWireStateAdapters: Codable, Equatable, Hashable, Sendable {
     public var device: [SessionWireStateAdapter]
     public var knownPerson: [SessionWireStateAdapter]
 
@@ -942,7 +942,7 @@ public struct SessionWireStateAdapters: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
     public struct Grant: Codable, Equatable, Hashable, Sendable {
         public let activity: Policy.Activity?
         public let actor: Policy.GrantBy
@@ -1218,7 +1218,7 @@ public struct SessionWireState: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public struct SessionStateRequest: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionStateRequest: Codable, Equatable, Sendable {
     public let subjectId: String
     public let property: String?
     public let identityToken: String?
@@ -1241,7 +1241,7 @@ public struct SessionStateRequest: Codable, Equatable, Sendable {
     }
 }
 
-public struct SessionStateResponse: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionStateResponse: Codable, Equatable, Sendable {
     public let state: SessionWireState
 
     public init(state: SessionWireState) {
@@ -1251,7 +1251,7 @@ public struct SessionStateResponse: Codable, Equatable, Sendable {
 
 // MARK: - /v1/consent/commands (Schema 3)
 
-public enum SessionCommandKind: String, Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public enum SessionCommandKind: String, Codable, Equatable, Hashable, Sendable {
     case consentSaved = "consent.saved"
     case noticeAcknowledged = "notice.acknowledged"
     case promptDismissed = "prompt.dismissed"
@@ -1260,7 +1260,7 @@ public enum SessionCommandKind: String, Codable, Equatable, Hashable, Sendable {
     case signalApplied = "signal.applied"
 }
 
-public struct SessionDecision: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionDecision: Codable, Equatable, Hashable, Sendable {
     public let activity: Policy.Activity?
     public let constraintSources: [String]
     public let operation: String
@@ -1295,7 +1295,7 @@ public struct SessionDecision: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public enum SessionWordingVariable: Equatable, Hashable, Sendable {
+@_spi(InthInternal) public enum SessionWordingVariable: Equatable, Hashable, Sendable {
     case text(value: String)
     case count(value: Double, plural: String)
     case date(value: String, formatted: String)
@@ -1345,7 +1345,7 @@ extension SessionWordingVariable: Codable {
     }
 }
 
-public struct SessionCodeLabel: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionCodeLabel: Codable, Equatable, Hashable, Sendable {
     public let nfc: Bool?
     public let slot: String
     public let source: String
@@ -1371,7 +1371,7 @@ public struct SessionCodeLabel: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public struct SessionCommandWording: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionCommandWording: Codable, Equatable, Hashable, Sendable {
     public let codeLabels: [SessionCodeLabel]
     public let language: String
     public let slots: [String]
@@ -1394,7 +1394,7 @@ public struct SessionCommandWording: Codable, Equatable, Hashable, Sendable {
 }
 
 /// One wire command sent in `POST /v1/consent/commands` (`V3WireCommand`).
-public struct SessionWireCommand: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionWireCommand: Codable, Equatable, Hashable, Sendable {
     public var action: Policy.Action
     public var actor: Policy.ActorInfo
     public var adapters: [Policy.ActAdapterRecord]?
@@ -1496,7 +1496,7 @@ public struct SessionWireCommand: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public struct SessionShown: Codable, Equatable, Hashable, Sendable {
+@_spi(InthInternal) public struct SessionShown: Codable, Equatable, Hashable, Sendable {
     public let age: String
     public let artifact: String
     public let language: String
@@ -1539,7 +1539,7 @@ public struct SessionShown: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public struct SessionCommandBatch: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionCommandBatch: Codable, Equatable, Sendable {
     public let commands: [SessionWireCommand]
     public var envelopeBody: Policy.Envelope?
     public var experiment: SessionExperimentRef?
@@ -1590,7 +1590,7 @@ public struct SessionCommandBatch: Codable, Equatable, Sendable {
     }
 }
 
-public enum SessionCommandResult: Equatable, Sendable {
+@_spi(InthInternal) public enum SessionCommandResult: Equatable, Sendable {
     case acknowledged(
         status: String, // "recorded" | "replayed"
         idempotencyKey: String,
@@ -1666,7 +1666,7 @@ extension SessionCommandResult: Codable {
     }
 }
 
-public struct SessionCommandsResponse: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct SessionCommandsResponse: Codable, Equatable, Sendable {
     public let currentArtifact: String?
     public let results: [SessionCommandResult]
     public let state: SessionWireState

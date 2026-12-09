@@ -1,7 +1,7 @@
 import Foundation
 
 /// Keys of the two protected items the contract names, plus the write queue.
-public enum StorageKey {
+@_spi(InthInternal) public enum StorageKey {
     /// The Inth subject id. Separate from the snapshot so an identity survives a
     /// policy reset, and a reset never has to rewrite it.
     public static let subject = "com.inth.subject"

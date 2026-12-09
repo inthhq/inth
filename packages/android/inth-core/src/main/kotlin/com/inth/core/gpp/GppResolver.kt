@@ -86,7 +86,7 @@ data class GppSignal(val sections: List<GppSection>) {
  * policy gets the visitor's US state section, or US National per [GppUsApproach] and
  * [GppUsFallback].
  */
-object GppResolver {
+internal object GppResolver {
 	private val OPT_OUT_FALLBACK_PURPOSES = listOf(Purpose.ANALYTICS, Purpose.MARKETING)
 
 	/** Gate reasons that mean the visitor has not permitted a purpose: `NOT_PERMITTED_REASONS` on web. */

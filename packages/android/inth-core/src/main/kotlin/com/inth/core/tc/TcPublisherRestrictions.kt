@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * What a publisher's constraint does to a vendor's declared legal basis.
  *
@@ -7,6 +9,7 @@ package com.inth.core.tc
  * the raw int rather than forcing one of these onto it, because a string from another CMP holding
  * a 3 is that CMP's statement and dropping it to null is a silent edit of someone's consent state.
  */
+@InthInternalApi
 enum class TcRestrictionType(val bitValue: Int) {
 	/** The publisher flatly disallows this purpose for this vendor, whatever the vendor declared. */
 	NOT_ALLOWED(0),
@@ -29,6 +32,7 @@ enum class TcRestrictionType(val bitValue: Int) {
  *
  * @property ranges The `RangeEntry` sections verbatim, so [vendorIds] and a re-emit both stay honest.
  */
+@InthInternalApi
 data class TcPurposeRestriction(
 	val purposeId: Int,
 	val restrictionTypeValue: Int,
@@ -69,6 +73,7 @@ data class TcPurposeRestriction(
  * @property bitLength Bits the section occupied, which is how the caller knows where the core
  * segment ended. Non-zero even for an absent section, because the 12-bit count is mandatory.
  */
+@InthInternalApi
 class TcPublisherRestrictions(
 	val restrictions: List<TcPurposeRestriction>,
 	val bitLength: Int,

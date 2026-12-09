@@ -36,6 +36,8 @@ import java.util.concurrent.Executors
 object InthAndroid {
 	private const val TAG = "inth"
 
+	const val META_PROJECT_URL = "com.inth.PROJECT_URL"
+	@Deprecated("Use META_PROJECT_URL instead.", replaceWith = ReplaceWith("META_PROJECT_URL"))
 	const val META_BACKEND_URL = "com.inth.BACKEND_URL"
 	const val META_BUNDLED_POLICY = "com.inth.POLICY_RESOURCE"
 	const val META_DRY_RUN = "com.inth.DRY_RUN"
@@ -137,7 +139,7 @@ object InthAndroid {
 		}
 		return PolicyHttpTransport(
 			httpClient = InthHttpClient(),
-			backendUrl = config.backendUrl,
+			projectUrl = config.projectUrl,
 			headers = headers,
 			testContext = config.testContext,
 		)
@@ -159,10 +161,10 @@ object InthAndroid {
 		val checked = if (!enforceProjectUrl) {
 			withProperty
 		} else {
-			withProperty.copy(backendUrl = InthProjectUrl.normalize(config.backendUrl, relaxed = config.dryRun))
+			withProperty.copy(projectUrl = InthProjectUrl.normalize(config.projectUrl, relaxed = config.dryRun))
 		}
-		if (!debuggable && !config.allowUnclaimedSandbox && InthProjectUrl.isTemporarySandbox(checked.backendUrl)) {
-			throw UnclaimedSandboxInReleaseBuildException(java.net.URI(checked.backendUrl.trim()).host.lowercase())
+		if (!debuggable && !config.allowUnclaimedSandbox && InthProjectUrl.isTemporarySandbox(checked.projectUrl)) {
+			throw UnclaimedSandboxInReleaseBuildException(java.net.URI(checked.projectUrl.trim()).host.lowercase())
 		}
 		return checked
 	}
@@ -257,7 +259,7 @@ object InthAndroid {
 	 */
 	private fun alreadyInstalled(config: NativeConfig): ConsentCore? {
 		val existing = Inth.current ?: return null
-		if (existing.config.backendUrl != config.backendUrl || existing.config.iab != config.iab ||
+		if (existing.config.projectUrl != config.projectUrl || existing.config.iab != config.iab ||
 			existing.config.consentCategories != config.consentCategories || existing.config.gpp != config.gpp ||
 			existing.config.automaticIntegrations != config.automaticIntegrations
 		) {
@@ -305,11 +307,11 @@ object InthAndroid {
 		Inth.refresh()
 	}
 
-	/** Start Inth from manifest metadata (`com.inth.BACKEND_URL`). */
+	/** Start Inth from manifest metadata (`com.inth.PROJECT_URL`, or legacy `com.inth.BACKEND_URL`). */
 	fun bootstrap(context: Context) {
 		when (val declared = checkedDeclaration(context)) {
 			DeclaredConfig.None ->
-				Log.i(TAG, "no $META_BACKEND_URL meta-data declared; Inth stays inactive until InthAndroid.install")
+				Log.i(TAG, "no $META_PROJECT_URL meta-data declared; Inth stays inactive until InthAndroid.install")
 			is DeclaredConfig.Refused -> Log.e(TAG, declared.reason)
 			is DeclaredConfig.Valid -> start(
 				context, declared.config, buildHttpTransport(declared.config),
@@ -363,13 +365,15 @@ object InthAndroid {
 		} catch (error: IllegalStateException) {
 			DeclaredConfig.Refused("${error.message} Inth stays inactive.")
 		} catch (error: IllegalArgumentException) {
-			DeclaredConfig.Refused("$META_BACKEND_URL refused: ${error.message} Inth stays inactive.")
+			@Suppress("DEPRECATION")
+			val key = if (InthManifestValue.string(read(META_PROJECT_URL)) != null) META_PROJECT_URL else META_BACKEND_URL
+			DeclaredConfig.Refused("$key refused: ${error.message} Inth stays inactive.")
 		}
 	}
 
 	private val retiredKeys = mapOf(
-		"com.inth.MODE" to "com.inth.MODE is no longer read. For development and CI set $META_DRY_RUN to true. In production keep $META_BACKEND_URL.",
-		"com.inth.BACKEND_INIT_URL" to "com.inth.BACKEND_INIT_URL is no longer read and has no replacement. Policy is fetched from $META_BACKEND_URL.",
+		"com.inth.MODE" to "com.inth.MODE is no longer read. For development and CI set $META_DRY_RUN to true. In production keep $META_PROJECT_URL.",
+		"com.inth.BACKEND_INIT_URL" to "com.inth.BACKEND_INIT_URL is no longer read and has no replacement. Policy is fetched from $META_PROJECT_URL.",
 		META_POLICY_RULES to "$META_POLICY_RULES is retired: policies are resolved by the Inth backend and never compiled on the device.",
 		META_BUNDLED_POLICY to "$META_BUNDLED_POLICY is retired: policies are resolved by the Inth backend.",
 	)
@@ -381,10 +385,13 @@ object InthAndroid {
 		retiredKeys.entries.firstOrNull { read(it.key) != null }?.let { retired ->
 			return DeclaredConfig.Refused("${retired.value} Remove the key. Inth stays inactive.")
 		}
-		val backendUrl = InthManifestValue.string(read(META_BACKEND_URL)) ?: return DeclaredConfig.None
+		@Suppress("DEPRECATION")
+		val projectUrl = InthManifestValue.string(read(META_PROJECT_URL))
+			?: InthManifestValue.string(read(META_BACKEND_URL))
+			?: return DeclaredConfig.None
 		return DeclaredConfig.Valid(
 			NativeConfig(
-				backendUrl = backendUrl,
+				projectUrl = projectUrl,
 				dryRun = InthManifestValue.boolean(read(META_DRY_RUN)) == true,
 				allowUnclaimedSandbox = InthManifestValue.boolean(read(META_ALLOW_UNCLAIMED_SANDBOX)) == true,
 				property = InthManifestValue.string(read(META_BACKEND_PROPERTY)),
@@ -485,13 +492,13 @@ object InthAndroid {
 		)
 	}
 
-	fun declaredCategories(raw: Any?): List<ConsentCategory>? =
+	internal fun declaredCategories(raw: Any?): List<ConsentCategory>? =
 		InthManifestValue.string(raw)
 			?.split(',')
 			?.mapNotNull { ConsentCategory.fromWireName(it.trim()) }
 			?.takeIf { it.isNotEmpty() }
 
-	fun declaredVendors(raw: Any?): List<Int>? =
+	internal fun declaredVendors(raw: Any?): List<Int>? =
 		InthManifestValue.string(raw)
 			?.split(',')
 			?.mapNotNull { entry -> entry.trim().toIntOrNull()?.takeIf { it > 0 } }

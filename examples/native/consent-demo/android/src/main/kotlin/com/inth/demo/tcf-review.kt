@@ -23,7 +23,7 @@ internal data class TcfReviewProfile private constructor(
     val vendors: List<Int>?,
 ) {
     fun nativeConfig() = NativeConfig(
-        backendUrl = backend,
+        projectUrl = backend,
         consentCategories = ConsentCategory.entries,
         vendors = vendors,
         iab = IabConfiguration(cmpId = cmpId, cmpVersion = cmpVersion, publisherCountryCode = publisherCountry),

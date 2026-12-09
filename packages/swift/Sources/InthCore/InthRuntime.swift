@@ -58,7 +58,7 @@ public final class Inth: @unchecked Sendable {
     ///   refused: with no core running, the result is an unstarted core that was not
     ///   published.
     ///
-    /// Internal API. Apps install through `InthApple.install(InthAppleConfiguration(backendURL:))`.
+    /// Internal API. Apps install through `InthApple.install(InthAppleConfiguration(projectURL:))`.
     @discardableResult
     @_spi(InthInternal) public static func bootstrap(_ config: CoreConfig) -> ConsentCore {
         bootstrapLock.lock()
@@ -140,7 +140,7 @@ public final class Inth: @unchecked Sendable {
     }
 
     /// The running core's underlying policies session, or `nil` when none is running.
-    public static var session: ConsentSession? {
+    @_spi(InthInternal) public static var session: ConsentSession? {
         current?.session
     }
 
@@ -197,7 +197,7 @@ public final class Inth: @unchecked Sendable {
     /// and calling it mid-session strands any observer still holding the old core.
     /// The dropped core starts nothing more, so its retries and timers cannot write
     /// the shared storage bus beside the next one.
-    public static func resetForTests() {
+    @_spi(InthInternal) public static func resetForTests() {
         let (dropped, listeners) = lock.withLock { () -> (ConsentCore?, [@Sendable (ConsentCore) -> Void]) in
             defer { installed = nil }
             return (installed, uninstallListeners)

@@ -92,7 +92,7 @@ storage and hydrates the process's single core before returning. A fresh
 installation remains pending until a usable policy is available.
 
 The mobile SDKs work with the Inth hosted service. The configuration takes one
-`backendURL`, the project URL from your Inth dashboard, such as
+`projectURL`, the project URL from your Inth dashboard, such as
 `https://your-project.inth.app`. Any other host is refused at install with an
 error that says what to write. There is no self-hosted or offline mode and no
 custom transport. A bundled manifest or an in-code `policy` covers a launch
@@ -107,7 +107,7 @@ token, and it never stores the token.
 `dryRun: true` is for development and CI. The prompt, storage, gates and
 consent signals work as normal, and consent records are dropped instead of
 queued or sent. A release build refuses to install with it, so pass it only
-inside `#if DEBUG`. In a debug build it also lets `backendURL` be any `https`
+inside `#if DEBUG`. In a debug build it also lets `projectURL` be any `https`
 URL or `http` on `localhost`.
 
 `isAllowed`, `decision(for:)`, `snapshot` and `isReady` read cached native

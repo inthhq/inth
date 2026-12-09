@@ -41,7 +41,7 @@ public struct InthTrackingController: Sendable {
         _ completion: @escaping (InthTrackingPlatformStatus?) -> Void
     ) -> Bool
 
-    public let trackingWaiters = InthTrackingWaiters()
+    let trackingWaiters = InthTrackingWaiters()
 
     /// When this SDK last saw an `authorized` or `denied` answer. See ``InthTrackingAnswerLog``.
     public let answerLog: InthTrackingAnswerLog

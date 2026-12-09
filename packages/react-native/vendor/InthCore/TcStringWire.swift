@@ -5,7 +5,7 @@ import Foundation
 /// The reason is part of the API because the caller's response differs: a version
 /// this build does not speak is a capability gap worth reporting, while a truncated
 /// segment is a corrupt value that will stay corrupt.
-public enum TcStringFailureReason: String, Sendable, Equatable {
+@_spi(InthInternal) public enum TcStringFailureReason: String, Sendable, Equatable {
     /// A segment holds a character outside the base64url alphabet, or is empty.
     case invalidBase64URL = "invalid-base64-url"
     /// The version field is present but not 2.

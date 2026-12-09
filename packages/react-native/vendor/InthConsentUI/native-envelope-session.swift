@@ -1,5 +1,5 @@
 #if canImport(InthCore)
-import InthCore
+@_spi(InthInternal) import InthCore
 #endif
 import Foundation
 
@@ -9,7 +9,7 @@ import Foundation
 /// `InthConsentUI` views render directly from the native session's policy envelope,
 /// wording slots, rights, and pending lifts using the exact same screens React Native uses.
 @MainActor
-public final class NativeConsentEnvelopeController {
+final class NativeConsentEnvelopeController {
     /// Every named wording slot rendered by the stock envelope views (matching `SURFACE_SLOTS`).
     public static let surfaceSlots: [String] = [
         "firstLayer.title",

@@ -23,7 +23,7 @@ import Foundation
 /// `@unchecked Sendable` because the lock is the whole story: every read and write of
 /// `waiters` happens under it, and the array never leaves the critical section except as a
 /// local copy that this call then owns outright.
-public final class InthTrackingWaiters: @unchecked Sendable {
+final class InthTrackingWaiters: @unchecked Sendable {
     /// The flight, as a state: nobody is asking Apple, or flight `id` is.
     enum Flight: Equatable, Sendable {
         case idle(lastFlight: Int)

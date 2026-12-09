@@ -1,5 +1,7 @@
 package com.inth.core.tc
 
+import com.inth.core.InthInternalApi
+
 /**
  * The Publisher TC segment: the publisher's own purposes, and its custom ones.
  *
@@ -26,6 +28,7 @@ package com.inth.core.tc
  *
  * @property numCustomPurposes The declared width of the two custom vectors, 0 to 63.
  */
+@InthInternalApi
 data class TcPublisherSegment(
 	val publisherConsents: List<Int>,
 	val publisherLegitimateInterests: List<Int>,

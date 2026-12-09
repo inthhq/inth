@@ -196,7 +196,7 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                             reportUrl = uri.resolve("/e2e/state").toString()
                         }
                         val config = NativeConfig(
-                            backendUrl = backend ?: "https://fixture.invalid",
+                            projectUrl = backend ?: "https://fixture.invalid",
                             property = "app.example",
                             consentCategories = ConsentCategory.entries,
                             detectedGpc = scenario == "gpc-on",
@@ -209,7 +209,7 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                             durableStore,
                             policyTransport = PolicyHttpTransport(
                                 httpClient = if (backend == null) peer else InthHttpClient(),
-                                backendUrl = config.backendUrl,
+                                projectUrl = config.projectUrl,
                             ),
                             executor = TaskExecutor.DIRECT,
                         )
@@ -225,7 +225,7 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                         vendorProbe = connectVendorSdks(context, kernel, vendors) { e -> viewModelScope.launch { lastError = "vendor: ${e.message}" } }
                         kernel
                     } else {
-                        val config = profile?.nativeConfig() ?: NativeConfig(backendUrl = hostedBackend!!, consentCategories = ConsentCategory.entries)
+                        val config = profile?.nativeConfig() ?: NativeConfig(projectUrl = hostedBackend!!, consentCategories = ConsentCategory.entries)
                         InthAndroid.install(context, config)
                         policyUrl = hostedPrivacy!!
                         if (profile != null) {

@@ -10,6 +10,7 @@ package com.inth.android
 import android.content.Context
 import android.content.SharedPreferences
 import android.preference.PreferenceManager
+import com.inth.core.InthInternalApi
 import com.inth.core.store.ResilientKeyValueStore
 import android.util.Log
 import com.inth.core.crypto.AesGcmCodec
@@ -42,6 +43,7 @@ import java.io.IOException
  * records and not the audit trail; [SubjectPreservingStore] does the routing and
  * carries over the id from installs that stored it encrypted.
  */
+@InthInternalApi
 object InthStores {
 	private const val TAG = "inth"
 	private const val PREFS_NAME = "inth.consent.fallback"

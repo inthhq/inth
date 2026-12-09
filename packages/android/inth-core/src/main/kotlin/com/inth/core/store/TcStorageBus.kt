@@ -1,5 +1,6 @@
 package com.inth.core.store
 
+import com.inth.core.InthInternalApi
 import com.inth.core.iab.IabConfiguration
 import com.inth.core.iab.IabCommittedConsent
 import com.inth.core.model.ConsentModel
@@ -7,6 +8,7 @@ import com.inth.core.model.PolicyResolution
 import com.inth.core.tc.TcStringDecoder
 
 /** Native types from the IAB CMP API in-app storage table. */
+@InthInternalApi
 public sealed interface TcBusValue {
 	public data class NumberValue(public val value: Int) : TcBusValue
 	public data class TextValue(public val value: String) : TcBusValue
@@ -125,6 +127,7 @@ internal object TcStorageBusProjection {
  * Publish atomically, or remove TC/AC markers before associated values and publish them last.
  * Never read this mirror as consent. Failures must leave no published grant and be repairable.
  */
+@InthInternalApi
 public interface TcStorageBusSink {
 	public fun write(values: Map<String, TcBusValue>)
 	public fun clear()

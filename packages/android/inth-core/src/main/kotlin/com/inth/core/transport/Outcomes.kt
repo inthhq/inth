@@ -1,9 +1,11 @@
 package com.inth.core.transport
 
+import com.inth.core.InthInternalApi
 import com.inth.core.model.OptOutRecord
 import kotlinx.serialization.json.JsonElement
 
 /** Result of a transport call that answers with a document. */
+@InthInternalApi
 sealed class TransportOutcome {
 	/**
 	 * A 2xx response. [body] is `null` when it carried no readable JSON.
@@ -43,6 +45,7 @@ sealed class TransportOutcome {
 }
 
 /** Result of delivering a consent write. */
+@InthInternalApi
 sealed class SaveOutcome {
 	/**
 	 * The backend accepted the payload.
@@ -88,6 +91,7 @@ sealed class SaveOutcome {
 }
 
 /** Result of `POST /v1/subjects/{id}/link`. */
+@InthInternalApi
 sealed class LinkOutcome {
 	/**
 	 * The backend linked the subject. [subjectId] is the canonical id it named, if any,
@@ -116,6 +120,7 @@ sealed class LinkOutcome {
  *   backend, so there is no "backend without the route" case to design for; a `404` is
  *   treated as a retryable failure.
  */
+@InthInternalApi
 sealed class OptOutOutcome {
 	/**
 	 * The backend recorded the opt-out.
@@ -161,6 +166,7 @@ sealed class OptOutOutcome {
  * else (including policy snapshot codes and `404`, since the native core only talks to the
  * hosted backend) is retryable.
  */
+@InthInternalApi
 sealed class LiftOptOutOutcome {
 	/**
 	 * The backend recorded the lift.

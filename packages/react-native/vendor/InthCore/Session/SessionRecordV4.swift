@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Storage Keys for Policies Session
 
-public enum SessionStorageKey {
+@_spi(InthInternal) public enum SessionStorageKey {
     /// Record v4 (`StoredStateV4`).
     public static let recordV4 = "com.inth.v4.record"
     /// Test-namespace record v4 (`testContext != nil`).
@@ -45,7 +45,7 @@ public enum SessionStorageKey {
 
 // MARK: - Record v4 Types (Port of record-v4.model.ts)
 
-public struct StoredDecisionV4: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct StoredDecisionV4: Codable, Equatable, Sendable {
     public enum Status: String, Codable, Equatable, Sendable {
         case pending
         case effective
@@ -77,7 +77,7 @@ public struct StoredDecisionV4: Codable, Equatable, Sendable {
     }
 }
 
-public struct StoredSignalV4: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct StoredSignalV4: Codable, Equatable, Sendable {
     public var firstSeenAt: String
     public var optedBackInAt: String?
     public var absentSinceOptBackIn: Bool?
@@ -113,7 +113,7 @@ public struct StoredSignalV4: Codable, Equatable, Sendable {
     }
 }
 
-public struct StoredLiftV4: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct StoredLiftV4: Codable, Equatable, Sendable {
     public var requestId: String
     public var at: Int64
     public var scope: Policy.Scope
@@ -141,7 +141,7 @@ public struct StoredLiftV4: Codable, Equatable, Sendable {
     }
 }
 
-public struct CancelledLiftV4: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct CancelledLiftV4: Codable, Equatable, Sendable {
     public var requestId: String
     public var at: Int64
     public var cancelled: Bool
@@ -153,7 +153,7 @@ public struct CancelledLiftV4: Codable, Equatable, Sendable {
     }
 }
 
-public enum StoredLiftEntryV4: Equatable, Sendable {
+@_spi(InthInternal) public enum StoredLiftEntryV4: Equatable, Sendable {
     case active(StoredLiftV4)
     case cancelled(CancelledLiftV4)
 }
@@ -180,7 +180,7 @@ extension StoredLiftEntryV4: Codable {
     }
 }
 
-public struct StoredStateV4: Codable, Equatable, Sendable {
+@_spi(InthInternal) public struct StoredStateV4: Codable, Equatable, Sendable {
     public struct Subject: Codable, Equatable, Sendable {
         public var subjectId: String?
         public var externalId: String?

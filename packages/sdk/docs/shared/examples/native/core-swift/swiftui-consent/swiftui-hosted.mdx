@@ -1,9 +1,9 @@
 {/* Generated from packages/swift/Examples/swiftui-consent/Sources/sample-configuration.swift (docs:swiftui-hosted) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```swift title="Sources/sample-configuration.swift"
-private func installHosted(backendURL: URL) throws -> ConsentCore {
+private func installHosted(projectURL: URL) throws -> ConsentCore {
     try InthApple.install(InthAppleConfiguration(
-        backendURL: backendURL.absoluteString,
+        projectURL: projectURL.absoluteString,
         storage: .keychain(service: "com.inth.examples.swiftui.hosted"),
         consentCategories: [.necessary, .analytics]
     ))
