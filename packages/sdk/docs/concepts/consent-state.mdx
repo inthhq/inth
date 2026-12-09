@@ -25,7 +25,7 @@ const snapshot = runtime.kernel.getSnapshot();
 //   policyPending: false,
 //   resolution: { status: 'matched', policy: ... },
 //   signals: { gpc: false },
-//   subject: { subjectId: 'sub_...', externalId?: '...', identityProvider?: '...' },
+//   subject: { subjectId: '0193e5a8-...', externalId?: '...', identityProvider?: '...' },
 //   revision: 3,
 // }
 ```
@@ -39,7 +39,7 @@ const snapshot = runtime.kernel.getSnapshot();
 | `explicitChoice` | `{ version, categories } \| null` | Visitor's recorded decisions. `null` until accept, reject, or save. |
 | `optOut` | `OptOutRecord \| null` | Active durable opt-out record, or `null`. |
 | `noticeDismissal` | `{ dismissedAt, fingerprint } \| null` | Recorded notice acknowledgement. Never grants optional categories. |
-| `subject` | `{ subjectId?, externalId?, identityProvider? } \| null` | Visitor identity. Lives in memory only until the first choice. |
+| `subject` | `{ subjectId?, externalId?, identityProvider? } \| null` | Visitor identity. |
 | `firstLayer` / `promptRequirement` | `'none' \| 'notice' \| 'choice'` | What the first layer still owes. |
 | `resolution` | `{ status, policy }` | Policy status (`'matched'`, `'no-match'`, `'failed'`, `'unconfigured'`). |
 | `policyPending` | `boolean` | `true` until first policy resolution completes. Stock UI stays hidden while `true`. |
@@ -52,11 +52,11 @@ const snapshot = runtime.kernel.getSnapshot();
 
 Check `resolution.status === 'matched'` before reading `policy` or `policyRule`. While `policyPending` is `true` or after failure, every optional category stays denied.
 
-Every browser session generates a `sub_...` subject ID in `snapshot.subject.subjectId`:
+Every browser session has a UUIDv7 subject ID in `snapshot.subject.subjectId`:
 
-- **Before the first choice.** Lives in memory only. Inth writes no consent or subject cookie or `localStorage` entry pre-choice. When a banner experiment is configured, its assigned arm is the exception and is written to `inth-experiment-v1` once the banner renders.
-- **After the first choice.** Persists in `inth` across reloads and server renders.
-- **After clearing.** `clearRecords()` drops stored records and bumps the outbox clear generation. Call `set.subjectId(null)` to issue a fresh subject ID.
+- **Before the first choice.** A newly generated ID stays in memory with no cookie or storage write. Inth writes `inth` (cookie and `localStorage`) once it has state to keep: a shown policy notice, an applied GPC opt-out, an imported legacy record, a signed-in visitor with an `identityToken`, or a subject ID passed in or reused from storage. An applied GPC opt-out also queues `inth-outbox-v2` and stores a receipt under `inth-receipt:<subjectId>:<idempotencyKey>` once settled. When Inth assigns a banner experiment arm, it writes `inth-experiment-v1` once a first-layer prompt is due; when `journey: 'tab'` is configured, it keeps `inth-journey-v1` in `sessionStorage` while a prompt is due.
+- **After the first choice.** Persists in `inth` across reloads and server renders, with per-act JWS receipts in `inth-receipt:<subjectId>:<idempotencyKey>`.
+- **After clearing.** `clearRecords()` deletes stored records and receipts, bumps the outbox clear generation, and mints a fresh subject ID unless an explicit `subjectId` was configured.
 
 ## When a choice is saved
 
@@ -90,8 +90,11 @@ When `user: { externalId, identityToken }` is present, Inth queries `POST /v1/co
 | --- | --- | --- |
 | `inth` | `localStorage` + Cookie | Full v4 JSON state (plus the cached `/v1/consent/init` policy view for returning visitors, used up to 7 days or `validUntil`) in `localStorage`; compact cookie (`v=4&r=&p=&g=&o=&x=&t=&s=`, max 1,024 bytes) for SSR first paint and cross-subdomain subject adoption. Configurable via `storageConfig.storageKey` and `cookieName`. Legacy v3 `inth`, `c15t`, `inth-init-policy`, and `privacy-consent-storage` records are read lazily only when present. |
 | `inth-outbox-v2` | `localStorage` | Transient append-only queue of unsent commands, stream watermarks, and clear generation. Removed automatically once settled and idle in browsers with Web Locks; kept while commands are queued or after `clear()`. |
+| `inth-receipt:<subjectId>:<idempotencyKey>` | `localStorage` | Server-signed JWS receipt for each settled consent, notice, or signal command, including pre-choice GPC opt-outs. Prefix follows `storageConfig.storageKey`. Removed by `clearRecords()`. |
 | `inth-experiment-v1` | `localStorage` (cookie fallback) | Assigned banner experiment `{ id, arm }` when Inth assigns the arm. |
 | `inth-journey-v1` | `sessionStorage` | Tab-scoped journey ID when `journey: 'tab'` is configured. |
+
+Classify `inth`, `inth-outbox-v2`, and `inth-receipt:<subjectId>:<idempotencyKey>` as `necessary` in your cookie notice, because they store consent choices, delivered notices, active opt-outs, and settlement receipts. `inth-experiment-v1` and `inth-journey-v1` are optional features not written by default; review them under your own disclosure rules, or disable them by assigning experiment arms through your own flag and keeping `journey` at `'page'` or `false`.
 
 If the `inth` cookie would exceed 1,024 bytes, the encoder falls back to `o=*` (per-operation deltas unanswered/closed), then `x=*` (all optional operations restricted), and then omits `s=` so SSR always fails closed.
 
