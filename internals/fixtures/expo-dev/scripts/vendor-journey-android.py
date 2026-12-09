@@ -25,15 +25,9 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-parser.add_argument('--serial', required=True)
-parser.add_argument('--backend', required=True, help='E2E backend origin as the host reaches it')
-parser.add_argument('--out', type=Path, required=True)
-parser.add_argument('--package', default='com.inth.expodev')
-args = parser.parse_args()
-out = args.out.resolve()
+args = argparse.Namespace(serial='', backend='', out=Path('.'), package='com.inth.expodev')
+out = Path('.')
 screens = out / 'screens'
-screens.mkdir(parents=True, exist_ok=True)
 adb = str(Path(os.environ.get('ANDROID_HOME', str(Path.home() / 'Library/Android/sdk'))) / 'platform-tools/adb')
 # Vendors whose traffic the capture server records. Firebase is checked from its log.
 TRAFFIC_VENDORS = ['posthog', 'mixpanel', 'amplitude', 'sentry']
@@ -78,8 +72,7 @@ def hierarchy() -> ET.Element:
             if wait is None or time.monotonic() > deadline:
                 return root
             note(f"Dismissed a system ANR dialog: {next((n.get('text') for n in root.iter('node') if n.get('resource-id') == 'android:id/alertTitle'), '?')}")
-            x1, y1, x2, y2 = bounds(wait)
-            device('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+            tap_node(wait)
             time.sleep(0.5)
             continue
         if time.monotonic() > deadline:
@@ -110,14 +103,25 @@ def bounds(node: ET.Element) -> tuple[int, int, int, int]:
     return x1, y1, x2, y2
 
 
-def tap(resource_id: str) -> None:
-    x1, y1, x2, y2 = bounds(await_node(resource_id))
+def tap_node(node: ET.Element) -> None:
+    x1, y1, x2, y2 = bounds(node)
     device('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
 
 
-def reveal(resource_id: str) -> ET.Element:
-    """Scroll the native preferences until the control sits above the pinned buttons."""
-    for _ in range(12):
+def tap(resource_id: str) -> None:
+    tap_node(await_node(resource_id))
+
+
+def reveal(resource_id: str, timeout: float = 30) -> ET.Element:
+    """Scroll the native preferences until the control sits above the pinned buttons.
+
+    A hierarchy with neither the control nor a scroll container is not an answer yet:
+    during an activity transition or reload, the old window can disappear before the
+    preferences list has composed. Wait up to `timeout` seconds for one of the two to
+    appear before scrolling or failing."""
+    deadline = time.monotonic() + timeout
+    scrolls = 0
+    while True:
         root = hierarchy()
         node = find(root, resource_id)
         # The settings footer (Save, and Reject all when the policy offers it) is pinned below the list.
@@ -126,12 +130,20 @@ def reveal(resource_id: str) -> ET.Element:
         if node is not None and bounds(node)[3] < floor - 8:
             return node
         scrollable = next((item for item in root.iter('node') if item.get('scrollable') == 'true'), None)
-        check(scrollable is not None, f'No native scroll container for {resource_id}')
+        if scrollable is None:
+            if time.monotonic() >= deadline:
+                (out / 'failure-hierarchy.xml').write_text(ET.tostring(root, encoding='unicode'))
+                raise JourneyFailure(f'No native scroll container for {resource_id}')
+            time.sleep(0.3)
+            continue
+        if scrolls >= 12:
+            (out / 'failure-hierarchy.xml').write_text(ET.tostring(root, encoding='unicode'))
+            raise JourneyFailure(f'Not reachable: {resource_id}')
         x1, y1, x2, y2 = bounds(scrollable)
         middle = (x1 + x2) // 2
         device('shell', 'input', 'swipe', str(middle), str(y2 - (y2 - y1) // 5), str(middle), str(y1 + (y2 - y1) // 5), '400')
+        scrolls += 1
         time.sleep(0.5)
-    raise JourneyFailure(f'Not reachable: {resource_id}')
 
 
 def press(resource_id: str, label: str, value: str) -> None:
@@ -142,18 +154,42 @@ def press(resource_id: str, label: str, value: str) -> None:
     action is still shown and the label never changed, so the prompt cannot answer twice."""
     tap(resource_id)
     deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
+    while True:
         root = hierarchy()
         node = find(root, label)
         if node is not None and node.get('text') == value:
             return
-        if find(root, resource_id) is None:
+        action = find(root, resource_id)
+        if action is None:
+            break
+        if time.monotonic() >= deadline:
+            note(f'{resource_id}: the prompt stayed after the tap; tapped again')
+            tap_node(action)
             break
         time.sleep(0.3)
-    else:
-        note(f'{resource_id}: the prompt stayed after the tap; tapped again')
-        tap(resource_id)
     await_label(label, value)
+
+
+def open_preferences() -> None:
+    """Tap Privacy settings and wait for the native preferences sheet to compose.
+
+    While SystemUI is busy, InputDispatcher can drop the tap and leave the fixture on
+    screen; tap once more only if the opener is still shown and preferences never opened."""
+    tap('fixture.open-preferences')
+    deadline = time.monotonic() + 15
+    while True:
+        root = hierarchy()
+        if find(root, 'inth.footer') is not None:
+            return
+        opener = find(root, 'fixture.open-preferences')
+        if opener is None:
+            break
+        if time.monotonic() >= deadline:
+            note('fixture.open-preferences: preferences did not open after the tap; tapped again')
+            tap_node(opener)
+            break
+        time.sleep(0.3)
+    await_node('inth.footer')
 
 
 def await_label(resource_id: str, value: str) -> None:
@@ -371,7 +407,7 @@ def journey() -> None:
     reject_seq = governed_capture(0)[0]
     assert_vendors_silent('vendor-2-reject-all', reject_seq, send_vendor_probe(False))
 
-    tap('fixture.open-preferences')
+    open_preferences()
 
     def switch_measurement(on: bool) -> None:
         switch = reveal(MEASUREMENT_SWITCH)
@@ -404,9 +440,8 @@ def journey() -> None:
     assert_vendors_capture('vendor-3-grant-measurement', grant_seq, grant_probe)
     await_firebase_event(grant_probe['name'])
 
-    tap('fixture.open-preferences')
+    open_preferences()
     # The settings list is lazy: scroll the switch into view before reading it.
-    await_node('inth.footer')
     reveal(MEASUREMENT_SWITCH)
     await_node(MEASUREMENT_SWITCH, matches=lambda node: node.get('checked') == 'true')
     capture('05-preferences-before-withdrawal')
@@ -428,11 +463,27 @@ def journey() -> None:
     capture('07-relaunched-refused')
 
 
-try:
-    journey()
-finally:
+def main() -> None:
+    global args, out, screens, adb
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--serial', required=True)
+    parser.add_argument('--backend', required=True, help='E2E backend origin as the host reaches it')
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--package', default='com.inth.expodev')
+    args = parser.parse_args()
+    out = args.out.resolve()
+    screens = out / 'screens'
+    screens.mkdir(parents=True, exist_ok=True)
+    adb = str(Path(os.environ.get('ANDROID_HOME', str(Path.home() / 'Library/Android/sdk'))) / 'platform-tools/adb')
     try:
-        capture('final-or-failure')
-    except Exception as error:  # noqa: BLE001 - evidence must not hide the journey's failure
-        print(f'Could not capture the final frame: {error}')
-print('Android vendor journey passed')
+        journey()
+    finally:
+        try:
+            capture('final-or-failure')
+        except Exception as error:  # noqa: BLE001 - evidence must not hide the journey's failure
+            print(f'Could not capture the final frame: {error}')
+    print('Android vendor journey passed')
+
+
+if __name__ == '__main__':
+    main()
