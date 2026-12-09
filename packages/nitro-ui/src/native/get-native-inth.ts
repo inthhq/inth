@@ -50,7 +50,13 @@ export interface NativeInthModule {
 	readonly refresh: () => Promise<void>;
 	readonly identify: (
 		externalId: string,
-		identityToken: string | null
+		identityToken: string | null,
+		identityProvider?: string | null
+	) => Promise<void>;
+	readonly setIdentityTokenRefresh?: (settings: string) => void;
+	readonly answerIdentityTokenRefresh?: (
+		requestId: string,
+		token: string | null
 	) => Promise<void>;
 	readonly logout: () => Promise<void>;
 	readonly reset: () => Promise<void>;
@@ -254,6 +260,12 @@ const adaptHybridObject = function adaptHybridObject(
 				hybrid.announceScreenChange(message);
 			}
 		},
+		answerIdentityTokenRefresh: (requestId, token) =>
+			typeof hybrid.answerIdentityTokenRefresh === 'function'
+				? wrapAsync(
+						hybrid.answerIdentityTokenRefresh(requestId, token ?? undefined)
+					)
+				: Promise.resolve(),
 		answerSessionIntent: (id, payload) =>
 			wrapAsync(hybrid.answerSessionIntent(id, payload)),
 		clearSessionGateState: () => wrapAsync(hybrid.clearSessionGateState()),
@@ -270,8 +282,14 @@ const adaptHybridObject = function adaptHybridObject(
 		getSnapshot: () => hybrid.getSnapshot(),
 		getTrackingAuthorization: () => hybrid.getTrackingAuthorization(),
 		getWebViewConsent: () => hybrid.getWebViewConsent(),
-		identify: (externalId, identityToken) =>
-			wrapAsync(hybrid.identify(externalId, identityToken ?? undefined)),
+		identify: (externalId, identityToken, identityProvider) =>
+			wrapAsync(
+				hybrid.identify(
+					externalId,
+					identityToken ?? undefined,
+					identityProvider ?? undefined
+				)
+			),
 		isAppActive: () => hybrid.isAppActive(),
 		logout: () => wrapAsync(hybrid.logout()),
 		presentConsentPrompt: (privacyPolicyURL) =>
@@ -290,6 +308,11 @@ const adaptHybridObject = function adaptHybridObject(
 		requestTrackingAuthorizationWithOptions: (options) =>
 			wrapAsync(hybrid.requestTrackingAuthorizationWithOptions(options)),
 		reset: () => wrapAsync(hybrid.reset()),
+		setIdentityTokenRefresh: (settings) => {
+			if (typeof hybrid.setIdentityTokenRefresh === 'function') {
+				hybrid.setIdentityTokenRefresh(settings);
+			}
+		},
 		setOverrides: (overrides) => wrapAsync(hybrid.setOverrides(overrides)),
 		setSessionGateState: (state) =>
 			wrapAsync(hybrid.setSessionGateState(state)),

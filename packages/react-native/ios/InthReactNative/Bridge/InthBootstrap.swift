@@ -586,6 +586,9 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         configuration.platform = "rn"
         configuration.allowUnclaimedSandbox = allowUnclaimedSandbox
         configuration.automaticIntegrations = automaticIntegrations
+        configuration.onIdentityTokenExpired = {
+            await InthIdentityTokenRefreshBridge.shared.requestToken()
+        }
         return configuration
     }
 }

@@ -98,7 +98,13 @@ public abstract class NativeInthSpec extends ReactContextBaseJavaModule implemen
 	public abstract void refresh(Promise promise);
 
 	@ReactMethod
-	public abstract void identify(String externalId, @Nullable String identityToken, Promise promise);
+	public abstract void identify(String externalId, @Nullable String identityToken, @Nullable String identityProvider, Promise promise);
+
+	@ReactMethod
+	public abstract void setIdentityTokenRefresh(String settings);
+
+	@ReactMethod
+	public abstract void answerIdentityTokenRefresh(String requestId, @Nullable String token, Promise promise);
 
 	@ReactMethod
 	public abstract void logout(Promise promise);

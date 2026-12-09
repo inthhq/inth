@@ -57,6 +57,7 @@ import {
 import { runClientDisposeHooks } from '../native/client-disposal';
 import type {
 	ConsentClient,
+	IdentityTokenExpiredHandler,
 	SnapshotEquality,
 	SnapshotSelector,
 } from '../native/create-consent-client';
@@ -710,11 +711,17 @@ const buildWebRuntimeOptions = function buildWebRuntimeOptions(params: {
 	mode: ProviderTransportFactory | undefined;
 	dryRunTransport: V2Transport | undefined;
 	onActRejected: (detail: ActRejectionDetail) => void;
+	onIdentityTokenExpired: () =>
+		| Promise<string | null | undefined>
+		| string
+		| null
+		| undefined;
 }): ConsentRuntimeOptions & { projectUrl: string } {
 	const {
 		dryRunTransport,
 		mode,
 		onActRejected,
+		onIdentityTokenExpired,
 		options,
 		projectUrl,
 		property,
@@ -741,6 +748,7 @@ const buildWebRuntimeOptions = function buildWebRuntimeOptions(params: {
 								});
 							}
 						},
+						onIdentityTokenExpired,
 						...(dryRunTransport !== undefined && {
 							cookie: null,
 							indexedDB: null,
@@ -956,6 +964,7 @@ export const createWebConsentClient = function createWebConsentClient(
 	}
 
 	const actRejectionListeners = new Set<(detail: ActRejectionDetail) => void>();
+	let identityTokenExpiredHandler: IdentityTokenExpiredHandler | null = null;
 	let sessionSaveQueue: Promise<void> = Promise.resolve();
 	const dryRunHandle =
 		!refused && dependencies.mode === undefined && dryRun
@@ -971,6 +980,10 @@ export const createWebConsentClient = function createWebConsentClient(
 						for (const listener of actRejectionListeners) {
 							listener(detail);
 						}
+					},
+					onIdentityTokenExpired: () => {
+						const handler = identityTokenExpiredHandler;
+						return handler === null ? null : handler();
 					},
 					options,
 					projectUrl,
@@ -1312,6 +1325,7 @@ export const createWebConsentClient = function createWebConsentClient(
 		subscribers.clear();
 		trackingSubscribers.clear();
 		actRejectionListeners.clear();
+		identityTokenExpiredHandler = null;
 		runtime?.dispose();
 		// oxlint-disable-next-line no-use-before-define -- Runs on dispose, after `api` exists.
 		runClientDisposeHooks(api);
@@ -1377,17 +1391,21 @@ export const createWebConsentClient = function createWebConsentClient(
 		},
 		identify: async (
 			externalId: string,
-			identityToken?: string
+			identityToken?: string | null,
+			identityProvider?: string | null
 		): Promise<void> => {
 			start();
 			if (!lifecycle.matches('started')) {
 				return;
 			}
-			await runtime?.identify(
-				identityToken === undefined
-					? { externalId }
-					: { externalId, identityToken }
-			);
+			await runtime?.identify({
+				externalId,
+				...(identityToken !== undefined &&
+					identityToken !== null && { identityToken }),
+				...(identityProvider !== undefined &&
+					identityProvider !== null &&
+					identityProvider.length > 0 && { identityProvider }),
+			});
 		},
 		isAdTechProviderAllowed: (): boolean => false,
 		isAllowed: (category: AllConsentNames) =>
@@ -1473,6 +1491,19 @@ export const createWebConsentClient = function createWebConsentClient(
 			runtime?.kernel.set.age?.(age);
 			notify();
 			return Promise.resolve();
+		},
+		setOnIdentityTokenExpired: (
+			handler: IdentityTokenExpiredHandler | null
+		): (() => void) => {
+			if (lifecycle.matches('disposed')) {
+				return () => undefined;
+			}
+			identityTokenExpiredHandler = handler;
+			return () => {
+				if (identityTokenExpiredHandler === handler && handler !== null) {
+					identityTokenExpiredHandler = null;
+				}
+			};
 		},
 		setOverrides,
 		subscribe: <ResultType>(

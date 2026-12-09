@@ -46,9 +46,12 @@ import React
 public final class InthReactNativeModule: RCTEventEmitter {
     private let handler = InthModuleHandler(trackingController: InthApple.tracking)
 
+    /// Shared event sink owned by the module for both core events and identity token refreshes.
+    private lazy var eventSink = InthReactEmitterSink(module: self)
+
     /// Held as a property: its snapshot handle owns the callback, and detaching or
     /// releasing it is what stops the module hearing the core.
-    private lazy var subscriber = InthCoreSubscriber(sink: InthReactEmitterSink(module: self))
+    private lazy var subscriber = InthCoreSubscriber(sink: eventSink)
 
     /// Live JavaScript listeners, and whether React invalidated this module. Both are
     /// written on the module queue and read on the core's queues, so both sit behind
@@ -73,6 +76,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
 
     public override init() {
         super.init()
+        handler.identityTokenRefreshBridge.attach(sink: eventSink)
         followCore()
     }
 
@@ -250,21 +254,43 @@ public final class InthReactNativeModule: RCTEventEmitter {
         }
     }
 
-    @objc(identify:identityToken:resolve:reject:)
+    @objc(identify:identityToken:identityProvider:resolve:reject:)
     public func identify(
         _ externalId: String,
         identityToken: String?,
+        identityProvider: String?,
         resolve: @escaping RCTPromiseResolveBlock,
         reject: @escaping RCTPromiseRejectBlock
     ) {
         // A failed link reports later, as an error event, so follow the core it runs on.
         followCore()
-        switch handler.identify(externalId: externalId, identityToken: identityToken) {
+        switch handler.identify(
+            externalId: externalId,
+            identityToken: identityToken,
+            identityProvider: identityProvider
+        ) {
         case .success:
             resolve(nil)
         case let .failure(error):
             reject(error.code, error.message, nil)
         }
+    }
+
+    @objc(setIdentityTokenRefresh:)
+    public func setIdentityTokenRefresh(_ settings: String) {
+        followCore()
+        handler.setIdentityTokenRefresh(settings)
+    }
+
+    @objc(answerIdentityTokenRefresh:token:resolve:reject:)
+    public func answerIdentityTokenRefresh(
+        _ requestId: String,
+        token: String?,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        handler.answerIdentityTokenRefresh(requestId: requestId, token: token)
+        resolve(nil)
     }
 
     /// Ask Apple for tracking authorization.
@@ -501,6 +527,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
             InthPayload.eventChoiceRecorded,
             InthPayload.eventSurfaceShown,
             InthPayload.eventPermissionsChanged,
+            InthPayload.eventIdentityTokenExpired,
         ]
     }
 
@@ -538,6 +565,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
         // presentation queued for the main thread) finds the module torn down and
         // attaches, creates and sends nothing.
         stateLock.withLock { invalidated = true }
+        handler.identityTokenRefreshBridge.detach(sink: eventSink)
         #if !INTH_NO_NATIVE_UI
         DispatchQueue.main.async { [self] in consentHost?.detach(); consentHost = nil }
         #endif
@@ -553,6 +581,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
     private func followCore() {
         guard !isInvalidated, handler.ensureCore(), let core = Inth.current else { return }
         subscriber.attach(to: core)
+        handler.attachIdentityTokenRefreshHandlerIfEnabled(to: core)
         #if !INTH_NO_NATIVE_UI
         // After `Inth` dropped a core and installed another, move the native prompt to it, so an
         // owed prompt is presented there too. Only once auto-present was configured.

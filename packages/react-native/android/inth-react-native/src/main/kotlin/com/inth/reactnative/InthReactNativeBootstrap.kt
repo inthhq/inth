@@ -104,7 +104,10 @@ object InthReactNativeBootstrap {
 	 * installs answers for a React Native app, so the backend attributes it to `rn`. An app
 	 * that turns `AUTO_BOOTSTRAP` off and installs its own core chooses its own platform.
 	 */
-	internal fun NativeConfig.forReactNative(): NativeConfig = copy(platform = InthProtocol.PLATFORM_REACT_NATIVE)
+	internal fun NativeConfig.forReactNative(): NativeConfig = copy(
+		platform = InthProtocol.PLATFORM_REACT_NATIVE,
+		onIdentityTokenExpired = onIdentityTokenExpired ?: { InthIdentityTokenRefreshBridge.shared.requestToken() },
+	)
 
 	/** A language tag as a TCF consent language: two uppercase letters, or null when it has none. */
 	internal fun iabConsentLanguage(tag: String): String? =

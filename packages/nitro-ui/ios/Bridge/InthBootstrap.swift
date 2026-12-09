@@ -585,6 +585,9 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         configuration.platform = "nitro-ui"
         configuration.allowUnclaimedSandbox = allowUnclaimedSandbox
         configuration.automaticIntegrations = automaticIntegrations
+        configuration.onIdentityTokenExpired = {
+            await InthIdentityTokenRefreshBridge.shared.requestToken()
+        }
         return configuration
     }
 }

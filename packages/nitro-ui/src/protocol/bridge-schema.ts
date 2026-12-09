@@ -184,6 +184,12 @@ export const BRIDGE_PAYLOADS = {
 		purpose: 'string?',
 		service: 'string?',
 	},
+	identityTokenExpiredEvent: {
+		requestId: 'string',
+	},
+	identityTokenRefreshSettings: {
+		enabled: 'boolean',
+	},
 	initializedEvent: {
 		dirty: 'boolean',
 		policyPending: 'boolean',
@@ -524,6 +530,7 @@ export type BridgePayloadName = keyof typeof BRIDGE_PAYLOADS;
 export const JS_TO_NATIVE_PAYLOADS = [
 	'autoPresentSettings',
 	'commitIntent',
+	'identityTokenRefreshSettings',
 	'overridesInput',
 	'sessionGateState',
 	'sessionIntentResult',

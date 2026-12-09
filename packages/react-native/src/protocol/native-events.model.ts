@@ -24,6 +24,22 @@ export interface NativeInitializedEvent extends NativeSnapshotEvent {
 	readonly policyPending: boolean;
 }
 
+/**
+ * Body of the `identityTokenExpired` event: native needs a fresh signed
+ * identity token from JavaScript for this request id.
+ */
+export interface NativeIdentityTokenExpiredEvent {
+	readonly requestId: string;
+}
+
+/**
+ * Body sent to `setIdentityTokenRefresh`: whether JavaScript has registered an
+ * `onIdentityTokenExpired` callback.
+ */
+export interface NativeIdentityTokenRefreshSettings {
+	readonly enabled: boolean;
+}
+
 /** Where a consent action came from. Web's `SaveUISource`. */
 export const SAVE_UI_SOURCES = ['none', 'banner', 'dialog', 'widget'] as const;
 

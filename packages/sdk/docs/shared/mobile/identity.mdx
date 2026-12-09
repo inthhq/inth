@@ -4,29 +4,98 @@ Account identity, consent state, and OS tracking permission have separate lifeti
 
 ## Link an app account
 
+To sync consent two-way between mobile and web for a signed-in user, mint a short-lived `identityToken` on your backend with `@inth/node` (`inth.users.createIdentityToken({ externalId, identityProvider })`) and pass it to `identify(...)` alongside `externalId` (and optional `identityProvider`, such as `'workos'` or `'clerk'`).
+
+Calling `identify(...)` **without** `identityToken` only tags `externalId` locally on the device and does **not** sync known-person consent state with the Inth backend. Never persist `identityToken` on disk. Fetch a fresh token during cold-start session boot and configure `onIdentityTokenExpired` so the SDK can refresh an expired token once on HTTP 401 (`identity_token_invalid`).
+
 </section>
 
 <section id="link-swift">
 
-Call `identify(KernelUser(externalId: userId))` once the user signs in and `logout()` when they sign out, then recheck native gates before resuming optional collection.
+Call `identify(KernelUser(externalId: userId, identityProvider: "workos"), identityToken: token)` once the user signs in (or when restoring a signed-in session on cold start) and `logout()` when they sign out, then recheck native gates before resuming optional collection.
+
+```swift
+// Cold-start signed-in boot: fetch a fresh token alongside your session.
+let session = try await api.fetchSession()
+Inth.current?.identify(
+    KernelUser(externalId: session.userId, identityProvider: "workos"),
+    identityToken: session.inthIdentityToken
+)
+```
+
+Supply `onIdentityTokenExpired` on `InthAppleConfiguration` (or via `Inth.setOnIdentityTokenExpired`) so a 401 refreshes the token once and retries automatically:
+
+```swift
+let config = InthAppleConfiguration(
+    projectURL: "https://your-project.inth.app",
+    onIdentityTokenExpired: { try await api.refreshInthIdentityToken() }
+)
+try InthApple.install(config)
+```
 
 </section>
 
 <section id="link-android">
 
-Call `identify(KernelUser(externalId = userId))` once the user signs in and `logout()` when they sign out, then recheck native gates before resuming optional collection.
+Call `Inth.identify(KernelUser(externalId = userId, identityProvider = "workos"), identityToken = token)` once the user signs in (or when restoring a signed-in session on cold start) and `Inth.logout()` when they sign out, then recheck native gates before resuming optional collection.
+
+```kotlin
+// Cold-start signed-in boot: fetch a fresh token alongside your session.
+val session = api.fetchSession()
+Inth.identify(
+    KernelUser(externalId = session.userId, identityProvider = "workos"),
+    identityToken = session.inthIdentityToken,
+)
+```
+
+Supply `onIdentityTokenExpired` on `NativeConfig` (or via `Inth.setOnIdentityTokenExpired`) so a 401 refreshes the token once and retries automatically:
+
+```kotlin
+InthAndroid.install(
+    application,
+    NativeConfig(
+        projectUrl = "https://your-project.inth.app",
+        onIdentityTokenExpired = { api.refreshInthIdentityToken() },
+    ),
+)
+```
 
 </section>
 
 <section id="link-react-native">
 
-Call `identify(externalId)` once the user signs in and `logout()` when they sign out. Await each call and recheck native gates before resuming optional collection.
+Call `identify({ externalId, identityToken, identityProvider })` from `useIdentify()` once the user signs in (or when restoring a signed-in session on cold start) and `logout()` when they sign out. The same API works in both `@inth/react-native` (iOS, Android, and Expo Web) and `@inth/nitro-ui`. Await each call and recheck native gates before resuming optional collection.
+
+```tsx
+// Cold-start signed-in boot: fetch a fresh token alongside your session.
+const identify = useIdentify();
+const session = await api.fetchSession();
+await identify({
+	externalId: session.userId,
+	identityProvider: 'workos',
+	identityToken: session.inthIdentityToken,
+});
+```
+
+Pass `onIdentityTokenExpired` to `<InthProvider>` (or register it on the client via `client.setOnIdentityTokenExpired`) so a 401 refreshes the token once and retries automatically:
+
+```tsx
+<InthProvider
+	privacyPolicyUrl="https://example.com/privacy"
+	onIdentityTokenExpired={async () => {
+		const { identityToken } = await api.refreshInthIdentityToken();
+		return identityToken ?? null;
+	}}
+>
+	<App />
+</InthProvider>;
+```
 
 </section>
 
 <section id="link-account">
 
-The Inth subject identifies the consent record; an external ID links that subject to an app account. Calling `logout()` detaches the account without creating a new subject or deleting backend audit records. Category receipts stay with the subject, while IAB identity transitions retire existing authority and keep required withdrawal obligations.
+The Inth subject identifies the consent record; an external ID links that subject to an app account. Calling `logout()` detaches the account without creating a new subject or deleting backend audit records. Category receipts stay with the subject, while IAB identity transitions retire existing authority and keep required withdrawal obligations. See [Cross-domain consent](/docs/guides/cross-domain-consent) for the server token-minting endpoint and how mobile and web consent combine.
 
 ## Withdraw optional consent
 

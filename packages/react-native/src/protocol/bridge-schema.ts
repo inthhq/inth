@@ -184,6 +184,12 @@ export const BRIDGE_PAYLOADS = {
 		purpose: 'string?',
 		service: 'string?',
 	},
+	identityTokenExpiredEvent: {
+		requestId: 'string',
+	},
+	identityTokenRefreshSettings: {
+		enabled: 'boolean',
+	},
 	initializedEvent: {
 		dirty: 'boolean',
 		policyPending: 'boolean',
@@ -527,6 +533,7 @@ export const JS_TO_NATIVE_PAYLOADS = [
 	'codeVendorDecisions',
 	'commitIntent',
 	'hasTarget',
+	'identityTokenRefreshSettings',
 	'optOutRequest',
 	'overridesInput',
 	'sessionGateState',

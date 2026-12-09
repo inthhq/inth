@@ -513,6 +513,11 @@ public final class ConsentCore: @unchecked Sendable {
         lock.withLock { overrides }
     }
 
+    /// The identified user currently attached to this core, if any.
+    @_spi(InthInternal) public var currentUser: KernelUser? {
+        lock.withLock { user }
+    }
+
     /// Whether consent state exists on disk: either the session started from a stored
     /// record or `/init` answer, or it has persisted one since.
     ///

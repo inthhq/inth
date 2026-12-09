@@ -120,15 +120,34 @@ export interface Spec extends TurboModule {
 	refresh: () => Promise<void>;
 	/**
 	 * Attach an external id to the subject. With an identity token, the core
-	 * also links the subject to that person on the backend
-	 * (`POST /v1/subjects/:id/link`); without one it sends no link request. The
-	 * token is used for that one request and never stored.
+	 * also links the subject to that person on the backend and fetches known-person
+	 * state; without one it only tags `externalId` locally.
 	 *
-	 * The token slot is required, `null` for no token: iOS places the promise
-	 * blocks after the arguments it was given, so a missing trailing argument
-	 * would shift them into the token's slot.
+	 * Both optional slots are required on the wire (`null` when absent): iOS
+	 * places the promise blocks after the arguments it was given, so a missing
+	 * trailing argument would shift them into an earlier slot.
 	 */
-	identify: (externalId: string, identityToken: string | null) => Promise<void>;
+	identify: (
+		externalId: string,
+		identityToken: string | null,
+		identityProvider: string | null
+	) => Promise<void>;
+	/**
+	 * Tell native whether JavaScript registered an `onIdentityTokenExpired`
+	 * handler, where `settings` is a JSON-encoded `NativeIdentityTokenRefreshSettings`
+	 * (`{"enabled": boolean}`). Synchronous and local. A binary that predates it
+	 * has no such method.
+	 */
+	setIdentityTokenRefresh: (settings: string) => void;
+	/**
+	 * Answer a native `identityTokenExpired` event for `requestId` with a fresh
+	 * token, or `null` to drop signed-in state cleanly. A binary that predates it
+	 * has no such method.
+	 */
+	answerIdentityTokenRefresh: (
+		requestId: string,
+		token: string | null
+	) => Promise<void>;
 	/**
 	 * Detach the external id. The Inth subject id is kept, so consent does not
 	 * reset on sign-out.

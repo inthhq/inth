@@ -309,6 +309,26 @@
 				}
 			}
 		},
+		"identityTokenExpiredEvent": {
+			"direction": "native-to-js",
+			"fields": {
+				"requestId": {
+					"nullable": false,
+					"required": true,
+					"type": "string"
+				}
+			}
+		},
+		"identityTokenRefreshSettings": {
+			"direction": "js-to-native",
+			"fields": {
+				"enabled": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				}
+			}
+		},
 		"initializedEvent": {
 			"direction": "native-to-js",
 			"fields": {
@@ -916,6 +936,11 @@
 					"nullable": false,
 					"required": true,
 					"fields": {
+						"analytics": {
+							"nullable": false,
+							"required": true,
+							"type": "boolean"
+						},
 						"experience": {
 							"nullable": false,
 							"required": true,
@@ -927,11 +952,6 @@
 							"type": "boolean"
 						},
 						"marketing": {
-							"nullable": false,
-							"required": true,
-							"type": "boolean"
-						},
-						"analytics": {
 							"nullable": false,
 							"required": true,
 							"type": "boolean"

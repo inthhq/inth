@@ -152,6 +152,7 @@ export {
 } from './native';
 export type {
 	ConsentClient,
+	IdentityTokenExpiredHandler,
 	NativeEventSubscription,
 	NativeEventsLike,
 	NativeInthTurboModule,

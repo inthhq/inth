@@ -9,6 +9,7 @@
 export { createConsentClient, getConsentClient } from './create-consent-client';
 export type {
 	ConsentClient,
+	IdentityTokenExpiredHandler,
 	SnapshotEquality,
 	SnapshotSelector,
 } from './create-consent-client';
