@@ -41,7 +41,7 @@ The three **Native CLI** jobs always run. When a change has no CLI work, each on
 
 ## Runners
 
-The **Native CLI** jobs run on Depot (`depot-macos-15`, `depot-windows-2025-4`, `depot-ubuntu-24.04-arm-4`), which bills us directly instead of using the Actions budget. In `inthhq/inth` they run on GitHub-hosted `macos-15`, `windows-2025` and `ubuntu-24.04-arm` instead: a public repository's GitHub-hosted minutes are free, pull requests from forks get no Depot runner, and the release runs there need GitHub-hosted runners. Every other GitHub Actions job runs on a GitHub-hosted runner: `ubuntu-24.04`, `macos-15` (macOS signing in the CLI release) and `macos-26` (Swift). None of these run on Vercel CI, which runs only Linux x64 containers with no KVM:
+The **Native CLI** jobs run on Depot (`depot-macos-15`, `depot-windows-2025-4`, `depot-ubuntu-24.04-arm-4`), which bills us directly instead of using the Actions budget. In `inthhq/inth` they run on GitHub-hosted `macos-15`, `windows-2025` and `ubuntu-24.04-arm` instead: a public repository's GitHub-hosted minutes are free, pull requests from forks get no Depot runner, and the release runs there need GitHub-hosted runners. Every other GitHub Actions job runs on a GitHub-hosted runner: `ubuntu-24.04`, `macos-15` (macOS signing in the CLI release) and `xcode-27` (Swift, which also generates and validates CycloneDX 1.7 SBOMs for `InthCore`, `InthApple` and `InthConsentUI`). None of these run on Vercel CI, which runs only Linux x64 containers with no KVM:
 
 - The native CLI on macOS, Windows and Linux arm64 needs those operating systems and architectures.
 - Swift needs macOS and Xcode.

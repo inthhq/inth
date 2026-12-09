@@ -595,7 +595,7 @@ jobs:
     name: Swift
     needs: plan
     if: needs.plan.outputs.swift == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     permissions:
       contents: read
@@ -609,24 +609,43 @@ jobs:
           persist-credentials: false
       - name: Select Xcode
         run: |
-          target=""
-          for version in ${INTH_XCODE_VERSIONS}; do
-            for candidate in /Applications/Xcode_${version}*.app /Applications/Xcode-${version}*.app; do
-              if [ -d "${candidate}/Contents/Developer" ]; then
-                target="${candidate}"
-              fi
-            done
-            if [ -n "${target}" ]; then
-              break
-            fi
-          done
-          if [ -z "${target}" ]; then
+          target="$(python3 - <<'PY'
+          import glob, os, plistlib, sys
+
+          preferred = os.environ["INTH_XCODE_VERSIONS"].split()
+          def parse_ver(v):
+            parts = []
+            for p in v.split("."):
+              try:
+                parts.append(int(p))
+              except ValueError:
+                parts.append(0)
+            return tuple(parts)
+
+          for major in preferred:
+            matches = []
+            for pattern in (f"/Applications/Xcode_{major}*.app", f"/Applications/Xcode-{major}*.app"):
+              for app in glob.glob(pattern):
+                plist_path = os.path.join(app, "Contents", "Info.plist")
+                if not os.path.isdir(os.path.join(app, "Contents", "Developer")) or not os.path.isfile(plist_path):
+                  continue
+                with open(plist_path, "rb") as fh:
+                  ver = str(plistlib.load(fh).get("CFBundleShortVersionString", "0"))
+                matches.append((parse_ver(ver), os.path.realpath(app)))
+            if matches:
+              matches.sort()
+              print(matches[-1][1])
+              sys.exit(0)
+          sys.exit(1)
+          PY
+          )" || {
             echo "No Xcode ${INTH_XCODE_VERSIONS} in /Applications. This runner has:" >&2
             ls /Applications >&2
             exit 1
-          fi
+          }
           echo "DEVELOPER_DIR=${target}/Contents/Developer" >> "${GITHUB_ENV}"
           DEVELOPER_DIR="${target}/Contents/Developer" xcodebuild -version
+          DEVELOPER_DIR="${target}/Contents/Developer" swift --version
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: github.event_name == 'pull_request'
         with:
@@ -658,6 +677,57 @@ jobs:
           if [ -d packages/swift/Tests ]; then
             swift test --package-path .
           fi
+      # Generate one CycloneDX 1.7 SBOM per shipped library product using
+      # SwiftBuild so build-time conditionals apply and test targets stay out.
+      - name: Generate Swift SDK SBOMs
+        run: |
+          set -euxo pipefail
+          sbom_dir="${RUNNER_TEMP}/swift-sboms"
+          sbom_build_dir="${RUNNER_TEMP}/swift-sbom-build"
+          rm -rf "${sbom_dir}" "${sbom_build_dir}"
+          mkdir -p "${sbom_dir}"
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          for product in InthCore InthApple InthConsentUI; do
+            swift build \
+              --package-path . \
+              --build-system swiftbuild \
+              --scratch-path "${sbom_build_dir}" \
+              --product "${product}" \
+              --sbom-spec cyclonedx \
+              --sbom-filter product \
+              --sbom-output-dir "${sbom_dir}/${product}"
+          done
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          cache: ${{ github.event_name == 'pull_request' }}
+      - name: Install SBOM verification dependencies
+        env:
+          TRUST_LOCKFILE: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+        run: |
+          args=(--frozen-lockfile --filter .)
+          if [[ "${TRUST_LOCKFILE}" == "true" ]]; then
+            args+=(--trust-lockfile)
+          fi
+          pnpm install "${args[@]}"
+      # Apple's Xcode toolchain skips built-in schema validation when
+      # SwiftPM_SBOMModel.bundle is absent; validate against CycloneDX 1.7
+      # explicitly and confirm zero test targets leak into consumer SBOMs.
+      - name: Verify Swift SDK SBOMs
+        run: |
+          set -euo pipefail
+          swift package --package-path . dump-package > "${RUNNER_TEMP}/swift-package.json"
+          node tools/ci/verify-swift-sbom.ts --dir "${RUNNER_TEMP}/swift-sboms" --manifest-json "${RUNNER_TEMP}/swift-package.json"
+      - name: Upload Swift SDK SBOMs
+        continue-on-error: ${{ !inputs.release }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: swift-sdk-sboms
+          path: ${{ runner.temp }}/swift-sboms
+          retention-days: 7
+          if-no-files-found: error
       - name: Build and test the React Native binding's wire layer
         if: ${{ !cancelled() }}
         run: |

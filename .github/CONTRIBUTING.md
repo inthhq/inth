@@ -63,7 +63,7 @@ swift test --package-path .
 (cd packages/android && ./gradlew :inth-core:test :inth-android:testDebugUnitTest)
 ```
 
-CI builds Swift with Xcode 26. Android needs JDK 17 and the Android SDK.
+CI builds Swift with Xcode 27 (Swift 6.4) while keeping `Package.swift`'s Swift 5.9 tools minimum. Android needs JDK 17 and the Android SDK.
 
 ## Pull requests
 
