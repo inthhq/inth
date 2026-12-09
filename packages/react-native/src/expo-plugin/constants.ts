@@ -221,6 +221,7 @@ export const AUTOMATIC_INTEGRATION_IDS = [
 	'adjust',
 	'branch',
 	'singular',
+	'posthog',
 ] as const;
 
 /** One automatic integration id. */

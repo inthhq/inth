@@ -181,7 +181,7 @@ In bare React Native on iOS, list the id in the `com.inth.integrations` array in
 </array>
 ```
 
-Inth looks for the Firebase Analytics SDK in your app at runtime and does not link it. If the SDK is missing, or is a version Inth does not drive, Inth logs one warning and connects nothing. Inth keeps the connection for the life of the app, so do not also create the helper yourself. Other ids are `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch`, and `singular`; unknown ids are logged and ignored.
+Inth looks for the Firebase Analytics SDK in your app at runtime and does not link it. If the SDK is missing, or is a version Inth does not drive, Inth logs one warning and connects nothing. Inth keeps the connection for the life of the app, so do not also create the helper yourself. Other ids are `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch`, `singular`, and `posthog`; unknown ids are logged and ignored.
 
 Keep the `Info.plist` defaults from [Control native startup first](#control-native-startup-first). Firebase reads them at launch, before Inth runs, and an app cannot write them at runtime. Inth connects Firebase once `FirebaseApp.configure()` has run. If Inth installs first, as the React Native bridge does before your app delegate, it waits for that call.
 

@@ -25,6 +25,7 @@ import UIKit
 /// - `branch`: ``BranchIntegration``, Branch iOS SDK 3.
 /// - `singular`: ``SingularIntegration``. It needs `com.inth.singular.apiKey` and
 ///   `com.inth.singular.secret` in Info.plist, because Inth starts Singular.
+/// - `posthog`: ``PostHogIntegration``, PostHog iOS SDK (`PostHogSDK.shared`).
 ///
 /// Inth supplies the EEA flag that AppsFlyer, Adjust and Branch take. See
 /// ``GoogleDMARegion``.
@@ -34,6 +35,7 @@ public enum AutomaticIntegration: String, CaseIterable, Sendable {
     case adjust
     case branch
     case singular
+    case posthog
 }
 
 /// Whether Google's EU user consent policy covers a user, for the EEA flag that
@@ -227,6 +229,7 @@ final class AutomaticIntegrations: @unchecked Sendable {
             case .adjust: outcomes[id] = installAdjust(core)
             case .branch: outcomes[id] = installBranch(core)
             case .singular: outcomes[id] = installSingular(core)
+            case .posthog: outcomes[id] = installPostHog(core)
             }
         }
         return outcomes
@@ -518,6 +521,32 @@ final class AutomaticIntegrations: @unchecked Sendable {
             connect()
         }
         return ran ? .connected : .waiting
+    }
+
+    // MARK: PostHog
+
+    private func installPostHog(_ core: ConsentCore) -> AutomaticIntegrationOutcome {
+        let id = AutomaticIntegration.posthog
+        guard let sdkClass = environment.lookupClass("PostHogSDK")
+            ?? environment.lookupClass("PostHog.PostHogSDK")
+        else {
+            return missing(id, sdk: "PostHog iOS SDK", classes: "PostHogSDK")
+        }
+        guard let sdk = ObjC.singleton(sdkClass, "shared") else {
+            return unsupported(id, "+[PostHogSDK shared] returned no instance.")
+        }
+        guard let optIn = ObjC.instanceMethod(sdk, "optIn", ObjC.Send.self),
+              let optOut = ObjC.instanceMethod(sdk, "optOut", ObjC.Send.self)
+        else {
+            return unsupported(id, "this PostHog iOS SDK has no -[PostHogSDK optIn] or -[PostHogSDK optOut]. Update PostHog.")
+        }
+        let target = ObjC.Ref(sdk)
+        keep(PostHogIntegration(
+            core: core,
+            optIn: { optIn.call(target.object, optIn.selector) },
+            optOut: { optOut.call(target.object, optOut.selector) }
+        ))
+        return .connected
     }
 }
 
