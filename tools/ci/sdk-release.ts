@@ -107,7 +107,15 @@ export const createSdkRelease = (
         repo: targetRepo,
         versionPr: isPublishRepo
           ? false
-          : { base: "main", branch: "tegami/sdk-version-packages" },
+          : {
+              base: "main",
+              branch: "tegami/sdk-version-packages",
+              commit: (opts) =>
+                opts.type === "version-packages"
+                  ? { title: "Version Packages (sdk)" }
+                  : undefined,
+              create: () => ({ title: "Version Packages (sdk)" }),
+            },
       }),
     ],
   });
