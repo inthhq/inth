@@ -33,8 +33,11 @@ request, and the browser bundle carries no resolver, snapshot, or policy
 rules. The [quickstart](/docs/frameworks/nuxt/quickstart) and `examples/nuxt`
 use this setup.
 
-Server renders never set cookies; the visitor's subject ID (`sub_...`) is
-written on their first save and read from cookies afterward.
+Server renders never set cookies. The visitor's subject ID (UUIDv7 for newly
+generated IDs; restored or configured IDs keep their format) lives in
+the `inth` cookie once the browser writes it (see
+[resolution lifecycle and subject ID](/docs/concepts/consent-state#resolution-lifecycle-and-subject-id))
+and is read from cookies afterward.
 
 When a visitor's stored choice or policy already allows vendor helper entries
 in `scripts` (or for `alwaysLoad` entries when no prompt is required), SSR
