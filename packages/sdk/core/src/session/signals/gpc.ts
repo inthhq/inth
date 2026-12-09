@@ -7,7 +7,7 @@
  * yet seen absent, and disappearance never lifts.
  */
 
-import { observeSignals } from '@inth/policies/state';
+import { applyCommand, observeSignals } from '@inth/policies/state';
 import type { SessionState } from '@inth/policies/state';
 import type { Activity, ResolvedPolicy } from '@inth/policies/types';
 
@@ -49,6 +49,50 @@ export const signalApplications = function signalApplications(
 		byRight.set(binding.right, entry);
 	}
 	return [...byRight.values()].sort((a, b) => (a.right < b.right ? -1 : 1));
+};
+
+/** What {@link applySignalApplications} applies observed GPC bindings to. */
+export interface ApplySignalApplicationsInput {
+	/** The applications to apply, one `signal` act per right. */
+	applications: readonly SignalApplication[];
+	/** The instant set as each act's `occurredAt`. */
+	at: string;
+	/** The policy whose signal bindings apply. */
+	policy: ResolvedPolicy;
+	/** The state to apply the acts to. */
+	state: SessionState;
+}
+
+/**
+ * Applies `applications` as verified `signal` acts on `state`, one per right,
+ * for local evaluation without recording or sending anything.
+ */
+export const applySignalApplications = function applySignalApplications({
+	applications,
+	at,
+	policy,
+	state,
+}: ApplySignalApplicationsInput): SessionState {
+	let next = state;
+	for (const { bindings, right } of applications) {
+		({ state: next } = applyCommand(
+			next,
+			{
+				action: 'signal',
+				actor: { type: 'subject' },
+				expectedRevision: next.revisions.device,
+				observed: { pending: [], revisions: { ...next.revisions } },
+				occurredAt: at,
+				requestId: `observed:${right}`,
+				scope: 'device',
+				source: 'signal',
+				target: { bindings, kind: 'signal', signal: 'gpc' },
+				verification: 'verified',
+			},
+			{ policy }
+		));
+	}
+	return next;
 };
 
 /**
