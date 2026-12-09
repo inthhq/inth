@@ -22,11 +22,7 @@ import { envelope as buildEnvelope, firstLayer } from '@inth/policies/envelope';
 import type { Control, Envelope, FirstLayer } from '@inth/policies/envelope';
 import { gate } from '@inth/policies/gate';
 import type { GateInput, GateResult } from '@inth/policies/gate';
-import {
-	applyCommand,
-	initialState,
-	observeSignals,
-} from '@inth/policies/state';
+import { applyCommand, initialState } from '@inth/policies/state';
 import type { Grant, Refusal, SessionState } from '@inth/policies/state';
 import type {
 	Activity,
@@ -102,6 +98,7 @@ import type {
 } from './record-v4.model';
 import { serverManifestCache, serverWordingCache } from './server-cache';
 import { seedFromServer } from './session-state.model';
+import { applySignalApplications, signalApplications } from './signals/gpc';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 import type { FetchLike, V2Transport, V2View } from './transport';
 import { commandKind, localActs } from './wire-command.model';
@@ -665,6 +662,22 @@ export const serverState = function serverState(
 	return { answered, state: verified ? stateWithRefusals : answered };
 };
 
+/**
+ * `state` with the page request's `Sec-GPC` applied, for this render only:
+ * nothing is recorded or sent.
+ */
+const applyRequestGpc = (
+	state: SessionState,
+	policy: ClientPolicy,
+	at: string
+): SessionState =>
+	applySignalApplications({
+		applications: signalApplications(state, true, policy),
+		at,
+		policy,
+		state,
+	});
+
 const NO_DELIVERIES: GateInput['delivered'] = {
 	notices: {},
 	objectionRoutes: [],
@@ -903,12 +916,11 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		options.state
 	);
 	const gpc = headerOf(options.headers, 'sec-gpc') === '1';
+	const viewRevision = state.revisions.device;
 	if (gpc) {
 		const sameState = answered === state;
-		({ state } = observeSignals(state, { gpc: true }, policy));
-		answered = sameState
-			? state
-			: observeSignals(answered, { gpc: true }, policy).state;
+		state = applyRequestGpc(state, policy, at);
+		answered = sameState ? state : applyRequestGpc(answered, policy, at);
 	}
 	// Narrow on the server only when the caller passed a known category scope
 	// (including `[]` for a known necessary-only config). Adapters that cannot
@@ -940,7 +952,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const env = buildEnvelope({
 		...input,
 		policy: applyExperimentLayoutToPolicy(policy, experimentLayout),
-		view: { scope: 'device', signalsPresent: gpc },
+		view: { scope: 'device', signalsPresent: gpc, viewRevision },
 	});
 	const property = resolveRequestProperty(options);
 	const openSet = new Set(openKeys(gates));

@@ -48,7 +48,11 @@ import {
 	serverDeliveries,
 	serverSeqOf,
 } from '../session-state.model';
-import { readGpc, signalApplications } from '../signals/gpc';
+import {
+	applySignalApplications,
+	readGpc,
+	signalApplications,
+} from '../signals/gpc';
 import type { SessionView } from '../view';
 import { localActs } from '../wire-command.model';
 import {
@@ -564,31 +568,16 @@ const withObservedSignals = function withObservedSignals(
 	state: SessionState,
 	at: string
 ): SessionState {
-	const applications = signalApplications(
-		core.mirror,
-		(core.options.readGpc ?? readGpc)(),
-		policy
-	);
-	let next = state;
-	for (const app of applications) {
-		({ state: next } = applyCommand(
-			next,
-			{
-				action: 'signal',
-				actor: { type: 'subject' },
-				expectedRevision: next.revisions.device,
-				observed: { pending: [], revisions: { ...next.revisions } },
-				occurredAt: at,
-				requestId: `observed:${app.right}`,
-				scope: 'device',
-				source: 'signal',
-				target: { bindings: app.bindings, kind: 'signal', signal: 'gpc' },
-				verification: 'verified',
-			},
-			{ policy }
-		));
-	}
-	return next;
+	return applySignalApplications({
+		applications: signalApplications(
+			core.mirror,
+			(core.options.readGpc ?? readGpc)(),
+			policy
+		),
+		at,
+		policy,
+		state,
+	});
 };
 
 export const gateInput = function gateInput(
