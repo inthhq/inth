@@ -1,27 +1,27 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Remove outdated `inth init scaffold` references from CLI docs\n\nUpdated `packages/cli/AGENT-USAGE.md`, `packages/cli/README.md`, and the CLI commands reference to describe the current agent, copy, and prompt paths and note that `inth init` has no `scaffold` action.\n"
-    filename: 2026-12-08-remove-init-scaffold-docs.md
+  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Filter MCP tools with `--toolsets` and `--omit-tools`\n\n`inth mcp setup` and `inth mcp` take `--toolsets <list>` and `--omit-tools <list>` to limit the tools the hosted Inth MCP server exposes. `inth mcp list` and `inth mcp remove` recognize filtered entries.\n"
+    filename: cli-mcp-toolsets.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-08-remove-init-scaffold-docs.md
+      - cli-mcp-toolsets.md
     id: npm:@inth/cli-darwin-arm64
     updated: true
   - changelogIds:
-      - 2026-12-08-remove-init-scaffold-docs.md
+      - cli-mcp-toolsets.md
     id: npm:@inth/cli-linux-arm64
     updated: true
   - changelogIds:
-      - 2026-12-08-remove-init-scaffold-docs.md
+      - cli-mcp-toolsets.md
+    id: npm:@inth/cli-linux-x64
+    updated: true
+  - changelogIds:
+      - cli-mcp-toolsets.md
     id: npm:@inth/cli-win32-x64
     updated: true
   - changelogIds:
-      - 2026-12-08-remove-init-scaffold-docs.md
+      - cli-mcp-toolsets.md
     id: npm:@inth/cli
-    updated: true
-  - changelogIds:
-      - 2026-12-08-remove-init-scaffold-docs.md
-    id: npm:@inth/cli-linux-x64
     updated: true
 npm:packages:
   - distTag: latest
@@ -29,8 +29,8 @@ npm:packages:
   - distTag: latest
     id: npm:@inth/cli-linux-arm64
   - distTag: latest
+    id: npm:@inth/cli-linux-x64
+  - distTag: latest
     id: npm:@inth/cli-win32-x64
   - distTag: latest
     id: npm:@inth/cli
-  - distTag: latest
-    id: npm:@inth/cli-linux-x64
