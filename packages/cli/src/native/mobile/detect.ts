@@ -11,16 +11,19 @@ import type { PackageManifest } from "../../c15t.ts";
 /** The React Native package the setup installs and configures. */
 export const REACT_NATIVE_PACKAGE = "@inth/react-native";
 
-/** An Expo or bare React Native app, or a Swift or Android app. */
+/** The NitroUI package the setup installs and configures. */
+export const NITRO_UI_PACKAGE = "@inth/nitro-ui";
+
+/** An Expo, bare React Native, NitroUI, Swift or Android app. */
 export interface MobileProject {
-  /** "expo", "react-native" or "native". */
+  /** "expo", "react-native", "nitro-ui" or "native". */
   kind: string;
   root: string;
   /** For a native app: "ios", "android" or both. */
   platforms: string[];
   /** Whether tsconfig.json exists, which picks .tsx over .jsx. */
   typescript: boolean;
-  /** Whether the React Native package is already a dependency. */
+  /** Whether the mobile JS package is already a dependency. */
   installed: boolean;
   /** The package.json packageManager field, such as pnpm@11.0.0. */
   packageManager: string;
@@ -133,12 +136,16 @@ const readManifest = (root: string): PackageManifest => {
   }
 };
 
-const reactNativeProject = (root: string): MobileProject | undefined => {
+const jsMobileProject = (root: string): MobileProject | undefined => {
   const manifest = readManifest(root);
   const names = dependencyNames(manifest);
   let kind = "";
+  let pkg = REACT_NATIVE_PACKAGE;
   if (names.includes("expo")) {
     kind = "expo";
+  } else if (names.includes("nitro-ui-renderer")) {
+    kind = "nitro-ui";
+    pkg = NITRO_UI_PACKAGE;
   } else if (names.includes("react-native")) {
     kind = "react-native";
   }
@@ -146,7 +153,7 @@ const reactNativeProject = (root: string): MobileProject | undefined => {
     return undefined;
   }
   return {
-    installed: names.includes(REACT_NATIVE_PACKAGE),
+    installed: names.includes(pkg),
     kind,
     packageManager: manifest.packageManager ?? "",
     platforms: [],
@@ -158,10 +165,10 @@ const reactNativeProject = (root: string): MobileProject | undefined => {
 /**
  * Find the mobile app `directory` belongs to.
  *
- * The nearest package.json wins when it depends on expo (Expo) or on
- * react-native (bare React Native), so ios/ and android/ inside a React Native
- * app resolve to the app. Otherwise the nearest Swift or Gradle project wins,
- * even inside a web project's folder.
+ * The nearest package.json wins when it depends on expo (Expo),
+ * nitro-ui-renderer (NitroUI) or react-native (bare React Native), so ios/ and
+ * android/ inside a JS mobile app resolve to the app. Otherwise the nearest
+ * Swift or Gradle project wins, even inside a web project's folder.
  * @param directory The directory the command runs in.
  * @returns The project, or undefined when the directory is in no mobile app.
  */
@@ -169,7 +176,7 @@ export const detectMobileProject = (
   directory: string
 ): MobileProject | undefined => {
   const packageRoot = findPackageRoot(directory);
-  const app = packageRoot === "" ? undefined : reactNativeProject(packageRoot);
+  const app = packageRoot === "" ? undefined : jsMobileProject(packageRoot);
   if (app) {
     return app;
   }

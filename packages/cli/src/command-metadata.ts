@@ -1128,26 +1128,27 @@ export const COMMAND_METADATA: CommandMetadata[] = [
     authentication: "none",
     command: "mobile",
     description:
-      "Set up Inth consent in an Expo, React Native, Swift or Android app",
+      "Set up Inth consent in an Expo, React Native, NitroUI, Swift or Android app",
     effects: [
-      "Finds the app from its directory or any directory inside it. Expo and bare React Native apps are read from package.json; Swift and Android apps from their Xcode or Gradle project.",
-      "Expo: adds the config plugin entry to app.json and writes the provider file. Bare React Native: writes the provider file and prints the Info.plist and AndroidManifest.xml entries. Swift and Android: prints the package, dependencies and code to add.",
+      "Finds the app from its directory or any directory inside it. Expo, bare React Native and NitroUI apps are read from package.json; Swift and Android apps from their Xcode or Gradle project.",
+      "Expo: adds the config plugin entry to app.json and writes the provider file. Bare React Native: writes the provider file and prints the Info.plist and AndroidManifest.xml entries. NitroUI, Swift and Android: prints the package, dependencies and code to add.",
       "Never edits an Xcode project, a Gradle file, a native manifest or a dynamic app.config file. Keeps an existing plugin entry and provider file unless --overwrite is given.",
       "Needs no sign-in, and never prompts. --dry-run reports the files and steps without writing.",
     ],
     examples: [
-      "inth mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy",
-      "inth mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy --categories analytics,marketing --dry-run --json",
+      "inth mobile setup --project-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy",
+      "inth mobile setup --project-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy --categories analytics,marketing --dry-run --json",
     ],
     options: [
       {
         ...option(
-          "backend-url",
+          "project-url",
           "string",
           "Project URL from your Inth dashboard, such as https://your-project.inth.app"
         ),
         required: true,
       },
+      option("backend-url", "string", "Alias for --project-url"),
       {
         ...option(
           "privacy-policy-url",

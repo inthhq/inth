@@ -23,6 +23,7 @@ import { normalizeProjectUrl } from "./project-url.ts";
 import {
   MOBILE_CATEGORIES,
   planNativeSetup,
+  planNitroUiSetup,
   planReactNativeSetup,
   providerPath,
   UNKNOWN_ROOT_COMPONENT,
@@ -39,7 +40,7 @@ export const DEFAULT_CATEGORIES = ["necessary", "analytics", "marketing"];
 
 /** `data` for `inth mobile setup --json`. */
 export interface MobileSetupResult {
-  /** "expo", "react-native" or "native". */
+  /** "expo", "react-native", "nitro-ui" or "native". */
   platform: string;
   /** For a native app: "ios", "android" or both. */
   platforms: string[];
@@ -57,14 +58,15 @@ export interface MobileSetupResult {
  * plugin and both native cores apply.
  * @throws {CliError} usage_error when the value is missing or refused.
  */
-const readBackendUrl = (value: string): string => {
+const readBackendUrl = (value: string, option = "--project-url"): string => {
+  const flag = option || "--project-url";
   if (value.trim() === "") {
     throw new CliError(
       "usage_error",
-      "Provide --backend-url https://your-project.inth.app, the project URL from your Inth dashboard."
+      "Provide --project-url https://your-project.inth.app, the project URL from your Inth dashboard."
     );
   }
-  return normalizeProjectUrl(value, "--backend-url");
+  return normalizeProjectUrl(value, flag);
 };
 
 /**
@@ -123,7 +125,7 @@ export const readCategories = (value: string): string[] => {
 export const resolveMobileOptions = (
   options: MobileSetupArguments
 ): MobileSetupOptions => ({
-  backendUrl: readBackendUrl(options.backendUrl),
+  backendUrl: readBackendUrl(options.backendUrl, options.backendUrlOption),
   categories: readCategories(options.categories),
   privacyPolicyUrl: readPrivacyPolicyUrl(options.privacyPolicyUrl),
 });
@@ -225,19 +227,23 @@ export const runMobileSetup = (
   if (!project) {
     throw new CliError(
       "usage_error",
-      "No Expo, React Native, Swift or Android project found here or in a parent directory. Run inth mobile setup inside the app. For a website, run inth c15t."
+      "No Expo, React Native, NitroUI, Swift or Android project found here or in a parent directory. Run inth mobile setup inside the app. For a website, run inth c15t."
     );
   }
   const answers = resolveMobileOptions(options);
-  const plan =
-    project.kind === "native"
-      ? planNativeSetup(project.platforms, answers)
-      : planReactNativeSetup(
-          project,
-          answers,
-          readProjectFiles(project),
-          options.overwrite
-        );
+  let plan: MobileSetupPlan;
+  if (project.kind === "native") {
+    plan = planNativeSetup(project.platforms, answers);
+  } else if (project.kind === "nitro-ui") {
+    plan = planNitroUiSetup(project, answers);
+  } else {
+    plan = planReactNativeSetup(
+      project,
+      answers,
+      readProjectFiles(project),
+      options.overwrite
+    );
+  }
   if (!options.dryRun) {
     writePlan(project.root, plan);
   }

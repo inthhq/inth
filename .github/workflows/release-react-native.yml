@@ -1,19 +1,26 @@
 name: Release React Native
 
-# DISABLED. Its packages carry Inth names; this release line turns on once
-# the owner adds registry credentials. Until then it runs
-# only by hand, and tools/ci/release-guard.ts stops the publish job: it
-# refuses while the REACT_NATIVE_RELEASE_ENABLED repository variable is not
-# "true", and it refuses any c15t, @c15t/* or com.c15t artifact even when the
-# variable is set. The publish step is a placeholder that fails; nothing here
-# can publish.
+# Publishes @inth/react-native to npm with npm trusted publishing, then tags
+# react-native@<version> and creates a GitHub release. Never creates a bare
+# version tag: SwiftPM reads those as Swift releases. Runbook:
+# packages/sdk/docs/internal/mobile-releases.md.
 #
-# Releases: npm, packages/react-native. Tags: react-native@<version>. To
-# enable: wire the publish step, grant it the permissions it needs, put the
-# credentials in a protected environment and set REACT_NATIVE_RELEASE_ENABLED
-# to "true".
+# tools/ci/release-guard.ts stops the publish job before it installs anything
+# until the REACT_NATIVE_RELEASE_ENABLED repository variable is "true".
+#
+# Keep this file name: npm trusted publishing for @inth/react-native names
+# release-react-native.yml, so a rename makes npm reject the publish.
 on:
   workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: npm dist-tag to publish under (alpha or latest)
+        required: true
+        type: choice
+        default: alpha
+        options:
+          - alpha
+          - latest
 
 permissions: {}
 
@@ -34,23 +41,93 @@ jobs:
 
   publish:
     name: Publish React Native
+    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
     needs: verify
+    # npm trusted publishing requires a GitHub-hosted runner. The package's
+    # trusted publisher names this environment, which only main can use.
+    environment: npm-mobile
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
-      contents: read
+      # The react-native@<version> tag and GitHub release.
+      contents: write
+      # The OIDC token npm exchanges for a publish credential.
+      id-token: write
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
       - name: Refuse while disabled or while artifacts carry c15t names
         env:
           RELEASE_ENABLED: ${{ vars.REACT_NATIVE_RELEASE_ENABLED }}
         run: node tools/ci/release-guard.ts react-native
-      - name: Publish
+      - name: Read package version and validate dist-tag
+        id: meta
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
         run: |
-          echo "::error::React Native publishing is not wired yet. See the comment at the top of this workflow."
-          exit 1
+          set -euo pipefail
+          case "${DIST_TAG}" in
+            alpha|latest) ;;
+            *)
+              echo "::error::dist_tag must be alpha or latest."
+              exit 1
+              ;;
+          esac
+          VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync('packages/react-native/package.json', 'utf8')).version")"
+          if [[ ! "${VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid @inth/react-native version: ${VERSION}"
+            exit 1
+          fi
+          if [[ "${DIST_TAG}" == "latest" && "${VERSION}" == *-* ]]; then
+            echo "::error::Refusing to publish prerelease ${VERSION} under the latest dist-tag."
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "tag=react-native@${VERSION}" >> "${GITHUB_OUTPUT}"
+      - uses: ./.github/actions/setup-sdk
+      - name: Build @inth/react-native and its docs
+        run: pnpm turbo run build build:docs --concurrency=4 --filter=./packages/react-native
+      - name: Pack and verify package artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/react-native-pack"
+          pnpm --dir packages/react-native pack --pack-destination "${RUNNER_TEMP}/react-native-pack"
+      - name: Publish @inth/react-native with provenance
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+          NPM_CONFIG_PROVENANCE: "true"
+          PACKAGE_VERSION: ${{ steps.meta.outputs.version }}
+          pnpm_config_ignore_scripts: "true"
+        run: |
+          set -euo pipefail
+          if npm view "@inth/react-native@${PACKAGE_VERSION}" version >/dev/null 2>&1; then
+            echo "@inth/react-native@${PACKAGE_VERSION} is already published on npm; skipping publish."
+            exit 0
+          fi
+          pnpm --dir packages/react-native publish --no-git-checks --access public --tag "${DIST_TAG}"
+      - name: Tag and create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" --repo "${RELEASE_REPO}" >/dev/null 2>&1; then
+            echo "GitHub release ${RELEASE_TAG} already exists."
+            exit 0
+          fi
+          args=(release create "${RELEASE_TAG}" --repo "${RELEASE_REPO}" --target "${TARGET_SHA}" --title "${RELEASE_TAG}" --generate-notes)
+          if [[ "${PACKAGE_VERSION}" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"
