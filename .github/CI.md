@@ -25,14 +25,17 @@ CI_PRODUCTS=cli node tools/ci/plan.ts            # one product, as a release doe
 
 | Change | GitHub Actions jobs that run |
 | --- | --- |
-| `packages/cli/**`, `npm/**`, `docs/**`, `.tegami/**`, `install.sh`, root lint and test configs | Native CLI on macOS arm64, Windows x64 and Linux arm64 |
+| `packages/cli/**`, `npm/**`, `docs/**`, `.tegami/**` (except `.tegami/sdk/**` and `.tegami/react-native/**`), `install.sh`, root lint and test configs | Native CLI on macOS arm64, Windows x64 and Linux arm64 |
 | `packages/swift/**`, root `Package.swift`, the `ios/` half of `packages/react-native`, its Codegen specs and manifest | Swift |
 | `packages/native-protocol/**`, `examples/native/**` | Swift |
-| `pnpm-lock.yaml`, `package.json`, `turbo.json`, `pnpm-workspace.yaml`, `.github/workflows/**`, `.github/actions/**`, `tools/ci/**`, `patches/**`, any file the planner does not know | Everything |
+| `pnpm-lock.yaml` | Everything except the Native CLI jobs, which run only when the change alters what a CLI install resolves (see below) |
+| `package.json`, `turbo.json`, `pnpm-workspace.yaml`, `.github/workflows/**`, `.github/actions/**`, `tools/ci/**`, `patches/**`, any file the planner does not know | Everything |
+
+A lockfile change runs the Native CLI jobs only when it changes what a CLI install resolves: the root, `packages/cli` and `npm/*` importers and every package they reach, by name, version, integrity and patch (`extractCliLockfileInputs` in `tools/ci/cli-cache-key.ts`). Peer dependencies are not followed, so a new Next.js in an SDK workspace that pnpm also resolves as an optional peer of a CLI dev tool does not count. A bump that moves a package the CLI also installs does. **Select checks** reads the base commit's lockfile from a sparse checkout; if that checkout fails, it runs the Native CLI jobs.
 
 The planner still computes the SDK, React Native and Android selections. On pull requests and pushes, `ci.yml` does not use them; the Vercel CI tasks read the full plan instead. A release run uses them for its release-only jobs.
 
-The three **Native CLI** jobs always run. When a change has no CLI work, each one prints a line and reports success. On pull requests, they also hash CLI-only inputs (`tools/ci/cli-cache-key.ts`: `packages/cli/**`, `npm/**`, `docs/**`, `patches/**`, `.node-version`, and `@inth/cli` / `@scriptc/*` entries in `pnpm-lock.yaml`) and restore the verified `packages/cli/artifacts/*.tgz` from the cache when nothing in the CLI changed; `main` pushes, releases (`workflow_call`), and manual runs always build fresh.
+The three **Native CLI** jobs always run. When a change has no CLI work, each one prints a line and reports success. On pull requests, they also hash CLI-only inputs (`tools/ci/cli-cache-key.ts`: `packages/cli/**`, `npm/**`, `docs/**`, `patches/**`, `.node-version`, and what a CLI install resolves from `pnpm-lock.yaml`) and restore the verified `packages/cli/artifacts/*.tgz` from the cache when nothing in the CLI changed; `main` pushes, releases (`workflow_call`), and manual runs always build fresh.
 
 **CI result** runs last, every time. It passes only when **Select checks** passed and every other `ci.yml` job passed or was not selected. The release-only jobs count as not selected on pull requests and pushes. It does not cover Vercel CI, which reports its own status on the commit.
 

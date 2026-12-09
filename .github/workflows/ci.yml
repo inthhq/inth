@@ -75,6 +75,20 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      # A lockfile change selects the native CLI jobs only when it changes
+      # what a CLI install resolves. The clone above has no file contents, so
+      # the planner reads the base commit's lockfile from here. When this
+      # checkout fails, the planner selects the CLI jobs.
+      - name: Check out the base lockfile
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          path: .ci-base
+          sparse-checkout: pnpm-lock.yaml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version-file: .node-version
@@ -85,6 +99,7 @@ jobs:
           # Pull requests compare with their base branch, pushes with the previous
           # tip, and manual runs check everything.
           CI_DIFF_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event_name == 'push' && github.event.before) || '' }}
+          CI_BASE_LOCKFILE: .ci-base/pnpm-lock.yaml
           CI_PRODUCTS: ${{ inputs.products }}
         run: node tools/ci/plan.ts
 

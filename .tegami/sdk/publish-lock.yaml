@@ -1,335 +1,155 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Always list strictly necessary uses in the privacy settings dialog\n\nA page that declares no consent purposes used to open an empty privacy settings dialog. The dialog now always shows the \"Strictly Necessary\" row as always on, unless the policy already offers its own switch for necessary uses.\n"
-    filename: 2026-12-08-always-show-necessary-row.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Load scripts the registry signs with non-expiring signatures\n\n`experimentalScriptRegistry` now verifies Inth's `inth-script-registry-v3` release signatures, which have no `expiresAt` and don't expire. Before, the SDK read them as malformed and loaded those scripts from neither the registry nor the vendor. A build-time manifest snapshot now keeps loading its scripts for as long as it lives. Expiring `inth-script-registry-v2` signatures still verify until they expire.\n"
+    filename: 2026-12-07-non-expiring-registry-signatures.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Faster first load on Astro `hosted()` pages\n\n`astro build` now prerenders a static banner and defers the consent engine until the visitor interacts or grants consent. On mobile, added transfer drops from 205 KB to 29 KB and the banner shows in 0.47 s instead of 3.08 s.\n"
-    filename: 2026-12-08-astro-static-hosted-first-load.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Slim the React SPA first-load bundle and fix static-banner tap replay\n\n`@inth/react`'s browser `InthProvider` now uses a dedicated client deferred shell instead of pulling SSR commit, plain-script, and first-paint projection modules into first-load SPA chunks, and `createStandInKernel` drops `xstate-fsm` across all framework adapters. `buildPrefetchScript()` omits unused experiment and journey branches, `afterPriorityImages()` waits for incomplete eager images when a CSR SPA mounts after `window.load` without `fetchpriority=\"high\"`, and Schema 3 build-time static banners now stamp `data-prompt` with `policy.hash` so early taps replay when an app narrows `consentCategories`.\n"
+    filename: 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Keep the banner in the page's corner when its language is right to left\n\nAn Arabic or Hebrew banner on a left-to-right page no longer jumps to the other corner. The banner's position now follows `<html dir>`, while text inside it still flows right to left.\n"
-    filename: 2026-12-08-banner-corner-follows-page.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Trust the `inth` v4 consent cookie on the server\n\nServer renders now honor grants stored in a matching `inth` v4 cookie when no verified state is passed, so returning visitors start allowed scripts from the server HTML before hydration. `readRequestConsent()` also decodes category choices from v4 cookies into `initialRecords.choice.categories`.\n"
+    filename: 2026-12-07-trust-v4-cookie-on-server.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### The `ConsentGate` button grants its category\n\nClicking \"Enable {category} consent\" now grants that one category and loads the gated content. Other categories keep their current values. The button still opens the preference dialog when a single grant isn't possible, such as under IAB TCF or an opt-out policy.\n\n`@inth/sdk/surface-actions` exports `grantConsentGateCategory(kernel, category)`. Angular's `ConsentButton` takes a `performDefaultAction` input, and `ConsentGateHarness` adds `canEnable()` and `enable()`.\n"
-    filename: 2026-12-08-consent-gate-grants-category.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Fix React SPA and script-tag initial load regressions\n\n- Migrated build-time `staticBanner` generation to Schema 3, deferred consent engine loading behind the static banner, and trimmed `inth.js` and `inth.session.js` initial payloads.\n- Omitted `x-inth-version` on cross-origin browser manifest and wording `GET` requests to avoid CORS preflights.\n- Propagated terminal engine-load failures from `EngineSlot` to React error boundaries, kept the SSR hydration `Suspense` boundary in `DeferredConsentShell`, and exported `@inth/sdk/session-manifest`.\n"
+    filename: 2026-12-08-react-spa-and-script-tag-initial-load.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Keep the ConsentGate placeholder inside its box\n\nThe placeholder now uses `box-sizing: border-box`, so it no longer spills about 34px past the gate's edges on pages without a global border-box reset.\n"
-    filename: 2026-12-08-consent-gate-placeholder-fits.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Export `resolveManifest`, add `consentSignalDefaults` and HubSpot `consentMapping`\n\n- `@inth/integrations/resolve-manifest` exports `resolveManifest` and `getCompiledManifest`.\n- `gtag()` and `googleTagManager()` take `consentSignalDefaults`.\n- `hubspot()` takes `consentMapping`, to drop unused categories such as `functionality`.\n"
-    filename: 2026-12-08-consent-mapping-and-resolve-manifest.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Opt out from `PrivacyChoicesLink` when it shows the opt-out right's title\n\nWhen the link shows a title such as \"Do Not Sell or Share My Personal Information\", a click now records the opt-out in one step and shows \"Request honored\". When it shows \"Your Privacy Choices\", it still opens the settings.\n"
-    filename: 2026-12-08-privacy-choices-link-opt-out.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Defer the consent engine behind the static banner on React SPAs\n\n`@inth/react` now keeps the consent engine unloaded while a build-time static banner is showing, until the visitor interacts or calls a consent API. Accept and Reject apply right away. In CookieBench, first-load added transfer drops from 201 KB to 32 KB.\n"
-    filename: 2026-12-08-react-spa-static-banner-defer.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Banner categories follow each script's `category`\n\nBuilt-in vendor mappings no longer add unrequested categories, such as `functionality`, to the banner when a script declares its own `category`. Remote `gtag` adds `analytics-and-marketing`, and remote `hubspot` takes a `category`.\n\nIf you use `gtag({ category: 'analytics' })` and rely on Google Ads signals, set `category` to `{ or: ['analytics', 'marketing'] }` so visitors can grant ad storage.\n"
-    filename: 2026-12-08-remote-script-consent-options.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Stop auto-injecting floating footer links\n\nThe web SDKs no longer add a fixed footer link bar to the page. Add your own with `PrivacyChoicesLink`, `createPrivacyChoicesLink()`, `#inth-preferences`, or `openDialog()`.\n"
-    filename: 2026-12-08-remove-auto-injected-footer-links.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Serve translated wording from the in-memory testing transport\n\n`createSessionTestingTransport()` from `@inth/sdk/testing` takes a `languages` option, such as `['en', 'de', 'ar']`, and serves Inth's stock wording in each.\n"
-    filename: 2026-12-08-testing-transport-language.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Faster first load on Vue and Svelte SPAs\n\n- `@inth/svelte` no longer ships its 308 KB testing chunk in production builds.\n- `@inth/vue/vite` and `@inth/svelte/vite` prefetch `/v1/consent/init` by default for hosted SPAs.\n"
-    filename: 2026-12-08-vue-svelte-spa-first-load.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Static banners for Vue and Svelte SPAs\n\n`@inth/vue/vite` and `@inth/svelte/vite` now add a build-time static banner to `index.html` for hosted SPAs and defer the consent engine until the visitor interacts. Set `staticBanner: false` to turn it off. This also removes the layout shift on Svelte SPAs.\n"
-    filename: 2026-12-08-vue-svelte-spa-static-banner.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Run each script once after Accept on Vue and Svelte static banners\n\nOn a Vue or Svelte SPA with the build-time static banner, consent-gated scripts ran twice after a visitor tapped Accept. The consent engine now waits for the tap before it loads scripts, so each one runs once.\n"
-    filename: 2026-12-09-static-banner-scripts-run-once.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Update web SDK READMEs with CLI quick start and per-package translation imports\n\n- Added a Quick start section using `npx @inth/cli init` ahead of manual setup steps across `@inth/sdk` and every framework package README.\n- Updated translation import examples to use each framework package's `translations/<language>` entry instead of `@inth/sdk/translations`.\n"
+    filename: 2026-12-08-web-sdk-readme-quickstart.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/astro
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/sdk-browser
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
-    id: npm:@inth/sdk-core
-    updated: true
-  - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/sdk-dev-tools
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
+    id: npm:@inth/sdk-core
+    updated: true
+  - changelogIds:
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/sdk-iab
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
-    id: npm:@inth/integrations
-    updated: true
-  - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/nextjs
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
+    id: npm:@inth/integrations
+    updated: true
+  - changelogIds:
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/node
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/nuxt
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/react
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/sdk-schema
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/sdk
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/svelte
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/tanstack-start
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
-    id: npm:@inth/sdk-translations
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
+    id: npm:@inth/vue
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
     id: npm:@inth/sdk-ui
     updated: true
   - changelogIds:
-      - 2026-12-08-always-show-necessary-row.md
-      - 2026-12-08-astro-static-hosted-first-load.md
-      - 2026-12-08-banner-corner-follows-page.md
-      - 2026-12-08-consent-gate-grants-category.md
-      - 2026-12-08-consent-gate-placeholder-fits.md
-      - 2026-12-08-consent-mapping-and-resolve-manifest.md
-      - 2026-12-08-privacy-choices-link-opt-out.md
-      - 2026-12-08-react-spa-static-banner-defer.md
-      - 2026-12-08-remote-script-consent-options.md
-      - 2026-12-08-remove-auto-injected-footer-links.md
-      - 2026-12-08-testing-transport-language.md
-      - 2026-12-08-vue-svelte-spa-first-load.md
-      - 2026-12-08-vue-svelte-spa-static-banner.md
-      - 2026-12-09-static-banner-scripts-run-once.md
-    id: npm:@inth/vue
+      - 2026-12-07-non-expiring-registry-signatures.md
+      - 2026-12-07-slim-react-spa-first-load-and-static-banner-replay.md
+      - 2026-12-07-trust-v4-cookie-on-server.md
+      - 2026-12-08-react-spa-and-script-tag-initial-load.md
+      - 2026-12-08-web-sdk-readme-quickstart.md
+    id: npm:@inth/sdk-translations
     updated: true
 npm:packages:
   - distTag: latest
@@ -337,15 +157,15 @@ npm:packages:
   - distTag: latest
     id: npm:@inth/sdk-browser
   - distTag: latest
-    id: npm:@inth/sdk-core
-  - distTag: latest
     id: npm:@inth/sdk-dev-tools
+  - distTag: latest
+    id: npm:@inth/sdk-core
   - distTag: latest
     id: npm:@inth/sdk-iab
   - distTag: latest
-    id: npm:@inth/integrations
-  - distTag: latest
     id: npm:@inth/nextjs
+  - distTag: latest
+    id: npm:@inth/integrations
   - distTag: latest
     id: npm:@inth/node
   - distTag: latest
@@ -361,8 +181,8 @@ npm:packages:
   - distTag: latest
     id: npm:@inth/tanstack-start
   - distTag: latest
-    id: npm:@inth/sdk-translations
+    id: npm:@inth/vue
   - distTag: latest
     id: npm:@inth/sdk-ui
   - distTag: latest
-    id: npm:@inth/vue
+    id: npm:@inth/sdk-translations

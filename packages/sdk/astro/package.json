@@ -1,6 +1,6 @@
 {
 	"name": "@inth/astro",
-	"version": "1.0.2",
+	"version": "1.0.1",
 	"description": "Astro cookie consent banner for Inth, with server-rendered markup, preference center islands and geo-aware middleware.",
 	"keywords": [
 		"astro",
@@ -187,6 +187,7 @@
 	},
 	"peerDependencies": {
 		"@inth/react": "workspace:^",
+		"@inth/solid": "workspace:^",
 		"@inth/svelte": "workspace:^",
 		"@inth/vue": "workspace:^",
 		"@solidjs/web": "^2.0.0",
@@ -202,6 +203,9 @@
 			"optional": true
 		},
 		"@inth/react": {
+			"optional": true
+		},
+		"@inth/solid": {
 			"optional": true
 		},
 		"@solidjs/web": {
