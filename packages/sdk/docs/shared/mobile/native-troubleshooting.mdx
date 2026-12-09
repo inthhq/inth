@@ -38,9 +38,9 @@ Diagnose native installation, policy, artifact resolution, presenter, and IAB is
 
 ## Gradle cannot resolve `com.inth` artifacts
 
-**Cause.** The Maven repository was declared inside `pluginManagement.repositories` instead of dependency repositories, artifact versions do not match across `inth-core`, `inth-android`, and `inth-consent-ui`, or a remote build worker cannot reach a local repository on your machine.
+**Cause.** `mavenCentral()` is missing from `dependencyResolutionManagement.repositories`, artifact versions do not match across `inth-core`, `inth-android`, and `inth-consent-ui`, or a private Maven mirror is unreachable from CI.
 
-**Fix.** Add the versioned Maven repository to dependency repositories, align all three artifacts on one native version, and pass repository URL and credentials via build environment variables reachable from CI and build workers. Never commit credentials or place them in app resources.
+**Fix.** Keep `mavenCentral()` in dependency repositories and align all three artifacts on `0.1.0` (or the same version). If your build uses a private Maven mirror, pass its HTTPS URL and credentials through build environment variables rather than committing secrets.
 
 **Confirm.** Run a clean Gradle sync and release build.
 

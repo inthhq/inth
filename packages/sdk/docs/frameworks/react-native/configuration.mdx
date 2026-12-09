@@ -42,7 +42,7 @@ projectUrl must be the project URL from your Inth dashboard, such as https://you
 
 ## Use dryRun in development and CI
 
-Set `dryRun: true` to run prompts, storage, SDK gates, and consent signals (`IABTCF_*`, `IABGPP_*`, Consent Mode) locally while dropping outgoing consent records. `useIdentify()` and `logout()` change local state only, and saves succeed with nothing queued. The app still fetches live policy from `/v1/consent/init` unless paired with a bundled manifest or in-code `policy`:
+Set `dryRun: true` to run prompts, storage, SDK gates, and consent signals (`IABTCF_*`, `IABGPP_*`, Consent Mode) locally while dropping outgoing consent records. `useIdentify()` and `logout()` change local state only, and saves succeed with nothing queued. The app still fetches live policy from `/v1/consent/init`:
 
 {/* example: fragment */}
 
@@ -77,12 +77,12 @@ See [Configure the plugin](/docs/frameworks/react-native/expo#configure-the-plug
 | `projectUrl` | Required. Project URL from your Inth dashboard ([rules](#set-your-inth-project-url)). |
 | `dryRun` | Development and CI switch that drops consent records (default `false`; see [dryRun](#use-dryrun-in-development-and-ci)). |
 | `allowUnclaimedSandbox` | Let a release build start against an unclaimed sandbox project, for a preview build (default `false`; see [preview builds](#preview-builds-on-an-unclaimed-sandbox)). |
-| `domain` | Domain reported with subject writes. |
+| `property` | Property reported with consent records (defaults to the bundle identifier on iOS and application ID on Android, lowercased). |
 | `consentCategories` | Optional app category scope. |
 | `vendors` | Optional IAB disclosure scope. |
 | `iab` | Optional IAB TCF CMP identity and publisher settings ([details](#turn-on-iab-tcf)). |
 | `gpp` | Optional IAB GPP string and `IABGPP_*` keys ([IAB GPP](/docs/frameworks/react-native/gpp)). |
-| `androidMavenRepository` | Build-time Maven URL and credential env var names (pass names, never secret values). |
+| `androidMavenRepository` | Optional private Maven mirror URL and credential env var names (pass names, never secret values). Omit to resolve `com.inth` from Maven Central. |
 | `autoBootstrap` | Install natively on launch (default `true`; set `false` for app-owned installation). |
 | `forceGPC` | GPC signal override for staging or test builds. |
 | `integrations` | Vendor SDKs Inth connects to consent with no app code: `firebaseAnalytics`, `appsFlyer`, `adjust`, `branch`, `singular`. See each [integration guide](/docs/integrations/firebase-analytics#automatic-setup-in-expo). |
@@ -102,7 +102,7 @@ Use these keys when configuring bare React Native (see [Bare React Native](/docs
 | `projectUrl` | `com.inth.backend.url` | `com.inth.BACKEND_URL` |
 | `dryRun` | `com.inth.dryRun` (Boolean) | `com.inth.DRY_RUN` |
 | `allowUnclaimedSandbox` | `com.inth.allowUnclaimedSandbox` (Boolean) | `com.inth.ALLOW_UNCLAIMED_SANDBOX` |
-| `domain` | `com.inth.backend.domain` | `com.inth.BACKEND_DOMAIN` |
+| `property` | `com.inth.backend.property` | `com.inth.BACKEND_PROPERTY` |
 | `consentCategories` | `com.inth.categories` (string array) | `com.inth.CATEGORIES` (comma-separated) |
 | `vendors` | `com.inth.vendors` | `com.inth.VENDORS` (comma-separated) |
 | `forceGPC` | `com.inth.forceGPC` | `com.inth.FORCE_GPC` |

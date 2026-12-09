@@ -27,7 +27,7 @@ Native consent screens, saved privacy choices and SDK gates for React Native and
 
 ## Installation
 
-The mobile SDK is a private prerelease. Obtain the package tarball and its matching Android artifacts from the maintainer, then follow the [React Native quickstart](https://inth.com/docs/sdk/react-native/quickstart) or [Expo setup](https://inth.com/docs/sdk/react-native/expo). [Mobile availability](https://inth.com/docs/sdk/react-native/availability) records distribution and first-release scope.
+Install `@inth/react-native` from npm (`npx expo install @inth/react-native` in Expo, or `npm install @inth/react-native` in bare React Native). Android dependencies resolve from Maven Central automatically. Follow the [React Native quickstart](https://inth.com/docs/sdk/react-native/quickstart) or [Expo setup](https://inth.com/docs/sdk/react-native/expo). [Mobile availability](https://inth.com/docs/sdk/react-native/availability) records package coordinates and release scope.
 
 ## Documentation
 
@@ -69,7 +69,7 @@ Native IAB and Additional Consent APIs do not establish IAB registration, Google
 
 ## Inth hosted only, with dryRun for development
 
-The mobile SDK works only with Inth hosted projects. Set `projectUrl` to the project URL from your Inth dashboard; prebuild and native startup refuse any other host. There is no `mode`, `initURL`, self-hosted backend or custom transport. A bundled manifest or an in-code `policy` covers a first launch without network, and queued records deliver after reconnecting. `dryRun: true` is for development and CI: consent works on the device and no consent record is sent. A release build refuses to start Inth with it. Set `autoBootstrap: false` when your native app installs the engine itself. The React components and headless hooks work the same either way. Browser script-loader and CSS APIs are not native SDK gates. See [configuration](https://inth.com/docs/sdk/react-native/configuration).
+The mobile SDK works only with Inth hosted projects. Set `projectUrl` to the project URL from your Inth dashboard; prebuild and native startup refuse any other host. There is no `mode`, `initURL`, self-hosted backend, custom transport, or embedded policy. The SDK caches the last fetched policy on the device for subsequent offline launches, and queued records deliver after reconnecting. `dryRun: true` is for development and CI: consent works on the device and no consent record is sent. A release build refuses to start Inth with it. Set `autoBootstrap: false` when your native app installs the engine itself. The React components and headless hooks work the same either way. Browser script-loader and CSS APIs are not native SDK gates. See [configuration](https://inth.com/docs/sdk/react-native/configuration).
 
 ## First release scope
 

@@ -10,13 +10,11 @@ Target Expo SDK 55 through 58 with a development build or standalone binary, usi
 
 ## Install the package
 
-Install the private prerelease tarball from your Expo project root:
+Install `@inth/react-native` from your Expo project root:
 
 ```sh
-npm install /absolute/path/to/inth-react-native.tgz
+npx expo install @inth/react-native
 ```
-
-Obtain your Android Maven repository URL and build credentials from your maintainer; the plugin defines no default artifact repository. See [mobile availability](/docs/frameworks/react-native/availability).
 
 The package ships an `inth-react-native` agent skill. On Expo SDK 58 and later, run `npx @expo/agent-cli skills:sync` to link it for your coding agent.
 
@@ -34,48 +32,30 @@ Update these values before building:
 | --- | --- |
 | `projectUrl` | Your Inth dashboard project URL (`https://your-project.inth.app`). Prebuild refuses any other host. |
 | `consentCategories` | Categories your app uses, matching your Inth policy. |
-| `androidMavenRepository.url` | Versioned Maven repository URL for native Android artifacts. |
-| Maven credential env var names | Environment variable names present locally and in EAS (never inline secrets in `app.config.ts`). |
+| `androidMavenRepository` | Optional. Set only when resolving `com.inth` artifacts from a private Maven mirror instead of Maven Central. Pass credential env var names, never inline secrets. |
 
 For development and CI without sending consent records, set `dryRun: true` (refused in release builds; see [Use dryRun in development and CI](/docs/frameworks/react-native/configuration#use-dryrun-in-development-and-ci)).
 
-The plugin writes native launch metadata, Android startup and internet permissions, iOS privacy declarations, and denied [Firebase Consent Mode defaults](/docs/integrations/firebase-analytics#deny-consent-mode-signals-by-default) in `Info.plist` and `AndroidManifest.xml` (harmless without Firebase). Do not pass a project URL to `InthProvider` in JavaScript.
+The plugin writes native launch metadata, Android startup and internet permissions, and iOS privacy declarations in `Info.plist` and `AndroidManifest.xml`. When Firebase Analytics is installed or configured, the plugin also applies denied [Firebase Consent Mode defaults](/docs/integrations/firebase-analytics#deny-consent-mode-signals-by-default). Do not pass a project URL to `InthProvider` in JavaScript.
 
 The plugin raises the iOS deployment target to 16.4 when lower (including Expo 55's 15.1 default) and keeps higher targets. On Android, it checks for `minSdkVersion >= 24` and `compileSdkVersion >= 36` (Expo 58 defaults to 37) and fails prebuild if your configuration sets lower values.
 
 ## Theme the native screens
 
-Pass a `theme` object in the plugin options to configure native screen colors, radii, spacing, typography, slots, branding, and layout at prebuild. Because it shares the `createConsentTheme` shape, one JSON file can theme both native screens and React Native components; see [Theme both renderers from one object](/docs/frameworks/react-native/customize#theme-both-renderers-from-one-object):
+Pass a `theme` object in the plugin options to configure native screen colors, radii, spacing, typography, slots, brand, and presentation at prebuild:
 
-<include src="../../shared/examples/expo-dev/expo-theme.mdx" />
+{/* example: fragment */}
 
-`colors` holds light values and `dark` overrides them for dark mode. Native colors must be `#RRGGBB`, and every native `dark` field requires its matching field in `colors`:
+```ts title="app.config.ts"
+theme: {
+	colors: { primary: '#2563EB', decision: '#172554', textOnDecision: '#FFFFFF' },
+	dark: { primary: '#60A5FA', decision: '#DBEAFE', textOnDecision: '#172554' },
+	radius: { md: 16 },
+	presentation: 'card',
+},
+```
 
-| Field | Web token | Native setting |
-| --- | --- | --- |
-| `colors.primary` | `--inth-primary` | Accent (links, switches, Save) |
-| `colors.textOnPrimary` | `--inth-text-on-primary` | Text on accent |
-| `colors.surface` | `--inth-surface` | Cards and list rows |
-| `colors.text` | `--inth-text` | Primary text |
-| `colors.textMuted` | `--inth-text-muted` | Supporting text |
-| `colors.canvas` | None | Page background |
-| `colors.surfaceMuted` | None | Secondary surface for partner lists |
-| `colors.decision`, `colors.textOnDecision` | None | Shared Accept all and Reject all fill and label |
-| `radius.sm`, `radius.md`, `radius.lg` | `--inth-radius-*` | Callout, button/card, and notice radii (pt/dp) |
-| `spacing.xs` to `spacing.xl` | `--inth-space-*` | Page gutters, section gaps, and padding (pt/dp) |
-| `typography.fontSize.sm`, `.base`, `.lg` | `--inth-font-size-*` | Supporting, body, and headline sizes (pt/sp) |
-| `typography.fontFamily` | `--inth-font-family` | Bundled font for body roles |
-| `typography.headlineFont` | None | `serif`, `rounded`, `sans`, or a bundled font |
-| `slots.consentBannerTitle`, `consentBannerDescription`, `buttonPrimary`, `buttonSecondary` | Web `slots` | Per-part `color`, `backgroundColor`, `borderRadius`, or `fontSize` |
-| `brand.name`, `brand.mark`, `brand.hidden` | None | App name and mark above the headline |
-| `branding.provider`, `branding.name`, `branding.mark`, `branding.hidden` | None | Provider attribution |
-| `firstLayer` | None | `page` (default), `sheet`, or `prompt` |
-| `appearance` | None | `system` (default) or `c15t` stock color palette |
-| `savePlacement` | None | `top` (default) or `bottom` Save placement in Privacy Settings |
-
-Bundled fonts take a PostScript name on iOS and a font resource name on Android (`{ ios: 'Inter-Bold', android: 'inter_bold' }` when they differ, or one string when valid for both). To exclude stock native screens altogether, pass `nativeUI: false` instead of `theme`; see [Build without the stock native screens](/docs/frameworks/react-native/headless#build-without-the-stock-native-screens).
-
-Prebuild ignores React-only fields (`motion`, `colors.border`, `typography.lineHeight`) and fails on unsupported values (such as `hsl()`), unused web fields (`shadows`), or `copy` (see [Copy and languages](/docs/frameworks/react-native/customize#copy-and-languages)). When `theme` is present, the plugin owns native theme keys and prunes removed entries. Rebuild the binary after changing `theme`.
+Native colors must be `#RRGGBB`, and every `dark` field requires its matching field in `colors`. Rebuild the binary after changing `theme`. For every token, slot override, bundled font, and shared React Native theme setup, see [Customize](/docs/frameworks/react-native/customize). To exclude stock native screens altogether, pass `nativeUI: false` instead of `theme`; see [Build without the stock native screens](/docs/frameworks/react-native/headless#build-without-the-stock-native-screens).
 
 ## Add the React root
 
@@ -113,11 +93,9 @@ Verify Reject all, relaunch, and Privacy settings with the [quickstart checklist
 
 ## Configure EAS builds
 
-EAS build workers need access to both the package tarball and Android artifacts:
+EAS builds install `@inth/react-native` from npm and resolve `com.inth` Android artifacts from Maven Central with no extra credentials. If you configured `androidMavenRepository` for a private mirror, ensure its HTTPS URL is reachable by EAS workers and store its credential env vars as EAS secrets.
 
-1. Point `package.json` at an authorized package source or tarball reachable by the remote EAS worker (not a local machine path).
-2. Store Maven username and token as EAS secrets matching the names in `androidMavenRepository.credentials`. Ensure `androidMavenRepository.url` is reachable over HTTPS (local file paths work locally only).
-3. Run a development build profile:
+Run a development build profile:
 
 ```sh
 npx eas-cli build --profile development --platform ios
@@ -138,6 +116,6 @@ If your app requires Apple tracking authorization, enable `enableAppTrackingTran
 
 Set the plugin's `iab` option with `cmpId` (`490`, Inth's IAB CMP ID), `cmpVersion`, `publisherCountryCode`, and optional `consentScreen`. Prebuild validates ranges and fails on missing values; see [Turn on IAB TCF](/docs/frameworks/react-native/configuration#turn-on-iab-tcf).
 
-`iab` cannot combine with an in-code `policy` because the Global Vendor List comes from `/v1/consent/init`. `vendors` narrows disclosures without enabling IAB. For publisher restrictions or custom purposes, follow [Mobile IAB and ads](/docs/frameworks/react-native/iab).
+`vendors` narrows disclosures without enabling IAB. For publisher restrictions or custom purposes, follow [Mobile IAB and ads](/docs/frameworks/react-native/iab).
 
 For EAS telemetry, see [Expo Observe](/docs/integrations/expo-observe) and [PostHog](/docs/integrations/posthog#apps-set-up-with-the-eas-posthog-integration).

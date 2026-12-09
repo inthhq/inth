@@ -54,13 +54,13 @@ Enable `dryRun` in development and CI to test prompts, storage, gates, and signa
 
 <section id="dry-run-swift">
 
-Pass `InthAppleConfiguration(backendURL:dryRun:)` inside `#if DEBUG`. Release builds reject `dryRun` with `dryRunInReleaseBuild`. In debug builds, `dryRun` accepts any `https` URL or `http` on `localhost`, `127.0.0.1`, or `[::1]`.
+Pass `InthAppleConfiguration(projectURL:dryRun:)` inside `#if DEBUG`. Release builds reject `dryRun` with `dryRunInReleaseBuild`. In debug builds, `dryRun` accepts any `https` URL or `http` on `localhost`, `127.0.0.1`, or `[::1]`.
 
 </section>
 
 <section id="dry-run-android">
 
-Pass `NativeConfig(backendUrl = ..., dryRun = true)` or set `com.inth.DRY_RUN` metadata. Release builds reject `dryRun` (`IllegalStateException` in Kotlin, and deny-all from metadata).
+Pass `NativeConfig(projectUrl = ..., dryRun = true)` or set `com.inth.DRY_RUN` metadata. Release builds reject `dryRun` (`IllegalStateException` in Kotlin, and deny-all from metadata).
 
 </section>
 

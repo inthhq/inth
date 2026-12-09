@@ -1,6 +1,6 @@
 ---
 title: Bare React Native
-description: Configure iOS CocoaPods, Android Maven, and native launch metadata for Inth in a bare React Native app.
+description: Configure iOS CocoaPods, Android Gradle, and native launch metadata for Inth in a bare React Native app.
 group: frameworks
 ---
 
@@ -8,10 +8,10 @@ Follow this guide if your React Native project manages its own `ios` and `androi
 
 ## Before you start
 
-Confirm your app uses the New Architecture and meets the versions in [Compatibility and updates](/docs/frameworks/react-native/platform-support). Install the private prerelease tarball from your app directory:
+Confirm your app uses the New Architecture and meets the versions in [Compatibility and updates](/docs/frameworks/react-native/platform-support). Install `@inth/react-native` from your app directory:
 
 ```sh
-npm install /absolute/path/to/inth-react-native.tgz
+npm install @inth/react-native
 ```
 
 Have your Inth project URL and HTTPS privacy policy URL ready (see [Before you start](/docs/frameworks/react-native/quickstart#before-you-start)). The mobile SDK connects to Inth hosted projects only; see [Configuration](/docs/frameworks/react-native/configuration) for every metadata key and `dryRun`.
@@ -39,13 +39,9 @@ Set the project URL in this snippet to your Inth project URL (any other host sto
 
 ## Set up Android
 
-### Make the native dependencies reachable
+### Check Maven Central resolution
 
-Add your supplied Maven repository for `com.inth` to your app's Gradle repositories:
-
-<include src="../../shared/examples/react-native-bare/bare-android-repository.mdx" />
-
-Point `INTH_MAVEN_URL` at your repository URL and pass `INTH_MAVEN_USERNAME` and `INTH_MAVEN_TOKEN` via build environment variables (never embed tokens in manifests or JavaScript). If your project centralizes repositories in `settings.gradle`, place the block there with the `com.inth` group filter intact. Let the React Native adapter pin the native `com.inth` artifact version rather than adding separate versions manually.
+`@inth/react-native` resolves `com.inth:inth-core`, `com.inth:inth-android`, and `com.inth:inth-consent-ui` (`0.1.0`) from Maven Central automatically. Keep `mavenCentral()` enabled in your Gradle repositories (`android/build.gradle` or `android/settings.gradle`) and let the React Native adapter pin the native `com.inth` artifact version rather than adding separate versions manually. If your build uses a private Maven mirror, declare an `exclusiveContent` repository block scoped to `com.inth` and supply credentials through build environment variables.
 
 ### Configure native launch
 
@@ -76,7 +72,7 @@ Verify fresh prompts, Reject all across restarts, Privacy settings reopening, an
 
 Automatic startup handles standard category consent and IAB CMP metadata from [Turn on IAB TCF](/docs/frameworks/react-native/configuration#turn-on-iab-tcf). In brownfield apps or apps requiring IAB publisher restrictions or custom purposes, disable automatic startup and install the engine natively before React Native boots:
 
-- **iOS.** Set `com.inth.reactnative.AutoBootstrap` to `false`, call `InthApple.install(InthAppleConfiguration(backendURL:))` from the `InthReactNative` module with `configuration.platform = "rn"`, and attach via `InthReactNativeBootstrap.install(core)`.
-- **Android.** Set `com.inth.reactnative.AUTO_BOOTSTRAP` to `false`, call `InthAndroid.install` before starting the React host, and set `platform = InthProtocol.PLATFORM_REACT_NATIVE` in `NativeConfig`.
+- **iOS.** Set `com.inth.reactnative.AutoBootstrap` to `false`, call `InthApple.install(InthAppleConfiguration(projectURL:))` from the `InthReactNative` module with `configuration.platform = "rn"`, and attach via `InthReactNativeBootstrap.install(core)`.
+- **Android.** Set `com.inth.reactnative.AUTO_BOOTSTRAP` to `false`, call `InthAndroid.install` before starting the React host, and set `platform = InthProtocol.PLATFORM_REACT_NATIVE` in `NativeConfig(projectUrl = ...)`.
 
 See [Mobile IAB and ads](/docs/frameworks/react-native/iab) for native CMP and publisher configuration.

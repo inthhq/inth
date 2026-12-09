@@ -3,12 +3,12 @@ import { useConsent, useSaveConsents } from '@inth/react-native';
 import { Pressable, Text, View } from 'react-native';
 
 export const AnalyticsScreen = () => {
-	const measurement = useConsent('analytics');
+	const analytics = useConsent('analytics');
 	const saveConsents = useSaveConsents();
 
 	return (
 		<View>
-			<Text>{measurement ? 'Analytics on' : 'Analytics off'}</Text>
+			<Text>{analytics ? 'Analytics on' : 'Analytics off'}</Text>
 			<Pressable
 				accessibilityRole="button"
 				onPress={() => {

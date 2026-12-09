@@ -22,7 +22,7 @@ npx expo install @inth/sdk react-dom react-native-web @expo/metro-runtime
 
 ## Share plugin configuration on web
 
-The [Expo config plugin](/docs/frameworks/react-native/expo#configure-the-plugin) writes `projectUrl`, `dryRun`, `domain`, `consentCategories`, and `forceGPC` into `extra.inth`, which the web engine reads automatically. Restart Metro with `--clear` after editing plugin options. `npx expo start --web`, `expo export`, and `expo serve` run without generated `ios` or `android` folders.
+The [Expo config plugin](/docs/frameworks/react-native/expo#configure-the-plugin) writes `projectUrl`, `dryRun`, `property`, `consentCategories`, and `forceGPC` into `extra.inth`, which the web engine reads automatically. Restart Metro with `--clear` after editing plugin options. `npx expo start --web`, `expo export`, and `expo serve` run without generated `ios` or `android` folders.
 
 ## Render consent UI on web
 

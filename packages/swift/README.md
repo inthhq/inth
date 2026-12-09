@@ -23,10 +23,10 @@ SwiftUI and UIKit consent UI requires iOS 16.4 or later. The core and platform
 products do not depend on React Native, Expo or a JavaScript runtime. Apps with
 their own UI can omit `InthConsentUI`.
 
-These are currently private source artifacts. In Xcode, add the authorized
-checkout's root as a local Swift package. A separate Swift repository is not
-required. See [mobile availability](../sdk/docs/frameworks/swift/availability.mdx) for
-distribution and release status.
+Add `https://github.com/inthhq/inth` (`from: "0.1.0"`) with Swift Package
+Manager in Xcode or `Package.swift`. See
+[mobile availability](../sdk/docs/frameworks/swift/availability.mdx) for
+package coordinates and release scope.
 
 ## Guides and examples
 
@@ -94,9 +94,9 @@ installation remains pending until a usable policy is available.
 The mobile SDKs work with the Inth hosted service. The configuration takes one
 `projectURL`, the project URL from your Inth dashboard, such as
 `https://your-project.inth.app`. Any other host is refused at install with an
-error that says what to write. There is no self-hosted or offline mode and no
-custom transport. A bundled manifest or an in-code `policy` covers a launch
-with no network.
+error that says what to write. There is no self-hosted mode, custom transport,
+or embedded policy. The SDK caches the last fetched policy on the device for
+subsequent offline launches.
 
 Each consent record names a `property`. It is the app's bundle identifier,
 lowercased, unless you set `property:` on `InthAppleConfiguration`.

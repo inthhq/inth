@@ -4,22 +4,44 @@ description: Add native Inth consent screens and a privacy-settings entry to Rea
 group: frameworks
 ---
 
-Add native SwiftUI and Compose consent screens, durable preference storage, and React hooks to React Native or Expo. Choices live in the native engine so optional SDKs can check consent before JavaScript boots.
+Add native SwiftUI and Compose consent screens, durable preference storage, and React hooks to React Native or Expo. The native engine owns consent state so optional SDKs can check permission before JavaScript boots.
+
+## Set up with the CLI
+
+Run `npx @inth/cli mobile setup` at your app root to write your Inth project URL, native configuration, and starter consent files for Expo or bare React Native.
+
+```sh
+npx @inth/cli mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy
+```
+
+<Prompt title="Add Inth consent to this React Native app" description="Paste into Claude Code, Codex, Cursor, or another coding agent at the root of your app.">
+  Add Inth consent management to this React Native or Expo app.
+
+  1. Check that the app uses React Native 0.83 through 0.88 (New Architecture) or Expo SDK 55 through 58 with custom native builds. If it targets Expo Go, NitroUI, or pure web, stop and tell me.
+  2. Install `@inth/react-native` with `npx expo install @inth/react-native` in Expo or `npm install @inth/react-native` in bare React Native. Read `node_modules/@inth/react-native/AGENTS.md` and follow the React Native quickstart it indexes. Do not guess API names from memory.
+  3. Ask me for my Inth project URL (`https://your-project.inth.app`) and HTTPS privacy policy URL. Configure `projectUrl` and `consentCategories` (`['necessary', 'analytics', 'marketing']`) in the Expo plugin in `app.config.ts` or in native `Info.plist` and `AndroidManifest.xml` for bare apps. Never pass `domain`, `mode`, `initURL`, or an in-code `policy`.
+  4. Wrap the root component in `InthProvider` with `privacyPolicyUrl`, above navigation. Add a standing Privacy settings button that calls `presentPreferences()`.
+  5. Disable auto-start on optional analytics and marketing SDKs and gate them on `useConsent('analytics')` or native startup gates.
+  6. Run prebuild (`npx expo prebuild` in Expo) or `pod install` in bare iOS, build a custom native binary, and verify that no optional SDK fires before consent, Reject all persists across relaunch, and Privacy settings updates the gate.
+
+  Then list the files you changed, any SDK still outside consent, and how you verified the flow.
+</Prompt>
 
 ## Before you start
 
 - React Native `0.83.x` through `0.88.x` (New Architecture, React `>=19.2.0 <19.4.0`) or Expo SDK 55 through 58 with a custom native build (Expo Go is unsupported). Target RN 0.88 or Expo 58 for new apps; see [compatibility](/docs/frameworks/react-native/platform-support).
 - iOS 16.4+ and Android API 24+.
 - An [Inth project](https://inth.com) with regional policies, your categories (`analytics`, `marketing`), its HTTPS project URL (`https://your-project.inth.app`), and your HTTPS privacy policy URL.
-- Private prerelease `@inth/react-native` tarball and Android Maven access; see [mobile availability](/docs/frameworks/react-native/availability).
 
 ## Install the package
 
-Install the tarball in your app directory (`@inth/react-native` is separate from `@inth/sdk`):
+Install `@inth/react-native` from npm (`@inth/react-native` is separate from `@inth/sdk`):
 
 ```sh
-npm install /absolute/path/to/inth-react-native.tgz
+npx expo install @inth/react-native
 ```
+
+In a bare React Native app, install with `npm install @inth/react-native` (or your package manager). Android dependencies resolve from Maven Central automatically.
 
 ## Configure the native app
 
@@ -28,7 +50,7 @@ Configure your Inth project URL natively so the engine initializes before React 
 | App type | Setup guide |
 | --- | --- |
 | Expo | [Expo and EAS](/docs/frameworks/react-native/expo): add the config plugin and build a native binary. |
-| Bare React Native | [Bare React Native](/docs/frameworks/react-native/bare): link CocoaPods, add Maven, and set metadata. |
+| Bare React Native | [Bare React Native](/docs/frameworks/react-native/bare): link CocoaPods, check Gradle repositories, and set metadata. |
 
 Mobile connects to Inth hosted projects only; see [Configuration](/docs/frameworks/react-native/configuration) for URL rules and `dryRun`.
 
@@ -42,9 +64,23 @@ Wrap your root in `InthProvider` in `App.tsx` with an absolute HTTPS privacy pol
 
 ## Keep privacy settings reachable
 
-Add a standing Privacy settings button in `setup.tsx` or your settings screen:
+Add a standing Privacy settings button in `setup.tsx` or your settings screen. `presentPreferences()` reuses `privacyPolicyUrl` from `InthProvider`:
 
-<include src="../../shared/examples/react-native-bare/native-root.mdx" />
+{/* example: fragment */}
+
+```tsx title="setup.tsx"
+import { presentPreferences } from '@inth/react-native';
+import { Button } from 'react-native';
+
+export const PrivacySettingsButton = () => (
+	<Button
+		title="Privacy settings"
+		onPress={() => {
+			void presentPreferences();
+		}}
+	/>
+);
+```
 
 Pass `autoPresent={false}` when rendering custom UI via [headless APIs](/docs/frameworks/react-native/headless).
 
@@ -62,8 +98,8 @@ Build a native binary and test under an opt-in policy:
 
 1. Fresh install: prompt opens; optional collection stays off.
 2. Tap **Reject all** and relaunch: refusal persists; prompt stays closed.
-3. Open **Privacy settings**, enable measurement, and save: gate opens.
-4. Disable measurement and save: gate closes and collection stops.
+3. Open **Privacy settings**, enable analytics, and save: gate opens.
+4. Disable analytics and save: gate closes and collection stops.
 
 `committed` confirms durable local storage; backend delivery can finish after reconnect. See [Commands and outcomes](/docs/frameworks/react-native/usage) and [Verify mobile consent](/docs/frameworks/react-native/verify).
 

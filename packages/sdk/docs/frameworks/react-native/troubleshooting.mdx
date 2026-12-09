@@ -19,12 +19,11 @@ See [Expo and EAS](/docs/frameworks/react-native/expo) or [Bare React Native](/d
 
 ## Android cannot resolve `com.inth`
 
-The Gradle build cannot reach the versioned `com.inth` Maven repository (the plugin defines no default repository).
+The Gradle build cannot reach Maven Central (or your configured private Maven mirror) for `com.inth` artifacts.
 
-- Add the supplied repository URL and `com.inth` group filter to Gradle.
-- Export the expected Maven credential environment variables locally and in CI/EAS.
+- Confirm `mavenCentral()` is enabled in your Gradle dependency repositories.
 - Let `@inth/react-native` select the matching `com.inth` version.
-- Use an HTTPS repository for EAS builds (local file paths work locally only).
+- If you set `androidMavenRepository` for a private mirror, verify its HTTPS URL and export the expected credential environment variables locally and in CI/EAS (local file paths work locally only).
 
 See [Set up Android](/docs/frameworks/react-native/bare#set-up-android) or [Configure the plugin](/docs/frameworks/react-native/expo#configure-the-plugin).
 

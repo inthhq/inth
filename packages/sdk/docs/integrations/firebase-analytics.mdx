@@ -95,7 +95,7 @@ In bare React Native, set all five keys to `false` in `firebase.json`. On Androi
 }
 ```
 
-In Expo, Inth's config plugin writes the four denied Consent Mode defaults with `tools:replace="android:value"` on every prebuild. Keep the [native startup gate](/docs/frameworks/react-native/native-behaviour) because JavaScript runs after native launch. Expo needs a custom native build, not Expo Go.
+In Expo, when Firebase Analytics is installed or configured, Inth's config plugin writes the four denied Consent Mode defaults with `tools:replace="android:value"` on prebuild. Keep the [native startup gate](/docs/frameworks/react-native/native-behaviour) because JavaScript runs after native launch. Expo needs a custom native build, not Expo Go.
 
 ## Connect a Swift app
 
@@ -146,7 +146,7 @@ If you install Inth in code instead of from the manifest, pass the same choice t
 InthAndroid.install(
 	this,
 	NativeConfig(
-		backendUrl = "https://your-project.inth.app",
+		projectUrl = "https://your-project.inth.app",
 		automaticIntegrations = setOf(AutomaticIntegration.FIREBASE_ANALYTICS),
 	),
 )
@@ -165,7 +165,7 @@ In a Swift app, add the id to your configuration before you install Inth:
 {/* example: fragment */}
 
 ```swift
-var configuration = InthAppleConfiguration(backendURL: "https://your-project.inth.app")
+var configuration = InthAppleConfiguration(projectURL: "https://your-project.inth.app")
 configuration.automaticIntegrations = [.firebaseAnalytics]
 let core = try InthApple.install(configuration)
 ```

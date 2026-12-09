@@ -35,7 +35,7 @@ export const withPackageSetupLinks = function withPackageSetupLinks(
 	if (bundledFiles.has('frameworks/react-native/quickstart.md')) {
 		content = content.replace(
 			/## Using these docs\n\n[\s\S]*?(?=\n## )/u,
-			'## Using these docs\n\nChoose the quickstart for your app: React Native, Expo, SwiftUI, UIKit or Android. Each setup covers installation, consent screens, SDK gates and a privacy-settings entry. Read Mobile availability for private prerelease access and release scope.\n'
+			'## Using these docs\n\nChoose the quickstart for your app: React Native, Expo, SwiftUI, UIKit, Android, or NitroUI. Each setup covers installation, consent screens, SDK gates and a privacy-settings entry. Read Mobile availability for 0.1.0 package coordinates and release scope.\n'
 		);
 	}
 	const candidates: readonly (readonly [string, string])[] = bundledFiles.has(

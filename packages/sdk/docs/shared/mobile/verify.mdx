@@ -12,8 +12,8 @@ Test in a region whose policy requires optional consent using a fresh install or
 | Reject all | Prompt closes; optional collection stays off. |
 | Stop and relaunch | Refusal persists and the prompt stays closed. |
 | Open Privacy settings | Controls match the saved refusal. |
-| Enable measurement and save | Measurement gate opens and the SDK initializes once. |
-| Disable measurement and save | The vendor's stop or reconfiguration API runs and optional collection stops. |
+| Enable analytics and save | Analytics gate opens and the SDK initializes once. |
+| Disable analytics and save | The vendor's stop or reconfiguration API runs and optional collection stops. |
 
 </section>
 
@@ -37,7 +37,7 @@ Repeat startup with JavaScript delayed to confirm native auto-initializers do no
 
 <section id="failures-swift">
 
-To bundle a policy, see [Offline consent](/docs/frameworks/swift/offline). Test account linking and reset with [Identity and reset](/docs/frameworks/swift/identity). Verify protected-data availability and ATT against the real OS permission alert.
+To test without network, see [Offline consent](/docs/frameworks/swift/offline). Test account linking and reset with [Identity and reset](/docs/frameworks/swift/identity). Verify protected-data availability and ATT against the real OS permission alert.
 
 ## Check IAB integrations
 

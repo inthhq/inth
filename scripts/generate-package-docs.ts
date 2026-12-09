@@ -97,7 +97,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		name: '@inth/react-native',
 		outDir: 'packages/react-native',
 		skill: {
-			install: 'the maintainer-provided private @inth/react-native tarball',
+			install: '`npx expo install @inth/react-native`',
 			topic:
 				'the project uses React Native, Expo development builds, Swift or Kotlin native consent',
 		},

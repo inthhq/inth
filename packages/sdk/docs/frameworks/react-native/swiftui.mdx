@@ -8,7 +8,7 @@ Explore the runnable app in `packages/swift/Examples/swiftui-consent` to see sto
 
 ## Build and open the project
 
-The Swift modules ship as private prerelease source in `packages/swift` (`InthCore`, `InthApple`, and `InthConsentUI`), targeting iOS 16.4 or later. With Xcode and XcodeGen installed, generate and open the project from the repository root:
+The Swift modules live in `packages/swift` (`InthCore`, `InthApple`, and `InthConsentUI`), targeting iOS 16.4 or later. With Xcode and XcodeGen installed, generate and open the project from the repository root:
 
 ```sh
 xcodegen generate --spec packages/swift/Examples/swiftui-consent/project.yml
@@ -49,7 +49,7 @@ The model holds one main-actor `ConsentPresenter` attached to the core. `.inth` 
 
 <include src="../../shared/examples/native/core-swift/swiftui-consent/swiftui-presenter.mdx" />
 
-Accept measurement, tap **Record sample event**, then reopen **Privacy settings** to turn measurement off and confirm the button disables and persists across relaunch. Before shipping a real app, replace stock `ConsentTheme` copy and branding to match your policy (see [Customize](/docs/frameworks/react-native/customize)).
+Accept analytics, tap **Record sample event**, then reopen **Privacy settings** to turn analytics off and confirm the button disables and persists across relaunch. Before shipping a real app, replace stock `ConsentTheme` copy and branding to match your policy (see [Customize](/docs/frameworks/react-native/customize)).
 
 A `.committed` result confirms durable local storage; the dashboard observes `eventStream` and `pendingSaveCount()` to show backend delivery separately.
 
@@ -67,6 +67,6 @@ Use the stock presenter or headless IAB blocks for TCF policies rather than a ca
 
 ## Test failure and persistence states
 
-Pass `--demo-unavailable` to simulate an unreachable policy endpoint: fresh installs stay pending with measurement off, while saved choices hydrate from Keychain on relaunch.
+Pass `--demo-unavailable` to simulate an unreachable policy endpoint: fresh installs stay pending with analytics off, while saved choices hydrate from Keychain on relaunch.
 
 The sample's XCTest and UI test suites cover pending gates, grant/withdrawal, refused writes, stale drafts, Keychain hydration, protected-storage retry, and teardown. See [iOS native installation](/docs/frameworks/react-native/apple) and [Offline consent](/docs/frameworks/react-native/offline) for production ownership and delivery behavior.

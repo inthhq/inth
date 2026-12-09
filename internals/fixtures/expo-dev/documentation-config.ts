@@ -3,13 +3,6 @@ import type { InthPluginProps } from '@inth/react-native/expo-plugin';
 import type { ExpoConfig } from 'expo/config';
 
 const consent: InthPluginProps = {
-	androidMavenRepository: {
-		credentials: {
-			passwordEnvironmentVariable: 'INTH_MAVEN_TOKEN',
-			usernameEnvironmentVariable: 'INTH_MAVEN_USERNAME',
-		},
-		url: 'https://maven.pkg.github.com/inthhq/inth',
-	},
 	consentCategories: ['necessary', 'analytics', 'marketing'],
 	projectUrl: 'https://example-inth.inth.app/',
 };

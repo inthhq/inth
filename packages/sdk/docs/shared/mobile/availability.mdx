@@ -1,6 +1,6 @@
 <section id="intro">
 
-Inth ships native Swift and Kotlin SDKs, a React Native adapter, and an Expo config plugin. The mobile SDKs are currently available as private prereleases; use the matching artifacts supplied by the maintainer until public registry packages ship.
+Inth ships native Swift and Kotlin SDKs, a React Native adapter with an Expo config plugin, and a NitroUI adapter. Version `0.1.0` is available publicly on npm, Maven Central, and Swift Package Manager.
 
 </section>
 
@@ -13,7 +13,7 @@ Inth ships native Swift and Kotlin SDKs, a React Native adapter, and an Expo con
 | SwiftUI | [Swift quickstart](/docs/frameworks/swift/quickstart) | SwiftPM core, Apple services, and optional SwiftUI screens |
 | UIKit | [UIKit setup](/docs/frameworks/swift/uikit) | The same Swift products with a UIKit host |
 
-Swift apps can use the core and platform services without the stock UI. Kotlin apps use the Android SDK, and React Native and Expo apps use `@inth/react-native`; each has its own section of these docs.
+Swift apps can use the core and platform services without the stock UI. Kotlin apps use the Android SDK, React Native and Expo apps use `@inth/react-native`, and NitroUI apps use `@inth/nitro-ui`; each has its own section of these docs.
 
 </section>
 
@@ -25,7 +25,7 @@ Swift apps can use the core and platform services without the stock UI. Kotlin a
 | --- | --- | --- |
 | Kotlin with Compose | [Android quickstart](/docs/frameworks/android/quickstart) | Core and Android artifacts, plus optional Compose screens |
 
-Kotlin apps can use the core and platform services without the stock UI. Swift apps use the Swift SDK, and React Native and Expo apps use `@inth/react-native`; each has its own section of these docs.
+Kotlin apps can use the core and platform services without the stock UI. Swift apps use the Swift SDK, React Native and Expo apps use `@inth/react-native`, and NitroUI apps use `@inth/nitro-ui`; each has its own section of these docs.
 
 </section>
 
@@ -35,34 +35,34 @@ Kotlin apps can use the core and platform services without the stock UI. Swift a
 
 | App type | Start here | What you add |
 | --- | --- | --- |
-| React Native | [React Native quickstart](/docs/frameworks/react-native/quickstart) | `@inth/react-native` and its matching native artifacts |
+| React Native | [React Native quickstart](/docs/frameworks/react-native/quickstart) | `@inth/react-native` from npm and pinned `com.inth` artifacts from Maven Central |
 | Expo | [Expo setup](/docs/frameworks/react-native/expo) | `@inth/react-native` and config plugin in a custom native build |
 
-React Native apps can render custom prompt, preference, and IAB screens with hooks and the draft API, and exclude the stock native presenter from the build. Native Swift and Kotlin apps use the Swift and Android SDKs; each has its own section of these docs.
+React Native apps can render custom prompt, preference, and IAB screens with hooks and the draft API, and exclude the stock native presenter from the build. Native Swift, Kotlin, and NitroUI apps each have their own section in the [framework list](/docs/frameworks).
 
 </section>
 
 <section id="artifacts-swift">
 
-## Obtain the matching artifacts
+## Install the Swift package
 
-Use a source checkout with the root `Package.swift`. The package is named `inth` and exports `InthCore`, `InthApple`, and `InthConsentUI`. Private Git dependencies use standard repository authentication, or add the checkout locally in Xcode.
+Add `https://github.com/inthhq/inth` (`from: "0.1.0"`) with Swift Package Manager in Xcode or `Package.swift`. The package exports `InthCore`, `InthApple`, and `InthConsentUI`.
 
 </section>
 
 <section id="artifacts-android">
 
-## Obtain the matching artifacts
+## Install the Android artifacts
 
-Use a versioned Maven repository containing `com.inth:inth-core`, `com.inth:inth-android`, and (for stock screens) `com.inth:inth-consent-ui`. Keep all three artifacts on the same native version.
+Resolve `com.inth:inth-core:0.1.0`, `com.inth:inth-android:0.1.0`, and (for stock screens) `com.inth:inth-consent-ui:0.1.0` from Maven Central (`mavenCentral()`). Keep all three artifacts on the same version.
 
 </section>
 
 <section id="artifacts-react-native">
 
-## Obtain the matching artifacts
+## Install the React Native package
 
-Install the supplied `@inth/react-native` tarball. Its iOS pod bundles the Swift sources and its Android bridge resolves the pinned native version. Keep the adapter's pinned native version even when it differs from the npm version.
+Install `@inth/react-native` from npm (`npx expo install @inth/react-native` in Expo or `npm install @inth/react-native` in bare React Native). Its iOS pod bundles the Swift sources, and its Android bridge resolves the pinned `com.inth` artifacts from Maven Central. Keep the adapter's pinned native version even when it differs from the npm version.
 
 </section>
 
@@ -74,27 +74,27 @@ Every Inth mobile SDK connects exclusively to Inth hosted projects. It takes you
 
 <section id="registry-swift">
 
-Do not substitute a similarly named public package while tagged SwiftPM instructions are pending.
+Verify the SwiftPM repository URL is `https://github.com/inthhq/inth`.
 
 </section>
 
 <section id="registry-android">
 
-Do not substitute a similarly named public package while Maven Central instructions are pending.
+Verify artifacts come from the `com.inth` group on Maven Central (`com.inth:inth-core`, `com.inth:inth-android`, `com.inth:inth-consent-ui`).
 
 </section>
 
 <section id="registry-react-native">
 
-Do not substitute a similarly named public package while public npm and Maven Central instructions are pending.
+Verify you install `@inth/react-native` from npm and resolve `com.inth` artifacts from Maven Central (or your configured private mirror).
 
 </section>
 
 <section id="scope">
 
-## First release scope
+## Release scope
 
-The first release includes native category consent, notice acknowledgement, IAB TCF choices, Google Additional Consent v2, protected platform storage, SDK gates, the last fetched policy for launches without network, queued delivery on reconnect, and a `dryRun` switch for development and CI.
+Version `0.1.0` includes native category consent, notice acknowledgement, IAB TCF choices, Google Additional Consent v2, protected platform storage, SDK gates, the last fetched policy for launches without network, queued delivery on reconnect, and a `dryRun` switch for development and CI.
 
 </section>
 
