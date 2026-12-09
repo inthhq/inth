@@ -169,11 +169,227 @@ const main = async function main(): Promise<void> {
 	// shows.
 	const surfacesDir = join(outputDir, 'ui');
 	await mkdir(surfacesDir, { recursive: true });
+	const surfaceMaps = Object.fromEntries(
+		await Promise.all(
+			Object.entries(SURFACE_COMPONENTS).map(async ([file, component]) => {
+				const map = await readClassMap(component);
+				await writeFile(
+					join(surfacesDir, `${file}.ts`),
+					`${banner}\nexport const classes = ${JSON.stringify(map, null, '\t')} as const;\n`
+				);
+				return [file, map] as const;
+			})
+		)
+	) as Record<keyof typeof SURFACE_COMPONENTS, Record<string, string>>;
+
+	// Compact first-layer banner styles for the thin `inth.js` boot bundle:
+	// pre-applies token fallbacks at build time so `inth.js` imports no theme
+	// runtime, drops unused button modes/sizes and animation keyframes, and
+	// keeps each container sheet separate so only the active container's CSS
+	// is parsed into the shadow root.
+	const thinUnusedButtonSelector =
+		/\[data-mode=(?:lighter|ghost)\]|\[data-size=x+small\]|buttonIcon/u;
+	const thinUnusedStateSelector =
+		/\[data-expanded|\[data-reopened|\[data-flow=all-in-one|\[data-variant=notice|\[data-entry=late/u;
+	const pickKeys = (
+		map: Record<string, string>,
+		keys: readonly string[]
+	): Record<string, string> =>
+		Object.fromEntries(keys.filter((k) => k in map).map((k) => [k, map[k]]));
+	const thinBaseClasses = {
+		button: pickKeys(classes.button, ['button']),
+		legalLinks: pickKeys(classes.legalLinks, ['legalLink']),
+		surface: pickKeys(surfaceMaps.surface, [
+			'actionGroup',
+			'card',
+			'close',
+			'description',
+			'footer',
+			'head',
+			'root',
+			'scrim',
+			'shell',
+			'tag',
+			'tagMark',
+			'title',
+			'visuallyHidden',
+		]),
+	};
+	const thinContainerClasses = {
+		banner: pickKeys(surfaceMaps.banner, [
+			'actionGroup',
+			'actions',
+			'card',
+			'root',
+			'row',
+			'shell',
+			'tag',
+			'text',
+		]),
+		card: pickKeys(surfaceMaps.card, [
+			'actionGroup',
+			'card',
+			'footer',
+			'head',
+			'root',
+			'shell',
+			'tag',
+		]),
+		drawer: pickKeys(surfaceMaps.drawer, [
+			'actionGroup',
+			'card',
+			'footer',
+			'head',
+			'root',
+			'shell',
+			'tag',
+		]),
+		pill: pickKeys(surfaceMaps.pill, [
+			'actionGroup',
+			'actions',
+			'card',
+			'root',
+			'row',
+			'shell',
+			'tag',
+			'text',
+		]),
+	};
+	const thinRendered = collectClassNames({
+		...thinBaseClasses,
+		...thinContainerClasses,
+	});
+	const rawBaseCss = await readFile(join(uiDist, 'styles.css'), 'utf8');
+	const thinPrunedBase = compactStylesheet(
+		rewriteTokensToFallbackDefaults(
+			pruneStylesheet(
+				rawBaseCss,
+				collectClassNames({
+					button: thinBaseClasses.button,
+					legalLinks: thinBaseClasses.legalLinks,
+				}),
+				(selector) => !thinUnusedButtonSelector.test(selector)
+			)
+		)
+	).replaceAll(/@keyframes\s+[^{]+\{(?:[^{}]|\{[^{}]*\})*\}/gu, '');
+	const readSheetCss = async (sheet: string): Promise<string> => {
+		const mod = (await import(
+			fileURLToPath(import.meta.resolve(`@inth/sdk-ui/styles/sheets/${sheet}`))
+		)) as { css: string };
+		return compactStylesheet(
+			withDefaultTokenFallbacks(
+				pruneStylesheet(
+					mod.css,
+					thinRendered,
+					(selector) => !thinUnusedStateSelector.test(selector)
+				)
+			)
+		).replaceAll(/@keyframes\s+[^{]+\{(?:[^{}]|\{[^{}]*\})*\}/gu, '');
+	};
+	const [surfaceCss, cardCss, bannerCss, pillCss, drawerCss] =
+		await Promise.all([
+			readSheetCss('surface'),
+			readSheetCss('card'),
+			readSheetCss('banner'),
+			readSheetCss('pill'),
+			readSheetCss('drawer'),
+		]);
+	// Drop unused `--_inth-d-*` / `--consent-manager-*` tokens and identical
+	// dark-mode redeclarations from `thinPrunedBase` (keep every rule used by
+	// `surfaceCss` or any of the 4 first-layer container sheets).
+	const allThinCss = `${thinPrunedBase}\n${surfaceCss}\n${cardCss}\n${bannerCss}\n${pillCss}\n${drawerCss}`;
+	const usedThinVars = new Set<string>();
+	const thinVarDefs = new Map<string, string[]>();
+	for (const match of allThinCss.matchAll(
+		/(?<prop>--[\w-]+)\s*:\s*(?<val>[^;{}]+)/gu
+	)) {
+		const prop = match.groups?.prop;
+		const val = match.groups?.val;
+		if (prop && val) {
+			thinVarDefs.set(prop, [...(thinVarDefs.get(prop) ?? []), val]);
+		}
+	}
+	const pendingThinVars: string[] = [];
+	const nonDeclCss = allThinCss.replaceAll(/--[\w-]+\s*:[^;{}]+;?/gu, '');
+	for (const match of nonDeclCss.matchAll(/var\(\s*(?<name>--[\w-]+)/gu)) {
+		if (match.groups?.name) {
+			pendingThinVars.push(match.groups.name);
+		}
+	}
+	for (
+		let name = pendingThinVars.pop();
+		name !== undefined;
+		name = pendingThinVars.pop()
+	) {
+		if (usedThinVars.has(name)) {
+			continue;
+		}
+		usedThinVars.add(name);
+		for (const val of thinVarDefs.get(name) ?? []) {
+			for (const ref of val.matchAll(/var\(\s*(?<name>--[\w-]+)/gu)) {
+				if (ref.groups?.name) {
+					pendingThinVars.push(ref.groups.name);
+				}
+			}
+		}
+	}
+	const { parse: parseCss } = await import('postcss');
+	const thinBaseRoot = parseCss(thinPrunedBase);
+	const lightTokenValues = new Map<string, string>();
+	thinBaseRoot.walkAtRules('property', (rule) => {
+		if (!usedThinVars.has(rule.params.trim())) {
+			rule.remove();
+		}
+	});
+	thinBaseRoot.walkRules((rule) => {
+		const isDark = /dark/u.test(rule.selector);
+		rule.walkDecls(/^--/u, (decl) => {
+			if (
+				(decl.prop.startsWith('--_inth-d-') ||
+					decl.prop.startsWith('--consent-manager-')) &&
+				!usedThinVars.has(decl.prop)
+			) {
+				decl.remove();
+				return;
+			}
+			if (decl.prop.startsWith('--_inth-d-')) {
+				if (!isDark && !rule.parent?.toString().startsWith('@supports')) {
+					lightTokenValues.set(decl.prop, decl.value.trim());
+				} else if (
+					isDark &&
+					!rule.parent?.toString().startsWith('@supports') &&
+					lightTokenValues.get(decl.prop) === decl.value.trim()
+				) {
+					decl.remove();
+				}
+			}
+		});
+		if (rule.nodes.length === 0) {
+			rule.remove();
+		}
+	});
+	const compactThinBase = compactStylesheet(thinBaseRoot.toString());
+	const thinStyles = [
+		banner,
+		`export const baseCss: string = ${JSON.stringify(`${compactThinBase}\n${surfaceCss}`)};`,
+		`export const classes = ${JSON.stringify(thinBaseClasses)} as const;`,
+		'',
+	].join('\n');
+	await writeFile(join(outputDir, 'thin-styles.ts'), thinStyles);
+
+	const thinContainersDir = join(outputDir, 'thin-containers');
+	await mkdir(thinContainersDir, { recursive: true });
+	const containerEntries = [
+		['banner', bannerCss, thinContainerClasses.banner],
+		['card', cardCss, thinContainerClasses.card],
+		['drawer', drawerCss, thinContainerClasses.drawer],
+		['pill', pillCss, thinContainerClasses.pill],
+	] as const;
 	await Promise.all(
-		Object.entries(SURFACE_COMPONENTS).map(async ([file, component]) =>
+		containerEntries.map(([name, css, classMap]) =>
 			writeFile(
-				join(surfacesDir, `${file}.ts`),
-				`${banner}\nexport const classes = ${JSON.stringify(await readClassMap(component), null, '\t')} as const;\n`
+				join(thinContainersDir, `${name}.ts`),
+				`${banner}\nexport const css: string = ${JSON.stringify(css)};\nexport const classes = ${JSON.stringify(classMap)} as const;\n`
 			)
 		)
 	);

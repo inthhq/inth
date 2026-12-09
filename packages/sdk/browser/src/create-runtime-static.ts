@@ -15,8 +15,16 @@ import type {
 } from '@inth/sdk-core/runtime';
 import { connectConsentSource } from '@inth/sdk-core/runtime/controls';
 import { createSessionRuntimeWith } from '@inth/sdk-core/runtime/session';
+import { sessionRuntimeLoader } from '@inth/sdk-core/session';
+import * as sessionCore from '@inth/sdk-core/session-core';
 
 import { loadManifestsFile } from './init/manifests-import';
+
+// In IIFE builds `session-core` is already inlined; skip the extra macrotask
+// turn that ESM chunked builds use between `policy-engine` and `session-core`.
+if (!sessionRuntimeLoader.module) {
+	sessionRuntimeLoader.setLoader(() => Promise.resolve(sessionCore));
+}
 
 /**
  * Creates the page's policies session runtime with every module mounted statically.

@@ -50,15 +50,24 @@ const SESSION_EXCLUSIONS = [
 	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:kernel|transports|runtime\/session-runtime)\//u,
 ];
 
+const THIN_EXCLUSIONS = [
+	...HOSTED_EXCLUSIONS,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:kernel\/session-kernel|session\/session|modules\/script-loader|session\/legacy-read\/record-storage)\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/policies|@inth\/policies)\//u,
+	/\/(?:packages\/(?:sdk\/)?translations|@inth\/sdk-translations)\//u,
+	/\/valibot\//u,
+];
+
 const TESTING_EXCLUSIONS = [...CONTRACT_ONE_EXCLUSIONS];
 
-type BoundaryMode = 'hosted' | 'production' | 'session' | 'testing';
+type BoundaryMode = 'hosted' | 'production' | 'session' | 'testing' | 'thin';
 
 const EXCLUSIONS: Record<BoundaryMode, RegExp[]> = {
 	hosted: HOSTED_EXCLUSIONS,
 	production: PRODUCTION_EXCLUSIONS,
 	session: SESSION_EXCLUSIONS,
 	testing: TESTING_EXCLUSIONS,
+	thin: THIN_EXCLUSIONS,
 };
 
 const assertModules = function assertModules(
