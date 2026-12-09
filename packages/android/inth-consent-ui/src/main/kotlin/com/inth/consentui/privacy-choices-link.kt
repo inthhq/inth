@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,23 +33,25 @@ import com.inth.core.Inth
 
 /**
  * The persistent "Do Not Sell or Share" / "Your Privacy Choices" link, for the app's settings or
- * account screen, drawn as a row of that screen's list: the title, then the CPPA icon after it
- * (mirrored in a right-to-left layout), across the full width with a 56dp row height. Port of the
- * web `PrivacyChoicesLink`. Put it in the app's settings list, not in a bar over the app.
+ * account screen, drawn as a row of that screen's list: the title with its icon (mirrored in a
+ * right-to-left layout), across the full width with a 56dp row height. Port of the
+ * web `PrivacyChoicesLink`. Put it in the app's settings list, not in a bar over the app. The icon
+ * is California's CPPA opt-out icon, after the title, where it is required, and the choicemark
+ * (https://choicemark.org), before the title in the link's text color, everywhere else.
  *
- * Under a policies session (contract 2), as on the web, the session decides the title: the right
- * that carries the California privacy options icon names it, otherwise the pack's
- * `link.privacy-choices` titles it. The CPPA icon shows in every region. [variant] is ignored, and a tap opens
- * privacy settings, where the rights are. It shows nothing when settings would hold no right,
- * switch or decision.
+ * Under a policies session (contract 2), as on the web, the session decides the title and icon:
+ * the right that carries the California privacy options icon names it and shows the CPPA icon,
+ * otherwise the pack's `link.privacy-choices` titles it and the choicemark leads it. [variant] is
+ * ignored, and a tap opens privacy settings, where the rights are. It shows nothing when settings
+ * would hold no right, switch or decision.
  *
  * Without a session, under an `opt-out` rule (a US state opt-out region) it shows the [variant] title. One tap
  * records a durable opt-out of sale and sharing on this device, queues it for the backend, and
  * shows a confirmation with its receipt. A person already opted out sees the receipt again. The
  * Privacy Choices titles carry the CPPA opt-out icon; the statutory "Do Not Sell or Share My
- * Personal Information" title does not. Under an `opt-in` rule it reads "Your Privacy Choices",
- * with no icon, and opens privacy settings. It shows nothing before a policy resolves, or under
- * IAB or a `none` rule.
+ * Personal Information" title carries the choicemark. Under an `opt-in` rule it reads "Your
+ * Privacy Choices", with the choicemark, and opens privacy settings. It shows nothing before a
+ * policy resolves, or under IAB or a `none` rule.
  *
  * The confirmation is drawn by the stock UI on the same prompt, so keep [InthConsent] on screen.
  *
@@ -85,7 +88,8 @@ fun PrivacyChoicesLink(
         else presenter.privacyChoicesLink(variant)?.let { PrivacyChoicesLinkLook(it.label, it.showsOptOutIcon, it.action == PrivacyChoicesLinkAction.OPT_OUT) })
         ?: return
     val busy = if (session != null) session.busy else link.optsOut && (presenter.changingOptOut || presenter.pending)
-    // A settings row: the whole row is the target, the title leads and the icon follows it.
+    // A settings row: the whole row is the target. The choicemark leads the title; California's
+    // opt-out icon follows it.
     Row(
         modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
             .clickable(enabled = !busy, role = Role.Button) { presenter.openPrivacyChoices(variant) }
@@ -96,17 +100,32 @@ fun PrivacyChoicesLink(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Icons are decorative beside the visible title, so TalkBack reads the title alone.
+        // The choicemark, in the title's color, where no right asks for California's icon.
+        if (!link.icon) Image(Choicemark, contentDescription = null, colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+            modifier = Modifier.size(18.dp).testTag("inth.privacy-choices-link.choicemark"))
         // Weighted without filling, so a long title wraps in the room the icon leaves rather than taking it.
         Text(link.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f, fill = false).testTag("inth.privacy-choices-link.label"))
-        // Decorative beside the visible title, so TalkBack reads the title alone.
         if (link.icon) Image(CppaOptOutIcon, contentDescription = null,
             modifier = Modifier.size(width = 30.dp, height = 14.dp).testTag("inth.privacy-choices-link.icon"))
     }
 }
 
-/** What the link shows and whether a tap records an opt-out. */
+/** What the link shows, whether it carries the CPPA icon, and whether a tap records an opt-out. */
 private class PrivacyChoicesLinkLook(val label: String, val icon: Boolean, val optsOut: Boolean = false)
+
+/**
+ * The choicemark (https://choicemark.org), the neutral Privacy Choices icon, from the same path as
+ * the web SDKs (`packages/sdk/ui/src/utils/privacy-choices-icon.ts`). Drawn black; the link tints it
+ * with its text color.
+ */
+internal val Choicemark: ImageVector by lazy {
+    ImageVector.Builder("choicemark", 24.dp, 24.dp, 24f, 24f)
+        .addPath(addPathNodes("M8.66 4.56L3 8.8V15.2L8.66 19.44L11.3 15.92L7.4 13V11L11.3 8.08ZM15.34 4.56L21 8.8V15.2L15.34 19.44L12.7 15.92L16.6 13V11L12.7 8.08Z"),
+            fill = SolidColor(Color.Black))
+        .build()
+}
 
 /**
  * The California Privacy Protection Agency's opt-out icon, in its own colours, from the same

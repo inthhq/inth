@@ -10,6 +10,7 @@ import { callHandler } from '../../primitives/dom-props';
 import { ConsentOptOutIcon } from '../opt-out-icon';
 import { ChoiceButton } from '../parts/choice-button';
 import type { ChoiceButtonProps } from '../parts/choice-button';
+import { ConsentPrivacyChoicesIcon } from '../privacy-choices-icon';
 import {
 	sessionPrivacyChoicesLink,
 	sessionPrivacyChoicesRight,
@@ -23,10 +24,10 @@ export type PrivacyChoicesLinkProps = Omit<
 
 /**
  * The footer link for privacy choices and US state opt-out regions. The
- * active policy supplies its text and, where a right asks for it, the
- * California opt-out icon. When it shows a right's title, such as
- * California's "Do Not Sell or Share My Personal Information", a press
- * exercises that right as the persistent link does and shows its status.
+ * active policy supplies its text. Where a right asks for it the link
+ * carries California's opt-out icon, and the choicemark everywhere else.
+ * When it shows a right's title, such as California's "Do Not Sell or
+ * Share My Personal Information", a press exercises that right as the persistent link does and shows its status.
  * Otherwise a press opens the preferences. It renders nothing where the
  * policy offers no choice.
  *
@@ -84,6 +85,20 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 						{...rest}
 						onClick={onClick}
 					>
+						{/* The choicemark leads the label outside California;
+						California's opt-out icon follows it where a right asks for it. */}
+						<Show when={!shown().icon}>
+							<ConsentPrivacyChoicesIcon
+								class={
+									theme().noStyle
+										? undefined
+										: legalLinkStyles.privacyChoicesIcon
+								}
+								data-testid="privacy-choices-icon"
+								height={theme().noStyle ? undefined : 18}
+								width={theme().noStyle ? undefined : 18}
+							/>
+						</Show>
 						{shown().label}
 						<Show when={shown().icon}>
 							<ConsentOptOutIcon

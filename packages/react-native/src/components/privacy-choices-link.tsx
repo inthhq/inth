@@ -6,7 +6,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { Image, PixelRatio, Pressable, Text } from 'react-native';
+import { Image, PixelRatio, Pressable, StyleSheet, Text } from 'react-native';
 import type { ViewStyle } from 'react-native';
 
 import {
@@ -16,10 +16,14 @@ import {
 } from '../hooks/use-consent-session';
 import { isProduction } from '../native/create-consent-client';
 import { hasSessionScreens, presentPreferences } from '../native/presenter';
-import type { Envelope } from '../protocol';
+import type { Envelope, EnvelopeControl } from '../protocol';
 import { controlLabel, uiText } from '../session/session-text';
 import type { SessionText } from '../session/session-text';
 import { OPT_OUT_ICON_SIZE, selectOptOutIcon } from './internal/opt-out-icon';
+import {
+	PRIVACY_CHOICES_ICON_SIZE,
+	selectPrivacyChoicesIcon,
+} from './internal/privacy-choices-icon';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
 import { useConsentStyles } from './theme/use-consent-styles';
@@ -38,6 +42,23 @@ export interface PrivacyChoicesLinkProps {
 	/** Theme to render with, instead of the platform scheme. */
 	readonly theme?: ConsentTheme;
 }
+
+/** A right link that asks for California's opt-out icon. */
+const caMarked = (control: EnvelopeControl): boolean =>
+	control.kind === 'right-link' && control.icon === 'ca-privacy-options';
+
+/**
+ * Whether the link carries California's opt-out icon: a right asks for it.
+ * Otherwise it carries the choicemark, as the web's link does.
+ *
+ * @param envelope - The session's envelope.
+ * @returns `true` for the CPPA icon, `false` for the choicemark.
+ * @internal
+ */
+export const privacyChoicesLinkOptOutIcon =
+	function privacyChoicesLinkOptOutIcon(envelope: Envelope | null): boolean {
+		return envelope?.controls.some(caMarked) ?? false;
+	};
 
 /**
  * The link's words, or `null` when it does not show: the web's
@@ -67,9 +88,7 @@ export const privacyChoicesLinkLabel = function privacyChoicesLinkLabel(
 	if (settings.length === 0 && rights.length === 0) {
 		return null;
 	}
-	const marked = rights.find(
-		(control) => control.icon === 'ca-privacy-options'
-	);
+	const marked = rights.find(caMarked);
 	const label =
 		marked === undefined
 			? uiText(text, 'link.privacy-choices')
@@ -79,8 +98,8 @@ export const privacyChoicesLinkLabel = function privacyChoicesLinkLabel(
 
 /**
  * A row of the app's settings list: full width, at least 44 tall, the title
- * at its start and the CPPA icon after it (mirrored in a right-to-left
- * layout), the whole row pressable, as the SwiftUI and Compose rows.
+ * with its icon (mirrored in a right-to-left layout), the whole row
+ * pressable, as the SwiftUI and Compose rows.
  */
 const ROW: ViewStyle = {
 	alignItems: 'center',
@@ -94,9 +113,11 @@ const ROW: ViewStyle = {
 const TITLE_SHRINKS = { flexShrink: 1 } as const;
 
 /**
- * Render the Privacy Choices link as a settings row, with the CPPA opt-out
- * icon after its title. Put it in the app's settings list. It renders nothing
- * without a policy session, or when the settings would hold no choice.
+ * Render the Privacy Choices link as a settings row: California's opt-out
+ * icon after the title where a right asks for it, and the choicemark
+ * (https://choicemark.org), in the title's color, before it everywhere else.
+ * Put it in the app's settings list. It renders nothing without a policy
+ * session, or when the settings would hold no choice.
  *
  * @example
  * ```tsx
@@ -140,6 +161,7 @@ export const PrivacyChoicesLink = ({
 				// A build without the stock native screens has nothing to open.
 			}
 		});
+	const optOutIcon = privacyChoicesLinkOptOutIcon(envelope);
 	return (
 		<Pressable
 			accessibilityLabel={label}
@@ -150,15 +172,30 @@ export const PrivacyChoicesLink = ({
 			style={ROW}
 			testID="privacy-choices-link"
 		>
+			{/* Icons are decorative beside the visible title, so a reader hears
+			the title alone. */}
+			{optOutIcon ? null : (
+				<Image
+					accessible={false}
+					importantForAccessibility="no"
+					source={{ uri: selectPrivacyChoicesIcon(PixelRatio.get()) }}
+					style={[
+						PRIVACY_CHOICES_ICON_SIZE,
+						{ tintColor: StyleSheet.flatten(parts.rowTitle)?.color },
+					]}
+					testID="inth.privacy-choices-link.choicemark"
+				/>
+			)}
 			<Text style={[parts.rowTitle, TITLE_SHRINKS]}>{label}</Text>
-			{/* Decorative beside the visible title, so a reader hears the title alone. */}
-			<Image
-				accessible={false}
-				importantForAccessibility="no"
-				source={{ uri: selectOptOutIcon(PixelRatio.get()) }}
-				style={OPT_OUT_ICON_SIZE}
-				testID="inth.privacy-choices-link.icon"
-			/>
+			{optOutIcon ? (
+				<Image
+					accessible={false}
+					importantForAccessibility="no"
+					source={{ uri: selectOptOutIcon(PixelRatio.get()) }}
+					style={OPT_OUT_ICON_SIZE}
+					testID="inth.privacy-choices-link.icon"
+				/>
+			) : null}
 		</Pressable>
 	);
 };

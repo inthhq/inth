@@ -51,7 +51,10 @@ export const YourPrivacyChoices: Story = {
 	play: async () => {
 		const body = within(document.body);
 		const link = await body.findByTestId('privacy-choices-link');
-		expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+		expect(link.lastChild).toBe(link.querySelector('svg[viewBox="0 0 30 14"]'));
+		expect(
+			link.querySelector('[data-testid="privacy-choices-icon"]')
+		).toBeNull();
 		await userEvent.click(link);
 		await waitFor(() =>
 			expect(body.getByTestId('privacy-choices-link-status')).toHaveTextContent(
@@ -86,13 +89,19 @@ export const YourPrivacyChoices: Story = {
 	),
 };
 
-/** Outside California (`DE`): no right asks for the opt-out icon, so the link has none. */
+/**
+ * Outside California (`DE`): no right asks for the opt-out icon, so the
+ * choicemark leads the link's label instead.
+ */
 export const OutsideCalifornia: Story = {
 	play: async () => {
 		const link = await within(document.body).findByTestId(
 			'privacy-choices-link'
 		);
-		expect(link.querySelector('svg')).toBeNull();
+		expect(link.querySelectorAll('svg')).toHaveLength(1);
+		expect(link.firstChild).toBe(
+			link.querySelector('[data-testid="privacy-choices-icon"]')
+		);
 		await userEvent.click(link);
 		// The banner reopens with its settings: there is no separate dialog.
 		await waitFor(() =>

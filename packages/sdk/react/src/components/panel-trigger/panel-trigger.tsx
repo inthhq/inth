@@ -111,7 +111,7 @@ const DevToolsToolbar = ({ fallback, ...props }: DevToolsToolbarProps) => {
  * ```
  */
 const ConsentBannerTriggerComponent = ({
-	icon = 'branding',
+	icon = 'privacy-choices',
 	defaultPosition = 'bottom-right',
 	persistPosition = true,
 	showWhen = 'always',

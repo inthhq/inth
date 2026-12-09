@@ -65,7 +65,7 @@ export const defaultConsentConfig = {
 		'inth-text-on-primary': 'hsl(0, 0%, 100%)',
 	},
 	triggerDefaultPosition: 'bottom-right',
-	triggerIcon: 'fingerprint',
+	triggerIcon: 'privacy-choices',
 	triggerPersistPosition: true,
 	triggerShowWhen: 'after-consent',
 	triggerSize: 'md',

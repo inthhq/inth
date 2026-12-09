@@ -208,6 +208,7 @@ export {
 	Branding as ɵBranding,
 	InlineLegalLinks as ɵInlineLegalLinks,
 	PolicyActions as ɵPolicyActions,
+	PrivacyChoicesIcon as ɵPrivacyChoicesIcon,
 	SESSION_BINDER as ɵSESSION_BINDER,
 	SESSION_LAYER as ɵSESSION_LAYER,
 	SessionBinding as ɵSessionBinding,

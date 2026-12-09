@@ -115,4 +115,14 @@
 		aspect-ratio: 30 / 14;
 		vertical-align: middle;
 	}
+
+	/* The choicemark before a privacy link's label, outside California. */
+	.privacyChoicesIcon:not(:global(.headless)) {
+		display: inline-block;
+		margin-inline-end: var(--inth-space-xs);
+		flex: none;
+		height: 1.25em;
+		width: 1.25em;
+		vertical-align: middle;
+	}
 }

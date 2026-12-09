@@ -12,6 +12,10 @@ import type { SessionSurface } from '~/context/session-surface-context';
  * @internal
  */
 export interface PrivacyChoicesLinkProjection {
+	/**
+	 * Whether a right asks for California's opt-out icon. Without it the
+	 * link carries the choicemark.
+	 */
 	readonly icon: boolean;
 	readonly label: string;
 	/** The right the label names, which a press on the link exercises. */

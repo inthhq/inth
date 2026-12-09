@@ -4,7 +4,7 @@ description: Add a PrivacyChoicesLink to your Solid 2 footer so visitors can opt
 group: frameworks
 ---
 
-Add a footer link for the visitor's privacy choices. Under a US opt-out policy it exercises the opt-out right in one click; elsewhere it reopens the consent banner in settings. Its label comes from the visitor's policy, and it shows the California Privacy Protection Agency opt-out icon only when a right in the policy asks for it.
+Add a footer link for the visitor's privacy choices. Under a US opt-out policy it exercises the opt-out right in one click; elsewhere it reopens the consent banner in settings. Its label comes from the visitor's policy. It shows the California Privacy Protection Agency opt-out icon when a right in the policy asks for it, and the [choicemark](https://choicemark.org) everywhere else.
 
 ## Add the link to your footer
 
@@ -14,7 +14,7 @@ Import `PrivacyChoicesLink` from `@inth/solid` or `@inth/solid/privacy-choices-l
 
 ## Behavior
 
-`PrivacyChoicesLink` reads its label from the visitor's resolved policy. When a right in the policy carries the opt-out icon, the link takes that right's title, such as "Do Not Sell or Share My Personal Information", and shows the icon after it. When the policy has exactly one right, the link takes that right's title without the icon. Otherwise it shows the policy's `link.privacy-choices` text.
+`PrivacyChoicesLink` reads its label from the visitor's resolved policy. When a right in the policy carries the opt-out icon, the link takes that right's title, such as "Do Not Sell or Share My Personal Information", and shows the opt-out icon after it. When the policy has exactly one right, the link takes that right's title with the choicemark before it. Otherwise it shows the policy's `link.privacy-choices` text with the choicemark.
 
 <include src="../../../shared/privacy-choices-link-press.mdx" />
 
@@ -34,11 +34,11 @@ The settings open in [`ConsentBanner`](/docs/frameworks/solid/components/consent
 
 ## Accessibility and styling
 
-The component renders a native `<button type="button">` with `data-testid="privacy-choices-link"`. It carries no Inth button classes by default, so your footer CSS controls how it looks. The opt-out icon is decorative, so screen readers announce the visible label once.
+The component renders a native `<button type="button">` with `data-testid="privacy-choices-link"`. It carries no Inth button classes by default, so your footer CSS controls how it looks. Both icons are decorative, so screen readers announce the visible label once. The choicemark carries `data-testid="privacy-choices-icon"`.
 
 ## Verify
 
-Open the page under a US opt-out policy and inspect the footer. Confirm the link shows the policy's opt-out title, with the opt-out icon under a California policy. Click it and confirm "Request honored" appears after it and the banner stays closed. Switch to an EU opt-in region with `overrides: { country: 'DE' }` and confirm the link shows the policy's wording and no icon.
+Open the page under a US opt-out policy and inspect the footer. Confirm the link shows the policy's opt-out title, with the opt-out icon under a California policy. Click it and confirm "Request honored" appears after it and the banner stays closed. Switch to an EU opt-in region with `overrides: { country: 'DE' }` and confirm the link shows the policy's wording with the choicemark.
 
 ## Next steps
 

@@ -4,10 +4,14 @@ import { Match, Switch } from 'solid-js';
 import type { Component } from 'solid-js';
 
 import { ConsentBrandingIcon } from './branding-icon';
+import { ConsentPrivacyChoicesIcon } from './privacy-choices-icon';
 
 /** Props for {@link ConsentTriggerIcon}. */
 export interface ConsentTriggerIconProps {
-	/** `fingerprint`, `settings`, or the brand mark by default. */
+	/**
+	 * `branding`, `fingerprint`, `settings`, or the choicemark
+	 * (`privacy-choices`) by default.
+	 */
 	icon?: ConsentBannerTriggerIcon;
 	/** The branding the backend sent; picks the brand mark. */
 	branding?: KernelBranding;
@@ -21,7 +25,10 @@ export interface ConsentTriggerIconProps {
 export const ConsentTriggerIcon: Component<ConsentTriggerIconProps> = (
 	props
 ) => (
-	<Switch fallback={<ConsentBrandingIcon branding={props.branding} />}>
+	<Switch fallback={<ConsentPrivacyChoicesIcon />}>
+		<Match when={props.icon === 'branding'}>
+			<ConsentBrandingIcon branding={props.branding} />
+		</Match>
 		<Match when={props.icon === 'fingerprint'}>
 			<svg
 				aria-hidden="true"

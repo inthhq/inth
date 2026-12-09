@@ -15,12 +15,16 @@ import { computed } from 'vue';
 
 import { useSessionSurface } from '../session-surface';
 import OptOutIcon from './opt-out-icon.vue';
+import PrivacyChoicesIcon from './privacy-choices-icon.vue';
 
 // The status follows the button, so attributes go to the button only.
 defineOptions({ inheritAttrs: false });
 
 const session = useSessionSurface();
+// The choicemark leads the label outside California; California's opt-out
+// icon follows it where a right asks for it.
 const iconClass = legalLinkStyles.optOutIcon;
+const choicesIconClass = legalLinkStyles.privacyChoicesIcon;
 
 const link = computed(() => {
 	const current = session.value;
@@ -78,7 +82,13 @@ const onClick = function onClick() {
 		data-testid="privacy-choices-link"
 		@click="onClick"
 	>
-		{{ link.label
+		<PrivacyChoicesIcon
+			v-if="!link.icon"
+			:class="choicesIconClass"
+			data-testid="privacy-choices-icon"
+			:height="18"
+			:width="18"
+		/>{{ link.label
 		}}<OptOutIcon
 			v-if="link.icon"
 			:class="iconClass"

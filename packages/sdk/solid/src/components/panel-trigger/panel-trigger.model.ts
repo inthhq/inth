@@ -7,12 +7,19 @@ import type { SlotStyleInput } from '../../utils/merge-slot-props';
 /**
  * The icon a trigger control draws.
  *
+ * - `'privacy-choices'`: the choicemark (https://choicemark.org), the
+ *   default.
  * - `'branding'`: the c15t or Inth mark, by the backend's branding.
  * - `'fingerprint'`: a fingerprint.
  * - `'settings'`: a gear.
  * - An element: a custom icon.
  */
-export type TriggerIcon = 'branding' | 'fingerprint' | 'settings' | JSX.Element;
+export type TriggerIcon =
+	| 'privacy-choices'
+	| 'branding'
+	| 'fingerprint'
+	| 'settings'
+	| JSX.Element;
 
 /** The size of a trigger control. */
 export type TriggerSize = 'sm' | 'md' | 'lg';
@@ -25,7 +32,7 @@ export interface ConsentBannerTriggerProps {
 	/**
 	 * The icon in the button.
 	 *
-	 * @defaultValue 'branding'
+	 * @defaultValue 'privacy-choices'
 	 */
 	icon?: TriggerIcon;
 	/**
@@ -92,7 +99,7 @@ export interface ConsentBannerTriggerToolbarPreferences {
 	/**
 	 * The icon in the preferences button.
 	 *
-	 * @defaultValue 'branding'
+	 * @defaultValue 'privacy-choices'
 	 */
 	icon?: TriggerIcon;
 	/** Called before the preferences dialog opens. */

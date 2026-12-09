@@ -14,6 +14,7 @@ import type { MouseEvent, ReactElement, ReactNode, Ref } from 'react';
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
 import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
 import { OptOutIcon } from '~/components/shared/ui/opt-out-icon';
+import { PrivacyChoicesIcon } from '~/components/shared/ui/privacy-choices-icon';
 import {
 	FirstPaintRightPressContext,
 	useFirstPaintPrivacyChoicesLink,
@@ -138,24 +139,37 @@ export const PrivacyChoicesLink = createForwardRef<
 			? (children as ReactElement<{ children?: ReactNode }>)
 			: null;
 
-	const icon = sessionLink.icon ? (
-		<OptOutIcon
-			className={themeNoStyle ? undefined : legalLinkStyles.optOutIcon}
-			sized={!themeNoStyle}
-		/>
-	) : null;
+	// California's opt-out icon follows the label where a right asks for it;
+	// everywhere else the choicemark leads it.
+	const linkContent: ReactNode[] = sessionLink.icon
+		? [
+				sessionLink.label,
+				<OptOutIcon
+					key="icon"
+					className={themeNoStyle ? undefined : legalLinkStyles.optOutIcon}
+					sized={!themeNoStyle}
+				/>,
+			]
+		: [
+				<PrivacyChoicesIcon
+					key="icon"
+					className={
+						themeNoStyle ? undefined : legalLinkStyles.privacyChoicesIcon
+					}
+					data-testid="privacy-choices-icon"
+					height={themeNoStyle ? undefined : 18}
+					width={themeNoStyle ? undefined : 18}
+				/>,
+				sessionLink.label,
+			];
 
-	let buttonContent: ReactNode = sessionLink.label;
-	if (asChildElement) {
-		buttonContent = createElement(
-			asChildElement.type,
-			{ ...asChildElement.props, key: asChildElement.key },
-			sessionLink.label,
-			icon
-		);
-	} else if (icon) {
-		buttonContent = createElement(Fragment, null, sessionLink.label, icon);
-	}
+	const buttonContent: ReactNode = asChildElement
+		? createElement(
+				asChildElement.type,
+				{ ...asChildElement.props, key: asChildElement.key },
+				...linkContent
+			)
+		: createElement(Fragment, null, ...linkContent);
 
 	// The right the label names: the link exercises it, as the persistent
 	// link with the same title does, instead of opening the settings.

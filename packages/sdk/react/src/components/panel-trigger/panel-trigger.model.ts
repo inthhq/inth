@@ -7,12 +7,18 @@ import type { ClassNameStyle } from '~/types/theme';
 /**
  * Icon rendered by a consent dialog trigger control.
  *
+ * - `'privacy-choices'` - The choicemark (https://choicemark.org), the default
  * - `'branding'` - Shows c15t or INTH logo based on branding setting
  * - `'fingerprint'` - Generic fingerprint/privacy icon
  * - `'settings'` - Generic settings/gear icon
  * - `ReactNode` - Custom icon element
  */
-export type TriggerIcon = 'branding' | 'fingerprint' | 'settings' | ReactNode;
+export type TriggerIcon =
+	| 'privacy-choices'
+	| 'branding'
+	| 'fingerprint'
+	| 'settings'
+	| ReactNode;
 
 export type TriggerSize = 'sm' | 'md' | 'lg';
 
@@ -28,7 +34,7 @@ export interface ConsentBannerTriggerProps {
 	/**
 	 * Icon to display in the trigger button.
 	 *
-	 * @default 'branding'
+	 * @default 'privacy-choices'
 	 */
 	icon?: TriggerIcon;
 
@@ -112,7 +118,7 @@ export interface ConsentBannerTriggerToolbarPreferences {
 	/**
 	 * Icon displayed in the preferences button.
 	 *
-	 * @default 'branding'
+	 * @default 'privacy-choices'
 	 */
 	icon?: TriggerIcon;
 

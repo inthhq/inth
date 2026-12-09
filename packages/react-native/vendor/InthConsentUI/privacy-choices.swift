@@ -8,24 +8,27 @@ import Foundation
 // `swift test` on macOS checks it; the views are in `consent-views.swift`.
 
 public extension ConsentEnvelopeScreen {
-    /// The Privacy Choices link's title, and whether the CPPA opt-out icon follows it.
+    /// The Privacy Choices link's title, and which icon goes with it.
     struct PrivacyChoices: Equatable, Sendable {
         public let label: String
+        /// `true` when a right asks for California's CPPA opt-out icon. Otherwise the link
+        /// carries the choicemark (https://choicemark.org).
         public let icon: Bool
 
         /// One piece of the row, in reading order.
         public enum Part: Equatable, Sendable { case label, icon }
 
-        /// The row in reading order: the title, then the CPPA icon at its trailing side, which
-        /// mirrors in a right-to-left layout.
-        public var parts: [Part] { icon ? [.label, .icon] : [.label] }
+        /// The row in reading order: California's opt-out icon follows the title, while the
+        /// choicemark leads it. Both mirror in a right-to-left layout.
+        public var parts: [Part] { icon ? [.label, .icon] : [.icon, .label] }
     }
 
     /// The Privacy Choices link this screen offers, as web's `sessionPrivacyChoicesLink` derives
     /// it: none when settings would hold no right, switch or decision; otherwise the own label of
     /// the first right link carrying the California privacy options icon, or the pack's
-    /// `link.privacy-choices`. The link carries the opt-out icon in every region, as on the web.
-    /// None when the title is empty. The link opens settings.
+    /// `link.privacy-choices`. As on the web, the link carries California's opt-out icon when a
+    /// right asks for it and the choicemark otherwise. None when the title is empty. The link
+    /// opens settings.
     var privacyChoices: PrivacyChoices? {
         let rightLinks = settingsLinks.filter { $0.kind == "right-link" }
         if rightLinks.isEmpty, settingsRows.isEmpty, decisions.isEmpty { return nil }
@@ -33,7 +36,7 @@ public extension ConsentEnvelopeScreen {
             (control.rights?.first.flatMap { rights[$0]?.icon } ?? control.icon) == "ca-privacy-options"
         }
         // The marked right's own label (web `persistentLinkLabelOf` is `labelOf`); the pack's words only without one.
-        let link = PrivacyChoices(label: marked.map(label) ?? string("link.privacy-choices"), icon: true)
+        let link = PrivacyChoices(label: marked.map(label) ?? string("link.privacy-choices"), icon: marked != nil)
         // A pack without the words would leave a button with no name to see or hear; draw none.
         return link.label.isEmpty ? nil : link
     }

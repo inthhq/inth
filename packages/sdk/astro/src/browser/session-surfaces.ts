@@ -85,7 +85,12 @@ import {
 } from '../parts/insert-sheets';
 import type { StyleSheet } from '../parts/insert-sheets';
 import { patchElement } from '../parts/patch-element';
-import { privacyChoicesLinkIconSvg } from '../parts/privacy-choices-link-icon.model';
+import {
+	PRIVACY_CHOICES_ICON_KIND_ATTRIBUTE,
+	privacyChoicesLinkChoicemarkSvg,
+	privacyChoicesLinkIconSvg,
+} from '../parts/privacy-choices-link-icon.model';
+import type { PrivacyChoicesLinkIconKind } from '../parts/privacy-choices-link-icon.model';
 import type { VElement } from '../parts/vnode.model';
 import { followConfirmation } from '../prompt/privacy-choices-views';
 import type { ViewEnv } from '../prompt/privacy-choices-views';
@@ -125,6 +130,9 @@ export const DEFAULT_LABEL_ATTRIBUTE = 'data-inth-default-label';
 
 /** The opt-out icon's classes, or none under `noStyle`. */
 export const ICON_CLASS_ATTRIBUTE = 'data-inth-icon-class';
+
+/** The choicemark's classes, or none under `noStyle`. */
+export const CHOICEMARK_CLASS_ATTRIBUTE = 'data-inth-choicemark-class';
 
 /** Marks an icon-only trigger whose children must not be overwritten with text. */
 export const ICON_ONLY_ATTRIBUTE = 'data-inth-icon-only';
@@ -319,7 +327,7 @@ const build = function build(node: VElement): HTMLElement {
 	return element;
 };
 
-/** The stock opt-out icon: the only unfocusable SVG child of a stock link. */
+/** The stock link icon (opt-out or choicemark): its only unfocusable SVG child. */
 const ICON_SELECTOR = ':scope > svg[focusable="false"]';
 
 const warnedHostText = new Set<string>();
@@ -439,26 +447,38 @@ const resolveAstroPrivacyLinkRight = function resolveAstroPrivacyLinkRight(
 	return { hasIcon: false, primaryRight: undefined };
 };
 
+/**
+ * California's opt-out icon after the label when a right asks for it, the
+ * choicemark before it otherwise. Keeps the server's icon when it is
+ * already the right kind, so hydration does not redraw it.
+ */
 const syncPrivacyChoicesLinkIcon = function syncPrivacyChoicesLinkIcon(
 	link: HTMLElement,
 	hasIcon: boolean
 ): void {
+	const kind: PrivacyChoicesLinkIconKind = hasIcon ? 'opt-out' : 'choicemark';
 	const icon = link.querySelector(ICON_SELECTOR);
-	if (!hasIcon) {
-		icon?.remove();
-		return;
-	}
-	// The icon follows the label, as in the persistent privacy links.
-	if (icon) {
-		if (icon !== link.lastChild) {
+	if (icon?.getAttribute(PRIVACY_CHOICES_ICON_KIND_ATTRIBUTE) === kind) {
+		// The opt-out icon follows the label, as in the persistent privacy
+		// links; the choicemark leads it.
+		if (hasIcon && icon !== link.lastChild) {
 			link.append(icon);
+		} else if (!hasIcon && icon !== link.firstChild) {
+			link.prepend(icon);
 		}
 		return;
 	}
-	const iconClass = link.getAttribute(ICON_CLASS_ATTRIBUTE) ?? undefined;
+	icon?.remove();
+	const classAttribute = hasIcon
+		? ICON_CLASS_ATTRIBUTE
+		: CHOICEMARK_CLASS_ATTRIBUTE;
+	const className = link.getAttribute(classAttribute) ?? undefined;
+	const svg = hasIcon
+		? privacyChoicesLinkIconSvg
+		: privacyChoicesLinkChoicemarkSvg;
 	link.insertAdjacentHTML(
-		'beforeend',
-		privacyChoicesLinkIconSvg(iconClass, iconClass !== undefined)
+		hasIcon ? 'beforeend' : 'afterbegin',
+		svg(className, className !== undefined)
 	);
 };
 
@@ -489,11 +509,11 @@ const syncPrivacyChoicesStatus = function syncPrivacyChoicesStatus(
 /**
  * Keeps every `<PrivacyChoicesLink />` in step with the session: shown
  * while the envelope requires a link or a right, with the CPPA opt-out
- * icon when a right asks for it. When it shows a right's title, a click
- * exercises that right as the persistent link does (see
- * {@link PRIVACY_CHOICES_RIGHT_ATTRIBUTE}) and the right's status follows
- * the link. Otherwise a click opens the Privacy Choices dialog, or the
- * IAB banner under an IAB policy.
+ * icon when a right asks for it and the choicemark otherwise. When it
+ * shows a right's title, a click exercises that right as the persistent
+ * link does (see {@link PRIVACY_CHOICES_RIGHT_ATTRIBUTE}) and the right's
+ * status follows the link. Otherwise a click opens the Privacy Choices
+ * dialog, or the IAB banner under an IAB policy.
  */
 const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 	state: SurfaceState,

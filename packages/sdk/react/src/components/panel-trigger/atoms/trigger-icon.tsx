@@ -6,6 +6,7 @@ import { isValidElement } from 'react';
 import type { ReactNode } from 'react';
 
 import { BrandMarkIcon } from '~/components/shared/ui/brand-mark-icon';
+import { PrivacyChoicesIcon } from '~/components/shared/ui/privacy-choices-icon';
 import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
@@ -18,12 +19,13 @@ import { useTriggerContext } from './trigger-root';
 export interface TriggerIconProps {
 	/**
 	 * Icon to display.
+	 * - 'privacy-choices' - The choicemark (https://choicemark.org)
 	 * - 'branding' - c15t or INTH logo based on branding setting
 	 * - 'fingerprint' - Generic fingerprint icon
 	 * - 'settings' - Generic settings/gear icon
 	 * - ReactNode - Custom icon element
 	 *
-	 * @default 'branding'
+	 * @default 'privacy-choices'
 	 */
 	icon?: TriggerIconType;
 
@@ -52,7 +54,7 @@ export interface TriggerIconProps {
  * ```
  */
 export const TriggerIcon = ({
-	icon = 'branding',
+	icon = 'privacy-choices',
 	className,
 	noStyle,
 }: TriggerIconProps): ReactNode => {
@@ -84,8 +86,11 @@ export const TriggerIcon = ({
 		case 'settings':
 			iconElement = <SettingsIcon />;
 			break;
-		default:
+		case 'branding':
 			iconElement = <BrandMarkIcon mark={resolveBrandMark(branding)} />;
+			break;
+		default:
+			iconElement = <PrivacyChoicesIcon />;
 	}
 
 	return (
