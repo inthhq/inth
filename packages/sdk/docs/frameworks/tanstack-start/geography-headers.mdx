@@ -44,9 +44,9 @@ On runtimes with immutable request headers, the middleware stores the normalized
 
 ## Keep visitor pages out of shared caches
 
-The middleware sets no cookie. The visitor's subject ID (`sub_...`) lives inside the consent records written on their first save, which `resolveConsent` reads from cookies.
+The middleware sets no cookie. The visitor's subject ID (UUIDv7 for newly generated IDs; restored or configured IDs keep their format) lives in the `inth` cookie once the browser writes it (see [resolution lifecycle and subject ID](/docs/concepts/consent-state#resolution-lifecycle-and-subject-id)), and `resolveConsent` reads it from that cookie.
 
-If a subject ID contains an unpaired UTF-16 surrogate such as `'sub_\uD800'`, Start's server-to-client serialization replaces it with U+FFFD while valid Unicode passes through unchanged. When `localStorage` holds the browser copy, Inth uses the original ID; if cookies are the only copy, the browser adopts the serialized ID.
+If a custom subject ID contains an unpaired UTF-16 surrogate such as `'id_\uD800'`, Start's server-to-client serialization replaces it with U+FFFD while valid Unicode passes through unchanged. When `localStorage` holds the browser copy, Inth uses the original ID; if cookies are the only copy, the browser adopts the serialized ID.
 
 Shared caches can store any response whose `Cache-Control` omits `private` and `no-store` (`private="Set-Cookie"` alone is not enough), and CDNs prioritize `CDN-Cache-Control`, `Vercel-CDN-Cache-Control`, `Cloudflare-CDN-Cache-Control`, and `Surrogate-Control`. Whenever `resolveConsent` reads visitor cookies for a page, `inthMiddleware` sets `Cache-Control: private`, removes `public`, `s-maxage`, `proxy-revalidate`, and CDN cache headers, while preserving browser directives such as `max-age` and `no-cache`.
 

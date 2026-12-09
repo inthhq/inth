@@ -52,7 +52,7 @@ const snapshot = runtime.kernel.getSnapshot();
 
 Check `resolution.status === 'matched'` before reading `policy` or `policyRule`. While `policyPending` is `true` or after failure, every optional category stays denied.
 
-Every browser session has a UUIDv7 subject ID in `snapshot.subject.subjectId`:
+Every browser session has a subject ID in `snapshot.subject.subjectId` (newly generated IDs use UUIDv7; restored or configured IDs keep their format):
 
 - **Before the first choice.** A newly generated ID stays in memory with no cookie or storage write. Inth writes `inth` (cookie and `localStorage`) once it has state to keep: a shown policy notice, an applied GPC opt-out, an imported legacy record, a signed-in visitor with an `identityToken`, or a subject ID passed in or reused from storage. An applied GPC opt-out also queues `inth-outbox-v2` and stores a receipt under `inth-receipt:<subjectId>:<idempotencyKey>` once settled. When Inth assigns a banner experiment arm, it writes `inth-experiment-v1` once a first-layer prompt is due; when `journey: 'tab'` is configured, it keeps `inth-journey-v1` in `sessionStorage` while a prompt is due.
 - **After the first choice.** Persists in `inth` across reloads and server renders, with per-act JWS receipts in `inth-receipt:<subjectId>:<idempotencyKey>`.
@@ -76,7 +76,7 @@ Choices update local state in the click task, persist immediately, and queue in 
 `inth-outbox-v2` is append-only: queued acts are never merged, narrowed, or rewritten.
 
 - **Cross-tab sender lock.** Browsers with Web Locks share one `inth-outbox-v2` document guarded by a store lock and a sender lock (10-second timeout). Without Web Locks, each tab writes `inth-outbox-v2:<tab>` with a heartbeat and coordinates via an advisory storage lease (`*-lease`).
-- **Backoff and retention.** Failed requests retry with exponential backoff from 1 second up to 1 hour and replay on the next page load or `online` event. Expanding acts (grants) stop retrying after 30 days. When the outbox reaches its cap (500 acts or 512 KiB), Inth drops the oldest expanding act first and never drops a restrictive act (refusals, withdrawals, opt-outs, objections).
+- **Backoff and retention.** Failed requests retry with exponential backoff from 1 second up to 1 hour and replay on the next page load. Expanding acts (grants) stop retrying after 30 days. When the outbox reaches its cap (500 acts or 512 KiB), Inth drops the oldest expanding act first and never drops a restrictive act (refusals, withdrawals, opt-outs, objections).
 - **Restrictive priority.** A restrictive act may pass an older expanding act that is waiting on backoff so opt-outs and withdrawals never stall behind a failing grant.
 - **No snapshot tokens.** Schema-3 batches carry `shown` coordinates and `expectedRevision` instead of signed snapshot tokens. A `409 subject_conflict` moves the session to a replacement subject ID and resends.
 
@@ -102,14 +102,12 @@ If the `inth` cookie would exceed 1,024 bytes, the encoder falls back to `o=*` (
 
 Same-origin tabs share `inth` and `inth-outbox-v2`. A choice, opt-out, or clear in one tab updates `effectivePermissions` and fires `onPermissionsChanged` in every open tab without reloading.
 
-| Event | Reconciliation action |
+| Event | Action |
 | --- | --- |
-| `storage` | Reloads `inth` and `inth-outbox-v2` on same-origin `localStorage` changes. |
-| `visibilitychange` | Reconciles storage when the tab becomes visible. |
-| `focus` | Reconciles storage when the window regains focus. |
-| `online` | Retries failed init and drains queued outbox commands. |
+| `storage` | Reloads `inth` and `inth-outbox-v2` on same-origin `localStorage` changes and recomputes gates. |
+| `pagehide` | Retires the tab's per-tab outbox document in browsers without Web Locks. |
 
-Call `runtime.reconcileStorage()` directly after a `Set-Cookie` update or cross-subdomain change. Set `persistence: { sync: false }` to disable automatic listeners, or `persistence: false` to keep state in memory only.
+Set `persistence: { sync: false }` to disable these listeners, or `persistence: false` to keep state in memory only.
 
 ## Categories under an IAB policy
 

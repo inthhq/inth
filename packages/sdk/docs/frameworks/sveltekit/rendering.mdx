@@ -239,9 +239,11 @@ own handles through `sequence(inthHandle(), yourHandle)` from
 | `cookieName` | `inth` | The consent cookie. Match the provider's `storageConfig.storageKey`. |
 | `country`, `region`, `language` | from headers | Forces one input for every request. |
 
-`inthHandle` sets no cookie. The visitor's subject ID (`sub_…`) lives in
-the consent records their first save writes, and `loadConsent` reads it from
-those cookies.
+`inthHandle` sets no cookie. The visitor's subject ID (UUIDv7 for newly
+generated IDs; restored or configured IDs keep their format) lives in the
+`inth` cookie once the browser writes it (see
+[resolution lifecycle and subject ID](/docs/concepts/consent-state#resolution-lifecycle-and-subject-id)),
+and `loadConsent` reads it from that cookie.
 
 Server-rendered pages that call `loadConsent` hold the visitor's consent, so
 keep them out of shared caches. Prerendered pages hold none:

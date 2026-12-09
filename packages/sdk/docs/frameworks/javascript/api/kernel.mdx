@@ -70,7 +70,7 @@ retry. See [when a choice is saved](/docs/concepts/consent-state#when-a-choice-i
 | `set.consentCategories(categories)` | Replaces configured categories (discovered ones stay). |
 | `set.registerConsentCategories(categories)` | Registers categories discovered by integrations. |
 | `set.vendors(patch, options?)` | Merges declared vendors. |
-| `set.subjectId(id)` | Updates subject ID (`null` generates a new one with persistence). |
+| `set.subjectId(id)` | Sets the subject ID before a schema-3 session starts (a no-op once the session exists). On a manual contract-1 kernel with `createPersistence()`, `null` generates a new ID. |
 | `set.iab(patch)` | Internal setter used by the IAB module. |
 
 ## Apply stored records

@@ -16,9 +16,11 @@ islands. For each request it:
 3. Resolves the policy through the integration's `mode`.
 4. Stores the result in `Astro.locals.inth`.
 
-It sets no cookie. The visitor's subject ID (`sub_…`) lives in the consent
-records their first save writes, and the middleware reads it from those
-cookies.
+It sets no cookie. The visitor's subject ID (UUIDv7 for newly generated IDs;
+restored or configured IDs keep their format) lives in the `inth`
+cookie once the browser writes it (see
+[resolution lifecycle and subject ID](/docs/concepts/consent-state#resolution-lifecycle-and-subject-id)),
+and the middleware reads it from that cookie.
 
 The components render from `Astro.locals.inth`, and `ConsentHead` inlines
 it for the browser. A server-rendered page therefore needs no `/v1/consent/init` request

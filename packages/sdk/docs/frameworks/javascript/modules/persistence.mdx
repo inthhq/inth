@@ -9,49 +9,49 @@ open browser tabs in a JavaScript app.
 
 ## Where choices are stored
 
-Persistence writes recorded choices to a first-party cookie (readable by SSR
-servers) and `localStorage`, restoring them synchronously on page load. Both
-`@inth/sdk` and `createConsentRuntime` enable persistence by default.
+Persistence writes consent state to `localStorage` and a compact first-party
+cookie readable by SSR servers, restoring them synchronously on page load.
+Both `@inth/sdk` and `createConsentRuntime` enable persistence by default.
 
-| Stored item | Default name |
-| --- | --- |
-| Category choice | `inth` cookie and `localStorage` key (reads legacy `c15t` as fallback) |
-| Notice acknowledgement | `inth-notice` |
-| Durable opt-out | `inth-opt-out` |
-| Vendor choice | `inth-vendors` |
-| Queued unsent saves | Separate `localStorage` queue |
+| Stored item | Default key | Location |
+| --- | --- | --- |
+| Consent state, notices, opt-outs, and subject ID | `inth` | `localStorage` and cookie (`<= 1,024` bytes) |
+| Queued unsent commands | `inth-outbox-v2` | `localStorage` |
+| Server-signed settlement receipts | `inth-receipt:<subjectId>:<idempotencyKey>` | `localStorage` |
 
-`inth-opt-out` stores a durable opt-out recorded by `commands.optOut()`, a
-detected GPC signal, or a save under an `opt-out` policy that rejects all or
-turns `marketing` off (`analytics` when `marketing` is not in scope). It
-switches off `marketing` and `analytics` in scope by default, and persistence
-deletes it when `commands.optIn()` or turning `marketing` back on lifts the
-opt-out.
+Classify `inth`, `inth-outbox-v2`, and
+`inth-receipt:<subjectId>:<idempotencyKey>` as `necessary` in your cookie
+notice. Legacy v3 `inth`, `c15t`, `inth-init-policy`, and
+`privacy-consent-storage` records are read lazily only when present. See
+[storage keys and persistence rules](/docs/concepts/consent-state#storage-keys-and-persistence-rules)
+for optional keys such as `inth-experiment-v1` and `inth-journey-v1`.
 
 ## The subject ID
 
-Every session receives a subject ID (`sub_...`) in `snapshot.subject.subjectId`:
+Every session has a subject ID in `snapshot.subject.subjectId`. Newly
+generated IDs use UUIDv7; restored IDs (including legacy `sub_` IDs) and
+configured custom IDs keep their existing format:
 
-- Before a visitor acts, the ID lives only in memory so Inth writes zero
-  cookies or storage before consent.
-- The first choice, durable opt-out, vendor switch or notice dismissal
-  persists the ID with that record.
-- `clear()` deletes records while keeping the ID in memory; call
-  `kernel.set.subjectId(null)` to generate a new ID.
-- Across multiple open tabs, tabs that have not saved adopt the ID saved by
-  another tab and emit `subject:resolved` with `previousSubjectId`.
+- A newly generated ID stays in memory with no cookie or storage write until
+  Inth has state to keep, such as a choice, a shown policy notice, an applied
+  GPC opt-out, an imported legacy record, a signed-in visitor with an
+  `identityToken`, or a subject ID passed in or reused from storage. See
+  [resolution lifecycle and subject ID](/docs/concepts/consent-state#resolution-lifecycle-and-subject-id).
+- `clearRecords()` deletes stored records and receipts, bumps the outbox clear
+  generation, and mints a fresh subject ID unless an explicit `subjectId` was
+  configured.
+- Across open tabs, a tab with a newly generated ID adopts the subject ID
+  stored by another tab.
 
-Legacy `c15t-sid` entries from earlier releases are cleaned up on startup
-(migrating their ID first if an older stored record lacked one).
+Legacy `c15t-sid` entries from earlier releases are cleaned up on startup.
 
 ## When records are read and written
 
-Stored records hydrate synchronously on startup so returning visitors never
-see a banner flash. The writer/reconciler chunk lazy-loads during idle time
-once a banner or dialog appears (or immediately on first save/reconcile).
-Until that chunk loads, saves wait to persist before sending the network
-request or triggering a revocation reload, retrying after 1, 4 and 16 seconds
-if offline. `clear()` runs synchronously without waiting for the chunk.
+Stored `inth` records hydrate synchronously on startup so returning visitors
+never see a banner flash. Choices and opt-outs update local state in the click
+task, write `inth` immediately, and queue commands in `inth-outbox-v2` with
+exponential backoff on failure. See
+[when a choice is saved](/docs/concepts/consent-state#when-a-choice-is-saved).
 
 ## Name, domain and lifetime
 
@@ -74,10 +74,8 @@ storageConfig: { crossSubdomain: true },
 
 ## Keep open tabs in step
 
-Same-origin tabs sync immediately via `localStorage` `storage` events.
-Subdomain tabs sharing only the cookie reconcile on visibility or focus
-change. Call `runtime.reconcileStorage()` (or
-`client.runtime.reconcileStorage()`) to reconcile manually, or set
+Same-origin tabs sync via `localStorage` `storage` events, and `pagehide`
+retires a tab's per-tab outbox document in browsers without Web Locks. Set
 `persistence: { sync: false }` to disable automatic syncing. See
 [keep open tabs in step](/docs/concepts/consent-state#keep-open-tabs-in-step).
 
@@ -88,7 +86,8 @@ choices and subject IDs in memory only (every reload starts fresh).
 
 ## Attach it to your own kernel
 
-Attach persistence before `commands.init()` on a manual kernel:
+For a manual contract-1 kernel (`createConsentKernel()`), attach
+`createPersistence` before `commands.init()`:
 
 <include src="../../../shared/examples/javascript/kernel.mdx" />
 
@@ -99,16 +98,18 @@ returns:
 | --- | --- |
 | `hydrate()` | Re-reads storage; returns whether any record was found. |
 | `reconcile()` | Merges changes stored by another tab or runtime; returns whether anything changed. |
-| `clear()` | Deletes all consent records and resets kernel records (keeps `subjectId` in memory). |
+| `clear()` | Deletes stored records and resets manual kernel records (keeps `subjectId` in memory until `kernel.set.subjectId(null)`). |
 | `dispose()` | Stops writing and removes tab listeners without deleting stored records. |
 
 Pass `skipHydration: true` when SSR already seeded `initialRecords`.
 
 ## Check it works
 
-1. Open DevTools Application on a fresh visit: the banner shows and no `inth`
+1. Open DevTools Application on a fresh opt-in visit (no GPC signal, no shown
+   policy notice, and no `identityToken`): the banner shows and no `inth`
    cookie or `localStorage` key exists yet.
-2. Click **Accept All**: both `inth` cookie and `localStorage` entry appear.
+2. Click **Accept All**: both the `inth` cookie and `localStorage` entry
+   appear, followed by a receipt key under `inth-receipt:` once settled.
 3. Reload: the banner stays closed.
-4. Open a second tab, reject all there, and switch back: the first tab
-   reflects the rejection.
+4. Open a second same-origin tab, reject all there, and switch back: the first
+   tab reflects the rejection.

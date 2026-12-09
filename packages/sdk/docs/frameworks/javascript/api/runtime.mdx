@@ -87,8 +87,8 @@ kernel (disposing before `start()` blocks any held requests).
 | `reinit()` | Re-runs `/v1/consent/init` (no-op while disabled). |
 | `setLanguage(code)` | Switches language and re-runs `/v1/consent/init` if changed. |
 | `processIframes()` | Applies consent to gated iframes when `disableAutomaticBlocking: true`. |
-| `reconcileStorage()` | Re-reads storage for cross-tab or external cookie changes; returns whether state changed. |
-| `clearRecords()` | Deletes stored choices and resets records, keeping `subjectId` and dropping queued saves. |
+| `reconcileStorage()` | Re-reads storage on legacy runtimes; returns `false` on schema-3 policies sessions, which sync same-origin tabs via `storage` events. |
+| `clearRecords()` | Deletes stored records and receipts and drops queued saves. On schema-3 policies sessions, mints a fresh subject ID unless an explicit `subjectId` was configured; on legacy runtimes, keeps `subjectId`. |
 | `consentCategories` | `necessary` plus active scope categories in canonical order. |
 | `setConsentCategories(categories)` | Replaces configured categories (`undefined` clears). |
 | `experiment` | Active experiment config from `prefetch` or `experiment` option. |
