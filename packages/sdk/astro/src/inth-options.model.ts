@@ -55,10 +55,12 @@ export type InthUIAdapterName = 'svelte' | 'react' | 'vue' | 'solid';
  * How the consent surfaces pick light or dark.
  *
  * Dark mode is the `inth-dark` class on `<html>`, not a
- * `prefers-color-scheme` block, so something has to set it. `'system'`
- * follows `prefers-color-scheme` and keeps following it; `'light'` and
- * `'dark'` pin it. `'none'` leaves the class to the site: Inth never adds
- * or removes it, so a site with its own theme switch toggles it itself.
+ * `prefers-color-scheme` block, so something has to set it. Unset follows
+ * the page's colour scheme (theme classes/attributes, CSS `color-scheme`,
+ * and painted background luminance). `'system'` follows `prefers-color-scheme`
+ * and keeps following it; `'light'` and `'dark'` pin it. `'none'` leaves the
+ * class to the site: Inth never adds or removes it, so a site with its own
+ * theme switch toggles it itself.
  */
 export type InthColorScheme = 'light' | 'dark' | 'system' | 'none';
 
@@ -220,9 +222,8 @@ export interface InthAstroOptions {
 	/** Theme tokens applied to the banner and dialog surfaces. */
 	theme?: Theme;
 	/**
-	 * Light or dark for the banner and dialogs.
-	 *
-	 * @default 'system'
+	 * Light or dark for the banner and dialogs. Unset follows the page's
+	 * colour scheme; pass `'system'` to follow `prefers-color-scheme`.
 	 */
 	colorScheme?: InthColorScheme | null;
 	/**
@@ -348,7 +349,7 @@ export interface InthResolvedOptions extends Omit<
 	/** The injected route's prefix, without a trailing slash. Unset with `routePrefix: false`. */
 	routePrefix?: string;
 	ui: InthUIAdapterName;
-	colorScheme: InthColorScheme;
+	colorScheme?: InthColorScheme;
 	middleware: Required<Omit<InthMiddlewareOptions, 'timeoutMs'>> &
 		Pick<InthMiddlewareOptions, 'timeoutMs'>;
 	inlineStyles: boolean;
