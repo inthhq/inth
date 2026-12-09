@@ -17,8 +17,8 @@
 		"@inth/react": "workspace:*",
 		"@inth/sdk": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",
-		"@tanstack/react-router": "1.170.44",
-		"@tanstack/react-start": "1.169.1",
+		"@tanstack/react-router": "1.171.0",
+		"@tanstack/react-start": "1.170.1",
 		"lucide-react": "^1.23.0",
 		"react": "19.2.7",
 		"react-dom": "19.2.7"
