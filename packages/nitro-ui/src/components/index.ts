@@ -1,9 +1,17 @@
 export { ConsentBanner } from './consent-banner';
-export type { ConsentBannerProps } from './consent-banner';
+export type {
+	ConsentBannerBrand,
+	ConsentBannerProps,
+	ConsentPresentation,
+} from './consent-banner';
 export { ConsentDialog } from './consent-dialog';
 export type { ConsentDialogProps } from './consent-dialog';
 export { ConsentPreferences } from './consent-preferences';
 export type { ConsentPreferencesProps } from './consent-preferences';
+export { OptOutConfirmation } from './opt-out-confirmation';
+export type { OptOutConfirmationProps } from './opt-out-confirmation';
+export { PrivacyChoicesLink } from './privacy-choices-link';
+export type { PrivacyChoicesLinkProps } from './privacy-choices-link';
 export {
 	consentColorsFor,
 	createConsentTheme,

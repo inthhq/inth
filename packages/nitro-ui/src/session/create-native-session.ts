@@ -1,5 +1,5 @@
 /**
- * The contract-2 consent session on React Native.
+ * The policies consent session on NitroUI.
  *
  * This is `@inth/sdk/session` itself, unforked, running in Hermes with the
  * engine from `@inth/policies`. What differs from a browser is only what
@@ -46,6 +46,7 @@ import { wordingFormatterChanged } from './session-text';
 /** Options for {@link createNativeConsentSession}. */
 export interface NativeConsentSessionOptions extends Omit<
 	ConsentSessionOptions,
+	| 'backendURL'
 	| 'contract'
 	| 'cookie'
 	| 'indexedDB'
@@ -55,16 +56,17 @@ export interface NativeConsentSessionOptions extends Omit<
 	| 'v3StorageKey'
 	| 'writeV3Projection'
 > {
+	/** Your Inth hosted project URL (e.g. `https://your-project.inth.app`). */
+	readonly projectUrl?: string;
+	/**
+	 * @deprecated Use `projectUrl` instead.
+	 */
+	readonly backendURL?: string;
 	/**
 	 * Where the gate state goes after every change. Default: the native
-	 * module's `setSessionGateState`, with its `clearSessionGateState`. A
-	 * binary without both cannot gate contract 2 before JavaScript starts,
-	 * nor clear that gate on contract 1, so the session stays
-	 * on contract 1 there; one with only `setSessionGateState` is handed a
-	 * closed state (`policy: null`) once, so no contract-2 state an earlier
-	 * build stored holds a gate open. `null` sends nothing and runs
-	 * contract 2 anyway. A session with a `testContext` never writes the
-	 * native module.
+	 * module's `setSessionGateState`, with its `clearSessionGateState`. `null`
+	 * sends nothing. A session with a `testContext` never writes the native
+	 * module.
 	 */
 	readonly nativeGate?: NativeGateSink | null;
 	/** Start the session at once (default). With `false`, the provider starts it. */
@@ -366,45 +368,23 @@ const holdOnContractOne = function holdOnContractOne(
 	session.start = () => Promise.resolve();
 };
 
-/**
- * Create the contract-2 consent session for a React Native app.
- *
- * Pass it to `<InthProvider session={session}>`; the hooks and the stock
- * components then read and record through it. Contract 1 stays the default:
- * without a session nothing here runs.
- *
- * @example
- * ```ts
- * import AsyncStorage from '@react-native-async-storage/async-storage';
- * import {
- * 	createHydratedSessionStore,
- * 	createNativeConsentSession,
- * } from '@inth/nitro-ui/session';
- *
- * const session = createNativeConsentSession({
- * 	backendURL: 'https://example.inth.app',
- * 	storage: await createHydratedSessionStore(AsyncStorage),
- * });
- * ```
- *
- * @param options - Backend, storage, subject and the session's other options.
- * @returns The session, started unless `autoStart` is `false`.
- */
-export const createNativeConsentSession = function createNativeConsentSession(
-	options: NativeConsentSessionOptions
-): NativeConsentSession {
-	const { autoStart = true, consentCategories, nativeGate, ...rest } = options;
-	const scope = choiceScope(rest.choicePurposes, consentCategories);
-	if (rest.storage === undefined) {
-		warnOnce(
-			'Inth: the consent session has no storage, so its record and queued acts live in memory and are lost when the app closes. Pass `storage`, for example createHydratedSessionStore(AsyncStorage).'
-		);
-	}
-	const clock = rest.clock ?? createSessionClock();
-	const session = createConsentSession({
+const buildSdkSessionOptions = function buildSdkSessionOptions(
+	rest: Omit<
+		NativeConsentSessionOptions,
+		| 'autoStart'
+		| 'backendURL'
+		| 'consentCategories'
+		| 'nativeGate'
+		| 'projectUrl'
+	>,
+	resolvedBackendUrl: string | undefined,
+	choicePurposes: ConsentSessionOptions['choicePurposes'],
+	clock: NonNullable<ConsentSessionOptions['clock']>
+): ConsentSessionOptions {
+	const sessionOptions: ConsentSessionOptions = {
 		readGpc: () => false,
 		...rest,
-		choicePurposes: scope.current(),
+		choicePurposes,
 		clock,
 		contract: 2,
 		cookie: null,
@@ -414,7 +394,62 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		storage: rest.storage ?? null,
 		storageEvents: null,
 		writeV3Projection: false,
-	});
+	};
+	if (resolvedBackendUrl !== undefined) {
+		sessionOptions.backendURL = resolvedBackendUrl;
+	}
+	return sessionOptions;
+};
+
+/**
+ * Create a consent session for a NitroUI app.
+ *
+ * Pass it to `<InthProvider session={session}>`; the hooks and the stock
+ * components then read and record through it.
+ *
+ * @example
+ * ```ts
+ * import { MMKV } from 'nitro-mmkv';
+ * import {
+ * 	createMmkvSessionStore,
+ * 	createNativeConsentSession,
+ * } from '@inth/nitro-ui/session';
+ *
+ * const session = createNativeConsentSession({
+ * 	projectUrl: 'https://your-project.inth.app',
+ * 	storage: createMmkvSessionStore(new MMKV({ id: 'inth-consent' })),
+ * });
+ * ```
+ *
+ * @param options - Project URL, storage, subject, and session options.
+ * @returns The session, started unless `autoStart` is `false`.
+ */
+export const createNativeConsentSession = function createNativeConsentSession(
+	options: NativeConsentSessionOptions
+): NativeConsentSession {
+	const {
+		autoStart = true,
+		backendURL: deprecatedBackendUrl,
+		consentCategories,
+		nativeGate,
+		projectUrl,
+		...rest
+	} = options;
+	const scope = choiceScope(rest.choicePurposes, consentCategories);
+	if (rest.storage === undefined) {
+		warnOnce(
+			'Inth: the consent session has no storage, so its record and queued acts live in memory and are lost when the app closes. Pass `storage`, for example createMmkvSessionStore(new MMKV({ id: "inth-consent" })).'
+		);
+	}
+	const clock = rest.clock ?? createSessionClock();
+	const session = createConsentSession(
+		buildSdkSessionOptions(
+			rest,
+			projectUrl ?? deprecatedBackendUrl,
+			scope.current(),
+			clock
+		)
+	);
 	if (rest.onDiagnostic !== undefined) {
 		registerDiagnostics(session, rest.onDiagnostic);
 	}

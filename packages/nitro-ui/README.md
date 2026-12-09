@@ -2,17 +2,17 @@
 
 Native consent management SDK for [NitroUI](https://nitro-ui.com/) iOS and Android apps.
 
-`@inth/nitro-ui` bridges your NitroUI React tree to the same native Swift (`InthCore`, `InthApple`, `InthConsentUI`) and Kotlin (`inth-core`, `inth-android`, `inth-consent-ui`) consent engines through a Nitro v1 `HybridObject` (`InthNitro`) — with zero `react-native` dependency.
+`@inth/nitro-ui` connects your NitroUI React tree to the native Swift (`InthCore`, `InthApple`, `InthConsentUI`) and Kotlin (`inth-core`, `inth-android`, `inth-consent-ui`) consent engines through a Nitro v1 `HybridObject` (`InthNitro`), with zero `react-native` dependency.
 
 ## Features
 
-- **Native consent screens out of the box**: SwiftUI on iOS (`UIHostingController` over the active `UIWindowScene`) and Jetpack Compose on Android (`ConsentHost` over `NitroActivity`).
-- **Pre-JS startup**: `InthNitroActivityInitializer` (`NitroActivityInitializer`) hydrates `InthAndroid` on Android before Hermes starts; iOS reads `Info.plist` on startup or attaches to an app-installed `InthApple` core.
-- **NitroUI-native React components**: `ConsentBanner`, `ConsentDialog`, and `ConsentPreferences` built directly on `nitro-ui-renderer` (`View`, `Text`, `ScrollView`, `ScrollViewContent`, `TapGestureRecognizer`, `useSafeAreaInsets`, `useColorScheme`).
-- **Headless hooks & gates**: `InthProvider`, `ConsentGate`, `ConsentReady`, `ConsentPrompt`, `ConsentDraftProvider`, `useConsent`, `useConsentDecision`, `useSnapshot`, `useSaveConsents`, IAB TCF / GPP hooks, and iOS App Tracking Transparency sequencing.
-- **Contract-2 Policies (`@inth/nitro-ui/session`)**: includes `createMmkvSessionStore` for synchronous persistence with `nitro-mmkv`.
-- **Mobile vendor integrations (`@inth/nitro-ui/integrations`)**: Google Consent Mode v2, Firebase Analytics, PostHog, Sentry Replay, Amplitude, Mixpanel, Adjust, AdMob, AppsFlyer, Branch, Braze, Meta App Events, and Singular.
-- **Test harness (`@inth/nitro-ui/testing`)**: `createTestConsentClient` with simulated native screens and foreground lifecycle helpers.
+- **Native consent screens out of the box.** SwiftUI on iOS (`UIHostingController` over the active `UIWindowScene`) and Jetpack Compose on Android (`ConsentHost` over `NitroActivity`).
+- **Pre-JS startup.** `InthNitroActivityInitializer` (`NitroActivityInitializer`) hydrates `InthAndroid` on Android before Hermes starts; iOS reads `Info.plist` on startup or attaches to an app-installed `InthApple` core.
+- **NitroUI React components.** `ConsentBanner`, `ConsentDialog`, `ConsentPreferences`, `PrivacyChoicesLink`, and `OptOutConfirmation` built on `nitro-ui-renderer`.
+- **Headless hooks and gates.** `InthProvider`, `ConsentGate`, `ConsentReady`, `ConsentPrompt`, `ConsentDraftProvider`, `useConsent`, `useConsentDecision`, `useConsentEvents`, `useOptOut`, `useOptIn`, `useOptOutState`, `useHas`, `useCodeVendors`, `useIABVendorAllowed`, `useAdTechProviderAllowed`, `useSetAge`, `useSnapshot`, `useSaveConsents`, IAB TCF / GPP hooks, and iOS App Tracking Transparency sequencing.
+- **Policies session (`@inth/nitro-ui/session`).** Includes `createMmkvSessionStore` for synchronous persistence with `nitro-mmkv`.
+- **Mobile vendor integrations (`@inth/nitro-ui/integrations`).** Google Consent Mode v2, Firebase Analytics, PostHog, Sentry Replay, Amplitude, Mixpanel, Adjust, AdMob, AppsFlyer, Branch, Braze, Meta App Events, and Singular.
+- **Test harness (`@inth/nitro-ui/testing`).** `createTestConsentClient` with simulated native screens and foreground lifecycle helpers.
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ Native consent management SDK for [NitroUI](https://nitro-ui.com/) iOS and Andro
 - React 19.2–19.3
 - iOS 16.0 or newer (Xcode 26+ / Swift 6.2+), NitroUI's floor. The other Inth SDKs need iOS 16.4.
 - Android API 26 or newer (`compileSdk` 36, JDK 17), NitroUI's floor. The other Inth SDKs need API 24.
-- An Inth hosted project URL (e.g. `https://your-project.inth.app`)
+- An Inth hosted project URL (for example `https://your-project.inth.app`)
 
 ## Installation
 
@@ -40,7 +40,7 @@ bun run nitro-ui prepare
 <string>https://your-project.inth.app</string>
 ```
 
-For development and CI builds, you can also set `<key>com.inth.dryRun</key><true/>` (refused in release builds).
+For development and CI builds, you can also set `<key>com.inth.dryRun</key><true/>` (refused in release builds). Preview builds against an unclaimed sandbox can set `<key>com.inth.allowUnclaimedSandbox</key><true/>`, and zero-code vendor integrations can be listed under `<key>com.inth.integrations</key>`.
 
 2. Keep `nitroUIRegisterAppModules()` in `ios/NitroUI/AppDelegate.swift` before `super.application`:
 
@@ -52,24 +52,18 @@ To install and configure the Swift core manually instead of reading `Info.plist`
 
 ### Android setup
 
-1. Add the Inth Android Maven repository in `android/settings.gradle.kts` inside `dependencyResolutionManagement.repositories` (during private prerelease, point this at the private GitHub Packages repository or local staging directory supplied with the artifacts):
+1. Ensure `mavenCentral()` is enabled in `android/settings.gradle.kts` inside `dependencyResolutionManagement.repositories`. The `com.inth:*` artifacts (`inth-core`, `inth-android`, `inth-consent-ui`) resolve from Maven Central automatically once published with no extra repository or credentials:
 
 ```kotlin
-exclusiveContent {
-  forRepository {
-    maven {
-      url = uri("https://maven.pkg.github.com/inthhq/inth")
-      credentials {
-        username = System.getenv("INTH_MAVEN_USERNAME")
-        password = System.getenv("INTH_MAVEN_TOKEN")
-      }
-    }
+dependencyResolutionManagement {
+  repositories {
+    google()
+    mavenCentral()
   }
-  filter { includeGroup("com.inth") }
 }
 ```
 
-2. Add your Inth project URL to `android/app/src/main/AndroidManifest.xml` inside `<application>` (note the uppercase Android key names):
+2. Add your Inth project URL to `android/app/src/main/AndroidManifest.xml` inside `<application>` (Android keys are uppercase):
 
 ```xml
 <meta-data
@@ -94,8 +88,8 @@ import { InthProvider, useConsent } from '@inth/nitro-ui';
 import { Text, View } from 'nitro-ui-renderer';
 
 function AnalyticsGate() {
-	const allowed = useConsent('measurement');
-	return <Text>{allowed ? 'Measurement enabled' : 'Measurement off'}</Text>;
+	const allowed = useConsent('analytics');
+	return <Text>{allowed ? 'Analytics enabled' : 'Analytics off'}</Text>;
 }
 
 export function App() {
@@ -109,7 +103,11 @@ export function App() {
 }
 ```
 
+When `<InthProvider>` already received `privacyPolicyUrl`, calls to `presentPreferences()` and `presentConsentPrompt()` can omit the URL argument.
+
 ### NitroUI JS components
+
+> **Accessibility limitation (`nitro-ui-renderer` 0.3.0):** `nitro-ui-renderer`'s `View` does not yet expose accessibility labels, roles, or states on individual controls. The NitroUI JS components announce their surface title through VoiceOver and TalkBack when they open, but cannot expose per-button or per-switch accessibility semantics. Use the stock native SwiftUI and Jetpack Compose screens via the default `autoPresent` for full screen-reader accessibility.
 
 ```tsx
 import { ConsentBanner, InthProvider } from '@inth/nitro-ui';
@@ -134,7 +132,7 @@ export function App() {
 
 Under an IAB TCF policy these components draw nothing themselves. `ConsentBanner` opens the native IAB banner, which lists the vendors and Google's ad tech providers before a save, and `ConsentDialog` opens the native IAB settings. Both need the provider's `privacyPolicyUrl` and a build with the stock screens. To draw your own TCF screen, use the headless IAB hooks (`useIAB`).
 
-### Contract-2 session with `nitro-mmkv`
+### Policies session with `nitro-mmkv`
 
 ```ts
 import { MMKV } from 'nitro-mmkv';
@@ -145,10 +143,19 @@ import {
 
 const storage = createMmkvSessionStore(new MMKV({ id: 'inth-consent' }));
 export const consentSession = createNativeConsentSession({
-	backendURL: 'https://your-project.inth.app',
+	projectUrl: 'https://your-project.inth.app',
 	storage,
 });
 ```
+
+## Subpath exports
+
+- `@inth/nitro-ui`: provider, core hooks, NitroUI components, theme helpers, presenter helpers, and error classes.
+- `@inth/nitro-ui/session`: `createNativeConsentSession`, storage adapters (`createMmkvSessionStore`, `createHydratedSessionStore`, `createMemorySessionStore`), and session hooks (`useConsentSession`, `useEnvelope`, `useSessionText`, `useControl`, `useContinue`).
+- `@inth/nitro-ui/integrations`: mobile vendor SDK connectors and Google Consent Mode v2 helpers.
+- `@inth/nitro-ui/testing`: `createTestConsentClient` and test doubles.
+- `@inth/nitro-ui/protocol`: wire protocol types, constants, and snapshot shape helpers.
+- `@inth/nitro-ui/advanced`: low-level bridge, client, selector, presenter parser, and tracking journey helpers.
 
 ## License
 

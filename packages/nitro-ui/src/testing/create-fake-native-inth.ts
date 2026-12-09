@@ -11,10 +11,16 @@
 
 import type { NativeInthTurboModule } from '../native/get-native-inth';
 import type { NativeAutoPresentSettings } from '../native/presenter';
+import { EMPTY_OPT_OUT_STATE } from '../protocol';
 import type {
+	CodeVendor,
 	CommitIntent,
 	CommitResult,
 	ConsentSnapshot,
+	NativeAgeInput,
+	NativeCodeVendorDecisions,
+	NativeHasTarget,
+	OptOutState,
 	TrackingAuthorization,
 	TrackingPresentation,
 	TrackingRequestStage,
@@ -79,11 +85,14 @@ export const buildFakeSnapshot = function buildFakeSnapshot(
 		promptOwedSince: null,
 		promptRequirement: { kind: 'choice', reason: 'missing' },
 		ready: true,
+		refusedServices: [],
 		resolution: { fingerprint: null, policyId: null, status: 'no-match' },
 		restrictions: {},
 		revision: 0,
 		subject: { subjectId: 'sub-1' },
+		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
+		unclaimed: null,
 		...overrides,
 	};
 };
@@ -355,6 +364,14 @@ export interface FakeNativeInth {
 	readonly setTrackingAuthorization: (status: TrackingAuthorization) => void;
 	/** Serve `answeredAt` with the tracking answer, or leave it out with `null`. */
 	readonly setTrackingAnsweredAt: (answeredAt: number | null) => void;
+	/** Serve this opt-out state from `getOptOutState()`. */
+	readonly setOptOutState: (state: OptOutState) => void;
+	/** Answer `has()`, `isIABAllowed()`, or `isAdTechProviderAllowed()` for `key`. */
+	readonly setGate: (key: string, allowed: boolean) => void;
+	/** Serve these code-declared vendors from `getCodeVendors()`. */
+	readonly setCodeVendors: (vendors: readonly CodeVendor[]) => void;
+	/** The age inputs `setAge()` received, in order. */
+	readonly ages: NativeAgeInput[];
 	/** Answer the next tracking requests with these, in order, then with `fallback`. */
 	readonly tracking: {
 		fallback: FakeTrackingReply;
@@ -422,6 +439,10 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	let session: FakePresenterSession | null = null;
 	let sessionCount = 0;
 	const commits: CommitIntent[] = [];
+	const ages: NativeAgeInput[] = [];
+	const gates = new Map<string, boolean>();
+	let optOutState: OptOutState = EMPTY_OPT_OUT_STATE;
+	let codeVendors: readonly CodeVendor[] = [];
 	const autoPresentSettings: NativeAutoPresentSettings[] = [];
 	const sessionGateStates: string[] = [];
 	const registeredCategories: string[] = [];
@@ -795,6 +816,64 @@ export const createFakeNativeInth = function createFakeNativeInth(
 		return Promise.resolve(presentSession(presentation));
 	};
 
+	const answer = (allowed: boolean): string => JSON.stringify({ allowed });
+
+	const emitConsentEvents = (
+		before: ConsentSnapshot,
+		next: ConsentSnapshot,
+		intent: CommitIntent,
+		confirmed: readonly string[]
+	): void => {
+		const previous = before.effectivePermissions;
+		const changed = Object.keys(previous).some(
+			(key) =>
+				previous[key as keyof typeof previous] !==
+				next.effectivePermissions[key as keyof typeof previous]
+		);
+		if (changed) {
+			emit(
+				'permissionsChanged',
+				JSON.stringify({ previous, revision: next.revision })
+			);
+		}
+		const optional = confirmed.filter((category) => category !== 'necessary');
+		if (optional.length === 0) {
+			return;
+		}
+		let consentAction: 'all' | 'custom' | 'necessary' = 'custom';
+		if (intent.action === 'all') {
+			consentAction = 'all';
+		} else if (intent.action === 'necessary') {
+			consentAction = 'necessary';
+		}
+		emit(
+			'choiceRecorded',
+			JSON.stringify({
+				actionAt: FAKE_EVALUATED_AT,
+				confirmed: [...optional].sort(),
+				consentAction,
+				revision: next.revision,
+				uiSource: before.activeUI ?? 'none',
+			})
+		);
+	};
+
+	const publishOptOut = (allowed: boolean): number => {
+		const value = current();
+		const deciding = optOutState.decidingCategory;
+		const next: ConsentSnapshot = {
+			...value,
+			effectivePermissions:
+				deciding === null
+					? value.effectivePermissions
+					: { ...value.effectivePermissions, [deciding]: allowed },
+			revision: value.revision + 1,
+		};
+		install(next);
+		emit('snapshot', JSON.stringify({ revision: next.revision }));
+		return next.revision;
+	};
+
 	const nativeModule: NativeInthTurboModule = {
 		announceForAccessibility: (message: string) => {
 			announcements.push({ kind: 'announcement', message });
@@ -857,6 +936,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 				return Promise.resolve(JSON.stringify(refused));
 			}
 			const confirmed = confirmedForIntent(current(), parsed);
+			const before = current();
 			const next = applyCommits ? store(parsed) : current();
 			const result: CommitResult = {
 				// Every category this action recorded, granted or denied.
@@ -868,6 +948,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			};
 			if (applyCommits) {
 				emit('snapshot', JSON.stringify({ revision: next.revision }));
+				emitConsentEvents(before, next, parsed, [...confirmed]);
 			}
 			return Promise.resolve(JSON.stringify(result));
 		},
@@ -900,6 +981,8 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			}
 		},
 		getBootstrap: () => JSON.stringify(bootstrap),
+		getCodeVendors: () => JSON.stringify({ vendors: codeVendors }),
+		getOptOutState: () => JSON.stringify(optOutState),
 		getSnapshot: () => serialize(snapshot),
 		getTrackingAuthorization: () =>
 			JSON.stringify(
@@ -924,8 +1007,93 @@ export const createFakeNativeInth = function createFakeNativeInth(
 				token: '0123456789abcdef0123456789abcdef',
 			});
 		},
+		has: (target: string) => {
+			const parsed = JSON.parse(target) as NativeHasTarget;
+			if (parsed.purpose !== undefined) {
+				const value = current().effectivePermissions;
+				return answer(value[parsed.purpose as keyof typeof value] === true);
+			}
+			const service = parsed.service ?? '';
+			if (codeVendors.some((vendor) => vendor.id === service)) {
+				const vendor = codeVendors.find((entry) => entry.id === service);
+				const refused = current().refusedServices.includes(service);
+				return answer(
+					!refused &&
+						vendor !== undefined &&
+						current().effectivePermissions[vendor.category]
+				);
+			}
+			const key =
+				parsed.operation === undefined
+					? service
+					: `${service}/${parsed.operation}`;
+			return answer(gates.get(key) ?? false);
+		},
 		identify: () => Promise.resolve(),
+		isAdTechProviderAllowed: (providerId: number) =>
+			answer(gates.get(`atp:${providerId}`) ?? false),
+		isIABAllowed: (vendorId: number, purposeId: number, basis: string) =>
+			answer(gates.get(`iab:${vendorId}:${purposeId}:${basis}`) ?? false),
 		logout: () => Promise.resolve(),
+		optIn: () => {
+			if (!optOutState.honored) {
+				return Promise.resolve(
+					JSON.stringify({ ok: false, reason: 'not-opted-out' })
+				);
+			}
+			if (optOutState.lock !== null) {
+				return Promise.resolve(
+					JSON.stringify({ ok: false, reason: optOutState.lock })
+				);
+			}
+			optOutState = {
+				...optOutState,
+				at: null,
+				honored: false,
+				optInPromptAllowedAt: null,
+				optedOut: false,
+				reference: null,
+				rights: [],
+				scope: null,
+				source: null,
+				via: null,
+			};
+			publishOptOut(true);
+			return Promise.resolve(JSON.stringify({ ok: true }));
+		},
+		optOut: () => {
+			if (!optOutState.available) {
+				return Promise.resolve(
+					JSON.stringify({ ok: false, reason: 'not-available' })
+				);
+			}
+			const changed = !optOutState.honored;
+			optOutState = {
+				...optOutState,
+				at: FAKE_EVALUATED_AT,
+				honored: true,
+				optInPromptAllowedAt: FAKE_EVALUATED_AT + 366 * 86_400_000,
+				optedOut: true,
+				reference: 'fake-opt-out',
+				rights: ['sale'],
+				scope: 'browser',
+				source: 'click',
+				via: 'request',
+			};
+			publishOptOut(false);
+			return Promise.resolve(
+				JSON.stringify({
+					changed,
+					ok: true,
+					optOut: {
+						heldBy: 'device',
+						method: 'button',
+						recordedAt: FAKE_EVALUATED_AT,
+						rights: [],
+					},
+				})
+			);
+		},
 		presentConsentPrompt: (privacyPolicyUrl: string) =>
 			present('prompt', privacyPolicyUrl),
 		presentPreferences: (privacyPolicyUrl: string) =>
@@ -997,6 +1165,34 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			}
 			return Promise.resolve();
 		},
+		saveCodeVendors: (decisions: string) => {
+			const parsed = JSON.parse(decisions) as NativeCodeVendorDecisions;
+			const value = current();
+			const refused = new Set(value.refusedServices);
+			for (const [id, allowed] of Object.entries(parsed.vendors)) {
+				const vendor = codeVendors.find((entry) => entry.id === id);
+				if (vendor === undefined || vendor.disabled) {
+					continue;
+				}
+				if (allowed) {
+					refused.delete(id);
+				} else {
+					refused.add(id);
+				}
+			}
+			const next: ConsentSnapshot = {
+				...value,
+				refusedServices: [...refused].sort(),
+				revision: value.revision + 1,
+			};
+			install(next);
+			emit('snapshot', JSON.stringify({ revision: next.revision }));
+			return Promise.resolve(JSON.stringify({ ok: true }));
+		},
+		setAge: (age: string) => {
+			ages.push(JSON.parse(age) as NativeAgeInput);
+			return Promise.resolve();
+		},
 		setOverrides: () => Promise.resolve(),
 		setSessionGateState: (state: string) => {
 			sessionGateStates.push(state);
@@ -1009,6 +1205,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	};
 
 	return {
+		ages,
 		announcements,
 		autoPresentSettings,
 		closeSession,
@@ -1030,6 +1227,15 @@ export const createFakeNativeInth = function createFakeNativeInth(
 		sessionScreens,
 		setBootstrap: (payload: unknown) => {
 			bootstrap = payload;
+		},
+		setCodeVendors: (vendors: readonly CodeVendor[]) => {
+			codeVendors = vendors;
+		},
+		setGate: (key: string, allowed: boolean) => {
+			gates.set(key, allowed);
+		},
+		setOptOutState: (state: OptOutState) => {
+			optOutState = state;
 		},
 		setTrackingAnsweredAt: (answeredAt: number | null) => {
 			trackingAnsweredAt = answeredAt;

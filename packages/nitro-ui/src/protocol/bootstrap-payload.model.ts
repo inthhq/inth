@@ -44,7 +44,7 @@ export interface BootstrapPayload {
 	readonly commitRevision: boolean;
 	/**
 	 * Whether the binary links the stock native consent screens. `false` in a
-	 * build with `inth.nativeUI` false (the Expo plugin's `nativeUI: false`),
+	 * build with `inth.nativeUI=false` on Android or `INTH_NO_NATIVE_UI` on iOS,
 	 * where `presentConsentPrompt` and `presentPreferences` reject with
 	 * `INTH_NATIVE_UI_EXCLUDED`. An older binary sends no flag; the client reads
 	 * that as `true` (see `ADDITIVE_BOOTSTRAP_DEFAULTS`), because every such

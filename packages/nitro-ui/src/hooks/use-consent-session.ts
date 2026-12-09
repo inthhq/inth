@@ -1,10 +1,8 @@
 /**
- * Contract-2 hooks: the session, its gates, its envelope and its controls
- * (impl/sdk.md §4.4, React Native column).
+ * Session hooks: the session, its gates, its envelope, and its controls.
  *
- * Each reads the session `<InthProvider session>` publishes. Without one, or
- * when an older native binary holds the session on contract 1, `useHas` reads
- * the native snapshot as `useConsent` does and the others read nothing.
+ * Each reads the session `<InthProvider session>` publishes. Without one,
+ * `useHas` reads the native core and the others read nothing.
  */
 
 import {
@@ -28,6 +26,7 @@ import type {
 } from '../protocol/commit-payload.model';
 import { CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
 import type { AllConsentNames } from '../protocol/consent-vocabulary.model';
+import { useConsentClient } from '../provider/consent-client-context';
 import { ConsentSessionContext } from '../provider/consent-session-context';
 import { noteRuntimeCategory } from '../session/runtime-category-check';
 import {
@@ -210,10 +209,14 @@ export const useHas = function useHas(target: HasTarget): boolean {
 	// Keyed on the target's text, so an inline object does not resubscribe.
 	const key = JSON.stringify(target);
 	const stable = useMemo(() => JSON.parse(key) as HasTarget, [key]);
+	const client = useConsentClient();
+	// A service or operation's gate is the core's; the snapshot is the change signal.
 	const selectNative = useCallback(
 		(snapshot: ConsentSnapshot): boolean =>
-			isCategory(stable) && isCategoryAllowed(snapshot, stable),
-		[stable]
+			isCategory(stable)
+				? isCategoryAllowed(snapshot, stable)
+				: client.has(stable),
+		[client, stable]
 	);
 	const native = useConsentSelector(selectNative);
 	const fromSession = useSessionRead((session) => {

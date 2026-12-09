@@ -66,6 +66,11 @@
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
 		},
+		"./advanced": {
+			"types": "./dist-types/advanced/index.d.ts",
+			"import": "./dist/advanced/index.js",
+			"default": "./dist/advanced/index.js"
+		},
 		"./bridge-schema": {
 			"types": "./dist-types/protocol/bridge-schema.d.ts",
 			"import": "./dist/protocol/bridge-schema.js",
@@ -75,6 +80,11 @@
 			"types": "./dist-types/integrations/index.d.ts",
 			"import": "./dist/integrations/index.js",
 			"default": "./dist/integrations/index.js"
+		},
+		"./protocol": {
+			"types": "./dist-types/protocol/index.d.ts",
+			"import": "./dist/protocol/index.js",
+			"default": "./dist/protocol/index.js"
 		},
 		"./session": {
 			"types": "./dist-types/session/index.d.ts",

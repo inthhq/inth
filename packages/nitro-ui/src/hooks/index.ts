@@ -1,5 +1,5 @@
 /**
- * The headless read and write surface for React Native consent.
+ * The headless read and write surface for NitroUI consent.
  *
  * Everything here reads the native snapshot or forwards an action. Nothing in
  * this folder renders anything, and nothing in it holds consent state.
@@ -32,6 +32,16 @@ export {
 export type { ConsentControl, ContinueOptions } from './use-consent-session';
 export { useConsentSelector } from './use-consent-selector';
 export { useConsentStatus } from './use-consent-status';
+export { useConsentEvents } from './use-consent-events';
+export type { ConsentEventHandlers } from './use-consent-events';
+export { useOptIn, useOptOut, useOptOutState } from './use-opt-out';
+export {
+	useAdTechProviderAllowed,
+	useCodeVendors,
+	useIABVendorAllowed,
+	useSetAge,
+} from './use-gates';
+export type { CodeVendorsHandle } from './use-gates';
 export { useIsTrackingAllowed } from '../tracking/use-is-tracking-allowed';
 export { useTrackingAuthorization } from '../tracking/use-tracking-authorization';
 export { useTrackingRequest } from '../tracking/use-tracking-request';

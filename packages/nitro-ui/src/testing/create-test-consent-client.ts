@@ -12,8 +12,10 @@ import type {
 	NativeEventsLike,
 } from '../native/get-native-inth';
 import type {
+	CodeVendor,
 	CommitIntent,
 	ConsentSnapshot,
+	OptOutState,
 	TrackingAuthorization,
 } from '../protocol';
 import type { OptionalConsentCategory } from '../protocol/consent-vocabulary.model';
@@ -190,6 +192,12 @@ export interface TestConsentClient {
 	 * @param ready - `false` to go back to starting. @default true
 	 */
 	readonly setReady: (ready?: boolean) => void;
+	/** Set what `useHas`, `useIABVendorAllowed`, or `useAdTechProviderAllowed` answers for `key`. */
+	readonly setGate: (key: string, allowed: boolean) => void;
+	/** Set the code-declared vendors returned by `useCodeVendors`. */
+	readonly setCodeVendors: (vendors: readonly CodeVendor[]) => void;
+	/** Set the opt-out state returned by `useOptOutState`. */
+	readonly setOptOutState: (state: OptOutState) => void;
 	/** The simulated native consent screens. */
 	readonly prompt: TestConsentPrompt;
 	/** Simulate app foreground/background state changes. */
@@ -456,9 +464,22 @@ export const createTestConsentClient = function createTestConsentClient(
 		emitAppActive,
 		prompt,
 		setAppActive,
+		setCodeVendors: (vendors) => {
+			fake.setCodeVendors(vendors);
+		},
 		setConsent: (state) => {
 			const before = current();
 			push({ ...snapshotFor(before, state), revision: before.revision + 1 });
+		},
+		setGate: (key, allowed) => {
+			fake.setGate(key, allowed);
+			const before = current();
+			push({ ...before, revision: before.revision + 1 });
+		},
+		setOptOutState: (state) => {
+			fake.setOptOutState(state);
+			const before = current();
+			push({ ...before, revision: before.revision + 1 });
 		},
 		setReady: (next = true) => {
 			const before = current();

@@ -27,7 +27,9 @@ import {
 } from '../lib/deny-all-snapshot';
 import { noteRegisteredConsentCategories } from '../lib/registered-consent-categories';
 import {
+	CONSENT_EVENT_NAMES,
 	describeSnapshotWireDrift,
+	EMPTY_OPT_OUT_STATE,
 	isProtocolVersionSupported,
 	NATIVE_EVENT_NAMES,
 	parseTrackingAnsweredAt,
@@ -37,12 +39,25 @@ import {
 } from '../protocol';
 import type {
 	BootstrapPayload,
+	CodeVendor,
 	CommitIntent,
 	CommitResult,
+	ConsentEventMap,
+	ConsentEventName,
 	ConsentSnapshot,
+	IABLegalBasis,
+	NativeAgeInput,
 	NativeEventName,
+	NativeOptInResult,
 	NativeOverridesInput,
 	NativeTrackingRequestOptions,
+	OptInResult,
+	OptOutRecord,
+	OptOutRefusal,
+	OptOutRequest,
+	OptOutResult,
+	OptOutState,
+	SiteAge,
 	TrackingAuthorization,
 	TrackingRequestPayload,
 } from '../protocol';
@@ -54,6 +69,7 @@ import {
 	ADDITIVE_BOOTSTRAP_DEFAULTS,
 	withAdditiveIABDefaults,
 } from '../protocol/snapshot-wire-shape.model';
+import type { HasTarget } from '../session/types';
 import { isTrackingPermitted } from '../tracking/tracking-permission.model';
 import { parseWebViewConsent } from '../webview/webview-payload.model';
 import type { WebViewConsentPayload } from '../webview/webview-payload.model';
@@ -303,6 +319,64 @@ export interface ConsentClient {
 	 * @param categories - Categories to add to the declared ones.
 	 */
 	registerConsentCategories: (categories: readonly AllConsentNames[]) => void;
+	/**
+	 * Hear `choiceRecorded`: an accept, reject, save, or close that decided at
+	 * least one optional category. Opt-out and opt-in send none.
+	 */
+	onChoiceRecorded: (
+		listener: (event: ConsentEventMap['choiceRecorded']) => void
+	) => () => void;
+	/** Hear `surfaceShown`: the banner became visible. */
+	onSurfaceShown: (
+		listener: (event: ConsentEventMap['surfaceShown']) => void
+	) => () => void;
+	/** Hear `permissionsChanged`: `effectivePermissions` changed by value. */
+	onPermissionsChanged: (
+		listener: (event: ConsentEventMap['permissionsChanged']) => void
+	) => () => void;
+	/**
+	 * What an opt-out link and its receipt show, read from the native core.
+	 * A native build without opt-out answers the empty state.
+	 */
+	getOptOutState: () => OptOutState;
+	/**
+	 * Exercise every opt-out right the policy offers and the person has not
+	 * exercised.
+	 */
+	optOut: (request?: OptOutRequest) => Promise<OptOutResult>;
+	/**
+	 * Lift every exercised opt-out right. Show your opt-in confirmation first.
+	 */
+	optIn: (request?: OptOutRequest) => Promise<OptInResult>;
+	/**
+	 * Whether a purpose, service, or service operation may run.
+	 */
+	has: (target: HasTarget) => boolean;
+	/**
+	 * Whether the committed TC String allows an IAB vendor a purpose on a
+	 * legal basis, with publisher restrictions and expiry applied.
+	 */
+	isIABAllowed: (
+		vendorId: number,
+		purposeId: number,
+		basis?: IABLegalBasis
+	) => boolean;
+	/**
+	 * Whether the committed Additional Consent string allows a Google ad tech
+	 * provider.
+	 */
+	isAdTechProviderAllowed: (providerId: number) => boolean;
+	/**
+	 * Tell the core what the app knows of the person's age, in whole years, and
+	 * re-resolve the policy for it.
+	 */
+	setAge: (age: SiteAge) => Promise<void>;
+	/** The vendors the app declared in code. */
+	getCodeVendors: () => readonly CodeVendor[];
+	/** Switch code-declared vendors on or off on this device. */
+	saveCodeVendors: (
+		decisions: Readonly<Record<string, boolean>>
+	) => Promise<boolean>;
 	/**
 	 * Re-resolve policy, re-evaluate, and retry the offline queue.
 	 */
@@ -754,6 +828,13 @@ export const createConsentClient = function createConsentClient(
 	const missingTrackingSurface = { value: false };
 
 	const subscribers = new Set<Subscriber<unknown>>();
+	const consentListeners: {
+		[Name in ConsentEventName]: Set<(event: ConsentEventMap[Name]) => void>;
+	} = {
+		choiceRecorded: new Set(),
+		permissionsChanged: new Set(),
+		surfaceShown: new Set(),
+	};
 
 	/** Pull from native and decode only when the bytes actually changed. */
 	const pullSnapshot = function pullSnapshot(): ConsentSnapshot {
@@ -860,6 +941,60 @@ export const createConsentClient = function createConsentClient(
 		notify();
 	};
 
+	/**
+	 * Hand a consent event to its listeners, with the snapshot this client
+	 * holds now. The core sends it after the snapshot it follows, so the pull
+	 * reads that revision or a later one.
+	 */
+	const handleConsentEvent = function handleConsentEvent<
+		Name extends ConsentEventName,
+	>(eventName: Name, payload: unknown): void {
+		const listeners = consentListeners[eventName] as Set<
+			(event: ConsentEventMap[Name]) => void
+		>;
+		if (!live() || listeners.size === 0) {
+			return;
+		}
+		const parsed =
+			typeof payload === 'string'
+				? parseObject(payload)
+				: (payload as Record<string, unknown> | null);
+		if (parsed === null || typeof parsed !== 'object') {
+			return;
+		}
+		warnBridgeDrift(`${eventName}Event`, parsed);
+		const { revision: _revision, ...fields } = parsed as Record<
+			string,
+			unknown
+		>;
+		stale = true;
+		const event = {
+			...fields,
+			snapshot: currentSnapshot(),
+		} as unknown as ConsentEventMap[Name];
+		for (const listener of [...listeners]) {
+			listener(event);
+		}
+	};
+
+	const addConsentListener = function addConsentListener<
+		Name extends ConsentEventName,
+	>(
+		eventName: Name,
+		listener: (event: ConsentEventMap[Name]) => void
+	): () => void {
+		if (!live()) {
+			return () => undefined;
+		}
+		const listeners = consentListeners[eventName] as Set<
+			(event: ConsentEventMap[Name]) => void
+		>;
+		listeners.add(listener);
+		return () => {
+			listeners.delete(listener);
+		};
+	};
+
 	const stopListening = function stopListening(): void {
 		for (const subscription of eventSubscriptions) {
 			subscription.remove();
@@ -873,11 +1008,18 @@ export const createConsentClient = function createConsentClient(
 			return;
 		}
 
-		eventSubscriptions = NATIVE_EVENT_NAMES.map((eventName) =>
-			events.addListener(eventName, (payload: unknown) => {
-				handleEvent(eventName, payload);
-			})
-		);
+		eventSubscriptions = [
+			...NATIVE_EVENT_NAMES.map((eventName) =>
+				events.addListener(eventName, (payload: unknown) => {
+					handleEvent(eventName, payload);
+				})
+			),
+			...CONSENT_EVENT_NAMES.map((eventName) =>
+				events.addListener(eventName, (payload: unknown) => {
+					handleConsentEvent(eventName, payload);
+				})
+			),
+		];
 	};
 
 	/**
@@ -1092,6 +1234,159 @@ export const createConsentClient = function createConsentClient(
 		return afterMutation(Promise.resolve(result));
 	};
 
+	/** Rejects a command the binary in the user's hand does not have. */
+	const missingMethod = function missingMethod(name: string): never {
+		throw new NativeBridgeError(
+			`@inth/nitro-ui cannot ${name}: this native build has no ${name} method. Rebuild the app so the binary matches this package; a JavaScript update cannot add it.`
+		);
+	};
+
+	/** The last opt-out state read, kept so an unchanged read keeps its identity. */
+	let optOutState: { raw: string; value: OptOutState } | null = null;
+
+	const getOptOutState = function getOptOutState(): OptOutState {
+		if (typeof nativeModule.getOptOutState !== 'function') {
+			return EMPTY_OPT_OUT_STATE;
+		}
+		const raw = nativeModule.getOptOutState();
+		if (optOutState?.raw === raw) {
+			return optOutState.value;
+		}
+		const parsed = parseObject(raw);
+		if (
+			parsed === null ||
+			typeof (parsed as OptOutState).available !== 'boolean'
+		) {
+			return EMPTY_OPT_OUT_STATE;
+		}
+		warnBridgeDrift('optOutState', parsed);
+		optOutState = { raw, value: parsed as OptOutState };
+		return optOutState.value;
+	};
+
+	const optOut = async function optOut(
+		request: OptOutRequest = {}
+	): Promise<OptOutResult> {
+		if (typeof nativeModule.optOut !== 'function') {
+			return missingMethod('optOut');
+		}
+		const parsed = parseObject(
+			await afterMutation(nativeModule.optOut(JSON.stringify(request)))
+		);
+		if (
+			parsed === null ||
+			typeof (parsed as { ok?: unknown }).ok !== 'boolean'
+		) {
+			throw new NativeBridgeError(
+				'@inth/nitro-ui could not read the opt-out result: the native module replied with text that is not an OptOutResult JSON object.'
+			);
+		}
+		warnBridgeDrift('optOutResult', parsed);
+		const result = parsed as {
+			readonly ok: boolean;
+			readonly optOut?: OptOutRecord | null;
+			readonly changed?: boolean;
+			readonly reason?: OptOutRefusal;
+		};
+		return result.ok
+			? {
+					changed: result.changed ?? false,
+					ok: true,
+					optOut: result.optOut ?? null,
+				}
+			: { ok: false, reason: result.reason ?? 'not-available' };
+	};
+
+	const optIn = async function optIn(
+		request: OptOutRequest = {}
+	): Promise<OptInResult> {
+		if (typeof nativeModule.optIn !== 'function') {
+			return missingMethod('optIn');
+		}
+		const parsed = parseObject(
+			await afterMutation(nativeModule.optIn(JSON.stringify(request)))
+		);
+		if (
+			parsed === null ||
+			typeof (parsed as { ok?: unknown }).ok !== 'boolean'
+		) {
+			throw new NativeBridgeError(
+				'@inth/nitro-ui could not read the opt-in result: the native module replied with text that is not an OptInResult JSON object.'
+			);
+		}
+		warnBridgeDrift('optInResult', parsed);
+		const result = parsed as NativeOptInResult;
+		return result.ok
+			? { ok: true, optOut: null }
+			: { ok: false, reason: result.reason ?? 'not-opted-out' };
+	};
+
+	/** Read a native `{ allowed }` answer, closed for anything else. */
+	const readAllowed = function readAllowed(raw: string): boolean {
+		const parsed = parseObject(raw) as { allowed?: unknown } | null;
+		return parsed?.allowed === true;
+	};
+
+	const has = function has(target: HasTarget): boolean {
+		if (typeof target === 'string') {
+			return isCategoryAllowed(currentSnapshot(), target);
+		}
+		if (typeof nativeModule.has !== 'function') {
+			return false;
+		}
+		return readAllowed(nativeModule.has(JSON.stringify(target)));
+	};
+
+	const setAge = async function setAge(age: SiteAge): Promise<void> {
+		const input: NativeAgeInput = age === 'unknown' ? {} : age;
+		if (age !== 'unknown') {
+			const bounds = [age.atLeast, age.below];
+			const whole = (value: number | undefined) =>
+				value === undefined || (Number.isInteger(value) && value >= 0);
+			if (
+				bounds.every((value) => value === undefined) ||
+				!bounds.every(whole)
+			) {
+				throw new RangeError('Age must be whole years with a bound');
+			}
+		}
+		if (typeof nativeModule.setAge !== 'function') {
+			return missingMethod('setAge');
+		}
+		await afterMutation(nativeModule.setAge(JSON.stringify(input)));
+	};
+
+	/** The last code vendor list read, so an unchanged read keeps its identity. */
+	let codeVendors: { raw: string; value: readonly CodeVendor[] } | null = null;
+
+	const getCodeVendors = function getCodeVendors(): readonly CodeVendor[] {
+		if (typeof nativeModule.getCodeVendors !== 'function') {
+			return [];
+		}
+		const raw = nativeModule.getCodeVendors();
+		if (codeVendors?.raw === raw) {
+			return codeVendors.value;
+		}
+		const parsed = parseObject(raw) as { vendors?: unknown } | null;
+		const value = Array.isArray(parsed?.vendors)
+			? (parsed.vendors as readonly CodeVendor[])
+			: [];
+		codeVendors = { raw, value };
+		return value;
+	};
+
+	const saveCodeVendors = async function saveCodeVendors(
+		decisions: Readonly<Record<string, boolean>>
+	): Promise<boolean> {
+		if (typeof nativeModule.saveCodeVendors !== 'function') {
+			return missingMethod('saveCodeVendors');
+		}
+		const raw = await afterMutation(
+			nativeModule.saveCodeVendors(JSON.stringify({ vendors: decisions }))
+		);
+		return (parseObject(raw) as { ok?: unknown } | null)?.ok === true;
+	};
+
 	/** Stops the checks a build without the stock native screens runs. */
 	let stopWatching = (): void => undefined;
 
@@ -1119,8 +1414,13 @@ export const createConsentClient = function createConsentClient(
 			stopListening();
 			subscribers.clear();
 			trackingSubscribers.clear();
+			for (const listeners of Object.values(consentListeners)) {
+				listeners.clear();
+			}
 			runClientDisposeHooks(api);
 		},
+		getCodeVendors,
+		getOptOutState,
 		getSnapshot: currentSnapshot,
 		getTrackingAnsweredAt: (): number | null => {
 			currentTracking();
@@ -1131,11 +1431,21 @@ export const createConsentClient = function createConsentClient(
 			typeof nativeModule.getWebViewConsent === 'function'
 				? parseWebViewConsent(nativeModule.getWebViewConsent())
 				: null,
+		has,
 		identify: (externalId: string, identityToken?: string) =>
-			// Both arguments, always: see `identify` in `specs/NativeInth.ts`.
 			afterMutation(nativeModule.identify(externalId, identityToken ?? null)),
+		isAdTechProviderAllowed: (providerId: number): boolean =>
+			typeof nativeModule.isAdTechProviderAllowed === 'function' &&
+			readAllowed(nativeModule.isAdTechProviderAllowed(providerId)),
 		isAllowed: (category: AllConsentNames) =>
 			isCategoryAllowed(currentSnapshot(), category),
+		isIABAllowed: (
+			vendorId: number,
+			purposeId: number,
+			basis: IABLegalBasis = 'consent'
+		): boolean =>
+			typeof nativeModule.isIABAllowed === 'function' &&
+			readAllowed(nativeModule.isIABAllowed(vendorId, purposeId, basis)),
 		isReady: () => isSnapshotReady(currentSnapshot()),
 		isTrackingAllowed: (category: AllConsentNames): boolean =>
 			// `necessary` is not a tracking behaviour, so the platform gate does not
@@ -1146,6 +1456,13 @@ export const createConsentClient = function createConsentClient(
 				currentTracking()
 			),
 		logout: () => afterMutation(nativeModule.logout()),
+		onChoiceRecorded: (listener) =>
+			addConsentListener('choiceRecorded', listener),
+		onPermissionsChanged: (listener) =>
+			addConsentListener('permissionsChanged', listener),
+		onSurfaceShown: (listener) => addConsentListener('surfaceShown', listener),
+		optIn,
+		optOut,
 		refresh: () => afterMutation(nativeModule.refresh()),
 		refreshTrackingAuthorization,
 		registerConsentCategories: (categories: readonly AllConsentNames[]) => {
@@ -1169,6 +1486,8 @@ export const createConsentClient = function createConsentClient(
 
 			await afterMutation(nativeModule.reset());
 		},
+		saveCodeVendors,
+		setAge,
 		setOverrides: (overrides: NativeOverridesInput) =>
 			afterMutation(nativeModule.setOverrides(JSON.stringify(overrides))),
 		subscribe: <ResultType>(

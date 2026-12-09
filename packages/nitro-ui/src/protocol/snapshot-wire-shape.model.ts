@@ -76,32 +76,32 @@ export const SNAPSHOT_KEYS = [
 export const BRIDGE_SNAPSHOT_KEYS = [
 	'promptOwedSince',
 	'iabMarketingPurposes',
+	'surfaceShownAt',
+	'refusedServices',
+	'unclaimed',
 ] as const;
 
 /**
  * Snapshot keys added after protocol version 1 shipped, with the value an older native
  * build means by leaving the key out.
  *
- * A JavaScript-only update (Expo Updates, CodePush) can run this package over a binary
- * built before a key existed, and the protocol version does not move for an additive
- * key. Such a binary simply has none of the state the key describes, so the client
- * fills the default before anything reads the snapshot or grades its shape: the public
- * type keeps its promise, and an older binary is not reported as drift. Every key
- * added to {@link SNAPSHOT_KEYS} or {@link BRIDGE_SNAPSHOT_KEYS} from here on belongs in
- * this table, with the default that means "this build has no such state". A key whose
+ * A JavaScript-only update can run this package over a binary built before a key
+ * existed, and the protocol version does not move for an additive key. Such a binary
+ * simply has none of the state the key describes, so the client fills the default
+ * before anything reads the snapshot or grades its shape: the public type keeps its
+ * promise, and an older binary is not reported as drift. Every key added to
+ * {@link SNAPSHOT_KEYS} or {@link BRIDGE_SNAPSHOT_KEYS} from here on belongs in this
+ * table, with the default that means "this build has no such state". A key whose
  * absence cannot be answered that way needs a protocol version instead.
- *
- * `gppString: null` means the build writes no GPP string, which is also what a build
- * with GPP off reports. `iabMarketingPurposes: null` means no TC String answer is
- * known, so the ATT sequence does not ask under an IAB policy. `optOut: null` means
- * the build holds no durable opt-out record. `promptOwedSince: null`
- * means the build names no owed prompt.
  */
 export const ADDITIVE_SNAPSHOT_DEFAULTS = {
 	gppString: null,
 	iabMarketingPurposes: null,
 	optOut: null,
 	promptOwedSince: null,
+	refusedServices: [],
+	surfaceShownAt: { banner: null, dialog: null },
+	unclaimed: null,
 } as const satisfies Partial<
 	Record<
 		(typeof SNAPSHOT_KEYS)[number] | (typeof BRIDGE_SNAPSHOT_KEYS)[number],

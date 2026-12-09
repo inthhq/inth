@@ -1,5 +1,5 @@
 /**
- * `@inth/nitro-ui/session`: opt in to contract 2 (policies).
+ * `@inth/nitro-ui/session`: policies consent session and session hooks.
  *
  * This entry runs `@inth/sdk/session` in Hermes, so an app that imports it
  * installs `@inth/sdk`. The main entry never imports it, so the core
@@ -8,6 +8,18 @@
  * @packageDocumentation
  */
 
+export {
+	useConsentSession,
+	useContinue,
+	useControl,
+	useEnvelope,
+	useHas,
+	useSessionText,
+} from '../hooks/use-consent-session';
+export type {
+	ConsentControl,
+	ContinueOptions,
+} from '../hooks/use-consent-session';
 export {
 	createNativeConsentSession,
 	type NativeConsentSession,
@@ -29,3 +41,10 @@ export {
 	type NativeGateSink,
 } from './native-gate-state';
 export { createProcessLocks, type ProcessLockManager } from './process-locks';
+export type { SessionSlotText, SessionText } from './session-text';
+export type {
+	ConsentSession,
+	HasTarget,
+	PressOptions,
+	SessionGateResult,
+} from './types';

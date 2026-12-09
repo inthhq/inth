@@ -13,12 +13,11 @@ import Foundation
 ///
 /// The consent core needs a store, a project URL, and a language before the first
 /// JavaScript frame, which is before any Swift or JavaScript the app writes has run.
-/// `Info.plist` is the one place available that early, it is what Expo already
-/// surfaces through `app.json`'s `ios.infoPlist`, and it keeps the Android and iOS
-/// set-up stories the same shape: declare the project URL, install, rebuild.
+/// `Info.plist` is the one place available that early, and it keeps the Android and iOS
+/// set-up stories the same shape: declare the project URL, run `nitro-ui prepare`, rebuild.
 ///
 /// An app that needs more than these keys can install a configured core itself with
-/// ``InthReactNativeBootstrap/install(_:)`` and set `com.inth.reactnative.AutoBootstrap`
+/// ``InthNitroBootstrap/install(_:)`` and set `com.inth.nitroui.AutoBootstrap`
 /// to `false`.
 public struct InthBridgeConfiguration: Sendable, Equatable {
     /// Where the snapshot envelope and consent records live.
@@ -52,6 +51,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         autoBootstrap: Bool = true,
         backendURL: String? = nil,
         dryRun: Bool = false,
+        allowUnclaimedSandbox: Bool = false,
         property: String? = nil,
         storageMode: StorageMode = .keychain,
         keychainService: String = InthBridgeConfiguration.defaultKeychainService,
@@ -60,11 +60,13 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         vendors: [Int]? = nil,
         gpc: Bool? = nil,
         iab: IABConfiguration? = nil,
-        gpp: GPPOptions? = nil
+        gpp: GPPOptions? = nil,
+        automaticIntegrations: Set<AutomaticIntegration> = []
     ) {
         self.autoBootstrap = autoBootstrap
         self.backendURL = backendURL
         self.dryRun = dryRun
+        self.allowUnclaimedSandbox = allowUnclaimedSandbox
         self.property = property
         self.storageMode = storageMode
         self.keychainService = keychainService
@@ -74,6 +76,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         self.gpc = gpc
         self.iab = iab
         self.gpp = gpp
+        self.automaticIntegrations = automaticIntegrations
     }
 
     /// Whether the launch hook should start the core.
@@ -84,6 +87,10 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     /// `com.inth.dryRun`. Development and CI only: consent records are dropped, not
     /// queued or sent. A release build refuses to start with it.
     public var dryRun: Bool
+    /// `com.inth.allowUnclaimedSandbox`. Lets a release build start against an unclaimed
+    /// temporary sandbox project (a preview build). Without it, a release build refuses
+    /// one and the core is not started. Claim the project before you ship.
+    public var allowUnclaimedSandbox: Bool
     /// The `property` each consent record names, from `com.inth.backend.property`.
     /// `nil` names the app's bundle identifier. Sent lowercase.
     public var property: String?
@@ -114,6 +121,9 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     public var iab: IABConfiguration?
     /// GPP options, or `nil` to write no GPP signal. Read from the `com.inth.gpp*` keys.
     public var gpp: GPPOptions?
+    /// Vendor SDKs the core connects without app code, from `com.inth.integrations`.
+    /// Empty by default. See ``AutomaticIntegration``.
+    public var automaticIntegrations: Set<AutomaticIntegration>
 
     /// Keys read out of `Info.plist`. All optional.
     public enum InfoPlistKey {
@@ -122,6 +132,9 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         public static let backendURL = "com.inth.backend.url"
         /// `true` drops consent records. Development and CI only.
         public static let dryRun = "com.inth.dryRun"
+        /// Lets a release build start against an unclaimed temporary sandbox project, for a
+        /// preview build.
+        public static let allowUnclaimedSandbox = "com.inth.allowUnclaimedSandbox"
         public static let property = "com.inth.backend.property"
         public static let storageMode = "com.inth.storage"
         public static let keychainService = "com.inth.keychain.service"
@@ -153,6 +166,9 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         public static let gppOptOutCategories = "com.inth.gpp.optOutCategories"
         /// `false` leaves the TCF EU section out of the GPP string.
         public static let gppTCF = "com.inth.gpp.tcf"
+        /// Vendor SDKs to connect without app code, as an array of ids such as
+        /// `firebaseAnalytics` or `appsFlyer`. See ``AutomaticIntegration``.
+        public static let integrations = "com.inth.integrations"
     }
 
     /// A key a host app may still have in `Info.plist` that this build does not model.
@@ -184,7 +200,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     /// `com.inth.backend.mode` and `com.inth.backend.initUrl` went when mobile became
     /// Inth hosted only. `com.inth.policy.rules` and `com.inth.policy.resource` went when
     /// embedded policies were retired: the policy comes from the Inth backend. `com.inth.backend.domain` became `com.inth.backend.property`. `replacement` is a full sentence, because for these the answer
-    /// is not always another key. The Expo config plugin writes none of these keys.
+    /// is not always another key.
     public static let retiredInfoPlistKeys: [RetiredInfoPlistKey] = [
         RetiredInfoPlistKey(
             key: "com.inth.test",
@@ -292,6 +308,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
             autoBootstrap: (infoPlist[InfoPlistKey.autoBootstrap] as? Bool) ?? true,
             backendURL: backendURL,
             dryRun: (infoPlist[InfoPlistKey.dryRun] as? Bool) ?? false,
+            allowUnclaimedSandbox: (infoPlist[InfoPlistKey.allowUnclaimedSandbox] as? Bool) ?? false,
             property: infoPlist[InfoPlistKey.property] as? String,
             storageMode: (infoPlist[InfoPlistKey.storageMode] as? String)
                 .flatMap(StorageMode.parse(_:)) ?? .keychain,
@@ -313,7 +330,44 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
                 if let code = iabConsentLanguage(language) { configuration.consentLanguage = code }
                 return configuration
             },
-            gpp: declaredGPP(in: infoPlist)
+            gpp: declaredGPP(in: infoPlist),
+            automaticIntegrations: declaredIntegrations(infoPlist[InfoPlistKey.integrations]).integrations
+        )
+    }
+
+    /// Read `com.inth.integrations`: the automatic integrations it names, and the entries
+    /// this build does not know.
+    ///
+    /// An absent key, or a value that is not an array, names none. An unknown id is
+    /// dropped rather than failing the launch; the launch hook logs it once.
+    public static func declaredIntegrations(
+        _ raw: Any?
+    ) -> (integrations: Set<AutomaticIntegration>, unknown: [String]) {
+        guard let raw else { return ([], []) }
+        guard let list = raw as? [Any] else { return ([], ["\(raw)"]) }
+        var integrations = Set<AutomaticIntegration>()
+        var unknown: [String] = []
+        for entry in list {
+            let name = (entry as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "\(entry)"
+            if let id = AutomaticIntegration(rawValue: name) {
+                integrations.insert(id)
+            } else {
+                unknown.append(name)
+            }
+        }
+        return (integrations, unknown)
+    }
+
+    /// The warning for `com.inth.integrations` entries this build ignores, or `nil`.
+    public static func integrationsIssue(in infoPlist: [String: Any]) -> InthBridgeError? {
+        let unknown = declaredIntegrations(infoPlist[InfoPlistKey.integrations]).unknown
+        guard !unknown.isEmpty else { return nil }
+        let known = AutomaticIntegration.allCases.map(\.rawValue).joined(separator: ", ")
+        return InthBridgeError(
+            code: "INTH_CONFIGURATION_INTEGRATIONS_UNKNOWN",
+            message: "Info.plist \(InfoPlistKey.integrations) names integration(s) this build does not know: "
+                + unknown.joined(separator: ", ") + ". They were ignored. Known ids: \(known). "
+                + "\(InfoPlistKey.integrations) must be an array of these ids."
         )
     }
 
@@ -488,7 +542,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     /// the bus whether or not the app asked for one, and an empty table reads to them
     /// as "no CMP on this device" -- the claim this exists to make false. Leaving the
     /// bus off stays the host's own option, by installing a configured core directly
-    /// (see ``InthReactNativeBootstrap/install(_:)``); the record is unaffected either
+    /// (see ``InthNitroBootstrap/install(_:)``); the record is unaffected either
     /// way, because the Keychain stays authoritative and nothing here reads the mirror
     /// back.
     ///
@@ -529,11 +583,13 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
         // A core this bridge configures serves a NitroUI app, so requests say `nitro-ui`,
         // as the Android binding does.
         configuration.platform = "nitro-ui"
+        configuration.allowUnclaimedSandbox = allowUnclaimedSandbox
+        configuration.automaticIntegrations = automaticIntegrations
         return configuration
     }
 }
 
-/// Starts the consent core ahead of React Native, once.
+/// Starts the consent core ahead of NitroUI, once.
 ///
 /// Hydration is the reason this exists as its own step: ``ConsentCore/bootstrap(_:)``
 /// reads the stored envelope synchronously before it puts anything on a worker, so a
@@ -541,7 +597,7 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
 /// already resolves `getBootstrap()` and `getSnapshot()` against real stored consent
 /// instead of an empty deny-all.
 ///
-/// An app that owns its own set-up sets `com.inth.reactnative.AutoBootstrap` to
+/// An app that owns its own set-up sets `com.inth.nitroui.AutoBootstrap` to
 /// `false`. The bridge then keeps answering reads deny-all until that app calls
 /// ``start(configuration:)`` or ``install(_:)``, and works against whatever core is
 /// installed afterwards.
@@ -591,6 +647,11 @@ public enum InthNitroBootstrap {
             NSLog("%@", "Inth: \(issue.message)")
         }
 
+        // Unknown integration ids are ignored, not fatal: the known ones still connect.
+        if Inth.current == nil, let issue = InthBridgeConfiguration.integrationsIssue(in: infoPlist) {
+            NSLog("%@", "Inth: \(issue.message)")
+        }
+
         return start(configuration: configuration, fileStoreDirectory: fileStoreDirectory, transport: transport)
     }
 
@@ -629,7 +690,8 @@ public enum InthNitroBootstrap {
                 return false
             }
             do {
-                try InthApple.install(apple.makeCoreConfiguration(sessionTransport: try transport(apple)))
+                let core = try InthApple.install(apple.makeCoreConfiguration(sessionTransport: try transport(apple)))
+                InthApple.installAutomaticIntegrations(apple.automaticIntegrations, core: core)
             } catch {
                 NSLog("%@", "Inth: Apple installation failed: \(error)")
                 return false
@@ -642,7 +704,7 @@ public enum InthNitroBootstrap {
     ///
     /// This is for a host that installs Inth itself, with
     /// `InthApple.install(InthAppleConfiguration(backendURL:))`, and sets
-    /// `com.inth.reactnative.AutoBootstrap` to `false`. Call it before the first
+    /// `com.inth.nitroui.AutoBootstrap` to `false`. Call it before the first
     /// JavaScript frame; the bridge attaches to this core and never builds its own.
     ///
     /// - Returns: `true` when `core` is the instance the bridge will use.
@@ -661,8 +723,8 @@ public enum InthNitroBootstrap {
     ///
     /// Every exit from a start that found or made a core goes through here, so the legs
     /// follow the core rather than one particular way of starting it. That includes the
-    /// host that set `AutoBootstrap` to `false`, bootstrapped a core itself before React
-    /// Native, and reaches this enum only through the module's `ensureCore()`: it gets the
+    /// host that set `AutoBootstrap` to `false`, bootstrapped a core itself before NitroUI,
+    /// and reaches this enum only through the module's `ensureCore()`: it gets the
     /// foreground leg like everyone else, because launch and foreground are the two legs
     /// the contract says are never optional.
     private static func observeInstalledCore() -> Bool {

@@ -45,9 +45,57 @@ export type {
 	GVLVendorUrl,
 } from './global-vendor-list.model';
 export type {
+	ChoiceRecordedEvent,
+	ConsentAction,
+	ConsentEventMap,
+	ConsentExperimentAssignment,
+	NativeConsentEvent,
 	NativeInitializedEvent,
 	NativeSnapshotEvent,
+	PermissionsChangedEvent,
+	PromptSurface,
+	SaveUISource,
+	SurfaceShownEvent,
 } from './native-events.model';
+export {
+	CONSENT_ACTIONS,
+	PROMPT_SURFACES,
+	SAVE_UI_SOURCES,
+} from './native-events.model';
+export type {
+	CodeVendor,
+	IABLegalBasis,
+	NativeAgeInput,
+	NativeCodeVendorDecisions,
+	NativeCodeVendors,
+	NativeCodeVendorsSaved,
+	NativeGateAnswer,
+	NativeHasTarget,
+	SiteAge,
+} from './gates.model';
+export { IAB_LEGAL_BASES } from './gates.model';
+export type {
+	NativeOptInResult,
+	OptInRefusal,
+	OptInResult,
+	OptOutLock,
+	OptOutReceiptScope,
+	OptOutReceiptSource,
+	OptOutRefusal,
+	OptOutRequest,
+	OptOutResult,
+	OptOutState,
+	OptOutVia,
+} from './opt-out.model';
+export {
+	EMPTY_OPT_OUT_STATE,
+	OPT_IN_REFUSALS,
+	OPT_OUT_LOCKS,
+	OPT_OUT_RECEIPT_SCOPES,
+	OPT_OUT_RECEIPT_SOURCES,
+	OPT_OUT_REFUSALS,
+	OPT_OUT_VIAS,
+} from './opt-out.model';
 export type {
 	NativeOverrides,
 	NativeOverridesInput,
@@ -194,6 +242,20 @@ export const NATIVE_EVENT_NAMES = ['initialized', 'snapshot', 'error'] as const;
  * One of {@link NATIVE_EVENT_NAMES}.
  */
 export type NativeEventName = (typeof NATIVE_EVENT_NAMES)[number];
+
+/**
+ * The consent events the native core sends, with web's names camel-cased
+ * (`choice:recorded` is `choiceRecorded`). Each payload is a JSON
+ * {@link NativeConsentEvent}.
+ */
+export const CONSENT_EVENT_NAMES = [
+	'choiceRecorded',
+	'surfaceShown',
+	'permissionsChanged',
+] as const;
+
+/** One of {@link CONSENT_EVENT_NAMES}. */
+export type ConsentEventName = (typeof CONSENT_EVENT_NAMES)[number];
 
 /**
  * Name the native cores register the TurboModule under, and the name the

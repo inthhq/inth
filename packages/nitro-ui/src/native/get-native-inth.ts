@@ -32,6 +32,19 @@ export interface NativeInthModule {
 	readonly registerConsentCategories?: (categories: string) => void;
 	readonly announceForAccessibility?: (message: string) => void;
 	readonly announceScreenChange?: (message: string) => void;
+	readonly getOptOutState?: () => string;
+	readonly optOut?: (request: string) => Promise<string>;
+	readonly optIn?: (request: string) => Promise<string>;
+	readonly has?: (target: string) => string;
+	readonly isIABAllowed?: (
+		vendorId: number,
+		purposeId: number,
+		basis: string
+	) => string;
+	readonly isAdTechProviderAllowed?: (providerId: number) => string;
+	readonly setAge?: (age: string) => Promise<void>;
+	readonly getCodeVendors?: () => string;
+	readonly saveCodeVendors?: (decisions: string) => Promise<string>;
 	readonly commit: (intent: string) => Promise<string>;
 	readonly setOverrides: (overrides: string) => Promise<void>;
 	readonly refresh: () => Promise<void>;
@@ -173,11 +186,63 @@ const toEventJson = function toEventJson(payload: unknown): string {
 	return '{}';
 };
 
+type MutableNativeInthModule = {
+	-readonly [K in keyof NativeInthModule]: NativeInthModule[K];
+};
+
+const attachOptionalMethods = function attachOptionalMethods(
+	target: MutableNativeInthModule,
+	optional: Partial<NativeInthModule>
+): void {
+	const {
+		getCodeVendors,
+		getOptOutState,
+		has,
+		isAdTechProviderAllowed,
+		isIABAllowed,
+		optIn,
+		optOut,
+		saveCodeVendors,
+		setAge,
+	} = optional;
+
+	if (typeof getCodeVendors === 'function') {
+		target.getCodeVendors = () => getCodeVendors();
+	}
+	if (typeof getOptOutState === 'function') {
+		target.getOptOutState = () => getOptOutState();
+	}
+	if (typeof has === 'function') {
+		target.has = (arg) => has(arg);
+	}
+	if (typeof isAdTechProviderAllowed === 'function') {
+		target.isAdTechProviderAllowed = (providerId) =>
+			isAdTechProviderAllowed(providerId);
+	}
+	if (typeof isIABAllowed === 'function') {
+		target.isIABAllowed = (vendorId, purposeId, basis) =>
+			isIABAllowed(vendorId, purposeId, basis);
+	}
+	if (typeof optIn === 'function') {
+		target.optIn = (request) => wrapAsync(optIn(request));
+	}
+	if (typeof optOut === 'function') {
+		target.optOut = (request) => wrapAsync(optOut(request));
+	}
+	if (typeof saveCodeVendors === 'function') {
+		target.saveCodeVendors = (decisions) =>
+			wrapAsync(saveCodeVendors(decisions));
+	}
+	if (typeof setAge === 'function') {
+		target.setAge = (age) => wrapAsync(setAge(age));
+	}
+};
+
 /** Wrap a raw Nitro `InthNitro` HybridObject with coded error recovery and nullable-token normalization. */
 const adaptHybridObject = function adaptHybridObject(
 	hybrid: InthNitro
 ): NativeInthModule {
-	return {
+	const adapted: MutableNativeInthModule = {
 		announceForAccessibility: (message) => {
 			// A native build from before this method has nothing to speak with.
 			if (typeof hybrid.announceForAccessibility === 'function') {
@@ -230,6 +295,11 @@ const adaptHybridObject = function adaptHybridObject(
 			wrapAsync(hybrid.setSessionGateState(state)),
 		showSessionScreen: (screen) => wrapAsync(hybrid.showSessionScreen(screen)),
 	};
+	attachOptionalMethods(
+		adapted,
+		hybrid as unknown as Partial<NativeInthModule>
+	);
+	return adapted;
 };
 
 interface InstalledDouble {
