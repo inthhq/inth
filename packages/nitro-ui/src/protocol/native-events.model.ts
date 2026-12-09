@@ -104,3 +104,19 @@ export type NativeConsentEvent<Name extends keyof ConsentEventMap> = Omit<
 	ConsentEventMap[Name],
 	'snapshot'
 > & { readonly revision: number };
+
+/**
+ * Body of the `identityTokenExpired` event: native needs a fresh signed
+ * identity token from JavaScript for this request id.
+ */
+export interface NativeIdentityTokenExpiredEvent {
+	readonly requestId: string;
+}
+
+/**
+ * Body sent to `setIdentityTokenRefresh`: whether JavaScript has registered an
+ * `onIdentityTokenExpired` callback.
+ */
+export interface NativeIdentityTokenRefreshSettings {
+	readonly enabled: boolean;
+}

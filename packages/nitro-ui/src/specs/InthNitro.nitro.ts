@@ -71,8 +71,16 @@ export declare class InthNitro extends HybridObject {
 	setOverrides(overrides: string): Promise<void>;
 	/** Re-resolve policy, re-evaluate, and retry the offline queue. */
 	refresh(): Promise<void>;
-	/** Attach an external id to the subject, optionally linking with an identity token. */
-	identify(externalId: string, identityToken?: string): Promise<void>;
+	/** Attach an external id to the subject, optionally linking with an identity token and provider. */
+	identify(
+		externalId: string,
+		identityToken?: string,
+		identityProvider?: string
+	): Promise<void>;
+	/** Tell native whether JavaScript registered an `onIdentityTokenExpired` handler (`{"enabled": boolean}`). */
+	setIdentityTokenRefresh(settings: string): void;
+	/** Answer a native `identityTokenExpired` request by id with a fresh token, or omit to drop signed-in state. */
+	answerIdentityTokenRefresh(requestId: string, token?: string): Promise<void>;
 	/** Detach the external id without wiping consent. */
 	logout(): Promise<void>;
 	/** Wipe stored consent and return the device to first-launch state. */

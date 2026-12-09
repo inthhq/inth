@@ -11,7 +11,8 @@ internal import UIKit
 /// and forwards call for call to `InthModuleHandler` and `InthNitroConsentHost`.
 final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
     private let handler = InthModuleHandler(trackingController: InthApple.tracking)
-    private lazy var subscriber = InthCoreSubscriber(sink: InthNitroEmitterSink(module: self))
+    private lazy var eventSink = InthNitroEmitterSink(module: self)
+    private lazy var subscriber = InthCoreSubscriber(sink: eventSink)
 
     private let stateLock = NSLock()
     private var listeners: [String: [UUID: any Callback<(String), Void>]] = [:]
@@ -32,6 +33,7 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
 
     override init() throws {
         try super.init()
+        handler.identityTokenRefreshBridge.attach(sink: eventSink)
         observeAppActive()
         followCore()
     }
@@ -60,6 +62,7 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
             return (true, currentObserver, currentHost)
         }
         guard shouldTeardown else { return }
+        handler.identityTokenRefreshBridge.detach(sink: eventSink)
         if let observer {
             NotificationCenter.default.removeObserver(observer)
         }
@@ -84,6 +87,7 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
             return (true, currentObserver)
         }
         guard shouldTeardown else { return }
+        handler.identityTokenRefreshBridge.detach(sink: eventSink)
         if let observer {
             NotificationCenter.default.removeObserver(observer)
         }
@@ -168,14 +172,28 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
         }
     }
 
-    func identify(externalId: String, identityToken: String?) throws -> any Promise<Void> {
+    func identify(externalId: String, identityToken: String?, identityProvider: String?) throws -> any Promise<Void> {
         followCore()
-        switch handler.identify(externalId: externalId, identityToken: identityToken) {
+        switch handler.identify(
+            externalId: externalId,
+            identityToken: identityToken,
+            identityProvider: identityProvider
+        ) {
         case .success:
             return Promise_void.resolved()
         case let .failure(error):
             return Promise_void.rejected(with: Self.codedError(error))
         }
+    }
+
+    func setIdentityTokenRefresh(settings: String) throws {
+        followCore()
+        handler.setIdentityTokenRefresh(settings)
+    }
+
+    func answerIdentityTokenRefresh(requestId: String, token: String?) throws -> any Promise<Void> {
+        handler.answerIdentityTokenRefresh(requestId: requestId, token: token)
+        return Promise_void.resolved()
     }
 
     func logout() throws -> any Promise<Void> {
@@ -540,6 +558,7 @@ final class HybridInthNitro: HybridInthNitroSpec, @unchecked Sendable {
     private func followCore() {
         guard !isDisposed, handler.ensureCore(), let core = Inth.current else { return }
         subscriber.attach(to: core)
+        handler.attachIdentityTokenRefreshHandlerIfEnabled(to: core)
         #if !INTH_NO_NATIVE_UI && canImport(UIKit) && canImport(SwiftUI)
         let id = ObjectIdentifier(core)
         let changed = seenLock.withLock { () -> Bool in

@@ -50,6 +50,8 @@ export type {
 	ConsentEventMap,
 	ConsentExperimentAssignment,
 	NativeConsentEvent,
+	NativeIdentityTokenExpiredEvent,
+	NativeIdentityTokenRefreshSettings,
 	NativeInitializedEvent,
 	NativeSnapshotEvent,
 	PermissionsChangedEvent,

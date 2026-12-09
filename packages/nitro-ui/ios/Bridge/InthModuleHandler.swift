@@ -168,6 +168,9 @@ public struct InthModuleHandler {
     /// Where `setSessionGateState` writes. Injectable so a test can use a memory store.
     public let gateStore: @Sendable () -> InthPolicyGateStore?
 
+    /// Bridges native `onIdentityTokenExpired` requests to JavaScript and back.
+    public let identityTokenRefreshBridge: InthIdentityTokenRefreshBridge
+
     public init(
         startCore: @escaping @Sendable () -> Bool = { InthNitroBootstrap.start() },
         trackingPlatformStatus: @escaping @Sendable () -> InthTrackingPlatformStatus? = { InthTracking.platformStatus() },
@@ -186,10 +189,12 @@ public struct InthModuleHandler {
             )
         },
         trackingController: InthTrackingController? = nil,
-        gateStore: @escaping @Sendable () -> InthPolicyGateStore? = { InthPolicyGateStore.shared }
+        gateStore: @escaping @Sendable () -> InthPolicyGateStore? = { InthPolicyGateStore.shared },
+        identityTokenRefreshBridge: InthIdentityTokenRefreshBridge = .shared
     ) {
         self.startCore = startCore
         self.gateStore = gateStore
+        self.identityTokenRefreshBridge = identityTokenRefreshBridge
         self.trackingPlatformStatus = trackingPlatformStatus
         self.trackingPromptStringPresent = trackingPromptStringPresent
         self.trackingPrompt = trackingPrompt
@@ -344,10 +349,41 @@ public struct InthModuleHandler {
 
     /// Attach an external id to the subject. With `identityToken`, the core also links
     /// the subject on the backend, holding the token for that one request only.
-    public func identify(externalId: String, identityToken: String? = nil) -> Result<Void, InthBridgeError> {
+    public func identify(
+        externalId: String,
+        identityToken: String? = nil,
+        identityProvider: String? = nil
+    ) -> Result<Void, InthBridgeError> {
         guard ensureCore(), let core = Inth.current else { return .failure(.notBootstrapped) }
-        core.identify(KernelUser(externalId: externalId), identityToken: identityToken)
+        let provider = identityProvider?.isEmpty == true ? nil : identityProvider
+        core.identify(
+            KernelUser(externalId: externalId, identityProvider: provider),
+            identityToken: identityToken
+        )
         return .success(())
+    }
+
+    /// Record whether JavaScript registered an `onIdentityTokenExpired` callback.
+    public func setIdentityTokenRefresh(_ settings: String) {
+        guard let enabled = InthPayload.identityTokenRefreshSettings(settings) else { return }
+        identityTokenRefreshBridge.setHandlerEnabled(enabled)
+        if enabled, ensureCore(), let core = Inth.current {
+            attachIdentityTokenRefreshHandlerIfEnabled(to: core)
+        }
+    }
+
+    /// Complete a pending `identityTokenExpired` request from JavaScript.
+    public func answerIdentityTokenRefresh(requestId: String, token: String?) {
+        identityTokenRefreshBridge.answer(requestId: requestId, token: token)
+    }
+
+    /// Wire the bridge refresh callback onto `core` when JavaScript has a handler active.
+    public func attachIdentityTokenRefreshHandlerIfEnabled(to core: ConsentCore) {
+        guard identityTokenRefreshBridge.isHandlerEnabled else { return }
+        let bridge = identityTokenRefreshBridge
+        core.setOnIdentityTokenExpired {
+            await bridge.requestToken()
+        }
     }
 
     /// Detach the external id. The Inth subject id is kept, so consent survives
@@ -440,5 +476,131 @@ final class InthStartLatch: @unchecked Sendable {
         let started = start()
         refused = !started
         return started
+    }
+}
+
+/// Bridges native `onIdentityTokenExpired` callbacks to JavaScript and awaits
+/// `answerIdentityTokenRefresh(requestId:token:)` with a bounded timeout.
+public final class InthIdentityTokenRefreshBridge: @unchecked Sendable {
+    public static let shared = InthIdentityTokenRefreshBridge()
+    public static let defaultTimeoutSeconds: TimeInterval = 10.0
+
+    private struct PendingRequest {
+        let continuation: CheckedContinuation<String?, Never>
+        let timeoutTask: Task<Void, Never>
+    }
+
+    private let lock = NSLock()
+    private let timeoutNanoseconds: UInt64
+    private weak var sink: (any InthEventSink)?
+    private var handlerEnabled = false
+    private var pending: [String: PendingRequest] = [:]
+
+    public init(timeoutSeconds: TimeInterval = InthIdentityTokenRefreshBridge.defaultTimeoutSeconds) {
+        self.timeoutNanoseconds = UInt64(max(0, timeoutSeconds) * 1_000_000_000)
+    }
+
+    /// Whether JavaScript currently has an `onIdentityTokenExpired` handler registered.
+    public var isHandlerEnabled: Bool {
+        lock.withLock { handlerEnabled }
+    }
+
+    /// Attach the module's event sink so refresh requests can emit `identityTokenExpired`.
+    public func attach(sink: any InthEventSink) {
+        lock.withLock {
+            self.sink = sink
+        }
+    }
+
+    /// Detach `sink` and fail any pending refresh requests immediately with `nil`.
+    public func detach(sink: any InthEventSink) {
+        let entries: [PendingRequest] = lock.withLock {
+            guard self.sink === sink else { return [] }
+            self.sink = nil
+            let drained = Array(pending.values)
+            pending.removeAll()
+            return drained
+        }
+        for entry in entries {
+            entry.timeoutTask.cancel()
+            entry.continuation.resume(returning: nil)
+        }
+    }
+
+    /// Enable or disable forwarding native refresh requests to JavaScript.
+    public func setHandlerEnabled(_ enabled: Bool) {
+        let entries: [PendingRequest] = lock.withLock {
+            handlerEnabled = enabled
+            guard !enabled else { return [] }
+            let drained = Array(pending.values)
+            pending.removeAll()
+            return drained
+        }
+        for entry in entries {
+            entry.timeoutTask.cancel()
+            entry.continuation.resume(returning: nil)
+        }
+    }
+
+    /// Deliver JavaScript's answer for `requestId`. Empty strings normalize to `nil`.
+    public func answer(requestId: String, token: String?) {
+        complete(requestId: requestId, token: token)
+    }
+
+    /// Request a fresh identity token from JavaScript, returning `nil` if no handler is
+    /// registered, no emitter is attached, the task is cancelled, or the timeout elapses.
+    public func requestToken() async -> String? {
+        let requestId = UUID().uuidString
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+                let targetSink: (any InthEventSink)? = lock.withLock {
+                    guard !Task.isCancelled, handlerEnabled, let currentSink = sink else {
+                        return nil
+                    }
+                    let timeoutNs = self.timeoutNanoseconds
+                    let timeoutTask = Task { [weak self] in
+                        try? await Task.sleep(nanoseconds: timeoutNs)
+                        self?.complete(requestId: requestId, token: nil)
+                    }
+                    pending[requestId] = PendingRequest(continuation: continuation, timeoutTask: timeoutTask)
+                    return currentSink
+                }
+                if let targetSink {
+                    targetSink.emit(
+                        event: InthPayload.eventIdentityTokenExpired,
+                        payload: InthPayload.identityTokenExpiredEvent(requestId: requestId)
+                    )
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        } onCancel: {
+            complete(requestId: requestId, token: nil)
+        }
+    }
+
+    /// Clear state between tests, failing any pending requests immediately with `nil`.
+    public func resetForTests() {
+        let entries: [PendingRequest] = lock.withLock {
+            sink = nil
+            handlerEnabled = false
+            let drained = Array(pending.values)
+            pending.removeAll()
+            return drained
+        }
+        for entry in entries {
+            entry.timeoutTask.cancel()
+            entry.continuation.resume(returning: nil)
+        }
+    }
+
+    private func complete(requestId: String, token: String?) {
+        let entry: PendingRequest? = lock.withLock {
+            pending.removeValue(forKey: requestId)
+        }
+        guard let entry else { return }
+        entry.timeoutTask.cancel()
+        let normalized = token?.isEmpty == true ? nil : token
+        entry.continuation.resume(returning: normalized)
     }
 }

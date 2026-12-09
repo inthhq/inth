@@ -11,6 +11,8 @@ import com.inth.core.model.KernelUser
 import com.inth.core.webview.WebViewConsentScript
 import com.inth.core.webview.WebViewConsentState
 import com.inth.nitroui.InthChangePump
+import com.inth.nitroui.InthEventSink
+import com.inth.nitroui.InthIdentityTokenRefreshBridge
 import com.inth.nitroui.InthNativeUi
 import com.inth.nitroui.InthNitroActivityInitializer
 import com.inth.nitroui.InthNitroBootstrap
@@ -34,7 +36,8 @@ import java.util.concurrent.Executors
  */
 class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 	private val mainHandler = createMainHandler()
-	private val pump = InthChangePump(sink = this::publish)
+	private val eventSink = InthEventSink(this::publish)
+	private val pump = InthChangePump(sink = eventSink)
 
 	private val snapshotObserver: (ConsentSnapshot) -> Unit = pump::onSnapshot
 	private val errorObserver: (KernelError) -> Unit = pump::onError
@@ -64,6 +67,7 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 
 	init {
 		RuntimeResources.register(this)
+		InthIdentityTokenRefreshBridge.shared.attach(eventSink)
 		subscribeToCore()
 	}
 
@@ -186,16 +190,34 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 		return promise
 	}
 
-	override fun identify(externalId: String, identityToken: String?): Promise<Unit> {
+	override fun identify(
+		externalId: String,
+		identityToken: String?,
+		identityProvider: String?,
+	): Promise<Unit> {
 		if (!ensureCore()) {
 			return Promise.rejected(codedError(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED))
 		}
 		return try {
-			Inth.identify(KernelUser(externalId = externalId), identityToken)
+			val provider = identityProvider?.takeIf { it.isNotEmpty() }
+			Inth.identify(KernelUser(externalId = externalId, identityProvider = provider), identityToken)
 			Promise.resolved(Unit)
 		} catch (error: Exception) {
 			Promise.rejected(codedError(REJECT_IDENTIFY, error.message ?: "Identify failed", error))
 		}
+	}
+
+	override fun setIdentityTokenRefresh(settings: String) {
+		val enabled = InthPayload.parseIdentityTokenRefreshSettings(settings) ?: return
+		InthIdentityTokenRefreshBridge.shared.setHandlerEnabled(enabled)
+		if (enabled && ensureCore()) {
+			Inth.current?.let { InthIdentityTokenRefreshBridge.shared.attachHandlerIfEnabled(it) }
+		}
+	}
+
+	override fun answerIdentityTokenRefresh(requestId: String, token: String?): Promise<Unit> {
+		InthIdentityTokenRefreshBridge.shared.answer(requestId, token)
+		return Promise.resolved(Unit)
 	}
 
 	override fun logout(): Promise<Unit> {
@@ -450,6 +472,7 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 	override fun close() {
 		if (disposed) return
 		disposed = true
+		InthIdentityTokenRefreshBridge.shared.detach(eventSink)
 		RuntimeResources.unregister(this)
 		listeners.clear()
 		for (remove in appActiveRemovers) {
@@ -480,6 +503,7 @@ class HybridInthNitro : HybridInthNitroSpec(), AutoCloseable {
 		if (started && !disposed) {
 			subscribeToCore()
 			followPrompt()
+			Inth.current?.let { InthIdentityTokenRefreshBridge.shared.attachHandlerIfEnabled(it) }
 		}
 		return started
 	}

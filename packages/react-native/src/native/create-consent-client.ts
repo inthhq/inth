@@ -102,6 +102,18 @@ export type SnapshotEquality<ResultType> = (
 /**
  * The consent client the provider hands to hooks.
  */
+/**
+ * Called at most once per request when `/v1/consent/state` or
+ * `/v1/consent/commands` rejects the current `identityToken` with HTTP 401
+ * (`identity_token_invalid`). Return a freshly minted token from your server
+ * to retry once, or `null` / `undefined` to drop signed-in state cleanly.
+ */
+export type IdentityTokenExpiredHandler = () =>
+	| Promise<string | null | undefined>
+	| string
+	| null
+	| undefined;
+
 export interface ConsentClient {
 	/**
 	 * Handshake payload, read once from `getBootstrap()` for the whole app.
@@ -436,14 +448,31 @@ export interface ConsentClient {
 	 * Attach an external id to the subject.
 	 *
 	 * The id goes on every later consent record. With an identity token the
-	 * native core also links the subject to that person on the backend. Without
-	 * one, or under `dryRun`, no link request is sent. The token is used for
-	 * that one request and never stored, so pass a fresh one each time.
+	 * native core also links the subject to that person on the backend and
+	 * syncs known-person consent state. Without one, or under `dryRun`, no
+	 * backend identity sync occurs. Pass `identityProvider` (for example
+	 * `'workos'` or `'clerk'`) when your backend namespaces external IDs by
+	 * provider.
 	 *
 	 * @param externalId - Id from the app's own account system.
 	 * @param identityToken - Signed proof of `externalId` from your server.
+	 * @param identityProvider - Optional identity provider name (for example `'workos'`, `'clerk'`).
 	 */
-	identify: (externalId: string, identityToken?: string) => Promise<void>;
+	identify: (
+		externalId: string,
+		identityToken?: string | null,
+		identityProvider?: string | null
+	) => Promise<void>;
+	/**
+	 * Register or clear the callback invoked when the backend rejects the
+	 * current `identityToken` with HTTP 401 (`identity_token_invalid`).
+	 *
+	 * @param handler - Refresh callback, or `null` to clear.
+	 * @returns Unsubscribe function that clears `handler` if it is still active.
+	 */
+	setOnIdentityTokenExpired: (
+		handler: IdentityTokenExpiredHandler | null
+	) => () => void;
 	/**
 	 * Detach the external id. Consent stays with the Inth subject id.
 	 */
@@ -1049,6 +1078,70 @@ export const createConsentClient = function createConsentClient(
 		};
 	};
 
+	let identityTokenExpiredHandler: IdentityTokenExpiredHandler | null = null;
+	let identityTokenSubscription: NativeEventSubscription | null = null;
+
+	const syncIdentityTokenRefresh = function syncIdentityTokenRefresh(
+		enabled: boolean
+	): void {
+		if (typeof nativeModule.setIdentityTokenRefresh === 'function') {
+			nativeModule.setIdentityTokenRefresh(JSON.stringify({ enabled }));
+		}
+	};
+
+	const answerIdentityTokenRefresh = async function answerIdentityTokenRefresh(
+		requestId: string,
+		token: string | null
+	): Promise<void> {
+		if (typeof nativeModule.answerIdentityTokenRefresh !== 'function') {
+			return;
+		}
+		try {
+			await nativeModule.answerIdentityTokenRefresh(requestId, token);
+		} catch {
+			// Native may have already timed out or detached.
+		}
+	};
+
+	const handleIdentityTokenExpiredEvent =
+		async function handleIdentityTokenExpiredEvent(
+			payload: unknown
+		): Promise<void> {
+			if (!live()) {
+				return;
+			}
+			const parsed =
+				typeof payload === 'string'
+					? parseObject(payload)
+					: (payload as Record<string, unknown> | null);
+			if (parsed === null || typeof parsed !== 'object') {
+				return;
+			}
+			warnBridgeDrift('identityTokenExpiredEvent', parsed);
+			const requestId =
+				typeof (parsed as Record<string, unknown>).requestId === 'string'
+					? ((parsed as Record<string, unknown>).requestId as string)
+					: null;
+			if (requestId === null) {
+				return;
+			}
+			const handler = identityTokenExpiredHandler;
+			if (handler === null) {
+				await answerIdentityTokenRefresh(requestId, null);
+				return;
+			}
+			let next: string | null = null;
+			try {
+				const refreshed = await handler();
+				if (typeof refreshed === 'string' && refreshed.length > 0) {
+					next = refreshed;
+				}
+			} catch {
+				next = null;
+			}
+			await answerIdentityTokenRefresh(requestId, next);
+		};
+
 	const stopListening = function stopListening(): void {
 		for (const subscription of eventSubscriptions) {
 			subscription.remove();
@@ -1466,6 +1559,10 @@ export const createConsentClient = function createConsentClient(
 			// The disposed state owns nothing: every listener and watcher goes now.
 			stopWatching();
 			stopListening();
+			identityTokenExpiredHandler = null;
+			identityTokenSubscription?.remove();
+			identityTokenSubscription = null;
+			syncIdentityTokenRefresh(false);
 			subscribers.clear();
 			trackingSubscribers.clear();
 			for (const listeners of Object.values(consentListeners)) {
@@ -1486,9 +1583,19 @@ export const createConsentClient = function createConsentClient(
 				? parseWebViewConsent(nativeModule.getWebViewConsent())
 				: null,
 		has,
-		identify: (externalId: string, identityToken?: string) =>
-			// Both arguments, always: see `identify` in `specs/NativeInth.ts`.
-			afterMutation(nativeModule.identify(externalId, identityToken ?? null)),
+		identify: (
+			externalId: string,
+			identityToken?: string | null,
+			identityProvider?: string | null
+		) =>
+			// All three arguments, always: see `identify` in `specs/NativeInth.ts`.
+			afterMutation(
+				nativeModule.identify(
+					externalId,
+					identityToken ?? null,
+					identityProvider ?? null
+				)
+			),
 		isAdTechProviderAllowed: (providerId: number): boolean =>
 			typeof nativeModule.isAdTechProviderAllowed === 'function' &&
 			readAllowed(nativeModule.isAdTechProviderAllowed(providerId)),
@@ -1543,6 +1650,34 @@ export const createConsentClient = function createConsentClient(
 		},
 		saveCodeVendors,
 		setAge,
+		setOnIdentityTokenExpired: (
+			handler: IdentityTokenExpiredHandler | null
+		): (() => void) => {
+			if (!live()) {
+				return () => undefined;
+			}
+			identityTokenExpiredHandler = handler;
+			if (handler !== null) {
+				if (identityTokenSubscription === null) {
+					identityTokenSubscription = events.addListener(
+						'identityTokenExpired',
+						(payload: unknown) => {
+							void handleIdentityTokenExpiredEvent(payload);
+						}
+					);
+				}
+				syncIdentityTokenRefresh(true);
+				return () => {
+					if (identityTokenExpiredHandler === handler) {
+						api.setOnIdentityTokenExpired(null);
+					}
+				};
+			}
+			identityTokenSubscription?.remove();
+			identityTokenSubscription = null;
+			syncIdentityTokenRefresh(false);
+			return () => undefined;
+		},
 		setOverrides: (overrides: NativeOverridesInput) =>
 			afterMutation(nativeModule.setOverrides(JSON.stringify(overrides))),
 		subscribe: <ResultType>(

@@ -26,6 +26,7 @@ export {
 } from './create-consent-client.js';
 export type {
 	ConsentClient,
+	IdentityTokenExpiredHandler,
 	SnapshotEquality,
 	SnapshotSelector,
 } from './create-consent-client.js';

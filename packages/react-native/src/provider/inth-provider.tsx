@@ -31,7 +31,10 @@ import {
 	getConsentClient,
 	isProduction,
 } from '../native/create-consent-client';
-import type { ConsentClient } from '../native/create-consent-client';
+import type {
+	ConsentClient,
+	IdentityTokenExpiredHandler,
+} from '../native/create-consent-client';
 import { getNativeInth, getNativeInthEvents } from '../native/get-native-inth';
 import {
 	onConsentPresenterOutcome,
@@ -263,6 +266,15 @@ export interface InthProviderBaseProps {
 	 * Closing your controls does not ask Apple again by itself.
 	 */
 	readonly onTrackingAdditionalInformation?: () => void;
+	/**
+	 * Refresh an expired signed-in `identityToken` when `/v1/consent/state` or
+	 * `/v1/consent/commands` rejects it with HTTP 401 (`identity_token_invalid`).
+	 *
+	 * Called at most once per request. Return a fresh token minted by your
+	 * server to retry once, or `null` / `undefined` to drop signed-in state
+	 * cleanly and stay in device scope.
+	 */
+	readonly onIdentityTokenExpired?: IdentityTokenExpiredHandler;
 }
 
 const noSubscription = (): (() => void) => () => undefined;
@@ -359,6 +371,7 @@ export const InthProvider = ({
 	trackingRequest = 'afterConsent',
 	trackingReprompt = 'never',
 	onTrackingAdditionalInformation,
+	onIdentityTokenExpired,
 }: InthProviderProps): ReactNode => {
 	const inherited = useContext(ConsentClientContext);
 	const inheritedSession = useContext(ConsentSessionContext);
@@ -596,6 +609,23 @@ export const InthProvider = ({
 	useLayoutEffect(() => {
 		informationHandler.current = onTrackingAdditionalInformation;
 	}, [onTrackingAdditionalInformation]);
+
+	// Keep the latest identity token refresh callback in a ref so inline arrow
+	// props do not churn native registration on every render.
+	const identityTokenExpiredHandler = useRef(onIdentityTokenExpired);
+	useLayoutEffect(() => {
+		identityTokenExpiredHandler.current = onIdentityTokenExpired;
+	}, [onIdentityTokenExpired]);
+
+	const hasIdentityTokenExpiredHandler = onIdentityTokenExpired !== undefined;
+	useEffect(() => {
+		if (!hasIdentityTokenExpiredHandler) {
+			return;
+		}
+		return client.setOnIdentityTokenExpired(() =>
+			identityTokenExpiredHandler.current?.()
+		);
+	}, [client, hasIdentityTokenExpiredHandler]);
 
 	// Ask for App Tracking Transparency after each prompt or settings session
 	// closes, and at a launch that owes no prompt. The native host reports the

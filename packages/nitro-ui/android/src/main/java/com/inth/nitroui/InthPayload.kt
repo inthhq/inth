@@ -91,6 +91,9 @@ object InthPayload {
 			"https://your-project.inth.app, or call InthAndroid.install yourself before " +
 			"NitroUI initializes. If the key is declared, logcat tag Inth says why it was refused."
 
+	/** Native asks JavaScript to refresh an expired `identityToken`. */
+	const val EVENT_IDENTITY_TOKEN_EXPIRED = "identityTokenExpired"
+
 	/** The override keys `NativeOverridesInput` declares, in wire order. */
 	private val OVERRIDE_INPUT_KEYS = setOf("country", "region", "language", "gpc")
 
@@ -707,6 +710,19 @@ object InthPayload {
 	}
 
 	private fun encode(body: JsonObject): String = InthJson.storage.encodeToString(JsonObject.serializer(), body)
+
+	/** An `identityTokenExpired` event: native needs a fresh token for [requestId]. */
+	fun identityTokenExpiredEvent(requestId: String): String =
+		encode(buildJsonObject { put("requestId", requestId) })
+
+	/** Read a `setIdentityTokenRefresh` body (`{"enabled": boolean}`). */
+	fun parseIdentityTokenRefreshSettings(raw: String?): Boolean? {
+		val body = parseObject(raw) ?: return null
+		if (body.keys != setOf("enabled")) return null
+		val primitive = body["enabled"] as? JsonPrimitive ?: return null
+		if (primitive.isString) return null
+		return primitive.booleanOrNull
+	}
 
 	private fun parseObject(raw: String?): JsonObject? {
 		if (raw.isNullOrBlank()) {

@@ -77,6 +77,68 @@ Pass `user` in `window.inth.push(['config', ...])` or call `window.inth.push(['i
 </script>
 ```
 
+## Mobile apps (Phone &lt;-&gt; Web sync)
+
+Swift, Android, React Native/Expo, and NitroUI apps share the same `@inth/node` `inth.users.createIdentityToken()` endpoint to sync consent two-way with your website. Pass `identityToken` (and optional `identityProvider`, such as `'workos'` or `'clerk'`) when the user signs in or when your app boots into an existing signed-in session, and provide `onIdentityTokenExpired` so an expired token refreshes once on HTTP 401.
+
+Calling `identify(...)` without `identityToken` only tags `externalId` locally and does not fetch or sync known-person state with the backend.
+
+### Swift
+
+```swift
+try InthApple.install(
+    InthAppleConfiguration(
+        projectURL: "https://your-project.inth.app",
+        onIdentityTokenExpired: { try await api.refreshInthIdentityToken() }
+    )
+)
+
+Inth.current?.identify(
+    KernelUser(externalId: user.id, identityProvider: "workos"),
+    identityToken: user.identityToken
+)
+```
+
+### Android
+
+```kotlin
+InthAndroid.install(
+    application,
+    NativeConfig(
+        projectUrl = "https://your-project.inth.app",
+        onIdentityTokenExpired = { api.refreshInthIdentityToken() },
+    ),
+)
+
+Inth.identify(
+    KernelUser(externalId = user.id, identityProvider = "workos"),
+    identityToken = user.identityToken,
+)
+```
+
+### React Native, Expo, and NitroUI
+
+`@inth/react-native` (iOS, Android, and Expo Web) and `@inth/nitro-ui` expose the same `<InthProvider onIdentityTokenExpired>` prop and `useIdentify()` hook:
+
+```tsx
+<InthProvider
+	privacyPolicyUrl="https://example.com/privacy"
+	onIdentityTokenExpired={() => api.refreshInthIdentityToken()}
+>
+	<App />
+</InthProvider>;
+
+// On sign-in or cold-start session boot:
+const identify = useIdentify();
+await identify({
+	externalId: user.id,
+	identityProvider: 'workos',
+	identityToken: user.identityToken,
+});
+```
+
+For logged-out visitors viewing your website inside an in-app WebView, pass the device's consent directly with `ConsentWebView` ([Swift](/docs/frameworks/swift/webview), [Android](/docs/frameworks/android/webview)) or `useWebViewConsent()` ([React Native](/docs/frameworks/react-native/webview)) so the page never shows a duplicate banner.
+
 ## Sign-out and switching users
 
 Removing `user` (passing `undefined` or calling `identify(null)`) drops the previous user's known-person state from the session while keeping the device's own choices and opt-outs intact. Switching to another `user.externalId` drops the previous account state and loads the new user's state from `POST /v1/consent/state`.

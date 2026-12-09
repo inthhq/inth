@@ -98,7 +98,10 @@ object InthNitroBootstrap {
 	}
 
 	/** Report NitroUI as the host platform in `x-inth-platform`. */
-	internal fun NativeConfig.forNitroUI(): NativeConfig = copy(platform = InthProtocol.PLATFORM_NITRO_UI)
+	internal fun NativeConfig.forNitroUI(): NativeConfig = copy(
+		platform = InthProtocol.PLATFORM_NITRO_UI,
+		onIdentityTokenExpired = onIdentityTokenExpired ?: { InthIdentityTokenRefreshBridge.shared.requestToken() },
+	)
 
 	internal fun iabConsentLanguage(tag: String): String? =
 		tag.split('-', '_').first().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' || c in 'A'..'Z' } }?.uppercase()

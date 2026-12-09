@@ -264,21 +264,30 @@ export const useSaveConsents = function useSaveConsents(): (
  *
  * `externalId` is the id from the app's own account system; it goes on every
  * later consent record. `identityToken` is signed proof of that id, minted by
- * your server. On iOS and Android, without a token, or under `dryRun`, no
- * link request is sent. The token is used for that one request and never
- * stored, so pass a fresh one each time.
+ * your server with `@inth/node`. `identityProvider` optionally names the auth
+ * provider (for example `'workos'` or `'clerk'`). Without a token, or under
+ * `dryRun`, no backend identity sync occurs.
  *
  * @returns A stable function that takes the user.
  */
 export const useIdentify = function useIdentify(): (user: {
 	readonly externalId: string;
-	readonly identityToken?: string;
+	readonly identityToken?: string | null;
+	readonly identityProvider?: string | null;
 }) => Promise<void> {
 	const client = useConsentClient();
 
 	return useCallback(
-		(user: { readonly externalId: string; readonly identityToken?: string }) =>
-			client.identify(user.externalId, user.identityToken),
+		(user: {
+			readonly externalId: string;
+			readonly identityToken?: string | null;
+			readonly identityProvider?: string | null;
+		}) =>
+			client.identify(
+				user.externalId,
+				user.identityToken,
+				user.identityProvider
+			),
 		[client]
 	);
 };

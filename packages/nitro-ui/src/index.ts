@@ -122,6 +122,7 @@ export {
 export type {
 	ConsentPresenterOutcome,
 	ConsentPresenterSession,
+	IdentityTokenExpiredHandler,
 } from './native';
 export type {
 	AllConsentNames,

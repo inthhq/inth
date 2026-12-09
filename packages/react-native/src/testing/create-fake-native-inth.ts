@@ -861,6 +861,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 
 	const nativeModule: NativeInthTurboModule = {
 		addListener: () => undefined,
+		answerIdentityTokenRefresh: () => Promise.resolve(),
 		answerSessionIntent: (id: string, result: string) => {
 			sessionIntentAnswers.push({ id, result });
 			return Promise.resolve();
@@ -1175,6 +1176,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			ages.push(JSON.parse(age) as NativeAgeInput);
 			return Promise.resolve();
 		},
+		setIdentityTokenRefresh: () => undefined,
 		setOverrides: () => Promise.resolve(),
 		setSessionGateState: (state: string) => {
 			sessionGateStates.push(state);

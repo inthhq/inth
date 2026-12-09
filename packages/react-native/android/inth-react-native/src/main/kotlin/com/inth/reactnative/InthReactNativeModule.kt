@@ -34,7 +34,8 @@ import java.util.Locale
  */
 class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpec(appContext) {
 	private val context: ReactApplicationContext = appContext
-	private val pump = InthChangePump(sink = this::publish)
+	private val eventSink = InthEventSink(this::publish)
+	private val pump = InthChangePump(sink = eventSink)
 
 	// The subscriptions own these lambdas until invalidate() closes them.
 	private val snapshotObserver: (ConsentSnapshot) -> Unit = pump::onSnapshot
@@ -61,6 +62,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 	private var invalidated = false
 
 	init {
+		InthIdentityTokenRefreshBridge.shared.attach(eventSink)
 		subscribeToCore()
 	}
 
@@ -313,6 +315,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 	override fun identify(
 		externalId: String,
 		identityToken: String?,
+		identityProvider: String?,
 		promise: Promise,
 	) {
 		if (!ensureCore()) {
@@ -322,11 +325,29 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		try {
 			// The core links the subject on the backend only with a token, and holds the
 			// token for that one request.
-			Inth.identify(KernelUser(externalId = externalId), identityToken)
+			val provider = identityProvider?.takeIf { it.isNotEmpty() }
+			Inth.identify(KernelUser(externalId = externalId, identityProvider = provider), identityToken)
 			promise.resolve(null)
 		} catch (error: Exception) {
 			promise.reject(REJECT_IDENTIFY, error.message, error)
 		}
+	}
+
+	override fun setIdentityTokenRefresh(settings: String) {
+		val enabled = InthPayload.parseIdentityTokenRefreshSettings(settings) ?: return
+		InthIdentityTokenRefreshBridge.shared.setHandlerEnabled(enabled)
+		if (enabled && ensureCore()) {
+			Inth.current?.let { InthIdentityTokenRefreshBridge.shared.attachHandlerIfEnabled(it) }
+		}
+	}
+
+	override fun answerIdentityTokenRefresh(
+		requestId: String,
+		token: String?,
+		promise: Promise,
+	) {
+		InthIdentityTokenRefreshBridge.shared.answer(requestId, token)
+		promise.resolve(null)
 	}
 
 	override fun logout(promise: Promise) {
@@ -502,6 +523,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 	/** Drop the core subscriptions when React tears this module down. */
 	override fun invalidate() {
 		invalidated = true
+		InthIdentityTokenRefreshBridge.shared.detach(eventSink)
 		context.runOnUiQueueThread { InthNativeUi.detach(this) }
 		snapshotSubscription?.close()
 		errorSubscription?.close()
@@ -522,6 +544,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		if (started && !invalidated) {
 			subscribeToCore()
 			followPrompt()
+			Inth.current?.let { InthIdentityTokenRefreshBridge.shared.attachHandlerIfEnabled(it) }
 		}
 		return started
 	}

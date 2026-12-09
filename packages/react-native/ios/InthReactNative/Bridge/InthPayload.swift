@@ -103,6 +103,8 @@ public enum InthPayload {
     public static let eventChoiceRecorded = "choiceRecorded"
     public static let eventSurfaceShown = "surfaceShown"
     public static let eventPermissionsChanged = "permissionsChanged"
+    /// Native asks JavaScript to refresh an expired `identityToken`.
+    public static let eventIdentityTokenExpired = "identityTokenExpired"
 
     /// Keys the protocol declares as `T | null` rather than optional, so an absent
     /// key would read back as `undefined` where the TypeScript says `null`.
@@ -731,6 +733,22 @@ public enum InthPayload {
             "code": .string(code),
             "message": .string(message),
         ])
+    }
+
+    /// An `identityTokenExpired` event: native needs a fresh token for `requestId`.
+    public static func identityTokenExpiredEvent(requestId: String) -> String {
+        encode([
+            "requestId": .string(requestId),
+        ])
+    }
+
+    /// Read a `setIdentityTokenRefresh` body (`{"enabled": boolean}`).
+    public static func identityTokenRefreshSettings(_ raw: String) -> Bool? {
+        guard let body = parseObject(raw),
+              Set(body.keys) == ["enabled"],
+              let enabled = body["enabled"]?.boolValue
+        else { return nil }
+        return enabled
     }
 
     /// Read a `CommitIntent`.

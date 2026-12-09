@@ -389,6 +389,9 @@ class FakeCore {
 				// The emitter is in JavaScript here, so there is nothing to enable
 				// natively. The real module uses this to start and stop emitting.
 			},
+			answerIdentityTokenRefresh: async () => {
+				await settle();
+			},
 			answerSessionIntent: async (_id, _result) => {
 				await settle();
 			},
@@ -405,6 +408,9 @@ class FakeCore {
 			configureAutoPresent: () => Promise.resolve(),
 			dismissNotice: () => {
 				this.dismissNotice();
+			},
+			setIdentityTokenRefresh: async () => {
+				await settle();
 			},
 			getBootstrap: () => this.bootstrap(),
 			// The fake core's policy has no opt-out right: nothing to offer or hold.
