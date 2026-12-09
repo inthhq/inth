@@ -1,95 +1,95 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Keep a static-banner choice made just before a reload\n\nOn a Vue, Svelte, React or Astro site with the build-time static banner, a visitor who tapped Accept or Reject and reloaded within about two seconds could get the banner back with no choice saved. This happened mostly on slow phones. The choice was still in storage, waiting to be saved, but the static banner didn't check there. Now it does: the banner steps aside and the consent engine loads at once and applies the choice. Rebuild your site to pick up the change, because the check runs in the inline script the build writes into your HTML.\n"
-    filename: 2026-12-09-static-banner-unsent-choice.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Follow the page's colour scheme by default in `inth.js`\n\nWhen `ui.colorScheme` is unset (or `null`), `inth.js` now follows the page's colour scheme instead of switching to dark mode from the visitor's OS preference. It reads explicit theme classes (`.dark`, `.inth-dark`, `.light`) and attributes (`data-theme`, `data-color-scheme`, `data-bs-theme`, `data-mode`) on `<html>` and `<body>`, computed CSS `color-scheme`, and painted page background luminance, defaulting to light on an unstyled canvas. Pass `ui: { colorScheme: 'system' }` to follow `prefers-color-scheme` directly.\n"
+    filename: 2026-12-09-browser-page-color-scheme.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Split the script tag into a thin boot shell and per-container packs\n\n`inth.js` and `inth.hosted.js` now ship as a 15.4 KiB brotli boot shell with separate per-container stylesheets (`inth.card.js`, `inth.strip.js`, `inth.pill.js`, and `inth.drawer.js`), moving the full consent engine into `inth.engine.js` to load on demand when a visitor interacts, opens Customize, or hits a feature outside the stock first-layer choice banner. Returning visitors resolve synchronously from `localStorage` with zero network requests, and the shell consumes pre-attached init data and prepended container parts so a single script response can render the first-layer prompt.\n"
-    filename: 2026-12-09-thin-script-tag-and-container-packs.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Follow the page's colour scheme by default across all web SDKs\n\n- Shared page colour-scheme detection (`watchPageColorScheme` / `resolvePageDarkMode`) now lives in `@inth/sdk/ui/utils/color-scheme` and powers `setupColorScheme(undefined)` across React, Next.js, TanStack Start, Vue, Nuxt, Svelte, Solid, Angular, Astro, and `inth.js`.\n- Sites that use `data-theme`, `data-color-scheme`, `data-bs-theme`, `data-mode`, CSS `color-scheme`, or a dark `<body>`/`<html>` background are now detected automatically alongside `.dark`.\n- `@inth/astro` no longer defaults `colorScheme` to `'system'`; leaving `colorScheme` unset follows the page's colour scheme instead of flipping light sites to dark mode under OS dark mode. Pass `colorScheme: 'system'` to follow `prefers-color-scheme` directly.\n"
+    filename: 2026-12-09-framework-page-color-scheme.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/astro
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/sdk-browser
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/sdk-core
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/sdk-dev-tools
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/sdk-iab
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/integrations
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/nextjs
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/node
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/nuxt
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/react
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/sdk-schema
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/sdk
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/svelte
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/tanstack-start
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
-    id: npm:@inth/sdk-translations
-    updated: true
-  - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/sdk-ui
     updated: true
   - changelogIds:
-      - 2026-12-09-static-banner-unsent-choice.md
-      - 2026-12-09-thin-script-tag-and-container-packs.md
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
     id: npm:@inth/vue
+    updated: true
+  - changelogIds:
+      - 2026-12-09-browser-page-color-scheme.md
+      - 2026-12-09-framework-page-color-scheme.md
+    id: npm:@inth/sdk-translations
     updated: true
 npm:packages:
   - distTag: latest
@@ -121,8 +121,8 @@ npm:packages:
   - distTag: latest
     id: npm:@inth/tanstack-start
   - distTag: latest
-    id: npm:@inth/sdk-translations
-  - distTag: latest
     id: npm:@inth/sdk-ui
   - distTag: latest
     id: npm:@inth/vue
+  - distTag: latest
+    id: npm:@inth/sdk-translations
