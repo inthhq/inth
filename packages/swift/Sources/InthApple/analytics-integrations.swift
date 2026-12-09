@@ -218,7 +218,7 @@ public final class SentryReplayIntegration: @unchecked Sendable {
 /// vendor enabled.
 final class ConsentStateBinding<State: Equatable>: @unchecked Sendable {
     private let core: ConsentCore
-    private let read: ((ConsentCategory) -> Bool) -> State
+    private let readState: (_ active: Bool, _ recordGrant: (String) -> Void) -> State
     private let apply: (_ previous: State?, _ state: State, _ current: () -> State) -> Void
     private let lock = NSLock()
     private var subscriptions: [ConsentSubscription] = []
@@ -226,26 +226,58 @@ final class ConsentStateBinding<State: Equatable>: @unchecked Sendable {
     private var lastApplied: State?
     private var applier: Thread?
     private var target: State?
-    private var targetGranted: Set<ConsentCategory> = []
+    private var targetGranted: Set<String> = []
 
-    init(
+    convenience init(
         core: ConsentCore,
         categories: [ConsentCategory],
         read: @escaping ((ConsentCategory) -> Bool) -> State,
         apply: @escaping (_ previous: State?, _ state: State, _ current: () -> State) -> Void
     ) {
+        self.init(
+            core: core,
+            categories: categories,
+            observeSnapshot: false,
+            readState: { active, recordGrant in
+                read { category in
+                    let allowed = active && core.decision(for: category) == .granted
+                    if allowed { recordGrant(category.rawValue) }
+                    return allowed
+                }
+            },
+            apply: apply
+        )
+    }
+
+    init(
+        core: ConsentCore,
+        categories: [ConsentCategory],
+        observeSnapshot: Bool,
+        readState: @escaping (_ active: Bool, _ recordGrant: (String) -> Void) -> State,
+        apply: @escaping (_ previous: State?, _ state: State, _ current: () -> State) -> Void
+    ) {
         self.core = core
-        self.read = read
+        self.readState = readState
         self.apply = apply
         // Declared before the first subscription, so the choice controls offer them.
         core.registerConsentCategories(categories)
-        for category in categories {
-            let subscription = core.gate(category) { [weak self] (_: ConsentDecision) in
+        if observeSnapshot {
+            let subscription = core.onChange { [weak self] _ in
                 self?.refresh()
             }
             lock.lock()
             subscriptions.append(subscription)
             lock.unlock()
+            refresh()
+        } else {
+            for category in categories {
+                let subscription = core.gate(category) { [weak self] (_: ConsentDecision) in
+                    self?.refresh()
+                }
+                lock.lock()
+                subscriptions.append(subscription)
+                lock.unlock()
+            }
         }
     }
 
@@ -269,14 +301,10 @@ final class ConsentStateBinding<State: Equatable>: @unchecked Sendable {
         refresh()
     }
 
-    /// Current state and the categories it grants. Call with `lock` held.
-    private func readLocked() -> (state: State, granted: Set<ConsentCategory>) {
-        var granted = Set<ConsentCategory>()
-        let state = read { category in
-            let allowed = active && core.decision(for: category) == .granted
-            if allowed { granted.insert(category) }
-            return allowed
-        }
+    /// Current state and the permission tokens it grants. Call with `lock` held.
+    private func readLocked() -> (state: State, granted: Set<String>) {
+        var granted = Set<String>()
+        let state = readState(active) { granted.insert($0) }
         return (state, granted)
     }
 

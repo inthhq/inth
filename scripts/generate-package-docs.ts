@@ -64,13 +64,16 @@ export interface PackageDocsConfig {
 export const MOBILE_ONLY_INTEGRATION_DOCS = [
 	'integrations/adjust.mdx',
 	'integrations/admob.mdx',
+	'integrations/applovin-max.mdx',
 	'integrations/appsflyer.mdx',
 	'integrations/branch.mdx',
 	'integrations/braze.mdx',
+	'integrations/datadog.mdx',
 	'integrations/expo-observe.mdx',
 	'integrations/firebase-analytics.mdx',
 	'integrations/meta-app-events.mdx',
 	'integrations/singular.mdx',
+	'integrations/tiktok-app-events.mdx',
 ] as const;
 
 export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
@@ -85,11 +88,16 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'integrations/posthog.mdx',
 			'integrations/mixpanel-analytics.mdx',
 			'integrations/amplitude.mdx',
+			'integrations/datadog.mdx',
+			'integrations/segment.mdx',
+			'integrations/rudderstack.mdx',
 			'integrations/sentry.mdx',
 			'integrations/admob.mdx',
+			'integrations/applovin-max.mdx',
 			'integrations/appsflyer.mdx',
 			'integrations/adjust.mdx',
 			'integrations/meta-app-events.mdx',
+			'integrations/tiktok-app-events.mdx',
 			'integrations/braze.mdx',
 			'integrations/branch.mdx',
 			'integrations/singular.mdx',

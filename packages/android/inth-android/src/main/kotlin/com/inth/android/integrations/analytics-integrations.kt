@@ -285,6 +285,7 @@ internal class ConsentBinding<State>(
 	private val read: ((ConsentCategory) -> Boolean) -> State,
 	keepAfterInitialFailure: Boolean = false,
 	categories: List<ConsentCategory> = listOf(category),
+	private val readState: ((active: Boolean, recordGrant: (String) -> Unit) -> State)? = null,
 	private val apply: (previous: State?, state: State, current: () -> State) -> Unit,
 ) : AutoCloseable {
 	private val lock = Any()
@@ -296,7 +297,7 @@ internal class ConsentBinding<State>(
 	private var subscription: Subscription? = null
 	private var applier: Thread? = null
 	private var target: State? = null
-	private var targetGranted: Set<ConsentCategory> = emptySet()
+	private var targetGranted: Set<String> = emptySet()
 	// Declared before init, which runs the first update. What the update holding the
 	// turn reads, it may enable, so its categories join the turn's granted set even
 	// before the publication that granted them reaches this binding.
@@ -364,10 +365,14 @@ internal class ConsentBinding<State>(
 	// [read] may read categories the vendor does not depend on.
 	private fun current(): State = read { category -> !closed && core.snapshot().isAllowed(category) }
 
-	/** Read current state and the categories it grants. Call with [lock] held. */
-	private fun readGranted(): Pair<State, Set<ConsentCategory>> {
-		val granted = HashSet<ConsentCategory>()
-		val state = read { category -> (!closed && core.snapshot().isAllowed(category)).also { if (it) granted += category } }
+	/** Read current state and the permission tokens it grants. Call with [lock] held. */
+	private fun readGranted(): Pair<State, Set<String>> {
+		val granted = HashSet<String>()
+		val state = if (readState != null) {
+			readState.invoke(!closed) { granted += it }
+		} else {
+			read { category -> (!closed && core.snapshot().isAllowed(category)).also { if (it) granted += category.wireName } }
+		}
 		return state to granted
 	}
 

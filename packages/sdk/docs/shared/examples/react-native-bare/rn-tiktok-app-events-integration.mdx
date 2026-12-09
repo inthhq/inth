@@ -1,0 +1,14 @@
+{/* Generated from internals/fixtures/react-native-bare/src/documentation/tiktok-app-events-integration.ts (docs:rn-tiktok-app-events-integration) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="tiktok-app-events-consent.ts"
+import { connectTikTokAppEvents } from '@inth/react-native/integrations';
+import type {
+	ConsentIntegration,
+	TikTokAppEventsClient,
+} from '@inth/react-native/integrations';
+
+export const connectAppTikTokAppEvents = (
+	tiktok: TikTokAppEventsClient,
+	onError: (error: unknown) => void
+): ConsentIntegration => connectTikTokAppEvents(tiktok, { onError });
+```

@@ -1,15 +1,19 @@
 ---
 title: RudderStack
-description: Gate RudderStack on measurement consent or map Inth categories to destination consent IDs.
-seoTitle: RudderStack cookie consent with Inth
-seoDescription: Load RudderStack Analytics after measurement consent with Inth, or run pre-consent mode with mapped destination consent IDs.
+description: Gate RudderStack on web consent or sync mobile opt-out and destination consent maps with Inth in Swift, Kotlin, React Native, and Expo.
+seoTitle: RudderStack consent for web and mobile with Inth
+seoDescription: Load RudderStack Analytics after web consent or sync mobile putOptOut and destination consent maps with Inth in Swift, Android, React Native, and Expo.
 icon: rudderstack
 group: integrations
 ---
 
+Gate RudderStack JavaScript SDK on [web consent](#web), or sync RudderStack mobile opt-out and destination consent maps in [Swift, Kotlin, React Native, and Expo apps](#mobile).
+
+## Web
+
 By default, `rudderstack` keeps the RudderStack JavaScript SDK off the page until `analytics` is granted and sends no consent signal. With `consentManagement`, it loads the SDK immediately in RudderStack's buffered, cookieless pre-consent mode and calls `rudderanalytics.consent()` with allowed and denied consent IDs mapped from Inth categories.
 
-## Configure RudderStack
+### Configure RudderStack
 
 Copy the source write key and HTTPS data plane URL from your RudderStack source. Never expose control-plane credentials in the browser.
 
@@ -28,9 +32,9 @@ export const scripts = [
 ];
 ```
 
-<include src="../shared/integrations/register-scripts.mdx" />
+<include src="../shared/integrations/register-scripts.mdx#registration" />
 
-## Options
+### Options
 
 | Option | Default | Behavior |
 | --- | --- | --- |
@@ -42,7 +46,7 @@ export const scripts = [
 | `trackPageView` | `true` | Queues `rudderanalytics.page()` before the loader. |
 | `scriptUrl` | `https://cdn.rudderlabs.com/v3/modern/rsa.min.js` | Loader URL override. Non-HTTPS URLs throw; blank values use the default. |
 
-## Loading and revocation
+### Loading and revocation
 
 `rudderstack` uses the `analytics` category, and `consentManagement` selects the mode:
 
@@ -51,7 +55,7 @@ export const scripts = [
 | Default | After `analytics` is granted, with `load` and `page` queued | Nothing | Removes the script element and calls no RudderStack API |
 | `consentManagement` | On every page in pre-consent state | Calls `rudderanalytics.consent()` with mapped IDs | Keeps the SDK and calls `consent()` with revoked IDs denied |
 
-## Map destination consent
+### Map destination consent
 
 `consentManagement` loads the SDK before the visitor chooses. Use it only when every destination in your workspace carries a consent ID from your mapping, because Inth cannot inspect workspace destination settings from the browser:
 
@@ -72,7 +76,7 @@ rudderstack({
 
 The helper configures `preConsent.enabled`, buffered event delivery, and `consentManagement.provider: 'custom'` in `loadOptions`. Storage defaults to `{ strategy: 'none' }` unless overridden by `preConsent.storage` in `loadOptions`. Before `load`, it queues `consent()` placing allowed category IDs in `allowedConsentIds` and denied IDs in `deniedConsentIds`. Turning off the `rudderstack` vendor denies every mapped ID. An empty mapping or a category with no non-blank IDs throws.
 
-## Verify RudderStack
+### Verify RudderStack
 
 In default mode, allowing `analytics` loads `rsa.min.js` with `data-rsa-write-key` and sends a page event to your data plane URL.
 
@@ -85,3 +89,120 @@ In `consentManagement` mode, verify destinations in a private window with an opt
 3. Turn `analytics` off and save. Inth reloads the page, and `analytics` destinations receive no events on the new page.
 
 See [consent verification](/docs/guides/verify-consent) for navigation and hosting checks.
+
+## Mobile
+
+The bundled RudderStack helper in `InthApple`, `inth-android`, `@inth/react-native/integrations`, and `@inth/nitro-ui/integrations` drives RudderStack's `optOut` (`putOptOut`) API and an optional destination consent map (`categories`, `allowedConsentIds`, and `deniedConsentIds`). Your app installs RudderStack separately.
+
+- **Single-category opt-out mode.** Omit `categoryMapping` to gate `putOptOut` on one category, `analytics` by default. Pending, denied, and detached states opt out (`true`); a grant opts in (`false`).
+- **Destination consent mode.** Pass `categoryMapping` and `setConsent` to map each optional Inth category to RudderStack consent IDs. On grant, `setConsent` runs before `putOptOut(false)`. When every mapped ID is denied, `putOptOut(true)` runs before `setConsent` with all IDs denied.
+
+### Before you start
+
+Complete the [Swift](/docs/frameworks/swift/quickstart), [Android](/docs/frameworks/android/quickstart), or [React Native](/docs/frameworks/react-native/quickstart) quickstart and add your gated categories to your Inth policy and native configuration. Initialize the RudderStack mobile SDK opted out so nothing sends before this helper connects.
+
+### Connect a Swift app
+
+```swift title="RudderStackConsentOwner.swift"
+import InthApple
+import InthCore
+import Rudder
+
+final class RudderStackConsentOwner {
+    private let integration: RudderStackIntegration
+
+    init(
+        core: ConsentCore,
+        client: RSClient,
+        updateConsentFilter: @escaping @Sendable (RudderStackConsent) -> Void
+    ) {
+        integration = RudderStackIntegration(
+            core: core,
+            categoryMapping: [
+                .analytics: ["YOUR_ANALYTICS_CONSENT_ID"],
+                .marketing: ["YOUR_ADVERTISING_CONSENT_ID"],
+            ],
+            putOptOut: { client.optOut($0) },
+            setConsent: updateConsentFilter
+        )
+    }
+
+    func stop() { integration.cancel() }
+    func syncAfterReset() { integration.sync() }
+}
+```
+
+### Connect an Android app
+
+```kotlin title="RudderStackConsent.kt"
+import com.inth.android.integrations.RudderStackConsent
+import com.inth.android.integrations.RudderStackIntegration
+import com.inth.core.Inth
+import com.inth.core.model.ConsentCategory
+import com.rudderstack.android.sdk.core.RudderClient
+
+fun connectRudderStackConsent(
+	client: RudderClient,
+	updateConsentFilter: (RudderStackConsent) -> Unit,
+	onError: (Exception) -> Unit,
+): RudderStackIntegration {
+	val core = checkNotNull(Inth.current) { "Install Inth before connecting RudderStack" }
+	return RudderStackIntegration(
+		core = core,
+		categoryMapping = mapOf(
+			ConsentCategory.ANALYTICS to listOf("YOUR_ANALYTICS_CONSENT_ID"),
+			ConsentCategory.MARKETING to listOf("YOUR_ADVERTISING_CONSENT_ID"),
+		),
+		putOptOut = { client.optOut(it) },
+		setConsent = updateConsentFilter,
+		onError = onError,
+	)
+}
+```
+
+### Connect React Native or Expo
+
+Copy the connection function into `rudderstack-consent.ts`:
+
+<include src="../shared/examples/react-native-bare/rn-rudderstack-integration.mdx" />
+
+Wrap `@rudderstack/rudder-sdk-react-native` in `rudderstack-vendor.ts`:
+
+{/* example: fragment */}
+
+```ts title="rudderstack-vendor.ts"
+import rudderClient from '@rudderstack/rudder-sdk-react-native';
+
+import { connectAppRudderStack } from './rudderstack-consent';
+
+export const connectRudderStackVendor = (
+	updateConsentFilter: (consent: {
+		readonly allowedConsentIds: readonly string[];
+		readonly deniedConsentIds: readonly string[];
+	}) => void,
+	onError: (error: unknown) => void
+) =>
+	connectAppRudderStack(
+		{
+			putOptOut: (optOut) => rudderClient.optOut(optOut),
+			setConsent: updateConsentFilter,
+		},
+		{
+			analytics: ['YOUR_ANALYTICS_CONSENT_ID'],
+			marketing: ['YOUR_ADVERTISING_CONSENT_ID'],
+		},
+		onError
+	);
+```
+
+### Handle reset and teardown
+
+Call `syncAfterReset()` on Swift, `sync()` on Android, or `await consent.sync()` on React Native after reinitializing RudderStack. Calling `stop()`, `close()`, or `await consent.disconnect()` opts out (`putOptOut(true)`) and marks every mapped consent ID denied.
+
+### Verify your app
+
+1. Launch with no saved choice. Confirm `putOptOut(true)` runs and every mapped consent ID is in `deniedConsentIds`.
+2. Grant `analytics` only. Confirm `YOUR_ANALYTICS_CONSENT_ID` moves to `allowedConsentIds` before `putOptOut(false)` runs.
+3. Withdraw `analytics` when no other mapped category is granted. Confirm `putOptOut(true)` runs before all consent IDs switch back to `deniedConsentIds`.
+
+Complete mobile verification for [Swift](/docs/frameworks/swift/verify), [Android](/docs/frameworks/android/verify), or [React Native](/docs/frameworks/react-native/verify) on real devices.

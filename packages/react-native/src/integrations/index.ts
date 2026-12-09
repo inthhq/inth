@@ -8,6 +8,11 @@ export { connectAdMob } from './connect-admob';
 export type { AdMobClient, AdMobOptions } from './connect-admob';
 export { connectAmplitude } from './connect-amplitude';
 export type { AmplitudeClient } from './connect-amplitude';
+export { connectAppLovinMax } from './connect-applovin-max';
+export type {
+	AppLovinMaxClient,
+	AppLovinMaxOptions,
+} from './connect-applovin-max';
 export { connectAppsFlyer } from './connect-appsflyer';
 export type { AppsFlyerClient } from './connect-appsflyer';
 export { connectBranch } from './connect-branch';
@@ -18,6 +23,8 @@ export type {
 } from './connect-branch';
 export { connectBraze } from './connect-braze';
 export type { BrazeClient } from './connect-braze';
+export { connectDatadog } from './connect-datadog';
+export type { DatadogClient, DatadogTrackingConsent } from './connect-datadog';
 export { connectFirebaseAnalytics } from './connect-firebase-analytics';
 export type {
 	FirebaseAnalyticsClient,
@@ -41,7 +48,22 @@ export { connectMixpanel } from './connect-mixpanel';
 export type { MixpanelClient } from './connect-mixpanel';
 export { connectPostHog } from './connect-posthog';
 export type { PostHogClient } from './connect-posthog';
+export { connectRudderStack } from './connect-rudderstack';
+export type {
+	RudderStackCategoryMapping,
+	RudderStackClient,
+	RudderStackConsent,
+	RudderStackOptions,
+} from './connect-rudderstack';
+export { connectSegment } from './connect-segment';
+export type {
+	SegmentCategoryMapping,
+	SegmentClient,
+	SegmentOptions,
+} from './connect-segment';
 export { connectSentryReplay } from './connect-sentry-replay';
 export type { SentryReplayClient } from './connect-sentry-replay';
 export { connectSingular } from './connect-singular';
 export type { SingularClient } from './connect-singular';
+export { connectTikTokAppEvents } from './connect-tiktok-app-events';
+export type { TikTokAppEventsClient } from './connect-tiktok-app-events';
