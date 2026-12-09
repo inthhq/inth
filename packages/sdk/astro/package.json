@@ -1,6 +1,6 @@
 {
 	"name": "@inth/astro",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "Astro cookie consent banner for Inth, with server-rendered markup, preference center islands and geo-aware middleware.",
 	"keywords": [
 		"astro",

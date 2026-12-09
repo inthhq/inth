@@ -1,3 +1,9 @@
+## @inth/cli-darwin-arm64@0.0.11
+
+### Remove outdated `inth init scaffold` references from CLI docs
+
+Updated `packages/cli/AGENT-USAGE.md`, `packages/cli/README.md`, and the CLI commands reference to describe the current agent, copy, and prompt paths and note that `inth init` has no `scaffold` action.
+
 ## @inth/cli-darwin-arm64@0.0.10
 
 ### Fix sandbox provisioning in `inth init`
