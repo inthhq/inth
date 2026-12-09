@@ -1,3 +1,9 @@
+## @inth/cli-win32-x64@0.0.12
+
+### Filter MCP tools with `--toolsets` and `--omit-tools`
+
+`inth mcp setup` and `inth mcp` take `--toolsets <list>` and `--omit-tools <list>` to limit the tools the hosted Inth MCP server exposes. `inth mcp list` and `inth mcp remove` recognize filtered entries.
+
 ## @inth/cli-win32-x64@0.0.11
 
 ### Remove outdated `inth init scaffold` references from CLI docs

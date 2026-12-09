@@ -1,6 +1,6 @@
 {
   "name": "@inth/cli",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "description": "Command-line interface for Inth: set up consent SDKs, manage organizations and projects, run Code Audit scans, review the Inbox, and connect Inth MCP.",
   "keywords": [
     "ccpa",
