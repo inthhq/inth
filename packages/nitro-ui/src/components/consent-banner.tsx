@@ -59,6 +59,7 @@ import type {
 } from '../session/types';
 import { ConsentPreferences } from './consent-preferences';
 import { ConsentBrandingTag } from './internal/consent-branding-tag';
+import { ConsentCloseButton } from './internal/consent-close-button';
 import { selectConsentCopy } from './internal/consent-copy.model';
 import { NitroButton } from './internal/nitro-button';
 import { NitroPressable } from './internal/nitro-pressable';
@@ -391,12 +392,9 @@ const ConsentBannerClose = ({
 	};
 
 	return (
-		<NitroPressable
+		<ConsentCloseButton
+			colors={colors}
 			layout={{
-				alignItems: 'center',
-				justifyContent: 'center',
-				minHeight: 44,
-				minWidth: 44,
 				position: 'absolute',
 				right: theme.spacing.xs,
 				top: theme.spacing.xs,
@@ -408,15 +406,8 @@ const ConsentBannerClose = ({
 				}
 				void dismiss();
 			}}
-		>
-			<Text
-				color={colors.textMuted}
-				fontSize={theme.typography.fontSize.lg}
-				fontWeight="semibold"
-			>
-				×
-			</Text>
-		</NitroPressable>
+			theme={theme}
+		/>
 	);
 };
 
