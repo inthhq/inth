@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk-dev-tools",
-	"version": "1.0.5",
+	"version": "1.0.6",
 	"private": true,
 	"description": "Developer tools for debugging Inth. Inspect consent state, resolved policy, location, IAB TCF state and kernel events.",
 	"keywords": [
