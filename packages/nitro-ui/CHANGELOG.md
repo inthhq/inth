@@ -1,7 +1,4 @@
----
-packages:
-  "group:mobile": minor
----
+## @inth/nitro-ui@0.1.0
 
 ### Initial public release (`0.1.0`)
 

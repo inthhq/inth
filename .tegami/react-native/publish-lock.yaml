@@ -1,0 +1,18 @@
+core:changelogs:
+  - content: "---\npackages:\n  group:mobile:\n    type: minor\n---\n\n### Initial public release (`0.1.0`)\n\nInitial public release of the Inth mobile SDKs across iOS (SwiftPM), Android (Maven Central `com.inth:inth-core`, `com.inth:inth-android`, `com.inth:inth-consent-ui`), React Native (`@inth/react-native`), and NitroUI (`@inth/nitro-ui`):\n\n- Native Swift and Kotlin consent engines with hosted policy resolution, offline queueing, identity sync, IAB TCF v2.2 / Google Additional Consent, and GPP support.\n- Stock SwiftUI, Jetpack Compose, React Native, and NitroUI consent prompts, preference centers, and `PrivacyChoicesLink` with runtime theming and localization.\n- Built-in integrations for Firebase Analytics & Crashlytics, PostHog, Mixpanel, Amplitude, Sentry Replay, Datadog, Segment, RudderStack, AppsFlyer, Adjust, Branch, Singular, Braze, RevenueCat, OneSignal, AdMob, AppLovin MAX, Meta App Events, and TikTok App Events.\n- WebView consent bridge for syncing choices between native screens and embedded web views.\n"
+    filename: 2026-12-10-mobile-0-1-0.md
+    v: 0.0.0
+core:packages:
+  - changelogIds:
+      - 2026-12-10-mobile-0-1-0.md
+    id: npm:@inth/nitro-ui
+    updated: true
+  - changelogIds:
+      - 2026-12-10-mobile-0-1-0.md
+    id: npm:@inth/react-native
+    updated: true
+npm:packages:
+  - distTag: latest
+    id: npm:@inth/nitro-ui
+  - distTag: latest
+    id: npm:@inth/react-native

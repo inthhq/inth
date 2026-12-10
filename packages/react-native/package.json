@@ -1,6 +1,6 @@
 {
 	"name": "@inth/react-native",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "React Native consent management SDK with a native consent kernel for iOS and Android: banner, preference center, and consent-gated loading.",
 	"keywords": [
 		"android",
