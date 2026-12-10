@@ -43,6 +43,13 @@ export interface PackageDocsConfig {
 	summary: string;
 	include: string[];
 	exclude?: readonly string[];
+	/**
+	 * Package ecosystem. Defaults to `'npm'`, which publishes via `package.json`.
+	 * `'native'` bundles ship in Maven Central `-sources.jar` archives or SwiftPM.
+	 */
+	kind?: 'npm' | 'native';
+	/** Additional CLI target aliases accepted by `generate-package-docs.ts`. */
+	aliases?: readonly string[];
 	/** Replaces leadtype's generic SKILL.md with Inth guidance. */
 	skill: PackageSkill;
 	/**
@@ -58,7 +65,37 @@ export interface PackageDocsConfig {
 	 * package whose readers never set up a banner, such as a server client.
 	 */
 	usingTheseDocs?: string;
+	/**
+	 * Optional bullet list rendered under `## Rules the integration keeps` in
+	 * AGENTS.md right after "Using these docs".
+	 */
+	agentRules?: readonly string[];
 }
+
+/** Mobile vendor integration guides bundled with native mobile SDKs. */
+export const NATIVE_MOBILE_INTEGRATION_DOCS = [
+	'integrations/overview.mdx',
+	'integrations/firebase-analytics.mdx',
+	'integrations/firebase-crashlytics.mdx',
+	'integrations/posthog.mdx',
+	'integrations/mixpanel-analytics.mdx',
+	'integrations/amplitude.mdx',
+	'integrations/datadog.mdx',
+	'integrations/segment.mdx',
+	'integrations/rudderstack.mdx',
+	'integrations/sentry.mdx',
+	'integrations/admob.mdx',
+	'integrations/applovin-max.mdx',
+	'integrations/appsflyer.mdx',
+	'integrations/adjust.mdx',
+	'integrations/meta-app-events.mdx',
+	'integrations/tiktok-app-events.mdx',
+	'integrations/braze.mdx',
+	'integrations/onesignal.mdx',
+	'integrations/branch.mdx',
+	'integrations/singular.mdx',
+	'integrations/revenuecat.mdx',
+] as const;
 
 /** Mobile-only vendor guides with no web helper; excluded from web packages. */
 export const MOBILE_ONLY_INTEGRATION_DOCS = [
@@ -122,27 +159,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 	{
 		include: [
 			'frameworks/nitro-ui/**/*.mdx',
-			'integrations/overview.mdx',
-			'integrations/firebase-analytics.mdx',
-			'integrations/firebase-crashlytics.mdx',
-			'integrations/posthog.mdx',
-			'integrations/mixpanel-analytics.mdx',
-			'integrations/amplitude.mdx',
-			'integrations/datadog.mdx',
-			'integrations/segment.mdx',
-			'integrations/rudderstack.mdx',
-			'integrations/sentry.mdx',
-			'integrations/admob.mdx',
-			'integrations/applovin-max.mdx',
-			'integrations/appsflyer.mdx',
-			'integrations/adjust.mdx',
-			'integrations/meta-app-events.mdx',
-			'integrations/tiktok-app-events.mdx',
-			'integrations/braze.mdx',
-			'integrations/onesignal.mdx',
-			'integrations/branch.mdx',
-			'integrations/singular.mdx',
-			'integrations/revenuecat.mdx',
+			...NATIVE_MOBILE_INTEGRATION_DOCS,
 		],
 		name: '@inth/nitro-ui',
 		outDir: 'packages/nitro-ui',
@@ -399,14 +416,86 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 	},
 ];
 
-const configsByName = new Map(
-	PACKAGE_DOCS_CONFIGS.map((config) => [config.name, config])
-);
+/**
+ * Native mobile documentation bundles distributed outside npm (Maven Central
+ * `-sources.jar` archives for Android, and the committed SwiftPM tree).
+ */
+export const NATIVE_PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
+	{
+		agentRules: [
+			'Install one engine, once, in `Application.onCreate`, with `InthAndroid.install(context, NativeConfig(projectUrl = ...))`, or use manifest startup with `com.inth.PROJECT_URL` (legacy `com.inth.BACKEND_URL` is still accepted). Read it later through `Inth.current`. Never install a second engine.',
+			'`projectUrl` is the project URL from the Inth dashboard, such as `https://your-project.inth.app`. No other host is accepted, and there is no custom transport or offline mode.',
+			'Use `NativeConfig(dryRun = true)` only in debug builds and CI. It drops consent records, and a release build refuses to start with it.',
+			'A release build refuses a temporary sandbox project URL (`sandbox-…-inth-sandbox.inth.app`). Claim the project with `npx inth login` and use the URL it prints. Set `allowUnclaimedSandbox = true` only for a preview build.',
+			'`snapshot`, `isAllowed`, `decision` and `isReady` read cached state and never block, so SDK initializers may call them on the main thread.',
+			"Start an optional SDK only on `ConsentDecision.GRANTED`, and keep a `gate` or `gateDecision` subscription so a withdrawal stops it. `PENDING` is not a refusal: keep listening. Disable the vendor's own auto-initialization first.",
+			'Keep a Privacy settings action reachable after the first prompt closes.',
+			"Under a US state opt-out policy, also show `PrivacyChoicesLink` from `inth-consent-ui` as a row in the app's settings list, not in a bar over the app, with `InthConsent` on screen to draw its confirmation. Opting back in takes two steps; call `ConsentDraft.optIn()` only after the person confirms.",
+			'`CommitResult.ok` means the choice is stored on the device and queued for delivery. It does not mean the backend has it. Under `dryRun` the choice is stored and nothing is queued, so `queued` is false.',
+			'Consent and Android platform permissions are separate. Neither grants the other.',
+		],
+		aliases: ['android'],
+		include: ['frameworks/android/**/*.mdx', ...NATIVE_MOBILE_INTEGRATION_DOCS],
+		kind: 'native',
+		name: 'com.inth:inth-android',
+		outDir: 'packages/android/build/generated-docs',
+		skill: {
+			install:
+				'Maven Central (`implementation("com.inth:inth-android:0.1.0")` and `implementation("com.inth:inth-consent-ui:0.1.0")`)',
+			topic:
+				'the project is a Kotlin or Java Android app using com.inth:inth-core, com.inth:inth-android, or com.inth:inth-consent-ui',
+		},
+		summary:
+			'Native consent management for Kotlin Android apps: com.inth:inth-core, com.inth:inth-android, and optional Jetpack Compose screens in com.inth:inth-consent-ui.',
+		usingTheseDocs:
+			'These docs ship inside the `-sources.jar` archives of `com.inth:inth-core`, `com.inth:inth-android`, and `com.inth:inth-consent-ui`. Start with the Android quickstart, read `./SKILL.md` for integration rules, and check Availability for Maven Central coordinates. Online docs live at `https://inth.com/docs/sdk/android`.',
+	},
+	{
+		agentRules: [
+			'Install one engine, once, at launch, with `InthApple.install(InthAppleConfiguration(projectURL: ...))`, and keep the returned core. `Inth.current` returns it later. Never install a second engine.',
+			'`projectURL` is the project URL from the Inth dashboard, such as `https://your-project.inth.app`. Mobile works only with Inth: no self-hosted backend, no offline mode, no custom transport, no `initURL`.',
+			'`dryRun: true` drops consent records and is for development and CI. A release build refuses it, so pass it only inside `#if DEBUG`.',
+			'`snapshot()`, `isAllowed(_:)`, `decision(for:)` and `isReady()` read cached state and never block, so SDK start-up code may call them on the main thread.',
+			"Start an optional SDK only on `.granted`, and keep a `gate` subscription so a withdrawal stops it. `.pending` is not a refusal: keep listening. Disable the vendor's own automatic start first.",
+			'Keep a Privacy settings action reachable after the first prompt closes.',
+			'A successful save means the choice is stored on the device and queued for delivery. It does not mean the backend has it. Under `dryRun` nothing is queued.',
+			'App Tracking Transparency and consent are separate. Neither grants the other.',
+		],
+		aliases: ['swift'],
+		include: ['frameworks/swift/**/*.mdx', ...NATIVE_MOBILE_INTEGRATION_DOCS],
+		kind: 'native',
+		name: 'inth-swift',
+		outDir: 'packages/swift',
+		skill: {
+			install:
+				'Swift Package Manager (`https://github.com/inthhq/inth`, products `InthCore`, `InthApple`, and `InthConsentUI`)',
+			topic:
+				'the project is a SwiftUI or UIKit app using InthCore, InthApple, or InthConsentUI',
+		},
+		summary:
+			'Native consent management for SwiftUI and UIKit apps: InthCore, InthApple, and optional InthConsentUI screens, native SDK gates, and IAB TCF/GPP authority.',
+		usingTheseDocs:
+			'These docs ship with the `inth` Swift package (`InthCore`, `InthApple`, and `InthConsentUI`). Start with the SwiftUI or UIKit quickstart, read `./SKILL.md` for integration rules, and see `README.md` beside this file for SwiftPM products. Online docs live at `https://inth.com/docs/sdk/swift`.',
+	},
+];
+
+export const ALL_PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
+	...PACKAGE_DOCS_CONFIGS,
+	...NATIVE_PACKAGE_DOCS_CONFIGS,
+];
+
+const configsByName = new Map<string, PackageDocsConfig>();
+for (const config of ALL_PACKAGE_DOCS_CONFIGS) {
+	configsByName.set(config.name, config);
+	for (const alias of config.aliases ?? []) {
+		configsByName.set(alias, config);
+	}
+}
 
 const selectedConfigs = function selectedConfigs() {
 	const requested = process.argv.slice(2);
 	if (requested.length === 0 || requested.includes('all')) {
-		return PACKAGE_DOCS_CONFIGS;
+		return ALL_PACKAGE_DOCS_CONFIGS;
 	}
 
 	return requested.map((name) => {
@@ -443,8 +532,76 @@ export const withUsingTheseDocs = function withUsingTheseDocs(
 	return replaced;
 };
 
+/**
+ * Insert a package-specific `## Rules the integration keeps` section into
+ * AGENTS.md right before `## Start here` (or `## More documentation`), or
+ * return `agents` unchanged when no rules are configured.
+ */
+export const withAgentRules = function withAgentRules(
+	agents: string,
+	rules: readonly string[] | undefined
+): string {
+	if (!rules || rules.length === 0) {
+		return agents;
+	}
+	const section = [
+		'## Rules the integration keeps',
+		'',
+		...rules.map((rule) => `- ${rule}`),
+		'',
+	].join('\n');
+	const startHere = '\n## Start here\n';
+	if (agents.includes(startHere)) {
+		return agents.replace(startHere, `\n${section}${startHere}`);
+	}
+	const moreDocs = '\n## More documentation\n';
+	if (agents.includes(moreDocs)) {
+		return agents.replace(moreDocs, `\n${section}${moreDocs}`);
+	}
+	return `${agents.trimEnd()}\n\n${section}`;
+};
+
+const readPackageVersion = function readPackageVersion(
+	config: PackageDocsConfig,
+	outDir: string
+): string {
+	if (config.kind !== 'native') {
+		const { version } = JSON.parse(
+			readFileSync(join(outDir, 'package.json'), 'utf8')
+		) as { version: string };
+		return version;
+	}
+	if (config.name === 'com.inth:inth-android') {
+		const version = readFileSync(
+			join(ROOT_DIR, 'packages/android/gradle.properties'),
+			'utf8'
+		).match(/^inth\.native\.version=(?<version>.+)$/mu)?.groups?.version;
+		if (!version) {
+			throw new Error(
+				'Missing inth.native.version in packages/android/gradle.properties'
+			);
+		}
+		return version.trim();
+	}
+	if (config.name === 'inth-swift') {
+		const version = readFileSync(
+			join(ROOT_DIR, 'packages/swift/Sources/InthCore/Transports.swift'),
+			'utf8'
+		).match(/public static let version = "(?<version>[^"]+)"/u)?.groups
+			?.version;
+		if (!version) {
+			throw new Error(
+				'Missing Inth.version in packages/swift/Sources/InthCore/Transports.swift'
+			);
+		}
+		return version.trim();
+	}
+	throw new Error(`Unsupported native package version source: ${config.name}`);
+};
+
 const runLeadtype = async function runLeadtype(config: PackageDocsConfig) {
 	const outDir = join(ROOT_DIR, config.outDir);
+	mkdirSync(outDir, { recursive: true });
 	rmSync(join(outDir, 'AGENTS.md'), { force: true });
 	rmSync(join(outDir, 'docs'), { force: true, recursive: true });
 	if (config.skillDirectory) {
@@ -492,9 +649,7 @@ const runLeadtype = async function runLeadtype(config: PackageDocsConfig) {
 	}
 
 	// Links to pages outside the bundle point at the Inth docs site.
-	const { version } = JSON.parse(
-		readFileSync(join(outDir, 'package.json'), 'utf8')
-	) as { version: string };
+	const version = readPackageVersion(config, outDir);
 	const siteOrigin = docsOriginForVersion(version);
 	const docsDir = join(outDir, 'docs');
 	const files = await fg('**/*.md', { cwd: docsDir });
@@ -543,18 +698,21 @@ const runLeadtype = async function runLeadtype(config: PackageDocsConfig) {
 
 	const agentsPath = join(outDir, 'AGENTS.md');
 	const docsReadmePath = join(outDir, 'docs', 'README.md');
-	const agentsContent = withUsingTheseDocs(
-		withFrameworkGroups(
-			withPackageSetupLinks(
-				packageIndexLinks(
-					readFileSync(agentsPath, 'utf8'),
-					bundledFiles,
-					siteOrigin
-				),
-				bundledFiles
-			)
+	const agentsContent = withAgentRules(
+		withUsingTheseDocs(
+			withFrameworkGroups(
+				withPackageSetupLinks(
+					packageIndexLinks(
+						readFileSync(agentsPath, 'utf8'),
+						bundledFiles,
+						siteOrigin
+					),
+					bundledFiles
+				)
+			),
+			config.usingTheseDocs
 		),
-		config.usingTheseDocs
+		config.agentRules
 	);
 	writeFileSync(agentsPath, agentsContent);
 	const skill = renderPackageSkill(config.name, config.skill, bundledFiles);

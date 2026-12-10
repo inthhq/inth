@@ -24,17 +24,21 @@ export interface PackageSkill {
 }
 
 /**
- * The skill name for a package: its npm name without `@`, with `/` as `-`.
+ * The skill name for a package: its npm name without `@` (with `/` as `-`),
+ * or its native artifact name (such as `com.inth:inth-android` -> `inth-android`).
  *
  * The name is the frontmatter `name` and the `skills/<name>/` directory. Expo's
  * `skills:sync` links a skill under its directory name, and skills-npm under
  * its frontmatter name, so both must agree.
  *
- * @param packageName - The npm package name, such as `@inth/react-native`.
- * @returns The skill name, such as `inth-react-native`.
+ * @param packageName - The package identifier, such as `@inth/react-native` or `com.inth:inth-android`.
+ * @returns The skill name, such as `inth-react-native` or `inth-android`.
  */
 export const packageSkillName = (packageName: string): string =>
-	packageName.replace(/^@/u, '').replace(/\//gu, '-');
+	packageName
+		.replace(/^com\.inth:/u, '')
+		.replace(/^@/u, '')
+		.replace(/[/:]/gu, '-');
 
 const link = (
 	bundledFiles: ReadonlySet<string>,
@@ -160,6 +164,116 @@ export const renderPackageSkill = function renderPackageSkill(
 			'- Check `CommitResult.ok` before closing custom UI. `ok: true` with `queued: true` is durable local success, not proof of network delivery.',
 			'- Sync signed-in consent between mobile and web with `useIdentify({ externalId, identityToken, identityProvider })` and `<InthProvider onIdentityTokenExpired={...}>`.',
 			'- Keep ATT separate from consent on iOS; Android has no ATT prompt.',
+			'',
+			'./docs/README.md lists every bundled page.',
+			'',
+		].join('\n');
+	}
+	if (packageName === 'com.inth:inth-android') {
+		const guides = [
+			['quickstart', 'Android quickstart'],
+			['availability', 'Availability and Maven Central coordinates'],
+			['configuration', 'Configuration and manifest startup'],
+			['customize', 'Theme native Compose screens'],
+			['headless', 'Headless UI and native SDK gates'],
+			['iab', 'IAB TCF and Additional Consent v2'],
+			['gpp', 'IAB GPP strings'],
+			['offline', 'Offline consent and queued delivery'],
+			['identity', 'Identity sync and reset'],
+			['webview', 'Consent in WebViews'],
+			['verify', 'Verify the integration'],
+			['troubleshooting', 'Troubleshooting'],
+		]
+			.map(([file, label]) =>
+				link(bundledFiles, `frameworks/android/${file}.md`, label ?? '')
+			)
+			.filter(Boolean);
+		const integrations = link(
+			bundledFiles,
+			'integrations/overview.md',
+			'Mobile vendor integrations'
+		);
+		return [
+			'---',
+			`name: ${packageSkillName(packageName)}`,
+			'description: Set up, theme, or debug native Inth consent in Kotlin Android apps with com.inth:inth-core, com.inth:inth-android, and com.inth:inth-consent-ui.',
+			'---',
+			'',
+			'# Inth for Android',
+			'',
+			'The Markdown under `./docs` matches the installed artifact version. Read it before writing code instead of guessing APIs from memory.',
+			'',
+			'## Start here',
+			'',
+			...guides.map((guide) => `- ${guide}`),
+			...(integrations ? [`- ${integrations}`] : []),
+			'',
+			'## Rules',
+			'',
+			`- Install with ${skill.install}. Keep \`com.inth:inth-core\`, \`com.inth:inth-android\`, and \`com.inth:inth-consent-ui\` on the same version.`,
+			'- Install one engine, once, in `Application.onCreate`, with `InthAndroid.install(context, NativeConfig(projectUrl = ...))`, or via manifest startup (`com.inth.PROJECT_URL`). Read it later through `Inth.current`. Never install a second engine.',
+			'- `projectUrl` is the project URL from the Inth dashboard, such as `https://your-project.inth.app`. Mobile works only with Inth hosted projects: no self-hosted backend, no custom transport, and no offline-only mode.',
+			'- Use `NativeConfig(dryRun = true)` only in debug builds and CI; release builds refuse it. Release builds also refuse temporary sandbox project URLs (`sandbox-…-inth-sandbox.inth.app`) unless `allowUnclaimedSandbox = true` is set for a preview build.',
+			'- `snapshot`, `isAllowed`, `decision`, and `isReady` read cached state and never block, so SDK initializers may call them on the main thread.',
+			'- Disable vendor auto-initializers, start an optional SDK only on `ConsentDecision.GRANTED`, and retain a `gate` or `gateDecision` subscription so withdrawal stops it. `PENDING` is not a refusal.',
+			'- Check `CommitResult.ok` before closing custom UI. `ok` means the choice is stored on the device and queued for delivery (under `dryRun`, `queued` is `false`), not proof of backend delivery.',
+			'- Keep a Privacy settings action reachable after the first prompt closes. Under a US state opt-out policy, show `PrivacyChoicesLink` from `inth-consent-ui` as a row in settings (with `InthConsent` on screen for confirmation) and call `ConsentDraft.optIn()` only after confirmation.',
+			'- Consent and Android platform permissions are separate. Neither grants the other.',
+			'',
+			'./docs/README.md lists every bundled page.',
+			'',
+		].join('\n');
+	}
+	if (packageName === 'inth-swift') {
+		const guides = [
+			['quickstart', 'SwiftUI quickstart'],
+			['uikit', 'UIKit setup'],
+			['availability', 'Availability and SwiftPM products'],
+			['customize', 'Theme native SwiftUI screens'],
+			['headless', 'Headless UI and native SDK gates'],
+			['iab', 'IAB TCF, Additional Consent, and ATT'],
+			['gpp', 'IAB GPP strings'],
+			['offline', 'Offline consent and queued delivery'],
+			['identity', 'Identity sync and reset'],
+			['webview', 'Consent in WebViews'],
+			['verify', 'Verify the integration'],
+			['troubleshooting', 'Troubleshooting'],
+		]
+			.map(([file, label]) =>
+				link(bundledFiles, `frameworks/swift/${file}.md`, label ?? '')
+			)
+			.filter(Boolean);
+		const integrations = link(
+			bundledFiles,
+			'integrations/overview.md',
+			'Mobile vendor integrations'
+		);
+		return [
+			'---',
+			`name: ${packageSkillName(packageName)}`,
+			'description: Set up, theme, or debug native Inth consent in SwiftUI and UIKit apps with the InthCore, InthApple, and InthConsentUI SwiftPM products.',
+			'---',
+			'',
+			'# Inth for Swift',
+			'',
+			'The Markdown under `./docs` matches the installed Swift package version. Read it before writing code instead of guessing APIs from memory.',
+			'',
+			'## Start here',
+			'',
+			...guides.map((guide) => `- ${guide}`),
+			...(integrations ? [`- ${integrations}`] : []),
+			'',
+			'## Rules',
+			'',
+			`- Install with ${skill.install}. Link \`InthCore\`, \`InthApple\`, and optionally \`InthConsentUI\` (iOS 16.4+ for SwiftUI and UIKit consent UI).`,
+			'- Install one engine, once, at launch, with `InthApple.install(InthAppleConfiguration(projectURL: ...))`, and keep the returned core. `Inth.current` returns it later. Never install a second engine.',
+			'- `projectURL` is the project URL from the Inth dashboard, such as `https://your-project.inth.app`. Mobile works only with Inth hosted projects: no self-hosted backend, no offline-only mode, no custom transport, and no `initURL`.',
+			'- Pass `dryRun: true` only inside `#if DEBUG` for development and CI. Release builds refuse it.',
+			'- `snapshot()`, `isAllowed(_:)`, `decision(for:)`, and `isReady()` read cached state and never block, so SDK startup code may call them on the main thread.',
+			'- Disable vendor automatic initialization, start an optional SDK only on `.granted`, and keep a `gate` subscription so a withdrawal stops it. `.pending` is not a refusal.',
+			'- Keep a Privacy settings action reachable after the first prompt closes.',
+			'- A successful save means the choice is stored on the device and queued for delivery (under `dryRun`, nothing is queued), not proof of backend delivery.',
+			'- App Tracking Transparency (ATT) and consent are separate. Neither grants the other.',
 			'',
 			'./docs/README.md lists every bundled page.',
 			'',

@@ -271,6 +271,14 @@ export const stageMavenRelease = function stageMavenRelease({
 		);
 	}
 	execFileSync(
+		'bun',
+		[join(cwd, 'scripts/generate-package-docs.ts'), 'com.inth:inth-android'],
+		{
+			cwd,
+			stdio: 'inherit',
+		}
+	);
+	execFileSync(
 		'sh',
 		[
 			join(project, 'gradlew'),
