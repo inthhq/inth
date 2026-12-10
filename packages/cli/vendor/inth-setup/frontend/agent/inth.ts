@@ -115,7 +115,7 @@ If the target app is a mobile app (or a monorepo where the user picks a mobile w
 - Expo: \`${origin}${MOBILE_DOCS_QUICKSTARTS.expo}\` and \`${origin}${MOBILE_DOCS_QUICKSTARTS['react-native']}\` (\`@inth/react-native\`)
 - Bare React Native: \`${origin}${MOBILE_DOCS_QUICKSTARTS['react-native']}\` (\`@inth/react-native\`)
 - NitroUI: \`${origin}${MOBILE_DOCS_QUICKSTARTS['nitro-ui']}\` (\`@inth/nitro-ui\`)
-- Swift / iOS: \`${origin}${MOBILE_DOCS_QUICKSTARTS.swift}\` (SwiftPM \`https://github.com/inthhq/inth\`: \`InthCore\`, \`InthApple\`, \`InthConsentUI\`)
+- Swift / iOS: \`${origin}${MOBILE_DOCS_QUICKSTARTS.swift}\` (SwiftPM \`https://github.com/inthhq/inth-swift\`: \`InthCore\`, \`InthApple\`, \`InthConsentUI\`)
 - Android / Kotlin: \`${origin}${MOBILE_DOCS_QUICKSTARTS.android}\` (Maven Central \`com.inth:inth-android\`, \`com.inth:inth-consent-ui\`)
 
 For mobile apps: configure \`projectUrl\` natively (Expo plugin, \`Info.plist\`, \`AndroidManifest.xml\`, \`InthAppleConfiguration\`, or \`NativeConfig\`), ask for the app's HTTPS privacy policy URL if not in the repo, gate mobile vendor SDKs via \`${origin}/docs/integrations/overview.md\`, never embed \`INTH_SECRET_KEY\` in app binaries${hasSandbox ? ' (enable `allowUnclaimedSandbox` for local dev only and remind the user to remove it when claiming the sandbox)' : ''}, and verify first launch, Reject all, Accept all, withdrawal, and relaunch persistence on an iOS Simulator or Android Emulator.`
@@ -260,7 +260,7 @@ const mobileInstallStep = (
 			return `Install \`@inth/nitro-ui\` at the exact version resolved from the \`${distTag}\` dist-tag, then run \`bun run nitro-ui prepare\` (never import \`react-native\` or Expo modules). After installing, read \`node_modules/@inth/nitro-ui/SKILL.md\` and \`node_modules/@inth/nitro-ui/AGENTS.md\`, plus \`${origin}${MOBILE_DOCS_QUICKSTARTS['nitro-ui']}\`.`;
 		}
 		case 'swift': {
-			return `Add the SwiftPM package \`https://github.com/inthhq/inth\` (\`from: "0.1.0"\`) and link \`InthCore\`, \`InthApple\`, and \`InthConsentUI\`. Read \`SKILL.md\` and \`AGENTS.md\` in the resolved Swift package (or \`${origin}${MOBILE_DOCS_QUICKSTARTS.swift}\` and \`${origin}/docs/frameworks/swift/uikit.md\` for UIKit) before writing code.`;
+			return `Add the SwiftPM package \`https://github.com/inthhq/inth-swift\` (\`from: "0.1.0"\`) and link \`InthCore\`, \`InthApple\`, and \`InthConsentUI\`. Read \`SKILL.md\` and \`AGENTS.md\` in the resolved Swift package (or \`${origin}${MOBILE_DOCS_QUICKSTARTS.swift}\` and \`${origin}/docs/frameworks/swift/uikit.md\` for UIKit) before writing code.`;
 		}
 		case 'android': {
 			return `Ensure \`mavenCentral()\` is enabled in \`settings.gradle.kts\`, then add \`com.inth:inth-android:0.1.0\` and \`com.inth:inth-consent-ui:0.1.0\` (keeping \`inth-core\`, \`inth-android\`, and \`inth-consent-ui\` on the same version). Read \`SKILL.md\` and \`AGENTS.md\` from the \`inth-android\` sources JAR (or \`${origin}${MOBILE_DOCS_QUICKSTARTS.android}\`) before writing code.`;

@@ -25,7 +25,7 @@ The Markdown under `./docs` matches the installed Swift package version. Read it
 
 ## Rules
 
-- Install with Swift Package Manager (`https://github.com/inthhq/inth`, products `InthCore`, `InthApple`, and `InthConsentUI`). Link `InthCore`, `InthApple`, and optionally `InthConsentUI` (iOS 16.4+ for SwiftUI and UIKit consent UI).
+- Install with Swift Package Manager (`https://github.com/inthhq/inth-swift`, products `InthCore`, `InthApple`, and `InthConsentUI`). Link `InthCore`, `InthApple`, and optionally `InthConsentUI` (iOS 16.4+ for SwiftUI and UIKit consent UI).
 - Install one engine, once, at launch, with `InthApple.install(InthAppleConfiguration(projectURL: ...))`, and keep the returned core. `Inth.current` returns it later. Never install a second engine.
 - `projectURL` is the project URL from the Inth dashboard, such as `https://your-project.inth.app`. Mobile works only with Inth hosted projects: no self-hosted backend, no offline-only mode, no custom transport, and no `initURL`.
 - Pass `dryRun: true` only inside `#if DEBUG` for development and CI. Release builds refuse it.

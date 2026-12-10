@@ -78,7 +78,6 @@ When editing `turbo.json`, `vercel.json`, `tools/ci/**`, `.github/workflows/**`,
 ## Releases
 
 Public publishing runs on `inthhq/inth` (`release-sdk.yml`, `release.yml`,
-`release-react-native.yml`, `release-swift.yml`, and `release-android.yml`),
-which publish pending Tegami locks to npm with OIDC provenance and create the
-release git tags and GitHub Releases there.
+`release-react-native.yml`, `release-nitro-ui.yml`, and `release-android.yml`)
+and on `inthhq/inth-swift` for SwiftPM bare semver tags (`0.1.0`, etc.).
 

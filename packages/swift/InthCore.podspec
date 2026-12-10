@@ -29,7 +29,7 @@ Pod::Spec.new do |s|
   s.homepage     = "https://inth.com"
   s.license      = { :type => "Apache-2.0", :file => "../../LICENSE" }
   s.authors      = { "Inth" => "https://inth.com" }
-  s.source       = { :git => "https://github.com/inthhq/inth.git", :tag => "core-swift@#{s.version}" }
+  s.source       = { :git => "https://github.com/inthhq/inth-swift.git", :tag => "#{s.version}" }
 
   # The library target only: Sources/InthCoreBench is an executable and Tests is not a
   # product, so neither may enter the pod.

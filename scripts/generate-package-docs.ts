@@ -468,7 +468,7 @@ export const NATIVE_PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		outDir: 'packages/swift',
 		skill: {
 			install:
-				'Swift Package Manager (`https://github.com/inthhq/inth`, products `InthCore`, `InthApple`, and `InthConsentUI`)',
+				'Swift Package Manager (`https://github.com/inthhq/inth-swift`, products `InthCore`, `InthApple`, and `InthConsentUI`)',
 			topic:
 				'the project is a SwiftUI or UIKit app using InthCore, InthApple, or InthConsentUI',
 		},
