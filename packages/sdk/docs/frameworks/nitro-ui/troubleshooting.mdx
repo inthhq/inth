@@ -1,0 +1,84 @@
+---
+title: Troubleshooting
+description: Fix NitroUI linking, nitro-ui prepare, InthNitroActivityInitializer startup, policy loading, theme, and save issues.
+group: frameworks
+---
+
+Start from the native error and failing stage (linking, startup, policy resolution, presentation, or saving). Keep optional SDKs off whenever the consent engine is unavailable.
+
+## `NativeInthUnavailableError` on launch
+
+The running binary does not contain the `InthNitro` `HybridObject`.
+
+1. Confirm `@inth/nitro-ui` is installed and your targets meet NitroUI's minimums (`iOS 16.0+`, `Android API 26+`).
+2. Run `bun run nitro-ui prepare` so Nitrogen codegen runs, SwiftPM links `InthNitroUI`, and Android registers `InthNitroActivityInitializer`.
+3. On iOS, verify `nitroUIRegisterAppModules()` runs before `super.application` in `ios/NitroUI/AppDelegate.swift`.
+4. Rebuild and reinstall the native binary.
+
+## `InthNitroActivityInitializer` does not hydrate on Android
+
+`NitroActivity` runs `com.inth.nitroui.InthNitroActivityInitializer` automatically after `bun run nitro-ui prepare`. If your app hosts NitroUI inside a custom `Activity` instead of `NitroActivity`, call `InthNitroActivityInitializer.initialize(this)` before starting Hermes.
+
+Verify `com.inth.PROJECT_URL` (or legacy `com.inth.BACKEND_URL`) is declared inside `<application>` in `android/app/src/main/AndroidManifest.xml`, and check Logcat under the `inth` tag for configuration refusals.
+
+## Android cannot resolve `com.inth` artifacts
+
+Enable `mavenCentral()` inside `dependencyResolutionManagement.repositories` in `android/settings.gradle.kts`, then rerun `bun run nitro-ui prepare` and sync Gradle. Keep `inth.core.version` aligned across `inth-core`, `inth-android`, and `inth-consent-ui` if you override it in `android/gradle.properties`.
+
+## The consent prompt never appears
+
+Inspect `useConsentStatus()` and your snapshot:
+
+| State | Cause and fix |
+| --- | --- |
+| `ready` is `false` | Native hydration failed or is still running. Check installation and protected-storage logs. |
+| `policyPending` is `true` | Verify `com.inth.backend.url` (iOS) and `com.inth.PROJECT_URL` (Android) plus network connectivity. A fresh install has no policy until it first reaches your Inth project. |
+| `promptRequirement.kind` is `'none'` | No prompt is owed (valid saved choice or non-prompting region). Call `presentPreferences()` from Privacy settings to edit choices. |
+| Choice is owed, nothing opens | Check the console for `InthProvider` errors (refused `privacyPolicyUrl`, `autoPresent={false}`, or no foreground window yet). |
+
+Native startup refuses invalid configurations (leaving every read deny-all) and logs the reason in the iOS console or Android Logcat (`inth` tag):
+
+| Code | Cause | Fix |
+| --- | --- | --- |
+| `INTH_CONFIGURATION_BACKEND_URL` | Missing or non-Inth project URL. | Set `com.inth.backend.url` (iOS) and `com.inth.PROJECT_URL` (Android) to your Inth dashboard URL (`https://your-project.inth.app`). |
+| `INTH_CONFIGURATION_DRY_RUN` | `dryRun` enabled in a release build. | Remove `com.inth.dryRun` / `com.inth.DRY_RUN` from release builds. |
+| `INTH_CONFIGURATION_RETIRED` | Stale `com.inth.backend.mode`, `com.inth.backend.initUrl`, `com.inth.policy.*`, or `com.inth.test` keys (Android: `com.inth.MODE`, `com.inth.BACKEND_INIT_URL`, `com.inth.POLICY_*`). | Delete the retired keys and rebuild. |
+
+On iOS, `protectedStorageUnavailable` means Keychain was locked at launch; retry after unlock or activation without substituting memory storage.
+
+## `InthProtocolMismatchError` or bridge payload drift
+
+The JavaScript bundle and compiled binary come from different releases of `@inth/nitro-ui`. Align versions, run `bun run nitro-ui prepare`, and rebuild both iOS and Android binaries. To inspect payloads manually in development, use `describeBridgePayloadDrift` from `@inth/nitro-ui/bridge-schema`:
+
+{/* example: fragment */}
+
+```ts
+import { describeBridgePayloadDrift } from '@inth/nitro-ui/bridge-schema';
+
+const problems = describeBridgePayloadDrift('commitResult', result, {
+	allowUnknownKeys: true,
+});
+```
+
+## A save resolves without changing consent
+
+Inspect `CommitResult.ok` and `reason` before closing custom UI:
+
+| `reason` | Fix |
+| --- | --- |
+| `policy-pending` | Wait for policy resolution before saving grants. |
+| `queue-write-failed` | Keep the form open, display an error, and let the visitor retry after storage recovers. |
+| `concurrent-change` | Reload current settings and ask the visitor to review again. |
+| `invalid-iab-choices`, `iab-list-stale` | Refresh disclosures or fix out-of-scope selections. |
+
+Offline saves returning `ok: true, queued: true` succeeded locally and deliver automatically on reconnect. See [Offline consent](/docs/frameworks/nitro-ui/offline).
+
+## Theme changes do not appear
+
+Pass `theme` to `<InthProvider theme={consentTheme}>` to update native SwiftUI and Jetpack Compose screens live at runtime without rebuilding. For cold-start defaults before JavaScript mounts, set `com.inth.consent.*` metadata in `ios/NitroUI/Info.plist` and `android/app/src/main/AndroidManifest.xml` and rebuild. See [Customize](/docs/frameworks/nitro-ui/customize).
+
+## Release build refuses an unclaimed sandbox
+
+Temporary sandboxes from `npx @inth/cli init` (`sandbox-...-inth-sandbox.inth.app`) are refused in release builds. Claim the project with `npx @inth/cli login` and update your project URL before shipping. For preview builds only, set `com.inth.allowUnclaimedSandbox` (iOS) or `com.inth.ALLOW_UNCLAIMED_SANDBOX` (Android) to `true`.
+
+<include src="../../shared/mobile/native-troubleshooting.mdx#google" />

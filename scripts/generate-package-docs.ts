@@ -120,6 +120,43 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			'Build consent into React Native, Expo, SwiftUI, UIKit and Android apps. Follow a platform quickstart, keep optional SDKs behind consent gates, customize native screens or supply your own UI.',
 	},
 	{
+		include: [
+			'frameworks/nitro-ui/**/*.mdx',
+			'integrations/overview.mdx',
+			'integrations/firebase-analytics.mdx',
+			'integrations/firebase-crashlytics.mdx',
+			'integrations/posthog.mdx',
+			'integrations/mixpanel-analytics.mdx',
+			'integrations/amplitude.mdx',
+			'integrations/datadog.mdx',
+			'integrations/segment.mdx',
+			'integrations/rudderstack.mdx',
+			'integrations/sentry.mdx',
+			'integrations/admob.mdx',
+			'integrations/applovin-max.mdx',
+			'integrations/appsflyer.mdx',
+			'integrations/adjust.mdx',
+			'integrations/meta-app-events.mdx',
+			'integrations/tiktok-app-events.mdx',
+			'integrations/braze.mdx',
+			'integrations/onesignal.mdx',
+			'integrations/branch.mdx',
+			'integrations/singular.mdx',
+			'integrations/revenuecat.mdx',
+		],
+		name: '@inth/nitro-ui',
+		outDir: 'packages/nitro-ui',
+		skill: {
+			install: '`bun add @inth/nitro-ui` and `bun run nitro-ui prepare`',
+			topic:
+				'the project is a NitroUI iOS and Android app without React Native',
+		},
+		summary:
+			'Native consent management for NitroUI iOS and Android apps without React Native: SwiftUI and Compose screens, NitroUI components, hooks, and consent-gated loading.',
+		usingTheseDocs:
+			'These docs describe `@inth/nitro-ui`, the Inth consent SDK for NitroUI iOS and Android apps without React Native. Start with the NitroUI quickstart, run `nitro-ui prepare`, keep optional SDKs behind consent gates, and check Availability for iOS 16.0+ and Android API 26+ requirements.',
+	},
+	{
 		exclude: MOBILE_ONLY_INTEGRATION_DOCS,
 		include: [
 			'performance.mdx',

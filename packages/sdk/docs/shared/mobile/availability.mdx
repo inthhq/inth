@@ -42,6 +42,18 @@ React Native apps can render custom prompt, preference, and IAB screens with hoo
 
 </section>
 
+<section id="choose-nitro-ui">
+
+## Choose your app
+
+| App type | Start here | What you add |
+| --- | --- | --- |
+| NitroUI (iOS and Android) | [NitroUI quickstart](/docs/frameworks/nitro-ui/quickstart) | `@inth/nitro-ui` from npm, vendored SwiftPM sources, and `com.inth` artifacts from Maven Central |
+
+NitroUI apps require iOS 16.0+ (Xcode 26+ / Swift 6.2+), Android API 26+ (`compileSdk` 36, JDK 17), `nitro-ui-renderer` >= 0.2.0, `nitro-core` v1, and React 19.2 or 19.3, with zero `react-native` dependency. React Native, Swift, and Android apps each have their own section in the [framework list](/docs/frameworks).
+
+</section>
+
 <section id="artifacts-swift">
 
 ## Install the Swift package
@@ -66,6 +78,14 @@ Install `@inth/react-native` from npm (`npx expo install @inth/react-native` in 
 
 </section>
 
+<section id="artifacts-nitro-ui">
+
+## Install the NitroUI package
+
+Install `@inth/nitro-ui` from npm and run `bun run nitro-ui prepare`. On iOS (`iOS 16.0+`), SwiftPM compiles the vendored Swift sources bundled in the package. On Android (`API 26+`), `android/build.gradle` resolves `com.inth:inth-core`, `com.inth:inth-android`, and `com.inth:inth-consent-ui` from Maven Central and registers `InthNitroActivityInitializer`.
+
+</section>
+
 <section id="hosted-projects">
 
 Every Inth mobile SDK connects exclusively to Inth hosted projects. It takes your project URL from the Inth dashboard, such as `https://your-project.inth.app`, and refuses any other host.
@@ -87,6 +107,12 @@ Verify artifacts come from the `com.inth` group on Maven Central (`com.inth:inth
 <section id="registry-react-native">
 
 Verify you install `@inth/react-native` from npm and resolve `com.inth` artifacts from Maven Central (or your configured private mirror).
+
+</section>
+
+<section id="registry-nitro-ui">
+
+Verify you install `@inth/nitro-ui` from npm and resolve `com.inth` artifacts from Maven Central.
 
 </section>
 
@@ -122,6 +148,16 @@ Read the [IAB guide](/docs/frameworks/react-native/iab) for both setups. Always 
 
 </section>
 
+<section id="scope-nitro-ui">
+
+The stock native consent screens are SwiftUI and Jetpack Compose presenters, styled live at runtime with `<InthProvider theme={...}>` or at cold start with native metadata. See [Customize](/docs/frameworks/nitro-ui/customize).
+
+`@inth/nitro-ui` also exports NitroUI React components (`ConsentBanner`, `ConsentDialog`, `ConsentPreferences`, `PrivacyChoicesLink`, `OptOutConfirmation`) and headless hooks (`ConsentGate`, `ConsentPrompt`, `ConsentDraftProvider`, `useConsent`, `useIAB`). Because `nitro-ui-renderer` `0.3.0` does not expose per-control accessibility labels, roles, or states on `View`, keep the stock native screens enabled (`autoPresent`, the default) for full VoiceOver and TalkBack support. On Android, set `inth.nativeUI=false` in `android/gradle.properties` to omit `inth-consent-ui`.
+
+Read [IAB and ads](/docs/frameworks/nitro-ui/iab) for TCF setup. Apps that need IAB publisher restrictions or custom purposes disable auto-bootstrap (`com.inth.nitroui.AutoBootstrap` / `com.inth.nitroui.AUTO_BOOTSTRAP`) and install the Swift or Kotlin engine directly.
+
+</section>
+
 <section id="certification">
 
 ## Certification and production rollout
@@ -145,5 +181,11 @@ Complete the [mobile verification checklist](/docs/frameworks/android/verify) wi
 <section id="certification-react-native">
 
 Complete the [mobile verification checklist](/docs/frameworks/react-native/verify) with your actual app, Inth project, vendor SDKs, and release binaries before rolling out to production.
+
+</section>
+
+<section id="certification-nitro-ui">
+
+Complete the [verification checklist](/docs/guides/verify-consent) with your actual app, Inth project, vendor SDKs, and release binaries before rolling out to production.
 
 </section>

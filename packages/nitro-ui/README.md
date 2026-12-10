@@ -52,7 +52,7 @@ To install and configure the Swift core manually instead of reading `Info.plist`
 
 ### Android setup
 
-1. Ensure `mavenCentral()` is enabled in `android/settings.gradle.kts` inside `dependencyResolutionManagement.repositories`. The `com.inth:*` artifacts (`inth-core`, `inth-android`, `inth-consent-ui`) resolve from Maven Central automatically once published with no extra repository or credentials:
+1. Ensure `mavenCentral()` is enabled in `android/settings.gradle.kts` inside `dependencyResolutionManagement.repositories`. The `com.inth:*` artifacts (`inth-core`, `inth-android`, `inth-consent-ui`) resolve from Maven Central with no extra repository or credentials:
 
 ```kotlin
 dependencyResolutionManagement {
@@ -63,11 +63,11 @@ dependencyResolutionManagement {
 }
 ```
 
-2. Add your Inth project URL to `android/app/src/main/AndroidManifest.xml` inside `<application>` (Android keys are uppercase):
+2. Add your Inth project URL to `android/app/src/main/AndroidManifest.xml` inside `<application>` (Android keys are uppercase; legacy `com.inth.BACKEND_URL` is also accepted):
 
 ```xml
 <meta-data
-  android:name="com.inth.BACKEND_URL"
+  android:name="com.inth.PROJECT_URL"
   android:value="https://your-project.inth.app" />
 ```
 
@@ -77,7 +77,7 @@ For development and CI builds, you can also set `com.inth.DRY_RUN` to `true` (re
    - Links `com.inth:inth-core`, `com.inth:inth-android`, and `com.inth:inth-consent-ui` (set `inth.nativeUI=false` in `android/gradle.properties` to omit `inth-consent-ui` and switch to the stub source set).
    - Merges `android/src/main/AndroidManifest.xml` to remove `com.inth.android.InthInitializer` so `InthNitroActivityInitializer` owns startup with `platform = "nitro-ui"` and honors `com.inth.nitroui.AUTO_BOOTSTRAP`.
 
-To install the Kotlin core yourself, set `<meta-data android:name="com.inth.nitroui.AUTO_BOOTSTRAP" android:value="false" />` and call `InthAndroid.install(this, NativeConfig(backendUrl = ..., platform = InthProtocol.PLATFORM_NITRO_UI))` in your `Application.onCreate`.
+To install the Kotlin core yourself, set `<meta-data android:name="com.inth.nitroui.AUTO_BOOTSTRAP" android:value="false" />` and call `InthAndroid.install(this, NativeConfig(projectUrl = ..., platform = InthProtocol.PLATFORM_NITRO_UI))` in your `Application.onCreate`.
 
 ## Usage
 
@@ -104,6 +104,8 @@ export function App() {
 ```
 
 When `<InthProvider>` already received `privacyPolicyUrl`, calls to `presentPreferences()` and `presentConsentPrompt()` can omit the URL argument.
+
+Pass `theme` to `<InthProvider theme={consentTheme}>` to update the native SwiftUI and Jetpack Compose screens live at runtime without rebuilding the binary. `createConsentTheme` and `<InthProvider theme={...}>` accept the same unified `ConsentThemeOptions` token schema as `@inth/react-native` and web, so one theme object styles both native screens and NitroUI JS components.
 
 ### NitroUI JS components
 

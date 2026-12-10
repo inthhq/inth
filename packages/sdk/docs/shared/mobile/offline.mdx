@@ -26,6 +26,12 @@ The Expo plugin does not embed a policy. Prebuild refuses `policy`, `policyResou
 
 </section>
 
+<section id="source-hosted-nitro-ui">
+
+NitroUI does not embed a policy. Do not set `com.inth.policy.rules` or `com.inth.policy.resource` in `ios/NitroUI/Info.plist`, or `com.inth.POLICY_RULES` or `com.inth.POLICY_RESOURCE` in `android/app/src/main/AndroidManifest.xml`. Both native cores refuse them (`INTH_CONFIGURATION_RETIRED` on iOS, `inth` tag in Android Logcat) and leave the engine uninstalled.
+
+</section>
+
 <section id="identity-swift">
 
 See [Identity and reset](/docs/frameworks/swift/identity).
@@ -41,6 +47,12 @@ See [Identity and reset](/docs/frameworks/android/identity).
 <section id="identity-react-native">
 
 See [Identity and reset](/docs/frameworks/react-native/identity).
+
+</section>
+
+<section id="identity-nitro-ui">
+
+See [Identity and reset](/docs/frameworks/nitro-ui/identity).
 
 </section>
 
@@ -72,6 +84,12 @@ Pass `NativeConfig(projectUrl = ..., dryRun = true)` or set `com.inth.DRY_RUN` m
 | Bare RN | `com.inth.dryRun` (`true`) in `Info.plist`, `com.inth.DRY_RUN` in Android metadata |
 
 Release builds reject `dryRun` (deny-all from the metadata hooks).
+
+</section>
+
+<section id="dry-run-nitro-ui">
+
+Add `<key>com.inth.dryRun</key><true/>` to `ios/NitroUI/Info.plist` and `<meta-data android:name="com.inth.DRY_RUN" android:value="true" />` inside `<application>` in `android/app/src/main/AndroidManifest.xml`. Release builds reject `dryRun` and leave the core uninstalled (deny-all).
 
 </section>
 

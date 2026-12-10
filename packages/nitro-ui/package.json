@@ -54,6 +54,8 @@
 		"vendor/InthApple",
 		"vendor/InthConsentUI",
 		"AGENTS.md",
+		"SKILL.md",
+		"docs",
 		"README.md"
 	],
 	"type": "module",
@@ -106,11 +108,12 @@
 	},
 	"scripts": {
 		"build": "rslib build && node ../../scripts/normalize-dist-types.mjs",
+		"build:docs": "bun ../../scripts/generate-package-docs.ts @inth/nitro-ui",
 		"check-types": "tsrs --noEmit",
 		"dev": "sh -c 'rslib build --no-dts --no-clean && rslib build --watch --no-dts --no-clean'",
 		"fmt": "vp fmt -c ../../oxfmt.sdk.config.ts .",
 		"lint": "vp lint -c ../../oxlint.sdk.config.ts ./src",
-		"prepack": "bun -e \"await Bun.write('LICENSE.md', Bun.file('../../LICENSE')); await Bun.write('NOTICE', Bun.file('../../NOTICE'));\" && bun scripts/sync-vendored-swift.ts && bun ../../scripts/verify-package-artifacts.ts",
+		"prepack": "pnpm run build:docs && bun -e \"await Bun.write('LICENSE.md', Bun.file('../../LICENSE')); await Bun.write('NOTICE', Bun.file('../../NOTICE'));\" && bun scripts/sync-vendored-swift.ts && bun ../../scripts/verify-package-artifacts.ts",
 		"sync:swift": "bun scripts/sync-vendored-swift.ts",
 		"test": "vp test run --passWithNoTests",
 		"test:swift": "swift test --package-path .",

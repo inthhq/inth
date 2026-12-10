@@ -119,6 +119,52 @@ export const renderPackageSkill = function renderPackageSkill(
 			'',
 		].join('\n');
 	}
+	if (packageName === '@inth/nitro-ui') {
+		const guides = [
+			['quickstart', 'NitroUI quickstart'],
+			['availability', 'Availability and platform floors'],
+			['customize', 'Theme native screens and NitroUI components'],
+			['identity', 'Identity sync and reset'],
+			['iab', 'IAB TCF, Additional Consent, and ATT'],
+			['gpp', 'IAB GPP strings'],
+			['offline', 'Offline startup and dryRun'],
+			['webview', 'Consent in WebViews'],
+			['troubleshooting', 'Troubleshooting'],
+		]
+			.map(([file, label]) =>
+				link(bundledFiles, `frameworks/nitro-ui/${file}.md`, label ?? '')
+			)
+			.filter(Boolean);
+		return [
+			'---',
+			`name: ${packageSkillName(packageName)}`,
+			'description: Set up, theme, or debug native Inth consent in NitroUI iOS and Android apps without React Native.',
+			'---',
+			'',
+			'# Inth for NitroUI',
+			'',
+			'The Markdown under `./docs` matches the installed version. Read it before writing code instead of guessing APIs from memory.',
+			'',
+			'## Start here',
+			'',
+			...guides.map((guide) => `- ${guide}`),
+			'',
+			'## Rules',
+			'',
+			`- Install with ${skill.install}. Never import \`react-native\` or Expo modules.`,
+			'- Meet NitroUI platform floors: iOS 16.0+ (Xcode 26+ / Swift 6.2+) and Android API 26+ (`compileSdk` 36, JDK 17).',
+			'- Set your Inth hosted project URL (`https://your-project.inth.app`) in `ios/NitroUI/Info.plist` (`com.inth.backend.url`, keeping `nitroUIRegisterAppModules()` before `super.application`) and `android/app/src/main/AndroidManifest.xml` (`com.inth.PROJECT_URL`, with `InthNitroActivityInitializer` registered by `nitro-ui prepare`). Mobile works only with Inth hosted projects.',
+			'- Keep `autoPresent` enabled on `<InthProvider>` for production accessibility. In `nitro-ui-renderer` `0.3.0`, `View` does not expose per-control accessibility labels, roles, or states, so stock SwiftUI and Compose screens are the accessible path.',
+			'- Style stock native screens live at runtime with `<InthProvider theme={...}>`, and reuse the same `ConsentThemeOptions` object with `createConsentTheme` for NitroUI JS components.',
+			'- Disable vendor auto-initializers and gate optional SDKs on `useConsent(...)` or `@inth/nitro-ui/integrations`.',
+			'- Check `CommitResult.ok` before closing custom UI. `ok: true` with `queued: true` is durable local success, not proof of network delivery.',
+			'- Sync signed-in consent between mobile and web with `useIdentify({ externalId, identityToken, identityProvider })` and `<InthProvider onIdentityTokenExpired={...}>`.',
+			'- Keep ATT separate from consent on iOS; Android has no ATT prompt.',
+			'',
+			'./docs/README.md lists every bundled page.',
+			'',
+		].join('\n');
+	}
 	if (packageName === '@inth/node') {
 		const guides = [
 			['quickstart', 'Quickstart: link users at sign-in and read consent'],

@@ -107,7 +107,7 @@ Disable the vendor's automatic native initializer or Expo plugin, gate initializ
 
 ## Theme changes do not appear
 
-Native SwiftUI and Compose screens ignore React `style` props. Set [native theme keys](/docs/frameworks/react-native/customize) (or the Expo plugin [`theme` option](/docs/frameworks/react-native/expo#theme-the-native-screens)) and rebuild the native binary.
+Native SwiftUI and Compose screens ignore React `style` props. Pass `theme` to `<InthProvider theme={...}>` to apply updates live during Fast Refresh without rebuilding the native binary. For cold-start defaults before JavaScript mounts, set the Expo plugin [`theme` option](/docs/frameworks/react-native/expo#theme-the-native-screens) or [native theme metadata](/docs/frameworks/react-native/customize) and rebuild the native binary.
 
 ## ATT request fails or reports unsupported
 

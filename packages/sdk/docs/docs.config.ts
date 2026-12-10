@@ -1058,12 +1058,22 @@ export default defineDocsConfig({
 					base: 'nitro-ui',
 					children: [
 						{
-							pages: ['/guides/verify-consent', '/guides/troubleshooting'],
+							pages: ['iab', 'gpp', 'offline', 'identity', 'webview'],
+							slug: 'advanced',
+							title: 'Advanced',
+						},
+						{
+							pages: ['/guides/verify-consent', 'troubleshooting'],
 							slug: 'verify-and-troubleshoot',
 							title: 'Verify and troubleshoot',
 						},
 					],
-					pages: ['quickstart', '/integrations/overview'],
+					pages: [
+						'quickstart',
+						'availability',
+						'customize',
+						'/integrations/overview',
+					],
 					slug: 'nitro-ui',
 					title: 'NitroUI',
 				},

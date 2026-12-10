@@ -73,6 +73,12 @@ Enable GPP with the default options:
 
 </section>
 
+<section id="turn-on-nitro-ui">
+
+Enable GPP with the default options by adding `<key>com.inth.gpp</key><true/>` to `ios/NitroUI/Info.plist` and `<meta-data android:name="com.inth.GPP" android:value="true" />` inside `<application>` in `android/app/src/main/AndroidManifest.xml`, then rebuild your native binaries.
+
+</section>
+
 <section id="project-url">
 
 <ProjectUrlHint>
@@ -135,6 +141,21 @@ Enable GPP with the default options:
 
 </section>
 
+<section id="options-nitro-ui">
+
+| Option | Default | iOS `Info.plist` key | Android metadata |
+| --- | --- | --- | --- |
+| Turn GPP on | off | `com.inth.gpp` (Boolean) | `com.inth.GPP` |
+| `mspaMode` | unset | `com.inth.gpp.mspaMode` | `com.inth.GPP_MSPA_MODE` |
+| `optOutCategories` | `marketing` | `com.inth.gpp.optOutCategories` (array) | `com.inth.GPP_OPT_OUT_CATEGORIES` (comma-separated) |
+| `tcf` | `true` | `com.inth.gpp.tcf` (Boolean) | `com.inth.GPP_TCF` |
+
+- **`mspaMode`.** Accepts `opt-out-option` or `service-provider`. Set it only if you signed the IAB Multi-State Privacy Agreement; the transaction is then reported as covered. In `service-provider` mode, opt-outs and notices are reported as not applicable. Native keys ignore unrecognized values.
+- **`optOutCategories`.** Lists categories whose refusal signals opt-out of sale, sharing, and targeted advertising (defaults to `marketing`). Pass an empty list (`<array/>` in `Info.plist`, or `none` on Android) so no category triggers opt-out. `necessary` is always granted and never drives opt-outs.
+- **`tcf: false`.** Omits the TCF EU section under an `iab` policy.
+
+</section>
+
 <section id="policy">
 
 ## How the policy selects a section
@@ -190,6 +211,12 @@ Read the string with `snapshot().gppString`. It returns `null` when GPP is off o
 <section id="read-react-native">
 
 Read the string with `useGPPString()` from `@inth/react-native`. It returns `null` when GPP is off or no section applies.
+
+</section>
+
+<section id="read-nitro-ui">
+
+Read the string with `useGPPString()` from `@inth/nitro-ui`. It returns `null` when GPP is off or no section applies.
 
 </section>
 

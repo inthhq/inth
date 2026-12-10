@@ -1,0 +1,111 @@
+---
+title: Customize
+description: Theme native SwiftUI and Compose consent screens live with InthProvider, or style NitroUI components with createConsentTheme.
+group: frameworks
+---
+
+The default NitroUI setup presents stock SwiftUI and Jetpack Compose consent screens. Style them live at runtime with `<InthProvider theme={...}>`, bake cold-start defaults in native metadata, or pass the same theme object to `createConsentTheme` for NitroUI JavaScript components. Both renderers use the same unified `ConsentThemeOptions` token schema as `@inth/react-native` and web.
+
+## Choose what to change
+
+| Customization | Approach |
+| --- | --- |
+| Colors, radii, spacing, and typography | Pass one `ConsentThemeOptions` object to `<InthProvider theme={...}>` and `createConsentTheme`, or set native `com.inth.consent.*` metadata. |
+| Single native screen part | Set `slots` (`consentBannerTitle`, `consentBannerDescription`, `buttonPrimary`, `buttonSecondary`). |
+| App name and logo | Set `brand` (`name`, `mark`, `hidden`) on the theme object or `brand` on `ConsentBanner`. |
+| Full page or card | Set `presentation="card"` on `<InthProvider>` or `<ConsentBanner>`, or set `com.inth.consent.presentation` / `com.inth.consent.PRESENTATION`. |
+| First-layer headline and introduction | Set `com.inth.consent.headline` / `introduction` (iOS) or `HEADLINE` / `INTRODUCTION` (Android). |
+
+Accept all and Reject all always share one decision button treatment (`decision` and `textOnDecision`). If custom button colors drop below 5:1 contrast in either appearance, the native screens fall back to stock decision colors.
+
+## Theme native screens live at runtime
+
+Define one theme object typed with `ConsentThemeOptions` and pass it to `<InthProvider theme={consentTheme}>`. Edits update the stock SwiftUI and Compose screens immediately without rebuilding your native binaries:
+
+{/* example: fragment */}
+
+```tsx title="src/App.tsx"
+import type { ConsentThemeOptions } from '@inth/nitro-ui';
+import { InthProvider } from '@inth/nitro-ui';
+
+const consentTheme: ConsentThemeOptions = {
+	colors: {
+		decision: '#172554',
+		primary: '#2563EB',
+		textOnDecision: '#FFFFFF',
+	},
+	dark: { decision: '#DBEAFE', primary: '#60A5FA', textOnDecision: '#172554' },
+	radius: { md: 16 },
+	slots: { buttonPrimary: { borderRadius: 26 } },
+	spacing: { lg: 28, md: 20 },
+	typography: { fontSize: { base: 17, sm: 15 }, headlineFont: 'serif' },
+};
+
+export function App() {
+	return (
+		<InthProvider
+			privacyPolicyUrl="https://example.com/privacy"
+			theme={consentTheme}
+		>
+			<Root />
+		</InthProvider>
+	);
+}
+```
+
+Any color in `colors` applies in both light and dark mode unless `dark` overrides it. Runtime updates overlay build-time metadata immediately; passing `undefined` or unmounting restores build-time defaults.
+
+Pass the same object to `createConsentTheme(consentTheme)` for NitroUI JavaScript components (`ConsentBanner`, `ConsentDialog`, `ConsentPreferences`). Each renderer reads its own keys and ignores the rest (`motion`, `fontWeight`, `lineHeight`, and `border` are JS-only; `slots`, `brand`, `canvas`, `surfaceMuted`, `decision`, and `textOnDecision` are native-only).
+
+## Choose full page or card
+
+Both native presenters and `ConsentBanner` render a full page by default: your brand mark over a large centered title, with a footer holding **Customize**, then **Reject all** beside **Accept all**. Pass `presentation="card"` on `<InthProvider>` (or `<ConsentBanner presentation="card">`) to draw a card at the bottom of the screen over your app instead.
+
+The policy's blocking rule decides what happens around the card: a blocking policy dims the app and omits the close button, while a non-blocking policy leaves the app interactive and adds a close button that records no choice. A notice never blocks.
+
+## Set cold-start native metadata
+
+To style prompts shown before JavaScript mounts, add `com.inth.consent.*` keys to `ios/NitroUI/Info.plist` and matching uppercase `<meta-data>` entries inside `<application>` in `android/app/src/main/AndroidManifest.xml`:
+
+| Setting | iOS `Info.plist` (`com.inth.consent.*`) | Android `<meta-data>` (`com.inth.consent.*`) |
+| --- | --- | --- |
+| Primary and text on primary | `primary`, `textOnPrimary` | `PRIMARY`, `TEXT_ON_PRIMARY` |
+| Surfaces and text | `canvas`, `surface`, `surfaceMuted`, `text`, `textMuted` | `CANVAS`, `SURFACE`, `SURFACE_MUTED`, `TEXT`, `TEXT_MUTED` |
+| Decision buttons | `decision`, `textOnDecision` | `DECISION`, `TEXT_ON_DECISION` |
+| Radii, spacing, font sizes | `radiusMd`, `spaceLg`, `fontSizeBase` | `RADIUS_MD`, `SPACE_LG`, `FONT_SIZE_BASE` |
+| Brand name and mark | `brandName`, `brandMark`, `brand` | `BRAND_NAME`, `BRAND_MARK`, `BRAND` |
+| Presentation and Save position | `presentation`, `savePlacement` | `PRESENTATION`, `SAVE_PLACEMENT` |
+
+Pass `#RRGGBB` for both appearances or `#RRGGBB,#RRGGBB` for `light,dark`. Provider attribution ("Consent by Inth") follows your Inth project's backend `branding` setting; no client key changes it.
+
+## NitroUI JavaScript components and accessibility
+
+`@inth/nitro-ui` also exports `ConsentBanner`, `ConsentDialog`, `ConsentPreferences`, `PrivacyChoicesLink`, and `OptOutConfirmation` built on `nitro-ui-renderer`:
+
+{/* example: fragment */}
+
+```tsx title="src/ConsentSurface.tsx"
+import {
+	ConsentBanner,
+	createConsentTheme,
+	InthProvider,
+} from '@inth/nitro-ui';
+import { View } from 'nitro-ui-renderer';
+
+const theme = createConsentTheme({ colors: { primary: '#2563EB' } });
+
+export function App() {
+	return (
+		<InthProvider
+			autoPresent={false}
+			privacyPolicyUrl="https://example.com/privacy"
+		>
+			<View layout={{ flex: 1 }}>
+				<ConsentBanner brand={{ name: 'Acme' }} theme={theme} />
+			</View>
+		</InthProvider>
+	);
+}
+```
+
+In `nitro-ui-renderer` `0.3.0`, `View` does not expose accessibility label, role, or state properties. The JavaScript components announce their screen title when opened via VoiceOver and TalkBack, but cannot expose per-button or per-switch accessibility semantics. Keep stock native screens enabled (`autoPresent`, the default) for full screen-reader accessibility in production apps.
