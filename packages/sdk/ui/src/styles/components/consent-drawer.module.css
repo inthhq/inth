@@ -25,7 +25,8 @@
  *                                   inset)
  *   --consent-drawer-side-width    (460px, the start and end drawer)
  *   --consent-drawer-radius        (--inth-radius-lg when inset)
- *   --consent-drawer-shadow        (layered when inset, one-sided when flush)
+ *   --consent-drawer-shadow        (the surface's three-layer elevation;
+ *                                   cast toward the page when flush)
  *   --consent-drawer-panel-height  (400px; 300px on phone)
  *
  * The flush edge's hairline follows the classic
@@ -51,6 +52,7 @@
 		   physical, so a right-to-left page swaps them. */
 		--_consent-safe-start: env(safe-area-inset-left, 0px);
 		--_consent-safe-end: env(safe-area-inset-right, 0px);
+		--_consent-shadow: var(--consent-drawer-shadow, var(--_consent-elevation));
 		inset-inline: 0;
 		bottom: 0;
 	}
@@ -134,17 +136,11 @@
 	}
 
 	/* Inset (the default): 12px from every edge it touches, plus the safe
-	   area at the top and bottom; all corners rounded, a layered shadow;
-	   the slide travels the extra 12px. */
+	   area at the top and bottom; all corners rounded; the slide travels
+	   the extra 12px. */
 	.root[data-edge-style='inset'] {
 		--_consent-inset: 12px;
 		--_consent-radius: var(--consent-drawer-radius, var(--inth-radius-lg));
-		--_consent-shadow: var(
-			--consent-drawer-shadow,
-			0 1px 2px color-mix(in srgb, var(--inth-overlay) 12%, transparent),
-			0 8px 24px -6px color-mix(in srgb, var(--inth-overlay) 28%, transparent),
-			0 24px 48px -16px color-mix(in srgb, var(--inth-overlay) 36%, transparent)
-		);
 		padding: calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px))
 			calc(var(--inth-space-sm) * 1.5)
 			calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-bottom, 0px));
@@ -206,34 +202,20 @@
 		padding: 0;
 	}
 
+	/* The elevation falls toward the page: up from the bottom edge, down
+	   from the top (the default), and inline away from a side edge. */
 	.root[data-edge-style='flush'][data-placement='drawer-bottom'] {
-		--_consent-shadow: var(
-			--consent-drawer-shadow,
-			0 -8px 24px color-mix(in srgb, var(--inth-overlay) 20%, transparent)
-		);
-	}
-
-	.root[data-edge-style='flush'][data-placement='drawer-top'] {
-		--_consent-shadow: var(
-			--consent-drawer-shadow,
-			0 8px 24px color-mix(in srgb, var(--inth-overlay) 20%, transparent)
-		);
+		--_consent-elevation-y: -1;
 	}
 
 	.root[data-edge-style='flush'][data-placement='drawer-start'] {
-		--_consent-shadow: var(
-			--consent-drawer-shadow,
-			calc(8px * var(--_consent-inline-sign)) 0 24px
-				color-mix(in srgb, var(--inth-overlay) 16%, transparent)
-		);
+		--_consent-elevation-x: var(--_consent-inline-sign);
+		--_consent-elevation-y: 0;
 	}
 
 	.root[data-edge-style='flush'][data-placement='drawer-end'] {
-		--_consent-shadow: var(
-			--consent-drawer-shadow,
-			calc(-8px * var(--_consent-inline-sign)) 0 24px
-				color-mix(in srgb, var(--inth-overlay) 16%, transparent)
-		);
+		--_consent-elevation-x: calc(-1 * var(--_consent-inline-sign));
+		--_consent-elevation-y: 0;
 	}
 
 	.root[data-edge-style='flush'] .card {

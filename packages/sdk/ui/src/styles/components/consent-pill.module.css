@@ -12,7 +12,10 @@
  *   --consent-pill-max-width       (820px, the collapsed pill ceiling)
  *   --consent-pill-expanded-width  (580px, the unfolded panel width)
  *   --consent-pill-radius          (calc(var(--inth-radius-lg) * 1.5) = 24px)
- *   --consent-pill-shadow          (layered inset shadow)
+ *   --consent-pill-shadow          (the surface's three-layer elevation)
+ *
+ * The shadow falls back to the classic `--consent-banner-shadow`, as the
+ * card and the bar do.
  *   --consent-pill-panel-height    (360px; 300px on phone)
  */
 
@@ -24,13 +27,7 @@
 		);
 		--_consent-shadow: var(
 			--consent-pill-shadow,
-			var(
-				--_consent-classic-shadow,
-				0 1px 2px color-mix(in srgb, var(--inth-overlay) 12%, transparent),
-				0 8px 24px -6px color-mix(in srgb, var(--inth-overlay) 28%, transparent),
-				0 24px 48px -16px
-					color-mix(in srgb, var(--inth-overlay) 36%, transparent)
-			)
+			var(--_consent-classic-shadow, var(--_consent-elevation))
 		);
 		--_consent-scroll-height: var(--consent-pill-panel-height, 360px);
 		--_consent-enter-duration: calc(var(--inth-duration-slow) * 1.3);
