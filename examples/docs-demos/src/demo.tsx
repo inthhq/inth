@@ -8,6 +8,7 @@ import { InthProvider } from '@inth/react';
 import type { InthProviderOptions } from '@inth/react';
 import { policies } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
+import type { SessionTestingTransportOptions } from '@inth/sdk/testing';
 import { StrictMode } from 'react';
 import type { ComponentProps, ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -21,6 +22,10 @@ export interface DemoSetup {
 	territory?: 'DE' | 'US-CA';
 	/** Languages the policy has wording in, besides English */
 	languages?: readonly string[];
+	/** Serve the IAB TCF adapter, as an IAB policy does */
+	iab?: boolean;
+	/** The policy's presentation, such as a bottom Banner container */
+	presentation?: SessionTestingTransportOptions['presentation'];
 	/** What the Pigeonpost page shows around the demo */
 	page?: Omit<ComponentProps<typeof Backdrop>, 'children'>;
 }
@@ -28,7 +33,14 @@ export interface DemoSetup {
 /** Renders one demo on the Pigeonpost page. */
 export function mountDemo(
 	Demo: ComponentType,
-	{ options = {}, territory = 'DE', languages = [], page = {} }: DemoSetup = {}
+	{
+		options = {},
+		territory = 'DE',
+		languages = [],
+		iab = false,
+		presentation,
+		page = {},
+	}: DemoSetup = {}
 ): void {
 	const root = document.getElementById('root');
 	if (!root) {
@@ -52,7 +64,9 @@ export function mountDemo(
 						setTimer: null,
 						storage: null,
 						transport: createSessionTestingTransport({
+							iab,
 							languages: ['en', ...languages],
+							presentation,
 							territory,
 						}),
 					}),
