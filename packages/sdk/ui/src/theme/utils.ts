@@ -82,9 +82,9 @@ export const defaultDarkColors: Required<ColorTokens> = {
 	overlay: 'hsla(0, 0%, 0%, 0.7)',
 	overlayBlock: 'rgba(0, 0, 0, 0.72)',
 	overlayBlockSolid: 'rgba(0, 0, 0, 0.85)',
-	// White on this primary is 5.1:1 (VIS-01).
+	// White on primary (#2f66df) is 5.14:1 and on primaryHover (#2557c7) is 6.43:1 (VIS-01).
 	primary: '#2f66df',
-	primaryHover: '#4f83f1',
+	primaryHover: '#2557c7',
 	// Blue text on the dark card: the primary itself is only 3.5:1 (VIS-02).
 	primaryText: '#8ab4ff',
 	primaryTint: tintMix('#2f66df', 'hsl(0, 0%, 7%)', PRIMARY_TINT_SHARE.dark),
@@ -545,6 +545,19 @@ const getContrastRatio = function getContrastRatio(
 	const darkerColor = Math.min(foregroundLuminance, backgroundLuminance);
 
 	return (lighterColor + 0.05) / (darkerColor + 0.05);
+};
+
+/** @internal */
+export const getColorContrastRatio = function getColorContrastRatio(
+	foreground: string,
+	background: string
+): number | undefined {
+	const fg = getRelativeLuminance(foreground);
+	const bg = getRelativeLuminance(background);
+	if (fg === undefined || bg === undefined) {
+		return undefined;
+	}
+	return getContrastRatio(fg, bg);
 };
 
 /**
