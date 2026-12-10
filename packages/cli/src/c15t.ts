@@ -1,9 +1,23 @@
+import { mobileFrameworks } from "../vendor/inth-setup/frontend/agent/inth.ts";
+import type { MobileFramework } from "../vendor/inth-setup/frontend/agent/inth.ts";
 import type { HostedProject } from "../vendor/inth-setup/frontend/projects.ts";
 import type { PackageManager } from "../vendor/inth-setup/frontend/runtime/install.ts";
 import { boilerplateFrameworks } from "../vendor/inth-setup/generate/index.ts";
 import type { BoilerplateFramework } from "../vendor/inth-setup/generate/index.ts";
 import type { CliArguments } from "./arguments.ts";
 import { CliError } from "./cli-error.ts";
+
+export {
+  isMobileFramework,
+  mobileFrameworks,
+} from "../vendor/inth-setup/frontend/agent/inth.ts";
+export type { MobileFramework } from "../vendor/inth-setup/frontend/agent/inth.ts";
+
+export type InitFramework = BoilerplateFramework | MobileFramework;
+export const initFrameworks: readonly InitFramework[] = [
+  ...boilerplateFrameworks,
+  ...mobileFrameworks,
+];
 
 // Coding agents inth can start with the setup prompt as their last argument.
 export interface CodingAgent {
@@ -66,7 +80,7 @@ export interface SetupOptions {
   name?: string;
   region?: string;
   website?: string;
-  framework?: BoilerplateFramework;
+  framework?: InitFramework;
   skipInstall: boolean;
   dryRun: boolean;
   // Undo an interrupted scaffold before writing again.
@@ -123,7 +137,9 @@ const setupHelp = (
     "",
     setupUsage(command),
     "",
-    `Start an installed coding agent to adapt ${name} to this app and verify consent in a browser, or copy/print the setup prompt for any agent.`,
+    isInit
+      ? `Start an installed coding agent to adapt ${name} to this web or mobile app and verify consent, or copy/print the setup prompt for any agent.`
+      : `Start an installed coding agent to adapt ${name} to this app and verify consent in a browser, or copy/print the setup prompt for any agent.`,
     "",
     "Actions:",
     `  ${agentList}`,
@@ -144,7 +160,7 @@ const setupHelp = (
     "  --name <name>          Create a project with this name",
     "  --website <domain>     Website domain to add to the project (or pass <domain> directly)",
     "  --region <id>          Region for a new project (see inth region list)",
-    `  --framework <name>     ${boilerplateFrameworks.join(", ")}`,
+    `  --framework <name>     ${(isInit ? initFrameworks : boilerplateFrameworks).join(", ")}`,
     "  --organization <id>    Organization to list or create projects in"
   );
   if (isInit) {
@@ -228,12 +244,14 @@ const looksLikeWebsiteArgument = (arg: string): boolean =>
 export const setupOptionTakesValue = (arg: string): boolean =>
   arg.startsWith("--") && VALUE_OPTIONS.has(arg.slice(2));
 
-const readFramework = (value: string): BoilerplateFramework => {
-  const framework = boilerplateFrameworks.find((entry) => entry === value);
+const readFramework = (value: string, command: SetupCommand): InitFramework => {
+  const allowed: readonly InitFramework[] =
+    command === "init" ? initFrameworks : boilerplateFrameworks;
+  const framework = allowed.find((entry) => entry === value);
   if (!framework) {
     throw new CliError(
       "usage_error",
-      `--framework must be one of: ${boilerplateFrameworks.join(", ")}.`
+      `--framework must be one of: ${allowed.join(", ")}.`
     );
   }
   return framework;
@@ -272,6 +290,7 @@ const hasSetupValue = (
 const setValue = (
   result: CliArguments,
   setup: SetupOptions,
+  command: SetupCommand,
   option: string,
   value: string
 ): void => {
@@ -290,7 +309,7 @@ const setValue = (
   } else if (option === "website") {
     setup.website = normalizeWebsiteOption(value);
   } else if (option === "framework") {
-    setup.framework = readFramework(value);
+    setup.framework = readFramework(value, command);
   } else if (option === "organization") {
     result.organization = value;
   } else {
@@ -441,14 +460,14 @@ export const parseSetupArguments = (
       }
       if (equals === -1) {
         index += 1;
-        setValue(result, setup, option, args[index] ?? "");
+        setValue(result, setup, command, option, args[index] ?? "");
       } else {
-        setValue(result, setup, option, arg.slice(equals + 1));
+        setValue(result, setup, command, option, arg.slice(equals + 1));
       }
     } else if (["scaffold", "prompt", "copy"].includes(arg)) {
       setAction(setup, command, arg);
     } else if (looksLikeWebsiteArgument(arg)) {
-      setValue(result, setup, "website", arg);
+      setValue(result, setup, command, "website", arg);
     } else {
       throw new CliError("usage_error", setupUsage(command));
     }

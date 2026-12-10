@@ -4,7 +4,6 @@ import {
   mkdir,
   mkdtemp,
   readdir,
-  readFile,
   realpath,
   rm,
   writeFile,
@@ -14,65 +13,33 @@ import path from "node:path";
 
 import { z } from "zod";
 
-const resultSchema = z.object({
+const initPromptSchema = z.object({
   data: z.object({
-    applied: z.boolean(),
-    files: z.array(z.object({ action: z.string(), path: z.string() })),
-    options: z.object({
-      backendUrl: z.string(),
-      categories: z.array(z.string()),
-    }),
-    platform: z.string(),
-    platforms: z.array(z.string()),
-    root: z.string(),
-    skipped: z.array(z.string()),
-    steps: z.array(z.string()),
+    action: z.literal("prompt"),
+    anonymous: z.literal(true),
+    dryRun: z.literal(true),
+    prompt: z.string(),
   }),
   ok: z.literal(true),
 });
 
-const errorSchema = z.object({
-  error: z.object({ code: z.string(), message: z.string() }),
-  ok: z.literal(false),
-});
-
-const appJsonSchema = z.object({
-  expo: z.object({
-    ios: z.object({ bundleIdentifier: z.string() }),
-    name: z.string(),
-    plugins: z.array(
-      z.union([
-        z.string(),
-        z.tuple([
-          z.string(),
-          z.object({
-            consentCategories: z.array(z.string()),
-            projectUrl: z.string(),
-          }),
-        ]),
-      ])
-    ),
-  }),
-});
-
-const PRIVACY = "https://demo.example/privacy";
-
-// `inth mobile setup` only writes files in the app, so it must run with no
-// session, no keychain and nowhere to keep state.
+// `inth init prompt --dry-run --json` previews the setup prompt with no
+// saved session and no writes in the app directory.
 const accountlessEnv = async (parent: string): Promise<NodeJS.ProcessEnv> => {
   const home = path.join(parent, "mobile-home");
-  await mkdir(home);
-  const blocked = path.join(home, "unavailable");
-  await writeFile(blocked, "A file, so no state directory fits inside it.");
+  const configHome = path.join(home, "config");
+  const stateHome = path.join(home, "state");
+  await mkdir(configHome, { recursive: true });
+  await mkdir(stateHome, { recursive: true });
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    APPDATA: blocked,
+    APPDATA: configHome,
     DBUS_SESSION_BUS_ADDRESS: `unix:path=${path.join(home, "missing-bus")}`,
     HOME: home,
     INTH_TELEMETRY_DISABLED: "1",
     USERPROFILE: home,
-    XDG_CONFIG_HOME: blocked,
-    XDG_STATE_HOME: blocked,
+    XDG_CONFIG_HOME: configHome,
+    XDG_STATE_HOME: stateHome,
   };
   delete env.INTH_TOKEN;
   delete env.INTH_DEV_API_ORIGIN;
@@ -82,120 +49,96 @@ const accountlessEnv = async (parent: string): Promise<NodeJS.ProcessEnv> => {
 
 export const verifyMobile = async (binary: string): Promise<void> => {
   const parent = await realpath(
-    await mkdtemp(path.join(os.tmpdir(), "inth-mobile-"))
+    await mkdtemp(path.join(os.tmpdir(), "inth-mobile-init-"))
   );
   try {
     const env = await accountlessEnv(parent);
-    const expo = path.join(parent, "expo");
-    await mkdir(path.join(expo, "app", "screens"), { recursive: true });
-    await writeFile(
-      path.join(expo, "package.json"),
-      JSON.stringify({ dependencies: { expo: "54.0.0" }, name: "demo" })
-    );
-    await writeFile(path.join(expo, "tsconfig.json"), "{}");
-    await writeFile(path.join(expo, "app", "_layout.tsx"), "");
-    const appJson =
-      '{\n  "expo": {\n    "name": "demo",\n    "plugins": ["expo-router"],\n    "ios": { "bundleIdentifier": "app.demo" }\n  }\n}\n';
-    await writeFile(path.join(expo, "app.json"), appJson);
-    const setup = (args: string[], cwd = path.join(expo, "app", "screens")) =>
-      spawnSync(binary, ["mobile", "setup", ...args, "--json"], {
+
+    const runInit = (cwd: string, extra: string[] = []) =>
+      spawnSync(binary, ["init", "prompt", "--dry-run", "--json", ...extra], {
         cwd,
         encoding: "utf-8",
         env,
         timeout: 30_000,
       });
 
-    const dry = setup([
-      "--backend-url",
-      "Demo.inth.app/",
-      "--privacy-policy-url",
-      PRIVACY,
-      "--dry-run",
-    ]);
-    assert.equal(dry.status, 0, dry.stdout + dry.stderr);
-    const planned = resultSchema.parse(JSON.parse(dry.stdout)).data;
-    assert.equal(planned.platform, "expo");
-    assert.equal(planned.root, expo);
-    assert.equal(planned.applied, false);
-    assert.deepEqual(
-      planned.files.map((file) => `${file.action} ${file.path}`),
-      ["update app.json", "create inth/privacy-app.tsx"]
+    // 1. Expo app (nested subdirectory)
+    const expo = path.join(parent, "expo");
+    await mkdir(path.join(expo, "app", "screens"), { recursive: true });
+    await writeFile(
+      path.join(expo, "package.json"),
+      JSON.stringify({
+        dependencies: { expo: "58.0.0", react: "19.3.0" },
+        name: "demo-expo",
+      })
     );
-    assert.equal(await readFile(path.join(expo, "app.json"), "utf-8"), appJson);
+    const expoRes = runInit(path.join(expo, "app", "screens"));
+    assert.equal(expoRes.status, 0, expoRes.stdout + expoRes.stderr);
+    const expoData = initPromptSchema.parse(JSON.parse(expoRes.stdout)).data;
+    assert.match(expoData.prompt, /"framework": "expo"/u);
+    assert.match(expoData.prompt, /@inth\/react-native\/expo-plugin/u);
+    assert.deepEqual(await readdir(expo), ["app", "package.json"]);
 
-    const written = setup([
-      "--backend-url",
-      "Demo.inth.app/",
-      "--privacy-policy-url",
-      PRIVACY,
-      "--categories",
-      "marketing",
-    ]);
-    assert.equal(written.status, 0, written.stdout + written.stderr);
-    const config = appJsonSchema.parse(
-      JSON.parse(await readFile(path.join(expo, "app.json"), "utf-8"))
+    // 2. NitroUI app
+    const nitro = path.join(parent, "nitro");
+    await mkdir(nitro, { recursive: true });
+    await writeFile(
+      path.join(nitro, "package.json"),
+      JSON.stringify({
+        dependencies: { "nitro-ui-renderer": "0.2.0", react: "19.3.0" },
+        name: "demo-nitro",
+      })
     );
-    assert.deepEqual(config.expo.plugins, [
-      "expo-router",
-      [
-        "@inth/react-native/expo-plugin",
-        {
-          consentCategories: ["necessary", "marketing"],
-          projectUrl: "https://demo.inth.app",
-        },
-      ],
-    ]);
-    assert.equal(config.expo.ios.bundleIdentifier, "app.demo");
+    const nitroRes = runInit(nitro);
+    assert.equal(nitroRes.status, 0, nitroRes.stdout + nitroRes.stderr);
+    const nitroData = initPromptSchema.parse(JSON.parse(nitroRes.stdout)).data;
+    assert.match(nitroData.prompt, /"framework": "nitro-ui"/u);
+    assert.match(nitroData.prompt, /@inth\/nitro-ui/u);
+
+    // 3. Native Swift app
+    const swift = path.join(parent, "swift-app");
+    await mkdir(path.join(swift, "Demo.xcodeproj"), { recursive: true });
+    const swiftRes = runInit(swift);
+    assert.equal(swiftRes.status, 0, swiftRes.stdout + swiftRes.stderr);
+    const swiftData = initPromptSchema.parse(JSON.parse(swiftRes.stdout)).data;
+    assert.match(swiftData.prompt, /"framework": "swift"/u);
+    assert.match(swiftData.prompt, /InthAppleConfiguration/u);
+
+    // 4. Native Android app
+    const android = path.join(parent, "android-app");
+    await mkdir(android, { recursive: true });
+    await writeFile(path.join(android, "settings.gradle.kts"), "");
+    const androidRes = runInit(android);
+    assert.equal(androidRes.status, 0, androidRes.stdout + androidRes.stderr);
+    const androidData = initPromptSchema.parse(
+      JSON.parse(androidRes.stdout)
+    ).data;
+    assert.match(androidData.prompt, /"framework": "android"/u);
+    assert.match(androidData.prompt, /com\.inth:inth-android/u);
+    assert.deepEqual(await readdir(android), ["settings.gradle.kts"]);
+
+    // 5. Monorepo / unknown root: prompt covers both web and mobile targets
+    const unknown = path.join(parent, "monorepo-root");
+    await mkdir(unknown, { recursive: true });
+    await writeFile(
+      path.join(unknown, "package.json"),
+      JSON.stringify({ name: "my-monorepo", private: true })
+    );
+    const unknownRes = runInit(unknown);
+    assert.equal(unknownRes.status, 0, unknownRes.stdout + unknownRes.stderr);
+    const unknownData = initPromptSchema.parse(
+      JSON.parse(unknownRes.stdout)
+    ).data;
+    assert.match(unknownData.prompt, /docs\/sdk\/<framework>\/quickstart\.md/u);
     assert.match(
-      await readFile(path.join(expo, "inth", "privacy-app.tsx"), "utf-8"),
-      /Generated by `inth mobile setup`/u
+      unknownData.prompt,
+      /docs\/frameworks\/swift\/quickstart\.md/u
     );
-
-    const again = setup([
-      "--backend-url",
-      "demo.inth.app",
-      "--privacy-policy-url",
-      PRIVACY,
-    ]);
-    assert.equal(again.status, 0, again.stdout + again.stderr);
-    assert.equal(
-      resultSchema.parse(JSON.parse(again.stdout)).data.skipped.length,
-      2
-    );
-
-    const refused = setup([
-      "--backend-url",
-      "https://consent.example.com",
-      "--privacy-policy-url",
-      PRIVACY,
-    ]);
-    assert.equal(refused.status, 1);
-    const { error } = errorSchema.parse(JSON.parse(refused.stdout));
-    assert.equal(error.code, "usage_error");
     assert.match(
-      error.message,
-      /the host must be a project host under inth\.app/u
+      unknownData.prompt,
+      /docs\/frameworks\/android\/quickstart\.md/u
     );
-
-    const native = path.join(parent, "native");
-    await mkdir(path.join(native, "Demo.xcodeproj"), { recursive: true });
-    await writeFile(path.join(native, "settings.gradle.kts"), "");
-    const steps = setup(
-      ["--backend-url", "demo.inth.app", "--privacy-policy-url", PRIVACY],
-      native
-    );
-    assert.equal(steps.status, 0, steps.stdout + steps.stderr);
-    const nativePlan = resultSchema.parse(JSON.parse(steps.stdout)).data;
-    assert.deepEqual(nativePlan.platforms, ["ios", "android"]);
-    assert.deepEqual(nativePlan.files, []);
-    assert.match(
-      nativePlan.steps.join("\n"),
-      /backendURL: "https:\/\/demo\.inth\.app"/u
-    );
-
-    assert.deepEqual(await readdir(path.join(parent, "mobile-home")), [
-      "unavailable",
-    ]);
+    assert.deepEqual(await readdir(unknown), ["package.json"]);
   } finally {
     await rm(parent, { force: true, recursive: true });
   }
