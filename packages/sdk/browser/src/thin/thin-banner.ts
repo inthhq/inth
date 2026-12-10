@@ -459,6 +459,8 @@ const buildBodyChildren = (params: {
 const buildBannerRoot = (params: {
 	readonly blocking: boolean;
 	readonly bodyChildren: HTMLElement[];
+	/** Whether the description has body text for a blocking dialog to read. */
+	readonly described: boolean;
 	readonly brandingTag: HTMLElement | null;
 	readonly containerClasses: Record<string, string>;
 	readonly desktopPlacement: string;
@@ -478,6 +480,10 @@ const buildBannerRoot = (params: {
 		: null;
 	const shellAttrs = blocking
 		? {
+				// A blocking dialog reads its body as its description when it opens.
+				'aria-describedby': params.described
+					? 'inth-sess-b-description'
+					: undefined,
 				'aria-labelledby': 'inth-sess-b-title',
 				'aria-modal': 'true',
 				role: 'dialog',
@@ -570,6 +576,9 @@ export const mountThinBanner = function mountThinBanner(
 		},
 		slots.get('firstLayer.title') ?? 'Your privacy choices'
 	);
+	const bodyText =
+		slots.get('firstLayer.body') ??
+		'This site uses cookies to improve your browsing experience.';
 	const description = el(
 		'p',
 		{
@@ -577,9 +586,9 @@ export const mountThinBanner = function mountThinBanner(
 				? container.classes.text
 				: classes.surface.description,
 			'data-testid': 'consent-banner-description',
+			id: 'inth-sess-b-description',
 		},
-		slots.get('firstLayer.body') ??
-			'This site uses cookies to improve your browsing experience.',
+		bodyText,
 		...buildLegalLinks(init, slots, options.legalLinks, barCollapsed)
 	);
 	const bodyChildren = buildBodyChildren({
@@ -600,6 +609,7 @@ export const mountThinBanner = function mountThinBanner(
 			bodyChildren,
 			brandingTag: buildBrandingTag(init, container.classes),
 			containerClasses: container.classes,
+			described: bodyText.trim() !== '',
 			desktopPlacement: resolved.desktopPlacement,
 			edgeStyle: resolved.edgeStyle,
 			lang,

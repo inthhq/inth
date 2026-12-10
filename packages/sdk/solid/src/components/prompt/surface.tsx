@@ -142,6 +142,7 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 	const refs = useSessionRefs();
 	const id = createUniqueId().replace(/[^\w-]/gu, '');
 	const ids = {
+		description: `inth-banner-${id}-description`,
 		panel: `inth-banner-${id}-panel`,
 		prefix: `inth-banner-${id}`,
 		title: `inth-banner-${id}-title`,
@@ -347,6 +348,12 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 		}
 		return bodyText()?.content ?? '';
 	};
+	// A blocking dialog reads its body as its description when it opens; an
+	// empty body leaves the dialog with its name alone.
+	const describedBy = () =>
+		layout().blocking && (shownDescription() ?? '').trim() !== ''
+			? ids.description
+			: undefined;
 	// The first layer's notice text is what delivers its notice. It is
 	// always the pack's.
 	const carries = createMemo(
@@ -1018,6 +1025,7 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 		<p
 			ref={bindFirstLayer}
 			{...slot()}
+			id={ids.description}
 			data-testid="consent-banner-description"
 			data-inth-carrier={carries() ? 'firstLayer' : undefined}
 			dir={asSettings() ? undefined : bodyText()?.dir}
@@ -1139,6 +1147,7 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 			role={layout().blocking ? 'dialog' : undefined}
 			aria-modal={layout().blocking ? 'true' : undefined}
 			aria-labelledby={layout().blocking ? ids.title : undefined}
+			aria-describedby={describedBy()}
 			data-testid="consent-banner-shell"
 		>
 			<Show when={!allInOne() && hasTag()}>

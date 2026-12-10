@@ -46,6 +46,7 @@ export interface PromptViewState {
 /** The prompt's element ids. */
 export interface PromptIds {
 	prefix: string;
+	description: string;
 	panel: string;
 	title: string;
 }
@@ -56,6 +57,7 @@ export const PROMPT_ID_PREFIX = 'inth-banner';
 /** Ids for a prefix, as React builds them from `useId`. */
 export const promptIds = function promptIds(prefix: string): PromptIds {
 	return {
+		description: `${prefix}-description`,
 		panel: `${prefix}-panel`,
 		prefix,
 		title: `${prefix}-title`,
@@ -406,11 +408,17 @@ export const renderPrompt = function renderPrompt(
 		: labels.description;
 	const titleLangAttrs = asSettings ? {} : langAttributes(session?.titleLang);
 	const descriptionAttrs: VAttributes = asSettings
-		? {}
+		? { id: ids.description }
 		: {
 				'data-inth-carrier': session?.descriptionCarrier,
+				id: ids.description,
 				...langAttributes(session?.descriptionLang),
 			};
+	// A blocking dialog reads its body as its description when it opens; an
+	// empty body leaves the dialog with its name alone.
+	const shownBody = barCollapsed ? labels.barDescription : shownDescription;
+	const describedBy =
+		layout.blocking && shownBody.trim() !== '' ? ids.description : undefined;
 
 	// Under the head: the side Drawer's body or the in-place panel.
 	let optionsArea: VChild;
@@ -556,6 +564,7 @@ export const renderPrompt = function renderPrompt(
 		h(
 			'div',
 			bound(parts.shell, {
+				'aria-describedby': describedBy,
 				'aria-labelledby': layout.blocking ? ids.title : undefined,
 				'aria-modal': layout.blocking ? 'true' : undefined,
 				'data-testid': 'consent-banner-shell',

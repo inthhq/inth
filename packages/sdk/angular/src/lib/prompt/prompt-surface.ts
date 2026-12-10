@@ -212,6 +212,7 @@ type Phase = 'hidden' | 'shown';
 					[attr.role]="layout().blocking ? 'dialog' : null"
 					[attr.aria-modal]="layout().blocking ? 'true' : null"
 					[attr.aria-labelledby]="layout().blocking ? ids.title : null"
+					[attr.aria-describedby]="describedBy()"
 					data-testid="consent-banner-shell"
 				>
 					@if (!allInOne()) {
@@ -261,6 +262,7 @@ type Phase = 'hidden' | 'shown';
 									[inthSessionCarrier]="
 										carriesFirstLayer() ? 'firstLayer' : undefined
 									"
+									[attr.id]="ids.description"
 									data-testid="consent-banner-description"
 								>
 									{{ description() }}
@@ -337,6 +339,7 @@ type Phase = 'hidden' | 'shown';
 									[inthSessionCarrier]="
 										carriesFirstLayer() ? 'firstLayer' : undefined
 									"
+									[attr.id]="ids.description"
 									data-testid="consent-banner-description"
 								>
 									{{ description() }}
@@ -779,6 +782,7 @@ export class PromptSurface {
 	protected readonly idPrefix = uniqueId('inth-banner');
 	/** @internal */
 	protected readonly ids = {
+		description: `${this.idPrefix}-description`,
 		panel: `${this.idPrefix}-panel`,
 		title: `${this.idPrefix}-title`,
 	};
@@ -1069,6 +1073,16 @@ export class PromptSurface {
 		}
 		return this.bodyText().text ?? '';
 	});
+	/**
+	 * A blocking dialog reads its body as its description when it opens; an
+	 * empty body leaves the dialog with its name alone.
+	 * @internal
+	 */
+	protected readonly describedBy = computed(() =>
+		this.layout().blocking && this.#descriptionText().trim() !== ''
+			? this.ids.description
+			: null
+	);
 	/** @internal */
 	protected readonly statusText = computed(() =>
 		announcementText(this.#surface.state().announcement)
