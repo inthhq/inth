@@ -348,6 +348,7 @@ const bannerCopy = computed(() =>
 
 const id = useId().replace(/:/gu, '');
 const titleId = `inth-iab-${id}-title`;
+const descriptionId = `inth-iab-${id}-description`;
 const panelId = `inth-iab-${id}-panel`;
 
 const rootRef = ref<HTMLElement | null>(null);
@@ -653,6 +654,9 @@ const headingText = computed(() =>
 						iabStyles.shell,
 					])
 				"
+				:aria-describedby="
+					isReopened || effectiveBlocking ? descriptionId : undefined
+				"
 				:aria-labelledby="isReopened || effectiveBlocking ? titleId : undefined"
 				:aria-modal="effectiveBlocking ? 'true' : undefined"
 				:role="isReopened || effectiveBlocking ? 'dialog' : undefined"
@@ -709,6 +713,7 @@ const headingText = computed(() =>
 									surfaceStyles.description
 								)
 							"
+							:id="descriptionId"
 						>
 							{{ bannerCopy.descriptionBefore }}
 							<button

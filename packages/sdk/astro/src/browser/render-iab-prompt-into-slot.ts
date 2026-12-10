@@ -152,22 +152,29 @@ const renderHeader = function renderHeader(model: IABPromptModel): HTMLElement {
 					[model.copy.title]
 				),
 			]),
-			createElement('p', { class: model.classes.description }, [
-				model.copy.descriptionBefore,
-				createElement(
-					'button',
-					{
-						class: model.classes.partnersLink,
-						'data-inth-action': 'customize',
-						'data-inth-dialog': 'iab',
-						'data-inth-tab': 'vendors',
-						'data-testid': 'iab-consent-banner-partners-link',
-						type: 'button',
-					},
-					[model.copy.partnersLink]
-				),
-				model.copy.descriptionAfter,
-			]),
+			createElement(
+				'p',
+				{
+					class: model.classes.description,
+					id: 'iab-consent-banner-description',
+				},
+				[
+					model.copy.descriptionBefore,
+					createElement(
+						'button',
+						{
+							class: model.classes.partnersLink,
+							'data-inth-action': 'customize',
+							'data-inth-dialog': 'iab',
+							'data-inth-tab': 'vendors',
+							'data-testid': 'iab-consent-banner-partners-link',
+							type: 'button',
+						},
+						[model.copy.partnersLink]
+					),
+					model.copy.descriptionAfter,
+				]
+			),
 			createElement(
 				'div',
 				{ class: model.classes.previewWrap, 'data-inth-iab-preview': '' },
@@ -317,6 +324,7 @@ const renderIABShell = (
 		'div',
 		model.blocking
 			? {
+					'aria-describedby': 'iab-consent-banner-description',
 					'aria-labelledby': 'iab-consent-banner-title',
 					'aria-modal': 'true',
 					class: model.classes.shell,

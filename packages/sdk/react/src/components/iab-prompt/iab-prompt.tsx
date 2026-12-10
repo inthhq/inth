@@ -766,6 +766,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 
 	const id = useId().replace(/:/gu, '');
 	const titleId = `inth-iab-${id}-title`;
+	const descriptionId = `inth-iab-${id}-description`;
 	const panelId = `inth-iab-${id}-panel`;
 
 	const themeContextValue = useMemo(
@@ -947,6 +948,9 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 					) : null}
 
 					<div
+						aria-describedby={
+							isReopened || effectiveBlocking ? descriptionId : undefined
+						}
 						aria-labelledby={
 							isReopened || effectiveBlocking ? titleId : undefined
 						}
@@ -994,7 +998,10 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									</h2>
 								</div>
 
-								<p {...descriptionProps}>
+								<p
+									{...descriptionProps}
+									id={descriptionId}
+								>
 									{banner.isReady ? (
 										<>
 											{bannerCopy.descriptionBefore}

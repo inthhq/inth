@@ -498,6 +498,7 @@ export const createIABSurface = (
 		activeGutterClass = container.classes.head;
 
 		const titleId = 'iab-consent-banner-title';
+		const descriptionId = 'iab-consent-banner-description';
 		const panelId = 'iab-consent-banner-panel';
 		const surfaceOptions = reopened ? dialogOptions : bannerOptions;
 		const titleText = reopened
@@ -530,6 +531,7 @@ export const createIABSurface = (
 					'p',
 					{
 						class: css(surfaceStyles.description),
+						id: descriptionId,
 						role: loadFailed ? 'alert' : 'status',
 					},
 					loadFailed ? loadErrorText : t.common.loading
@@ -539,7 +541,7 @@ export const createIABSurface = (
 			header.append(
 				h(
 					'p',
-					{ class: css(surfaceStyles.description) },
+					{ class: css(surfaceStyles.description), id: descriptionId },
 					t.preferenceCenter.description
 				)
 			);
@@ -553,7 +555,7 @@ export const createIABSurface = (
 			header.append(
 				h(
 					'p',
-					{ class: css(surfaceStyles.description) },
+					{ class: css(surfaceStyles.description), id: descriptionId },
 					bannerCopy.descriptionBefore,
 					h(
 						'button',
@@ -803,6 +805,7 @@ export const createIABSurface = (
 		const shell = h(
 			'div',
 			{
+				'aria-describedby': isDialog ? descriptionId : undefined,
 				'aria-labelledby': isDialog ? titleId : undefined,
 				'aria-modal': layout.blocking ? 'true' : undefined,
 				class: css(

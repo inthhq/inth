@@ -261,6 +261,9 @@ const resolveBannerLayout = function resolveBannerLayout(
 
 				<div
 					#shell
+					[attr.aria-describedby]="
+						isReopened() || effectiveBlocking() ? ids.description : null
+					"
 					[attr.aria-labelledby]="
 						isReopened() || effectiveBlocking() ? ids.title : null
 					"
