@@ -98,6 +98,10 @@ packages/react-native/docs/
 packages/react-native/AGENTS.md
 packages/react-native/SKILL.md
 packages/react-native/skills/
+packages/nitro-ui/docs/
+packages/nitro-ui/AGENTS.md
+packages/nitro-ui/SKILL.md
+packages/nitro-ui/skills/
 
 # SDK: each example's `.env` holds only the public demo backend URL, so the
 # example runs as checked out. Never add secrets to these files.

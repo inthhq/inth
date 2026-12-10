@@ -24,6 +24,8 @@ const frameworkEntryPoints = [
 	['frameworks/swift/uikit.md', 'UIKit setup'],
 	['frameworks/android/quickstart.md', 'Android quickstart'],
 	['frameworks/react-native/availability.md', 'Mobile availability'],
+	['frameworks/nitro-ui/quickstart.md', 'NitroUI quickstart'],
+	['frameworks/nitro-ui/availability.md', 'NitroUI availability'],
 ] as const;
 
 /** Add setup links that survive each package's filtered documentation bundle. */
@@ -75,6 +77,7 @@ const frameworkLabels = new Map<string, string>([
 	['react-native', 'React Native'],
 	['swift', 'Swift'],
 	['android', 'Android'],
+	['nitro-ui', 'NitroUI'],
 ]);
 const frameworkOrder = [...frameworkLabels.keys()];
 const frameworkEntry = /^- \[[^\]]*\]\(\.\/docs\/frameworks\/(?<dir>[^/)]+)\//u;

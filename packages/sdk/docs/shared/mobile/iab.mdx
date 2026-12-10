@@ -36,6 +36,14 @@ The plugin's `vendors` option narrows disclosures but does not enable IAB. If yo
 
 </section>
 
+<section id="install-nitro-ui">
+
+Add the `com.inth.iab.*` keys (`com.inth.iab.cmpId` set to `490`, `com.inth.iab.cmpVersion`, `com.inth.iab.publisherCountryCode`, and optional `com.inth.iab.consentScreen`) to `ios/NitroUI/Info.plist`, and the matching uppercase `com.inth.IAB_*` metadata (`com.inth.IAB_CMP_ID`, `com.inth.IAB_CMP_VERSION`, `com.inth.IAB_PUBLISHER_COUNTRY_CODE`, and optional `com.inth.IAB_CONSENT_SCREEN`) inside `<application>` in `android/app/src/main/AndroidManifest.xml`. Run `bun run nitro-ui prepare` and rebuild.
+
+`com.inth.vendors` / `com.inth.VENDORS` narrows served disclosures without enabling IAB. If you need publisher restrictions or custom purposes, set `com.inth.nitroui.AutoBootstrap` (iOS) or `com.inth.nitroui.AUTO_BOOTSTRAP` (Android) to `false` and install the Swift or Kotlin engine directly below (passing `platform = InthProtocol.PLATFORM_NITRO_UI` on Android).
+
+</section>
+
 <section id="present">
 
 ## Present the consent flow
@@ -47,6 +55,12 @@ Use the native presenter from your platform quickstart. The stock flow covers pu
 <section id="present-react-native">
 
 You can also build custom IAB screens with `useIAB()` and `useTCString()`, backed by native validation and commits; see [Build your own IAB screen](/docs/frameworks/react-native/headless#build-your-own-iab-screen).
+
+</section>
+
+<section id="present-nitro-ui">
+
+Under an IAB TCF policy, `ConsentBanner` and `ConsentDialog` delegate to the native IAB screens (which require `privacyPolicyUrl` on `<InthProvider>` and a build with the stock screens). To build custom IAB controls, use `useIAB()`, `useIABSnapshot()`, `useTCString()`, `useIABVendorAllowed()`, and `useAdTechProviderAllowed()` from `@inth/nitro-ui`.
 
 </section>
 
@@ -185,6 +199,26 @@ Configure the timing with `trackingRequest` on `<InthProvider>`:
 
 </section>
 
+<section id="att-nitro-ui">
+
+Android has no ATT prompt.
+
+`useTrackingAuthorization()` reads ATT status and `useIsTrackingAllowed(category)` combines ATT with category consent. Neither replaces IAB vendor and purpose checks.
+
+## Ask for ATT after the consent prompt
+
+When `NSUserTrackingUsageDescription` is declared in `ios/NitroUI/Info.plist`, the stock prompt coordinates Apple's ATT alert. By default (`afterConsent`), the consent prompt appears first, and Apple's alert follows only if the visitor granted marketing.
+
+Configure the timing with `trackingRequest` on `<InthProvider>`:
+
+| Value | Behavior |
+| --- | --- |
+| `afterConsent` (default) | Shows the consent prompt first, then Apple's ATT alert after dismissal only if marketing is granted. |
+| `beforeConsent` | Shows Apple's ATT alert before the consent prompt. Not recommended; use only if product or legal review requires it. |
+| `manual` | No automatic ATT request. Call `useTrackingRequest()` or `useConsentActions().requestTrackingAuthorization()` directly. |
+
+</section>
+
 <section id="att-swift">
 
 ## Ask for ATT after the consent prompt
@@ -219,6 +253,12 @@ With `autoPresent` off, nothing fires at launch, and custom JS consent UIs must 
 
 </section>
 
+<section id="att-auto-present-nitro-ui">
+
+With `autoPresent` off, nothing fires at launch, and custom JS consent UIs must call `useTrackingRequest()` or `useConsentActions().requestTrackingAuthorization()` themselves.
+
+</section>
+
 <section id="att-before-consent">
 
 With `beforeConsent`, Apple's alert runs right before an owed or programmatically opened consent prompt (or at launch if no prompt is owed and marketing is not refused), at most once per launch, and never delays user-opened privacy settings.
@@ -238,6 +278,16 @@ In the EU, Apple allows re-prompting ATT one year after a previous answer. Enabl
 <section id="att-eu-sheet-react-native">
 
 On Apple's expanded EU ATT sheet (shown in Germany, France, Italy, Poland, Romania, and the rest of the EU when preferred; optional rich copy via `NSUserTrackingMarkdownUsageDescription` or `trackingMarkdownUsageDescription`), tapping Additional Information opens Inth's privacy settings. Custom UIs receive this button by passing `onTrackingAdditionalInformation` on `<InthProvider>`.
+
+### Ask again after a year (EU)
+
+In the EU, Apple allows re-prompting ATT one year after a previous answer. Enable it with `trackingReprompt="yearly"` on `<InthProvider>` (defaults to `never`).
+
+</section>
+
+<section id="att-eu-sheet-nitro-ui">
+
+On Apple's expanded EU ATT sheet (shown in Germany, France, Italy, Poland, Romania, and the rest of the EU when preferred; optional rich copy via `NSUserTrackingMarkdownUsageDescription` in `ios/NitroUI/Info.plist`), tapping Additional Information opens Inth's privacy settings. Custom UIs receive this button by passing `onTrackingAdditionalInformation` on `<InthProvider>`.
 
 ### Ask again after a year (EU)
 
@@ -296,5 +346,15 @@ To drive Google Mobile Ads privacy settings from Inth consent, use the [AdMob he
 Run the [mobile verification checklist](/docs/frameworks/react-native/verify) with your actual ad and mediation SDK versions across fresh startup, rejection, granular save, accept-all, withdrawal, and restart, checking decoded TC Strings and typed platform storage.
 
 To drive Google Mobile Ads privacy settings from Inth consent, use the [AdMob helper](/docs/integrations/admob). Inth writes the `IABTCF_` keys itself, so do not also run Google's User Messaging Platform (UMP) SDK: two CMPs would overwrite each other's keys. [Google requirements](/docs/integrations/google-requirements) maps each Google rule to the Inth setup. See [Availability](/docs/frameworks/react-native/availability) for certification status and release scope.
+
+</section>
+
+<section id="verify-nitro-ui">
+
+## Verify the integration
+
+Run the [verification checklist](/docs/guides/verify-consent) with your actual ad and mediation SDK versions across fresh startup, rejection, granular save, accept-all, withdrawal, and restart, checking decoded TC Strings and typed platform storage.
+
+To drive Google Mobile Ads privacy settings from Inth consent, use the [AdMob helper](/docs/integrations/admob). Inth writes the `IABTCF_` keys itself, so do not also run Google's User Messaging Platform (UMP) SDK: two CMPs would overwrite each other's keys. [Google requirements](/docs/integrations/google-requirements) maps each Google rule to the Inth setup. See [Availability](/docs/frameworks/nitro-ui/availability) for certification status and release scope.
 
 </section>

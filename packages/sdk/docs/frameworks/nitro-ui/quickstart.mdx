@@ -54,11 +54,11 @@ Add your Inth `projectUrl` to `ios/NitroUI/Info.plist` and keep `nitroUIRegister
 <string>https://your-project.inth.app</string>
 ```
 
-Add the matching uppercase entry inside `<application>` in `android/app/src/main/AndroidManifest.xml`:
+Add the matching uppercase entry inside `<application>` in `android/app/src/main/AndroidManifest.xml` (legacy `com.inth.BACKEND_URL` is also accepted):
 
 ```xml title="android/app/src/main/AndroidManifest.xml"
 <meta-data
-	android:name="com.inth.BACKEND_URL"
+	android:name="com.inth.PROJECT_URL"
 	android:value="https://your-project.inth.app" />
 ```
 
@@ -110,7 +110,12 @@ Build and launch on iOS and Android under an opt-in policy:
 
 ## Next steps
 
+- [Customize](/docs/frameworks/nitro-ui/customize): theme native SwiftUI and Compose screens live with `<InthProvider theme={...}>` or style NitroUI components with `createConsentTheme`.
+- [Identity and reset](/docs/frameworks/nitro-ui/identity): sync consent between mobile and web with `useIdentify()`, refresh expired tokens, withdraw consent, and reset local choices.
+- [IAB and ads](/docs/frameworks/nitro-ui/iab): configure native IAB TCF, Google Additional Consent v2, and iOS ATT sequencing.
+- [IAB GPP](/docs/frameworks/nitro-ui/gpp): emit US state, US National, and TCF EU GPP strings for ad SDKs.
+- [Offline consent](/docs/frameworks/nitro-ui/offline): handle offline startup, queued saves, and `dryRun` in development and CI.
+- [Consent in WebViews](/docs/frameworks/nitro-ui/webview): pass app consent into embedded WebViews without showing a second banner.
+- [Availability](/docs/frameworks/nitro-ui/availability): check `0.1.0` package coordinates, iOS 16.0+ and Android API 26+ floors, and release scope.
 - [Connect mobile SDKs](/docs/integrations/overview#mobile-sdks): wire Firebase Analytics, PostHog, and other helpers from `@inth/nitro-ui/integrations`.
-- [Verify consent](/docs/guides/verify-consent): check startup gating, persistence, and withdrawal behavior.
-- [Troubleshooting](/docs/guides/troubleshooting): diagnose startup, linking, and policy issues.
-- [All frameworks](/docs/frameworks): see React Native, Swift, and Android guides.
+- [Troubleshooting](/docs/frameworks/nitro-ui/troubleshooting): diagnose `nitro-ui prepare`, `InthNitroActivityInitializer`, linking, policy, theme, and save issues.

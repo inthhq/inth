@@ -1,4 +1,4 @@
-// #region docs:android-category-save title="save-measurement-choice.kt"
+// #region docs:android-category-save title="save-analytics-choice.kt"
 package com.inth.demo
 
 import com.inth.android.awaitSave
@@ -7,7 +7,7 @@ import com.inth.core.CommitIntent
 import com.inth.core.CommitResult
 import com.inth.core.model.ConsentCategory
 
-suspend fun saveMeasurementChoice(
+suspend fun saveAnalyticsChoice(
     core: ConsentCore,
     enabled: Boolean,
     expectedRevision: Long,

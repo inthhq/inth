@@ -6,23 +6,21 @@ integration must keep.
 
 ## Where the docs are
 
-The Swift SDK is a private prerelease. Read its guides from either place:
+Read the Swift guides at `https://inth.com/docs/sdk/swift` (quickstart, UIKit,
+headless, customize, IAB, GPP, offline consent, identity, WebViews,
+verification, and troubleshooting).
 
-- The Inth source your maintainer supplied: `packages/sdk/docs/frameworks/swift/`
-  (`quickstart.mdx`, `uikit.mdx`, `headless.mdx`, `customize.mdx`,
-  and the IAB, offline startup, identity and verification pages), built from
-  `packages/sdk/docs/shared/mobile/`.
-- The `@inth/react-native` package, which bundles the same pages as Markdown
-  under `docs/frameworks/swift/`.
-
-`packages/swift/README.md` beside this file lists the products. Once the
-mobile SDKs are public, the pages are at `https://inth.com/docs/sdk/swift`.
+- The same pages also ship as bundled Markdown inside `@inth/react-native`
+  under `docs/frameworks/swift/`, and live in source at
+  `packages/sdk/docs/frameworks/swift/` (built with shared mobile sections in
+  `packages/sdk/docs/shared/mobile/`).
+- `packages/swift/README.md` beside this file lists the SwiftPM products.
 
 ## Rules the integration keeps
 
 - Install one engine, once, at launch, with
-  `InthApple.install(InthAppleConfiguration(...))`, and keep the returned core.
-  `Inth.current` returns it later. Never install a second engine.
+  `InthApple.install(InthAppleConfiguration(projectURL: ...))`, and keep the
+  returned core. `Inth.current` returns it later. Never install a second engine.
 - `projectURL` is the project URL from the Inth dashboard, such as
   `https://your-project.inth.app`. Mobile works only with Inth: no self-hosted
   backend, no offline mode, no custom transport, no `initURL`.

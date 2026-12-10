@@ -7,23 +7,23 @@ and which rules the integration must keep.
 
 ## Where the docs are
 
-The Android SDK is a private prerelease. Read its guides from either place:
+Read the Android guides at `https://inth.com/docs/sdk/android` (quickstart,
+configuration, headless, customize, IAB, GPP, offline consent, identity,
+WebViews, verification, and troubleshooting).
 
-- The Inth source your maintainer supplied: `packages/sdk/docs/frameworks/android/`
-  (`quickstart.mdx`, `configuration.mdx`, `headless.mdx`, `customize.mdx`,
-  and the IAB, offline startup, identity and verification pages), built from
-  `packages/sdk/docs/shared/mobile/`.
-- The `@inth/react-native` package, which bundles the same pages as Markdown
-  under `docs/frameworks/android/`.
-
-Once the mobile SDKs are public, the pages are at
-`https://inth.com/docs/sdk/android`.
+- The same pages also ship as bundled Markdown inside `@inth/react-native`
+  under `docs/frameworks/android/`, and live in source at
+  `packages/sdk/docs/frameworks/android/` (built with shared mobile sections in
+  `packages/sdk/docs/shared/mobile/`).
+- `packages/android/README.md` beside this file lists the Maven artifacts.
 
 ## Rules the integration keeps
 
 - Install one engine, once, in `Application.onCreate`, with
-  `InthAndroid.install(context, NativeConfig(projectUrl = ...))`. Read it later
-  through `Inth.current`. Never install a second engine.
+  `InthAndroid.install(context, NativeConfig(projectUrl = ...))`, or use
+  manifest startup with `com.inth.PROJECT_URL` (legacy `com.inth.BACKEND_URL`
+  is still accepted). Read it later through `Inth.current`. Never install a
+  second engine.
 - `projectUrl` is the project URL from the Inth dashboard, such as
   `https://your-project.inth.app`. No other host is accepted, and there is no
   custom transport or offline mode.

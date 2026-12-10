@@ -16,6 +16,12 @@ Pass consent from a React Native app into your website inside a WebView so web I
 
 </section>
 
+<section id="intro-nitro-ui">
+
+Pass consent from a NitroUI app into your website inside a WebView so web Inth follows the app's choice without showing a second banner.
+
+</section>
+
 <section id="website">
 
 The app remains the consent authority. The web page gets a read-only copy, shows no banner or dialog, writes no cookie, and sends no consent records. A "Cookie settings" link on the page opens the app's native preferences screen.
@@ -167,6 +173,29 @@ export function Site({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
 ```
 
 If your `WebView` sets `onMessage`, forward events to `consent.onMessage(event)`. Rebuild the native app after updating `@inth/react-native`.
+
+</section>
+
+<section id="app-nitro-ui">
+
+In NitroUI apps, attach native `ConsentWebView` directly against `Inth.current` in your Swift `WKWebView` or Kotlin `WebView` host, or use `useWebViewConsent()` from `@inth/nitro-ui` if you render a WebView component that accepts `injectedJavaScriptBeforeContentLoaded` and `onMessage`:
+
+{/* example: fragment */}
+
+```tsx
+import { presentPreferences, useWebViewConsent } from '@inth/nitro-ui';
+
+export function SiteWebView() {
+	const consent = useWebViewConsent({
+		allowedOrigins: ['https://www.example.com'],
+		onPreferencesRequested: () => void presentPreferences(),
+	});
+
+	return <AppWebView {...consent} uri="https://www.example.com/" />;
+}
+```
+
+If your WebView component sets `onMessage`, forward events to `consent.onMessage(event)`. Run `bun run nitro-ui prepare` and rebuild the native app after updating `@inth/nitro-ui`.
 
 </section>
 

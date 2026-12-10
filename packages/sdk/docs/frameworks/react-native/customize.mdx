@@ -74,7 +74,7 @@ Pass the same object to `createConsentTheme` for `ConsentBanner` and `ConsentPre
 
 <include src="../../shared/examples/expo-dev/expo-theme-components.mdx" />
 
-Type the object with `ConsentThemeOptions` from `@inth/react-native`. Each renderer reads its supported keys and ignores the other renderer's keys (`motion`, `fontWeight`, `lineHeight`, and `border` are React-only; `slots`, `brand`, `branding`, `canvas`, `surfaceMuted`, `decision`, and `textOnDecision` are native-only). Prebuild still fails on invalid native values (such as `hsl()`) or unsupported web fields (`shadows`).
+Type the object with `ConsentThemeOptions` from `@inth/react-native`. Each renderer reads its supported keys and ignores the other renderer's keys (`motion`, `fontWeight`, `lineHeight`, and `border` are React-only; `slots`, `brand`, `canvas`, `surfaceMuted`, `decision`, and `textOnDecision` are native-only). Prebuild still fails on invalid native values (such as `hsl()`) or unsupported web fields (`shadows`).
 
 Any color in `colors` applies in both appearances unless overridden in `dark`. Runtime updates via `<InthProvider theme={...}>` overlay the build-time theme immediately (passing `undefined` or unmounting restores the build-time values); rebuild the native binary once your defaults are final so cold-start prompts match, and verify light mode, dark mode, and large text. See [Theme the native screens](/docs/frameworks/react-native/expo#theme-the-native-screens).
 
