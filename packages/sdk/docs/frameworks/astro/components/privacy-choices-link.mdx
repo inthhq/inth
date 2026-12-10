@@ -6,6 +6,8 @@ group: frameworks
 
 Add a footer link for the visitor's privacy choices. Its label comes from the active policy. Under a US opt-out policy it exercises the opt-out right in one click; elsewhere it reopens `ConsentBanner` in settings. It renders the California Privacy Protection Agency opt-out icon when a right in the policy asks for it, as California's does, and the [choicemark](https://choicemark.org) everywhere else.
 
+<SdkDemo name="us-opt-out" />
+
 ## Add the link to your footer
 
 Import `PrivacyChoicesLink` from `@inth/astro/components` and render it in your shared layout footer without child text:
