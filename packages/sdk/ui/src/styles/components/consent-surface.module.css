@@ -85,9 +85,11 @@
 		flex-direction: column;
 		box-sizing: border-box;
 		/* Never taller than the viewport: on a short screen the choices
-		   shrink first, then the card scrolls (WCAG 1.4.10). */
-		max-height: 100vh;
-		max-height: 100dvh;
+		   shrink first, then the card scrolls (WCAG 1.4.10). A layer that
+		   pads only the edge it sits on sets `--_consent-edge-room` to keep
+		   the same gap from the far edge once it grows that tall. */
+		max-height: calc(100vh - var(--_consent-edge-room, 0px));
+		max-height: calc(100dvh - var(--_consent-edge-room, 0px));
 		pointer-events: none;
 		font-family: var(--consent-banner-font-family, var(--inth-font-family));
 		line-height: var(

@@ -17,7 +17,9 @@
  *   --consent-bar-radius        (--inth-radius-lg when inset)
  *   --consent-bar-shadow        (the surface's three-layer elevation;
  *                                cast toward the page when flush)
- *   --consent-bar-panel-height  (400px; 300px on phone)
+ *   --consent-bar-panel-height  (none: the choices grow until the bar
+ *                                fills the viewport's height, less 12px
+ *                                on the far edge, then scroll)
  *
  * The shadow falls back to the classic `--consent-banner-shadow`, which
  * the classic bar wore too, and the sentence to the classic description
@@ -34,7 +36,10 @@
 			--consent-bar-shadow,
 			var(--_consent-classic-shadow, var(--_consent-elevation))
 		);
-		--_consent-scroll-height: var(--consent-bar-panel-height, 400px);
+		--_consent-scroll-height: var(--consent-bar-panel-height, none);
+		--_consent-edge-room: calc(
+			var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px)
+		);
 		--_consent-enter-duration: calc(var(--inth-duration-slow) * 1.4);
 		--_consent-bar-travel: 8px;
 		inset-inline: 0;
@@ -43,6 +48,9 @@
 
 	.root[data-placement='banner-top'] {
 		--_consent-bar-travel: -8px;
+		--_consent-edge-room: calc(
+			var(--inth-space-sm) * 1.5 + env(safe-area-inset-bottom, 0px)
+		);
 		top: 0;
 		bottom: auto;
 	}
@@ -336,7 +344,6 @@
 		.root,
 		.root[data-edge-style='inset'] {
 			--_consent-gutter: var(--inth-space-md);
-			--_consent-scroll-height: var(--consent-bar-panel-height, 300px);
 		}
 	}
 

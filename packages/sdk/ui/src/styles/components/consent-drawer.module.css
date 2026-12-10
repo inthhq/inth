@@ -27,7 +27,12 @@
  *   --consent-drawer-radius        (--inth-radius-lg when inset)
  *   --consent-drawer-shadow        (the surface's three-layer elevation;
  *                                   cast toward the page when flush)
- *   --consent-drawer-panel-height  (400px; 300px on phone)
+ *   --consent-drawer-panel-height  (none: the top and bottom drawer's
+ *                                   choices grow until it fills the
+ *                                   viewport's height, less 12px on the
+ *                                   far edge, then scroll)
+ *   --consent-drawer-details-height  (the panel height; above 640px it
+ *                                     wins over it)
  *
  * The flush edge's hairline follows the classic
  * `--consent-banner-border-width`, as the card's border does.
@@ -41,7 +46,10 @@
 		);
 		--_consent-scroll-height: var(
 			--consent-drawer-details-height,
-			var(--consent-drawer-panel-height, 400px)
+			var(--consent-drawer-panel-height, none)
+		);
+		--_consent-edge-room: calc(
+			var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px)
 		);
 		--_consent-enter-duration: calc(var(--inth-duration-slow) * 1.4);
 		--_consent-inset: 0px;
@@ -81,6 +89,9 @@
 
 	/* Top mirrors bottom: it slides down and the tag hangs 8px below. */
 	.root[data-placement='drawer-top'] {
+		--_consent-edge-room: calc(
+			var(--inth-space-sm) * 1.5 + env(safe-area-inset-bottom, 0px)
+		);
 		top: 0;
 		bottom: auto;
 	}
@@ -98,6 +109,7 @@
 	.root[data-placement='drawer-end'] {
 		--_consent-gutter: var(--inth-space-lg);
 		--_consent-scroll-height: none;
+		--_consent-edge-room: 0px;
 		--_consent-scroll-padding: var(--inth-space-xs) var(--inth-space-lg)
 			var(--inth-space-md);
 		width: calc(
@@ -370,7 +382,7 @@
 		.root[data-edge-style='inset'][data-placement='drawer-bottom'],
 		.root[data-edge-style='inset'][data-placement='drawer-top'] {
 			--_consent-gutter: var(--inth-space-md);
-			--_consent-scroll-height: var(--consent-drawer-panel-height, 300px);
+			--_consent-scroll-height: var(--consent-drawer-panel-height, none);
 		}
 	}
 
