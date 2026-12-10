@@ -16,7 +16,7 @@ Every platform needs three pieces:
 | --- | --- |
 | The Inth script tag from the [quickstart](/docs/frameworks/html/quickstart#add-the-script-tag) | The shared `<head>` rendered on every page. |
 | Each vendor snippet changed to `type="text/plain"` | Wherever the vendor instructs, removing any active duplicate. |
-| A link to `#inth-preferences` | The shared footer or legal navigation menu. |
+| A `#inth-preferences` link (add `data-inth-privacy-choices` for region-aware label and icon) | The shared footer or legal navigation menu. |
 
 A page missing the tag has no consent state and its vendor scripts run
 unchecked. After publishing, verify pages across every template (home, blog,
@@ -47,10 +47,9 @@ link to `#inth-preferences` in your footer menu.
 
 ## Webflow
 
-Paste the tag in Site settings, Custom code, Head code. Place gated vendor
-snippets there or inside an Embed element, and add `#inth-preferences` to
-your footer component. Publish after each edit; custom code does not run in
-the Designer.
+Install through the official [Inth Webflow App](/docs/consent/guides/webflow) to connect via Webflow OAuth, style the banner in Webflow Designer, and insert a region-aware privacy link (`data-inth-privacy-choices`) in one click.
+
+If you install manually instead, paste the tag in Site settings, Custom code, Head code, place gated vendor snippets there or inside an Embed element, add `<a href="#inth-preferences" data-inth-privacy-choices>Your Privacy Choices</a>` to your footer component, and publish after each edit (custom code does not run in the Designer).
 
 ## Shopify
 

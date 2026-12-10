@@ -46,7 +46,11 @@ export const init = function init(
 	return client;
 };
 
-export { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './client';
+export {
+	ACTION_ATTRIBUTE,
+	PREFERENCES_HASH,
+	PRIVACY_CHOICES_ATTRIBUTE,
+} from './client';
 export type { PageAction } from './client';
 export { getEventDispatcher } from '@inth/sdk-core/events';
 export type {
@@ -81,7 +85,10 @@ export type {
 	ConsentUIOptions,
 	ScriptTagClientOptions,
 } from './consent-client.model';
-export { createPrivacyChoicesLink } from './ui/create-privacy-choices-link';
+export {
+	bindPrivacyChoicesLink,
+	createPrivacyChoicesLink,
+} from './ui/create-privacy-choices-link';
 export type {
 	PrivacyChoicesLinkHandle,
 	PrivacyChoicesLinkOptions,

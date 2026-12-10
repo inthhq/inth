@@ -24,7 +24,7 @@ npx @inth/cli init
   3. Ask me for my Inth project URL. Add `<script src="<projectUrl>/inth.js" defer></script>` to the shared `<head>` rendered by every page.
   4. Find every analytics, marketing and ad script tag across templates. Change each to `<script type="text/plain" data-inth-category="analytics">` (or `marketing`) and remove any duplicate active loaders.
   5. For third-party iframes (YouTube, Google Maps), move `src` to `data-src` and add `data-category`.
-  6. Add `<a href="#inth-preferences">Privacy settings</a>` to the shared footer.
+  6. Add `<a href="#inth-preferences" data-inth-privacy-choices>Your Privacy Choices</a>` to the shared footer (omit `data-inth-privacy-choices` only if the CMS strips custom attributes).
   7. Open the site in a private window with DevTools Network open. Confirm no vendor request fires before consent, rejecting survives a reload, and granting analytics from Privacy settings loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
@@ -74,12 +74,13 @@ Inth sets `src` once allowed and removes it on revocation; see
 
 ## Add a privacy settings link
 
-Add a `#inth-preferences` link to your shared footer:
+Add a `#inth-preferences` link with `data-inth-privacy-choices` to your shared footer so its label, icon, and opt-out action adapt automatically by region:
 
-<include src="../../shared/examples/html/preferences-link.mdx" />
+```html title="index.html"
+<a href="#inth-preferences" data-inth-privacy-choices>Your Privacy Choices</a>
+```
 
-A `data-inth-action="customize"` button works too; see
-[components](/docs/frameworks/html/components).
+If your CMS menu strips custom attributes, use a plain `#inth-preferences` link or a `data-inth-action="customize"` button; see [preferences link](/docs/frameworks/html/components/preferences-link).
 
 ## Check it works
 

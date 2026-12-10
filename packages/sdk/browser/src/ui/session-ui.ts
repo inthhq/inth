@@ -1451,3 +1451,5 @@ export const mountSessionUI = function mountSessionUI(
 		showBanner: showBannerSurface,
 	};
 };
+
+export { attachPrivacyChoicesLinks } from './create-privacy-choices-link';

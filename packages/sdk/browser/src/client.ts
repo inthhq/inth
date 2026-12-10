@@ -19,6 +19,7 @@ import type { BrowserManifestMode } from './transports/manifest';
 export {
 	ACTION_ATTRIBUTE,
 	PREFERENCES_HASH,
+	PRIVACY_CHOICES_ATTRIBUTE,
 } from './create-consent-client-with';
 export type {
 	CreateConsentClientContext,

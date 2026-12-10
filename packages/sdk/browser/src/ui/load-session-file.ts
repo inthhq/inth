@@ -11,13 +11,14 @@ import { appendPartScript } from '../init/part-file';
 import { partSrc, retrySrc } from '../init/part-src';
 import { version as packageVersion } from '../version';
 import type { SessionUILoader } from './mount-client-session-ui';
-import type { mountSessionUI } from './session-ui';
+import type { attachPrivacyChoicesLinks, mountSessionUI } from './session-ui';
 
 /** Global `inth.session.js` publishes its {@link SessionUIFile} on. */
 export const SESSION_UI_KEY = '__inthSessionUI';
 
 /** What `inth.session.js` publishes. @internal */
 export interface SessionUIFile {
+	attachPrivacyChoicesLinks?: typeof attachPrivacyChoicesLinks;
 	mountSessionUI: typeof mountSessionUI;
 	/** The package version the file was built from. */
 	version: string;
