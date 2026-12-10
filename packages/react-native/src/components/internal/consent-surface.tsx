@@ -560,23 +560,41 @@ interface BottomCardProps {
 	readonly branding: ReactNode;
 	readonly layer: ViewStyle;
 	readonly motionStyle: ReturnType<typeof usePromptMotion>['motionStyle'];
+	readonly onRequestClose: (() => void) | undefined;
 	readonly overlay: ViewStyle;
 	readonly sheet: ReactNode;
 }
 
 /**
  * The first layer's bottom card, in its absolute layer over the app. A
- * blocking card dims the app and takes its touches; the card alone leaves the
- * app usable around it.
+ * blocking card renders inside a transparent `Modal` so TalkBack and VoiceOver
+ * stay inside it and cannot reach the app behind the scrim; a non-blocking
+ * card stays inline so the app remains usable around it.
  *
  * @param props - The card and what dresses it.
  * @returns The card's layer.
  */
+/** Orientations allowed on `BottomCard`'s `Modal` so landscape-only iOS apps never crash. */
+const SUPPORTED_MODAL_ORIENTATIONS: (
+	| 'landscape'
+	| 'landscape-left'
+	| 'landscape-right'
+	| 'portrait'
+	| 'portrait-upside-down'
+)[] = [
+	'portrait',
+	'portrait-upside-down',
+	'landscape',
+	'landscape-left',
+	'landscape-right',
+];
+
 const BottomCard = ({
 	blocking,
 	branding,
 	layer,
 	motionStyle,
+	onRequestClose,
 	overlay,
 	sheet,
 }: BottomCardProps): ReactNode => {
@@ -592,17 +610,26 @@ const BottomCard = ({
 		</View>
 	);
 	return blocking ? (
-		<View
-			style={StyleSheet.absoluteFill}
-			testID="inth.first-layer.scrim"
+		<Modal
+			animationType="none"
+			onRequestClose={onRequestClose}
+			statusBarTranslucent
+			supportedOrientations={SUPPORTED_MODAL_ORIENTATIONS}
+			transparent
+			visible
 		>
 			<View
-				accessibilityElementsHidden
-				importantForAccessibility="no-hide-descendants"
-				style={[StyleSheet.absoluteFill, overlay]}
-			/>
-			{card}
-		</View>
+				style={StyleSheet.absoluteFill}
+				testID="inth.first-layer.scrim"
+			>
+				<View
+					accessibilityElementsHidden
+					importantForAccessibility="no-hide-descendants"
+					style={[StyleSheet.absoluteFill, overlay]}
+				/>
+				{card}
+			</View>
+		</Modal>
 	) : (
 		card
 	);
@@ -781,10 +808,11 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 	useAnnounceOnOpen(open, label);
 
 	// A `Modal` already takes the Android back gesture, so asking for it here too
-	// would run the close handler twice.
+	// would run the close handler twice. A blocking bottom card also renders in a
+	// `Modal` so screen readers cannot reach the app behind it.
 	const { containerProps, containerRef, headingRef } = useModalA11y({
 		active: open,
-		hardwareBack: presentation === 'banner',
+		hardwareBack: presentation === 'banner' && !blocking,
 		onRequestClose,
 	});
 
@@ -866,6 +894,7 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 			branding={branding}
 			layer={bannerLayer}
 			motionStyle={motionStyle}
+			onRequestClose={onRequestClose}
 			overlay={parts.overlay}
 			sheet={sheet}
 		/>

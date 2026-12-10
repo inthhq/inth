@@ -1,10 +1,12 @@
 /**
  * Screen-reader containment and initial focus for an open surface.
  *
- * React Native has no DOM focus stack, so a focus trap on device is three real
- * mechanisms rather than one abstraction: `accessibilityViewIsModal` keeps
- * VoiceOver and TalkBack inside the sheet, `setAccessibilityFocus` moves the
- * reader to it when it opens, and `BackHandler` gives Android an exit.
+ * React Native has no DOM focus stack, so a focus trap on device relies on
+ * real platform mechanisms rather than one abstraction: `accessibilityViewIsModal`
+ * hides sibling views from iOS VoiceOver (surfaces that must block the whole app
+ * render in a `Modal` window so both VoiceOver and Android TalkBack stay inside
+ * them), `setAccessibilityFocus` moves the reader to it when it opens, and
+ * `BackHandler` gives Android an exit when not inside a `Modal`.
  * Android keeps an accessible container. On iOS the container must not group its
  * children, or VoiceOver and XCUITest cannot reach the consent controls inside it.
  *
