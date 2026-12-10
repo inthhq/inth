@@ -31,8 +31,8 @@ export const CookieBar = () => {
 			aria-label="Cookie consent"
 		>
 			<p className="cookie-bar__text">
-				We use cookies to measure traffic and improve this site. Choose which
-				ones can run.
+				We use cookies to count visits and test changes. Choose which ones can
+				run.
 			</p>
 			<div className="cookie-bar__actions">
 				<button

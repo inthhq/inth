@@ -1,0 +1,234 @@
+/*
+ * Pigeonpost: the made-up London pigeon courier every docs demo runs on.
+ * Paper ground, slate ink, and one accent: the green of a pigeon's neck.
+ * Type sizes: 13 (small), 15 (body), 20 (wordmark), 30 or 25 (headline).
+ * `.dark` on <html> switches the palette, as a site's theme toggle would.
+ */
+:root {
+	--pp-paper: oklch(0.975 0.008 85);
+	--pp-card: #fff;
+	--pp-ink: oklch(0.25 0.015 250);
+	--pp-ink-soft: oklch(0.47 0.015 250);
+	--pp-rule: rgb(40 44 60 / 0.1);
+	--pp-neck: oklch(0.48 0.08 170);
+	--pp-neck-track: oklch(0.93 0.01 170);
+	--pp-card-shadow:
+		0 0 0 1px var(--pp-rule), 0 1px 2px rgb(40 44 60 / 0.06),
+		0 4px 12px rgb(40 44 60 / 0.05);
+	color-scheme: light;
+}
+
+:root.dark {
+	--pp-paper: oklch(0.2 0.008 250);
+	--pp-card: oklch(0.25 0.01 250);
+	--pp-ink: oklch(0.93 0.008 85);
+	--pp-ink-soft: oklch(0.72 0.01 250);
+	--pp-rule: #343842;
+	--pp-neck: oklch(0.72 0.09 170);
+	--pp-neck-track: oklch(0.32 0.02 170);
+	--pp-card-shadow: 0 0 0 1px var(--pp-rule);
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+/* On body, so Inth's own corner links inherit the site's type too. */
+body {
+	margin: 0;
+	background: var(--pp-paper);
+	color: var(--pp-ink);
+	font:
+		15px/1.55 system-ui,
+		-apple-system,
+		'Segoe UI',
+		sans-serif;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	/* A serif without an italic or bold file shows upright, not faked. */
+	font-synthesis: none;
+}
+
+.pp {
+	min-height: 100vh;
+}
+
+.pp-page {
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+}
+
+.pp-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 14px 32px;
+	border-bottom: 1px solid var(--pp-rule);
+}
+
+.pp-header-end {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+}
+
+.pp-wordmark {
+	font-family: ui-serif, 'New York', Georgia, serif;
+	font-size: 20px;
+	font-style: italic;
+	letter-spacing: -0.01em;
+}
+
+.pp-link {
+	min-height: 40px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--pp-ink-soft);
+	font: inherit;
+	font-size: 13px;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
+	text-underline-offset: 3px;
+	cursor: pointer;
+	transition: color 150ms ease-out;
+}
+
+.pp-link:hover {
+	color: var(--pp-ink);
+	text-decoration-color: currentColor;
+}
+
+.pp-link:focus-visible,
+.pp-select:focus-visible {
+	outline: 2px solid var(--pp-ink);
+	outline-offset: 3px;
+	border-radius: 2px;
+}
+
+.pp-select {
+	min-height: 32px;
+	padding: 0 8px;
+	border: 1px solid var(--pp-rule);
+	border-radius: 6px;
+	background: var(--pp-card);
+	color: var(--pp-ink);
+	font: inherit;
+	font-size: 13px;
+}
+
+.pp-main {
+	flex: 1;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 264px;
+	align-items: start;
+	gap: 32px;
+	padding: 28px 32px;
+}
+
+.pp-intro h1 {
+	margin: 0 0 12px;
+	max-width: 18ch;
+	font-family: ui-serif, 'New York', Georgia, serif;
+	font-size: 30px;
+	font-weight: 400;
+	line-height: 1.12;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+}
+
+.pp-intro p {
+	margin: 0 0 12px;
+	max-width: 46ch;
+	color: var(--pp-ink-soft);
+	text-wrap: pretty;
+}
+
+.pp-intro .pp-rates {
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	color: var(--pp-ink);
+}
+
+.pp-card {
+	border-radius: 10px;
+	background: var(--pp-card);
+	box-shadow: var(--pp-card-shadow);
+	font-size: 13px;
+}
+
+.pp-card p {
+	margin: 0;
+}
+
+.pp-muted {
+	color: var(--pp-ink-soft);
+}
+
+.pp-nums {
+	font-variant-numeric: tabular-nums;
+}
+
+.pp-track {
+	padding: 16px;
+}
+
+.pp-track-ref {
+	color: var(--pp-ink-soft);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.02em;
+}
+
+.pp-track-status {
+	margin-top: 2px !important;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.pp-track-bar {
+	display: block;
+	width: 100%;
+	height: 4px;
+	margin: 14px 0 8px;
+	border: 0;
+	border-radius: 2px;
+	background: var(--pp-neck-track);
+	color: var(--pp-neck);
+	overflow: hidden;
+	appearance: none;
+}
+
+.pp-track-bar::-webkit-progress-bar {
+	background: var(--pp-neck-track);
+}
+
+.pp-track-bar::-webkit-progress-value {
+	border-radius: 2px;
+	background: var(--pp-neck);
+}
+
+.pp-track-bar::-moz-progress-bar {
+	border-radius: 2px;
+	background: var(--pp-neck);
+}
+
+@media (max-width: 600px) {
+	.pp-header {
+		padding-inline: 16px;
+	}
+
+	.pp-main {
+		grid-template-columns: 1fr;
+		gap: 20px;
+		padding: 20px 16px;
+	}
+
+	.pp-intro h1 {
+		font-size: 25px;
+	}
+}
