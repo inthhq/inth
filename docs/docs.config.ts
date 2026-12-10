@@ -8,7 +8,6 @@ const pages = [
   "commands",
   "automation",
   "mcp",
-  "mobile",
   "documents",
   "skills",
   "global-flags",

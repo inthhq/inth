@@ -30,6 +30,7 @@ import {
   dependencyNames,
   detectFramework,
   detectPackageManager,
+  isMobileFramework,
   CODING_AGENTS,
   hostedProject,
   LOCKFILE_NAMES,
@@ -38,6 +39,7 @@ import {
 import type {
   ApiProject,
   CodingAgent,
+  InitFramework,
   PackageManifest,
   SetupOptions,
   SetupProduct,
@@ -63,6 +65,7 @@ import {
   publicGenerationPlan,
   runGenerationWorkflow,
 } from "./c15t-generation.ts";
+import { detectMobileProject } from "./mobile/detect.ts";
 import type { NativeApi } from "./native-api.ts";
 import { invalidResponse } from "./native-protocol.ts";
 import type { NativeContext } from "./native-state.ts";
@@ -111,6 +114,11 @@ const choice = (id: string, name: string): Organization => ({
   role: "",
   slug: id,
 });
+
+const asBoilerplateFramework = (
+  framework: InitFramework | undefined
+): BoilerplateFramework | undefined =>
+  framework && !isMobileFramework(framework) ? framework : undefined;
 
 const readManifest = (directory: string): PackageManifest | undefined => {
   const file = join(directory, "package.json");
@@ -625,7 +633,7 @@ class Setup {
   async framework(
     detected: BoilerplateFramework | undefined
   ): Promise<BoilerplateFramework> {
-    const requested = this.setup.framework ?? detected;
+    const requested = asBoilerplateFramework(this.setup.framework) ?? detected;
     if (requested) {
       return requested;
     }
@@ -777,6 +785,27 @@ const requireManifest = (
   return manifest;
 };
 
+const detectMobileFramework = (cwd: string): InitFramework | undefined => {
+  const mobile = detectMobileProject(cwd);
+  if (!mobile) {
+    return undefined;
+  }
+  if (
+    mobile.kind === "expo" ||
+    mobile.kind === "react-native" ||
+    mobile.kind === "nitro-ui"
+  ) {
+    return mobile.kind;
+  }
+  if (mobile.platforms.includes("ios")) {
+    return "swift";
+  }
+  if (mobile.platforms.includes("android")) {
+    return "android";
+  }
+  return undefined;
+};
+
 const scaffoldFramework = (
   manifest: PackageManifest | undefined,
   cwd: string
@@ -786,6 +815,12 @@ const scaffoldFramework = (
   }
   return existsSync(join(cwd, "index.html")) ? "html" : undefined;
 };
+
+const detectInitFramework = (
+  manifest: PackageManifest | undefined,
+  cwd: string
+): InitFramework | undefined =>
+  detectMobileFramework(cwd) ?? scaffoldFramework(manifest, cwd);
 
 const canScaffold = (
   manifest: PackageManifest | undefined,
@@ -867,14 +902,14 @@ const requireSetupOptions = (
 const agentSetupPlan = (
   product: SetupProduct,
   projectUrl: string,
-  framework: BoilerplateFramework | undefined,
+  framework: InitFramework | undefined,
   sandbox?: InthAgentSandboxInfo
 ): { prompt: string } =>
   product.command === "init"
     ? createInthAgentSetupPlan({ framework, projectUrl, sandbox })
     : createAgentSetupPlan({
         backendURL: projectUrl,
-        framework,
+        framework: asBoilerplateFramework(framework),
         mode: "hosted",
       });
 
@@ -1005,7 +1040,7 @@ const runAnonymousSetup = async (input: {
   agents: CodingAgent[];
   apiOrigin: string;
   cwd: string;
-  detected: BoilerplateFramework | undefined;
+  detected: InitFramework | undefined;
   flags: SetupFlags;
   manifest: PackageManifest | undefined;
   options: CliArguments;
@@ -1134,7 +1169,7 @@ const resolveSetupOrganizationOrAnonymous = async (input: {
   apiOrigin: string | undefined;
   context: NativeContext;
   cwd: string;
-  detected: BoilerplateFramework | undefined;
+  detected: InitFramework | undefined;
   flags: SetupFlags;
   manifest: PackageManifest | undefined;
   options: CliArguments;
@@ -1200,7 +1235,7 @@ const finishAgentOrPromptSetup = async (input: {
   agents: CodingAgent[];
   backendURL: string;
   cwd: string;
-  detected: BoilerplateFramework | undefined;
+  detected: InitFramework | undefined;
   json: boolean;
   product: SetupProduct;
   project: { backendUrl: string; id: string; name: string };
@@ -1244,7 +1279,7 @@ const finishScaffoldSetup = async (input: {
   action: string;
   backendURL: string;
   cwd: string;
-  detected: BoilerplateFramework | undefined;
+  detected: InitFramework | undefined;
   flags: SetupFlags;
   json: boolean;
   manifest: PackageManifest | undefined;
@@ -1256,7 +1291,8 @@ const finishScaffoldSetup = async (input: {
   summary: { backendUrl: string; id: string; name: string };
 }): Promise<void> => {
   const framework =
-    input.scaffold?.framework ?? (await input.setup.framework(input.detected));
+    input.scaffold?.framework ??
+    (await input.setup.framework(asBoilerplateFramework(input.detected)));
   const manager = detectPackageManager(
     input.manifest?.packageManager,
     nearestLockfiles(input.cwd)
@@ -1338,7 +1374,11 @@ export const runSetup = async (
   );
   const cwd = process.cwd();
   const manifest = readManifest(cwd);
-  const detected = flags.framework ?? scaffoldFramework(manifest, cwd);
+  const detected =
+    flags.framework ??
+    (product.command === "init"
+      ? detectInitFramework(manifest, cwd)
+      : scaffoldFramework(manifest, cwd));
   const agents = installedAgents();
 
   const activeOrganization = await resolveSetupOrganizationOrAnonymous({
@@ -1381,9 +1421,10 @@ export const runSetup = async (
     manifest,
     cwd
   );
+  const scaffoldTarget = asBoilerplateFramework(detected);
   const action = await setup.action(
     agents,
-    product.command !== "init" && canScaffold(manifest, detected)
+    product.command !== "init" && canScaffold(manifest, scaffoldTarget)
   );
   if (product.command === "init" && flags.dryRun) {
     const plan = agentSetupPlan(
@@ -1411,10 +1452,10 @@ export const runSetup = async (
     action === "agent" ? await setup.agent(agents) : undefined;
   let scaffold: ScaffoldCheck | undefined;
   if (action === "scaffold") {
-    requireScaffoldApp(manifest, detected, product);
+    requireScaffoldApp(manifest, scaffoldTarget, product);
     scaffold = await setup.prepareScaffold(
       cwd,
-      detected,
+      scaffoldTarget,
       selection,
       !skipInstall,
       signal

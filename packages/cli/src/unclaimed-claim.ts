@@ -12,7 +12,7 @@ import {
 // eslint-disable-next-line unicorn/import-style -- Scriptc requires named node:path imports.
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
-import type { BoilerplateFramework } from "../vendor/inth-setup/generate/index.ts";
+import type { InitFramework } from "./c15t.ts";
 import { CliError } from "./cli-error.ts";
 
 export const CLAIM_BREADCRUMB_RELATIVE_PATH = ".inth/claim.json";
@@ -75,7 +75,7 @@ export interface ClaimProjectResult {
 
 /** Public project-URL env var expected by each framework adapter. */
 export const frameworkProjectUrlEnvVar = (
-  framework: BoilerplateFramework | undefined
+  framework: InitFramework | undefined
 ): string | null => {
   switch (framework) {
     case "next-app":

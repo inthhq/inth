@@ -9,10 +9,10 @@ Add a native consent prompt and Privacy settings entry to a SwiftUI app with one
 
 ## Set up with the CLI
 
-Run `npx @inth/cli mobile setup` at your app root to generate starter consent files wired to your Inth project URL and privacy policy URL.
+Run `npx @inth/cli init` at your app root to connect an Inth project (or start a temporary 72-hour sandbox) and launch your coding agent with the Swift setup prompt.
 
 ```sh
-npx @inth/cli mobile setup --backend-url https://your-project.inth.app --privacy-policy-url https://your-app.example/privacy
+npx @inth/cli init
 ```
 
 **Add Inth consent to this Swift app**

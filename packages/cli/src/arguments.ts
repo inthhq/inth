@@ -6,8 +6,6 @@ import { COMMAND_METADATA, OPTION_METADATA } from "./command-metadata.ts";
 import { parseDocumentArguments } from "./document.ts";
 import type { DocumentHashArguments } from "./document.ts";
 import { parseMcpOmitTools, parseMcpToolsets } from "./mcp-clients.ts";
-import { parseMobileArguments } from "./mobile.ts";
-import type { MobileSetupArguments } from "./mobile.ts";
 import type { CodemodOptions } from "./native/c15t-codemods/command.ts";
 import { terminalText } from "./organizations.ts";
 import {
@@ -42,8 +40,6 @@ export interface CliArguments {
   setup?: SetupOptions;
   // Set for `inth c15t codemods`, which runs without sign-in or a project.
   c15tCodemods?: CodemodOptions;
-  // Set for `inth mobile setup`, which runs without sign-in.
-  mobile?: MobileSetupArguments;
   document?: DocumentHashArguments;
 }
 
@@ -511,14 +507,6 @@ const parseSubcommand = (
   if (arg === "skills") {
     result.command = "skills";
     parseSkillsArguments(result, rest);
-    return true;
-  }
-  if (arg === "mobile") {
-    result.command = "mobile";
-    result.mobile = parseMobileArguments(result, [
-      ...leadingOptions(result),
-      ...rest,
-    ]);
     return true;
   }
   if (arg === "document") {
