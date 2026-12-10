@@ -56,7 +56,7 @@ Scoped rules like `[data-testid='consent-banner-root'] { --inth-primary: #2f6f4e
 
 ## Policy appearance fallback
 
-A resolved policy can carry its own fallback appearance: light and dark palettes (`surface`, `text`, `textMuted`, `border`, and `button`), banner and button corner radii, a default button style (`filled`, `outlined`, or `ghost`), and button emphasis (`equal` or `accept`). You can set these once in the Dashboard and override them per region.
+A resolved policy can carry its own fallback appearance: light and dark palettes (`surface`, `text`, `textMuted`, `border`, and `button`), banner and button corner radii, a default button style (`filled`, `outlined`, or `ghost`), and button emphasis (`equal` or `accept`). You can set these once in the Dashboard and override them per region. A palette also sets `--inth-surface-hover`, the footer band and row hover color, to a 3% step from its `surface` toward its `text`.
 
 Under the policies session, Customize comes first and Reject and Accept follow the policy's button style across both `ConsentBanner` and `IABConsentBanner`. Customize stays the quiet button (outlined, or ghost beside ghost buttons), and with `accept` emphasis Reject is drawn quiet too. Host `layout` overrides are ignored.
 
