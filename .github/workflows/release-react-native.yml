@@ -2,8 +2,12 @@ name: Release React Native
 
 # Publishes @inth/react-native to npm with npm trusted publishing, then tags
 # react-native@<version> and creates a GitHub release. Never creates a bare
-# version tag: SwiftPM reads those as Swift releases. Runbook:
-# packages/sdk/docs/internal/mobile-releases.md.
+# version tag: SwiftPM reads those as Swift releases.
+#
+# Runs automatically on push to main in inthhq/inth whenever a Tegami mobile
+# publish lock is pending (waiting for Maven Central to serve com.inth:* before
+# publishing to npm), or manually via workflow_dispatch.
+# Runbook: packages/sdk/docs/internal/mobile-releases.md.
 #
 # tools/ci/release-guard.ts stops the publish job before it installs anything
 # until the REACT_NATIVE_RELEASE_ENABLED repository variable is "true".
@@ -11,13 +15,15 @@ name: Release React Native
 # Keep this file name: npm trusted publishing for @inth/react-native names
 # release-react-native.yml, so a rename makes npm reject the publish.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       dist_tag:
         description: npm dist-tag to publish under (alpha or latest)
         required: true
         type: choice
-        default: alpha
+        default: latest
         options:
           - alpha
           - latest
@@ -29,8 +35,75 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
+  status:
+    name: Check for a pending React Native release
     if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      dist_tag: ${{ steps.check.outputs.dist_tag }}
+      publish: ${{ steps.check.outputs.publish }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+      - name: Check pending mobile publish lock, Android release, and npm version
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DIST_TAG: ${{ inputs.dist_tag }}
+          RELEASE_ENABLED: ${{ vars.REACT_NATIVE_RELEASE_ENABLED }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync('packages/react-native/package.json', 'utf8')).version")"
+          if [[ ! "${VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid @inth/react-native version: ${VERSION}"
+            exit 1
+          fi
+          DIST_TAG="${INPUT_DIST_TAG}"
+          if [[ -z "${DIST_TAG}" ]]; then
+            if [[ "${VERSION}" == *-* ]]; then
+              DIST_TAG="alpha"
+            else
+              DIST_TAG="latest"
+            fi
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "dist_tag=${DIST_TAG}" >> "${GITHUB_OUTPUT}"
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "publish=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [[ "${RELEASE_ENABLED}" != "true" ]]; then
+            echo "REACT_NATIVE_RELEASE_ENABLED is not true; skipping automatic publish."
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [[ "${VERSION}" == "0.0.0" || ! -f ".tegami/react-native/publish-lock.yaml" ]]; then
+            echo "No pending mobile publish lock; skipping."
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if npm view "@inth/react-native@${VERSION}" version >/dev/null 2>&1 && git rev-parse --verify "refs/tags/react-native@${VERSION}^{commit}" >/dev/null 2>&1; then
+            echo "@inth/react-native@${VERSION} is already published and tagged; skipping."
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          echo "Pending React Native release react-native@${VERSION} (${DIST_TAG}) detected."
+          echo "publish=true" >> "${GITHUB_OUTPUT}"
+
+  verify:
+    needs: status
+    if: needs.status.outputs.publish == 'true'
     uses: ./.github/workflows/ci.yml
     with:
       products: react-native
@@ -41,13 +114,13 @@ jobs:
 
   publish:
     name: Publish React Native
-    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [status, verify]
+    if: needs.status.outputs.publish == 'true'
     # npm trusted publishing requires a GitHub-hosted runner. The package's
     # trusted publisher names this environment, which only main can use.
     environment: npm-mobile
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       # The react-native@<version> tag and GitHub release.
       contents: write
@@ -71,7 +144,7 @@ jobs:
       - name: Read package version and validate dist-tag
         id: meta
         env:
-          DIST_TAG: ${{ inputs.dist_tag }}
+          DIST_TAG: ${{ needs.status.outputs.dist_tag }}
         run: |
           set -euo pipefail
           case "${DIST_TAG}" in
@@ -92,6 +165,26 @@ jobs:
           fi
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
           echo "tag=react-native@${VERSION}" >> "${GITHUB_OUTPUT}"
+      - name: Wait for Maven Central artifacts to resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PACKAGE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            exit 0
+          fi
+          pom_url="https://repo1.maven.org/maven2/com/inth/inth-consent-ui/${PACKAGE_VERSION}/inth-consent-ui-${PACKAGE_VERSION}.pom"
+          for attempt in $(seq 1 90); do
+            if curl -fsI "${pom_url}" >/dev/null 2>&1; then
+              echo "Maven Central serves com.inth:inth-consent-ui:${PACKAGE_VERSION}."
+              exit 0
+            fi
+            echo "Waiting for Maven Central CDN (${attempt}/90): ${pom_url}"
+            sleep 30
+          done
+          echo "::error::Timed out waiting for ${pom_url} on Maven Central."
+          exit 1
       - uses: ./.github/actions/setup-sdk
       - name: Build @inth/react-native and its docs
         run: pnpm turbo run build build:docs --concurrency=4 --filter=./packages/react-native
@@ -102,7 +195,7 @@ jobs:
           pnpm --dir packages/react-native pack --pack-destination "${RUNNER_TEMP}/react-native-pack"
       - name: Publish @inth/react-native with provenance
         env:
-          DIST_TAG: ${{ inputs.dist_tag }}
+          DIST_TAG: ${{ needs.status.outputs.dist_tag }}
           NPM_CONFIG_PROVENANCE: "true"
           PACKAGE_VERSION: ${{ steps.meta.outputs.version }}
           pnpm_config_ignore_scripts: "true"
