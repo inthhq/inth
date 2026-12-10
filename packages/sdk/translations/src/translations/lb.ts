@@ -92,11 +92,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'All akzeptéieren',
+			alwaysOn: 'Ëmmer un',
 			clearSelection: 'Läschen',
 			customPartner: 'Benotzerdefinéierte Partner net am IAB registréiert',
 			customize: 'Upassen',
+			loadError: "D'Astellunge konnten net geluede ginn.",
 			loading: 'Lueden...',
 			rejectAll: 'All refuséieren',
+			retry: 'Nach eng Kéier probéieren',
 			saveSettings: 'Astellunge späicheren',
 			showingSelectedVendor: 'Gewielten Ubider gëtt ugewisen',
 		},
@@ -139,18 +142,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google-Ubidder fir Reklammtechnologie',
 				adTechProvidersNotice:
 					'Google schafft ausserhalb vum IAB-Framework mat dësen Ubidder fir Reklammtechnologie zesummen. Är Zoustëmmung erreecht en Ubidder nëmmen, wann Dir en aktivéiert an och d’Späichere vun Informatiounen op Ärem Apparat a personaliséiert Reklammen erlaabt.',
+				consentFor: 'Zoustëmmung fir {name}',
 				customVendorsHeading: 'Benotzerdefinéiert Partner',
 				customVendorsNotice:
 					'Dëst si benotzerdefinéiert Partner déi net am IAB Transparency & Consent Framework (TCF) registréiert sinn. Si veraarbechten Daten op Basis vun Ärer Zoustëmmung a kënnen aner Dateschutzpraktiken hunn wéi IAB-registréiert Ubidder.',
 				dataCategories: 'Datekategorien',
+				dataCategoryFallback: 'Datekategorie {id}',
 				features: 'Fonctiounen',
 				iabVendorsHeading: 'IAB registréiert Ubidder',
 				iabVendorsNotice:
 					'Dës Partner sinn am IAB Transparency & Consent Framework (TCF) registréiert, en Industriestandard fir d’Gestioun vun der Zoustëmmung',
 				legitimateInterest: 'Ber. Interessi',
 				maxAge: 'Max Alter: {days}d',
+				noVendorsFound:
+					'Keng Ubidder fonnt, déi mat „{searchTerm}“ iwwereneestëmmen',
 				nonCookieAccess: 'Net-Cookie-Zougang',
 				privacyPolicy: 'Dateschutzrichtlinn',
+				purposeFallback: 'Zweck {id}',
 				purposes: 'Zwecker',
 				requiredNotice:
 					'Erfuerderlech fir d’Funktionalitéit vum Site, kann net desaktivéiert ginn',

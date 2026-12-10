@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'سب قبول کریں',
+			alwaysOn: 'ہمیشہ آن',
 			clearSelection: 'صاف کریں',
 			customPartner: 'حسبِ ضرورت شراکت دار جو IAB کے ساتھ رجسٹرڈ نہیں',
 			customize: 'حسبِ ضرورت بنائیں',
+			loadError: 'ترجیحات لوڈ نہیں ہو سکیں۔',
 			loading: 'لوڈ ہو رہا ہے...',
 			rejectAll: 'سب مسترد کریں',
+			retry: 'دوبارہ کوشش کریں',
 			saveSettings: 'ترتیبات محفوظ کریں',
 			showingSelectedVendor: 'منتخب وینڈر دکھایا جا رہا ہے',
 		},
@@ -140,10 +143,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google کے اشتہاری ٹیکنالوجی فراہم کنندگان',
 				adTechProvidersNotice:
 					'Google ان اشتہاری ٹیکنالوجی فراہم کنندگان کے ساتھ IAB فریم ورک سے باہر کام کرتا ہے۔ آپ کی رضامندی کسی فراہم کنندہ تک صرف اسی صورت میں پہنچتی ہے جب آپ اسے آن کریں اور ساتھ ہی آلے پر ذخیرہ کاری اور ذاتی نوعیت کے اشتہارات کی اجازت بھی دیں۔',
+				consentFor: '{name} کے لیے رضامندی',
 				customVendorsHeading: 'حسبِ ضرورت شراکت دار',
 				customVendorsNotice:
 					'یہ حسبِ ضرورت شراکت دار ہیں جو IAB شفافیت و رضامندی فریم ورک (TCF) کے ساتھ رجسٹرڈ نہیں ہیں۔ یہ آپ کی رضامندی کی بنیاد پر ڈیٹا پر کارروائی کرتے ہیں اور ان کے رازداری کے طریقے IAB میں رجسٹرڈ وینڈرز سے مختلف ہو سکتے ہیں۔',
 				dataCategories: 'ڈیٹا کے زمرے',
+				dataCategoryFallback: 'ڈیٹا کا زمرہ {id}',
 				features: 'خصوصیات',
 				iabVendorsHeading: 'IAB میں رجسٹرڈ وینڈرز',
 				iabVendorsNotice:
@@ -157,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'شراکت دار',
 				partnerSingular: 'شراکت دار',
 				privacyPolicy: 'رازداری کی پالیسی',
+				purposeFallback: 'مقصد {id}',
 				purposes: 'مقاصد',
 				requiredNotice:
 					'سائٹ کی فعالیت کے لیے ضروری، غیر فعال نہیں کیا جا سکتا',

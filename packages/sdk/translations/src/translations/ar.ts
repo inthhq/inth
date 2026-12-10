@@ -92,11 +92,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'قبول الكل',
+			alwaysOn: 'مفعّلة دائمًا',
 			clearSelection: 'مسح',
 			customPartner: 'شريك مخصّص غير مسجّل لدى IAB',
 			customize: 'تخصيص',
+			loadError: 'تعذّر تحميل التفضيلات.',
 			loading: 'جارٍ التحميل...',
 			rejectAll: 'رفض الكل',
+			retry: 'إعادة المحاولة',
 			saveSettings: 'حفظ الإعدادات',
 			showingSelectedVendor: 'عرض المورّد المحدد',
 		},
@@ -139,10 +142,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'مزوّدو تقنيات الإعلان لدى Google',
 				adTechProvidersNotice:
 					'تتعامل Google مع مزوّدي تقنيات الإعلان هؤلاء خارج إطار IAB. ولا تصل موافقتك إلى أي مزوّد إلا إذا فعّلته وسمحت أيضًا بالتخزين على الجهاز والإعلانات المخصّصة.',
+				consentFor: 'الموافقة على {name}',
 				customVendorsHeading: 'الشركاء المخصّصون',
 				customVendorsNotice:
 					'هؤلاء شركاء مخصّصون غير مسجّلين في إطار الشفافية والموافقة (TCF) التابع لـ IAB. وهم يعالجون البيانات بناءً على موافقتك، وقد تختلف ممارساتهم المتعلقة بالخصوصية عن ممارسات المورّدين المسجّلين لدى IAB.',
 				dataCategories: 'فئات البيانات',
+				dataCategoryFallback: 'فئة البيانات {id}',
 				features: 'الميزات',
 				iabVendorsHeading: 'المورّدون المسجّلون لدى IAB',
 				iabVendorsNotice:
@@ -156,6 +161,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'شركاء',
 				partnerSingular: 'شريك',
 				privacyPolicy: 'سياسة الخصوصية',
+				purposeFallback: 'الغرض {id}',
 				purposes: 'الأغراض',
 				requiredNotice: 'مطلوب لتشغيل الموقع، ولا يمكن تعطيله',
 				retainedDays: 'مدة الاحتفاظ (بالأيام): {days}',

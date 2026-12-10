@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Aċċetta kollox',
+			alwaysOn: 'Dejjem mixgħul',
 			clearSelection: 'Ikklerja',
 			customPartner: 'Sieħeb personalizzat mhux reġistrat mal-IAB',
 			customize: 'Personalizza',
+			loadError: 'Ma setgħux jitgħabbew il-preferenzi.',
 			loading: 'Qed jillowdja...',
 			rejectAll: 'Irrifjuta kollox',
+			retry: 'Erġa’ pprova',
 			saveSettings: 'Issejvja s-settings',
 			showingSelectedVendor: 'Qed jintwera l-bejjiegħ magħżul',
 		},
@@ -141,18 +144,22 @@ export const translations: CompleteTranslations = {
 					'Fornituri tat-Teknoloġija tar-Reklamar ta’ Google',
 				adTechProvidersNotice:
 					'Google jaħdem ma’ dawn il-fornituri tat-teknoloġija tar-reklamar barra mill-qafas tal-IAB. Il-kunsens tiegħek jasal għand fornitur biss jekk tixgħelu u tippermetti wkoll il-ħżin ta’ informazzjoni fuq l-apparat tiegħek u r-reklamar personalizzat.',
+				consentFor: 'Kunsens għal {name}',
 				customVendorsHeading: 'Sħab Personalizzati',
 				customVendorsNotice:
 					'Dawn huma sħab personalizzati mhux reġistrati mal-IAB Transparency & Consent Framework (TCF). Huma jipproċessaw id-data abbażi tal-kunsens tiegħek u jista’ jkollhom prattiki ta’ privatezza differenti minn bejjiegħa reġistrati fl-IAB.',
 				dataCategories: 'Kategoriji tad-Data',
+				dataCategoryFallback: 'Kategorija tad-Data {id}',
 				features: 'Karatteristiċi',
 				iabVendorsHeading: 'Bejjiegħa Reġistrati fl-IAB',
 				iabVendorsNotice:
 					'Dawn is-sħab huma reġistrati mal-IAB Transparency & Consent Framework (TCF), standard tal-industrija għall-immaniġġjar tal-kunsens',
 				legitimateInterest: 'Int. Leġittimu',
 				maxAge: 'Età Massima: {days}j',
+				noVendorsFound: 'Ma nstab l-ebda bejjiegħ li jaqbel ma’ "{searchTerm}"',
 				nonCookieAccess: 'Aċċess Mhux tal-Cookie',
 				privacyPolicy: 'Politika tal-Privatezza',
+				purposeFallback: 'Għan {id}',
 				purposes: 'Għanijiet',
 				requiredNotice:
 					'Meħtieġ għall-funzjonalità tas-sit, ma jistax jiġi diżattivat',

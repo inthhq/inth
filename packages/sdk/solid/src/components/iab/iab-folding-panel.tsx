@@ -122,9 +122,9 @@ const PurposesTab: Component<{
 						type="button"
 					>
 						<span>
-							{`${copy().specialPurposes?.title ?? 'Essential functions'} (${
+							{`${copy().specialPurposes.title} (${
 								props.rows.essentialRows.length
-							}) · Always on`}
+							}) · ${panel.copy().common.alwaysOn}`}
 						</span>
 						<ChevronIcon
 							class={panel.cls(iabStyles.chevron)}

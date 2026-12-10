@@ -161,16 +161,20 @@ export const buildPurposeNames = (
 const PurposeRowTrailing = ({
 	row,
 	checked,
+	alwaysOnLabel,
 	noStyle,
 	onToggleConsent,
 }: {
 	row: HeadlessIABDisplayRow;
 	checked: boolean;
+	alwaysOnLabel: string;
 	noStyle?: boolean;
 	onToggleConsent?: (next: boolean) => void;
 }) => {
 	if (row.locked) {
-		return <span className={cx(noStyle, iabStyles.alwaysOn)}>Always on</span>;
+		return (
+			<span className={cx(noStyle, iabStyles.alwaysOn)}>{alwaysOnLabel}</span>
+		);
 	}
 	if (row.toggle !== 'none' && row.hasConsentBasis && onToggleConsent) {
 		return (
@@ -359,7 +363,10 @@ const PurposePartnerList = ({
 								</a>
 								{row.locked ? null : (
 									<Switch.Root
-										aria-label={`Consent for ${provider.name}`}
+										aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
+											'{name}',
+											provider.name
+										)}
 										checked={adTechProviderConsents[providerKey] ?? false}
 										noStyle={noStyle}
 										onCheckedChange={(next) =>
@@ -435,6 +442,7 @@ const PurposeRow = ({
 					</span>
 				</button>
 				<PurposeRowTrailing
+					alwaysOnLabel={iabT.common.alwaysOn}
 					checked={checked}
 					noStyle={noStyle}
 					onToggleConsent={onToggleConsent}
@@ -746,9 +754,8 @@ const PurposesTabPanel = ({
 						type="button"
 					>
 						<span>
-							{iabT.preferenceCenter.specialPurposes?.title ??
-								'Essential functions'}{' '}
-							({displayModel.essentialRows.length}) · Always on
+							{iabT.preferenceCenter.specialPurposes.title} (
+							{displayModel.essentialRows.length}) · {iabT.common.alwaysOn}
 						</span>
 						<ChevronIcon
 							className={cx(noStyle, iabStyles.chevron)}
@@ -933,7 +940,10 @@ const VendorItemRow = ({
 				</button>
 				{hasConsent ? (
 					<Switch.Root
-						aria-label={`Consent for ${vendor.name}`}
+						aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
+							'{name}',
+							vendor.name
+						)}
 						checked={consented}
 						noStyle={noStyle}
 						onCheckedChange={(next) =>
@@ -1034,7 +1044,11 @@ const VendorItemRow = ({
 											standardRetentionDays;
 										return (
 											<li key={pid}>
-												{purposeNames[pid] ?? `Purpose ${pid}`}
+												{purposeNames[pid] ??
+													iabT.preferenceCenter.vendorList.purposeFallback.replace(
+														'{id}',
+														String(pid)
+													)}
 												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
 											</li>
 										);
@@ -1056,7 +1070,11 @@ const VendorItemRow = ({
 											standardRetentionDays;
 										return (
 											<li key={pid}>
-												{purposeNames[pid] ?? `Purpose ${pid}`}
+												{purposeNames[pid] ??
+													iabT.preferenceCenter.vendorList.purposeFallback.replace(
+														'{id}',
+														String(pid)
+													)}
 												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
 											</li>
 										);
@@ -1079,7 +1097,11 @@ const VendorItemRow = ({
 												key={catId}
 												title={category?.description}
 											>
-												{category?.name ?? `Data Category ${catId}`}
+												{category?.name ??
+													iabT.preferenceCenter.vendorList.dataCategoryFallback.replace(
+														'{id}',
+														String(catId)
+													)}
 											</li>
 										);
 									})}
@@ -1190,7 +1212,10 @@ const AdTechProviderRow = ({
 				/>
 			</div>
 			<Switch.Root
-				aria-label={`Consent for ${provider.name}`}
+				aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
+					'{name}',
+					provider.name
+				)}
 				checked={consented}
 				noStyle={noStyle}
 				onCheckedChange={onToggle}
@@ -1301,7 +1326,10 @@ const VendorsTabPanel = ({
 			{filteredCount === 0 ? (
 				<div className={cx(noStyle, expandStyles.group, iabStyles.groupReset)}>
 					<p className={cx(noStyle, iabStyles.emptyState)}>
-						No matching partners
+						{iabT.preferenceCenter.vendorList.noVendorsFound.replace(
+							'{searchTerm}',
+							query
+						)}
 					</p>
 				</div>
 			) : (

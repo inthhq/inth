@@ -91,11 +91,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'ಎಲ್ಲವನ್ನೂ ಸ್ವೀಕರಿಸಿ',
+			alwaysOn: 'ಯಾವಾಗಲೂ ಆನ್',
 			clearSelection: 'ತೆರವುಗೊಳಿಸಿ',
 			customPartner: 'IAB ಯಲ್ಲಿ ನೋಂದಾಯಿಸದ ಕಸ್ಟಮ್ ಪಾಲುದಾರ',
 			customize: 'ಕಸ್ಟಮೈಸ್ ಮಾಡಿ',
+			loadError: 'ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
 			loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ...',
 			rejectAll: 'ಎಲ್ಲವನ್ನೂ ತಿರಸ್ಕರಿಸಿ',
+			retry: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
 			saveSettings: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಿ',
 			showingSelectedVendor: 'ಆಯ್ಕೆ ಮಾಡಿದ ಮಾರಾಟಗಾರರನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ',
 		},
@@ -137,10 +140,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google ಜಾಹೀರಾತು ತಂತ್ರಜ್ಞಾನ ಪೂರೈಕೆದಾರರು',
 				adTechProvidersNotice:
 					'Google ಈ ಜಾಹೀರಾತು ತಂತ್ರಜ್ಞಾನ ಪೂರೈಕೆದಾರರೊಂದಿಗೆ IAB ಚೌಕಟ್ಟಿನ ಹೊರಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ನೀವು ಒಬ್ಬ ಪೂರೈಕೆದಾರರನ್ನು ಆನ್ ಮಾಡಿ, ಸಾಧನ ಸಂಗ್ರಹಣೆ ಮತ್ತು ವೈಯಕ್ತೀಕರಿಸಿದ ಜಾಹೀರಾತುಗಳನ್ನು ಸಹ ಅನುಮತಿಸಿದರೆ ಮಾತ್ರ ನಿಮ್ಮ ಸಮ್ಮತಿ ಆ ಪೂರೈಕೆದಾರರನ್ನು ತಲುಪುತ್ತದೆ.',
+				consentFor: '{name} ಗಾಗಿ ಸಮ್ಮತಿ',
 				customVendorsHeading: 'ಕಸ್ಟಮ್ ಪಾಲುದಾರರು',
 				customVendorsNotice:
 					'ಇವರು IAB ಪಾರದರ್ಶಕತೆ ಮತ್ತು ಸಮ್ಮತಿ ಚೌಕಟ್ಟಿನಲ್ಲಿ (TCF) ನೋಂದಾಯಿಸದ ಕಸ್ಟಮ್ ಪಾಲುದಾರರು. ಇವರು ನಿಮ್ಮ ಸಮ್ಮತಿಯ ಆಧಾರದ ಮೇಲೆ ಡೇಟಾವನ್ನು ಪ್ರಕ್ರಿಯೆಗೊಳಿಸುತ್ತಾರೆ ಮತ್ತು IAB ಯಲ್ಲಿ ನೋಂದಾಯಿಸಿದ ಮಾರಾಟಗಾರರಿಗಿಂತ ಭಿನ್ನವಾದ ಗೌಪ್ಯತಾ ಪದ್ಧತಿಗಳನ್ನು ಹೊಂದಿರಬಹುದು.',
 				dataCategories: 'ಡೇಟಾ ವರ್ಗಗಳು',
+				dataCategoryFallback: 'ಡೇಟಾ ವರ್ಗ {id}',
 				features: 'ವೈಶಿಷ್ಟ್ಯಗಳು',
 				iabVendorsHeading: 'IAB ಯಲ್ಲಿ ನೋಂದಾಯಿಸಿದ ಮಾರಾಟಗಾರರು',
 				iabVendorsNotice:
@@ -154,6 +159,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'ಪಾಲುದಾರರು',
 				partnerSingular: 'ಪಾಲುದಾರ',
 				privacyPolicy: 'ಗೌಪ್ಯತಾ ನೀತಿ',
+				purposeFallback: 'ಉದ್ದೇಶ {id}',
 				purposes: 'ಉದ್ದೇಶಗಳು',
 				requiredNotice: 'ಸೈಟ್ ಕಾರ್ಯನಿರ್ವಹಣೆಗೆ ಅಗತ್ಯ, ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ',
 				retainedDays: 'ಉಳಿಸಿಕೊಳ್ಳುವ ಅವಧಿ (ದಿನಗಳು): {days}',

@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Accepter tout',
+			alwaysOn: 'Toujours actif',
 			clearSelection: 'Effacer',
 			customPartner: "Partenaire personnalisé non enregistré auprès de l'IAB",
 			customize: 'Personnaliser',
+			loadError: 'Impossible de charger les préférences.',
 			loading: 'Chargement...',
 			rejectAll: 'Tout rejeter',
+			retry: 'Réessayer',
 			saveSettings: 'Enregistrer les paramètres',
 			showingSelectedVendor: 'Affichage du fournisseur sélectionné',
 		},
@@ -141,18 +144,22 @@ export const translations: CompleteTranslations = {
 					'Fournisseurs de technologies publicitaires Google',
 				adTechProvidersNotice:
 					"Google collabore avec ces fournisseurs de technologies publicitaires en dehors du cadre de l'IAB. Votre consentement ne parvient à un fournisseur que si vous l'activez et autorisez également le stockage d'informations sur votre appareil et la publicité personnalisée.",
+				consentFor: 'Consentement pour {name}',
 				customVendorsHeading: 'Partenaires personnalisés',
 				customVendorsNotice:
 					"Il s'agit de partenaires personnalisés non enregistrés auprès de l'IAB Transparency & Consent Framework (TCF). Ils traitent les données sur la base de votre consentement et peuvent avoir des pratiques de confidentialité différentes de celles des fournisseurs enregistrés auprès de l'IAB.",
 				dataCategories: 'Catégories de données',
+				dataCategoryFallback: 'Catégorie de données {id}',
 				features: 'Fonctionnalités',
 				iabVendorsHeading: 'Fournisseurs enregistrés IAB',
 				iabVendorsNotice:
 					"Ces partenaires sont enregistrés auprès du Transparency & Consent Framework (TCF) de l'IAB, une norme industrielle pour la gestion du consentement",
 				legitimateInterest: 'Intérêt légitime',
 				maxAge: 'Durée max. : {days} j',
+				noVendorsFound: 'Aucun fournisseur ne correspond à « {searchTerm} »',
 				nonCookieAccess: 'Accès sans cookie',
 				privacyPolicy: 'Politique de confidentialité',
+				purposeFallback: 'Finalité {id}',
 				purposes: 'Finalités',
 				requiredNotice:
 					'Requis pour le fonctionnement du site, ne peut pas être désactivé',

@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Terima Semua',
+			alwaysOn: 'Selalu aktif',
 			clearSelection: 'Bersihkan',
 			customPartner: 'Mitra kustom tidak terdaftar di IAB',
 			customize: 'Sesuaikan',
+			loadError: 'Gagal memuat preferensi.',
 			loading: 'Memuat...',
 			rejectAll: 'Tolak Semua',
+			retry: 'Coba lagi',
 			saveSettings: 'Simpan Pengaturan',
 			showingSelectedVendor: 'Menampilkan vendor terpilih',
 		},
@@ -140,18 +143,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Penyedia Teknologi Iklan Google',
 				adTechProvidersNotice:
 					'Google bekerja sama dengan penyedia teknologi iklan ini di luar kerangka IAB. Persetujuan Anda hanya sampai ke penyedia jika Anda mengaktifkannya dan juga mengizinkan penyimpanan informasi di perangkat Anda serta iklan yang dipersonalisasi.',
+				consentFor: 'Persetujuan untuk {name}',
 				customVendorsHeading: 'Mitra Kustom',
 				customVendorsNotice:
 					'Ini adalah mitra kustom yang tidak terdaftar di IAB Transparency & Consent Framework (TCF). Mereka memproses data berdasarkan persetujuan Anda dan mungkin memiliki praktik privasi yang berbeda dari vendor terdaftar IAB.',
 				dataCategories: 'Kategori Data',
+				dataCategoryFallback: 'Kategori Data {id}',
 				features: 'Fitur',
 				iabVendorsHeading: 'Vendor Terdaftar IAB',
 				iabVendorsNotice:
 					'Mitra-mitra ini terdaftar di IAB Transparency & Consent Framework (TCF), standar industri untuk mengelola persetujuan',
 				legitimateInterest: 'Kepent. Sah',
 				maxAge: 'Usia Maks: {days}h',
+				noVendorsFound: 'Tidak ada vendor yang cocok dengan "{searchTerm}"',
 				nonCookieAccess: 'Akses Non-Cookie',
 				privacyPolicy: 'Kebijakan Privasi',
+				purposeFallback: 'Tujuan {id}',
 				purposes: 'Tujuan',
 				requiredNotice:
 					'Diperlukan untuk fungsionalitas situs, tidak dapat dinonaktifkan',

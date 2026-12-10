@@ -90,11 +90,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'সব গ্রহণ করুন',
+			alwaysOn: 'সবসময় চালু',
 			clearSelection: 'নির্বাচন মুছুন',
 			customPartner: 'IAB-তে নিবন্ধিত নয় এমন কাস্টম অংশীদার',
 			customize: 'কাস্টমাইজ করুন',
+			loadError: 'পছন্দগুলি লোড করা যায়নি।',
 			loading: 'লোড হচ্ছে...',
 			rejectAll: 'সব প্রত্যাখ্যান করুন',
+			retry: 'আবার চেষ্টা করুন',
 			saveSettings: 'সেটিংস সংরক্ষণ করুন',
 			showingSelectedVendor: 'নির্বাচিত ভেন্ডর দেখানো হচ্ছে',
 		},
@@ -136,10 +139,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google বিজ্ঞাপন প্রযুক্তি প্রদানকারী',
 				adTechProvidersNotice:
 					'Google এই বিজ্ঞাপন প্রযুক্তি প্রদানকারীদের সঙ্গে IAB ফ্রেমওয়ার্কের বাইরে কাজ করে। আপনার সম্মতি কোনো প্রদানকারীর কাছে তখনই পৌঁছায়, যখন আপনি সেটি চালু করেন এবং সেই সঙ্গে ডিভাইসে তথ্য সংরক্ষণ ও ব্যক্তিগতকৃত বিজ্ঞাপনেরও অনুমতি দেন।',
+				consentFor: '{name}-এর জন্য সম্মতি',
 				customVendorsHeading: 'কাস্টম অংশীদার',
 				customVendorsNotice:
 					'এরা কাস্টম অংশীদার, যারা IAB স্বচ্ছতা ও সম্মতি ফ্রেমওয়ার্কে (TCF) নিবন্ধিত নয়। তারা আপনার সম্মতির ভিত্তিতে ডেটা প্রক্রিয়া করে এবং তাদের গোপনীয়তা চর্চা IAB-নিবন্ধিত ভেন্ডরদের থেকে আলাদা হতে পারে।',
 				dataCategories: 'ডেটার বিভাগ',
+				dataCategoryFallback: 'ডেটার বিভাগ {id}',
 				features: 'বৈশিষ্ট্য',
 				iabVendorsHeading: 'IAB-নিবন্ধিত ভেন্ডর',
 				iabVendorsNotice:
@@ -153,6 +158,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'অংশীদার',
 				partnerSingular: 'অংশীদার',
 				privacyPolicy: 'গোপনীয়তা নীতি',
+				purposeFallback: 'উদ্দেশ্য {id}',
 				purposes: 'উদ্দেশ্য',
 				requiredNotice: 'সাইটের কার্যকারিতার জন্য প্রয়োজনীয়, বন্ধ করা যায় না',
 				retainedDays: 'সংরক্ষিত থাকে: {days} দিন',

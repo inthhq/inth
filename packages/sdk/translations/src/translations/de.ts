@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Alle akzeptieren',
+			alwaysOn: 'Immer aktiv',
 			clearSelection: 'Löschen',
 			customPartner: 'Benutzerdefinierter Partner, nicht beim IAB registriert',
 			customize: 'Anpassen',
+			loadError: 'Einstellungen konnten nicht geladen werden.',
 			loading: 'Wird geladen...',
 			rejectAll: 'Alle ablehnen',
+			retry: 'Erneut versuchen',
 			saveSettings: 'Einstellungen speichern',
 			showingSelectedVendor: 'Ausgewählter Anbieter wird angezeigt',
 		},
@@ -140,18 +143,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google-Anbieter für Werbetechnologie',
 				adTechProvidersNotice:
 					'Google arbeitet mit diesen Anbietern für Werbetechnologie außerhalb des IAB-Frameworks zusammen. Deine Einwilligung erreicht einen Anbieter nur, wenn du ihn aktivierst und außerdem das Speichern von Informationen auf deinem Gerät sowie personalisierte Werbung erlaubst.',
+				consentFor: 'Einwilligung für {name}',
 				customVendorsHeading: 'Benutzerdefinierte Partner',
 				customVendorsNotice:
 					'Dies sind benutzerdefinierte Partner, die nicht beim IAB Transparency & Consent Framework (TCF) registriert sind. Sie verarbeiten Daten auf Grundlage deiner Einwilligung und können andere Datenschutzpraktiken haben als IAB-registrierte Anbieter.',
 				dataCategories: 'Datenkategorien',
+				dataCategoryFallback: 'Datenkategorie {id}',
 				features: 'Merkmale',
 				iabVendorsHeading: 'IAB-registrierte Anbieter',
 				iabVendorsNotice:
 					'Diese Partner sind beim IAB Transparency & Consent Framework (TCF) registriert, einem Industriestandard für die Verwaltung von Einwilligungen',
 				legitimateInterest: 'Berecht. Interesse',
 				maxAge: 'Max. Alter: {days} Tage',
+				noVendorsFound:
+					'Keine Anbieter gefunden, die „{searchTerm}“ entsprechen',
 				nonCookieAccess: 'Zugriff ohne Cookies',
 				privacyPolicy: 'Datenschutzerklärung',
+				purposeFallback: 'Zweck {id}',
 				purposes: 'Zwecke',
 				requiredNotice:
 					'Erforderlich für die Funktionalität der Website, kann nicht deaktiviert werden',

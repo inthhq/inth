@@ -88,11 +88,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'ยอมรับทั้งหมด',
+			alwaysOn: 'เปิดตลอดเวลา',
 			clearSelection: 'ล้าง',
 			customPartner: 'พันธมิตรที่กำหนดเองซึ่งไม่ได้ลงทะเบียนกับ IAB',
 			customize: 'ปรับแต่ง',
+			loadError: 'ไม่สามารถโหลดการตั้งค่าได้',
 			loading: 'กำลังโหลด...',
 			rejectAll: 'ปฏิเสธทั้งหมด',
+			retry: 'ลองอีกครั้ง',
 			saveSettings: 'บันทึกการตั้งค่า',
 			showingSelectedVendor: 'กำลังแสดงผู้ให้บริการที่เลือก',
 		},
@@ -134,10 +137,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'ผู้ให้บริการเทคโนโลยีโฆษณาของ Google',
 				adTechProvidersNotice:
 					'Google ทำงานร่วมกับผู้ให้บริการเทคโนโลยีโฆษณาเหล่านี้นอกกรอบของ IAB ความยินยอมของคุณจะส่งถึงผู้ให้บริการรายใดก็ต่อเมื่อคุณเปิดใช้ผู้ให้บริการรายนั้น และอนุญาตการจัดเก็บข้อมูลบนอุปกรณ์และการโฆษณาที่ปรับให้เหมาะกับคุณด้วย',
+				consentFor: 'ความยินยอมสำหรับ {name}',
 				customVendorsHeading: 'พันธมิตรที่กำหนดเอง',
 				customVendorsNotice:
 					'พันธมิตรเหล่านี้เป็นพันธมิตรที่กำหนดเองซึ่งไม่ได้ลงทะเบียนกับกรอบความโปร่งใสและความยินยอมของ IAB (TCF) โดยจะประมวลผลข้อมูลตามความยินยอมของคุณ และอาจมีแนวปฏิบัติด้านความเป็นส่วนตัวที่แตกต่างจากผู้ให้บริการที่ลงทะเบียนกับ IAB',
 				dataCategories: 'หมวดหมู่ข้อมูล',
+				dataCategoryFallback: 'หมวดหมู่ข้อมูล {id}',
 				features: 'คุณลักษณะ',
 				iabVendorsHeading: 'ผู้ให้บริการที่ลงทะเบียนกับ IAB',
 				iabVendorsNotice:
@@ -151,6 +156,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'พันธมิตร',
 				partnerSingular: 'พันธมิตร',
 				privacyPolicy: 'นโยบายความเป็นส่วนตัว',
+				purposeFallback: 'วัตถุประสงค์ {id}',
 				purposes: 'วัตถุประสงค์',
 				requiredNotice: 'จำเป็นต่อการทำงานของเว็บไซต์ ไม่สามารถปิดใช้งานได้',
 				retainedDays: 'เก็บรักษา: {days} วัน',

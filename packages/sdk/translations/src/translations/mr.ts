@@ -90,11 +90,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'सर्व स्वीकारा',
+			alwaysOn: 'नेहमी सुरू',
 			clearSelection: 'साफ करा',
 			customPartner: 'IAB कडे नोंदणी नसलेला सानुकूल भागीदार',
 			customize: 'सानुकूलित करा',
+			loadError: 'प्राधान्ये लोड करता आली नाहीत.',
 			loading: 'लोड होत आहे...',
 			rejectAll: 'सर्व नाकारा',
+			retry: 'पुन्हा प्रयत्न करा',
 			saveSettings: 'सेटिंग्ज जतन करा',
 			showingSelectedVendor: 'निवडलेला विक्रेता दाखवला जात आहे',
 		},
@@ -137,10 +140,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google जाहिरात तंत्रज्ञान प्रदाते',
 				adTechProvidersNotice:
 					'Google या जाहिरात तंत्रज्ञान प्रदात्यांसोबत IAB फ्रेमवर्कच्या बाहेर काम करते. आपण एखादा प्रदाता सुरू केला आणि डिव्हाइसवर माहिती साठवण्यास व वैयक्तिकृत जाहिरातींना परवानगी दिली, तरच आपली संमती त्या प्रदात्यापर्यंत पोहोचते.',
+				consentFor: '{name} साठी संमती',
 				customVendorsHeading: 'सानुकूल भागीदार',
 				customVendorsNotice:
 					'हे IAB पारदर्शकता आणि संमती फ्रेमवर्क (TCF) कडे नोंदणी नसलेले सानुकूल भागीदार आहेत. ते आपल्या संमतीच्या आधारावर डेटावर प्रक्रिया करतात आणि त्यांच्या गोपनीयता पद्धती IAB-नोंदणीकृत विक्रेत्यांपेक्षा वेगळ्या असू शकतात.',
 				dataCategories: 'डेटा श्रेणी',
+				dataCategoryFallback: 'डेटा श्रेणी {id}',
 				features: 'वैशिष्ट्ये',
 				iabVendorsHeading: 'IAB नोंदणीकृत विक्रेते',
 				iabVendorsNotice:
@@ -154,6 +159,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'भागीदार',
 				partnerSingular: 'भागीदार',
 				privacyPolicy: 'गोपनीयता धोरण',
+				purposeFallback: 'उद्देश {id}',
 				purposes: 'उद्देश',
 				requiredNotice: 'साइट चालण्यासाठी आवश्यक, बंद करता येत नाही',
 				retainedDays: 'साठवले जाते: {days} दिवस',

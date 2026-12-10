@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Aksepte tout',
+			alwaysOn: 'Toujou aktive',
 			clearSelection: 'Efase',
 			customPartner: 'Patnè pèsonalize ki pa anrejistre nan IAB',
 			customize: 'Pèsonalize',
+			loadError: 'Nou pa t kapab chaje preferans yo.',
 			loading: 'N ap chaje...',
 			rejectAll: 'Refize tout',
+			retry: 'Eseye ankò',
 			saveSettings: 'Anrejistre paramèt yo',
 			showingSelectedVendor: 'N ap montre founisè ou chwazi a',
 		},
@@ -140,10 +143,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Founisè teknoloji piblisite Google yo',
 				adTechProvidersNotice:
 					'Google travay ak founisè teknoloji piblisite sa yo andeyò kad IAB la. Konsantman ou rive jwenn yon founisè sèlman si ou aktive li, epi si ou pèmèt tou estokaj sou aparèy ou ak piblisite pèsonalize.',
+				consentFor: 'Konsantman pou {name}',
 				customVendorsHeading: 'Patnè pèsonalize',
 				customVendorsNotice:
 					'Sa yo se patnè pèsonalize ki pa anrejistre nan Kad Transparans ak Konsantman IAB la (TCF). Yo trete done yo dapre konsantman ou, epi pratik konfidansyalite yo ka diferan de pa founisè ki anrejistre nan IAB yo.',
 				dataCategories: 'Kategori done',
+				dataCategoryFallback: 'Kategori done {id}',
 				features: 'Karakteristik',
 				iabVendorsHeading: 'Founisè ki anrejistre nan IAB',
 				iabVendorsNotice:
@@ -157,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'patnè',
 				partnerSingular: 'patnè',
 				privacyPolicy: 'Politik konfidansyalite',
+				purposeFallback: 'Objektif {id}',
 				purposes: 'Objektif',
 				requiredNotice: 'Obligatwa pou sit la mache, ou pa ka dezaktive li',
 				retainedDays: 'Konsève: {days} jou',

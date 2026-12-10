@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Prihvati sve',
+			alwaysOn: 'Uvijek uključeno',
 			clearSelection: 'Očisti',
 			customPartner: 'Prilagođeni partner koji nije registriran u IAB-u',
 			customize: 'Prilagodi',
+			loadError: 'Postavke nije moguće učitati.',
 			loading: 'Učitavanje...',
 			rejectAll: 'Odbij sve',
+			retry: 'Pokušaj ponovno',
 			saveSettings: 'Spremi postavke',
 			showingSelectedVendor: 'Prikaz odabranog prodavača',
 		},
@@ -140,18 +143,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googleovi pružatelji oglasne tehnologije',
 				adTechProvidersNotice:
 					'Google surađuje s ovim pružateljima oglasne tehnologije izvan okvira IAB-a. Vaša privola dolazi do pružatelja samo ako ga uključite te ujedno dopustite pohranu informacija na vašem uređaju i personalizirane oglase.',
+				consentFor: 'Privola za {name}',
 				customVendorsHeading: 'Prilagođeni partneri',
 				customVendorsNotice:
 					'Ovo su prilagođeni partneri koji nisu registrirani u IAB Transparency & Consent Framework (TCF). Oni obrađuju podatke na temelju vaše privole i mogu imati drugačije prakse privatnosti od IAB registriranih prodavača.',
 				dataCategories: 'Kategorije podataka',
+				dataCategoryFallback: 'Kategorija podataka {id}',
 				features: 'Značajke',
 				iabVendorsHeading: 'IAB registrirani prodavači',
 				iabVendorsNotice:
 					'Ovi partneri su registrirani u IAB Transparency & Consent Framework (TCF), industrijskom standardu za upravljanje privolama',
 				legitimateInterest: 'Leg. interes',
 				maxAge: 'Maks. starost: {days}d',
+				noVendorsFound: 'Nema prodavača koji odgovaraju upitu „{searchTerm}”',
 				nonCookieAccess: 'Pristup bez kolačića',
 				privacyPolicy: 'Pravila o privatnosti',
+				purposeFallback: 'Svrha {id}',
 				purposes: 'Svrhe',
 				requiredNotice:
 					'Potrebno za funkcionalnost stranice, ne može se onemogućiti',

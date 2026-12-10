@@ -74,7 +74,8 @@
 			</span>
 		</button>
 		{#if row.locked}
-			<span class={cx(noStyle, iabStyles.alwaysOn)}>Always on</span>
+			<span class={cx(noStyle, iabStyles.alwaysOn)}>{iabT.common.alwaysOn}</span
+			>
 		{:else if row.toggle !== 'none' && row.hasConsentBasis && onToggleConsent}
 			<IABRowSwitch
 				label={row.name}

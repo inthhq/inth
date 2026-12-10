@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Derbyn pob un',
+			alwaysOn: 'Ymlaen bob amser',
 			clearSelection: 'Clirio',
 			customPartner: 'Partner personol heb ei gofrestru gyda’r IAB',
 			customize: 'Addasu',
+			loadError: 'Methu llwytho dewisiadau.',
 			loading: 'Wrthi’n llwytho...',
 			rejectAll: 'Gwrthod pob un',
+			retry: 'Ceisio eto',
 			saveSettings: 'Cadw gosodiadau',
 			showingSelectedVendor: 'Yn dangos y gwerthwr a ddewiswyd',
 		},
@@ -140,18 +143,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Darparwyr Technoleg Hysbysebu Google',
 				adTechProvidersNotice:
 					'Mae Google yn gweithio gyda’r darparwyr technoleg hysbysebu hyn y tu allan i fframwaith yr IAB. Dim ond os byddwch yn ei droi ymlaen a hefyd yn caniatáu storio gwybodaeth ar eich dyfais a hysbysebu wedi’i bersonoli y bydd eich cydsyniad yn cyrraedd darparwr.',
+				consentFor: 'Caniatâd ar gyfer {name}',
 				customVendorsHeading: 'Partneriaid Personol',
 				customVendorsNotice:
 					'Partneriaid personol yw’r rhain nad ydynt wedi’u cofrestru gyda Fframwaith Tryloywder a Chydsyniad (TCF) yr IAB. Maent yn prosesu data yn seiliedig ar eich cydsyniad ac fe allant fod ag arferion preifatrwydd gwahanol i werthwyr cofrestredig IAB.',
 				dataCategories: 'Categorïau Data',
+				dataCategoryFallback: 'Categori Data {id}',
 				features: 'Nodweddion',
 				iabVendorsHeading: 'Gwerthwyr Cofrestredig IAB',
 				iabVendorsNotice:
 					'Mae’r partneriaid hyn wedi’u cofrestru gyda Fframwaith Tryloywder a Chydsyniad (TCF) yr IAB, safon diwydiant ar gyfer rheoli cydsyniad',
 				legitimateInterest: 'Buddiant Cyf.',
 				maxAge: 'Oed Uchaf: {days}d',
+				noVendorsFound: 'Dim gwerthwyr yn cyfateb i "{searchTerm}"',
 				nonCookieAccess: 'Mynediad Heb Gwcis',
 				privacyPolicy: 'Polisi Preifatrwydd',
+				purposeFallback: 'Diben {id}',
 				purposes: 'Dibenion',
 				requiredNotice:
 					'Angenrheidiol ar gyfer swyddogaeth y wefan, ni ellir ei analluogi',

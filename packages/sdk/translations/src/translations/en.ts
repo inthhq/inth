@@ -92,11 +92,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Accept All',
+			alwaysOn: 'Always on',
 			clearSelection: 'Clear',
 			customPartner: 'Custom partner not registered with IAB',
 			customize: 'Customize',
+			loadError: 'Unable to load preferences.',
 			loading: 'Loading...',
 			rejectAll: 'Reject All',
+			retry: 'Retry',
 			saveSettings: 'Save Settings',
 			showingSelectedVendor: 'Showing selected vendor',
 		},
@@ -139,10 +142,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google Ad Tech Providers',
 				adTechProvidersNotice:
 					'Google works with these ad tech providers outside the IAB framework. Your consent reaches a provider only if you switch it on and also allow device storage and personalised advertising.',
+				consentFor: 'Consent for {name}',
 				customVendorsHeading: 'Custom Partners',
 				customVendorsNotice:
 					'These are custom partners not registered with IAB Transparency & Consent Framework (TCF). They process data based on your consent and may have different privacy practices than IAB-registered vendors.',
 				dataCategories: 'Data Categories',
+				dataCategoryFallback: 'Data Category {id}',
 				features: 'Features',
 				iabVendorsHeading: 'IAB Registered Vendors',
 				iabVendorsNotice:
@@ -156,6 +161,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'partners',
 				partnerSingular: 'partner',
 				privacyPolicy: 'Privacy Policy',
+				purposeFallback: 'Purpose {id}',
 				purposes: 'Purposes',
 				requiredNotice: 'Required for site functionality, cannot be disabled',
 				retainedDays: 'Retained: {days}d',

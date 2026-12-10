@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Nõustu kõigiga',
+			alwaysOn: 'Alati sees',
 			clearSelection: 'Tühjenda',
 			customPartner: 'Kohandatud partner, kes ei ole IAB-s registreeritud',
 			customize: 'Kohanda',
+			loadError: 'Eelistusi ei õnnestunud laadida.',
 			loading: 'Laadimine...',
 			rejectAll: 'Keeldu kõigist',
+			retry: 'Proovi uuesti',
 			saveSettings: 'Salvesta seaded',
 			showingSelectedVendor: 'Kuvatakse valitud partner',
 		},
@@ -140,18 +143,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google’i reklaamitehnoloogia teenusepakkujad',
 				adTechProvidersNotice:
 					'Google teeb nende reklaamitehnoloogia teenusepakkujatega koostööd väljaspool IAB raamistikku. Teie nõusolek jõuab teenusepakkujani ainult siis, kui lülitate selle sisse ning lubate ka teabe salvestamise teie seadmesse ja isikupärastatud reklaami.',
+				consentFor: 'Nõusolek: {name}',
 				customVendorsHeading: 'Kohandatud partnerid',
 				customVendorsNotice:
 					'Need on kohandatud partnerid, kes ei ole registreeritud IAB läbipaistvuse ja nõusoleku raamistikus (TCF). Nad töötlevad andmeid teie nõusoleku alusel ning nende privaatsustavad võivad erineda IAB-sertifitseeritud partnerite omadest.',
 				dataCategories: 'Andmekategooriad',
+				dataCategoryFallback: 'Andmekategooria {id}',
 				features: 'Omadused',
 				iabVendorsHeading: 'IAB registreeritud teenusepakkujad',
 				iabVendorsNotice:
 					'Need partnerid on registreeritud IAB läbipaistvuse ja nõusoleku raamistikus (TCF), mis on tööstusstandard nõusoleku haldamiseks',
 				legitimateInterest: 'Õigustatud huvi',
 				maxAge: 'Maksimaalne vanus: {days}p',
+				noVendorsFound:
+					'Päringule „{searchTerm}“ vastavaid teenusepakkujaid ei leitud',
 				nonCookieAccess: 'Küpsisteta juurdepääs',
 				privacyPolicy: 'Privaatsuspoliitika',
+				purposeFallback: 'Eesmärk {id}',
 				purposes: 'Eesmärgid',
 				requiredNotice: 'Vajalik saidi toimimiseks, ei saa keelata',
 				retention: 'Säilitamine: {days}p',

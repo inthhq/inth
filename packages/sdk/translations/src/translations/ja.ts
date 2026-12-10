@@ -94,11 +94,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'すべて同意する',
+			alwaysOn: '常にオン',
 			clearSelection: 'クリア',
 			customPartner: 'IABに登録されていないカスタムパートナー',
 			customize: '設定を変更する',
+			loadError: '設定を読み込めませんでした。',
 			loading: '読み込み中...',
 			rejectAll: 'すべて拒否する',
+			retry: '再試行',
 			saveSettings: '設定を保存する',
 			showingSelectedVendor: '選択したベンダーを表示しています',
 		},
@@ -141,10 +144,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googleの広告技術プロバイダ',
 				adTechProvidersNotice:
 					'Googleは、IABのフレームワーク外でこれらの広告技術プロバイダと連携しています。お客様の同意がプロバイダに伝わるのは、そのプロバイダを有効にし、かつ端末への保存とパーソナライズ広告の両方を許可した場合のみです。',
+				consentFor: '{name} への同意',
 				customVendorsHeading: 'カスタムパートナー',
 				customVendorsNotice:
 					'これらは、IABの透明性と同意に関する枠組み（TCF）に登録されていないカスタムパートナーです。お客様の同意に基づいてデータを処理し、IABに登録されたベンダーとはプライバシーへの取り組みが異なる場合があります。',
 				dataCategories: 'データカテゴリ',
+				dataCategoryFallback: 'データカテゴリ {id}',
 				features: '特徴',
 				iabVendorsHeading: 'IAB登録ベンダー',
 				iabVendorsNotice:
@@ -159,6 +164,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: '社のパートナー',
 				partnerSingular: '社のパートナー',
 				privacyPolicy: 'プライバシーポリシー',
+				purposeFallback: '目的 {id}',
 				purposes: '目的',
 				requiredNotice: 'サイトの機能に必要なため、無効にできません',
 				retainedDays: '保存期間：{days}日',

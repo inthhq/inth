@@ -95,11 +95,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Acceptă toate',
+			alwaysOn: 'Mereu active',
 			clearSelection: 'Șterge',
 			customPartner: 'Partener personalizat neînregistrat în IAB',
 			customize: 'Personalizează',
+			loadError: 'Preferințele nu au putut fi încărcate.',
 			loading: 'Se încarcă...',
 			rejectAll: 'Respinge toate',
+			retry: 'Reîncearcă',
 			saveSettings: 'Salvează setările',
 			showingSelectedVendor: 'Se afișează furnizorul selectat',
 		},
@@ -142,18 +145,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Furnizori de tehnologie publicitară Google',
 				adTechProvidersNotice:
 					'Google colaborează cu acești furnizori de tehnologie publicitară în afara cadrului IAB. Consimțământul tău ajunge la un furnizor doar dacă îl activezi și permiți, de asemenea, stocarea informațiilor pe dispozitivul tău și publicitatea personalizată.',
+				consentFor: 'Consimțământ pentru {name}',
 				customVendorsHeading: 'Parteneri personalizați',
 				customVendorsNotice:
 					'Aceștia sunt parteneri personalizați care nu sunt înregistrați în IAB Transparency & Consent Framework (TCF). Ei procesează datele pe baza consimțământului tău și pot avea practici de confidențialitate diferite de cele ale furnizorilor înregistrați IAB.',
 				dataCategories: 'Categorii de date',
+				dataCategoryFallback: 'Categorie de date {id}',
 				features: 'Funcționalități',
 				iabVendorsHeading: 'Furnizori înregistrați IAB',
 				iabVendorsNotice:
 					'Acești parteneri sunt înregistrați în cadrul IAB Transparency & Consent Framework (TCF), un standard industrial pentru gestionarea consimțământului',
 				legitimateInterest: 'Int. legitim',
 				maxAge: 'Vârstă max.: {days}z',
+				noVendorsFound: 'Niciun furnizor nu corespunde cu „{searchTerm}”',
 				nonCookieAccess: 'Acces non-cookie',
 				privacyPolicy: 'Politică de confidențialitate',
+				purposeFallback: 'Scop {id}',
 				purposes: 'Scopuri',
 				requiredNotice:
 					'Necesar pentru funcționalitatea site-ului, nu poate fi dezactivat',

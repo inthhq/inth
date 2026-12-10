@@ -94,11 +94,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Prijať všetko',
+			alwaysOn: 'Vždy zapnuté',
 			clearSelection: 'Vymazať',
 			customPartner: 'Vlastný partner neregistrovaný v IAB',
 			customize: 'Prispôsobiť',
+			loadError: 'Predvoľby sa nepodarilo načítať.',
 			loading: 'Načítava sa...',
 			rejectAll: 'Odmietnuť všetko',
+			retry: 'Skúsiť znova',
 			saveSettings: 'Uložiť nastavenia',
 			showingSelectedVendor: 'Zobrazenie vybraného dodávateľa',
 		},
@@ -141,18 +144,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Poskytovatelia reklamných technológií Google',
 				adTechProvidersNotice:
 					'Google spolupracuje s týmito poskytovateľmi reklamných technológií mimo rámca IAB. Váš súhlas sa k poskytovateľovi dostane, len ak ho zapnete a zároveň povolíte ukladanie informácií vo vašom zariadení a personalizovanú reklamu.',
+				consentFor: 'Súhlas pre {name}',
 				customVendorsHeading: 'Vlastní partneri',
 				customVendorsNotice:
 					'Toto sú vlastní partneri, ktorí nie sú registrovaní v rámci IAB Transparency & Consent Framework (TCF). Spracúvajú údaje na základe vášho súhlasu a môžu mať iné postupy ochrany súkromia ako dodávatelia registrovaní v IAB.',
 				dataCategories: 'Kategórie údajov',
+				dataCategoryFallback: 'Kategória údajov {id}',
 				features: 'Funkcie',
 				iabVendorsHeading: 'Dodávatelia registrovaní v IAB',
 				iabVendorsNotice:
 					'Títo partneri sú registrovaní v rámci IAB Transparency & Consent Framework (TCF), priemyselného štandardu pre správu súhlasu',
 				legitimateInterest: 'Opráv. záujem',
 				maxAge: 'Max. vek: {days}d',
+				noVendorsFound:
+					'Nenašli sa žiadni dodávatelia zodpovedajúci „{searchTerm}“',
 				nonCookieAccess: 'Prístup bez cookies',
 				privacyPolicy: 'Zásady ochrany súkromia',
+				purposeFallback: 'Účel {id}',
 				purposes: 'Účely',
 				requiredNotice: 'Vyžaduje sa pre funkčnosť stránky, nemožno zakázať',
 				retention: 'Uchovávanie: {days}d',

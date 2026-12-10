@@ -303,9 +303,8 @@
 								(specialPurposesExpanded = !specialPurposesExpanded)}
 						>
 							<span
-								>{iabT.preferenceCenter.specialPurposes?.title ??
-									'Essential functions'} ({display.essentialRows.length}) ·
-								Always on</span
+								>{iabT.preferenceCenter.specialPurposes.title} ({display
+									.essentialRows.length}) · {iabT.common.alwaysOn}</span
 							>
 							<IABChevronIcon
 								class={cx(noStyle, iabStyles.chevron)}

@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Принять все',
+			alwaysOn: 'Всегда включено',
 			clearSelection: 'Очистить',
 			customPartner: 'Партнёр, не зарегистрированный в IAB',
 			customize: 'Настроить',
+			loadError: 'Не удалось загрузить настройки.',
 			loading: 'Загрузка...',
 			rejectAll: 'Отклонить все',
+			retry: 'Повторить',
 			saveSettings: 'Сохранить настройки',
 			showingSelectedVendor: 'Показан выбранный поставщик',
 		},
@@ -140,10 +143,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Поставщики рекламных технологий Google',
 				adTechProvidersNotice:
 					'Google сотрудничает с этими поставщиками рекламных технологий вне рамок IAB. Ваше согласие передаётся поставщику, только если вы включите его, а также разрешите хранение данных на устройстве и персонализированную рекламу.',
+				consentFor: 'Согласие для {name}',
 				customVendorsHeading: 'Другие партнёры',
 				customVendorsNotice:
 					'Эти партнёры не зарегистрированы в системе обеспечения прозрачности и управления согласием IAB (TCF). Они обрабатывают данные на основании вашего согласия, и их подход к защите конфиденциальности может отличаться от подхода поставщиков, зарегистрированных в IAB.',
 				dataCategories: 'Категории данных',
+				dataCategoryFallback: 'Категория данных {id}',
 				features: 'Функции',
 				iabVendorsHeading: 'Поставщики, зарегистрированные в IAB',
 				iabVendorsNotice:
@@ -157,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'партнёров',
 				partnerSingular: 'партнёр',
 				privacyPolicy: 'Политика конфиденциальности',
+				purposeFallback: 'Цель {id}',
 				purposes: 'Цели',
 				requiredNotice: 'Необходимо для работы сайта, нельзя отключить',
 				retainedDays: 'Хранится: {days} дн.',

@@ -224,7 +224,8 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 									>
 										<span>
 											{{ pc.specialPurposes.title }}
-											({{ display().essentialRows.length }}) · Always on
+											({{ display().essentialRows.length }}) ·
+											{{ iabT.common.alwaysOn }}
 										</span>
 										<svg
 											inth-chevron-right-icon

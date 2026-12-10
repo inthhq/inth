@@ -95,11 +95,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Összes elfogadása',
+			alwaysOn: 'Mindig bekapcsolva',
 			clearSelection: 'Törlés',
 			customPartner: 'IAB-n kívüli egyedi partner',
 			customize: 'Testreszabás',
+			loadError: 'A beállításokat nem sikerült betölteni.',
 			loading: 'Betöltés...',
 			rejectAll: 'Összes elutasítása',
+			retry: 'Újra',
 			saveSettings: 'Beállítások mentése',
 			showingSelectedVendor: 'A kiválasztott szolgáltató megjelenítése',
 		},
@@ -142,18 +145,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google hirdetéstechnológiai szolgáltatók',
 				adTechProvidersNotice:
 					'A Google ezekkel a hirdetéstechnológiai szolgáltatókkal az IAB keretrendszerén kívül dolgozik együtt. Az Ön hozzájárulása csak akkor jut el egy szolgáltatóhoz, ha bekapcsolja, és emellett engedélyezi az információk tárolását az eszközén, valamint a személyre szabott hirdetéseket.',
+				consentFor: 'Hozzájárulás: {name}',
 				customVendorsHeading: 'Egyedi partnerek',
 				customVendorsNotice:
 					'Ezek olyan egyedi partnerek, akik nincsenek regisztrálva az IAB Transparency & Consent Framework (TCF) rendszerében. Az Ön hozzájárulása alapján kezelik az adatokat, és az IAB-regisztrált szolgáltatóktól eltérő adatvédelmi gyakorlatot folytathatnak.',
 				dataCategories: 'Adatkategóriák',
+				dataCategoryFallback: 'Adatkategória {id}',
 				features: 'Funkciók',
 				iabVendorsHeading: 'IAB regisztrált szolgáltatók',
 				iabVendorsNotice:
 					'Ezek a partnerek regisztrálva vannak az IAB Transparency & Consent Framework (TCF) rendszerében, amely a hozzájárulások kezelésének iparági szabványa',
 				legitimateInterest: 'Jogos érdek',
 				maxAge: 'Max. élettartam: {days} nap',
+				noVendorsFound:
+					'Nincs a(z) „{searchTerm}” keresésnek megfelelő szolgáltató',
 				nonCookieAccess: 'Nem süti alapú hozzáférés',
 				privacyPolicy: 'Adatvédelmi szabályzat',
+				purposeFallback: 'Cél {id}',
 				purposes: 'Célok',
 				requiredNotice: 'A webhely működéséhez szükséges, nem kapcsolható ki',
 				retention: 'Megőrzés: {days} nap',

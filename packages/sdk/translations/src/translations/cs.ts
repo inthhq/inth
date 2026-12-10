@@ -95,11 +95,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Přijmout vše',
+			alwaysOn: 'Vždy zapnuto',
 			clearSelection: 'Vymazat',
 			customPartner: 'Vlastní partner neregistrovaný v IAB',
 			customize: 'Přizpůsobit',
+			loadError: 'Předvolby se nepodařilo načíst.',
 			loading: 'Načítání...',
 			rejectAll: 'Odmítnout vše',
+			retry: 'Zkusit znovu',
 			saveSettings: 'Uložit nastavení',
 			showingSelectedVendor: 'Zobrazení vybraného partnera',
 		},
@@ -143,18 +146,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Poskytovatelé reklamních technologií Google',
 				adTechProvidersNotice:
 					'Google spolupracuje s těmito poskytovateli reklamních technologií mimo rámec IAB. Váš souhlas se k poskytovateli dostane, jen pokud ho zapnete a zároveň povolíte ukládání informací na vašem zařízení a personalizovanou reklamu.',
+				consentFor: 'Souhlas pro {name}',
 				customVendorsHeading: 'Vlastní partneři',
 				customVendorsNotice:
 					'Toto jsou vlastní partneři, kteří nejsou registrováni v rámci IAB Transparency & Consent Framework (TCF). Zpracovávají data na základě vašeho souhlasu a mohou mít odlišné postupy ochrany osobních údajů než partneři registrovaní v IAB.',
 				dataCategories: 'Kategorie dat',
+				dataCategoryFallback: 'Kategorie dat {id}',
 				features: 'Funkce',
 				iabVendorsHeading: 'Partneři registrovaní v IAB',
 				iabVendorsNotice:
 					'Tito partneři jsou registrováni v rámci IAB Transparency & Consent Framework (TCF), což je průmyslový standard pro správu souhlasu',
 				legitimateInterest: 'Oprávněný zájem',
 				maxAge: 'Maximální doba: {days} d',
+				noVendorsFound:
+					'Nebyli nalezeni žádní partneři odpovídající „{searchTerm}“',
 				nonCookieAccess: 'Přístup bez cookies',
 				privacyPolicy: 'Zásady ochrany osobních údajů',
+				purposeFallback: 'Účel {id}',
 				purposes: 'Účely',
 				requiredNotice: 'Vyžadováno pro funkčnost webu, nelze zakázat',
 				retention: 'Uchovávání: {days} d',

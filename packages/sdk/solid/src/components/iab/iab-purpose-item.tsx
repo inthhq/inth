@@ -169,7 +169,12 @@ const PartnerList: Component<{ row: HeadlessIABDisplayRow }> = (props) => {
 										</a>
 										<Show when={!props.row.locked}>
 											<IABSwitch
-												label={`Consent for ${provider.name}`}
+												label={panel
+													.copy()
+													.preferenceCenter.vendorList.consentFor.replace(
+														'{name}',
+														provider.name
+													)}
 												checked={
 													panel.state()?.adTechProviderConsents?.[
 														String(provider.id)
@@ -251,7 +256,9 @@ export const IABPurposeItem: Component<IABPurposeItemProps> = (props) => {
 				<Show
 					when={!props.row.locked}
 					fallback={
-						<span class={panel.cls(iabStyles.alwaysOn)}>Always on</span>
+						<span class={panel.cls(iabStyles.alwaysOn)}>
+							{panel.copy().common.alwaysOn}
+						</span>
 					}
 				>
 					<Show

@@ -132,7 +132,9 @@ export const SWITCH = [SwitchControl, Switch, SwitchThumb];
 					</span>
 				</button>
 				@if (isLocked()) {
-					<span [class]="cls(iabStyles.alwaysOn)">Always on</span>
+					<span [class]="cls(iabStyles.alwaysOn)">{{
+						iabT().common.alwaysOn
+					}}</span>
 				} @else if (showConsentSwitch()) {
 					<div inthPreferenceItemControl>
 						<button

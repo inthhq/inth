@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Zaakceptuj wszystkie',
+			alwaysOn: 'Zawsze włączone',
 			clearSelection: 'Wyczyść',
 			customPartner: 'Partner niestandardowy niezarejestrowany w IAB',
 			customize: 'Dostosuj',
+			loadError: 'Nie udało się wczytać ustawień.',
 			loading: 'Ładowanie...',
 			rejectAll: 'Odrzuć wszystkie',
+			retry: 'Spróbuj ponownie',
 			saveSettings: 'Zapisz ustawienia',
 			showingSelectedVendor: 'Pokazywanie wybranego dostawcy',
 		},
@@ -140,18 +143,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Dostawcy technologii reklamowych Google',
 				adTechProvidersNotice:
 					'Google współpracuje z tymi dostawcami technologii reklamowych poza ramami IAB. Twoja zgoda trafia do dostawcy tylko wtedy, gdy go włączysz i dodatkowo zezwolisz na przechowywanie informacji na urządzeniu oraz spersonalizowane reklamy.',
+				consentFor: 'Zgoda dla {name}',
 				customVendorsHeading: 'Partnerzy niestandardowi',
 				customVendorsNotice:
 					'Są to partnerzy niestandardowi, którzy nie są zarejestrowani w IAB Transparency & Consent Framework (TCF). Przetwarzają dane na podstawie Twojej zgody i mogą stosować inne praktyki prywatności niż dostawcy zarejestrowani w IAB.',
 				dataCategories: 'Kategorie danych',
+				dataCategoryFallback: 'Kategoria danych {id}',
 				features: 'Funkcje',
 				iabVendorsHeading: 'Dostawcy zarejestrowani w IAB',
 				iabVendorsNotice:
 					'Ci partnerzy są zarejestrowani w IAB Transparency & Consent Framework (TCF), standardzie branżowym dotyczącym zarządzania zgodami',
 				legitimateInterest: 'Uzasadn. interes',
 				maxAge: 'Maks. wiek: {days}d',
+				noVendorsFound: 'Nie znaleziono dostawców pasujących do „{searchTerm}”',
 				nonCookieAccess: 'Dostęp bez plików cookie',
 				privacyPolicy: 'Polityka prywatności',
+				purposeFallback: 'Cel {id}',
 				purposes: 'Cele',
 				requiredNotice:
 					'Wymagane dla funkcjonalności witryny, nie można wyłączyć',

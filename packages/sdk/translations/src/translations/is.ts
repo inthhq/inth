@@ -92,11 +92,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Samþykkja allt',
+			alwaysOn: 'Alltaf virkt',
 			clearSelection: 'Hreinsa',
 			customPartner: 'Sérsniðinn samstarfsaðili ekki skráður hjá IAB',
 			customize: 'Sérsníða',
+			loadError: 'Ekki tókst að hlaða stillingum.',
 			loading: 'Hleður...',
 			rejectAll: 'Hafna öllu',
+			retry: 'Reyna aftur',
 			saveSettings: 'Vista stillingar',
 			showingSelectedVendor: 'Sýnir valdan söluaðila',
 		},
@@ -139,18 +142,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Auglýsingatækniveitur Google',
 				adTechProvidersNotice:
 					'Google vinnur með þessum auglýsingatækniveitum utan IAB-rammans. Samþykki þitt berst aðeins til veitu ef þú kveikir á henni og leyfir einnig geymslu upplýsinga á tækinu þínu og sérsniðnar auglýsingar.',
+				consentFor: 'Samþykki fyrir {name}',
 				customVendorsHeading: 'Sérsniðnir samstarfsaðilar',
 				customVendorsNotice:
 					'Þetta eru sérsniðnir samstarfsaðilar sem eru ekki skráðir hjá IAB Transparency & Consent Framework (TCF). Þeir vinna gögn byggt á samþykki þínu og gætu haft aðrar persónuverndarreglur en IAB-skráðir söluaðilar.',
 				dataCategories: 'Gagnaflokkar',
+				dataCategoryFallback: 'Gagnaflokkur {id}',
 				features: 'Eiginleikar',
 				iabVendorsHeading: 'IAB skráðir söluaðilar',
 				iabVendorsNotice:
 					'Þessir samstarfsaðilar eru skráðir hjá IAB Transparency & Consent Framework (TCF), iðnaðarstaðli til að stjórna samþykki',
 				legitimateInterest: 'Lögm. hagsmunir',
 				maxAge: 'Hámarksaldur: {days}d',
+				noVendorsFound: 'Engir söluaðilar fundust sem passa við „{searchTerm}“',
 				nonCookieAccess: 'Aðgangur án vafrakaka',
 				privacyPolicy: 'Persónuverndarstefna',
+				purposeFallback: 'Tilgangur {id}',
 				purposes: 'Tilgangur',
 				requiredNotice:
 					'Nauðsynlegt fyrir virkni vefsins, ekki hægt að slökkva á',

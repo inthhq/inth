@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'אַלץ אָננעמען',
+			alwaysOn: 'שטענדיק אָן',
 			clearSelection: 'אױסמעקן',
 			customPartner: 'אײגענער שותּף, נישט רעגיסטרירט בײַ IAB',
 			customize: 'צופּאַסן',
+			loadError: 'מע קען נישט לאָדן די באַשטימונגען.',
 			loading: 'לאָדט זיך...',
 			rejectAll: 'אַלץ אָפּװאַרפֿן',
+			retry: 'פּרוּװט נאָך אַ מאָל',
 			saveSettings: 'אײַנשטעלונגען אױפֿהיטן',
 			showingSelectedVendor: 'מע װײַזט די אױסגעקליבענע פֿירמע',
 		},
@@ -140,10 +143,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'רעקלאַמע־טעכנאָלאָגיע פֿירמעס פֿון Google',
 				adTechProvidersNotice:
 					'Google אַרבעט מיט די דאָזיקע רעקלאַמע־טעכנאָלאָגיע פֿירמעס אױסערן ראַם פֿון IAB. אײַער הסכּמה דערגרײכט אַ פֿירמע נאָר אױב איר שאַלט זי אײַן, און דערלױבט אױך אױפֿהיטן אױף אײַער מכשיר און רעקלאַמעס צוגעפּאַסט פֿאַר אײַך.',
+				consentFor: 'הסכּמה פֿאַר {name}',
 				customVendorsHeading: 'אײגענע שותּפֿים',
 				customVendorsNotice:
 					'די דאָזיקע זײַנען אײגענע שותּפֿים װאָס זײַנען נישט רעגיסטרירט בײַם IAB ראַם פֿאַר דורכזיכטיקײט און הסכּמה (TCF). זײ באַאַרבעטן דאַטן לױט אײַער הסכּמה, און זײערע פּריװאַטקײט־כּללים קענען זיך אונטערשײדן פֿון די כּללים פֿון פֿירמעס װאָס זײַנען רעגיסטרירט בײַ IAB.',
 				dataCategories: 'דאַטן־קאַטעגאָריעס',
+				dataCategoryFallback: 'דאַטן־קאַטעגאָריע {id}',
 				features: 'אײגנשאַפֿטן',
 				iabVendorsHeading: 'פֿירמעס רעגיסטרירט בײַ IAB',
 				iabVendorsNotice:
@@ -158,6 +163,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'שותּפֿים',
 				partnerSingular: 'שותּף',
 				privacyPolicy: 'פּריװאַטקײט־כּללים',
+				purposeFallback: 'צװעק {id}',
 				purposes: 'צװעקן',
 				requiredNotice:
 					'נײטיק כּדי די װעבזײַט זאָל אַרבעטן, מע קען עס נישט אָפּשטעלן',

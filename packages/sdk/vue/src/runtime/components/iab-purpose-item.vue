@@ -194,7 +194,7 @@ const getVendorLegitimateInterest = function getVendorLegitimateInterest(
 				v-if="isLocked"
 				:class="iabStyles.alwaysOn"
 			>
-				Always on
+				{{ iabT.common.alwaysOn }}
 			</span>
 			<SwitchRoot
 				v-else-if="showConsentSwitch"
@@ -406,7 +406,12 @@ const getVendorLegitimateInterest = function getVendorLegitimateInterest(
 								</a>
 								<SwitchRoot
 									v-if="!isLocked"
-									:aria-label="`Consent for ${provider.name}`"
+									:aria-label="
+										iabT.preferenceCenter.vendorList.consentFor.replace(
+											'{name}',
+											provider.name
+										)
+									"
 									:model-value="
 										adTechProviderConsents?.[String(provider.id)] ?? false
 									"
