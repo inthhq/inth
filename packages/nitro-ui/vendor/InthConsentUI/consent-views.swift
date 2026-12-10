@@ -249,6 +249,7 @@ private struct ConsentPresentationModifier: ViewModifier {
                             }
                             .background(NoticeBoundsReporter(onChange: onNoticeFrameChange))
                             .accessibilityAddTraits(.isModal)
+                            .accessibilityAction(.escape) { if !presenter.pending { presenter.requestClose() } }
                         }
                     }
                     .tint(theme.colors.primary.color)
@@ -997,41 +998,56 @@ private struct FirstLayer: View {
         ScrollView {
             VStack(alignment: centered ? .center : .leading, spacing: theme.spacing.md + theme.spacing.xs) {
                 // Under branding `none` with no app mark or icon there is no logo to show.
-                if showsLogo { IdentityHeader(identity: identity, centered: centered) }
+                if showsLogo {
+                    IdentityHeader(identity: identity, centered: centered)
+                        .accessibilitySortPriority(4)
+                }
                 let headline = Text(screen.string("firstLayer.title")).font(headlineFont(chrome))
                     .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color).multilineTextAlignment(centered ? .center : .leading)
                     .padding(centered ? .horizontal : .trailing, headlineClearance)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.first-layer.title").accessibilityFocused($titleFocused)
-                if centered { headline } else { BalancedTextLayout { headline } }
+                    .accessibilitySortPriority(3)
+                if centered { headline } else { BalancedTextLayout { headline }.accessibilitySortPriority(3) }
                 Text(screen.string("firstLayer.body")).font(theme.font(.body, slot: .consentBannerDescription))
                     .foregroundStyle((theme.slot(.consentBannerDescription).color ?? (centered ? theme.colors.textMuted : theme.colors.text)).color)
                     .multilineTextAlignment(centered ? .center : .leading)
                     .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
                     .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
                     .accessibilityIdentifier("inth.first-layer.body")
+                    .accessibilitySortPriority(1)
                 // TCF asks for its disclosure on the first layer, before any choice is saved.
-                if let content = presenter.iabFirstLayer { IABDisclosure(content: content, centered: centered, openPartners: partners) }
+                if let content = presenter.iabFirstLayer { IABDisclosure(content: content, centered: centered, openPartners: partners).accessibilitySortPriority(1) }
                 if let layer = screen.firstLayer {
-                    ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
+                    ForEach(layer.objections) { parts.row($0, surface: .firstLayer).accessibilitySortPriority(1) }
                     VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
                         .accessibilityIdentifier("inth.first-layer.links")
+                        .accessibilitySortPriority(1)
                 }
                 PrivacyLink(url: parts.policyURL, label: screen.string("link.privacy-policy"))
+                    .accessibilitySortPriority(1)
             }
             .padding(.horizontal, theme.spacing.lg)
             .padding(.top, topPadding)
             .padding(.bottom, theme.spacing.md)
             .frame(maxWidth: contentWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if close != .none {
+                    FirstLayerCloseButton(presenter: presenter, session: session)
+                        .padding(.horizontal, theme.spacing.sm).padding(.top, theme.spacing.xs)
+                        .accessibilitySortPriority(2)
+                }
+            }
         }
         .inthScrollBounceBasedOnSize()
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityIdentifier("inth.first-layer")
         // The text scrolls behind an opaque footer.
-        .safeAreaInset(edge: .bottom, spacing: 0) { envelopeFooter(parts, chrome: chrome) }
-        .overlay(alignment: .topTrailing) {
-            if close != .none { FirstLayerCloseButton(presenter: presenter, session: session).padding(.horizontal, theme.spacing.sm).padding(.top, theme.spacing.xs) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            envelopeFooter(parts, chrome: chrome)
+                .accessibilitySortPriority(0)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("inth.first-layer")
         .onAppear { titleFocused = true }
     }
 
@@ -1123,15 +1139,13 @@ private struct FirstLayerCard: View {
                     .clipShape(shape)
                     .overlay(shape.strokeBorder(theme.borderColor(dark: scheme == .dark, fallback: scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06))))
                     .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.16), radius: 24, y: 10)
-                    .overlay(alignment: .topTrailing) {
-                        if close != .none { FirstLayerCloseButton(presenter: presenter, session: session).padding(theme.spacing.xs) }
-                    }
                     .modifier(ConsentTagAboveFooter(id: screen.surface == .notice ? "inth.notice.branding" : "inth.first-layer.branding", inset: 0))
                     .background(NoticeBoundsReporter(onChange: onFrameChange))
                     .frame(maxWidth: contentWidth)
                     .padding(.horizontal, theme.spacing.sm).padding(.bottom, theme.spacing.sm)
                     .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(blocks ? .isModal : [])
+                    .accessibilityAction(.escape) { if !presenter.pending { presenter.requestClose() } }
                     .accessibilityIdentifier("inth.first-layer.card")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -1148,9 +1162,17 @@ private struct FirstLayerCard: View {
         layout: FirstLayerCardLayout
     ) -> some View {
         let measuredContent = content(parts, close: close)
+            .overlay(alignment: .topTrailing) {
+                if close != .none {
+                    FirstLayerCloseButton(presenter: presenter, session: parts.session)
+                        .padding(theme.spacing.xs)
+                        .accessibilitySortPriority(2)
+                }
+            }
             .background(GeometryReader { Color.clear.preference(key: CardContentHeight.self, value: $0.size.height) })
         let measuredFooter = footer(parts)
             .background(GeometryReader { Color.clear.preference(key: CardFooterHeight.self, value: $0.size.height) })
+            .accessibilitySortPriority(0)
         if let pinnedHeight = layout.pinnedContentHeight {
             VStack(spacing: 0) {
                 ScrollView { measuredContent }
@@ -1176,23 +1198,30 @@ private struct FirstLayerCard: View {
         VStack(alignment: .leading, spacing: theme.spacing.sm + theme.spacing.xs) {
             let identity = ResolvedIdentity.resolve(theme.brand, provider: theme.identityMark, placeholder: presenter.copy.brandPlaceholder,
                 appIdentity: true)
-            if !theme.brand.isHidden { IdentityHeader(identity: identity, compact: true) }
+            if !theme.brand.isHidden {
+                IdentityHeader(identity: identity, compact: true)
+                    .accessibilitySortPriority(4)
+            }
             Text(screen.string("firstLayer.title")).font(theme.font(.title3, weight: .bold))
                 .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color)
                 .padding(.trailing, close == .none || !theme.brand.isHidden ? 0 : FirstLayerCloseButton.room)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.first-layer.title").accessibilityFocused($titleFocused)
+                .accessibilitySortPriority(3)
             Text(screen.string("firstLayer.body")).font(theme.font(.subheadline, slot: .consentBannerDescription))
                 .foregroundStyle((theme.slot(.consentBannerDescription).color ?? theme.colors.textMuted).color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
                 .accessibilityIdentifier("inth.first-layer.body")
-            if let content = presenter.iabFirstLayer { IABDisclosure(content: content, openPartners: partners) }
+                .accessibilitySortPriority(1)
+            if let content = presenter.iabFirstLayer { IABDisclosure(content: content, openPartners: partners).accessibilitySortPriority(1) }
             if let layer = screen.firstLayer {
-                ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
+                ForEach(layer.objections) { parts.row($0, surface: .firstLayer).accessibilitySortPriority(1) }
                 VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
                     .accessibilityIdentifier("inth.first-layer.links")
+                    .accessibilitySortPriority(1)
             }
             PrivacyLink(url: parts.policyURL, style: .footnote, label: screen.string("link.privacy-policy"))
+                .accessibilitySortPriority(1)
         }
         .padding(.horizontal, theme.spacing.md + theme.spacing.xs).padding(.top, theme.spacing.md + theme.spacing.xs)
         .padding(.bottom, theme.spacing.xs)
