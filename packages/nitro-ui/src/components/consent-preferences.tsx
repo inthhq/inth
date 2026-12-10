@@ -58,6 +58,8 @@ import type {
 } from './internal/session-panel';
 import { usePendingLifts } from './internal/session-rights';
 import { deliverLinks, deliverSurface } from './internal/session-rows';
+import { getTextDirection } from './internal/text-direction';
+import type { TextDirection } from './internal/text-direction';
 import {
 	defaultConsentTheme,
 	useConsentThemeColors,
@@ -85,6 +87,7 @@ interface SessionObjectionRowProps {
 	readonly category: PanelCategory;
 	readonly colors: ConsentThemeColors;
 	readonly control: EnvelopeControl;
+	readonly direction: TextDirection;
 	readonly onToggle: (control: EnvelopeControl, value: boolean) => void;
 	readonly session: ConsentSession;
 	readonly theme: ConsentTheme;
@@ -96,6 +99,7 @@ const SessionObjectionRow = ({
 	category,
 	colors,
 	control,
+	direction,
 	onToggle,
 	session,
 	theme,
@@ -143,6 +147,7 @@ const SessionObjectionRow = ({
 			</View>
 			<NitroSwitch
 				colors={colors}
+				direction={direction}
 				disabled={category.disabled || busy}
 				onValueChange={(next) => {
 					onToggle(control, next);
@@ -154,9 +159,11 @@ const SessionObjectionRow = ({
 };
 
 interface SessionCategoryRowProps {
+	readonly alwaysOnLabel: string;
 	readonly busy: boolean;
 	readonly category: PanelCategory;
 	readonly colors: ConsentThemeColors;
+	readonly direction: TextDirection;
 	readonly onToggle: (control: EnvelopeControl, value: boolean) => void;
 	readonly session: ConsentSession;
 	readonly text: SessionText | null;
@@ -165,9 +172,11 @@ interface SessionCategoryRowProps {
 }
 
 const SessionCategoryRow = ({
+	alwaysOnLabel,
 	busy,
 	category,
 	colors,
+	direction,
 	onToggle,
 	session,
 	text,
@@ -185,6 +194,7 @@ const SessionCategoryRow = ({
 				category={category}
 				colors={colors}
 				control={control}
+				direction={direction}
 				onToggle={onToggle}
 				session={session}
 				theme={theme}
@@ -233,16 +243,29 @@ const SessionCategoryRow = ({
 						</Text>
 					)}
 				</View>
-				<NitroSwitch
-					colors={colors}
-					disabled={category.disabled || busy}
-					onValueChange={(next) => {
-						if (control !== null) {
-							onToggle(control, next);
-						}
-					}}
-					value={category.checked}
-				/>
+				{category.alwaysOn ? (
+					<Text
+						color={colors.textMuted}
+						fontSize={theme.typography.fontSize.sm}
+						fontWeight="medium"
+						layout={{ flexShrink: 0 }}
+						textAlign="end"
+					>
+						{alwaysOnLabel}
+					</Text>
+				) : (
+					<NitroSwitch
+						colors={colors}
+						direction={direction}
+						disabled={category.disabled || busy}
+						onValueChange={(next) => {
+							if (control !== null) {
+								onToggle(control, next);
+							}
+						}}
+						value={category.checked}
+					/>
+				)}
 			</View>
 			{vendors.map((vendor) => (
 				<View
@@ -273,6 +296,7 @@ const SessionCategoryRow = ({
 					</View>
 					<NitroSwitch
 						colors={colors}
+						direction={direction}
 						disabled={vendor.disabled || busy}
 						onValueChange={(next) => {
 							onToggle(vendor.control, next);
@@ -582,6 +606,8 @@ const ConsentSessionPreferences = ({
 		)
 	);
 	const copy = panelCopy(text);
+	const alwaysOnLabel = copy.alwaysOn === '' ? 'Always on' : copy.alwaysOn;
+	const direction = getTextDirection(session.view?.wording.language);
 	const canSave = draft.canSave();
 	const headed = panel.rights.length > 0 && panel.categories.length > 0;
 	const saveLabel = uiText(text, 'control.save');
@@ -667,9 +693,11 @@ const ConsentSessionPreferences = ({
 					<View layout={{ gap: theme.spacing.sm }}>
 						{panel.categories.map((category) => (
 							<SessionCategoryRow
+								alwaysOnLabel={alwaysOnLabel}
 								busy={busy}
 								category={category}
 								colors={colors}
+								direction={direction}
 								key={category.key}
 								onToggle={toggle}
 								session={session}
@@ -824,6 +852,7 @@ export const ConsentPreferences = ({
 	};
 
 	const copy = selectConsentCopy(snapshot);
+	const direction = getTextDirection(snapshot.translations?.language);
 
 	const commitAction = async (input: SaveConsentsInput): Promise<void> => {
 		if (busy) {
@@ -931,11 +960,22 @@ export const ConsentPreferences = ({
 											{categoryCopy.description}
 										</Text>
 									</View>
-									<NitroSwitch
-										colors={colors}
-										disabled={locked || busy}
-										onValueChange={(next) => {
-											if (!locked) {
+									{locked ? (
+										<Text
+											color={colors.textMuted}
+											fontSize={theme.typography.fontSize.sm}
+											fontWeight="medium"
+											layout={{ flexShrink: 0 }}
+											textAlign="end"
+										>
+											{copy.alwaysOn}
+										</Text>
+									) : (
+										<NitroSwitch
+											colors={colors}
+											direction={direction}
+											disabled={busy}
+											onValueChange={(next) => {
 												setEdits((current) => {
 													const base =
 														current.revision === snapshot.revision
@@ -947,10 +987,10 @@ export const ConsentPreferences = ({
 														values: base,
 													};
 												});
-											}
-										}}
-										value={checked}
-									/>
+											}}
+											value={checked}
+										/>
+									)}
 								</View>
 							);
 						})}

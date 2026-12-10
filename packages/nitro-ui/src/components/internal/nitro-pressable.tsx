@@ -51,7 +51,7 @@ export const NitroPressable = ({
 			gestureRecognizers={recognizers}
 			isUserInteractionEnabled={!disabled}
 			layout={layout}
-			style={disabled ? { ...style, opacity: 0.5 } : style}
+			style={disabled ? { opacity: 0.5, ...style } : style}
 		>
 			{children}
 		</View>
