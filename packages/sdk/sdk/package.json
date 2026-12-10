@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk",
-	"version": "1.0.4",
+	"version": "1.0.5",
 	"description": "The Inth consent SDK: vanilla JavaScript client, script-tag cookie banner, consent engine, UI styles, translations, and IAB TCF/GPP support.",
 	"keywords": [
 		"ccpa",

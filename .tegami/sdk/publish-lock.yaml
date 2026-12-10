@@ -1,95 +1,115 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Follow the page's colour scheme by default in `inth.js`\n\nWhen `ui.colorScheme` is unset (or `null`), `inth.js` now follows the page's colour scheme instead of switching to dark mode from the visitor's OS preference. It reads explicit theme classes (`.dark`, `.inth-dark`, `.light`) and attributes (`data-theme`, `data-color-scheme`, `data-bs-theme`, `data-mode`) on `<html>` and `<body>`, computed CSS `color-scheme`, and painted page background luminance, defaulting to light on an unstyled canvas. Pass `ui: { colorScheme: 'system' }` to follow `prefers-color-scheme` directly.\n"
-    filename: 2026-12-09-browser-page-color-scheme.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### The choicemark on `PrivacyChoicesLink` and the dialog trigger\n\n`PrivacyChoicesLink` now shows the [choicemark](https://choicemark.org) before its label wherever the policy doesn't ask for California's opt-out icon. In other US states and outside the US, the link used to have no icon. California links still show the CPPA opt-out icon after the label.\n\n`ConsentBannerTrigger` and the trigger toolbar's preferences button now draw the choicemark by default. Pass `icon=\"branding\"` (or `triggerIcon: 'branding'` in Vue and Nuxt) to keep the Inth mark. `'fingerprint'` and `'settings'` still work where they did. Svelte and Angular triggers gain an `icon` option for this. The choicemark uses `currentColor`, so it follows your theme.\n"
+    filename: 2026-12-09-choicemark-icon.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Follow the page's colour scheme by default across all web SDKs\n\n- Shared page colour-scheme detection (`watchPageColorScheme` / `resolvePageDarkMode`) now lives in `@inth/sdk/ui/utils/color-scheme` and powers `setupColorScheme(undefined)` across React, Next.js, TanStack Start, Vue, Nuxt, Svelte, Solid, Angular, Astro, and `inth.js`.\n- Sites that use `data-theme`, `data-color-scheme`, `data-bs-theme`, `data-mode`, CSS `color-scheme`, or a dark `<body>`/`<html>` background are now detected automatically alongside `.dark`.\n- `@inth/astro` no longer defaults `colorScheme` to `'system'`; leaving `colorScheme` unset follows the page's colour scheme instead of flipping light sites to dark mode under OS dark mode. Pass `colorScheme: 'system'` to follow `prefers-color-scheme` directly.\n"
-    filename: 2026-12-09-framework-page-color-scheme.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Check consent at server first paint with `has()`\n\nThe result of `resolveFirstPaint()` now has a `has(target)` method. Pass a purpose, a `{ service }` the policy declares, or a `{ service, operation }` to find out whether it is allowed at first paint:\n\n```ts\nconst paint = await resolveFirstPaint(options);\n\nif (paint.has(\"analytics\")) {\n  // render the analytics tag on the server\n}\n```\n\nTo check a serialized `FirstPaintPayload`, such as one passed from a server loader to the page, use `firstPaintHas(paintOrPayload, target)`. It accepts a `FirstPaint` or a `FirstPaintPayload`. Import it from `@inth/sdk/session`, `@inth/react/server`, `@inth/react/engine`, `@inth/nextjs/server`, `@inth/nextjs/pages`, `@inth/tanstack-start/server`, `@inth/astro/server`, `@inth/svelte/kit`, `@inth/vue/engine`, `@inth/nuxt/engine`, or `@inth/angular`.\n\nServices declared only in code, and IAB TCF vendor checks, stay closed until the browser session runs.\n"
+    filename: 2026-12-09-first-paint-has.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Apply GPC at server first paint\n\n`resolveFirstPaint` now applies a page request's `Sec-GPC: 1` header before it computes gates and chooses the banner. A purpose the policy binds to GPC, such as marketing under a sale or share opt-out, closes at first paint when a new or reasserted binding applies. Before, it stayed open until the browser session started.\n\nWhen verified state records that the visitor opted back in, first paint reapplies the binding only after GPC has been observed absent. The consent cookie does not record an opt back in, so without verified state first paint applies GPC again. The header applies to that render only. Nothing is recorded or sent.\n"
+    filename: 2026-12-09-gpc-first-paint-bindings.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/astro
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/sdk-browser
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/sdk-core
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/sdk-dev-tools
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/sdk-iab
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/integrations
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/nextjs
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/node
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/nuxt
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/react
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/sdk-schema
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/sdk
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/svelte
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/tanstack-start
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
+    id: npm:@inth/sdk-translations
+    updated: true
+  - changelogIds:
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/sdk-ui
     updated: true
   - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
+      - 2026-12-09-choicemark-icon.md
+      - 2026-12-09-first-paint-has.md
+      - 2026-12-09-gpc-first-paint-bindings.md
     id: npm:@inth/vue
-    updated: true
-  - changelogIds:
-      - 2026-12-09-browser-page-color-scheme.md
-      - 2026-12-09-framework-page-color-scheme.md
-    id: npm:@inth/sdk-translations
     updated: true
 npm:packages:
   - distTag: latest
@@ -121,8 +141,8 @@ npm:packages:
   - distTag: latest
     id: npm:@inth/tanstack-start
   - distTag: latest
+    id: npm:@inth/sdk-translations
+  - distTag: latest
     id: npm:@inth/sdk-ui
   - distTag: latest
     id: npm:@inth/vue
-  - distTag: latest
-    id: npm:@inth/sdk-translations
