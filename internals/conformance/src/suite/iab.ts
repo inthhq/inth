@@ -109,6 +109,40 @@ const accessibleName = function accessibleName(el: HTMLElement): string {
 	return (el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
 };
 
+/**
+ * A dialog IAB banner (blocking, or reopened) is described by its
+ * description paragraph and nothing else: the purpose chips and the legal
+ * note stay out. A non-blocking first banner is a region with no
+ * description.
+ */
+export const expectIabDialogDescription = function expectIabDialogDescription(
+	api: Pick<SuiteApi, 'expect'>,
+	landmark: HTMLElement | null | undefined,
+	isDialog: boolean
+): void {
+	const describedBy = landmark?.getAttribute('aria-describedby') ?? null;
+	if (!isDialog) {
+		api.expect(describedBy).toBe(null);
+		const shell = landmark?.closest<HTMLElement>(
+			'[data-testid="iab-consent-banner-shell"]'
+		);
+		api.expect(shell?.hasAttribute('aria-describedby') ?? false).toBe(false);
+		return;
+	}
+	// IDREFs resolve in the landmark's own tree, which may be a shadow root.
+	const scope = landmark?.getRootNode() as Document | ShadowRoot | undefined;
+	const description = describedBy
+		? (scope?.getElementById(describedBy) ?? null)
+		: null;
+	const header = landmark?.querySelector<HTMLElement>(
+		'[data-testid="iab-consent-banner-header"]'
+	);
+	api.expect(description?.tagName).toBe('P');
+	api.expect(header?.querySelector(':scope > p')).toBe(description);
+	api.expect(description?.textContent?.trim().length).toBeGreaterThan(0);
+	api.expect(description?.querySelector('ul, li') ?? null).toBe(null);
+};
+
 export const runIabUiConformance = function runIabUiConformance(
 	driver: TestDriver,
 	api: SuiteApi
@@ -149,6 +183,11 @@ export const runIabUiConformance = function runIabUiConformance(
 							api
 								.expect(landmark()?.getAttribute('aria-modal'))
 								.toBe(blocking ? 'true' : null);
+							expectIabDialogDescription(
+								api,
+								landmark(),
+								surface === 'dialog' || blocking
+							);
 							api
 								.expect(
 									queryByTestId(document.body, 'iab-consent-banner-overlay') !==

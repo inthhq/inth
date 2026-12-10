@@ -528,6 +528,7 @@ export const IABConsentBanner: Component<IABConsentBannerProps> = (props) => {
 
 	const idPrefix = createUniqueId().replaceAll(/[^\w-]/gu, '');
 	const titleId = `inth-iab-${idPrefix}-title`;
+	const descriptionId = `inth-iab-${idPrefix}-description`;
 	const panelId = `inth-iab-${idPrefix}-panel`;
 	const isDialog = () => isReopened() || effectiveBlocking();
 	const bannerCopy = createMemo(() =>
@@ -628,6 +629,7 @@ export const IABConsentBanner: Component<IABConsentBannerProps> = (props) => {
 								styles().shell,
 								iabStyles.shell
 							)}
+							aria-describedby={isDialog() ? descriptionId : undefined}
 							aria-labelledby={isDialog() ? titleId : undefined}
 							aria-modal={effectiveBlocking() ? 'true' : undefined}
 							data-testid="iab-consent-banner-shell"
@@ -674,6 +676,7 @@ export const IABConsentBanner: Component<IABConsentBannerProps> = (props) => {
 											'iab-banner.description',
 											surfaceStyles.description
 										)}
+										id={descriptionId}
 									>
 										<Show
 											when={ui.banner().isReady}

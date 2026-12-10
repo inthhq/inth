@@ -177,6 +177,7 @@
 
 	const uid = $props.id();
 	const titleId = `inth-iab-${uid}-title`;
+	const descriptionId = `inth-iab-${uid}-description`;
 	const panelId = `inth-iab-${uid}-panel`;
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
@@ -775,6 +776,9 @@
 
 		<div
 			bind:this={shellEl}
+			aria-describedby={effectiveBlocking || isReopened
+				? descriptionId
+				: undefined}
 			aria-labelledby={effectiveBlocking || isReopened ? titleId : undefined}
 			aria-modal={effectiveBlocking ? 'true' : undefined}
 			class={shellPart.class}
@@ -809,7 +813,10 @@
 						</h2>
 					</div>
 
-					<p class={cx(noStyle, surfaceStyles.description)}>
+					<p
+						class={cx(noStyle, surfaceStyles.description)}
+						id={descriptionId}
+					>
 						{bannerCopy.descriptionBefore}<button
 							type="button"
 							class={cx(noStyle, iabStyles.inlineLink)}

@@ -164,6 +164,9 @@ const allInOne = model.layout.flow === 'all-in-one';
 				)
 			}
 			<div
+				aria-describedby={model.blocking
+					? 'iab-consent-banner-description'
+					: undefined}
 				aria-labelledby={model.blocking ? 'iab-consent-banner-title' : undefined}
 				aria-modal={model.blocking ? 'true' : undefined}
 				class={model.classes.shell}
@@ -202,7 +205,10 @@ const allInOne = model.layout.flow === 'all-in-one';
 								{model.copy.title}
 							</h2>
 						</div>
-						<p class={model.classes.description}>
+						<p
+							class={model.classes.description}
+							id="iab-consent-banner-description"
+						>
 							{model.copy.descriptionBefore}
 							<button
 								class={model.classes.partnersLink}

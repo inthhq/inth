@@ -314,9 +314,11 @@ const applyIABBannerState = function applyIABBannerState(
 		if (isDialog) {
 			shell.setAttribute('role', 'dialog');
 			shell.setAttribute('aria-labelledby', 'iab-consent-banner-title');
+			shell.setAttribute('aria-describedby', 'iab-consent-banner-description');
 		} else {
 			shell.removeAttribute('role');
 			shell.removeAttribute('aria-labelledby');
+			shell.removeAttribute('aria-describedby');
 		}
 		if (blocking) {
 			shell.setAttribute('aria-modal', 'true');
@@ -329,9 +331,15 @@ const applyIABBannerState = function applyIABBannerState(
 		if (isDialog && shell) {
 			card.removeAttribute('role');
 			card.removeAttribute('aria-labelledby');
+			card.removeAttribute('aria-describedby');
 		} else {
 			card.setAttribute('role', isDialog ? 'dialog' : 'region');
 			card.setAttribute('aria-labelledby', 'iab-consent-banner-title');
+			if (isDialog) {
+				card.setAttribute('aria-describedby', 'iab-consent-banner-description');
+			} else {
+				card.removeAttribute('aria-describedby');
+			}
 			if (blocking) {
 				card.setAttribute('aria-modal', 'true');
 			}
