@@ -4,7 +4,10 @@
 
 import { defaultTranslationConfig } from '@inth/sdk/engine';
 import type { ConsentSnapshot } from '@inth/sdk/engine';
-import { resolveBrandMark } from '@inth/sdk/ui/utils/branding';
+import {
+	OPENS_IN_NEW_TAB,
+	resolveBrandMark,
+} from '@inth/sdk/ui/utils/branding';
 
 import {
 	iabPromptClassNames,
@@ -24,13 +27,15 @@ import { patchElement } from '../parts/patch-element';
  * @param securedBy - "Consent by", already translated.
  * @param dir - The text direction of `securedBy`.
  * @param classes - The tag's classes.
+ * @param opensInNewTab - `common.opensInNewTab`, already translated.
  * @returns The tag, or `null` when branding is unknown or the Inth backend sent `branding: 'none'`.
  */
 export const renderBrandingTag = function renderBrandingTag(
 	input: Omit<BrandingModelInput, 'hostname'>,
 	securedBy: string,
 	dir: 'ltr' | 'rtl',
-	classes: ConsentTagClasses
+	classes: ConsentTagClasses,
+	opensInNewTab?: string
 ): HTMLElement | null {
 	const tag = resolveBrandingModel({
 		...input,
@@ -40,7 +45,10 @@ export const renderBrandingTag = function renderBrandingTag(
 		return null;
 	}
 	const element = document.createElement('a');
-	patchElement(element, consentTagTree(tag, securedBy, dir, classes));
+	patchElement(
+		element,
+		consentTagTree(tag, securedBy, dir, classes, opensInNewTab)
+	);
 	return element;
 };
 
@@ -76,23 +84,31 @@ const findBrandingBeforeCard = function findBrandingBeforeCard(
 	return null;
 };
 
-const resolveSecuredBy = function resolveSecuredBy(
-	snapshot: ConsentSnapshot
+type TagCopyKey = 'opensInNewTab' | 'securedBy';
+
+const TAG_COPY_FALLBACK: Record<TagCopyKey, string> = {
+	opensInNewTab: OPENS_IN_NEW_TAB,
+	securedBy: 'Consent by',
+};
+
+const resolveTagCopy = function resolveTagCopy(
+	snapshot: ConsentSnapshot,
+	key: TagCopyKey
 ): string {
 	const custom = (
 		snapshot.translations?.translations as
-			| { common?: { securedBy?: string } }
+			| { common?: Partial<Record<TagCopyKey, string>> }
 			| undefined
-	)?.common?.securedBy;
+	)?.common?.[key];
 	if (custom) {
 		return custom;
 	}
 	return (
 		(
 			defaultTranslationConfig.translations.en as {
-				common?: { securedBy?: string };
+				common?: Partial<Record<TagCopyKey, string>>;
 			}
-		).common?.securedBy ?? 'Consent by'
+		).common?.[key] ?? TAG_COPY_FALLBACK[key]
 	);
 };
 
@@ -130,9 +146,10 @@ export const syncIABBannerBranding = function syncIABBannerBranding(
 	const dir = banner.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr';
 	const node = renderBrandingTag(
 		{ branding: snapshot.branding },
-		resolveSecuredBy(snapshot),
+		resolveTagCopy(snapshot, 'securedBy'),
 		dir,
-		tagClassesFor(banner)
+		tagClassesFor(banner),
+		resolveTagCopy(snapshot, 'opensInNewTab')
 	);
 	if (node) {
 		card.before(node);

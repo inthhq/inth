@@ -34,7 +34,12 @@ import type {
 } from '@inth/sdk/ui/primitives/surface';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import { getTextDirection, resolveBrandingTag } from '@inth/sdk/ui/utils';
+import {
+	brandingTagHiddenText,
+	getTextDirection,
+	OPENS_IN_NEW_TAB,
+	resolveBrandingTag,
+} from '@inth/sdk/ui/utils';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
 import {
@@ -196,11 +201,12 @@ const ConsentTag = ({
 	if (!tag) {
 		return null;
 	}
-	const rawSecuredBy = (
+	const rawCommon = (
 		kernelTranslations?.translations as
-			| { common?: { securedBy?: string } }
+			| { common?: { opensInNewTab?: string; securedBy?: string } }
 			| undefined
-	)?.common?.securedBy;
+	)?.common;
+	const rawSecuredBy = rawCommon?.securedBy;
 	const tagDir = rawSecuredBy
 		? getTextDirection(kernelTranslations?.language)
 		: 'ltr';
@@ -218,7 +224,10 @@ const ConsentTag = ({
 				className={surfaceStyles.tagMark}
 			/>
 			<span className={surfaceStyles.visuallyHidden}>
-				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
+				{brandingTagHiddenText(
+					tag.brand,
+					rawCommon?.opensInNewTab ?? OPENS_IN_NEW_TAB
+				)}
 			</span>
 		</a>
 	);

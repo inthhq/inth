@@ -1,6 +1,7 @@
 import type { ConsentSnapshot } from '@inth/sdk-core';
 import {
 	BRAND_MARKS,
+	brandingTagHiddenText,
 	resolveBrandingTag,
 	resolveBrandMark,
 } from '@inth/sdk-ui/utils/branding';
@@ -15,6 +16,8 @@ export interface BrandingParams {
 	branding: ConsentSnapshot['branding'];
 	/** "Consent by", already translated. */
 	securedBy: string;
+	/** `common.opensInNewTab`, already translated. */
+	opensInNewTab: string;
 	/** The container's own `.tag` class, which places the tag. */
 	className?: string;
 }
@@ -80,7 +83,7 @@ export const renderBranding = function renderBranding(
 		h(
 			'span',
 			{ class: surfaceStyles.visuallyHidden },
-			tag.brand === 'inth' ? 'Inth' : 'c15t'
+			brandingTagHiddenText(tag.brand, params.opensInNewTab)
 		)
 	);
 };

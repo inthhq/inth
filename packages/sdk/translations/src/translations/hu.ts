@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Bezárás',
 		customize: 'Testreszabás',
 		dismiss: 'Bezárás',
+		opensInNewTab: 'új lapon nyílik meg',
 		rejectAll: 'Összes elutasítása',
 		save: 'Beállítások mentése',
 		securedBy: 'Hozzájárulás-kezelés:',

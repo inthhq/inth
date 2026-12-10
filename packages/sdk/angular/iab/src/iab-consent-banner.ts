@@ -66,6 +66,7 @@ import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import {
+	brandingTagHiddenText,
 	getTextDirection,
 	resolveBrandingTag,
 	resolveStyles,
@@ -488,7 +489,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 						[attr.class]="surfaceStyles.tagMark"
 					></svg
 					><span [attr.class]="surfaceStyles.visuallyHidden">{{
-						tag.brand === 'inth' ? 'Inth' : 'c15t'
+						tagHiddenText(tag.brand, coreTranslations().common.opensInNewTab)
 					}}</span></a
 				>
 			}
@@ -535,6 +536,8 @@ export class IABConsentBanner {
 
 	/** @internal */
 	protected readonly surfaceStyles = surfaceStyles;
+	/** @internal */
+	protected readonly tagHiddenText = brandingTagHiddenText;
 	/** @internal */
 	protected readonly expandStyles = expandStyles;
 	/** @internal */

@@ -49,7 +49,7 @@ import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import * as dialogSheet from '@inth/sdk/ui/styles/sheets/dialog-deferred';
 import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand-deferred';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
-import { resolveBrandingTag } from '@inth/sdk/ui/utils';
+import { brandingTagHiddenText, resolveBrandingTag } from '@inth/sdk/ui/utils';
 import type {
 	SurfaceHost,
 	SurfaceState,
@@ -436,7 +436,7 @@ type Phase = 'hidden' | 'shown';
 						[attr.class]="surfaceStyles.tagMark"
 					></svg
 					><span [attr.class]="surfaceStyles.visuallyHidden">{{
-						tag.brand === 'inth' ? 'Inth' : 'c15t'
+						tagHiddenText(tag.brand, translations().common.opensInNewTab)
 					}}</span></a
 				>
 			}
@@ -718,6 +718,8 @@ export class PromptSurface {
 
 	/** @internal */
 	protected readonly surfaceStyles = surfaceStyles;
+	/** @internal */
+	protected readonly tagHiddenText = brandingTagHiddenText;
 	/** @internal */
 	protected readonly expandStyles = expandStyles;
 	/** @internal */

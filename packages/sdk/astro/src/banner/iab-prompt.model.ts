@@ -25,7 +25,7 @@ import type {
 import type { Translations } from '@inth/sdk/translations';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { AllThemeKeys, Theme } from '@inth/sdk/ui/theme';
-import { getTextDirection } from '@inth/sdk/ui/utils';
+import { getTextDirection, OPENS_IN_NEW_TAB } from '@inth/sdk/ui/utils';
 
 import type { IABPromptClassNames } from './banner-class-names.model';
 import { joinClasses } from './banner-class-names.model';
@@ -124,6 +124,8 @@ export interface IABPromptModel {
 		remainingCount: number;
 		notice: string;
 		securedBy: string;
+		/** `common.opensInNewTab`, in the language of `securedBy`. */
+		opensInNewTab: string;
 		closeLabel: string;
 	};
 	displayItems: string[];
@@ -167,6 +169,7 @@ type IABSummary = ReturnType<typeof resolveIABBannerSummary>;
 interface IABBannerCopy {
 	iab: IABTranslations;
 	securedBy: string;
+	opensInNewTab: string;
 	closeLabel: string;
 }
 
@@ -177,12 +180,16 @@ const resolveBannerTranslations = function resolveBannerTranslations(
 	return {
 		closeLabel: bundle?.common?.close ?? fallbackCommon?.close ?? 'Close',
 		iab: resolveIABCopy(bundle),
+		opensInNewTab:
+			bundle?.common?.opensInNewTab ??
+			fallbackCommon?.opensInNewTab ??
+			OPENS_IN_NEW_TAB,
 		securedBy: bundle?.common?.securedBy ?? fallbackCommon?.securedBy ?? '',
 	};
 };
 
 const resolveBannerCopy = function resolveBannerCopy(
-	{ iab, securedBy, closeLabel }: IABBannerCopy,
+	{ iab, securedBy, opensInNewTab, closeLabel }: IABBannerCopy,
 	summary: IABSummary
 ): IABPromptModel['copy'] {
 	const { banner } = iab;
@@ -190,6 +197,7 @@ const resolveBannerCopy = function resolveBannerCopy(
 		...resolveIABBannerCopy(iab, summary),
 		closeLabel,
 		notice: `${banner.legitimateInterestNotice} ${banner.scopeServiceSpecific}`,
+		opensInNewTab,
 		remainingCount: summary.remainingCount,
 		securedBy,
 		title: banner.title,

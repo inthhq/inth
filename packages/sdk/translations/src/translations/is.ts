@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Loka',
 		customize: 'Sérsníða',
 		dismiss: 'Loka',
+		opensInNewTab: 'opnast í nýjum flipa',
 		rejectAll: 'Hafna öllu',
 		save: 'Vista stillingar',
 		securedBy: 'Samþykki frá',

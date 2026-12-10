@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'మూసివేయండి',
 		customize: 'అనుకూలీకరించండి',
 		dismiss: 'దాచండి',
+		opensInNewTab: 'కొత్త ట్యాబ్‌లో తెరుచుకుంటుంది',
 		rejectAll: 'అన్నింటినీ తిరస్కరించండి',
 		save: 'సెట్టింగ్‌లను సేవ్ చేయండి',
 		securedBy: 'సమ్మతి ప్రదాత:',

@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'פֿאַרמאַכן',
 		customize: 'צופּאַסן',
 		dismiss: 'באַהאַלטן',
+		opensInNewTab: 'עפֿנט זיך אין אַ נײַעם טאַב',
 		rejectAll: 'אַלץ אָפּװאַרפֿן',
 		save: 'אײַנשטעלונגען אױפֿהיטן',
 		securedBy: 'הסכּמה דורך',

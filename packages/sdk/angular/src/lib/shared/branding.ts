@@ -9,7 +9,7 @@ import {
 	signal,
 } from '@angular/core';
 import { classes as tagClasses } from '@inth/sdk/ui/styles/sheets/branding';
-import { resolveBrandingTag } from '@inth/sdk/ui/utils';
+import { brandingTagHiddenText, resolveBrandingTag } from '@inth/sdk/ui/utils';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentStyles } from '../core/consent-styles';
@@ -47,7 +47,7 @@ import { BrandMarkIcon } from './brand-mark-icon';
 			[attr.class]="tagClasses.tagMark"
 		></svg
 		><span [attr.class]="tagClasses.visuallyHidden">{{
-			tag.brand === 'inth' ? 'Inth' : 'c15t'
+			tagHiddenText(tag.brand, translations().common.opensInNewTab)
 		}}</span>
 	}`,
 })
@@ -60,6 +60,8 @@ export class Branding {
 
 	/** @internal */
 	protected readonly tagClasses = tagClasses;
+	/** @internal */
+	protected readonly tagHiddenText = brandingTagHiddenText;
 	/** @internal */
 	protected readonly translations = this.#consent.copy;
 

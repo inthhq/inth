@@ -111,7 +111,11 @@
 	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 	import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-	import { getTextDirection, resolveBrandingTag } from '@inth/sdk/ui/utils';
+	import {
+		brandingTagHiddenText,
+		getTextDirection,
+		resolveBrandingTag,
+	} from '@inth/sdk/ui/utils';
 	import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 	import { onMount, untrack } from 'svelte';
 
@@ -708,7 +712,10 @@
 				class={surfaceStyles.tagMark}
 			/>
 			<span class={surfaceStyles.visuallyHidden}>
-				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
+				{brandingTagHiddenText(
+					tag.brand,
+					coreTranslations.common.opensInNewTab
+				)}
 			</span>
 		</a>
 	{/if}

@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Fermer',
 		customize: 'Personnaliser',
 		dismiss: 'Fermer',
+		opensInNewTab: 's’ouvre dans un nouvel onglet',
 		rejectAll: 'Tout rejeter',
 		save: 'Enregistrer les paramètres',
 		securedBy: 'Consentement par',

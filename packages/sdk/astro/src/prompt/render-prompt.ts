@@ -9,7 +9,7 @@
 
 import type { ResolvedConsentLayout } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import { getTextDirection } from '@inth/sdk/ui/utils';
+import { brandingTagHiddenText, getTextDirection } from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 
 import { SESSION_BANNER_ATTRIBUTE } from '../banner/prompt-slot.model';
@@ -107,7 +107,7 @@ const consentTag = function consentTag(model: PromptView): VElement | null {
 		h(
 			'span',
 			{ class: surface.visuallyHidden },
-			tag.brand === 'inth' ? 'Inth' : 'c15t'
+			brandingTagHiddenText(tag.brand, tag.opensInNewTab)
 		)
 	);
 };

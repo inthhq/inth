@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: '关闭',
 		customize: '自定义设置',
 		dismiss: '关闭',
+		opensInNewTab: '在新标签页中打开',
 		rejectAll: '全部拒绝',
 		save: '保存设置',
 		securedBy: '同意管理：',

@@ -644,6 +644,7 @@ export const createIABSurface = (
 		const branding = renderBranding({
 			branding: snapshot.branding,
 			className: container.classes.tag,
+			opensInNewTab: all.common.opensInNewTab,
 			securedBy: all.common.securedBy,
 		});
 

@@ -18,7 +18,12 @@ import { EARLY_CONSENT_TAP_SCRIPT } from '@inth/sdk-core/surface-actions';
 import { baseTranslations } from '@inth/sdk-translations/all';
 
 import { resolveActionAppearance } from '../theme';
-import { BRAND_MARKS, resolveBrandingTag } from './branding';
+import {
+	BRAND_MARKS,
+	brandingTagHiddenText,
+	OPENS_IN_NEW_TAB,
+	resolveBrandingTag,
+} from './branding';
 import { projectFirstPaint } from './envelope-controller';
 import type { FirstPaintInput, SurfaceState } from './envelope-controller';
 import { panelClose } from './envelope-primitives';
@@ -93,7 +98,15 @@ const ACTION_TEST_IDS: Record<SurfaceAction, string> = {
 };
 
 const SECURED_BY_BUNDLES: Readonly<
-	Record<string, { readonly common?: { readonly securedBy?: string } }>
+	Record<
+		string,
+		{
+			readonly common?: {
+				readonly opensInNewTab?: string;
+				readonly securedBy?: string;
+			};
+		}
+	>
 > = baseTranslations;
 
 /**
@@ -103,15 +116,21 @@ const SECURED_BY_BUNDLES: Readonly<
  */
 const securedByFor = (
 	language: string
-): { readonly dir: 'ltr' | 'rtl'; readonly text: string } => {
+): {
+	readonly dir: 'ltr' | 'rtl';
+	readonly opensInNewTab: string;
+	readonly text: string;
+} => {
 	const lower = language.toLowerCase();
 	const key = [lower, lower.split('-')[0] ?? ''].find((tag) =>
 		Object.hasOwn(SECURED_BY_BUNDLES, tag)
 	);
-	const text = key ? SECURED_BY_BUNDLES[key]?.common?.securedBy : undefined;
+	const common = key ? SECURED_BY_BUNDLES[key]?.common : undefined;
+	const text = common?.securedBy;
+	const opensInNewTab = common?.opensInNewTab ?? OPENS_IN_NEW_TAB;
 	return text
-		? { dir: getTextDirection(key), text }
-		: { dir: 'ltr', text: 'Consent by' };
+		? { dir: getTextDirection(key), opensInNewTab, text }
+		: { dir: 'ltr', opensInNewTab, text: 'Consent by' };
 };
 
 const renderBrandTag = (
@@ -148,7 +167,7 @@ const renderBrandTag = (
 		target: '_blank',
 	})}><span>${escapeHtml(securedBy.text)}</span>${svg}<span${attrs({
 		class: classNames.surface.visuallyHidden,
-	})}>${tag.brand === 'inth' ? 'Inth' : 'c15t'}</span></a>`;
+	})}>${escapeHtml(brandingTagHiddenText(tag.brand, securedBy.opensInNewTab))}</span></a>`;
 };
 
 /** The links the live banner shows by default: both on a Card or Drawer, the privacy policy alone on a Banner or Pill. */

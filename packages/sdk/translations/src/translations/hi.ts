@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'बंद करें',
 		customize: 'अनुकूलित करें',
 		dismiss: 'बंद करें',
+		opensInNewTab: 'नए टैब में खुलता है',
 		rejectAll: 'सभी अस्वीकार करें',
 		save: 'सेटिंग्स सेव करें',
 		securedBy: 'सहमति प्रबंधन:',

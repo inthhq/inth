@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Lukk',
 		customize: 'Tilpass',
 		dismiss: 'Lukk',
+		opensInNewTab: 'åpnes i en ny fane',
 		rejectAll: 'Avslå alle',
 		save: 'Lagre innstillinger',
 		securedBy: 'Samtykke via',

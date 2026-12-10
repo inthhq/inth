@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Aizvērt',
 		customize: 'Pielāgot',
 		dismiss: 'Aizvērt',
+		opensInNewTab: 'atveras jaunā cilnē',
 		rejectAll: 'Noraidīt visu',
 		save: 'Saglabāt iestatījumus',
 		securedBy: 'Piekrišanu pārvalda',

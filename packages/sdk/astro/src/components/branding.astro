@@ -17,6 +17,8 @@ interface Props {
 	branding: ConsentSnapshot['branding'] | undefined;
 	/** "Consent by", already resolved from the translation bundle. */
 	securedBy: string;
+	/** `common.opensInNewTab`, in the language of `securedBy`. */
+	opensInNewTab?: string;
 	/** The text direction of `securedBy`. */
 	dir?: 'ltr' | 'rtl';
 	/** The host to attribute the referral to. */
@@ -25,8 +27,9 @@ interface Props {
 	classes: ConsentTagClasses;
 }
 
-const { securedBy, dir = 'ltr', classes, ...input } = Astro.props;
+const { securedBy, opensInNewTab, dir = 'ltr', classes, ...input } =
+	Astro.props;
 const tag = resolveBrandingModel(input);
 ---
 
-{tag && <Fragment set:html={consentTagHTML(tag, securedBy, dir, classes)} />}
+{tag && <Fragment set:html={consentTagHTML(tag, securedBy, dir, classes, opensInNewTab)} />}

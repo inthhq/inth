@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Затвори',
 		customize: 'Персонализирай',
 		dismiss: 'Затвори',
+		opensInNewTab: 'отваря се в нов раздел',
 		rejectAll: 'Отхвърли всички',
 		save: 'Запази настройките',
 		securedBy: 'Съгласие чрез',

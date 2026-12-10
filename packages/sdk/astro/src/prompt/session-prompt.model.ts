@@ -20,6 +20,7 @@ import type { Translations } from '@inth/sdk/translations';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { AllThemeKeys, Theme } from '@inth/sdk/ui/theme';
 import {
+	OPENS_IN_NEW_TAB,
 	resolveBrandingTag,
 	resolveLegalLinkEntries,
 } from '@inth/sdk/ui/utils';
@@ -306,6 +307,7 @@ const tagOf = function tagOf(
 		brand: branding.brand,
 		className: join(classNames.surface.tag, classNames[presentation].tag),
 		href: branding.href,
+		opensInNewTab: english.common?.opensInNewTab ?? OPENS_IN_NEW_TAB,
 		securedBy: english.common?.securedBy ?? 'Consent by',
 	};
 };

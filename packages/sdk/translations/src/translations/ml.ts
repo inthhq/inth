@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'അടയ്ക്കുക',
 		customize: 'ഇഷ്ടാനുസൃതമാക്കുക',
 		dismiss: 'മറയ്ക്കുക',
+		opensInNewTab: 'പുതിയ ടാബിൽ തുറക്കുന്നു',
 		rejectAll: 'എല്ലാം നിരസിക്കുക',
 		save: 'ക്രമീകരണങ്ങൾ സംരക്ഷിക്കുക',
 		securedBy: 'സമ്മത സേവനം:',

@@ -1,5 +1,9 @@
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import { resolveBrandingTag } from '@inth/sdk/ui/utils';
+import {
+	brandingTagHiddenText,
+	OPENS_IN_NEW_TAB,
+	resolveBrandingTag,
+} from '@inth/sdk/ui/utils';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 import { useTranslations } from '~/component-hooks/use-translations';
@@ -57,7 +61,10 @@ export const BrandingTag = ({ className }: BrandingTagProps) => {
 				mark={tag.brand}
 			/>
 			<span className={surfaceStyles.visuallyHidden}>
-				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
+				{brandingTagHiddenText(
+					tag.brand,
+					common.opensInNewTab ?? OPENS_IN_NEW_TAB
+				)}
 			</span>
 		</a>
 	);
