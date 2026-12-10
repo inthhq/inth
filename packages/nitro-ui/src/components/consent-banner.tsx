@@ -342,6 +342,9 @@ interface ConsentBannerCloseProps {
 	readonly closed: () => void;
 	readonly colors: ConsentThemeColors;
 	readonly envelope: Envelope | null;
+	/** Whether the × sits on the full-page surface (uses safe-area offsets). */
+	readonly page: boolean;
+	readonly safeArea: ReturnType<typeof useConsentSafeArea>;
 	readonly session: ConsentSession | null;
 	readonly text: SessionText | null;
 	readonly theme: ConsentTheme;
@@ -360,6 +363,8 @@ const ConsentBannerClose = ({
 	closed,
 	colors,
 	envelope,
+	page,
+	safeArea,
 	session,
 	text,
 	theme,
@@ -396,8 +401,8 @@ const ConsentBannerClose = ({
 			colors={colors}
 			layout={{
 				position: 'absolute',
-				right: theme.spacing.xs,
-				top: theme.spacing.xs,
+				right: (page ? safeArea.right : 0) + theme.spacing.xs,
+				top: (page ? safeArea.top : 0) + theme.spacing.xs,
 			}}
 			onPress={() => {
 				if (site === undefined) {
@@ -1361,6 +1366,8 @@ export const ConsentBanner = ({
 			closed={handleClose}
 			colors={colors}
 			envelope={activeEnvelope}
+			page={presentation !== 'card'}
+			safeArea={safeArea}
 			session={activeSession}
 			text={sessionText}
 			theme={theme}
