@@ -131,6 +131,10 @@ body {
 	padding: 28px 32px;
 }
 
+.pp-main[data-wide] {
+	grid-template-columns: minmax(0, 1fr);
+}
+
 .pp-intro h1 {
 	margin: 0 0 12px;
 	max-width: 18ch;
@@ -231,4 +235,10 @@ body {
 	.pp-intro h1 {
 		font-size: 25px;
 	}
+}
+
+.pp-section-title {
+	margin: 20px 0 8px;
+	font-size: 15px;
+	font-weight: 600;
 }

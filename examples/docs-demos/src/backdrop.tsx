@@ -45,13 +45,30 @@ const trackingCard = <TrackingCard />;
  * copy is always British English; the demo itself (`children`) inherits the
  * document language, so a translated banner is announced in its own language.
  */
+const homeIntro = (
+	<>
+		<h1>Letters across London by pigeon, delivered the same morning.</h1>
+		<p>
+			Hand a sealed note to any of our 14 lofts before 10:00. A bird flies it to
+			the loft nearest your recipient, and a courier walks it to the door.
+		</p>
+		<p className="pp-rates">
+			Zones 1–2 £6 · Zones 3–4 £9 · Notes up to 25&nbsp;g
+		</p>
+	</>
+);
+
 export const Backdrop = ({
 	children,
 	headerEnd = settingsLink,
+	intro = homeIntro,
 	aside = trackingCard,
 }: {
 	children?: ReactNode;
 	headerEnd?: ReactNode;
+	/** The page's main content; the home page by default */
+	intro?: ReactNode;
+	/** The side panel; `null` gives `intro` the full width */
 	aside?: ReactNode;
 }) => (
 	<div className="pp">
@@ -64,18 +81,11 @@ export const Backdrop = ({
 				<span className="pp-wordmark">Pigeonpost</span>
 				<div className="pp-header-end">{headerEnd}</div>
 			</header>
-			<main className="pp-main">
-				<div className="pp-intro">
-					<h1>Letters across London by pigeon, delivered the same morning.</h1>
-					<p>
-						Hand a sealed note to any of our 14 lofts before 10:00. A bird flies
-						it to the loft nearest your recipient, and a courier walks it to the
-						door.
-					</p>
-					<p className="pp-rates">
-						Zones 1–2 £6 · Zones 3–4 £9 · Notes up to 25&nbsp;g
-					</p>
-				</div>
+			<main
+				className="pp-main"
+				data-wide={aside === null ? '' : undefined}
+			>
+				<div className="pp-intro">{intro}</div>
 				{aside}
 			</main>
 		</div>

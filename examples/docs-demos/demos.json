@@ -21,7 +21,7 @@
 		{
 			"name": "gated-video",
 			"title": "Gated video",
-			"description": "A video blocked until Marketing is allowed. The placeholder's button opens the settings, where you can switch on Marketing alone.",
+			"description": "A video blocked until Marketing is allowed. The placeholder's button switches on Marketing alone, and the banner stays open for the other categories.",
 			"height": 560
 		},
 		{
@@ -40,6 +40,30 @@
 			"name": "translations",
 			"title": "Translations",
 			"description": "Switch the language and the banner follows. Arabic and Hebrew flip it right to left.",
+			"height": 560
+		},
+		{
+			"name": "slim-bar",
+			"title": "Slim bar",
+			"description": "The default banner as a bottom bar. Slot classes put its copy and buttons on one row when the bar is wide enough.",
+			"height": 560
+		},
+		{
+			"name": "iab-banner",
+			"title": "IAB TCF banner",
+			"description": "The IAB TCF banner with an excerpt of the Global Vendor List. Customize opens the purposes and the vendors.",
+			"height": 640
+		},
+		{
+			"name": "consent-widget",
+			"title": "Preference widget",
+			"description": "ConsentWidget on a privacy page: the category switches and the Save, Accept all and Reject all buttons, in the page itself.",
+			"height": 720
+		},
+		{
+			"name": "gated-map",
+			"title": "Gated map",
+			"description": "A map blocked until Functionality is allowed. The placeholder's button switches on Functionality alone, and the banner stays open for the other categories.",
 			"height": 560
 		}
 	]
