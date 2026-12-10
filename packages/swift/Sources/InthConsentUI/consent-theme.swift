@@ -783,6 +783,24 @@ public struct ConsentTheme: Equatable, Sendable {
     var decisionFill: ConsentThemeColor { slot(.buttonPrimary).backgroundColor ?? colors.decision }
     var decisionLabel: ConsentThemeColor { slot(.buttonPrimary).color ?? colors.textOnDecision }
 
+    /// Opaque fill for an active (on / partly on) partner status chip: a 14% tint of
+    /// `primary` blended over `surface`.
+    var activeStatusChipFill: ConsentThemeColor {
+        colors.primary.blended(toward: colors.surface, fraction: 0.86)
+    }
+
+    /// Label colour for an active partner status chip, adjusted per appearance to reach 4.5:1
+    /// against ``activeStatusChipFill``.
+    var activeStatusChipLabel: ConsentThemeColor {
+        let fill = activeStatusChipFill
+        let lightenLight = Self.contrastRatio(fill.light, 0xFFFFFF) > Self.contrastRatio(fill.light, 0x000000)
+        let lightenDark = Self.contrastRatio(fill.dark, 0xFFFFFF) > Self.contrastRatio(fill.dark, 0x000000)
+        return ConsentThemeColor(
+            light: Self.adjusted(colors.primary.light, against: fill.light, ratio: 4.5, lighten: lightenLight),
+            dark: Self.adjusted(colors.primary.dark, against: fill.dark, ratio: 4.5, lighten: lightenDark)
+        )
+    }
+
     /// The lower of the light and dark decision-label contrasts.
     var decisionContrast: Double {
         min(Self.contrastRatio(decisionLabel.light, decisionFill.light),
