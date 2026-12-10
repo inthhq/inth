@@ -80,6 +80,7 @@ export { createConsentRuntime } from './lib/core/create-owned-runtime';
 export { hosted, type HostedMode } from '@inth/sdk/modes';
 export {
 	firstPaintForRequest,
+	firstPaintHas,
 	policies,
 	readVerifiedState,
 	resolveFirstPaint,

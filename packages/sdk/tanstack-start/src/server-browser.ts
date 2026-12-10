@@ -8,6 +8,7 @@ import type {
 	ConsentState,
 	createConsentStateHandler as createConsentStateHandlerOnServer,
 	firstPaintForRequest as firstPaintForRequestOnServer,
+	firstPaintHas as firstPaintHasOnServer,
 	firstPaintPayload as firstPaintPayloadOnServer,
 	readCookie as readCookieOnServer,
 	readVerifiedState as readVerifiedStateOnServer,
@@ -40,6 +41,12 @@ export const createConsentStateHandler: typeof createConsentStateHandlerOnServer
 export const firstPaintForRequest: typeof firstPaintForRequestOnServer =
 	function firstPaintForRequest() {
 		return Promise.reject(serverOnly('firstPaintForRequest'));
+	};
+
+/** Server only; throws in the browser. */
+export const firstPaintHas: typeof firstPaintHasOnServer =
+	function firstPaintHas() {
+		throw serverOnly('firstPaintHas');
 	};
 
 /** Server only; throws in the browser. */

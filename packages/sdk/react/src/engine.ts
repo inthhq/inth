@@ -14,6 +14,7 @@ export {
 	createManifestTransport,
 	createV2Transport,
 	firstPaintForRequest,
+	firstPaintHas,
 	firstPaintPayload,
 	offlinePolicyFromManifest,
 	policies,

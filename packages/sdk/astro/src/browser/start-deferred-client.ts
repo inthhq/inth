@@ -36,7 +36,7 @@ import {
 	STATIC_BANNER_STATE_KEY,
 } from '@inth/sdk/runtime/page-globals';
 import { mountToolStubsOnDemand } from '@inth/sdk/runtime/stand-in-kernel';
-import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
+import { firstPaintGateView, firstPaintViewHas } from '@inth/sdk/session';
 
 import type {
 	AstroConsentClient,
@@ -476,7 +476,7 @@ export const startDeferredClient = function startDeferredClient(
 		has(target) {
 			return engine
 				? engine.has(target)
-				: gateView !== null && firstPaintHas(gateView, target);
+				: gateView !== null && firstPaintViewHas(gateView, target);
 		},
 		async identify(user) {
 			await (engine ?? (await start())).identify(user);
@@ -484,7 +484,8 @@ export const startDeferredClient = function startDeferredClient(
 		isVendorAllowed(vendorId) {
 			return engine
 				? engine.isVendorAllowed(vendorId)
-				: gateView !== null && firstPaintHas(gateView, { service: vendorId });
+				: gateView !== null &&
+						firstPaintViewHas(gateView, { service: vendorId });
 		},
 		async openDialog(kind = 'preferences', tab?: 'purposes' | 'vendors') {
 			if (engine) {

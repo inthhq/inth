@@ -22,8 +22,8 @@ import type {
 import type { FirstPaint, ServerInit, V2View } from '@inth/sdk/session';
 import {
 	firstPaintGateView,
-	firstPaintHas,
 	firstPaintPayload,
+	firstPaintViewHas,
 	toClientPolicy,
 } from '@inth/sdk/session';
 import { pendingBootSnapshot } from '@inth/sdk/surface-state';
@@ -215,7 +215,7 @@ export const hasInFirstPaint = function hasInFirstPaint(
 	boot: SessionFirstPaintBoot,
 	target: HasTarget | HasCondition<AllConsentNames>
 ): boolean {
-	return firstPaintHas(bootToFirstPaintPayload(boot), target);
+	return firstPaintViewHas(bootToFirstPaintPayload(boot), target);
 };
 
 /** Builds the `ConsentSnapshot` shape from a server first-paint boot. */
@@ -354,7 +354,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		dismiss: refused,
 		envelope,
 		has: (target) =>
-			firstPaintHas(
+			firstPaintViewHas(
 				gateView,
 				target as HasTarget | HasCondition<AllConsentNames>
 			),

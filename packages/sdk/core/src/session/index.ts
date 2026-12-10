@@ -138,6 +138,7 @@ export {
 	firstPaintGateView,
 	firstPaintHas,
 	firstPaintScriptGate,
+	firstPaintViewHas,
 	isFirstPaintRemoteScriptOpen,
 	isFirstPaintScriptOpen,
 } from '../modules/first-paint-gate';
