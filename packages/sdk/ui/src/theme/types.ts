@@ -646,7 +646,11 @@ export interface Theme {
 	shadows?: ShadowTokens;
 	/** Animation and transition timing. */
 	motion?: MotionTokens;
-	/** Semantic button styling for consent actions. */
+	/**
+	 * Semantic button styling for consent actions. A policy's
+	 * `buttonStyle` and `emphasis` fill in only the fields these keys leave
+	 * unset for an action.
+	 */
 	consentActions?: {
 		/** Base treatment for every action button. */
 		default?: ConsentActionStyle;
@@ -654,7 +658,8 @@ export interface Theme {
 		 * Treatment for whichever action(s) the active policy marks as
 		 * primary (`ui.banner.primaryActions`). Lets a theme decide how a
 		 * primary action looks while the policy decides which action that
-		 * is. Overrides `default`; per-action keys override this.
+		 * is. Overrides `default`; per-action keys override this. Actions
+		 * that are not primary keep the policy's look.
 		 */
 		primary?: ConsentActionStyle;
 		accept?: ConsentActionStyle;

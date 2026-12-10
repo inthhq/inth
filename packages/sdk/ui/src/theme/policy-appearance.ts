@@ -1,3 +1,8 @@
+import { POLICY_ACTION_LOOKS } from './policy-action-looks';
+import type {
+	PolicyActionLooks,
+	ThemeWithPolicyActionLooks,
+} from './policy-action-looks';
 import type { ConsentActionStyle, Theme } from './types';
 import { defaultDarkColors, defaultTheme, getContrastColor } from './utils';
 
@@ -312,14 +317,6 @@ const policyLayoutRules = function policyLayoutRules(
 		: '';
 };
 
-/** The actions a policy's `buttonStyle` and `emphasis` give a look to. */
-const POLICY_ACTION_KEYS = [
-	'accept',
-	'reject',
-	'customize',
-	'dismiss',
-] as const;
-
 /**
  * The button looks a policy asks for, as the policy editor draws them. Accept,
  * Reject and a notice's dismissal are the strong buttons and wear the policy's
@@ -329,12 +326,7 @@ const POLICY_ACTION_KEYS = [
  */
 const policyConsentActions = function policyConsentActions(
 	appearance: PolicyAppearance
-):
-	| Pick<
-			NonNullable<Theme['consentActions']>,
-			(typeof POLICY_ACTION_KEYS)[number]
-	  >
-	| undefined {
+): PolicyActionLooks | undefined {
 	if (
 		appearance.buttonStyle === undefined &&
 		appearance.emphasis === undefined
@@ -413,54 +405,13 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 };
 
 /**
- * One field of an action's look, with the site's own setting on top of the
- * policy's. A value the site sets for the action or for every action wins. A
- * value it sets for primary actions leaves the field out, so the site's
- * primary look still applies wherever the action is primary.
- */
-const mergePolicyField = function mergePolicyField<
-	Field extends keyof ConsentActionStyle,
->(
-	hostActions: Theme['consentActions'] | undefined,
-	key: (typeof POLICY_ACTION_KEYS)[number],
-	field: Field,
-	policyValue: ConsentActionStyle[Field]
-): ConsentActionStyle[Field] {
-	const hostValue =
-		hostActions?.[key]?.[field] ?? hostActions?.default?.[field];
-	if (hostValue !== undefined) {
-		return hostValue;
-	}
-	return hostActions?.primary?.[field] === undefined ? policyValue : undefined;
-};
-
-/** One action's look: the site's settings over the policy's, field by field. */
-const mergePolicyAction = function mergePolicyAction(
-	hostActions: Theme['consentActions'] | undefined,
-	key: (typeof POLICY_ACTION_KEYS)[number],
-	policyStyle: ConsentActionStyle
-): ConsentActionStyle {
-	const style: ConsentActionStyle = {};
-	const mode = mergePolicyField(hostActions, key, 'mode', policyStyle.mode);
-	if (mode !== undefined) {
-		style.mode = mode;
-	}
-	const variant = mergePolicyField(
-		hostActions,
-		key,
-		'variant',
-		policyStyle.variant
-	);
-	if (variant !== undefined) {
-		style.variant = variant;
-	}
-	return style;
-};
-
-/**
- * Merges a policy's action appearance (`buttonStyle`, `emphasis`) underneath a
- * resolved site/experiment theme so anything set in code (or an experiment arm)
- * wins field by field.
+ * Puts a policy's action appearance (`buttonStyle`, `emphasis`) under a
+ * resolved site/experiment theme. The site's `consentActions` stay as they
+ * are; the policy's looks ride along under an internal key, and
+ * {@link resolveActionAppearance} reads them below every site layer, so
+ * anything set in code (or an experiment arm) wins field by field. The
+ * site's `primary` look holds them off only on the actions a surface marks
+ * primary.
  *
  * Colour and radius tokens travel as CSS fallback custom properties through
  * {@link generatePolicyAppearanceCSS}, so they are deliberately omitted here
@@ -473,28 +424,15 @@ export const mergePolicyAppearanceTheme = function mergePolicyAppearanceTheme(
 	if (!appearance) {
 		return theme;
 	}
-	const policyActions = policyConsentActions(appearance);
-	if (!policyActions) {
+	const looks = policyConsentActions(appearance);
+	if (!looks) {
 		return theme;
 	}
-	const hostActions = theme?.consentActions;
-	const mergedActions: NonNullable<Theme['consentActions']> = {
-		...hostActions,
-	};
-	for (const key of POLICY_ACTION_KEYS) {
-		const policyStyle = policyActions[key];
-		if (policyStyle === undefined) {
-			continue;
-		}
-		const merged = mergePolicyAction(hostActions, key, policyStyle);
-		if (Object.keys(merged).length > 0) {
-			mergedActions[key] = merged;
-		}
-	}
-	return {
+	const merged: ThemeWithPolicyActionLooks = {
 		...theme,
-		consentActions: mergedActions,
+		[POLICY_ACTION_LOOKS]: looks,
 	};
+	return merged;
 };
 
 type PolicyColorScheme = 'light' | 'dark' | 'system' | null | undefined;
