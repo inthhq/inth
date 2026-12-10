@@ -41,6 +41,7 @@
     "sdk:lint:repo": "pnpm --dir scripts run lint:repo",
     "sdk:pack": "node tools/ci/sdk-pack.ts",
     "sdk:rsdoctor": "WITH_RSDOCTOR=1 turbo run build --filter='./packages/sdk/*' --force",
+    "tegami:mobile": "node tools/ci/mobile-release.ts",
     "tegami:sdk": "node tools/ci/sdk-release.ts",
     "mirror:public": "node tools/ci/mirror-public.ts",
     "ci:sync": "node tools/ci/vercel-ci/sync.ts",

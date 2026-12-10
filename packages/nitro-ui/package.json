@@ -1,6 +1,6 @@
 {
 	"name": "@inth/nitro-ui",
-	"version": "0.1.0",
+	"version": "0.0.0",
 	"description": "NitroUI consent management SDK with a native consent kernel for iOS and Android: native SwiftUI/Compose screens, NitroUI components, hooks, and consent-gated loading.",
 	"keywords": [
 		"android",

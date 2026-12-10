@@ -11,7 +11,7 @@ extension Inth {
     ///
     /// Source of truth for the native Swift package, including the Apple platform
     /// module and local CocoaPods spec. Independent of the RN npm version.
-    public static let version = "0.1.0"
+    public static let version = "0.0.0"
 
     /// The `x-inth-vendors` header name: the publisher's declared vendor scope.
     ///
