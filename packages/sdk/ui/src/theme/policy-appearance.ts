@@ -4,7 +4,12 @@ import type {
 	ThemeWithPolicyActionLooks,
 } from './policy-action-looks';
 import type { ConsentActionStyle, Theme } from './types';
-import { defaultDarkColors, defaultTheme, getContrastColor } from './utils';
+import {
+	defaultDarkColors,
+	defaultTheme,
+	ensureReadableOnDark,
+	getContrastColor,
+} from './utils';
 
 /** Complete five-token colour palette carried by a policy's appearance. */
 export interface PolicyPalette {
@@ -256,7 +261,9 @@ const serializePaletteFallbacks = function serializePaletteFallbacks(
 		`--_p-text-on-primary:${getContrastColor(palette.button)};`,
 	];
 	if (isDark) {
-		parts.push(`--_p-primary-text:var(--inth-primary,${palette.button});`);
+		parts.push(
+			`--_p-primary-text:${ensureReadableOnDark(palette.button, palette.surface)};`
+		);
 	}
 	return parts.join('');
 };
@@ -402,7 +409,10 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 			border: appearance.dark.border,
 			borderStrong: appearance.dark.border,
 			primary: appearance.dark.button,
-			primaryText: appearance.dark.button,
+			primaryText: ensureReadableOnDark(
+				appearance.dark.button,
+				appearance.dark.surface
+			),
 			surface: appearance.dark.surface,
 			surfaceHover: policySurfaceHover(
 				appearance.dark.text,

@@ -547,6 +547,80 @@ const getContrastRatio = function getContrastRatio(
 	return (lighterColor + 0.05) / (darkerColor + 0.05);
 };
 
+const rgbToHsl = function rgbToHsl(
+	color: RGBColor
+): readonly [number, number, number] {
+	const r = color.r / 255;
+	const g = color.g / 255;
+	const b = color.b / 255;
+	const max = Math.max(r, g, b);
+	const min = Math.min(r, g, b);
+	const l = (max + min) / 2;
+	if (max === min) {
+		return [0, 0, l];
+	}
+	const d = max - min;
+	const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+	let h = 0;
+	if (max === r) {
+		h = (g - b) / d + (g < b ? 6 : 0);
+	} else if (max === g) {
+		h = (b - r) / d + 2;
+	} else {
+		h = (r - g) / d + 4;
+	}
+	return [h * 60, s, l];
+};
+
+const rgbLuminance = (color: RGBColor): number =>
+	0.2126 * srgbToLinear(color.r) +
+	0.7152 * srgbToLinear(color.g) +
+	0.0722 * srgbToLinear(color.b);
+
+const toHexByte = (channel: number): string =>
+	Math.round(clamp(channel / 255) * 255)
+		.toString(16)
+		.padStart(2, '0');
+
+const rgbToHex = (color: RGBColor): string =>
+	`#${toHexByte(color.r)}${toHexByte(color.g)}${toHexByte(color.b)}`;
+
+/**
+ * Keeps `color`'s hue and raises its HSL lightness in 1% steps until its
+ * contrast against `background` reaches `minRatio` (default 4.5:1 for AA
+ * normal text). Returns `color` unchanged when it already passes or when
+ * either color cannot be parsed.
+ *
+ * @internal
+ */
+export const ensureReadableOnDark = function ensureReadableOnDark(
+	color: string,
+	background: string,
+	minRatio = 4.5
+): string {
+	const fg = parseColor(color);
+	const bg = parseColor(background);
+	if (!(fg && bg)) {
+		return color;
+	}
+	const bgLum = rgbLuminance(bg);
+	if (getContrastRatio(rgbLuminance(fg), bgLum) >= minRatio) {
+		return color;
+	}
+	const [h, s, l] = rgbToHsl(fg);
+	for (let step = 1; step <= 100; step += 1) {
+		const nextL = Math.min(1, l + step / 100);
+		const candidate = hslToRgb(h, s, nextL);
+		if (getContrastRatio(rgbLuminance(candidate), bgLum) >= minRatio) {
+			return rgbToHex(candidate);
+		}
+		if (nextL >= 1) {
+			break;
+		}
+	}
+	return color;
+};
+
 /** @internal */
 export const getColorContrastRatio = function getColorContrastRatio(
 	foreground: string,
