@@ -15,6 +15,7 @@ import type { ConsentIabCopy } from './iab-copy.model';
 import { withCount } from './iab-copy.model';
 import {
 	CONTROL_COLUMN,
+	expandTriggerPadding,
 	hitSlopFor,
 	LABEL_ROW,
 	TEXT_COLUMN,
@@ -57,17 +58,17 @@ export const ConsentIabPurposeRow = ({
 			style={parts.rowCard}
 			testID={row.testId}
 		>
-			<Pressable
-				accessibilityLabel={row.name}
-				accessibilityRole="button"
-				accessibilityState={{ expanded: open }}
-				hitSlop={hitSlopFor(parts)}
-				onPress={() => {
-					setOpen((current) => !current);
-				}}
-				style={parts.rowHeader}
-			>
-				<View style={LABEL_ROW}>
+			<View style={parts.rowHeader}>
+				<Pressable
+					accessibilityLabel={row.name}
+					accessibilityRole="button"
+					accessibilityState={{ expanded: open }}
+					hitSlop={hitSlopFor(parts)}
+					onPress={() => {
+						setOpen((current) => !current);
+					}}
+					style={[LABEL_ROW, expandTriggerPadding(parts.rowHeader)]}
+				>
 					<ConsentDisclosureGlyph
 						geometry={CONSENT_IAB_DISCLOSURE_GEOMETRY}
 						open={open}
@@ -80,7 +81,7 @@ export const ConsentIabPurposeRow = ({
 							{withCount(copy.partners, row.vendors.length)}
 						</Text>
 					</View>
-				</View>
+				</Pressable>
 				<View style={CONTROL_COLUMN}>
 					<ConsentSwitch
 						disabled={row.locked}
@@ -92,7 +93,7 @@ export const ConsentIabPurposeRow = ({
 						value={row.locked || selected}
 					/>
 				</View>
-			</Pressable>
+			</View>
 			{open ? (
 				<View style={[parts.rowContent, nested ? { marginTop: 0 } : undefined]}>
 					<Text style={parts.rowDescription}>{row.description}</Text>
