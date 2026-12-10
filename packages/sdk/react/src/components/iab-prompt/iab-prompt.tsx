@@ -36,7 +36,12 @@ import * as iabFirstPaintSheet from '@inth/sdk/ui/styles/sheets/iab-first-paint'
 import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-import { getTextDirection, resolveBrandingTag } from '@inth/sdk/ui/utils';
+import {
+	brandingTagHiddenText,
+	getTextDirection,
+	OPENS_IN_NEW_TAB,
+	resolveBrandingTag,
+} from '@inth/sdk/ui/utils';
 import {
 	Component,
 	useCallback,
@@ -302,11 +307,12 @@ const IABConsentTag = ({ className }: { className?: string }): ReactNode => {
 	if (!tag) {
 		return null;
 	}
-	const rawSecuredBy = (
+	const rawCommon = (
 		kernelTranslations?.translations as
-			| { common?: { securedBy?: string } }
+			| { common?: { opensInNewTab?: string; securedBy?: string } }
 			| undefined
-	)?.common?.securedBy;
+	)?.common;
+	const rawSecuredBy = rawCommon?.securedBy;
 	const tagDir = rawSecuredBy
 		? getTextDirection(kernelTranslations?.language)
 		: 'ltr';
@@ -325,7 +331,10 @@ const IABConsentTag = ({ className }: { className?: string }): ReactNode => {
 				mark={tag.brand === 'inth' ? 'inth' : 'c15t'}
 			/>
 			<span className={surfaceStyles.visuallyHidden}>
-				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
+				{brandingTagHiddenText(
+					tag.brand,
+					rawCommon?.opensInNewTab ?? common?.opensInNewTab ?? OPENS_IN_NEW_TAB
+				)}
 			</span>
 		</a>
 	);

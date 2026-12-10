@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Dún',
 		customize: 'Saincheap',
 		dismiss: 'Dún',
+		opensInNewTab: 'osclaítear i gcluaisín nua é',
 		rejectAll: 'Diúltaigh do Gach Rud',
 		save: 'Sábháil Socruithe',
 		securedBy: 'Toiliú ó',

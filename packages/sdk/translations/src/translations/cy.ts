@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Cau',
 		customize: 'Addasu',
 		dismiss: 'Diystyru',
+		opensInNewTab: 'yn agor mewn tab newydd',
 		rejectAll: 'Gwrthod pob un',
 		save: 'Cadw gosodiadau',
 		securedBy: 'Cydsyniad gan',

@@ -128,7 +128,10 @@
 	import pillStyles from '@inth/sdk/ui/styles/components/consent-pill';
 	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-	import { resolveBrandingTag } from '@inth/sdk/ui/utils';
+	import {
+		brandingTagHiddenText,
+		resolveBrandingTag,
+	} from '@inth/sdk/ui/utils';
 	import type {
 		SurfaceHost,
 		SurfaceState,
@@ -1374,7 +1377,7 @@
 				class={surfaceStyles.tagMark}
 			/>
 			<span class={surfaceStyles.visuallyHidden}>
-				{tag.brand === 'inth' ? 'Inth' : 'c15t'}
+				{brandingTagHiddenText(tag.brand, translations.common.opensInNewTab)}
 			</span>
 		</a>
 	{/if}

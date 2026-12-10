@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Fèmen',
 		customize: 'Pèsonalize',
 		dismiss: 'Kache',
+		opensInNewTab: 'ouvri nan yon nouvo onglè',
 		rejectAll: 'Refize tout',
 		save: 'Anrejistre paramèt yo',
 		securedBy: 'Konsantman pa',

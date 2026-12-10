@@ -24,6 +24,12 @@ export interface CommonTranslations {
 	 * not read as a security or privacy assurance.
 	 */
 	securedBy: string;
+	/**
+	 * Tells screen readers that the attribution tag opens a new tab. Read in
+	 * parentheses after the brand's name: "Consent by Inth (opens in a new
+	 * tab)". Lowercase, with no closing punctuation.
+	 */
+	opensInNewTab: string;
 	/** Acknowledges a notice prompt without recording a choice. */
 	dismiss: string;
 }

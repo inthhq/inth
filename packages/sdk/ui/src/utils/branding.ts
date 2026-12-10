@@ -118,6 +118,24 @@ export interface BrandingTag {
 	href: string;
 }
 
+/** The English `common.opensInNewTab`, for tags that always read English. */
+export const OPENS_IN_NEW_TAB = 'opens in a new tab';
+
+/**
+ * What screen readers hear after "Consent by": the brand's name, then that
+ * the link opens a new tab. The tag shows it in its `.visuallyHidden` span.
+ *
+ * @param brand - The tag's mark.
+ * @param opensInNewTab - `common.opensInNewTab`, already translated.
+ * @returns For example, "Inth (opens in a new tab)".
+ */
+export const brandingTagHiddenText = function brandingTagHiddenText(
+	brand: BrandMark,
+	opensInNewTab: string
+): string {
+	return `${brand === 'inth' ? 'Inth' : 'c15t'} (${opensInNewTab})`;
+};
+
 /**
  * Resolve the "Consent by" tag.
  *

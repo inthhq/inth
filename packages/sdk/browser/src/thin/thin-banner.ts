@@ -348,7 +348,11 @@ const buildBrandingTag = (
 		},
 		el('span', {}, securedBy ?? 'Consent by'),
 		drawInthMark(),
-		el('span', { class: classes.surface.visuallyHidden }, 'Inth')
+		el(
+			'span',
+			{ class: classes.surface.visuallyHidden },
+			'Inth (opens in a new tab)'
+		)
 	);
 };
 

@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Kapat',
 		customize: 'Özelleştir',
 		dismiss: 'Gizle',
+		opensInNewTab: 'yeni sekmede açılır',
 		rejectAll: 'Tümünü Reddet',
 		save: 'Ayarları Kaydet',
 		securedBy: 'Rıza sağlayıcısı:',

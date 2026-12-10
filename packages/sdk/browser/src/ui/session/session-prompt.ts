@@ -12,7 +12,12 @@
 import type { LegalLinks, ResolvedConsentLayout } from '@inth/sdk-core';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk-core/runtime/page-globals';
 import { EARLY_TAP_OPT_OUT } from '@inth/sdk-core/surface-actions';
-import { BRAND_MARKS, resolveBrandingTag } from '@inth/sdk-ui/utils/branding';
+import {
+	BRAND_MARKS,
+	brandingTagHiddenText,
+	OPENS_IN_NEW_TAB,
+	resolveBrandingTag,
+} from '@inth/sdk-ui/utils/branding';
 import type { BrandMark } from '@inth/sdk-ui/utils/branding';
 import type {
 	SurfaceBanner,
@@ -162,7 +167,7 @@ const buildBrandingTag = function buildBrandingTag(
 		el(
 			'span',
 			{ class: surfaceStyles.visuallyHidden },
-			tag.brand === 'inth' ? 'Inth' : 'c15t'
+			brandingTagHiddenText(tag.brand, OPENS_IN_NEW_TAB)
 		)
 	);
 };

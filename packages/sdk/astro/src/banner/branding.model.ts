@@ -6,7 +6,11 @@
  */
 
 import type { ConsentSnapshot } from '@inth/sdk/engine';
-import { resolveBrandingTag } from '@inth/sdk/ui/utils/branding';
+import {
+	brandingTagHiddenText,
+	OPENS_IN_NEW_TAB,
+	resolveBrandingTag,
+} from '@inth/sdk/ui/utils/branding';
 import type { BrandingTag } from '@inth/sdk/ui/utils/branding';
 
 import { brandMark } from '../parts/brand-mark';
@@ -60,18 +64,21 @@ export type ConsentTagClasses = ConsentBrandingClasses;
 
 /**
  * The IAB banner's "Consent by" attribution, with React's markup: the words, the
- * brand mark, and the brand's name for screen readers.
+ * brand mark, and for screen readers the brand's name and that the link opens a
+ * new tab.
  *
  * @param tag - The resolved branding badge.
  * @param securedBy - "Consent by", already translated.
  * @param dir - The text direction of `securedBy`.
  * @param classes - The branding classes.
+ * @param opensInNewTab - `common.opensInNewTab`, already translated.
  */
 export const consentTagTree = function consentTagTree(
 	tag: BrandingTag,
 	securedBy: string,
 	dir: 'ltr' | 'rtl',
-	classes: ConsentBrandingClasses
+	classes: ConsentBrandingClasses,
+	opensInNewTab: string = OPENS_IN_NEW_TAB
 ): VElement {
 	return h(
 		'a',
@@ -84,7 +91,11 @@ export const consentTagTree = function consentTagTree(
 		},
 		h('span', {}, securedBy),
 		brandMark(tag.brand, classes.tagMark || undefined),
-		h('span', { class: classes.visuallyHidden || undefined }, brandName(tag))
+		h(
+			'span',
+			{ class: classes.visuallyHidden || undefined },
+			brandingTagHiddenText(tag.brand, opensInNewTab)
+		)
 	);
 };
 
@@ -95,14 +106,16 @@ export const consentTagTree = function consentTagTree(
  * @param securedBy - "Consent by", already translated.
  * @param dir - The text direction of `securedBy`.
  * @param classes - The branding classes.
+ * @param opensInNewTab - `common.opensInNewTab`, already translated.
  */
 export const consentBrandingHTML = function consentBrandingHTML(
 	tag: BrandingTag,
 	securedBy: string,
 	dir: 'ltr' | 'rtl',
-	classes: ConsentBrandingClasses
+	classes: ConsentBrandingClasses,
+	opensInNewTab: string = OPENS_IN_NEW_TAB
 ): string {
-	return toHTML([consentTagTree(tag, securedBy, dir, classes)]);
+	return toHTML([consentTagTree(tag, securedBy, dir, classes, opensInNewTab)]);
 };
 
 /** @deprecated Use {@link consentBrandingHTML}. */

@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Đóng',
 		customize: 'Tùy chỉnh',
 		dismiss: 'Bỏ qua',
+		opensInNewTab: 'mở trong thẻ mới',
 		rejectAll: 'Từ chối tất cả',
 		save: 'Lưu cài đặt',
 		securedBy: 'Quản lý sự đồng ý bởi',

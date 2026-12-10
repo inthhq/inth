@@ -1,5 +1,9 @@
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import { resolveBrandingTag } from '@inth/sdk/ui/utils';
+import {
+	brandingTagHiddenText,
+	OPENS_IN_NEW_TAB,
+	resolveBrandingTag,
+} from '@inth/sdk/ui/utils';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import type { JSX } from '@solidjs/web';
 import { createMemo, createSignal, onSettled, Show } from 'solid-js';
@@ -66,7 +70,10 @@ export const ConsentTag: Component<ConsentTagProps> = (props) => {
 						mark={resolved().brand}
 					/>
 					<span class={surfaceStyles.visuallyHidden}>
-						{resolved().brand === 'inth' ? 'Inth' : 'c15t'}
+						{brandingTagHiddenText(
+							resolved().brand,
+							translations().common.opensInNewTab ?? OPENS_IN_NEW_TAB
+						)}
 					</span>
 				</a>
 			)}

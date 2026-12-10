@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Κλείσιμο',
 		customize: 'Προσαρμογή',
 		dismiss: 'Απόρριψη',
+		opensInNewTab: 'ανοίγει σε νέα καρτέλα',
 		rejectAll: 'Απόρριψη όλων',
 		save: 'Αποθήκευση ρυθμίσεων',
 		securedBy: 'Συγκατάθεση από',

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-	import { resolveBrandingTag } from '@inth/sdk/ui/utils';
+	import {
+		brandingTagHiddenText,
+		resolveBrandingTag,
+	} from '@inth/sdk/ui/utils';
 	import { onMount } from 'svelte';
 
 	import { getConsentContext } from '../get-consent-context.svelte';
@@ -46,7 +49,7 @@
 			class={surfaceStyles.tagMark}
 		/>
 		<span class={surfaceStyles.visuallyHidden}>
-			{tag.brand === 'inth' ? 'Inth' : 'c15t'}
+			{brandingTagHiddenText(tag.brand, translations.common.opensInNewTab)}
 		</span>
 	</a>
 {/if}

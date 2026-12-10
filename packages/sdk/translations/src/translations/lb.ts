@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Zoumaachen',
 		customize: 'Upassen',
 		dismiss: 'Zoumaachen',
+		opensInNewTab: 'gëtt an engem neien Tab opgemaach',
 		rejectAll: 'All refuséieren',
 		save: 'Astellunge späicheren',
 		securedBy: 'Zoustëmmung duerch',

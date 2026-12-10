@@ -383,7 +383,8 @@ export const buildIABPrompt = function buildIABPrompt(
 		{ branding: snapshot.branding },
 		model.copy.securedBy,
 		model.textDirection,
-		model.classes
+		model.classes,
+		model.copy.opensInNewTab
 	);
 
 	const expandPanel = renderExpandPanel(model, allInOne);

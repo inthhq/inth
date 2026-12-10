@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Zatvori',
 		customize: 'Prilagodi',
 		dismiss: 'Zatvori',
+		opensInNewTab: 'otvara se u novoj kartici',
 		rejectAll: 'Odbij sve',
 		save: 'Spremi postavke',
 		securedBy: 'Privolama upravlja',

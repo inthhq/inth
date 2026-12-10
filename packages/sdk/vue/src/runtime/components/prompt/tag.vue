@@ -2,6 +2,7 @@
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 
 import '@inth/sdk/ui/styles/components/consent-surface.css';
+import { brandingTagHiddenText } from '@inth/sdk/ui/utils';
 import type { BrandingTag } from '@inth/sdk/ui/utils';
 
 import { useSurfaceTranslations } from '../../composables/use-surface-translations';
@@ -30,7 +31,7 @@ const translations = useSurfaceTranslations();
 			:class="surfaceStyles.tagMark"
 		/>
 		<span :class="surfaceStyles.visuallyHidden">{{
-			tag.brand === 'inth' ? 'Inth' : 'c15t'
+			brandingTagHiddenText(tag.brand, translations.common.opensInNewTab)
 		}}</span>
 	</a>
 </template>

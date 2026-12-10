@@ -95,6 +95,8 @@ export interface PromptView {
 		brand: 'inth' | 'c15t';
 		href: string;
 		securedBy: string;
+		/** `common.opensInNewTab`, in the language of `securedBy`. */
+		opensInNewTab: string;
 		className: string;
 	} | null;
 	parts: Record<PartName, PartBinding>;

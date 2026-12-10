@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Sulge',
 		customize: 'Kohanda',
 		dismiss: 'Sulge',
+		opensInNewTab: 'avaneb uuel vahelehel',
 		rejectAll: 'Keeldu kõigist',
 		save: 'Salvesta seaded',
 		securedBy: 'Nõusolekut haldab',

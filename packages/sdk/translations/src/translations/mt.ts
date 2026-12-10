@@ -7,6 +7,7 @@ export const translations: CompleteTranslations = {
 		close: 'Agħlaq',
 		customize: 'Personalizza',
 		dismiss: 'Agħlaq',
+		opensInNewTab: 'jinfetaħ f’tab ġdida',
 		rejectAll: 'Irrifjuta kollox',
 		save: 'Issejvja s-settings',
 		securedBy: 'Kunsens minn',
