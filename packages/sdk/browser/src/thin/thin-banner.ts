@@ -14,6 +14,7 @@ import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk-core/runtime/page-globals';
 import type { ConsentUIOptions } from '../consent-client.model';
 import { baseCss, classes } from '../generated/thin-styles';
 import { createUIRoot } from '../ui/create-ui-root';
+import { securedByFor } from '../ui/secured-by';
 import type { ThinContainerAsset, ThinContainerType } from './load-engine-file';
 import { readWordingSlots } from './thin-init.model';
 import type { ThinInitPayload } from './thin-init.model';
@@ -326,6 +327,7 @@ const buildCloseButton = (
 
 const buildBrandingTag = (
 	init: ThinInitPayload,
+	lang: string,
 	containerClasses: Record<string, string>
 ): HTMLElement | null => {
 	if (init.branding === 'none') {
@@ -333,16 +335,18 @@ const buildBrandingTag = (
 	}
 	const host = typeof window === 'undefined' ? '' : window.location.hostname;
 	const href = host ? `https://inth.com?ref=${host}` : 'https://inth.com';
+	// As on the live tag: translated words take their language's direction.
+	const securedBy = securedByFor(lang);
 	return el(
 		'a',
 		{
 			class: joinClasses(classes.surface.tag, containerClasses.tag),
-			dir: 'ltr',
+			dir: securedBy ? textDirOf(lang) : 'ltr',
 			href,
 			rel: 'noreferrer',
 			target: '_blank',
 		},
-		el('span', {}, 'Consent by'),
+		el('span', {}, securedBy ?? 'Consent by'),
 		drawInthMark(),
 		el('span', { class: classes.surface.visuallyHidden }, 'Inth')
 	);
@@ -607,7 +611,7 @@ export const mountThinBanner = function mountThinBanner(
 		buildBannerRoot({
 			blocking: resolved.blocking,
 			bodyChildren,
-			brandingTag: buildBrandingTag(init, container.classes),
+			brandingTag: buildBrandingTag(init, lang, container.classes),
 			containerClasses: container.classes,
 			described: bodyText.trim() !== '',
 			desktopPlacement: resolved.desktopPlacement,

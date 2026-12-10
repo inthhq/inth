@@ -15,6 +15,7 @@ import type {
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk-core/runtime/page-globals';
 import type { FirstPaintPayload } from '@inth/sdk-core/session';
 import { EARLY_CONSENT_TAP_SCRIPT } from '@inth/sdk-core/surface-actions';
+import { baseTranslations } from '@inth/sdk-translations/all';
 
 import { resolveActionAppearance } from '../theme';
 import { BRAND_MARKS, resolveBrandingTag } from './branding';
@@ -91,8 +92,31 @@ const ACTION_TEST_IDS: Record<SurfaceAction, string> = {
 	save: 'consent-banner-save-button',
 };
 
+const SECURED_BY_BUNDLES: Readonly<
+	Record<string, { readonly common?: { readonly securedBy?: string } }>
+> = baseTranslations;
+
+/**
+ * "Consent by" in the banner's language: the exact tag, then its primary
+ * subtag (`de-AT` reads `de`), then English. Like the live tag, the words
+ * take their language's direction when translated, and `ltr` in English.
+ */
+const securedByFor = (
+	language: string
+): { readonly dir: 'ltr' | 'rtl'; readonly text: string } => {
+	const lower = language.toLowerCase();
+	const key = [lower, lower.split('-')[0] ?? ''].find((tag) =>
+		Object.hasOwn(SECURED_BY_BUNDLES, tag)
+	);
+	const text = key ? SECURED_BY_BUNDLES[key]?.common?.securedBy : undefined;
+	return text
+		? { dir: getTextDirection(key), text }
+		: { dir: 'ltr', text: 'Consent by' };
+};
+
 const renderBrandTag = (
 	branding: FirstPaintPayload['branding'],
+	language: string,
 	classNames: StaticBannerClassNames,
 	presentation: Readonly<Record<string, string>>
 ): string => {
@@ -100,6 +124,7 @@ const renderBrandTag = (
 	if (!tag) {
 		return '';
 	}
+	const securedBy = securedByFor(language);
 	const glyph = BRAND_MARKS[tag.brand];
 	const paths = glyph.paths
 		.map((path) =>
@@ -117,11 +142,11 @@ const renderBrandTag = (
 	})}>${paths}</svg>`;
 	return `<a${attrs({
 		class: cx(classNames.surface.tag, presentation.tag),
-		dir: 'ltr',
+		dir: securedBy.dir,
 		href: tag.href,
 		rel: 'noreferrer',
 		target: '_blank',
-	})}><span>Consent by</span>${svg}<span${attrs({
+	})}><span>${escapeHtml(securedBy.text)}</span>${svg}<span${attrs({
 		class: classNames.surface.visuallyHidden,
 	})}>${tag.brand === 'inth' ? 'Inth' : 'c15t'}</span></a>`;
 };
@@ -424,7 +449,12 @@ export const renderStaticBannerHtmlFromFirstPaint =
 					'data-testid': 'consent-banner-overlay',
 				})}></div>`
 			: '';
-		const tagHtml = renderBrandTag(paint.branding, classNames, presentation);
+		const tagHtml = renderBrandTag(
+			paint.branding,
+			state.text.language,
+			classNames,
+			presentation
+		);
 		const rootHtml = `<div${attrs({
 			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
 			class: cx(surface.root, presentation.root),
