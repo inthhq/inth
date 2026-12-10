@@ -381,6 +381,11 @@ else
         :inth-core:publishAllPublicationsToStagingRepository :inth-android:publishAllPublicationsToStagingRepository :inth-consent-ui:publishAllPublicationsToStagingRepository > "${OUT}/native-artifacts.log" 2>&1
     fi
     compgen -G "${STAGING}/com/inth/inth-android/*/*.aar" > /dev/null || { echo "No staged Android libraries in ${STAGING}" >&2; exit 1; }
+    # Build against the version just staged, not the fallback written in the app and
+    # library Gradle files, so a native version bump can't leave the app asking for
+    # artifacts that were never staged.
+    NATIVE_VERSION="$(sed -n 's/^inth.native.version=//p' "${REPO_ROOT}/packages/android/gradle.properties")"
+    [[ -n "${NATIVE_VERSION}" ]] || { echo "No inth.native.version in packages/android/gradle.properties" >&2; exit 1; }
     (cd "${APP}" && bun x expo prebuild --platform android --clean --no-install) > "${OUT}/prebuild.log" 2>&1
     # A private repository's GitHub runner has 8 GB of memory. The build used to
     # fill it: the prebuild's gradle.properties caps metaspace at 512 MiB, which the
@@ -393,6 +398,7 @@ else
     sh "${APP}/android/gradlew" -p "${APP}/android" --no-daemon \
       "-Dorg.gradle.jvmargs=${INTH_ANDROID_GRADLE_JVMARGS:--Xmx2g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8}" \
       -Pkotlin.compiler.execution.strategy=in-process \
+      "-Pinth.core.version=${NATIVE_VERSION}" \
       :app:assembleRelease -PreactNativeArchitectures="${ARCH}" > "${OUT}/build.log" 2>&1
     # The journey must run on R8 output, as users' Release builds do. R8 writes this map.
     MAPPING="${APP}/android/app/build/outputs/mapping/release/mapping.txt"
