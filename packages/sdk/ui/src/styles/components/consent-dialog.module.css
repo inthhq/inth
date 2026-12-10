@@ -745,14 +745,28 @@
 		color: var(--inth-text-muted);
 	}
 
-	/* "Always on" and the advertising row's On / Off, in place of a switch. */
+	/* "Always on" and the advertising row's On / Off, in place of a switch.
+	   Its line is as tall as the name's first line, so the two share a
+	   centre. The calc repeats `.categoryName`'s font size and line height. */
 	.categoryState {
 		flex-shrink: 0;
-		padding-top: 1px;
 		font-size: calc(var(--inth-font-size-sm) * 0.8571);
 		font-weight: var(--inth-font-weight-medium);
+		line-height: calc(
+			var(--inth-font-size-sm) * 0.9643 * var(--inth-line-height-tight)
+		);
 		color: var(--inth-text-muted);
 		text-align: end;
+	}
+
+	/* A row's switch centres on the name's first line, not on the whole
+	   text column, so it stays put when the description wraps. Half the
+	   name's line height, less half the 20px track. */
+	.categoryRow > .switch {
+		margin-top: calc(
+			var(--inth-font-size-sm) * 0.9643 * var(--inth-line-height-tight) / 2 -
+				10px
+		);
 	}
 
 	/* A switch is role="switch" on a button, named by its row (SR-06). Its
