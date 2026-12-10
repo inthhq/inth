@@ -736,9 +736,11 @@
 		color: var(--inth-text);
 	}
 
+	/* Smaller than the category's name, on whole pixels: 12px on 18px at
+	   the default scale. */
 	.categoryDescription {
 		margin: 0;
-		font-size: calc(var(--inth-font-size-sm) * 0.8929);
+		font-size: var(--inth-font-size-xs, 0.75rem);
 		line-height: var(--inth-line-height-normal);
 		color: var(--inth-text-muted);
 	}

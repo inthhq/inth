@@ -275,10 +275,17 @@
 		color: var(--_consent-heading, var(--inth-text));
 	}
 
+	/* The notice sentence, here and in the bar's and the pill's `.text`:
+	   14px on a 20px line at the default scale, whole pixels on every
+	   surface. The line follows the font size, or the layer line height
+	   when the site sets one. */
 	.description {
 		margin: 0;
 		font-size: var(--inth-font-size-sm);
-		line-height: var(--inth-line-height-normal);
+		line-height: var(
+			--consent-banner-line-height,
+			calc(var(--inth-font-size-sm) + 0.375rem)
+		);
 		letter-spacing: -0.006em;
 		color: var(--_consent-muted, var(--inth-text-muted));
 		/* The stock policy links read this. */
