@@ -27,7 +27,7 @@ def prop = { String name ->
 }
 
 String groupName = prop('inth.core.group') ?: 'com.inth'
-String coreVersion = prop('inth.core.version') ?: '0.1.0'
+String coreVersion = prop('inth.core.version') ?: '0.0.0'
 // `inth.nativeUI=false` in the app's gradle.properties (the Expo plugin's `nativeUI: false`
 // writes it) builds without the stock Compose consent screens and their dependency.
 boolean inthNativeUi = !(['false', '0', 'no'].contains((prop('inth.nativeUI') ?: 'true').toLowerCase()))
