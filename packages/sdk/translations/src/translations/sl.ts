@@ -216,6 +216,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Oglaševanje',
 		allow: 'Dovoli',
 		alwaysOn: 'Vedno vklopljeno',
+		announceChoicesSaved: 'Izbire shranjene.',
+		announceOptionalOff: 'Izbirne uporabe izklopljene.',
 		announceSaved: '{message} Shranjeno.',
 		askAll: 'prodaja ali deli vaše osebne podatke, tudi za ciljno oglaševanje',
 		askSaleAndShare: 'prodaja ali deli vaše osebne podatke',
@@ -236,11 +238,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Izberi',
 		chooseWhatToAllow: 'Izberi, kaj dovoliš',
 		close: 'Zapri',
+		confirm: 'Potrdi',
 		confirmDescriptionOptIn:
 			'{business} lahko {rights}. To lahko kadar koli spremenite.',
 		confirmDescriptionOptOut:
 			'{business} lahko {rights}. Kadar koli se lahko znova odjavite.',
 		confirmKeepOptedOut: 'Ohrani odjavo',
+		confirmOptBackIn: 'Potrdite, da se želite znova vključiti.',
 		confirmTitleOptIn: 'Želite dovoliti: {rights}?',
 		confirmTitleOptOut: 'Želite znova dovoliti: {rights}?',
 		copyFailed: 'Kopiranje ni uspelo. Označite in kopirajte svoj sklic:',
@@ -257,8 +261,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Vaš brskalnik je poslal signal Global Privacy Control, zato {business} {rights} {scope}. Možnost Dovoli ni na voljo, dokler je signal vklopljen.',
 		justNow: 'pravkar',
+		needsGuardian: 'Potrebuje starša ali skrbnika',
 		nestedSheetNote:
 			'Spremembe začnejo veljati, ko jih shranite v Nastavitvah zasebnosti.',
+		notAvailableHere: 'Ni na voljo na vaši lokaciji.',
 		noticeBarDescription:
 			'Piškotke uporabljamo za delovanje te strani, merjenje prometa in prilagajanje oglasov. Kadar koli se lahko odjavite.',
 		noticeBarDescriptionGpc:
@@ -267,6 +273,7 @@ export const translations: CompleteTranslations = {
 			'Signal Global Privacy Control vašega brskalnika upoštevamo.',
 		noticeRightsAction: 'Ne prodajajte in ne delite mojih podatkov',
 		nudge: 'Najprej izberite enega od obeh gumbov.',
+		offBecauseOptedOut: 'Izklopljeno, ker ste se odjavili.',
 		optInBarDescription:
 			'{business} vas vpraša, preden uporabi neobvezne piškotke ali {rights}.',
 		optInDescription:
@@ -280,6 +287,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Spremembe začnejo veljati takoj.',
 		preferencesSummary: 'Funkcije strani in analitika',
 		preferencesTitle: 'Nastavitve',
+		privacyLinks: 'Povezave o zasebnosti',
 		purposeColumn: 'Namen',
 		receiptAllowed: 'Dovoljeno: {rights}',
 		receiptDetails: 'Podrobnosti',
@@ -303,6 +311,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'ne prodaja vaših osebnih podatkov in jih ne uporablja za ciljno oglaševanje',
 		rejectAll: 'Zavrni vse',
+		requestHonored: 'Zahteva upoštevana',
 		rightsAllowed: '{rights}: dovoljeno.',
 		rightsNotAllowed: '{rights}: ni dovoljeno.',
 		rightsOptedOut: 'Odjava zabeležena: {rights}.',
@@ -324,6 +333,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'proda ali deli vaše podatke',
 		shortSaleAndTargetedAds:
 			'proda vaše podatke ali jih uporabi za oglaševanje',
+		staleView:
+			'Od odprtja tega okna se je izbira spremenila. Preglejte in znova shranite.',
 		stateOff: 'Izklopljeno',
 		stateOn: 'Vklopljeno',
 		switchColumn: 'Vklopljeno',
@@ -342,6 +353,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Ponudniki: {category}',
 		vendorsView: 'Prikaži ponudnike ({count})',
 		vendorsViewOne: 'Prikaži 1 ponudnika',
+		yourChoices: 'Vaše izbire',
+		yourRights: 'Vaše pravice',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Vaše izbire glede zasebnosti v Kaliforniji',

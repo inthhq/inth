@@ -217,6 +217,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Reklama',
 		allow: 'Povoliť',
 		alwaysOn: 'Vždy zapnuté',
+		announceChoicesSaved: 'Voľby uložené.',
+		announceOptionalOff: 'Voliteľné použitia vypnuté.',
 		announceSaved: '{message} Uložené.',
 		askAll:
 			'predávať alebo zdieľať vaše osobné údaje, a to aj na cielenú reklamu',
@@ -238,11 +240,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Vybrať',
 		chooseWhatToAllow: 'Vybrať, čo povoliť',
 		close: 'Zavrieť',
+		confirm: 'Potvrdiť',
 		confirmDescriptionOptIn:
 			'{business} bude môcť {rights}. Kedykoľvek to môžete zmeniť.',
 		confirmDescriptionOptOut:
 			'{business} bude môcť {rights}. Kedykoľvek sa môžete znova odhlásiť.',
 		confirmKeepOptedOut: 'Ponechať odhlásenie',
+		confirmOptBackIn: 'Potvrďte, že sa chcete znova prihlásiť.',
 		confirmTitleOptIn: 'Povoliť {rights}?',
 		confirmTitleOptOut: 'Znova povoliť {rights}?',
 		copyFailed: 'Kopírovanie zlyhalo. Označte a skopírujte svoju referenciu:',
@@ -259,8 +263,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Váš prehliadač odoslal signál Global Privacy Control, takže {business} {rights} {scope}. Možnosť Povoliť nie je dostupná, kým je signál zapnutý.',
 		justNow: 'práve teraz',
+		needsGuardian: 'Vyžaduje rodiča alebo zákonného zástupcu',
 		nestedSheetNote:
 			'Zmeny sa použijú, keď ich uložíte v Nastaveniach súkromia.',
+		notAvailableHere: 'Vo vašej oblasti nie je k dispozícii.',
 		noticeBarDescription:
 			'Cookies používame na prevádzku tejto stránky, meranie návštevnosti a personalizáciu reklám. Kedykoľvek sa môžete odhlásiť.',
 		noticeBarDescriptionGpc:
@@ -269,6 +275,7 @@ export const translations: CompleteTranslations = {
 			'Signál Global Privacy Control vášho prehliadača rešpektujeme.',
 		noticeRightsAction: 'Nepredávajte ani nezdieľajte moje údaje',
 		nudge: 'Najprv vyberte jedno z dvoch tlačidiel.',
+		offBecauseOptedOut: 'Vypnuté, pretože ste sa odhlásili.',
 		optInBarDescription:
 			'{business} sa vás opýta skôr, než začne používať voliteľné cookies alebo {rights}.',
 		optInDescription:
@@ -282,6 +289,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Zmeny platia okamžite.',
 		preferencesSummary: 'Funkcie stránky a analytika',
 		preferencesTitle: 'Predvoľby',
+		privacyLinks: 'Odkazy na ochranu súkromia',
 		purposeColumn: 'Účel',
 		receiptAllowed: 'Povolené: {rights}',
 		receiptDetails: 'Podrobnosti',
@@ -306,6 +314,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'nebude predávať vaše osobné údaje ani ich používať na cielenú reklamu',
 		rejectAll: 'Odmietnuť všetko',
+		requestHonored: 'Žiadosť vybavená',
 		rightsAllowed: '{rights}: povolené.',
 		rightsNotAllowed: '{rights}: nepovolené.',
 		rightsOptedOut: 'Odmietli ste {rights}.',
@@ -327,6 +336,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'predávať alebo zdieľať vaše údaje',
 		shortSaleAndTargetedAds:
 			'predávať vaše údaje alebo ich používať na reklamu',
+		staleView:
+			'Od otvorenia sa jedna voľba zmenila. Skontrolujte ju a znova uložte.',
 		stateOff: 'Vypnuté',
 		stateOn: 'Zapnuté',
 		switchColumn: 'Zapnuté',
@@ -345,6 +356,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Dodávatelia: {category}',
 		vendorsView: 'Zobraziť dodávateľov ({count})',
 		vendorsViewOne: 'Zobraziť 1 dodávateľa',
+		yourChoices: 'Vaše voľby',
+		yourRights: 'Vaše práva',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Vaše voľby ochrany súkromia v Kalifornii',

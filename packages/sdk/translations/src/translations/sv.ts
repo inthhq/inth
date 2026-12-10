@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Annonsering',
 		allow: 'Tillåt',
 		alwaysOn: 'Alltid på',
+		announceChoicesSaved: 'Val sparade.',
+		announceOptionalOff: 'Valfria användningar avstängda.',
 		announceSaved: '{message} Sparat.',
 		askAll: 'sälja eller dela dina personuppgifter, även för riktad reklam',
 		askSaleAndShare: 'sälja eller dela dina personuppgifter',
@@ -239,11 +241,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Välj',
 		chooseWhatToAllow: 'Välj vad du tillåter',
 		close: 'Stäng',
+		confirm: 'Bekräfta',
 		confirmDescriptionOptIn:
 			'{business} får {rights}. Du kan ändra detta när som helst.',
 		confirmDescriptionOptOut:
 			'{business} får {rights}. Du kan välja bort detta igen när som helst.',
 		confirmKeepOptedOut: 'Behåll bortvalet',
+		confirmOptBackIn: 'Bekräfta att du vill välja in igen.',
 		confirmTitleOptIn: 'Tillåt {rights}?',
 		confirmTitleOptOut: 'Tillåt {rights} igen?',
 		copyFailed: 'Det gick inte att kopiera. Markera och kopiera din referens:',
@@ -260,8 +264,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Din webbläsare skickade en Global Privacy Control-signal, så {business} {rights} {scope}. Tillåt är inte tillgängligt medan signalen är på.',
 		justNow: 'nyss',
+		needsGuardian: 'Kräver förälder eller vårdnadshavare',
 		nestedSheetNote:
 			'Ändringarna gäller när du sparar i Integritetsinställningar.',
+		notAvailableHere: 'Inte tillgängligt där du befinner dig.',
 		noticeBarDescription:
 			'Vi använder cookies för att driva den här webbplatsen, mäta trafik och anpassa annonser. Du kan välja bort detta när som helst.',
 		noticeBarDescriptionGpc:
@@ -269,6 +275,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'Webbläsarens Global Privacy Control-signal respekteras.',
 		noticeRightsAction: 'Sälj eller dela inte mina uppgifter',
 		nudge: 'Välj en av de två knapparna först.',
+		offBecauseOptedOut: 'Av eftersom du har valt bort det.',
 		optInBarDescription:
 			'{business} frågar dig före användning av valfria cookies eller {rights}.',
 		optInDescription:
@@ -282,6 +289,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Ändringarna gäller direkt.',
 		preferencesSummary: 'Webbplatsfunktioner och analys',
 		preferencesTitle: 'Inställningar',
+		privacyLinks: 'Integritetslänkar',
 		purposeColumn: 'Syfte',
 		receiptAllowed: 'Har tillåtit {rights}',
 		receiptDetails: 'Detaljer',
@@ -306,6 +314,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'säljer inte dina personuppgifter och använder dem inte för riktad reklam',
 		rejectAll: 'Avvisa alla',
+		requestHonored: 'Begäran uppfylld',
 		rightsAllowed: '{rights} tillåts.',
 		rightsNotAllowed: '{rights} tillåts inte.',
 		rightsOptedOut: 'Du har valt bort {rights}.',
@@ -327,6 +336,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'försäljning eller delning av dina uppgifter',
 		shortSaleAndTargetedAds:
 			'försäljning av dina uppgifter eller användning av dem för annonser',
+		staleView:
+			'Ett val har ändrats sedan du öppnade detta. Granska och spara igen.',
 		stateOff: 'Av',
 		stateOn: 'På',
 		switchColumn: 'På',
@@ -345,6 +356,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Leverantörer för {category}',
 		vendorsView: 'Visa {count} leverantörer',
 		vendorsViewOne: 'Visa 1 leverantör',
+		yourChoices: 'Dina val',
+		yourRights: 'Dina rättigheter',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Dina integritetsval i Kalifornien',

@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Publicitate',
 		allow: 'Permite',
 		alwaysOn: 'Mereu active',
+		announceChoicesSaved: 'Alegeri salvate.',
+		announceOptionalOff: 'Utilizările opționale au fost dezactivate.',
 		announceSaved: '{message} Salvat.',
 		askAll:
 			'vinde sau partaja informațiile tale personale, inclusiv pentru publicitate direcționată',
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Alege',
 		chooseWhatToAllow: 'Alege ce permiți',
 		close: 'Închide',
+		confirm: 'Confirmă',
 		confirmDescriptionOptIn:
 			'{business} va putea {rights}. Poți schimba asta oricând.',
 		confirmDescriptionOptOut:
 			'{business} va putea {rights}. Poți renunța din nou oricând.',
 		confirmKeepOptedOut: 'Păstrează renunțarea',
+		confirmOptBackIn: 'Confirmă că dorești să te reînscrii.',
 		confirmTitleOptIn: 'Permiți {rights}?',
 		confirmTitleOptOut: 'Permiți din nou {rights}?',
 		copyFailed: 'Copierea nu a reușit. Selectează și copiază referința:',
@@ -261,8 +265,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Browserul tău a trimis un semnal Global Privacy Control, așa că {business} {rights} {scope}. Opțiunea „Permite” nu este disponibilă cât timp semnalul este activ.',
 		justNow: 'chiar acum',
+		needsGuardian: 'Necesită un părinte sau tutore',
 		nestedSheetNote:
 			'Modificările se aplică atunci când salvezi în „Setări de confidențialitate”.',
+		notAvailableHere: 'Indisponibil în locația ta.',
 		noticeBarDescription:
 			'Folosim cookie-uri pentru a opera acest site, a măsura traficul și a personaliza reclamele. Poți renunța oricând.',
 		noticeBarDescriptionGpc:
@@ -271,6 +277,7 @@ export const translations: CompleteTranslations = {
 			'Semnalul Global Privacy Control al browserului tău este respectat.',
 		noticeRightsAction: 'Nu vindeți și nu partajați datele mele',
 		nudge: 'Alege mai întâi unul dintre cele două butoane.',
+		offBecauseOptedOut: 'Dezactivat deoarece ai renunțat.',
 		optInBarDescription:
 			'{business} îți cere acordul înainte de a folosi cookie-uri opționale sau de a {rights}.',
 		optInDescription:
@@ -284,6 +291,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Modificările se aplică imediat.',
 		preferencesSummary: 'Funcții ale site-ului și analiză',
 		preferencesTitle: 'Preferințe',
+		privacyLinks: 'Linkuri de confidențialitate',
 		purposeColumn: 'Scop',
 		receiptAllowed: 'Ai permis {rights}',
 		receiptDetails: 'Detalii',
@@ -309,6 +317,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'nu va vinde și nu va folosi pentru publicitate direcționată informațiile tale personale',
 		rejectAll: 'Respinge toate',
+		requestHonored: 'Cerere onorată',
 		rightsAllowed: '{rights} sunt permise.',
 		rightsNotAllowed: '{rights} nu sunt permise.',
 		rightsOptedOut: 'Ai renunțat la {rights}.',
@@ -330,6 +339,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'vinde sau partaja datele tale',
 		shortSaleAndTargetedAds:
 			'vinde datele tale sau a le folosi pentru publicitate',
+		staleView:
+			'O alegere s-a schimbat de când ai deschis această fereastră. Verifică și salvează din nou.',
 		stateOff: 'Dezactivat',
 		stateOn: 'Activat',
 		switchColumn: 'Activ',
@@ -348,6 +359,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Furnizori pentru {category}',
 		vendorsView: 'Afișează furnizorii ({count})',
 		vendorsViewOne: 'Afișează 1 furnizor',
+		yourChoices: 'Alegerile tale',
+		yourRights: 'Drepturile tale',
 	},
 	rights: {
 		californiaPrivacyChoices:

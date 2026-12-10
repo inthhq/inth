@@ -221,6 +221,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: '광고',
 		allow: '허용',
 		alwaysOn: '항상 켜짐',
+		announceChoicesSaved: '선택 사항이 저장되었습니다.',
+		announceOptionalOff: '선택적 사용이 꺼졌습니다.',
 		announceSaved: '{message} 저장되었습니다.',
 		askAll: '맞춤형 광고 목적을 포함하여 귀하의 개인정보를 판매하거나 공유할',
 		askSaleAndShare: '귀하의 개인정보를 판매하거나 공유할',
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: '선택',
 		chooseWhatToAllow: '허용할 항목 선택',
 		close: '닫기',
+		confirm: '확인',
 		confirmDescriptionOptIn:
 			'{business}에서 {rights} 수 있게 됩니다. 이 설정은 언제든지 변경할 수 있습니다.',
 		confirmDescriptionOptOut:
 			'{business}에서 {rights} 수 있게 됩니다. 언제든지 다시 거부할 수 있습니다.',
 		confirmKeepOptedOut: '옵트아웃 유지',
+		confirmOptBackIn: '다시 동의할지 확인해 주세요.',
 		confirmTitleOptIn: '{rights}를 허용하시겠습니까?',
 		confirmTitleOptOut: '{rights}를 다시 허용하시겠습니까?',
 		copyFailed: '복사하지 못했습니다. 참조 번호를 선택하여 복사해 주십시오:',
@@ -261,7 +265,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'브라우저에서 Global Privacy Control 신호를 보냈으므로 {business}에서는 {scope} {rights}. 신호가 켜져 있는 동안에는 허용을 선택할 수 없습니다.',
 		justNow: '방금',
+		needsGuardian: '부모 또는 법정대리인이 필요합니다',
 		nestedSheetNote: '변경 사항은 개인정보 보호 설정에서 저장하면 적용됩니다.',
+		notAvailableHere: '현재 지역에서는 사용할 수 없습니다.',
 		noticeBarDescription:
 			'당사는 이 사이트 운영, 트래픽 측정, 광고 맞춤화를 위해 쿠키를 사용합니다. 언제든지 거부할 수 있습니다.',
 		noticeBarDescriptionGpc:
@@ -270,6 +276,7 @@ export const translations: CompleteTranslations = {
 			'브라우저의 Global Privacy Control 신호가 반영되고 있습니다.',
 		noticeRightsAction: '내 개인정보 판매 및 공유 거부',
 		nudge: '먼저 두 버튼 중 하나를 선택해 주십시오.',
+		offBecauseOptedOut: '거부하셨기 때문에 꺼져 있습니다.',
 		optInBarDescription:
 			'{business}에서는 선택적 쿠키를 사용하거나 {rights} 전에 먼저 동의를 구합니다.',
 		optInDescription:
@@ -283,6 +290,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: '변경 사항은 즉시 적용됩니다.',
 		preferencesSummary: '사이트 기능 및 분석',
 		preferencesTitle: '설정',
+		privacyLinks: '개인정보 보호 링크',
 		purposeColumn: '목적',
 		receiptAllowed: '{rights} 허용됨',
 		receiptDetails: '세부 정보',
@@ -307,6 +315,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'귀하의 개인정보를 판매하지 않으며 맞춤형 광고에도 사용하지 않습니다',
 		rejectAll: '모두 거부',
+		requestHonored: '요청이 반영됨',
 		rightsAllowed: '{rights}가 허용되었습니다.',
 		rightsNotAllowed: '{rights}가 허용되지 않았습니다.',
 		rightsOptedOut: '{rights}를 거부했습니다.',
@@ -326,6 +335,8 @@ export const translations: CompleteTranslations = {
 		shortAll: '광고를 위해 귀하의 데이터를 판매 또는 공유하기',
 		shortSaleAndShare: '귀하의 데이터를 판매 또는 공유하기',
 		shortSaleAndTargetedAds: '귀하의 데이터를 판매하거나 광고에 사용하기',
+		staleView:
+			'이 창을 연 이후 선택 사항이 변경되었습니다. 확인 후 다시 저장해 주세요.',
 		stateOff: '꺼짐',
 		stateOn: '켜짐',
 		switchColumn: '켜짐',
@@ -344,6 +355,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} 공급업체',
 		vendorsView: '공급업체 {count}개 보기',
 		vendorsViewOne: '공급업체 1개 보기',
+		yourChoices: '내 선택',
+		yourRights: '내 권리',
 	},
 	rights: {
 		californiaPrivacyChoices: '캘리포니아 개인정보 보호 선택',

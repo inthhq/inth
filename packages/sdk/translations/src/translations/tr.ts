@@ -224,6 +224,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Reklamcılık',
 		allow: 'İzin ver',
 		alwaysOn: 'Her zaman açık',
+		announceChoicesSaved: 'Seçimler kaydedildi.',
+		announceOptionalOff: 'İsteğe bağlı kullanımlar kapatıldı.',
 		announceSaved: '{message} Kaydedildi.',
 		askAll:
 			'kişisel bilgilerinizi, hedefli reklamlar için de olmak üzere, satabilir veya paylaşabilir',
@@ -245,11 +247,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Seç',
 		chooseWhatToAllow: 'Nelere izin vereceğinizi seçin',
 		close: 'Kapat',
+		confirm: 'Onayla',
 		confirmDescriptionOptIn:
 			'{business} {rights}. Bunu istediğiniz zaman değiştirebilirsiniz.',
 		confirmDescriptionOptOut:
 			'{business} {rights}. İstediğiniz zaman yeniden vazgeçebilirsiniz.',
 		confirmKeepOptedOut: 'Vazgeçmeyi sürdür',
+		confirmOptBackIn: 'Yeniden katılmak istediğinizi onaylayın.',
 		confirmTitleOptIn: 'İzin verilsin mi: {rights}?',
 		confirmTitleOptOut: 'Yeniden izin verilsin mi: {rights}?',
 		copyFailed: 'Kopyalanamadı. Referansınızı seçip kopyalayın:',
@@ -266,8 +270,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Tarayıcınız bir Global Privacy Control sinyali gönderdi; bu nedenle {business}, {scope} {rights}. Sinyal açıkken İzin ver seçeneği kullanılamaz.',
 		justNow: 'az önce',
+		needsGuardian: 'Ebeveyn veya vasi gerektirir',
 		nestedSheetNote:
 			'Değişiklikler, Gizlilik Ayarları bölümünde kaydettiğinizde uygulanır.',
+		notAvailableHere: 'Bulunduğunuz yerde kullanılamıyor.',
 		noticeBarDescription:
 			'Bu siteyi çalıştırmak, trafiği ölçmek ve reklamları kişiselleştirmek için çerezler kullanıyoruz. Dilediğiniz zaman vazgeçebilirsiniz.',
 		noticeBarDescriptionGpc:
@@ -276,6 +282,7 @@ export const translations: CompleteTranslations = {
 			'Tarayıcınızın Global Privacy Control sinyaline uyuluyor.',
 		noticeRightsAction: 'Verilerimi satma veya paylaşma',
 		nudge: 'Önce iki düğmeden birini seçin.',
+		offBecauseOptedOut: 'Vazgeçtiğiniz için kapalı.',
 		optInBarDescription:
 			'{business}, isteğe bağlı çerezleri kullanmadan veya {rights} önce size sorar.',
 		optInDescription:
@@ -289,6 +296,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Değişiklikler hemen uygulanır.',
 		preferencesSummary: 'Site özellikleri ve analiz',
 		preferencesTitle: 'Tercihler',
+		privacyLinks: 'Gizlilik bağlantıları',
 		purposeColumn: 'Amaç',
 		receiptAllowed: 'İzin verildi: {rights}',
 		receiptDetails: 'Ayrıntılar',
@@ -313,6 +321,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'kişisel bilgilerinizi satmayacak ve hedefli reklamlar için kullanmayacak',
 		rejectAll: 'Tümünü Reddet',
+		requestHonored: 'Talep yerine getirildi',
 		rightsAllowed: '{rights} için izin verildi.',
 		rightsNotAllowed: '{rights} için izin verilmedi.',
 		rightsOptedOut: 'Vazgeçildi: {rights}.',
@@ -334,6 +343,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'verilerinizi satmadan veya paylaşmadan',
 		shortSaleAndTargetedAds:
 			'verilerinizi satmadan veya reklam için kullanmadan',
+		staleView:
+			'Bunu açtığınızdan beri bir seçim değişti. Gözden geçirip tekrar kaydedin.',
 		stateOff: 'Kapalı',
 		stateOn: 'Açık',
 		switchColumn: 'Açık',
@@ -352,6 +363,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} satıcıları',
 		vendorsView: '{count} satıcıyı göster',
 		vendorsViewOne: '1 satıcıyı göster',
+		yourChoices: 'Seçimleriniz',
+		yourRights: 'Haklarınız',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Kaliforniya Gizlilik Tercihleriniz',

@@ -221,6 +221,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Werbung',
 		allow: 'Erlauben',
 		alwaysOn: 'Immer aktiv',
+		announceChoicesSaved: 'Auswahl gespeichert.',
+		announceOptionalOff: 'Optionale Nutzungen deaktiviert.',
 		announceSaved: '{message} Gespeichert.',
 		askAll:
 			'deine personenbezogenen Daten verkaufen oder weitergeben, auch für zielgerichtete Werbung',
@@ -242,11 +244,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Auswählen',
 		chooseWhatToAllow: 'Auswählen, was erlaubt ist',
 		close: 'Schließen',
+		confirm: 'Bestätigen',
 		confirmDescriptionOptIn:
 			'{business} darf {rights}. Du kannst das jederzeit ändern.',
 		confirmDescriptionOptOut:
 			'{business} darf {rights}. Du kannst jederzeit wieder widersprechen.',
 		confirmKeepOptedOut: 'Abgemeldet bleiben',
+		confirmOptBackIn: 'Bestätige, dass du wieder zustimmen möchtest.',
 		confirmTitleOptIn: 'Möchtest du {rights} erlauben?',
 		confirmTitleOptOut: 'Möchtest du {rights} wieder erlauben?',
 		copyFailed: 'Kopieren fehlgeschlagen. Markiere und kopiere deine Referenz:',
@@ -266,8 +270,10 @@ export const translations: CompleteTranslations = {
 		inlineSaleAndShare: 'Verkauf und Weitergabe',
 		inlineSaleAndTargetedAds: 'Verkauf und zielgerichtete Werbung',
 		justNow: 'gerade eben',
+		needsGuardian: 'Erfordert ein Elternteil oder einen Erziehungsberechtigten',
 		nestedSheetNote:
 			'Änderungen gelten, sobald du in den Datenschutz-Einstellungen speicherst.',
+		notAvailableHere: 'In deiner Region nicht verfügbar.',
 		noticeBarDescription:
 			'Wir verwenden Cookies, um diese Website zu betreiben, den Traffic zu messen und Werbung zu personalisieren. Du kannst jederzeit widersprechen.',
 		noticeBarDescriptionGpc:
@@ -276,6 +282,7 @@ export const translations: CompleteTranslations = {
 			'Das Global-Privacy-Control-Signal deines Browsers wird berücksichtigt.',
 		noticeRightsAction: 'Meine Daten nicht verkaufen oder weitergeben',
 		nudge: 'Wähle zuerst eine der beiden Schaltflächen.',
+		offBecauseOptedOut: 'Aus, da du widersprochen hast.',
 		optInBarDescription:
 			'{business} fragt dich vor der Verwendung optionaler Cookies sowie vor {rights}.',
 		optInDescription:
@@ -289,6 +296,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Änderungen gelten sofort.',
 		preferencesSummary: 'Website-Funktionen und Analysen',
 		preferencesTitle: 'Einstellungen',
+		privacyLinks: 'Datenschutz-Links',
 		purposeColumn: 'Zweck',
 		receiptAllowed: 'Erlaubt: {rights}',
 		receiptDetails: 'Details',
@@ -314,6 +322,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'verkauft deine personenbezogenen Daten nicht und nutzt sie nicht für zielgerichtete Werbung',
 		rejectAll: 'Alle ablehnen',
+		requestHonored: 'Anfrage berücksichtigt',
 		rightsAllowed: '{rights} erlaubt.',
 		rightsNotAllowed: '{rights} nicht erlaubt.',
 		rightsOptedOut: 'Widerspruch gegen {rights} eingelegt.',
@@ -335,6 +344,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'dem Verkauf oder der Weitergabe deiner Daten',
 		shortSaleAndTargetedAds:
 			'dem Verkauf deiner Daten oder ihrer Nutzung für Werbung',
+		staleView:
+			'Eine Auswahl hat sich geändert, seit du dies geöffnet hast. Prüfe sie und speichere erneut.',
 		stateOff: 'Aus',
 		stateOn: 'Ein',
 		switchColumn: 'Ein',
@@ -353,6 +364,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Anbieter für {category}',
 		vendorsView: '{count} Anbieter anzeigen',
 		vendorsViewOne: '1 Anbieter anzeigen',
+		yourChoices: 'Deine Auswahl',
+		yourRights: 'Deine Rechte',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Ihre kalifornischen Datenschutzeinstellungen',

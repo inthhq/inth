@@ -220,6 +220,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'விளம்பரம்',
 		allow: 'அனுமதிக்கவும்',
 		alwaysOn: 'எப்போதும் இயக்கத்தில்',
+		announceChoicesSaved: 'தேர்வுகள் சேமிக்கப்பட்டன.',
+		announceOptionalOff: 'விருப்பப் பயன்பாடுகள் முடக்கப்பட்டன.',
 		announceSaved: '{message} சேமிக்கப்பட்டது.',
 		askAll: 'இலக்கு விளம்பரத்திற்காகவும் உங்கள் தனிப்பட்ட தகவல்களை விற்கலாம் அல்லது பகிரலாம்',
 		askSaleAndShare: 'உங்கள் தனிப்பட்ட தகவல்களை விற்கலாம் அல்லது பகிரலாம்',
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: 'தேர்வு செய்யவும்',
 		chooseWhatToAllow: 'எதை அனுமதிப்பது என்பதைத் தேர்வு செய்யவும்',
 		close: 'மூடவும்',
+		confirm: 'உறுதிப்படுத்து',
 		confirmDescriptionOptIn:
 			'{business} {rights}. இதை நீங்கள் எப்போது வேண்டுமானாலும் மாற்றலாம்.',
 		confirmDescriptionOptOut:
 			'{business} {rights}. நீங்கள் எப்போது வேண்டுமானாலும் மீண்டும் விலகலாம்.',
 		confirmKeepOptedOut: 'விலகியே இருங்கள்',
+		confirmOptBackIn: 'மீண்டும் சேர விரும்புகிறீர்கள் என்பதை உறுதிப்படுத்தவும்.',
 		confirmTitleOptIn: '{rights} ஆகியவற்றை அனுமதிக்கவா?',
 		confirmTitleOptOut: '{rights} ஆகியவற்றை மீண்டும் அனுமதிக்கவா?',
 		copyFailed: 'நகலெடுக்க முடியவில்லை. உங்கள் குறிப்பைத் தேர்ந்தெடுத்து நகலெடுக்கவும்:',
@@ -261,8 +265,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'உங்கள் உலாவி Global Privacy Control சிக்னலை அனுப்பியுள்ளது, எனவே {business} {scope} {rights}. சிக்னல் இயக்கத்தில் இருக்கும்போது “அனுமதிக்கவும்” விருப்பம் கிடைக்காது.',
 		justNow: 'இப்போதுதான்',
+		needsGuardian: 'பெற்றோர் அல்லது பாதுகாவலர் தேவை',
 		nestedSheetNote:
 			'தனியுரிமை அமைப்புகளில் நீங்கள் சேமிக்கும்போது மாற்றங்கள் நடைமுறைக்கு வரும்.',
+		notAvailableHere: 'உங்கள் பகுதியில் கிடைக்கவில்லை.',
 		noticeBarDescription:
 			'இந்தத் தளத்தை இயக்கவும், போக்குவரத்தை அளவிடவும், விளம்பரங்களைத் தனிப்பயனாக்கவும் நாங்கள் குக்கீகளைப் பயன்படுத்துகிறோம். நீங்கள் எப்போது வேண்டுமானாலும் விலகலாம்.',
 		noticeBarDescriptionGpc:
@@ -271,6 +277,7 @@ export const translations: CompleteTranslations = {
 			'உங்கள் உலாவியின் Global Privacy Control சிக்னல் மதிக்கப்படுகிறது.',
 		noticeRightsAction: 'எனது தரவை விற்கவோ பகிரவோ வேண்டாம்',
 		nudge: 'முதலில் இரண்டு பொத்தான்களில் ஒன்றைத் தேர்வு செய்யவும்.',
+		offBecauseOptedOut: 'நீங்கள் விலகியதால் முடக்கப்பட்டுள்ளது.',
 		optInBarDescription:
 			'{business} விருப்பத்தேர்வு குக்கீகளைப் பயன்படுத்துவதற்கு அல்லது {rights} முன் உங்களிடம் கேட்கும்.',
 		optInDescription:
@@ -284,6 +291,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'மாற்றங்கள் உடனடியாக நடைமுறைக்கு வரும்.',
 		preferencesSummary: 'தள அம்சங்கள் மற்றும் பகுப்பாய்வு',
 		preferencesTitle: 'விருப்பங்கள்',
+		privacyLinks: 'தனியுரிமை இணைப்புகள்',
 		purposeColumn: 'நோக்கம்',
 		receiptAllowed: '{rights} ஆகியவற்றை அனுமதித்துள்ளீர்கள்',
 		receiptDetails: 'விவரங்கள்',
@@ -307,6 +315,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'உங்கள் தனிப்பட்ட தகவல்களை விற்கவோ இலக்கு விளம்பரத்திற்குப் பயன்படுத்தவோ செய்யாது',
 		rejectAll: 'அனைத்தையும் நிராகரிக்கவும்',
+		requestHonored: 'கோரிக்கை ஏற்கப்பட்டது',
 		rightsAllowed: '{rights} அனுமதிக்கப்பட்டன.',
 		rightsNotAllowed: '{rights} அனுமதிக்கப்படவில்லை.',
 		rightsOptedOut: '{rights} ஆகியவற்றிலிருந்து விலகியுள்ளீர்கள்.',
@@ -328,6 +337,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'உங்கள் தரவை விற்பதற்கு அல்லது பகிர்வதற்கு',
 		shortSaleAndTargetedAds:
 			'உங்கள் தரவை விற்பதற்கு அல்லது விளம்பரங்களுக்குப் பயன்படுத்துவதற்கு',
+		staleView:
+			'இதைத் திறந்த பிறகு ஒரு தேர்வு மாறிவிட்டது. மதிப்பாய்வு செய்து மீண்டும் சேமிக்கவும்.',
 		stateOff: 'முடக்கத்தில்',
 		stateOn: 'இயக்கத்தில்',
 		switchColumn: 'இயக்கத்தில்',
@@ -346,6 +357,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} விற்பனையாளர்கள்',
 		vendorsView: '{count} விற்பனையாளர்களைக் காட்டவும்',
 		vendorsViewOne: '1 விற்பனையாளரைக் காட்டவும்',
+		yourChoices: 'உங்கள் தேர்வுகள்',
+		yourRights: 'உங்கள் உரிமைகள்',
 	},
 	rights: {
 		californiaPrivacyChoices: 'உங்கள் கலிபோர்னியா தனியுரிமைத் தேர்வுகள்',

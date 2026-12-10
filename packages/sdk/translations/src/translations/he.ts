@@ -207,6 +207,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'פרסום',
 		allow: 'אפשר',
 		alwaysOn: 'פעיל תמיד',
+		announceChoicesSaved: 'הבחירות נשמרו.',
+		announceOptionalOff: 'שימושים אופציונליים כובו.',
 		announceSaved: '{message} נשמר.',
 		askAll: 'למכור או לשתף את המידע האישי שלך, כולל לצורך פרסום ממוקד',
 		askSaleAndShare: 'למכור או לשתף את המידע האישי שלך',
@@ -224,11 +226,13 @@ export const translations: CompleteTranslations = {
 		choose: 'בחר',
 		chooseWhatToAllow: 'בחר מה לאפשר',
 		close: 'סגור',
+		confirm: 'אישור',
 		confirmDescriptionOptIn:
 			'{business} יהיה רשאי {rights}. תוכל לשנות זאת בכל עת.',
 		confirmDescriptionOptOut:
 			'{business} יהיה רשאי {rights}. תוכל לבטל שוב את ההסכמה בכל עת.',
 		confirmKeepOptedOut: 'להשאיר את הביטול',
+		confirmOptBackIn: 'אשר שברצונך להצטרף מחדש.',
 		confirmTitleOptIn: 'לאפשר {rights}?',
 		confirmTitleOptOut: 'לאפשר שוב {rights}?',
 		copyFailed: 'ההעתקה נכשלה. סמן והעתק את האסמכתא שלך:',
@@ -244,7 +248,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'הדפדפן שלך שלח אות Global Privacy Control, ולכן {business} {rights} {scope}. האפשרות ״אפשר״ אינה זמינה כל עוד האות פעיל.',
 		justNow: 'ממש עכשיו',
+		needsGuardian: 'נדרש הורה או אפוטרופוס',
 		nestedSheetNote: 'השינויים ייכנסו לתוקף כשתשמור בהגדרות פרטיות.',
+		notAvailableHere: 'לא זמין באזור שלך.',
 		noticeBarDescription:
 			'אנו משתמשים בעוגיות כדי להפעיל אתר זה, למדוד תעבורה ולהתאים אישית פרסומות. ניתן לבטל את ההסכמה בכל עת.',
 		noticeBarDescriptionGpc:
@@ -252,6 +258,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'אות Global Privacy Control של הדפדפן שלך מכובד.',
 		noticeRightsAction: 'אין למכור או לשתף את הנתונים שלי',
 		nudge: 'בחר תחילה באחד משני הכפתורים.',
+		offBecauseOptedOut: 'כבוי מכיוון שבחרת לבטל הסכמה.',
 		optInBarDescription:
 			'{business} מבקש את אישורך לפני שימוש בעוגיות אופציונליות או {rights}.',
 		optInDescription:
@@ -265,6 +272,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'השינויים נכנסים לתוקף מיד.',
 		preferencesSummary: 'תכונות האתר וניתוח',
 		preferencesTitle: 'העדפות',
+		privacyLinks: 'קישורי פרטיות',
 		purposeColumn: 'מטרה',
 		receiptAllowed: 'אושרו: {rights}',
 		receiptDetails: 'פרטים',
@@ -288,6 +296,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'לא ימכור את המידע האישי שלך ולא ישתמש בו לפרסום ממוקד',
 		rejectAll: 'דחה הכל',
+		requestHonored: 'הבקשה כובדה',
 		rightsAllowed: '{rights} אושרו.',
 		rightsNotAllowed: '{rights} לא אושרו.',
 		rightsOptedOut: 'ביטלת את ההסכמה ל{rights}.',
@@ -307,6 +316,7 @@ export const translations: CompleteTranslations = {
 		shortAll: 'מכירה או שיתוף של הנתונים שלך לצורכי פרסום',
 		shortSaleAndShare: 'מכירה או שיתוף של הנתונים שלך',
 		shortSaleAndTargetedAds: 'מכירת הנתונים שלך או שימוש בהם לפרסום',
+		staleView: 'בחירה השתנתה מאז שפתחת את החלון. בדוק ושמור שוב.',
 		stateOff: 'כבוי',
 		stateOn: 'פעיל',
 		switchColumn: 'פעיל',
@@ -325,6 +335,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'ספקים: {category}',
 		vendorsView: 'הצג {count} ספקים',
 		vendorsViewOne: 'הצג ספק אחד',
+		yourChoices: 'הבחירות שלך',
+		yourRights: 'הזכויות שלך',
 	},
 	rights: {
 		californiaPrivacyChoices: 'בחירות הפרטיות שלך בקליפורניה',

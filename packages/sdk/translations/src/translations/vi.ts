@@ -223,6 +223,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Quảng cáo',
 		allow: 'Cho phép',
 		alwaysOn: 'Luôn bật',
+		announceChoicesSaved: 'Đã lưu lựa chọn.',
+		announceOptionalOff: 'Đã tắt các mục đích sử dụng tùy chọn.',
 		announceSaved: '{message} Đã lưu.',
 		askAll:
 			'bán hoặc chia sẻ thông tin cá nhân của bạn, kể cả cho quảng cáo nhắm mục tiêu',
@@ -244,11 +246,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Chọn',
 		chooseWhatToAllow: 'Chọn những gì bạn cho phép',
 		close: 'Đóng',
+		confirm: 'Xác nhận',
 		confirmDescriptionOptIn:
 			'{business} có thể {rights}. Bạn có thể thay đổi bất cứ lúc nào.',
 		confirmDescriptionOptOut:
 			'{business} có thể {rights}. Bạn có thể từ chối lại bất cứ lúc nào.',
 		confirmKeepOptedOut: 'Giữ từ chối',
+		confirmOptBackIn: 'Xác nhận rằng bạn muốn tham gia lại.',
 		confirmTitleOptIn: 'Cho phép {rights}?',
 		confirmTitleOptOut: 'Cho phép lại {rights}?',
 		copyFailed:
@@ -266,8 +270,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Trình duyệt của bạn đã gửi tín hiệu Global Privacy Control, vì vậy {business} {rights} {scope}. Không thể chọn Cho phép khi tín hiệu đang bật.',
 		justNow: 'vừa xong',
+		needsGuardian: 'Cần có phụ huynh hoặc người giám hộ',
 		nestedSheetNote:
 			'Thay đổi có hiệu lực khi bạn lưu trong Cài đặt quyền riêng tư.',
+		notAvailableHere: 'Không khả dụng tại khu vực của bạn.',
 		noticeBarDescription:
 			'Chúng tôi sử dụng cookie để vận hành trang web này, đo lường lưu lượng truy cập và cá nhân hóa quảng cáo. Bạn có thể từ chối bất cứ lúc nào.',
 		noticeBarDescriptionGpc:
@@ -276,6 +282,7 @@ export const translations: CompleteTranslations = {
 			'Tín hiệu Global Privacy Control của trình duyệt đang được tôn trọng.',
 		noticeRightsAction: 'Không bán hoặc chia sẻ dữ liệu của tôi',
 		nudge: 'Hãy chọn một trong hai nút trước.',
+		offBecauseOptedOut: 'Đang tắt vì bạn đã chọn từ chối.',
 		optInBarDescription:
 			'{business} sẽ hỏi bạn trước khi sử dụng cookie tùy chọn hoặc {rights}.',
 		optInDescription:
@@ -289,6 +296,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Thay đổi có hiệu lực ngay.',
 		preferencesSummary: 'Tính năng của trang web và phân tích',
 		preferencesTitle: 'Tùy chọn',
+		privacyLinks: 'Liên kết quyền riêng tư',
 		purposeColumn: 'Mục đích',
 		receiptAllowed: 'Đã cho phép {rights}',
 		receiptDetails: 'Chi tiết',
@@ -315,6 +323,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'sẽ không bán thông tin cá nhân của bạn hoặc dùng thông tin đó cho quảng cáo nhắm mục tiêu',
 		rejectAll: 'Từ chối tất cả',
+		requestHonored: 'Yêu cầu đã được thực hiện',
 		rightsAllowed: '{rights} được cho phép.',
 		rightsNotAllowed: '{rights} không được cho phép.',
 		rightsOptedOut: 'Đã từ chối {rights}.',
@@ -336,6 +345,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'bán hoặc chia sẻ dữ liệu của bạn',
 		shortSaleAndTargetedAds:
 			'bán dữ liệu của bạn hoặc dùng dữ liệu đó cho quảng cáo',
+		staleView:
+			'Một lựa chọn đã thay đổi kể từ khi bạn mở mục này. Hãy xem lại và lưu lần nữa.',
 		stateOff: 'Tắt',
 		stateOn: 'Bật',
 		switchColumn: 'Bật',
@@ -354,6 +365,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Nhà cung cấp {category}',
 		vendorsView: 'Xem {count} nhà cung cấp',
 		vendorsViewOne: 'Xem 1 nhà cung cấp',
+		yourChoices: 'Lựa chọn của bạn',
+		yourRights: 'Quyền của bạn',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Lựa chọn quyền riêng tư tại California của bạn',

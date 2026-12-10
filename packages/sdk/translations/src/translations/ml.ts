@@ -220,6 +220,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'പരസ്യം',
 		allow: 'അനുവദിക്കുക',
 		alwaysOn: 'എപ്പോഴും ഓൺ',
+		announceChoicesSaved: 'തിരഞ്ഞെടുപ്പുകൾ സംരക്ഷിച്ചു.',
+		announceOptionalOff: 'ഐച്ഛിക ഉപയോഗങ്ങൾ ഓഫാക്കി.',
 		announceSaved: '{message} സംരക്ഷിച്ചു.',
 		askAll:
 			'ലക്ഷ്യമിട്ട പരസ്യങ്ങൾക്ക് ഉൾപ്പെടെ നിങ്ങളുടെ വ്യക്തിഗത വിവരങ്ങൾ വിൽക്കുകയോ പങ്കിടുകയോ',
@@ -241,11 +243,13 @@ export const translations: CompleteTranslations = {
 		choose: 'തിരഞ്ഞെടുക്കുക',
 		chooseWhatToAllow: 'എന്തെല്ലാം അനുവദിക്കണമെന്ന് തിരഞ്ഞെടുക്കുക',
 		close: 'അടയ്ക്കുക',
+		confirm: 'സ്ഥിരീകരിക്കുക',
 		confirmDescriptionOptIn:
 			'{business} {rights} ചെയ്തേക്കാം. നിങ്ങൾക്ക് ഇത് എപ്പോൾ വേണമെങ്കിലും മാറ്റാം.',
 		confirmDescriptionOptOut:
 			'{business} {rights} ചെയ്തേക്കാം. നിങ്ങൾക്ക് എപ്പോൾ വേണമെങ്കിലും വീണ്ടും ഒഴിവാകാം.',
 		confirmKeepOptedOut: 'ഒഴിവായി തുടരുക',
+		confirmOptBackIn: 'വീണ്ടും സമ്മതം നൽകാൻ ആഗ്രഹിക്കുന്നുവെന്ന് സ്ഥിരീകരിക്കുക.',
 		confirmTitleOptIn: '{rights} അനുവദിക്കണോ?',
 		confirmTitleOptOut: '{rights} വീണ്ടും അനുവദിക്കണോ?',
 		copyFailed: 'പകർത്താനായില്ല. നിങ്ങളുടെ റഫറൻസ് തിരഞ്ഞെടുത്ത് പകർത്തുക:',
@@ -262,7 +266,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'നിങ്ങളുടെ ബ്രൗസർ ഒരു Global Privacy Control സിഗ്നൽ അയച്ചതിനാൽ {business} {scope} {rights}. സിഗ്നൽ ഓണായിരിക്കുമ്പോൾ അനുവദിക്കുക എന്ന ഓപ്ഷൻ ലഭ്യമല്ല.',
 		justNow: 'ഇപ്പോൾ',
+		needsGuardian: 'മാതാപിതാക്കളുടെയോ രക്ഷിതാവിന്റെയോ അനുമതി ആവശ്യമാണ്',
 		nestedSheetNote: 'സ്വകാര്യതാ ക്രമീകരണങ്ങളിൽ സംരക്ഷിക്കുമ്പോൾ മാറ്റങ്ങൾ പ്രാബല്യത്തിൽ വരും.',
+		notAvailableHere: 'നിങ്ങളുടെ പ്രദേശത്ത് ലഭ്യമല്ല.',
 		noticeBarDescription:
 			'ഈ സൈറ്റ് പ്രവർത്തിപ്പിക്കാനും ട്രാഫിക് അളക്കാനും പരസ്യങ്ങൾ വ്യക്തിഗതമാക്കാനും ഞങ്ങൾ കുക്കികൾ ഉപയോഗിക്കുന്നു. എപ്പോൾ വേണമെങ്കിലും നിങ്ങൾക്ക് ഒഴിവാകാം.',
 		noticeBarDescriptionGpc:
@@ -271,6 +277,7 @@ export const translations: CompleteTranslations = {
 			'നിങ്ങളുടെ ബ്രൗസറിന്റെ Global Privacy Control സിഗ്നൽ മാനിക്കപ്പെടുന്നു.',
 		noticeRightsAction: 'എന്റെ ഡാറ്റ വിൽക്കുകയോ പങ്കിടുകയോ ചെയ്യരുത്',
 		nudge: 'ആദ്യം രണ്ട് ബട്ടണുകളിൽ ഒന്ന് തിരഞ്ഞെടുക്കുക.',
+		offBecauseOptedOut: 'നിങ്ങൾ ഒഴിവാക്കിയതിനാൽ ഓഫാണ്.',
 		optInBarDescription:
 			'ഓപ്ഷണൽ കുക്കികൾ ഉപയോഗിക്കുന്നതിനോ {rights} മുമ്പ് {business} അനുമതി ചോദിക്കുന്നു.',
 		optInDescription:
@@ -284,6 +291,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'മാറ്റങ്ങൾ ഉടൻ പ്രാബല്യത്തിൽ വരും.',
 		preferencesSummary: 'സൈറ്റ് ഫീച്ചറുകളും അനലിറ്റിക്സും',
 		preferencesTitle: 'മുൻഗണനകൾ',
+		privacyLinks: 'സ്വകാര്യതാ ലിങ്കുകൾ',
 		purposeColumn: 'ഉദ്ദേശ്യം',
 		receiptAllowed: 'അനുവദിച്ചു: {rights}',
 		receiptDetails: 'വിശദാംശങ്ങൾ',
@@ -307,6 +315,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'നിങ്ങളുടെ വ്യക്തിഗത വിവരങ്ങൾ വിൽക്കുകയോ ലക്ഷ്യമിട്ട പരസ്യങ്ങൾക്കായി ഉപയോഗിക്കുകയോ ചെയ്യില്ല',
 		rejectAll: 'എല്ലാം നിരസിക്കുക',
+		requestHonored: 'അഭ്യർത്ഥന സ്വീകരിച്ചു',
 		rightsAllowed: '{rights}: അനുവദിച്ചു.',
 		rightsNotAllowed: '{rights}: അനുവദിച്ചിട്ടില്ല.',
 		rightsOptedOut: '{rights}: ഒഴിവായി.',
@@ -328,6 +337,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'നിങ്ങളുടെ ഡാറ്റ വിൽക്കുന്നതിനോ പങ്കിടുന്നതിനോ',
 		shortSaleAndTargetedAds:
 			'നിങ്ങളുടെ ഡാറ്റ വിൽക്കുന്നതിനോ പരസ്യങ്ങൾക്കായി ഉപയോഗിക്കുന്നതിനോ',
+		staleView:
+			'ഇത് തുറന്നതിന് ശേഷം ഒരു തിരഞ്ഞെടുപ്പ് മാറിയിട്ടുണ്ട്. പരിശോധിച്ച് വീണ്ടും സംരക്ഷിക്കുക.',
 		stateOff: 'ഓഫ്',
 		stateOn: 'ഓൺ',
 		switchColumn: 'ഓൺ',
@@ -346,6 +357,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} വെണ്ടർമാർ',
 		vendorsView: '{count} വെണ്ടർമാരെ കാണുക',
 		vendorsViewOne: '1 വെണ്ടറെ കാണുക',
+		yourChoices: 'നിങ്ങളുടെ തിരഞ്ഞെടുപ്പുകൾ',
+		yourRights: 'നിങ്ങളുടെ അവകാശങ്ങൾ',
 	},
 	rights: {
 		californiaPrivacyChoices: 'നിങ്ങളുടെ കാലിഫോർണിയ സ്വകാര്യതാ തിരഞ്ഞെടുപ്പുകൾ',

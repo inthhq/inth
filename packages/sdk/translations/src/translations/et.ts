@@ -216,6 +216,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Reklaam',
 		allow: 'Luba',
 		alwaysOn: 'Alati sees',
+		announceChoicesSaved: 'Valikud salvestatud.',
+		announceOptionalOff: 'Valikulised kasutusviisid välja lülitatud.',
 		announceSaved: '{message} Salvestatud.',
 		askAll:
 			'teie isikuandmeid müüa või jagada, sealhulgas suunatud reklaami jaoks',
@@ -237,11 +239,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Vali',
 		chooseWhatToAllow: 'Vali, mida lubada',
 		close: 'Sulge',
+		confirm: 'Kinnita',
 		confirmDescriptionOptIn:
 			'{business} võib {rights}. Saate seda igal ajal muuta.',
 		confirmDescriptionOptOut:
 			'{business} võib {rights}. Saate igal ajal uuesti loobuda.',
 		confirmKeepOptedOut: 'Jää loobunuks',
+		confirmOptBackIn: 'Kinnitage, et soovite uuesti lubada.',
 		confirmTitleOptIn: 'Kas lubada {rights}?',
 		confirmTitleOptOut: 'Kas lubada uuesti {rights}?',
 		copyFailed: 'Kopeerimine ei õnnestunud. Valige ja kopeerige oma viide:',
@@ -258,8 +262,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Teie brauser saatis Global Privacy Control signaali, seega {business} {rights} {scope}. Lubamine pole võimalik, kuni signaal on sisse lülitatud.',
 		justNow: 'just praegu',
+		needsGuardian: 'Vajab vanemat või eestkostjat',
 		nestedSheetNote:
 			'Muudatused hakkavad kehtima, kui salvestate need privaatsusseadetes.',
+		notAvailableHere: 'Pole teie asukohas saadaval.',
 		noticeBarDescription:
 			'Kasutame küpsiseid selle saidi töös hoidmiseks, liikluse mõõtmiseks ja reklaamide isikupärastamiseks. Saate igal ajal loobuda.',
 		noticeBarDescriptionGpc:
@@ -268,6 +274,7 @@ export const translations: CompleteTranslations = {
 			'Teie brauseri Global Privacy Control signaali arvestatakse.',
 		noticeRightsAction: 'Ära müü ega jaga minu andmeid',
 		nudge: 'Valige esmalt üks kahest nupust.',
+		offBecauseOptedOut: 'Väljas, sest olete sellest loobunud.',
 		optInBarDescription:
 			'{business} küsib luba enne valikuliste küpsiste kasutamist või {rights}.',
 		optInDescription:
@@ -281,6 +288,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Muudatused hakkavad kohe kehtima.',
 		preferencesSummary: 'Saidi funktsioonid ja analüütika',
 		preferencesTitle: 'Eelistused',
+		privacyLinks: 'Privaatsuslingid',
 		purposeColumn: 'Eesmärk',
 		receiptAllowed: 'Lubatud: {rights}',
 		receiptDetails: 'Üksikasjad',
@@ -304,6 +312,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'ei müü teie isikuandmeid ega kasuta neid suunatud reklaamiks',
 		rejectAll: 'Keeldu kõigist',
+		requestHonored: 'Taotlus täidetud',
 		rightsAllowed: '{rights}: lubatud.',
 		rightsNotAllowed: '{rights}: ei ole lubatud.',
 		rightsOptedOut: 'Loobutud: {rights}.',
@@ -324,6 +333,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'teie andmete müümist või jagamist reklaami jaoks',
 		shortSaleAndShare: 'teie andmete müümist või jagamist',
 		shortSaleAndTargetedAds: 'teie andmete müümist või reklaamiks kasutamist',
+		staleView:
+			'Pärast selle avamist muutus üks valik. Vaadake üle ja salvestage uuesti.',
 		stateOff: 'Väljas',
 		stateOn: 'Sees',
 		switchColumn: 'Sees',
@@ -342,6 +353,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Teenusepakkujad: {category}',
 		vendorsView: 'Kuva {count} teenusepakkujat',
 		vendorsViewOne: 'Kuva 1 teenusepakkuja',
+		yourChoices: 'Teie valikud',
+		yourRights: 'Teie õigused',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Teie California privaatsusvalikud',

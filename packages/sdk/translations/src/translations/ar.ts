@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'الإعلانات',
 		allow: 'السماح',
 		alwaysOn: 'مفعّلة دائمًا',
+		announceChoicesSaved: 'تم حفظ الخيارات.',
+		announceOptionalOff: 'تم إيقاف الاستخدامات الاختيارية.',
 		announceSaved: '{message} تم الحفظ.',
 		askAll: 'بيع معلوماتك الشخصية أو مشاركتها، بما يشمل الإعلانات المستهدفة',
 		askSaleAndShare: 'بيع معلوماتك الشخصية أو مشاركتها',
@@ -239,11 +241,13 @@ export const translations: CompleteTranslations = {
 		choose: 'اختيار',
 		chooseWhatToAllow: 'اختيار ما تسمح به',
 		close: 'إغلاق',
+		confirm: 'تأكيد',
 		confirmDescriptionOptIn:
 			'يستطيع {business} {rights}. يمكنك تغيير ذلك في أي وقت.',
 		confirmDescriptionOptOut:
 			'يستطيع {business} {rights}. يمكنك إلغاء الاشتراك مجددًا في أي وقت.',
 		confirmKeepOptedOut: 'الاستمرار في الرفض',
+		confirmOptBackIn: 'أكّد رغبتك في الاشتراك مرة أخرى.',
 		confirmTitleOptIn: 'هل توافق على {rights}؟',
 		confirmTitleOptOut: 'هل توافق مجددًا على {rights}؟',
 		copyFailed: 'تعذّر النسخ. حدّد مرجعك وانسخه:',
@@ -259,7 +263,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'أرسل متصفحك إشارة Global Privacy Control، لذا فإن {business} {rights} {scope}. خيار «السماح» غير متاح ما دامت الإشارة مفعّلة.',
 		justNow: 'الآن',
+		needsGuardian: 'يتطلب موافقة أحد الوالدين أو الوصي',
 		nestedSheetNote: 'تُطبَّق التغييرات عند الحفظ في إعدادات الخصوصية.',
+		notAvailableHere: 'غير متاح في موقعك.',
 		noticeBarDescription:
 			'نستخدم ملفات تعريف الارتباط لتشغيل هذا الموقع وقياس حركة المرور وتخصيص الإعلانات. يمكنك إلغاء الاشتراك في أي وقت.',
 		noticeBarDescriptionGpc:
@@ -267,6 +273,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'نلتزم بإشارة Global Privacy Control الصادرة من متصفحك.',
 		noticeRightsAction: 'عدم بيع بياناتي أو مشاركتها',
 		nudge: 'اختر أحد الزرّين أولًا.',
+		offBecauseOptedOut: 'متوقف لأنك اخترت إلغاء الاشتراك.',
 		optInBarDescription:
 			'يطلب {business} إذنك قبل استخدام ملفات تعريف الارتباط الاختيارية أو {rights}.',
 		optInDescription:
@@ -280,6 +287,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'تُطبَّق التغييرات فورًا.',
 		preferencesSummary: 'ميزات الموقع والتحليلات',
 		preferencesTitle: 'التفضيلات',
+		privacyLinks: 'روابط الخصوصية',
 		purposeColumn: 'الغرض',
 		receiptAllowed: 'تمت الموافقة على {rights}',
 		receiptDetails: 'التفاصيل',
@@ -303,6 +311,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'لن يبيع معلوماتك الشخصية أو يستخدمها في الإعلانات المستهدفة',
 		rejectAll: 'رفض الكل',
+		requestHonored: 'تمت الاستجابة للطلب',
 		rightsAllowed: '{rights}: مسموح.',
 		rightsNotAllowed: '{rights}: غير مسموح.',
 		rightsOptedOut: 'تم إلغاء الاشتراك في {rights}.',
@@ -322,6 +331,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'بيع بياناتك أو مشاركتها لأغراض الإعلانات',
 		shortSaleAndShare: 'بيع بياناتك أو مشاركتها',
 		shortSaleAndTargetedAds: 'بيع بياناتك أو استخدامها في الإعلانات',
+		staleView:
+			'تغيّر أحد الخيارات منذ فتح هذه النافذة. راجع خياراتك واحفظها مرة أخرى.',
 		stateOff: 'متوقف',
 		stateOn: 'مفعّل',
 		switchColumn: 'مفعّل',
@@ -340,6 +351,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'مورّدو فئة {category}',
 		vendorsView: 'عرض المورّدين ({count})',
 		vendorsViewOne: 'عرض مورّد واحد',
+		yourChoices: 'خياراتك',
+		yourRights: 'حقوقك',
 	},
 	rights: {
 		californiaPrivacyChoices: 'خيارات الخصوصية الخاصة بك في كاليفورنيا',

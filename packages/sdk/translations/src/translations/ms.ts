@@ -225,6 +225,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Pengiklanan',
 		allow: 'Benarkan',
 		alwaysOn: 'Sentiasa hidup',
+		announceChoicesSaved: 'Pilihan disimpan.',
+		announceOptionalOff: 'Penggunaan pilihan dimatikan.',
 		announceSaved: '{message} Disimpan.',
 		askAll:
 			'menjual atau berkongsi maklumat peribadi anda, termasuk untuk pengiklanan disasarkan',
@@ -246,11 +248,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Pilih',
 		chooseWhatToAllow: 'Pilih apa yang dibenarkan',
 		close: 'Tutup',
+		confirm: 'Sahkan',
 		confirmDescriptionOptIn:
 			'{business} boleh {rights}. Anda boleh menukarnya pada bila-bila masa.',
 		confirmDescriptionOptOut:
 			'{business} boleh {rights}. Anda boleh memilih keluar semula pada bila-bila masa.',
 		confirmKeepOptedOut: 'Kekal memilih keluar',
+		confirmOptBackIn: 'Sahkan bahawa anda mahu ikut serta semula.',
 		confirmTitleOptIn: 'Benarkan {rights}?',
 		confirmTitleOptOut: 'Benarkan {rights} semula?',
 		copyFailed: 'Tidak dapat menyalin. Pilih dan salin rujukan anda:',
@@ -267,8 +271,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Pelayar anda menghantar isyarat Global Privacy Control, jadi {business} {rights} {scope}. Benarkan tidak tersedia semasa isyarat itu dihidupkan.',
 		justNow: 'sebentar tadi',
+		needsGuardian: 'Memerlukan ibu bapa atau penjaga',
 		nestedSheetNote:
 			'Perubahan berkuat kuasa apabila anda menyimpan dalam Tetapan Privasi.',
+		notAvailableHere: 'Tidak tersedia di lokasi anda.',
 		noticeBarDescription:
 			'Kami menggunakan kuki untuk mengendalikan laman ini, mengukur trafik dan memperibadikan iklan. Anda boleh memilih keluar pada bila-bila masa.',
 		noticeBarDescriptionGpc:
@@ -277,6 +283,7 @@ export const translations: CompleteTranslations = {
 			'Isyarat Global Privacy Control pelayar anda sedang dipatuhi.',
 		noticeRightsAction: 'Jangan jual atau kongsi data saya',
 		nudge: 'Pilih salah satu daripada dua butang itu dahulu.',
+		offBecauseOptedOut: 'Dimatikan kerana anda memilih keluar.',
 		optInBarDescription:
 			'{business} meminta kebenaran sebelum menggunakan kuki pilihan atau {rights}.',
 		optInDescription:
@@ -290,6 +297,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Perubahan berkuat kuasa serta-merta.',
 		preferencesSummary: 'Ciri laman dan analitik',
 		preferencesTitle: 'Keutamaan',
+		privacyLinks: 'Pautan privasi',
 		purposeColumn: 'Tujuan',
 		receiptAllowed: 'Dibenarkan: {rights}',
 		receiptDetails: 'Butiran',
@@ -314,6 +322,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'tidak akan menjual maklumat peribadi anda atau menggunakannya untuk pengiklanan disasarkan',
 		rejectAll: 'Tolak Semua',
+		requestHonored: 'Permintaan dipenuhi',
 		rightsAllowed: '{rights} dibenarkan.',
 		rightsNotAllowed: '{rights} tidak dibenarkan.',
 		rightsOptedOut: 'Memilih keluar daripada {rights}.',
@@ -335,6 +344,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'menjual atau berkongsi data anda',
 		shortSaleAndTargetedAds:
 			'menjual data anda atau menggunakannya untuk iklan',
+		staleView:
+			'Satu pilihan telah berubah sejak anda membuka ini. Semak dan simpan semula.',
 		stateOff: 'Mati',
 		stateOn: 'Hidup',
 		switchColumn: 'Hidup',
@@ -353,6 +364,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Vendor {category}',
 		vendorsView: 'Lihat {count} vendor',
 		vendorsViewOne: 'Lihat 1 vendor',
+		yourChoices: 'Pilihan anda',
+		yourRights: 'Hak anda',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Pilihan Privasi California Anda',

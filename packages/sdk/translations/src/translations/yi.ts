@@ -224,6 +224,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'רעקלאַמע',
 		allow: 'דערלױבן',
 		alwaysOn: 'שטענדיק אָן',
+		announceChoicesSaved: 'ברירות אױפֿגעהיט.',
+		announceOptionalOff: 'אָפּציאָנעלע באַניצן אױסגעלאָשן.',
 		announceSaved: '{message} אױפֿגעהיט.',
 		askAll:
 			'פֿאַרקױפֿן אָדער טײלן אײַערע פּערזענלעכע אינפֿאָרמאַציע, אױך פֿאַר געצילטע רעקלאַמע',
@@ -245,11 +247,13 @@ export const translations: CompleteTranslations = {
 		choose: 'אױסקלײַבן',
 		chooseWhatToAllow: 'אױסקלײַבן װאָס צו דערלױבן',
 		close: 'פֿאַרמאַכן',
+		confirm: 'באַשטעטיקן',
 		confirmDescriptionOptIn:
 			'{business} װעט מעגן {rights}. איר קענט דאָס ענדערן צו יעדער צײַט.',
 		confirmDescriptionOptOut:
 			'{business} װעט מעגן {rights}. איר קענט זיך װידער אָפּזאָגן צו יעדער צײַט.',
 		confirmKeepOptedOut: 'בלײַבן אָפּגעזאָגט',
+		confirmOptBackIn: 'באַשטעטיקט אַז איר װילט זיך װידער אײַנשרײַבן.',
 		confirmTitleOptIn: 'דערלױבן {rights}?',
 		confirmTitleOptOut: 'װידער דערלױבן {rights}?',
 		copyFailed: 'נישט געלונגען צו קאָפּירן. צײכנט אָן און קאָפּירט אײַער רעפֿערענץ:',
@@ -266,8 +270,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'אײַער בלעטערער האָט געשיקט אַ Global Privacy Control סיגנאַל, אַזױ אַז {business} {rights} {scope}. „דערלױבן“ איז נישט צו באַקומען בעת דער סיגנאַל איז אָן.',
 		justNow: 'נאָר װאָס',
+		needsGuardian: 'דאַרף אַ טאַטע־מאַמע אָדער אַפּוטרופּוס',
 		nestedSheetNote:
 			'ענדערונגען װירקן װען איר היט זײ אױף אין פּריװאַטקײט־אײַנשטעלונגען.',
+		notAvailableHere: 'נישט פֿאַראַן װוּ איר זענט.',
 		noticeBarDescription:
 			'מיר ניצן קוקיס כּדי צו פֿירן די װעבזײַט, מעסטן די באַזוכן און צופּאַסן רעקלאַמעס. איר קענט זיך אָפּזאָגן צו יעדער צײַט.',
 		noticeBarDescriptionGpc:
@@ -276,6 +282,7 @@ export const translations: CompleteTranslations = {
 			'דער Global Privacy Control סיגנאַל פֿון אײַער בלעטערער װערט רעספּעקטירט.',
 		noticeRightsAction: 'נישט פֿאַרקױפֿן און נישט טײלן מײַנע דאַטן',
 		nudge: 'קלײַבט פֿריִער אױס אײנעם פֿון די צװײ קנעפּלעך.',
+		offBecauseOptedOut: 'אױסגעלאָשן װײַל איר האָט זיך אָפּגעזאָגט.',
 		optInBarDescription:
 			'{business} פֿרעגט אײַך פֿאַרן ניצן אָפּציאָנעלע קוקיס אָדער {rights}.',
 		optInDescription:
@@ -289,6 +296,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'ענדערונגען װירקן תּיכּף.',
 		preferencesSummary: 'װעבזײַט־פֿונקציעס און אַנאַליז',
 		preferencesTitle: 'אײַנשטעלונגען',
+		privacyLinks: 'פּריװאַטקײט־לינקען',
 		purposeColumn: 'צװעק',
 		receiptAllowed: 'דערלױבט: {rights}',
 		receiptDetails: 'פּרטים',
@@ -313,6 +321,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'װעט נישט פֿאַרקױפֿן אײַערע פּערזענלעכע אינפֿאָרמאַציע און װעט זי נישט ניצן פֿאַר געצילטע רעקלאַמע',
 		rejectAll: 'אַלץ אָפּװאַרפֿן',
+		requestHonored: 'בקשה אָפּגעהיט',
 		rightsAllowed: '{rights}: דערלױבט.',
 		rightsNotAllowed: '{rights}: נישט דערלױבט.',
 		rightsOptedOut: 'אָפּגעזאָגט פֿון {rights}.',
@@ -333,6 +342,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'פֿאַרקױפֿן אָדער טײלן אײַערע דאַטן פֿאַר רעקלאַמעס',
 		shortSaleAndShare: 'פֿאַרקױפֿן אָדער טײלן אײַערע דאַטן',
 		shortSaleAndTargetedAds: 'פֿאַרקױפֿן אײַערע דאַטן אָדער זײ ניצן פֿאַר רעקלאַמעס',
+		staleView:
+			'אַ ברירה האָט זיך געביטן זינט איר האָט דאָס געעפֿנט. קוקט איבער און היט אױף נאָך אַ מאָל.',
 		stateOff: 'אױס',
 		stateOn: 'אָן',
 		switchColumn: 'אָן',
@@ -351,6 +362,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'פֿירמעס פֿאַר {category}',
 		vendorsView: 'װײַזן {count} פֿירמעס',
 		vendorsViewOne: 'װײַזן 1 פֿירמע',
+		yourChoices: 'אײַערע ברירות',
+		yourRights: 'אײַערע רעכט',
 	},
 	rights: {
 		californiaPrivacyChoices: 'אײַערע קאַליפֿאָרניע פּריוואַטקײט־אױסוואַלן',

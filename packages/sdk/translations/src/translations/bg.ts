@@ -218,6 +218,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Реклама',
 		allow: 'Разреши',
 		alwaysOn: 'Винаги включено',
+		announceChoicesSaved: 'Изборът е запазен.',
+		announceOptionalOff: 'Незадължителните употреби са изключени.',
 		announceSaved: '{message} Запазено.',
 		askAll:
 			'да продава или споделя личните ви данни, включително за таргетирана реклама',
@@ -239,11 +241,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Избери',
 		chooseWhatToAllow: 'Избери какво да разрешиш',
 		close: 'Затвори',
+		confirm: 'Потвърди',
 		confirmDescriptionOptIn:
 			'{business} може {rights}. Можете да промените това по всяко време.',
 		confirmDescriptionOptOut:
 			'{business} може {rights}. Можете да се откажете отново по всяко време.',
 		confirmKeepOptedOut: 'Остани отказан',
+		confirmOptBackIn: 'Потвърдете, че искате да се включите отново.',
 		confirmTitleOptIn: 'Да се разреши ли {rights}?',
 		confirmTitleOptOut: 'Да се разреши ли отново {rights}?',
 		copyFailed:
@@ -261,8 +265,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Браузърът ви изпрати сигнал Global Privacy Control, затова {business} {rights} {scope}. „Разреши“ не е налично, докато сигналът е включен.',
 		justNow: 'току-що',
+		needsGuardian: 'Изисква родител или настойник',
 		nestedSheetNote:
 			'Промените се прилагат, когато запазите в „Настройки за поверителност“.',
+		notAvailableHere: 'Не е налично във вашия регион.',
 		noticeBarDescription:
 			'Използваме бисквитки, за да поддържаме този сайт, да измерваме трафика и да персонализираме рекламите. Можете да се откажете по всяко време.',
 		noticeBarDescriptionGpc:
@@ -271,6 +277,7 @@ export const translations: CompleteTranslations = {
 			'Сигналът Global Privacy Control на браузъра ви се зачита.',
 		noticeRightsAction: 'Не продавайте и не споделяйте данните ми',
 		nudge: 'Първо изберете един от двата бутона.',
+		offBecauseOptedOut: 'Изключено, защото се отказахте.',
 		optInBarDescription:
 			'{business} пита, преди да използва незадължителни бисквитки или {rights}.',
 		optInDescription:
@@ -284,6 +291,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Промените се прилагат веднага.',
 		preferencesSummary: 'Функции на сайта и анализи',
 		preferencesTitle: 'Предпочитания',
+		privacyLinks: 'Връзки за поверителност',
 		purposeColumn: 'Цел',
 		receiptAllowed: 'Разрешено: {rights}',
 		receiptDetails: 'Подробности',
@@ -307,6 +315,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'няма да продава личните ви данни, нито да ги използва за таргетирана реклама',
 		rejectAll: 'Отхвърли всички',
+		requestHonored: 'Заявката е изпълнена',
 		rightsAllowed: '{rights}: разрешено.',
 		rightsNotAllowed: '{rights}: не е разрешено.',
 		rightsOptedOut: 'Отказахте се от {rights}.',
@@ -328,6 +337,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'да продава или споделя данните ви',
 		shortSaleAndTargetedAds:
 			'да продава данните ви или да ги използва за реклами',
+		staleView:
+			'Избор се е променил, откакто отворихте това. Прегледайте и запазете отново.',
 		stateOff: 'Изключено',
 		stateOn: 'Включено',
 		switchColumn: 'Включено',
@@ -346,6 +357,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Доставчици за {category}',
 		vendorsView: 'Виж {count} доставчици',
 		vendorsViewOne: 'Виж 1 доставчик',
+		yourChoices: 'Вашият избор',
+		yourRights: 'Вашите права',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Вашите избори за поверителност в Калифорния',

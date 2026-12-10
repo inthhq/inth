@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Reklamm',
 		allow: 'Erlaben',
 		alwaysOn: 'Ëmmer un',
+		announceChoicesSaved: 'Wiel gespäichert.',
+		announceOptionalOff: 'Optional Notzungen ausgeschalt.',
 		announceSaved: '{message} Gespäichert.',
 		askAll:
 			'Är perséinlech Date verkafen oder deelen, och fir zilgeriicht Reklamm',
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Wielen',
 		chooseWhatToAllow: 'Wielt, wat Dir erlaabt',
 		close: 'Zoumaachen',
+		confirm: 'Bestätegen',
 		confirmDescriptionOptIn:
 			'{business} däerf dann {rights}. Dir kënnt dat zu all Moment änneren.',
 		confirmDescriptionOptOut:
 			'{business} däerf dann {rights}. Dir kënnt Iech zu all Moment erëm ofmellen.',
 		confirmKeepOptedOut: 'Ofgemellt bleiwen',
+		confirmOptBackIn: 'Bestätegt, datt Dir erëm wëllt zoustëmmen.',
 		confirmTitleOptIn: 'Erlaben: {rights}?',
 		confirmTitleOptOut: 'Erëm erlaben: {rights}?',
 		copyFailed:
@@ -265,8 +269,10 @@ export const translations: CompleteTranslations = {
 		inlineSaleAndShare: 'Verkaf an Deelen',
 		inlineSaleAndTargetedAds: 'Verkaf an zilgeriicht Reklamm',
 		justNow: 'grad elo',
+		needsGuardian: 'Braucht en Elterendeel oder e Vormund',
 		nestedSheetNote:
 			'Ännerunge gëllen, wann Dir an de Privatsphär Astellunge späichert.',
+		notAvailableHere: 'Net an Ärer Regioun verfügbar.',
 		noticeBarDescription:
 			'Mir benotze Cookien, fir dës Websäit ze bedreiwen, de Verkéier ze moossen a Reklammen ze personaliséieren. Dir kënnt Iech zu all Moment ofmellen.',
 		noticeBarDescriptionGpc:
@@ -275,6 +281,7 @@ export const translations: CompleteTranslations = {
 			"D'Global Privacy Control-Signal vun Ärem Browser gëtt respektéiert.",
 		noticeRightsAction: 'Meng Donnéeën net verkafen oder deelen',
 		nudge: "Wielt fir d'éischt ee vun deenen zwee Knäppercher.",
+		offBecauseOptedOut: 'Aus, well Dir ofgeleent hutt.',
 		optInBarDescription:
 			'{business} freet Är Erlaabnes, fir optional Cookien ze benotzen a fir {rights}.',
 		optInDescription:
@@ -288,6 +295,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Ännerunge gëllen direkt.',
 		preferencesSummary: 'Funktioune vun der Websäit an Analytik',
 		preferencesTitle: 'Astellungen',
+		privacyLinks: 'Dateschutz-Linken',
 		purposeColumn: 'Zweck',
 		receiptAllowed: 'Erlaabt: {rights}',
 		receiptDetails: 'Detailer',
@@ -312,6 +320,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'verkeeft Är perséinlech Daten net a benotzt se net fir zilgeriicht Reklamm',
 		rejectAll: 'All refuséieren',
+		requestHonored: 'Ufro berécksiichtegt',
 		rightsAllowed: '{rights}: erlaabt.',
 		rightsNotAllowed: '{rights}: net erlaabt.',
 		rightsOptedOut: 'Ofgemellt vun: {rights}.',
@@ -333,6 +342,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'Är Daten ze verkafen oder ze deelen',
 		shortSaleAndTargetedAds:
 			'Är Daten ze verkafen oder fir Reklamm ze benotzen',
+		staleView:
+			'Eng Wiel huet sech geännert zënter Dir dëst opgemaach hutt. Iwwerpréift a späichert nach eng Kéier.',
 		stateOff: 'Aus',
 		stateOn: 'Un',
 		switchColumn: 'Un',
@@ -351,6 +362,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Ubidder: {category}',
 		vendorsView: 'Ubidder weisen ({count})',
 		vendorsViewOne: '1 Ubidder weisen',
+		yourChoices: 'Är Wiel',
+		yourRights: 'Är Rechter',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Är kalifornesch Dateschutzoptiounen',

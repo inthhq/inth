@@ -201,6 +201,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: '广告',
 		allow: '允许',
 		alwaysOn: '始终开启',
+		announceChoicesSaved: '已保存选择。',
+		announceOptionalOff: '已关闭可选用途。',
 		announceSaved: '{message}已保存。',
 		askAll: '出售或共享您的个人信息，包括用于定向广告',
 		askSaleAndShare: '出售或共享您的个人信息',
@@ -217,10 +219,12 @@ export const translations: CompleteTranslations = {
 		choose: '选择',
 		chooseWhatToAllow: '选择允许的内容',
 		close: '关闭',
+		confirm: '确认',
 		confirmDescriptionOptIn: '{business}可以{rights}。您可以随时更改。',
 		confirmDescriptionOptOut:
 			'{business}可以{rights}。您可以随时再次选择退出。',
 		confirmKeepOptedOut: '保持退出状态',
+		confirmOptBackIn: '请确认您要重新启用。',
 		confirmTitleOptIn: '允许{rights}？',
 		confirmTitleOptOut: '再次允许{rights}？',
 		copyFailed: '无法复制。请选中并复制您的参考编号：',
@@ -236,7 +240,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'您的浏览器发送了 Global Privacy Control 信号，因此{business}{scope}{rights}。信号开启期间无法选择“允许”。',
 		justNow: '刚刚',
+		needsGuardian: '需要父母或监护人同意',
 		nestedSheetNote: '在“隐私设置”中保存后，更改才会生效。',
+		notAvailableHere: '您所在地区不可用。',
 		noticeBarDescription:
 			'我们使用 cookies 来运行本网站、统计流量并个性化广告。您可以随时选择退出。',
 		noticeBarDescriptionGpc:
@@ -244,6 +250,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: '我们正在遵循您浏览器的 Global Privacy Control 信号。',
 		noticeRightsAction: '请勿出售或共享我的数据',
 		nudge: '请先从两个按钮中选择一个。',
+		offBecauseOptedOut: '由于您已选择退出，此项已关闭。',
 		optInBarDescription:
 			'{business}在使用可选 cookies 或{rights}之前会先征求您的同意。',
 		optInDescription:
@@ -257,6 +264,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: '更改会立即生效。',
 		preferencesSummary: '网站功能和分析',
 		preferencesTitle: '偏好设置',
+		privacyLinks: '隐私链接',
 		purposeColumn: '用途',
 		receiptAllowed: '已允许{rights}',
 		receiptDetails: '详情',
@@ -277,6 +285,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndShare: '不会出售或共享您的个人信息',
 		refuseSaleAndTargetedAds: '不会出售您的个人信息或将其用于定向广告',
 		rejectAll: '全部拒绝',
+		requestHonored: '请求已受理',
 		rightsAllowed: '已允许{rights}。',
 		rightsNotAllowed: '未允许{rights}。',
 		rightsOptedOut: '已退出{rights}。',
@@ -295,6 +304,7 @@ export const translations: CompleteTranslations = {
 		shortAll: '出售或共享您的数据用于广告',
 		shortSaleAndShare: '出售或共享您的数据',
 		shortSaleAndTargetedAds: '出售您的数据或将其用于广告',
+		staleView: '自您打开此窗口以来，某项选择已更改。请检查后重新保存。',
 		stateOff: '关闭',
 		stateOn: '开启',
 		switchColumn: '开启',
@@ -313,6 +323,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category}供应商',
 		vendorsView: '查看 {count} 家供应商',
 		vendorsViewOne: '查看 1 家供应商',
+		yourChoices: '您的选择',
+		yourRights: '您的权利',
 	},
 	rights: {
 		californiaPrivacyChoices: '您的加利福尼亚隐私选择',

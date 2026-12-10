@@ -221,6 +221,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Annonsering',
 		allow: 'Tillat',
 		alwaysOn: 'Alltid på',
+		announceChoicesSaved: 'Val lagra.',
+		announceOptionalOff: 'Valfrie bruksområde slått av.',
 		announceSaved: '{message} Lagra.',
 		askAll:
 			'selje eller dele personopplysningane dine, også til målretta annonsering',
@@ -241,11 +243,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Vel',
 		chooseWhatToAllow: 'Vel kva du vil tillate',
 		close: 'Lukk',
+		confirm: 'Stadfest',
 		confirmDescriptionOptIn:
 			'{business} kan {rights}. Du kan endre dette når som helst.',
 		confirmDescriptionOptOut:
 			'{business} kan {rights}. Du kan reservere deg att når som helst.',
 		confirmKeepOptedOut: 'Ver framleis reservert',
+		confirmOptBackIn: 'Stadfest at du vil melde deg på igjen.',
 		confirmTitleOptIn: 'Tillate {rights}?',
 		confirmTitleOptOut: 'Tillate {rights} att?',
 		copyFailed: 'Kunne ikkje kopiere. Marker og kopier referansen din:',
@@ -262,8 +266,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Nettlesaren din sende eit Global Privacy Control-signal. {business} {rights} {scope}. Tillat er ikkje tilgjengeleg medan signalet er på.',
 		justNow: 'akkurat no',
+		needsGuardian: 'Krev forelder eller verje',
 		nestedSheetNote:
 			'Endringane gjeld når du lagrar i Personverninnstillingar.',
+		notAvailableHere: 'Ikkje tilgjengeleg der du er.',
 		noticeBarDescription:
 			'Vi brukar informasjonskapslar for å drive denne nettstaden, måle trafikk og tilpasse annonsar. Du kan reservere deg når som helst.',
 		noticeBarDescriptionGpc:
@@ -272,6 +278,7 @@ export const translations: CompleteTranslations = {
 			'Global Privacy Control-signalet frå nettlesaren din vert respektert.',
 		noticeRightsAction: 'Ikkje sel eller del dataa mine',
 		nudge: 'Vel ein av dei to knappane først.',
+		offBecauseOptedOut: 'Av fordi du har valt bort dette.',
 		optInBarDescription:
 			'{business} ber om samtykke til valfrie informasjonskapslar og til {rights}.',
 		optInDescription:
@@ -285,6 +292,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Endringar gjeld med ein gong.',
 		preferencesSummary: 'Nettstadfunksjonar og analyse',
 		preferencesTitle: 'Innstillingar',
+		privacyLinks: 'Personvernlenkjer',
 		purposeColumn: 'Føremål',
 		receiptAllowed: 'Tillate: {rights}',
 		receiptDetails: 'Detaljar',
@@ -309,6 +317,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'sel ikkje personopplysningane dine og brukar dei ikkje til målretta annonsering',
 		rejectAll: 'Avvis alle',
+		requestHonored: 'Førespurnad etterkomen',
 		rightsAllowed: '{rights} er tillate.',
 		rightsNotAllowed: '{rights} er ikkje tillate.',
 		rightsOptedOut: 'Reservert mot {rights}.',
@@ -330,6 +339,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'sal eller deling av dataa dine',
 		shortSaleAndTargetedAds:
 			'sal av dataa dine eller bruk av dei til annonsering',
+		staleView:
+			'Eit val har endra seg sidan du opna dette. Gå gjennom og lagre på nytt.',
 		stateOff: 'Av',
 		stateOn: 'På',
 		switchColumn: 'På',
@@ -348,6 +359,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Leverandørar for {category}',
 		vendorsView: 'Vis {count} leverandørar',
 		vendorsViewOne: 'Vis 1 leverandør',
+		yourChoices: 'Dine val',
+		yourRights: 'Dine rettar',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Personvernvala dine i California',

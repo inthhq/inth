@@ -192,6 +192,30 @@ export interface PrivacyChoicesTranslations {
 	nudge: string;
 	/** Announced when a banner's Customize expands its options in place. */
 	panelExpanded: string;
+	/** Announced when choices are saved from the dialog. */
+	announceChoicesSaved: string;
+	/** Announced when optional uses are turned off. */
+	announceOptionalOff: string;
+	/** Primary confirm action on a two-step opt-back-in prompt. */
+	confirm: string;
+	/** Prompt line on a two-step opt-back-in confirmation. */
+	confirmOptBackIn: string;
+	/** Row note when a choice requires a parent or guardian. */
+	needsGuardian: string;
+	/** Row note when a feature or choice is unavailable in the visitor's region. */
+	notAvailableHere: string;
+	/** Row note explaining a use is off because the visitor opted out. */
+	offBecauseOptedOut: string;
+	/** Accessible label for the group of persistent privacy links. */
+	privacyLinks: string;
+	/** Status badge on a rights row after the visitor opted out. */
+	requestHonored: string;
+	/** Dialog note when stored consent changed while the dialog was open. */
+	staleView: string;
+	/** Section heading for the visitor's consent choices in the dialog. */
+	yourChoices: string;
+	/** Section heading for the visitor's privacy rights in the dialog. */
+	yourRights: string;
 	/** Announced after Reject all on a banner. */
 	bannerRejected: string;
 	/** Announced after Save choices on a banner. */

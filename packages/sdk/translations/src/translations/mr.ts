@@ -217,6 +217,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'जाहिराती',
 		allow: 'परवानगी द्या',
 		alwaysOn: 'नेहमी सुरू',
+		announceChoicesSaved: 'निवडी जतन केल्या गेल्या.',
+		announceOptionalOff: 'पर्यायी वापर बंद केले गेले.',
 		announceSaved: '{message} जतन केले.',
 		askAll:
 			'लक्ष्यित जाहिरातींसह इतर कारणांसाठी तुमची वैयक्तिक माहिती विकू किंवा शेअर करू',
@@ -238,10 +240,12 @@ export const translations: CompleteTranslations = {
 		choose: 'निवडा',
 		chooseWhatToAllow: 'कशाला परवानगी द्यायची ते निवडा',
 		close: 'बंद करा',
+		confirm: 'पुष्टी करा',
 		confirmDescriptionOptIn: '{business} {rights} शकेल. तुम्ही हे कधीही बदलू शकता.',
 		confirmDescriptionOptOut:
 			'{business} {rights} शकेल. तुम्ही कधीही पुन्हा ऑप्ट आउट करू शकता.',
 		confirmKeepOptedOut: 'ऑप्ट-आउट राहा',
+		confirmOptBackIn: 'आपण पुन्हा संमती देऊ इच्छिता याची पुष्टी करा.',
 		confirmTitleOptIn: '{rights} यांना परवानगी द्यायची का?',
 		confirmTitleOptOut: '{rights} यांना पुन्हा परवानगी द्यायची का?',
 		copyFailed: 'कॉपी करता आले नाही. तुमचा संदर्भ निवडा आणि कॉपी करा:',
@@ -258,7 +262,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'तुमच्या ब्राउझरने Global Privacy Control सिग्नल पाठवला आहे, त्यामुळे {business} {scope} {rights}. सिग्नल सुरू असताना परवानगी द्या हा पर्याय उपलब्ध नाही.',
 		justNow: 'आत्ताच',
+		needsGuardian: 'पालक किंवा अभिभावकाची आवश्यकता आहे',
 		nestedSheetNote: 'तुम्ही गोपनीयता सेटिंग्जमध्ये जतन केल्यावर बदल लागू होतात.',
+		notAvailableHere: 'आपल्या ठिकाणी उपलब्ध नाही.',
 		noticeBarDescription:
 			'ही साइट चालवण्यासाठी, ट्रॅफिक मोजण्यासाठी आणि जाहिराती वैयक्तिकृत करण्यासाठी आम्ही कुकीज वापरतो. तुम्ही कधीही ऑप्ट आउट करू शकता.',
 		noticeBarDescriptionGpc:
@@ -267,6 +273,7 @@ export const translations: CompleteTranslations = {
 			'तुमच्या ब्राउझरच्या Global Privacy Control सिग्नलचे पालन केले जात आहे.',
 		noticeRightsAction: 'माझा डेटा विकू किंवा शेअर करू नका',
 		nudge: 'आधी दोनपैकी एक बटण निवडा.',
+		offBecauseOptedOut: 'आपण नाकारले असल्यामुळे बंद आहे.',
 		optInBarDescription:
 			'{business} ऐच्छिक कुकीज वापरण्यापूर्वी किंवा {rights} तुमची परवानगी मागते.',
 		optInDescription:
@@ -280,6 +287,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'बदल लगेच लागू होतात.',
 		preferencesSummary: 'साइट वैशिष्ट्ये आणि विश्लेषण',
 		preferencesTitle: 'प्राधान्ये',
+		privacyLinks: 'गोपनीयता दुवे',
 		purposeColumn: 'उद्देश',
 		receiptAllowed: 'परवानगी दिली: {rights}',
 		receiptDetails: 'तपशील',
@@ -303,6 +311,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'तुमची वैयक्तिक माहिती विकणार नाही किंवा ती लक्ष्यित जाहिरातींसाठी वापरणार नाही',
 		rejectAll: 'सर्व नाकारा',
+		requestHonored: 'विनंती मान्य केली गेली',
 		rightsAllowed: '{rights}: परवानगी दिली.',
 		rightsNotAllowed: '{rights}: परवानगी नाही.',
 		rightsOptedOut: '{rights} मधून ऑप्ट आउट केले.',
@@ -324,6 +333,7 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'तुमचा डेटा विकण्यापूर्वी किंवा शेअर करण्यापूर्वी',
 		shortSaleAndTargetedAds:
 			'तुमचा डेटा विकण्यापूर्वी किंवा तो जाहिरातींसाठी वापरण्यापूर्वी',
+		staleView: 'हे उघडल्यानंतर एक निवड बदलली आहे. पुनरावलोकन करा आणि पुन्हा जतन करा.',
 		stateOff: 'बंद',
 		stateOn: 'सुरू',
 		switchColumn: 'सुरू',
@@ -342,6 +352,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} विक्रेते',
 		vendorsView: '{count} विक्रेते पहा',
 		vendorsViewOne: '1 विक्रेता पहा',
+		yourChoices: 'आपल्या निवडी',
+		yourRights: 'आपले हक्क',
 	},
 	rights: {
 		californiaPrivacyChoices: 'तुमच्या कॅलिफोर्निया गोपनीयतेच्या निवडी',

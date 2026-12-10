@@ -224,6 +224,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Διαφήμιση',
 		allow: 'Να επιτρέπεται',
 		alwaysOn: 'Πάντα ενεργό',
+		announceChoicesSaved: 'Οι επιλογές αποθηκεύτηκαν.',
+		announceOptionalOff: 'Οι προαιρετικές χρήσεις απενεργοποιήθηκαν.',
 		announceSaved: '{message} Αποθηκεύτηκε.',
 		askAll:
 			'να πουλά ή να κοινοποιεί τα προσωπικά σας δεδομένα, μεταξύ άλλων για στοχευμένη διαφήμιση',
@@ -245,11 +247,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Επιλογή',
 		chooseWhatToAllow: 'Επιλέξτε τι θα επιτρέπεται',
 		close: 'Κλείσιμο',
+		confirm: 'Επιβεβαίωση',
 		confirmDescriptionOptIn:
 			'{business} θα μπορεί {rights}. Μπορείτε να το αλλάξετε ανά πάσα στιγμή.',
 		confirmDescriptionOptOut:
 			'{business} θα μπορεί {rights}. Μπορείτε να εξαιρεθείτε ξανά ανά πάσα στιγμή.',
 		confirmKeepOptedOut: 'Παραμονή εκτός',
+		confirmOptBackIn: 'Επιβεβαιώστε ότι θέλετε να συμμετάσχετε ξανά.',
 		confirmTitleOptIn: 'Να επιτρέπονται {rights};',
 		confirmTitleOptOut: 'Να επιτρέπονται ξανά {rights};',
 		copyFailed: 'Η αντιγραφή απέτυχε. Επιλέξτε και αντιγράψτε την αναφορά σας:',
@@ -266,8 +270,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Το πρόγραμμα περιήγησής σας έστειλε σήμα Global Privacy Control, επομένως {business} {rights} {scope}. Η επιλογή «Να επιτρέπεται» δεν είναι διαθέσιμη όσο το σήμα είναι ενεργό.',
 		justNow: 'μόλις τώρα',
+		needsGuardian: 'Απαιτείται γονέας ή κηδεμόνας',
 		nestedSheetNote:
 			'Οι αλλαγές ισχύουν όταν αποθηκεύσετε στις Ρυθμίσεις απορρήτου.',
+		notAvailableHere: 'Δεν είναι διαθέσιμο στην περιοχή σας.',
 		noticeBarDescription:
 			'Χρησιμοποιούμε cookies για τη λειτουργία αυτού του ιστότοπου, τη μέτρηση της επισκεψιμότητας και την εξατομίκευση διαφημίσεων. Μπορείτε να εξαιρεθείτε ανά πάσα στιγμή.',
 		noticeBarDescriptionGpc:
@@ -276,6 +282,7 @@ export const translations: CompleteTranslations = {
 			'Το σήμα Global Privacy Control του προγράμματος περιήγησής σας γίνεται σεβαστό.',
 		noticeRightsAction: 'Μην πουλάτε και μην κοινοποιείτε τα δεδομένα μου',
 		nudge: 'Επιλέξτε πρώτα ένα από τα δύο κουμπιά.',
+		offBecauseOptedOut: 'Ανενεργό επειδή επιλέξατε εξαίρεση.',
 		optInBarDescription:
 			'{business} ζητά την άδειά σας πριν χρησιμοποιήσει προαιρετικά cookies ή {rights}.',
 		optInDescription:
@@ -289,6 +296,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Οι αλλαγές ισχύουν αμέσως.',
 		preferencesSummary: 'Λειτουργίες ιστότοπου και αναλυτικά στοιχεία',
 		preferencesTitle: 'Προτιμήσεις',
+		privacyLinks: 'Σύνδεσμοι απορρήτου',
 		purposeColumn: 'Σκοπός',
 		receiptAllowed: 'Επιτρέπονται: {rights}',
 		receiptDetails: 'Λεπτομέρειες',
@@ -318,6 +326,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'δεν θα πουλά τα προσωπικά σας δεδομένα ούτε θα τα χρησιμοποιεί για στοχευμένη διαφήμιση',
 		rejectAll: 'Απόρριψη όλων',
+		requestHonored: 'Το αίτημα έγινε αποδεκτό',
 		rightsAllowed: '{rights}: επιτρέπονται.',
 		rightsNotAllowed: '{rights}: δεν επιτρέπονται.',
 		rightsOptedOut: 'Έχετε εξαιρεθεί από: {rights}.',
@@ -341,6 +350,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'πουλήσει ή κοινοποιήσει τα δεδομένα σας',
 		shortSaleAndTargetedAds:
 			'πουλήσει τα δεδομένα σας ή τα χρησιμοποιήσει για διαφημίσεις',
+		staleView:
+			'Μια επιλογή άλλαξε από τότε που ανοίξατε αυτό το παράθυρο. Ελέγξτε και αποθηκεύστε ξανά.',
 		stateOff: 'Ανενεργό',
 		stateOn: 'Ενεργό',
 		switchColumn: 'Ενεργό',
@@ -359,6 +370,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Συνεργάτες για την κατηγορία «{category}»',
 		vendorsView: 'Προβολή {count} συνεργατών',
 		vendorsViewOne: 'Προβολή 1 συνεργάτη',
+		yourChoices: 'Οι επιλογές σας',
+		yourRights: 'Τα δικαιώματά σας',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Οι επιλογές απορρήτου σας στην Καλιφόρνια',

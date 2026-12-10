@@ -214,6 +214,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'ప్రకటనలు',
 		allow: 'అనుమతించండి',
 		alwaysOn: 'ఎల్లప్పుడూ ఆన్',
+		announceChoicesSaved: 'ఎంపికలు సేవ్ చేయబడ్డాయి.',
+		announceOptionalOff: 'ఐచ్ఛిక ఉపయోగాలు ఆఫ్ చేయబడ్డాయి.',
 		announceSaved: '{message} సేవ్ చేయబడింది.',
 		askAll: 'లక్ష్యిత ప్రకటనల కోసం కూడా మీ వ్యక్తిగత సమాచారాన్ని విక్రయించవచ్చు లేదా పంచుకోవచ్చు',
 		askSaleAndShare: 'మీ వ్యక్తిగత సమాచారాన్ని విక్రయించవచ్చు లేదా పంచుకోవచ్చు',
@@ -232,9 +234,11 @@ export const translations: CompleteTranslations = {
 		choose: 'ఎంచుకోండి',
 		chooseWhatToAllow: 'దేనిని అనుమతించాలో ఎంచుకోండి',
 		close: 'మూసివేయండి',
+		confirm: 'నిర్ధారించండి',
 		confirmDescriptionOptIn: '{business} {rights}. మీరు దీన్ని ఎప్పుడైనా మార్చవచ్చు.',
 		confirmDescriptionOptOut: '{business} {rights}. మీరు ఎప్పుడైనా మళ్ళీ వైదొలగవచ్చు.',
 		confirmKeepOptedOut: 'వైదొలగే ఉండండి',
+		confirmOptBackIn: 'మీరు మళ్లీ ఆప్ట్-ఇన్ చేయాలనుకుంటున్నారని నిర్ధారించండి.',
 		confirmTitleOptIn: '{rights} ను అనుమతించాలా?',
 		confirmTitleOptOut: '{rights} ను మళ్ళీ అనుమతించాలా?',
 		copyFailed: 'కాపీ చేయడం కుదరలేదు. మీ రిఫరెన్స్‌ను ఎంచుకుని కాపీ చేయండి:',
@@ -250,7 +254,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'మీ బ్రౌజర్ Global Privacy Control సిగ్నల్‌ను పంపింది, కాబట్టి {business} {scope} {rights}. సిగ్నల్ ఆన్‌లో ఉన్నప్పుడు “అనుమతించండి” ఎంపిక అందుబాటులో ఉండదు.',
 		justNow: 'ఇప్పుడే',
+		needsGuardian: 'తల్లిదండ్రులు లేదా సంరక్షకులు అవసరం',
 		nestedSheetNote: 'మీరు గోప్యతా సెట్టింగ్‌లలో సేవ్ చేసినప్పుడు మార్పులు వర్తిస్తాయి.',
+		notAvailableHere: 'మీ ప్రాంతంలో అందుబాటులో లేదు.',
 		noticeBarDescription:
 			'ఈ సైట్‌ను నడపడానికి, ట్రాఫిక్‌ను కొలవడానికి మరియు ప్రకటనలను వ్యక్తిగతీకరించడానికి మేము కుకీలను ఉపయోగిస్తాము. మీరు ఎప్పుడైనా వైదొలగవచ్చు.',
 		noticeBarDescriptionGpc:
@@ -258,6 +264,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'మీ బ్రౌజర్ యొక్క Global Privacy Control సిగ్నల్ గౌరవించబడుతోంది.',
 		noticeRightsAction: 'నా డేటాను అమ్మవద్దు లేదా పంచుకోవద్దు',
 		nudge: 'ముందుగా రెండు బటన్‌లలో ఒకదాన్ని ఎంచుకోండి.',
+		offBecauseOptedOut: 'మీరు ఆప్ట్-అవుట్ చేసినందున ఆఫ్‌లో ఉంది.',
 		optInBarDescription:
 			'{business} ఐచ్ఛిక కుకీలను ఉపయోగించే ముందు లేదా {rights} ముందు మిమ్మల్ని అడుగుతుంది.',
 		optInDescription:
@@ -271,6 +278,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'మార్పులు వెంటనే వర్తిస్తాయి.',
 		preferencesSummary: 'సైట్ ఫీచర్‌లు మరియు విశ్లేషణ',
 		preferencesTitle: 'ప్రాధాన్యతలు',
+		privacyLinks: 'గోప్యతా లింక్‌లు',
 		purposeColumn: 'ప్రయోజనం',
 		receiptAllowed: '{rights} ను అనుమతించారు',
 		receiptDetails: 'వివరాలు',
@@ -292,6 +300,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'మీ వ్యక్తిగత సమాచారాన్ని విక్రయించదు లేదా లక్ష్యిత ప్రకటనల కోసం ఉపయోగించదు',
 		rejectAll: 'అన్నింటినీ తిరస్కరించండి',
+		requestHonored: 'అభ్యర్థన గౌరవించబడింది',
 		rightsAllowed: '{rights} అనుమతించబడ్డాయి.',
 		rightsNotAllowed: '{rights} అనుమతించబడలేదు.',
 		rightsOptedOut: '{rights} నుండి వైదొలిగారు.',
@@ -311,6 +320,7 @@ export const translations: CompleteTranslations = {
 		shortAll: 'ప్రకటనల కోసం మీ డేటాను విక్రయించే లేదా పంచుకునే',
 		shortSaleAndShare: 'మీ డేటాను విక్రయించే లేదా పంచుకునే',
 		shortSaleAndTargetedAds: 'మీ డేటాను విక్రయించే లేదా ప్రకటనల కోసం ఉపయోగించే',
+		staleView: 'మీరు దీన్ని తెరిచిన తర్వాత ఒక ఎంపిక మారింది. సమీక్షించి మళ్లీ సేవ్ చేయండి.',
 		stateOff: 'ఆఫ్',
 		stateOn: 'ఆన్',
 		switchColumn: 'ఆన్',
@@ -329,6 +339,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} విక్రేతలు',
 		vendorsView: '{count} విక్రేతలను చూడండి',
 		vendorsViewOne: '1 విక్రేతను చూడండి',
+		yourChoices: 'మీ ఎంపికలు',
+		yourRights: 'మీ హక్కులు',
 	},
 	rights: {
 		californiaPrivacyChoices: 'మీ కాలిఫోర్నియా గోప్యతా ఎంపికలు',

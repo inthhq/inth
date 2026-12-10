@@ -221,6 +221,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Reklamar',
 		allow: 'Ippermetti',
 		alwaysOn: 'Dejjem mixgħul',
+		announceChoicesSaved: 'L-għażliet ġew salvati.',
+		announceOptionalOff: 'L-użi fakultattivi ġew mitfija.',
 		announceSaved: '{message} Issejvjat.',
 		askAll:
 			'jbigħ jew jaqsam l-informazzjoni personali tiegħek, inkluż għal reklamar immirat',
@@ -242,11 +244,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Agħżel',
 		chooseWhatToAllow: "Agħżel x'tippermetti",
 		close: 'Agħlaq',
+		confirm: 'Ikkonferma',
 		confirmDescriptionOptIn:
 			"{business} jista' {rights}. Tista' tibdel dan fi kwalunkwe ħin.",
 		confirmDescriptionOptOut:
 			"{business} jista' {rights}. Tista' terġa' tagħżel li toħroġ fi kwalunkwe ħin.",
 		confirmKeepOptedOut: "Ibqa' eskluż",
+		confirmOptBackIn: 'Ikkonferma li tixtieq terġa’ tagħti l-kunsens.',
 		confirmTitleOptIn: 'Tippermetti {rights}?',
 		confirmTitleOptOut: "Terġa' tippermetti {rights}?",
 		copyFailed: 'Ma setax jiġi kkupjat. Agħżel u kkopja r-referenza tiegħek:',
@@ -263,8 +267,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Il-brawżer tiegħek bagħat sinjal Global Privacy Control, għalhekk {business} {rights} {scope}. Ippermetti mhuwiex disponibbli sakemm is-sinjal ikun mixgħul.',
 		justNow: 'issa stess',
+		needsGuardian: 'Jeħtieġ ġenitur jew kustodju',
 		nestedSheetNote:
 			'Il-bidliet japplikaw meta tissejvja fis-Settings tal-privatezza.',
+		notAvailableHere: 'Mhux disponibbli fejn qiegħed.',
 		noticeBarDescription:
 			"Nużaw cookies biex inħaddmu dan is-sit, inkejlu t-traffiku u nippersonalizzaw ir-reklami. Tista' tagħżel li toħroġ fi kwalunkwe ħin.",
 		noticeBarDescriptionGpc:
@@ -273,6 +279,7 @@ export const translations: CompleteTranslations = {
 			'Is-sinjal Global Privacy Control tal-brawżer tiegħek qed jiġi rispettat.',
 		noticeRightsAction: 'Tbigħx u taqsamx id-data tiegħi',
 		nudge: 'L-ewwel agħżel waħda miż-żewġ buttuni.',
+		offBecauseOptedOut: 'Mitfi għax għażilt li toħroġ.',
 		optInBarDescription:
 			'{business} jitlob il-permess qabel juża cookies fakultattivi jew {rights}.',
 		optInDescription:
@@ -286,6 +293,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Il-bidliet japplikaw minnufih.',
 		preferencesSummary: 'Funzjonijiet tas-sit u analitika',
 		preferencesTitle: 'Preferenzi',
+		privacyLinks: 'Ħoloq tal-privatezza',
 		purposeColumn: 'Skop',
 		receiptAllowed: 'Permess: {rights}',
 		receiptDetails: 'Dettalji',
@@ -313,6 +321,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'mhux se jbigħ l-informazzjoni personali tiegħek u mhux se jużaha għal reklamar immirat',
 		rejectAll: 'Irrifjuta kollox',
+		requestHonored: 'Talba onorata',
 		rightsAllowed: '{rights}: permess.',
 		rightsNotAllowed: '{rights}: mhux permess.',
 		rightsOptedOut: 'Għażilt li toħroġ minn {rights}.',
@@ -333,6 +342,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'ibigħ jew jaqsam id-data tiegħek għar-reklami',
 		shortSaleAndShare: 'ibigħ jew jaqsam id-data tiegħek',
 		shortSaleAndTargetedAds: 'ibigħ id-data tiegħek jew jużaha għar-reklami',
+		staleView:
+			'Għażla inbidlet minn meta ftaħt dan. Irrevedi u salva mill-ġdid.',
 		stateOff: 'Mitfi',
 		stateOn: 'Mixgħul',
 		switchColumn: 'Mixgħul',
@@ -351,6 +362,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: "Bejjiegħa ta' {category}",
 		vendorsView: 'Ara {count} bejjiegħa',
 		vendorsViewOne: 'Ara bejjiegħ wieħed',
+		yourChoices: 'L-għażliet tiegħek',
+		yourRights: 'Id-drittijiet tiegħek',
 	},
 	rights: {
 		californiaPrivacyChoices: "L-Għażliet tal-Privatezza Tiegħek f'Kalifornja",
