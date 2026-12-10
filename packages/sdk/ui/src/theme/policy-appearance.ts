@@ -92,6 +92,8 @@ export const POLICY_APPEARANCE_MAPPING = Object.freeze({
 	},
 	'dark.surface': {
 		cssVar: '--inth-surface',
+		derivedCssVar: '--inth-surface-hover',
+		derivedFallbackVar: '--_p-surface-hover',
 		fallbackVar: '--_p-surface',
 		token: 'dark.surface',
 	},
@@ -130,6 +132,8 @@ export const POLICY_APPEARANCE_MAPPING = Object.freeze({
 	},
 	'light.surface': {
 		cssVar: '--inth-surface',
+		derivedCssVar: '--inth-surface-hover',
+		derivedFallbackVar: '--_p-surface-hover',
 		fallbackVar: '--_p-surface',
 		token: 'colors.surface',
 	},
@@ -166,6 +170,7 @@ export const POLICY_FALLBACK_VAR_BY_TOKEN_KEY: Readonly<
 	'inth-radius-lg': '--_p-radius-lg',
 	'inth-radius-md': '--_p-radius-md',
 	'inth-surface': '--_p-surface',
+	'inth-surface-hover': '--_p-surface-hover',
 	'inth-text': '--_p-text',
 	'inth-text-muted': '--_p-text-muted',
 	'inth-text-on-primary': '--_p-text-on-primary',
@@ -184,6 +189,7 @@ export const policyDefaultFallbackTokens = {
 		borderStrong: `var(--_p-border-strong,${defaultTheme.colors.borderStrong})`,
 		primary: `var(--_p-primary,${defaultTheme.colors.primary})`,
 		surface: `var(--_p-surface,${defaultTheme.colors.surface})`,
+		surfaceHover: `var(--_p-surface-hover,${defaultTheme.colors.surfaceHover})`,
 		text: `var(--_p-text,${defaultTheme.colors.text})`,
 		textMuted: `var(--_p-text-muted,${defaultTheme.colors.textMuted})`,
 		textOnPrimary: `var(--_p-text-on-primary,${defaultTheme.colors.textOnPrimary})`,
@@ -194,6 +200,7 @@ export const policyDefaultFallbackTokens = {
 		primary: `var(--_p-primary,${defaultDarkColors.primary})`,
 		primaryText: `var(--_p-primary-text,${defaultDarkColors.primaryText})`,
 		surface: `var(--_p-surface,${defaultDarkColors.surface})`,
+		surfaceHover: `var(--_p-surface-hover,${defaultDarkColors.surfaceHover})`,
 		text: `var(--_p-text,${defaultDarkColors.text})`,
 		textMuted: `var(--_p-text-muted,${defaultDarkColors.textMuted})`,
 		textOnPrimary: `var(--_p-text-on-primary,${defaultDarkColors.textOnPrimary})`,
@@ -210,6 +217,7 @@ const POLICY_DARK_SELECTOR =
 
 const PALETTE_RESET_CSS = [
 	'--_p-surface:initial;',
+	'--_p-surface-hover:initial;',
 	'--_p-text:initial;',
 	'--_p-text-muted:initial;',
 	'--_p-border:initial;',
@@ -219,12 +227,25 @@ const PALETTE_RESET_CSS = [
 	'--_p-text-on-primary:initial;',
 ].join('');
 
+/**
+ * The tinted band under a policy's buttons, also used for neutral button rings
+ * and row hovers: the stock 3% step from the surface toward the text colour.
+ */
+const policySurfaceHover = (text: string, surface: string): string =>
+	`color-mix(in srgb, ${text} 3%, ${surface})`;
+
 const serializePaletteFallbacks = function serializePaletteFallbacks(
 	palette: PolicyPalette,
 	isDark: boolean
 ): string {
 	const parts = [
 		`--_p-surface:${palette.surface};`,
+		// Follow any site `--inth-text` or `--inth-surface` override too, so the
+		// band never keeps the policy's colour under a surface the site set.
+		`--_p-surface-hover:${policySurfaceHover(
+			`var(--inth-text,${palette.text})`,
+			`var(--inth-surface,${palette.surface})`
+		)};`,
 		`--_p-text:${palette.text};`,
 		`--_p-text-muted:${palette.textMuted};`,
 		`--_p-border:${palette.border};`,
@@ -367,6 +388,10 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 			borderStrong: appearance.light.border,
 			primary: appearance.light.button,
 			surface: appearance.light.surface,
+			surfaceHover: policySurfaceHover(
+				appearance.light.text,
+				appearance.light.surface
+			),
 			text: appearance.light.text,
 			textMuted: appearance.light.textMuted,
 			textOnPrimary: getContrastColor(appearance.light.button),
@@ -379,6 +404,10 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 			primary: appearance.dark.button,
 			primaryText: appearance.dark.button,
 			surface: appearance.dark.surface,
+			surfaceHover: policySurfaceHover(
+				appearance.dark.text,
+				appearance.dark.surface
+			),
 			text: appearance.dark.text,
 			textMuted: appearance.dark.textMuted,
 			textOnPrimary: getContrastColor(appearance.dark.button),
