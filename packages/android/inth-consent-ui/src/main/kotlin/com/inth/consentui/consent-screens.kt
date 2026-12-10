@@ -227,12 +227,15 @@ private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String,
                     openCustomVendors = { purpose -> purposeFilter = purpose; page = "custom-vendors" }, openCustomVendor = { page = "custom-vendor:$it" })
                 else FirstLayerScreen(presenter, privacyPolicyUrl) { presenter.customize(); page = "vendors" }
             }
-            if (presenter.confirmDiscard) AlertDialog(onDismissRequest = { presenter.confirmDiscard = false },
-                modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("inth.prefs.discard"),
-                containerColor = theme.colors.surface.color(), shape = RoundedCornerShape(theme.radius.resolvedLg),
-                title = { Text(presenter.iabCopy.appDiscardChangesTitle) }, text = { Text(presenter.iabCopy.appDiscardChangesDetail) },
-                confirmButton = { TextButton(onClick = { presenter.discard() }, modifier = Modifier.testTag("inth.prefs.discard.confirm")) { Text(presenter.iabCopy.appDiscardChanges) } },
-                dismissButton = { TextButton(onClick = { presenter.confirmDiscard = false }, modifier = Modifier.testTag("inth.prefs.discard.keep")) { Text(presenter.iabCopy.appKeepEditing) } })
+            if (presenter.confirmDiscard) {
+                val dialogButtonColors = ButtonDefaults.textButtonColors(contentColor = theme.linkInkOn(theme.colors.surface).color())
+                AlertDialog(onDismissRequest = { presenter.confirmDiscard = false },
+                    modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("inth.prefs.discard"),
+                    containerColor = theme.colors.surface.color(), shape = RoundedCornerShape(theme.radius.resolvedLg),
+                    title = { Text(presenter.iabCopy.appDiscardChangesTitle) }, text = { Text(presenter.iabCopy.appDiscardChangesDetail) },
+                    confirmButton = { TextButton(onClick = { presenter.discard() }, colors = dialogButtonColors, modifier = Modifier.testTag("inth.prefs.discard.confirm")) { Text(presenter.iabCopy.appDiscardChanges) } },
+                    dismissButton = { TextButton(onClick = { presenter.confirmDiscard = false }, colors = dialogButtonColors, modifier = Modifier.testTag("inth.prefs.discard.keep")) { Text(presenter.iabCopy.appKeepEditing) } })
+            }
         }
         }
     }
@@ -495,7 +498,7 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
     val glyph = with(density) { style.lineHeight.toDp() }
     // A no-break space keeps the label whole; it wraps as one word or not at all.
     val link = retryLabel.replace(' ', '\u00A0')
-    val accent = theme.colors.primary.color().copy(alpha = if (enabled) 1f else 0.5f)
+    val accent = theme.linkInk.color().copy(alpha = if (enabled) 1f else 0.5f)
     val text = remember(message, accent, link) {
         buildAnnotatedString { append(message); append(' '); withStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)) { append(link) } }
     }
@@ -820,7 +823,7 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
     val text = p.iabRows?.firstLayer
     Column(Modifier.fillMaxWidth().testTag("inth.first-layer.iab"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (text != null) {
-            val accent = theme.colors.primary.color()
+            val accent = theme.linkInk.color()
             val description = remember(text, accent) {
                 buildAnnotatedString {
                     append(text.description)
@@ -1243,7 +1246,11 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
                 GroupedRow(0, 1) {
                     Column(Modifier.padding(16.dp).testTag("inth.status.unavailable"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(p.iabCopy.appPreferencesUnavailable, color = theme.colors.text.color())
-                        TextButton(onClick = p::refresh, modifier = Modifier.testTag("inth.status.unavailable.retry")) { Text(p.iabCopy.appTryAgain) }
+                        TextButton(
+                            onClick = p::refresh,
+                            colors = ButtonDefaults.textButtonColors(contentColor = theme.linkInkOn(theme.colors.surface).color()),
+                            modifier = Modifier.testTag("inth.status.unavailable.retry"),
+                        ) { Text(p.iabCopy.appTryAgain) }
                     }
                 }
             }
@@ -1451,13 +1458,14 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
     val theme = LocalConsentTheme.current
     val copy = p.optOutCopy
     val rights = p.snapshot.optOut?.rights.orEmpty()
+    val dialogButtonColors = ButtonDefaults.textButtonColors(contentColor = theme.linkInkOn(theme.colors.surface).color())
     AlertDialog(onDismissRequest = p::cancelOptIn,
         modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("inth.opt-in-confirmation"),
         containerColor = theme.colors.surface.color(), shape = RoundedCornerShape(theme.radius.resolvedLg),
         title = { Text(copy.optInTitle, modifier = Modifier.semantics { heading() }.testTag("inth.opt-in-confirmation.title")) },
         text = { Text(copy.optInSentence(rights), modifier = Modifier.testTag("inth.opt-in-confirmation.description")) },
-        confirmButton = { TextButton(onClick = p::confirmOptIn, modifier = Modifier.testTag("inth.opt-in-confirmation.confirm")) { Text(copy.optInConfirm) } },
-        dismissButton = { TextButton(onClick = p::cancelOptIn, modifier = Modifier.testTag("inth.opt-in-confirmation.cancel")) { Text(copy.optInCancel) } })
+        confirmButton = { TextButton(onClick = p::confirmOptIn, colors = dialogButtonColors, modifier = Modifier.testTag("inth.opt-in-confirmation.confirm")) { Text(copy.optInConfirm) } },
+        dismissButton = { TextButton(onClick = p::cancelOptIn, colors = dialogButtonColors, modifier = Modifier.testTag("inth.opt-in-confirmation.cancel")) { Text(copy.optInCancel) } })
 }
 
 @Composable private fun Footnote(text: String, modifier: Modifier = Modifier) {
@@ -1762,9 +1770,12 @@ private class SearchFieldLayout {
         .sortedWith { a, b -> collator.compare(a.name, b.name) }
     Column(Modifier.fillMaxSize().testTag("inth.iab.vendors")) {
         SearchField(search, { search = it }, p.iabCopy.appSearchPartners, "inth.iab.vendors.search")
-        if (purpose != null) TextButton(onClick = clear, modifier = Modifier.padding(horizontal = 12.dp).testTag("inth.iab.vendors.filter.purpose.clear")) {
-            Text(p.iabCopy.format(p.iabCopy.appPurposeFilter, mapOf("purpose" to p.disclosure?.list?.purposes?.get(purpose)?.name.orEmpty())), style = MaterialTheme.typography.bodyMedium, color = theme.colors.primary.color())
-            Icon(ConsentIcons.Clear, contentDescription = p.iabCopy.commonClearSelection, tint = theme.colors.primary.color(), modifier = Modifier.padding(start = 4.dp).size(16.dp))
+        if (purpose != null) {
+            val filterInk = theme.linkInk.color()
+            TextButton(onClick = clear, modifier = Modifier.padding(horizontal = 12.dp).testTag("inth.iab.vendors.filter.purpose.clear")) {
+                Text(p.iabCopy.format(p.iabCopy.appPurposeFilter, mapOf("purpose" to p.disclosure?.list?.purposes?.get(purpose)?.name.orEmpty())), style = MaterialTheme.typography.bodyMedium, color = filterInk)
+                Icon(ConsentIcons.Clear, contentDescription = p.iabCopy.commonClearSelection, tint = filterInk, modifier = Modifier.padding(start = 4.dp).size(16.dp))
+            }
         }
         LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
             if (vendors.isEmpty()) item { Body(p.iabCopy.format(p.iabCopy.appNoPartnersMatch, mapOf("search" to search)), Modifier.padding(16.dp).testTag("inth.iab.vendors.empty")) }
@@ -1959,7 +1970,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag(id).semantics { contentDescription = text },
         contentPadding = PaddingValues(horizontal = 4.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
-            color = LocalConsentTheme.current.colors.primary.color().copy(alpha = if (enabled) 1f else 0.5f))
+            color = LocalConsentTheme.current.linkInk.color().copy(alpha = if (enabled) 1f else 0.5f))
         if (icon == "ca-privacy-options") { Spacer(Modifier.width(6.dp)); OptOutIcon() }
     }
 }
