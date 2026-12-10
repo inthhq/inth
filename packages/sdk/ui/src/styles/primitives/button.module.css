@@ -338,6 +338,7 @@
 	}
 
 	.button-primary-ghost {
+		background-color: transparent;
 		color: var(--_btn-primary-text);
 	}
 
@@ -385,6 +386,7 @@
 	}
 
 	.button-neutral-ghost {
+		background-color: transparent;
 		color: var(--_btn-neutral);
 	}
 
