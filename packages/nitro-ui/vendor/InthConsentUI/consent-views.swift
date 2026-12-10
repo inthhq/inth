@@ -27,6 +27,7 @@ private struct ConsentButtonStyle: ButtonStyle {
     /// The policy's look for this button, which replaces the variant's colours and shape.
     var look: ButtonLook? = nil
     @Environment(\.consentTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var tonal: Bool { settings && variant == .quiet && look == nil }
@@ -37,6 +38,7 @@ private struct ConsentButtonStyle: ButtonStyle {
     }
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let neutralBorder = theme.borderColor(dark: scheme == .dark, fallback: theme.colors.text.color.opacity(0.18))
         configuration.label.font(theme.font(.body, weight: .semibold, slot: variant.slot))
             .multilineTextAlignment(.center).padding(EdgeInsets(top: compact ? 11 : 14, leading: 16, bottom: compact ? 11 : 14, trailing: 16))
             .frame(maxWidth: .infinity, minHeight: compact ? 46 : 52)
@@ -45,9 +47,9 @@ private struct ConsentButtonStyle: ButtonStyle {
             // One overlay: the stroke fills the bounds whatever the alignment, and the spinner sits above it.
             .overlay(alignment: .leading) {
                 if let look, look.mode == .outlined {
-                    shape.strokeBorder(look.tone == .primary ? theme.colors.primary.color : theme.colors.text.color.opacity(0.18))
+                    shape.strokeBorder(look.tone == .primary ? theme.colors.primary.color : neutralBorder)
                 } else if look == nil, variant == .quiet, !tonal || slot?.backgroundColor != nil {
-                    shape.strokeBorder(theme.colors.text.color.opacity(0.18))
+                    shape.strokeBorder(neutralBorder)
                 }
                 if busy { ProgressView().tint(foreground).padding(.leading, 16).accessibilityIdentifier("inth.status.progress") }
             }
@@ -115,11 +117,13 @@ private struct TextLinkStyle: ButtonStyle {
     var weight: Font.Weight? = .medium
     /// `nil` is the theme primary.
     var color: Color? = nil
+    var fullWidth = false
     @Environment(\.consentTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(theme.font(style, weight: weight)).foregroundStyle(color ?? theme.colors.primary.color)
-            .frame(minHeight: 44).contentShape(Rectangle())
+            .multilineTextAlignment(fullWidth ? .center : .leading)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 44).contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : isEnabled ? 1 : 0.5)
     }
 }
@@ -468,7 +472,7 @@ struct OptOutConfirmationCard: View {
         .padding(24)
         .frame(maxWidth: 400)
         .background(theme.colors.surface.color, in: shape)
-        .overlay(shape.strokeBorder(scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.05)))
+        .overlay(shape.strokeBorder(theme.borderColor(dark: scheme == .dark, fallback: scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.05))))
         .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.18), radius: 30, y: 14)
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
@@ -758,6 +762,37 @@ private struct EnvelopeParts {
         }
     }
 
+    /// First-layer footer actions: a notice places Customize as a text link beside OK (stacking
+    /// at accessibility text sizes or narrow widths), matching web, RN and NitroUI; a choice keeps
+    /// Customize leading above Reject all beside Accept all.
+    @ViewBuilder func firstLayerActions(
+        _ layer: ConsentEnvelopeScreen.FirstLayer?,
+        surface: ActionSurface,
+        spacing: CGFloat,
+        stacked: Bool
+    ) -> some View {
+        if surface == .notice {
+            NoticeActionLayout(spacing: spacing, stacked: stacked) {
+                ForEach(layer?.lead ?? []) { control in
+                    Button(screen.label(control)) { session.openSettings() }
+                        .buttonStyle(TextLinkStyle(
+                            style: .body,
+                            weight: .semibold,
+                            color: theme.slot(.buttonSecondary).color?.color,
+                            fullWidth: true
+                        ))
+                        .accessibilityIdentifier(Self.actionID(control.kind, on: surface))
+                }
+                ForEach(layer?.decisions ?? []) { action($0, settings: false, on: surface) }
+            }
+        } else {
+            ForEach(layer?.lead ?? []) { action($0, settings: false, on: surface) }
+            EqualDecisionLayout(spacing: spacing, stacked: stacked) {
+                ForEach(layer?.decisions ?? []) { action($0, settings: false, on: surface) }
+            }
+        }
+    }
+
     /// The presenter drawing these parts. Its ``ConsentPresenter/decide(_:source:)`` saves a TCF
     /// decision through the core; without one a decision goes straight to the session.
     var presenter: ConsentPresenter? = nil
@@ -821,6 +856,7 @@ private struct NavigatingConsentScreen: View {
     let privacyPolicyURL: URL
     @State private var path: [Destination] = []
     @Environment(\.consentTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         NavigationStack(path: $path) {
@@ -846,6 +882,23 @@ private struct NavigatingConsentScreen: View {
                             if presenter.returnsToFirstLayer { Label(close ?? presenter.iabCopy.appBack, systemImage: "chevron.backward").frame(minHeight: 44) }
                             else { Text(close ?? presenter.iabCopy.appCancel) }
                         }.disabled(presenter.pending).accessibilityIdentifier("inth.prefs.cancel")
+                    }
+                    if let envelope = presenter.envelope,
+                       theme.placesSaveInNavigationBar(isAccessibilitySize: typeSize.isAccessibilitySize) {
+                        ToolbarItem(placement: .confirmationAction) {
+                            let saveBusy = presenter.iabSettings != nil && presenter.draft.savingAction == .save
+                            let screenLanguage = envelope.screen.wording.language
+                            let barLabel = IABCopy.forLanguage(screenLanguage.isEmpty ? presenter.draft.language : screenLanguage).appSave
+                            Button { presenter.saveSettings() } label: {
+                                if saveBusy {
+                                    ProgressView().accessibilityIdentifier("inth.status.progress")
+                                } else {
+                                    Text(barLabel).fontWeight(.semibold)
+                                }
+                            }
+                            .disabled(presenter.pending)
+                            .accessibilityIdentifier("inth.prefs.save")
+                        }
                     }
                 }
             }
@@ -931,15 +984,23 @@ private struct FirstLayer: View {
         // Centred under every appearance, as on Android.
         let centered = true
         let close = screen.firstLayerClose
+        let identity = ResolvedIdentity.resolve(theme.brand, provider: theme.identityMark, placeholder: presenter.copy.brandPlaceholder,
+            appIdentity: chrome != .standard)
+        let showsLogo = !theme.brand.isHidden && identity.hasLogo
+        let topPadding = FirstLayerLayout.topPadding(centered: centered, compactVertical: heightClass == .compact, spacing: theme.spacing)
+        let headlineClearance = FirstLayerLayout.headlineCloseClearance(
+            hasClose: close != .none,
+            showsLogo: showsLogo,
+            topPadding: topPadding,
+            spacing: theme.spacing
+        )
         ScrollView {
             VStack(alignment: centered ? .center : .leading, spacing: theme.spacing.md + theme.spacing.xs) {
-                let identity = ResolvedIdentity.resolve(theme.brand, provider: theme.identityMark, placeholder: presenter.copy.brandPlaceholder,
-                    appIdentity: chrome != .standard)
                 // Under branding `none` with no app mark or icon there is no logo to show.
-                if !theme.brand.isHidden, identity.hasLogo { IdentityHeader(identity: identity, centered: centered) }
+                if showsLogo { IdentityHeader(identity: identity, centered: centered) }
                 let headline = Text(screen.string("firstLayer.title")).font(headlineFont(chrome))
                     .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color).multilineTextAlignment(centered ? .center : .leading)
-                    .padding(centered ? .horizontal : .trailing, close == .none ? 0 : FirstLayerCloseButton.room)
+                    .padding(centered ? .horizontal : .trailing, headlineClearance)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.first-layer.title").accessibilityFocused($titleFocused)
                 if centered { headline } else { BalancedTextLayout { headline } }
                 Text(screen.string("firstLayer.body")).font(theme.font(.body, slot: .consentBannerDescription))
@@ -958,9 +1019,8 @@ private struct FirstLayer: View {
                 PrivacyLink(url: parts.policyURL, label: screen.string("link.privacy-policy"))
             }
             .padding(.horizontal, theme.spacing.lg)
-            .padding(.top, centered ? theme.spacing.xl * 3 + theme.spacing.lg : theme.spacing.xl + theme.spacing.sm)
-            // Room for the Consent-by pill, which floats over the end of the text.
-            .padding(.bottom, theme.spacing.md + (theme.showsBranding ? ConsentTag.clearance : 0))
+            .padding(.top, topPadding)
+            .padding(.bottom, theme.spacing.md)
             .frame(maxWidth: contentWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -975,30 +1035,35 @@ private struct FirstLayer: View {
         .onAppear { titleFocused = true }
     }
 
-    /// Customize, outlined, over Reject all beside Accept all at equal weight. The Consent-by
-    /// pill floats above its top edge at the end side.
+    /// Customize, outlined, over Reject all beside Accept all at equal weight (or Customize as a
+    /// text link beside OK on a notice). The Consent-by pill sits directly above the footer.
     @ViewBuilder private func envelopeFooter(_ parts: EnvelopeParts, chrome: FirstLayerChrome) -> some View {
         let session = parts.session
         let layer = session.screen.firstLayer
-        VStack(spacing: theme.spacing.sm + theme.spacing.xs) {
-            parts.failure
-            IABFailureLine(presenter: presenter)
-            let surface: EnvelopeParts.ActionSurface = session.screen.surface == .notice ? .notice : .firstLayer
-            ForEach(layer?.lead ?? []) { parts.action($0, settings: false, on: surface) }
-            EqualDecisionLayout { ForEach(layer?.decisions ?? []) { parts.action($0, settings: false, on: surface) } }
-        }
-        .padding(.horizontal, theme.spacing.lg)
-        .padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
-        .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
-        .background {
-            switch theme.firstLayerFooterFill(chrome, dark: scheme == .dark) {
-            case .bar: Rectangle().fill(.bar).ignoresSafeArea()
-            case .canvas: theme.colors.canvas.color.ignoresSafeArea()
+        let surface: EnvelopeParts.ActionSurface = session.screen.surface == .notice ? .notice : .firstLayer
+        let actionSpacing = theme.spacing.sm + theme.spacing.xs
+        VStack(spacing: 0) {
+            ConsentTagRow(
+                id: surface == .notice ? "inth.notice.branding" : "inth.first-layer.branding",
+                inset: ConsentTagLayout.firstLayerTrailingInset(spacing: theme.spacing)
+            )
+            VStack(spacing: actionSpacing) {
+                parts.failure
+                IABFailureLine(presenter: presenter)
+                parts.firstLayerActions(layer, surface: surface, spacing: actionSpacing, stacked: typeSize.isAccessibilitySize)
             }
+            .padding(.horizontal, theme.spacing.lg)
+            .padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
+            .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
+            .background {
+                switch theme.firstLayerFooterFill(chrome, dark: scheme == .dark) {
+                case .bar: Rectangle().fill(.bar).ignoresSafeArea()
+                case .canvas: theme.colors.canvas.color.ignoresSafeArea()
+                }
+            }
+            .disabled(presenter.pending)
+            .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
         }
-        .disabled(presenter.pending)
-        .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
-        .modifier(ConsentTagAboveFooter(id: "inth.first-layer.branding"))
     }
 
 }
@@ -1016,6 +1081,7 @@ private struct FirstLayerCard: View {
     let onFrameChange: ((CGRect) -> Void)?
     @Environment(\.consentTheme) private var theme
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
     @AccessibilityFocusState private var titleFocused: Bool
     @State private var contentHeight: CGFloat = 0
@@ -1047,7 +1113,7 @@ private struct FirstLayerCard: View {
                 }
                 .background(theme.colors.surface.color, in: shape)
                 .clipShape(shape)
-                .overlay(shape.strokeBorder(scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06)))
+                .overlay(shape.strokeBorder(theme.borderColor(dark: scheme == .dark, fallback: scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06))))
                 .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.16), radius: 24, y: 10)
                 .overlay(alignment: .topTrailing) {
                     if close != .none { FirstLayerCloseButton(presenter: presenter, session: session).padding(theme.spacing.xs) }
@@ -1095,8 +1161,8 @@ private struct FirstLayerCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The page's footer: Customize outlined, then Reject all beside Accept all; a notice's own
-    /// actions on a notice.
+    /// The page's footer: Customize outlined, then Reject all beside Accept all; on a notice,
+    /// Customize as a text link beside OK.
     @ViewBuilder private func footer(_ parts: EnvelopeParts) -> some View {
         let session = parts.session
         let layer = session.screen.firstLayer
@@ -1104,12 +1170,87 @@ private struct FirstLayerCard: View {
         VStack(spacing: theme.spacing.sm) {
             parts.failure
             IABFailureLine(presenter: presenter)
-            ForEach(layer?.lead ?? []) { parts.action($0, settings: false, on: surface) }
-            EqualDecisionLayout { ForEach(layer?.decisions ?? []) { parts.action($0, settings: false, on: surface) } }
+            parts.firstLayerActions(layer, surface: surface, spacing: theme.spacing.sm, stacked: typeSize.isAccessibilitySize)
         }
         .padding(.horizontal, theme.spacing.md + theme.spacing.xs).padding(.top, theme.spacing.sm).padding(.bottom, theme.spacing.md)
         .disabled(presenter.pending)
         .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
+    }
+}
+
+/// Places a notice's Customize text link beside its Acknowledge button when both fit,
+/// and stacks them full-width at accessibility text sizes or narrow widths.
+private struct NoticeActionLayout: Layout {
+    var spacing: CGFloat = 12
+    var stacked = false
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        guard subviews.count == 2 else {
+            let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            let gaps = spacing * CGFloat(max(subviews.count - 1, 0))
+            return CGSize(width: width, height: sizes.reduce(0) { $0 + $1.height } + gaps)
+        }
+        let linkIdeal = subviews[0].sizeThatFits(.unspecified).width
+        let okIdeal = subviews[1].sizeThatFits(.unspecified).width
+        switch NoticeActionMetrics.resolve(
+            availableWidth: width,
+            spacing: spacing,
+            linkIdealWidth: linkIdeal,
+            acknowledgeIdealWidth: okIdeal,
+            isAccessibilitySize: stacked
+        ) {
+        case let .row(linkWidth, okWidth):
+            let linkHeight = subviews[0].sizeThatFits(ProposedViewSize(width: linkWidth, height: nil)).height
+            let okHeight = subviews[1].sizeThatFits(ProposedViewSize(width: okWidth, height: nil)).height
+            return CGSize(width: width, height: max(linkHeight, okHeight))
+        case .stacked:
+            let linkHeight = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+            let okHeight = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+            return CGSize(width: width, height: linkHeight + spacing + okHeight)
+        }
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else {
+            var y = bounds.minY
+            for view in subviews {
+                let height = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+                view.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))
+                y += height + spacing
+            }
+            return
+        }
+        let linkIdeal = subviews[0].sizeThatFits(.unspecified).width
+        let okIdeal = subviews[1].sizeThatFits(.unspecified).width
+        switch NoticeActionMetrics.resolve(
+            availableWidth: bounds.width,
+            spacing: spacing,
+            linkIdealWidth: linkIdeal,
+            acknowledgeIdealWidth: okIdeal,
+            isAccessibilitySize: stacked
+        ) {
+        case let .row(linkWidth, okWidth):
+            subviews[0].place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY),
+                proposal: ProposedViewSize(width: linkWidth, height: bounds.height)
+            )
+            subviews[1].place(
+                at: CGPoint(x: bounds.minX + linkWidth + spacing, y: bounds.minY),
+                proposal: ProposedViewSize(width: okWidth, height: bounds.height)
+            )
+        case .stacked:
+            let linkHeight = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+            subviews[0].place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY),
+                proposal: ProposedViewSize(width: bounds.width, height: linkHeight)
+            )
+            let okHeight = subviews[1].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+            subviews[1].place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY + linkHeight + spacing),
+                proposal: ProposedViewSize(width: bounds.width, height: okHeight)
+            )
+        }
     }
 }
 
@@ -1193,42 +1334,55 @@ private struct InfoCallout<Content: View>: View {
 
 private struct Hairline: View {
     @Environment(\.consentTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
     // The scale of the screen this view is on, not `UIScreen.main`, which iOS 26
     // deprecates and which reports the wrong screen on an external display.
     @Environment(\.displayScale) private var displayScale
-    var body: some View { Rectangle().fill(theme.colors.text.color.opacity(0.1)).frame(height: 1 / displayScale) }
+    var body: some View {
+        Rectangle()
+            .fill(theme.borderColor(dark: scheme == .dark, fallback: theme.colors.text.color.opacity(0.1)))
+            .frame(height: 1 / displayScale)
+    }
 }
 
 /// The Consent-by credit: a pill of its own, as the web's `.tag`, never a line inside the
-/// screen. It reads the securing provider's name to VoiceOver and opens its site. The 26pt pill
-/// keeps a 44pt hit area.
+/// screen. It reads the securing provider's name to VoiceOver and opens its site. The pill keeps
+/// at least a 44pt hit area, includes its own gap below the pill, and wraps at accessibility
+/// Dynamic Type sizes instead of truncating.
 struct ConsentTag: View {
     var id = "inth.first-layer.branding"
-    /// Space the pill takes above the footer: its height and the 8pt gap under it.
+    /// Space the pill takes above the footer at default text size: its height and the 8pt gap under it.
     static let clearance: CGFloat = height + gap
-    static let height: CGFloat = 26
-    static let gap: CGFloat = 8
-    /// The transparent band above and below the pill that makes its hit area 44pt tall.
-    static let hitInset: CGFloat = (44 - height) / 2
+    static let height: CGFloat = ConsentTagLayout.minPillHeight
+    static let gap: CGFloat = ConsentTagLayout.gap
+    /// The transparent band above and below the pill that makes its hit area 44pt tall at default text size.
+    static let hitInset: CGFloat = (ConsentTagLayout.minTapHeight - height) / 2
     @Environment(\.consentTheme) private var theme
     @Environment(\.consentCopy) private var copy
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption2) private var markHeight: CGFloat = 15
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let iconHeight = min(markHeight, 24)
         Link(destination: theme.branding.site) {
             HStack(spacing: 6) {
                 Text(copy.securedBy)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 ConsentProviderMark(branding: theme.branding).fill(style: FillStyle(eoFill: true))
                     .foregroundStyle(theme.colors.text.color)
-                    .frame(width: 15 * 88 / 90, height: 15)
+                    .frame(width: iconHeight * 88 / 90, height: iconHeight)
             }
-            .font(theme.font(.caption2)).foregroundStyle(theme.colors.textMuted.color).lineLimit(1)
-            .padding(.horizontal, 10).frame(minHeight: Self.height)
+            .font(theme.font(.caption2)).foregroundStyle(theme.colors.textMuted.color)
+            .lineLimit(ConsentTagLayout.lineLimit(isAccessibilitySize: typeSize.isAccessibilitySize))
+            .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: Self.height)
             .background(theme.colors.surface.color, in: shape)
-            .overlay(shape.strokeBorder(theme.colors.text.color.opacity(scheme == .dark ? 0.24 : 0.16)))
+            .overlay(shape.strokeBorder(theme.borderColor(dark: scheme == .dark, fallback: theme.colors.text.color.opacity(scheme == .dark ? 0.24 : 0.16))))
             .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.1), radius: 1, y: 1)
-            .padding(.vertical, Self.hitInset)
+            .padding(.bottom, Self.gap)
+            .frame(minHeight: ConsentTagLayout.minTapHeight, alignment: .bottom)
             .contentShape(Rectangle())
             // The link names itself below; its parts are not read on their own.
             .accessibilityHidden(true)
@@ -1239,8 +1393,29 @@ struct ConsentTag: View {
     }
 }
 
-/// The pill floats 8pt above the top edge of a sticky footer, at its end side (the trailing edge,
-/// which mirrors in a right-to-left layout). Branding `none` hides it.
+/// A trailing-aligned row placing `ConsentTag` in layout flow above a sticky footer inside
+/// `safeAreaInset(edge: .bottom)`, so Dynamic Type growth reserves real room and never overlaps
+/// footer buttons or scroll content.
+private struct ConsentTagRow: View {
+    let id: String
+    let inset: CGFloat
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        if theme.showsBranding {
+            HStack {
+                Spacer(minLength: 0)
+                ConsentTag(id: id)
+            }
+            .padding(.horizontal, inset)
+            .frame(maxWidth: contentWidth, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+}
+
+/// The pill floats 8pt above the top edge of a card, at its end side (the trailing edge, which
+/// mirrors in a right-to-left layout). Anchors its bottom edge to `content`'s top so Dynamic Type
+/// growth extends upward instead of overlapping the card. Branding `none` hides it.
 private struct ConsentTagAboveFooter: ViewModifier {
     let id: String
     /// The pill's distance from the end edge: the page's gutter, or none over a card.
@@ -1251,11 +1426,9 @@ private struct ConsentTagAboveFooter: ViewModifier {
             if theme.showsBranding {
                 ConsentTag(id: id)
                     .padding(.horizontal, inset ?? theme.spacing.lg)
-                    .frame(maxWidth: contentWidth, alignment: .trailing).frame(maxWidth: .infinity, alignment: .trailing)
-                    // From the footer's top edge, up by the pill, its lower hit band and the gap,
-                    // so the pill's bottom edge sits `gap` above the footer. Offset moves the hit
-                    // area with it.
-                    .offset(y: -(ConsentTag.hitInset + ConsentTag.height + ConsentTag.gap))
+                    .frame(maxWidth: contentWidth, alignment: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .alignmentGuide(.top) { $0[.bottom] }
             }
         }
     }
@@ -1333,6 +1506,7 @@ private struct PreferencesList: View {
     /// The stacks opened to show their purposes.
     @State private var openStacks: Set<Int> = []
     @Environment(\.consentTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var surface: Color { theme.colors.surface.color }
@@ -1364,21 +1538,19 @@ private struct PreferencesList: View {
         let stacks = iab.purposeStacks
         List {
             Section {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
                     if keepsTitle {
                         Text(screen.string("firstLayer.title"))
                             .font(theme.firstLayerHeadlineFont).foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color)
                             .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.prefs.title")
-                            .padding(.bottom, 4)
+                            .padding(.bottom, 8)
                     }
                     Text(copy.appPreferencesIntro).accessibilityFocused($introFocused)
                         .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
                     Button(copy.format(copy.appIabPartnerCount, ["count": String(content.iabPartnerCount)])) { path.append(.vendors(nil)) }
                         .buttonStyle(TextLinkStyle(style: .subheadline, weight: .semibold)).accessibilityIdentifier("inth.iab.partner-count")
-                        // The link keeps its 44pt target; the air under its text is not the section's gap too.
-                        .padding(.top, -6).padding(.bottom, -12)
                 }
-            }.modifier(PreferencesUnboxedSection(top: 0, bottom: 4))
+            }.modifier(PreferencesUnboxedSection(top: 0, bottom: 0))
             if presenter.draft.isStale {
                 Section {
                     InfoCallout {
@@ -1476,40 +1648,56 @@ private struct PreferencesList: View {
         }
         .disabled(presenter.pending)
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).modifier(SectionSpacing()).modifier(ListTopMargin())
+        .listRowSeparatorTint(theme.policyBorderColor(dark: scheme == .dark))
         .foregroundStyle(theme.colors.text.color)
         .navigationTitle(keepsTitle ? "" : screen.string("dialog.title")).navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("inth.iab")
         .safeAreaInset(edge: .bottom, spacing: 0) { settingsFooter(parts) }
     }
 
-    /// Reject all beside Accept all at equal weight, over Save, with the Consent-by pill above.
+    /// Reject all beside Accept all at equal weight, over Save (when placed at the bottom), with
+    /// the Consent-by pill aligned with the footer's trailing inset above.
     @ViewBuilder private func settingsFooter(_ parts: EnvelopeParts) -> some View {
         let session = parts.session
         let screen = session.screen
-        VStack(spacing: theme.spacing.sm) {
-            parts.failure
-            if let failure = presenter.iabFailure {
-                Text(failure).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
-                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("inth.prefs.error")
-            }
-            EqualDecisionLayout {
-                ForEach(screen.decisions) { control in
-                    // The same look as on the first layer, so the pair reads as the same choice.
-                    Button(screen.label(control)) { presenter.decide(control, source: .dialog) }
-                        .buttonStyle(ConsentButtonStyle(variant: .decision, busy: busy(control.kind), settings: true, look: theme.policyLook(for: control.kind)))
-                        .accessibilityIdentifier(EnvelopeParts.actionID(control.kind, on: .settings))
+        let saveInBar = theme.placesSaveInNavigationBar(isAccessibilitySize: typeSize.isAccessibilitySize)
+        let hasFailure = (session.failed && !session.failureMessage.isEmpty) || presenter.iabFailure != nil
+        let hasFooterContent = !screen.decisions.isEmpty || !saveInBar || hasFailure
+        VStack(spacing: 0) {
+            ConsentTagRow(
+                id: "inth.prefs.branding",
+                inset: ConsentTagLayout.settingsTrailingInset(spacing: theme.spacing)
+            )
+            if hasFooterContent {
+                VStack(spacing: theme.spacing.sm) {
+                    parts.failure
+                    if let failure = presenter.iabFailure {
+                        Text(failure).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
+                            .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("inth.prefs.error")
+                    }
+                    if !screen.decisions.isEmpty {
+                        EqualDecisionLayout(stacked: typeSize.isAccessibilitySize) {
+                            ForEach(screen.decisions) { control in
+                                // The same look as on the first layer, so the pair reads as the same choice.
+                                Button(screen.label(control)) { presenter.decide(control, source: .dialog) }
+                                    .buttonStyle(ConsentButtonStyle(variant: .decision, busy: busy(control.kind), settings: true, look: theme.policyLook(for: control.kind)))
+                                    .accessibilityIdentifier(EnvelopeParts.actionID(control.kind, on: .settings))
+                            }
+                        }
+                    }
+                    if !saveInBar {
+                        Button(screen.string("control.save")) { presenter.saveSettings() }
+                            .buttonStyle(ConsentButtonStyle(variant: .accent, busy: busy("save"), settings: true)).accessibilityIdentifier("inth.prefs.save")
+                    }
                 }
+                .disabled(presenter.pending)
+                .padding(.horizontal, theme.spacing.md).padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
+                .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
+                .background { theme.colors.canvas.color.ignoresSafeArea() }
+                .overlay(alignment: .top) { Hairline() }
+                .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
             }
-            Button(screen.string("control.save")) { presenter.saveSettings() }
-                .buttonStyle(ConsentButtonStyle(variant: .accent, busy: busy("save"), settings: true)).accessibilityIdentifier("inth.prefs.save")
         }
-        .disabled(presenter.pending)
-        .padding(.horizontal, theme.spacing.md).padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
-        .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
-        .background { theme.colors.canvas.color.ignoresSafeArea() }
-        .overlay(alignment: .top) { Hairline() }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
-        .modifier(ConsentTagAboveFooter(id: "inth.prefs.branding"))
     }
 
     /// The TCF decision being saved shows its spinner.
@@ -1522,13 +1710,15 @@ private struct PreferencesList: View {
         }
     }
 
-    /// Contract-2 settings in the same list: the introduction, the purpose switches with their
-    /// nested operation, separate and joint-consent rows, the objection switches, the right links,
-    /// the notice at collection and the signal status, then the policy link. Reject and accept
-    /// sit in the footer row over Save.
+    /// Contract-2 settings in the same list: the introduction, the Strictly Necessary row (when
+    /// no switch covers necessary uses), the purpose switches with their nested operation,
+    /// separate and joint-consent rows, the objection switches, the right links, the notice at
+    /// collection and the signal status, then the policy link. Reject and accept sit in the footer
+    /// row (over Save when placed at the bottom).
     @ViewBuilder private func envelopeList(_ parts: EnvelopeParts) -> some View {
         let session = parts.session
         let screen = session.screen
+        let necessary = screen.alwaysOnNecessaryRow(fallbackLanguage: presenter.draft.language)
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1542,8 +1732,21 @@ private struct PreferencesList: View {
                         .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
                 }
             }.modifier(PreferencesUnboxedSection(top: 0, bottom: 4))
-            if !screen.settingsRows.isEmpty {
-                Section { ForEach(screen.settingsRows) { parts.row($0, surface: .settings) } }.listRowBackground(surface)
+            if necessary != nil || !screen.settingsRows.isEmpty {
+                Section {
+                    if let necessary {
+                        ReadOnlyStatusRow(
+                            label: RowLabel(title: necessary.title, description: necessary.description),
+                            status: Text(necessary.status)
+                                .font(theme.font(.footnote, weight: .medium))
+                                .foregroundStyle(theme.colors.textMuted.color)
+                                .layoutPriority(1)
+                        )
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("inth.prefs.category.necessary")
+                    }
+                    ForEach(screen.settingsRows) { parts.row($0, surface: .settings) }
+                }.listRowBackground(surface)
             }
             if !screen.settingsLinks.isEmpty {
                 Section { ForEach(screen.settingsLinks) { parts.settingsLink($0) } }.listRowBackground(surface)
@@ -1557,6 +1760,7 @@ private struct PreferencesList: View {
             introFocused = true
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).modifier(SectionSpacing()).modifier(ListTopMargin())
+        .listRowSeparatorTint(theme.policyBorderColor(dark: scheme == .dark))
         .foregroundStyle(theme.colors.text.color)
         .navigationTitle(keepsTitle ? "" : screen.string("dialog.title")).navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("inth.prefs")
@@ -1755,7 +1959,8 @@ private struct DefinitionRow<Trailing: View, Extra: View>: View {
                     .accessibilityElement(children: .combine).accessibilityIdentifier(id + ".illustrations")
                     extra
                 }
-                .padding(.leading, showsSymbol ? 42 : 0).padding(.top, 6).padding(.bottom, 8)
+                .padding(.leading, ExpandableRowLayout.expandedLeadingIndent(hasSymbol: symbol != nil, isAccessibilitySize: typeSize.isAccessibilitySize))
+                .padding(.top, 6).padding(.bottom, 8)
                 .transition(.opacity)
             }
         }
@@ -1817,6 +2022,7 @@ private struct StackRow: View {
     @Binding var expanded: Bool
     @Environment(\.consentTheme) private var theme
     @Environment(\.iabCopy) private var copy
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         let id = "inth.iab.stack.\(row.id)"
@@ -1824,7 +2030,7 @@ private struct StackRow: View {
             HStack(spacing: 12) {
                 Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { expanded.toggle() } } label: {
                     HStack(spacing: 14) {
-                        RowSymbol(SummarySymbols.stack)
+                        if !typeSize.isAccessibilitySize { RowSymbol(SummarySymbols.stack) }
                         ExpandingLabel(title: row.name, lines: [row.partnersNote], expanded: expanded)
                         Spacer(minLength: 4)
                     }.frame(minHeight: 44)
@@ -1840,7 +2046,8 @@ private struct StackRow: View {
             if expanded, !row.description.isEmpty {
                 Text(row.description).font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 42).padding(.top, 6).padding(.bottom, 8)
+                    .padding(.leading, ExpandableRowLayout.expandedLeadingIndent(hasSymbol: true, isAccessibilitySize: typeSize.isAccessibilitySize))
+                    .padding(.top, 6).padding(.bottom, 8)
                     .accessibilityIdentifier(id + ".description")
             }
         }
