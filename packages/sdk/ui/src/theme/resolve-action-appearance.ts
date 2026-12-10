@@ -1,3 +1,5 @@
+import { POLICY_ACTION_LOOKS } from './policy-action-looks';
+import type { ThemeWithPolicyActionLooks } from './policy-action-looks';
 import type { ConsentActionStyle, Theme } from './types';
 
 /** A consent action a stock button performs. */
@@ -12,9 +14,10 @@ export type ConsentActionKey =
  * The button treatment for one consent action. Mode and variant each come
  * from the first layer that sets them: the action's own
  * `theme.consentActions` key (`save` has none), then `primary` when the
- * policy marks the action primary, then `default`. Without any, the button
- * is `stroke`, with the `primary` variant when the action is primary and
- * `neutral` otherwise.
+ * policy marks the action primary, then `default`, then the policy's
+ * `buttonStyle` and `emphasis` when the theme came from
+ * `mergePolicyAppearanceTheme`. Without any, the button is `stroke`, with
+ * the `primary` variant when the action is primary and `neutral` otherwise.
  */
 export const resolveActionAppearance = function resolveActionAppearance(
 	theme: Pick<Theme, 'consentActions'> | undefined,
@@ -22,10 +25,14 @@ export const resolveActionAppearance = function resolveActionAppearance(
 	isPrimary: boolean
 ): Required<ConsentActionStyle> {
 	const actions = theme?.consentActions;
+	const policyLooks = (theme as ThemeWithPolicyActionLooks | undefined)?.[
+		POLICY_ACTION_LOOKS
+	];
 	const layers: (ConsentActionStyle | undefined)[] = [
 		action === 'save' ? undefined : actions?.[action],
 		isPrimary ? actions?.primary : undefined,
 		actions?.default,
+		action === 'save' ? undefined : policyLooks?.[action],
 	];
 	return {
 		mode: layers.find((layer) => layer?.mode)?.mode ?? 'stroke',
