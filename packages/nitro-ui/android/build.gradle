@@ -3,7 +3,7 @@
 //
 // Properties may be overridden in the host app's `gradle.properties`:
 //   inth.core.group=com.inth
-//   inth.core.version=0.0.0
+//   inth.core.version=0.1.0
 //   inth.nativeUI=true
 
 import java.io.File
@@ -16,7 +16,7 @@ def inthProp = { String name, String fallback ->
 }
 
 String inthCoreGroup = inthProp('inth.core.group', 'com.inth')
-String inthCoreVersion = inthProp('inth.core.version', '0.0.0')
+String inthCoreVersion = inthProp('inth.core.version', '0.1.0')
 boolean inthNativeUi = !(['false', '0', 'no'].contains(inthProp('inth.nativeUI', 'true').toLowerCase()))
 
 File inthAndroidDir = buildscript.sourceFile.parentFile
