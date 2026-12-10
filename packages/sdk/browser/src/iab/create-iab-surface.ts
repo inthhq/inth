@@ -656,10 +656,7 @@ export const createIABSurface = (
 					'data-testid': 'iab-consent-banner-expand-panel',
 					id: panelId,
 				},
-				expandInnerEl,
-				branding
-					? h('div', { class: css(container.classes.tagSlot) }, branding)
-					: null
+				expandInnerEl
 			);
 		} else {
 			expandInnerEl = h('div', { class: css(expandStyles.inner) });
@@ -816,7 +813,7 @@ export const createIABSurface = (
 				'data-testid': 'iab-consent-banner-shell',
 				role: isDialog ? 'dialog' : undefined,
 			},
-			allInOne ? null : branding,
+			branding,
 			card
 		);
 		shellEl = shell;

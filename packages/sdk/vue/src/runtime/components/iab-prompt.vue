@@ -663,7 +663,7 @@ const headingText = computed(() =>
 				data-testid="iab-consent-banner-shell"
 			>
 				<BannerTag
-					v-if="tag && !allInOne"
+					v-if="tag"
 					:tag="tag"
 					:class-name="presentation.tag"
 				/>
@@ -819,15 +819,6 @@ const headingText = computed(() =>
 							@select-tab="onSelectTab"
 							@scroll-el="onScrollEl"
 						/>
-						<div
-							v-if="tag"
-							:class="presentation.tagSlot"
-						>
-							<BannerTag
-								:tag="tag"
-								:class-name="presentation.tag"
-							/>
-						</div>
 					</div>
 
 					<div

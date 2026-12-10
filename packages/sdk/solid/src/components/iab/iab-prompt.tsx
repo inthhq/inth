@@ -638,7 +638,7 @@ export const IABConsentBanner: Component<IABConsentBannerProps> = (props) => {
 							}}
 							role={isDialog() ? 'dialog' : undefined}
 						>
-							<Show when={!allInOne()}>{tag()}</Show>
+							{tag()}
 
 							<section
 								{...classes.slot(
@@ -781,9 +781,6 @@ export const IABConsentBanner: Component<IABConsentBannerProps> = (props) => {
 										id={panelId}
 									>
 										{panel()}
-										<Show when={branding() !== 'none'}>
-											<div class={classes.cls(styles().tagSlot)}>{tag()}</div>
-										</Show>
 									</div>
 								</Show>
 

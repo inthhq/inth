@@ -103,7 +103,6 @@ export const promptClassNames: PromptClassNames = {
 		'root',
 		'shell',
 		'tag',
-		'tagSlot',
 	]),
 	expand: pick(expandStyles, ['group', 'inner', 'panel', 'scroll']),
 	legalLinks: pick(legalLinkStyles, [

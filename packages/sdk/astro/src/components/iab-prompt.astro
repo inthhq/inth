@@ -173,17 +173,13 @@ const allInOne = model.layout.flow === 'all-in-one';
 				data-testid="iab-consent-banner-shell"
 				role={model.blocking ? 'dialog' : undefined}
 			>
-				{
-					!allInOne && (
-						<Branding
-							branding={inth.branding}
-							dir={model.textDirection}
-							hostname={Astro.url.hostname}
-							securedBy={model.copy.securedBy}
-							classes={model.classes}
-						/>
-					)
-				}
+				<Branding
+					branding={inth.branding}
+					dir={model.textDirection}
+					hostname={Astro.url.hostname}
+					securedBy={model.copy.securedBy}
+					classes={model.classes}
+				/>
 				<section
 					aria-labelledby={model.blocking ? undefined : 'iab-consent-banner-title'}
 					class={model.classes.card}
@@ -279,15 +275,6 @@ const allInOne = model.layout.flow === 'all-in-one';
 									data-inth-iab-expand-inner=""
 									data-inth-iab-gutter={model.classes.gutter || undefined}
 								/>
-								<div class={model.classes.tagSlot}>
-									<Branding
-										branding={inth.branding}
-										dir={model.textDirection}
-										hostname={Astro.url.hostname}
-										securedBy={model.copy.securedBy}
-										classes={model.classes}
-									/>
-								</div>
 							</div>
 						) : (
 							<div

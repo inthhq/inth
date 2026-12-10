@@ -12,9 +12,11 @@
  *
  * - Top and bottom, and every drawer on phone, expand in place: full
  *   width, content capped to the 960px column.
- * - Start and end on desktop are all-in-one: full height, the choices in
- *   one scroll area (`.body`), a footer pinned to the bottom, and the tag
- *   floating over the bottom fade (`.tagSlot`).
+ * - Start and end on desktop are all-in-one: as tall as their content,
+ *   anchored to the bottom, the choices in one scroll area (`.body`) and a
+ *   footer under it. The root's `100dvh` cap stops a long list at the
+ *   screen's height, and the list scrolls. The tag sits 8px above the card,
+ *   at its end, as on every other placement.
  *
  * Hooks, read with a fallback:
  *
@@ -87,16 +89,15 @@
 		margin-inline: 0 var(--_consent-gutter);
 	}
 
-	/* Start and end: full height, the choices showing from the start. */
+	/* Start and end: as tall as the content, the choices showing from the
+	   start. No scroll height of their own: the root's viewport cap limits
+	   them. */
 	.root[data-placement='drawer-start'],
 	.root[data-placement='drawer-end'] {
 		--_consent-gutter: var(--inth-space-lg);
 		--_consent-scroll-height: none;
 		--_consent-scroll-padding: var(--inth-space-xs) var(--inth-space-lg)
-			calc(var(--inth-space-md) * 3.75);
-		--_consent-fade-end: 64px;
-		top: 0;
-		bottom: 0;
+			var(--inth-space-md);
 		width: calc(
 			var(--consent-drawer-side-width, 460px) + 2 * var(--_consent-inset)
 		);
@@ -111,13 +112,6 @@
 		inset-inline: auto 0;
 	}
 
-	.root[data-placement='drawer-start'] .shell,
-	.root[data-placement='drawer-end'] .shell,
-	.root[data-placement='drawer-start'] .card,
-	.root[data-placement='drawer-end'] .card {
-		height: 100%;
-	}
-
 	.root[data-flow='all-in-one'] .head {
 		flex: none;
 		padding-top: var(--inth-space-xl);
@@ -129,32 +123,14 @@
 		align-items: stretch;
 	}
 
-	/* The choices scroll down to the footer divider. The bottom padding
-	   lets the last row scroll clear of the tag. */
+	/* The choices scroll down to the footer divider, and shrink first when
+	   the drawer meets the viewport cap. */
 	.body {
 		position: relative;
 		display: flex;
 		flex: 1 1 auto;
 		flex-direction: column;
 		min-height: 0;
-	}
-
-	/* The tag floats over the bottom fade, centred, 14px above the divider.
-	   Only the tag takes clicks. */
-	.tagSlot {
-		position: absolute;
-		inset-inline: 0;
-		bottom: 14px;
-		z-index: 1;
-		display: flex;
-		justify-content: center;
-		pointer-events: none;
-	}
-
-	.tagSlot .tag {
-		align-self: auto;
-		margin: 0;
-		pointer-events: auto;
 	}
 
 	/* Inset (the default): 12px from every edge it touches, plus the safe
@@ -224,7 +200,7 @@
 	}
 
 	/* Flush: square on every corner, edge to edge, a hairline only on the
-	   side facing the page. */
+	   sides facing the page. */
 	.root[data-edge-style='flush'] {
 		--_consent-radius: 0;
 		padding: 0;
@@ -285,6 +261,8 @@
 
 	/* The tag sits at the inline end, which follows the banner's language:
 	   both physical sides clear the notch. */
+	.root[data-edge-style='flush'][data-placement='drawer-start'] .tag,
+	.root[data-edge-style='flush'][data-placement='drawer-end'] .tag,
 	.root[data-edge-style='flush'][data-placement='drawer-bottom'] .tag,
 	.root[data-edge-style='flush'][data-placement='drawer-top'] .tag {
 		margin-right: calc(
@@ -299,12 +277,16 @@
 		padding-bottom: env(safe-area-inset-bottom, 0px);
 	}
 
+	/* A side drawer is as tall as its content, so its top edge faces the
+	   page too. */
 	.root[data-edge-style='flush'][data-placement='drawer-start'] .card {
+		border-top-width: var(--consent-banner-border-width, 1px);
 		border-inline-end-width: var(--consent-banner-border-width, 1px);
 		padding-inline-start: var(--_consent-safe-start);
 	}
 
 	.root[data-edge-style='flush'][data-placement='drawer-end'] .card {
+		border-top-width: var(--consent-banner-border-width, 1px);
 		border-inline-start-width: var(--consent-banner-border-width, 1px);
 		padding-inline-end: var(--_consent-safe-end);
 	}

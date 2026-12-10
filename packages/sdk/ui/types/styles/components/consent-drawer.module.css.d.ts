@@ -14,7 +14,6 @@ declare const styles: {
   readonly "root": string;
   readonly "shell": string;
   readonly "tag": string;
-  readonly "tagSlot": string;
 };
 export = styles;
 

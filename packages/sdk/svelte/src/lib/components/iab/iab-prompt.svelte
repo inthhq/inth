@@ -786,9 +786,7 @@
 			data-testid="iab-consent-banner-shell"
 			role={effectiveBlocking || isReopened ? 'dialog' : undefined}
 		>
-			{#if !allInOne}
-				{@render consentTag()}
-			{/if}
+			{@render consentTag()}
 
 			<section
 				bind:this={cardEl}
@@ -884,11 +882,6 @@
 						id={panelId}
 					>
 						{@render foldingBody()}
-						{#if tag}
-							<div class={cx(noStyle, presentation.tagSlot)}>
-								{@render consentTag()}
-							</div>
-						{/if}
 					</div>
 				{:else}
 					<div

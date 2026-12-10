@@ -965,7 +965,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 						ref={shellRef}
 						role={isReopened || effectiveBlocking ? 'dialog' : undefined}
 					>
-						{allInOne ? null : tag}
+						{tag}
 
 						<section
 							aria-labelledby={
@@ -1085,16 +1085,6 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									id={panelId}
 								>
 									{tabsBody}
-									{tag ? (
-										<div
-											className={cx(
-												config.noStyle,
-												resources.presentation.tagSlot
-											)}
-										>
-											{tag}
-										</div>
-									) : null}
 								</div>
 							) : (
 								<div

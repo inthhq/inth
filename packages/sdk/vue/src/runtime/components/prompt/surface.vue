@@ -1100,7 +1100,7 @@ watch(
 				data-testid="consent-banner-shell"
 			>
 				<BannerTag
-					v-if="tag && !allInOne"
+					v-if="tag"
 					:tag="tag"
 					:class-name="presentation.tag"
 				/>
@@ -1269,15 +1269,6 @@ watch(
 									:id-prefix="ids.prefix"
 									:source="asSettings ? 'dialog' : 'banner'"
 									@ready="onPanelReady"
-								/>
-							</div>
-							<div
-								v-if="tag"
-								:class="presentation.tagSlot"
-							>
-								<BannerTag
-									:tag="tag"
-									:class-name="presentation.tag"
 								/>
 							</div>
 						</div>

@@ -151,7 +151,6 @@ export interface IABPromptModel {
 		expandInner: string;
 		gutter: string;
 		body: string;
-		tagSlot: string;
 		/** The "Consent by" tag's classes, which `noStyle` does not drop. */
 		tag: string;
 		tagMark: string;
@@ -280,7 +279,6 @@ const resolveIABClasses = function resolveIABClasses(
 		shell: cls(surface.shell, container.shell, iabSurface.shell),
 		tag: joinClasses(surface.tag, container.tag),
 		tagMark: joinClasses(surface.tagMark),
-		tagSlot: cls(container.tagSlot),
 		title: cls(surface.title),
 		titleRow: cls(iabSurface.titleRow),
 		visuallyHidden: joinClasses(surface.visuallyHidden),

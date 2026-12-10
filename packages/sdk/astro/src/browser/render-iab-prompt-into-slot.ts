@@ -194,20 +194,13 @@ const renderHeader = function renderHeader(model: IABPromptModel): HTMLElement {
 
 const renderExpandPanel = function renderExpandPanel(
 	model: IABPromptModel,
-	allInOne: boolean,
-	branding: HTMLElement | null
+	allInOne: boolean
 ): HTMLElement {
 	if (allInOne) {
 		const inner = createElement('div', {
 			'data-inth-iab-expand-inner': '',
 			'data-inth-iab-gutter': model.classes.gutter || undefined,
 		});
-		const children: HTMLElement[] = [inner];
-		if (branding) {
-			children.push(
-				createElement('div', { class: model.classes.tagSlot }, [branding])
-			);
-		}
 		return createElement(
 			'div',
 			{
@@ -215,7 +208,7 @@ const renderExpandPanel = function renderExpandPanel(
 				'data-testid': 'iab-consent-banner-expand-panel',
 				id: 'iab-consent-banner-panel',
 			},
-			children
+			[inner]
 		);
 	}
 	const expandPanel = createElement(
@@ -296,7 +289,6 @@ const renderFooter = function renderFooter(
 
 const renderIABShell = (
 	model: IABPromptModel,
-	allInOne: boolean,
 	branding: HTMLElement | null,
 	expandPanel: HTMLElement | null,
 	footer: HTMLElement
@@ -335,7 +327,7 @@ const renderIABShell = (
 					class: model.classes.shell,
 					'data-testid': 'iab-consent-banner-shell',
 				},
-		!allInOne && branding ? [branding, card] : [card]
+		branding ? [branding, card] : [card]
 	);
 };
 
@@ -394,9 +386,9 @@ export const buildIABPrompt = function buildIABPrompt(
 		model.classes
 	);
 
-	const expandPanel = renderExpandPanel(model, allInOne, branding);
+	const expandPanel = renderExpandPanel(model, allInOne);
 
-	const shell = renderIABShell(model, allInOne, branding, expandPanel, footer);
+	const shell = renderIABShell(model, branding, expandPanel, footer);
 
 	const rootChildren: HTMLElement[] = [];
 	if (model.blocking) {
