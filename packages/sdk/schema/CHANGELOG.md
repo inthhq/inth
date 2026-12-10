@@ -1,3 +1,189 @@
+## @inth/sdk-schema@1.0.6
+
+### Read the body text of a blocking banner when it opens
+
+When a consent banner blocks the page until a choice, screen readers now read its body text after its title. Before, they announced only the title, such as "Your privacy choices, dialog", and stopped.
+
+The banner's dialog now points `aria-describedby` at its description. This applies to every web adapter (React, Vue, Svelte, Angular, Solid, Astro and the script-tag SDK) and to the first-paint banner that `@inth/vue/vite` and `@inth/svelte/vite` build into `index.html`. A banner that does not block the page is unchanged, and a blocking banner with no body text gets no description.
+
+### The "Consent by" tag tells screen readers that it opens a new tab
+
+The "Consent by [Inth]" tag opens inth.com in a new tab. Screen readers now hear "Consent by Inth (opens in a new tab)" instead of "Consent by Inth", with no visual change to the tag.
+
+The phrase is the new `common.opensInNewTab` translation, in every built-in language. Custom translation bundles that leave it out fall back to English.
+
+### Category switches line up with the category name
+
+In the preference list, each category's switch now sits level with the first line of the category name. Before, it sat about 2.5px low. "Always on" and the advertising row's On / Off moved up by about 1px to match. They stay level when a description wraps to more lines, at any zoom, and when a theme sets `--inth-font-size-sm`.
+
+The smaller switches in the vendor table do not change.
+
+### Set the "Consent by" tag in 12px text
+
+The tag above the banner set its text at 11px on a desktop and 10px on a phone. It is now 12px on both, and stays at least 12px when a theme makes `typography.fontSize.sm` smaller. The INTH mark beside it is 15px on a phone too, as on a desktop.
+
+### Round the "Consent by" tag to match the buttons
+
+The "Consent by" tag above the consent card, banner and drawer now takes its corners from the button radius, up to a full pill. With `buttonRadius: 16` or Full, or a theme `--inth-radius-md` above 13px, the tag used to keep 8px corners beside pill buttons. It now becomes a pill too.
+
+At the stock 10px button radius, the tag's corners move from 8px to 10px to match the buttons. Rows in the preferences dialog and the IAB dialog keep their 8px cap.
+
+### One size for the notice sentence on every surface
+
+The notice sentence now renders at `--inth-font-size-sm` (14px by default) on a 20px line on the bar, the pill and the card. Before, the bar showed it at 13.5px and the pill at 13px, so opening Customize changed its size. If you set `--consent-banner-line-height`, the sentence now uses it on every surface.
+
+Category descriptions in the preference list are now 12px on an 18px line, still smaller than the category name. Before, they were 12.5px.
+
+### Ensure dark policy brand text colour meets 4.5:1 contrast
+
+When a policy defines a dark palette whose button colour has less than 4.5:1 contrast against its dark surface (for example `#2F66DF` on `#121212` at 3.65:1), the web SDK now keeps the brand hue and lightens `--_p-primary-text` / `dark.primaryText` until contrast reaches at least 4.5:1, while leaving the filled button colour (`--_p-primary`) and its label (`--_p-text-on-primary`) unchanged. Dark button colours that already pass 4.5:1 are kept as written.
+
+### Fix dark mode filled primary button hover contrast
+
+Changed the default dark mode `--inth-primary-hover` token from `#4f83f1` (3.59:1 with white text) to `#2557c7` (6.43:1 with white text) so hovered filled primary buttons meet WCAG AA 4.5:1 contrast.
+
+### Region-aware privacy links on plain HTML sites with `data-inth-privacy-choices`
+
+Script-tag and plain HTML sites can now get the same region-aware footer link that `PrivacyChoicesLink` gives framework apps. Add `data-inth-privacy-choices` to a link or button:
+
+```html
+<a href="#inth-preferences" data-inth-privacy-choices>Your Privacy Choices</a>
+```
+
+Once the visitor's policy resolves, Inth updates the element in place and keeps its tag and CSS classes:
+
+- Under California and other US opt-out policies, the label changes to the opt-out right, such as **Do Not Sell or Share My Personal Information**, with the CPPA opt-out icon. A click records the opt-out without opening the dialog and shows **Request honored** beside the link.
+- Everywhere else, the link reads **Your Privacy Choices** in the visitor's language, shows the choicemark, and opens the preference dialog.
+- The link hides while an external consent source owns consent.
+
+Add `data-inth-no-style` to style the icon from your own CSS. Links added after page load update too. `inth.js` loads the extra code only when the page has one of these links.
+
+`@inth/sdk`, `@inth/sdk/hosted` and `@inth/sdk/headless` export the attribute name as `PRIVACY_CHOICES_ATTRIBUTE`.
+
+### Remove browser default button fill from ghost buttons
+
+Ghost buttons (`data-mode="ghost"`) now explicitly set `background-color: transparent` at rest for primary, neutral, and secondary variants so browsers no longer paint their default grey `<button>` fill behind ghost labels in light or dark mode.
+
+### Read the IAB banner's description when it opens as a dialog
+
+When the IAB TCF banner blocks the page, or a visitor reopens it from the privacy choices link, screen readers now read its description after the title: "We and our N partners store and/or access information…". Before, they read only "Privacy Settings, dialog" and stopped.
+
+The dialog's description is that one paragraph. The purpose list and the legitimate interest note are not part of it. A banner that does not block the page is unchanged. This applies to every web package.
+
+### Match IAB TCF storage disclosure and cookie lifetime to policy consentMax
+
+The IAB TCF preference-center footer notice (`iab.preferenceCenter.footer.consentStorage`) now uses a `{days}` placeholder across all 53 locales and fills it from the resolved policy's `consentMax` duration in whole days (for example, 365 days for `P365D` or 180 days for `P180D`) across React, Vue, Svelte, Solid, Angular, Astro, and browser UIs, falling back to 395 days only when the policy sets no `consentMax`.
+
+`writeStoredTCString`, `syncStoredAdditionalConsent`, and `createCMPApi`'s `saveToStorage` now cap the `euconsent-v2` and `addtl_consent` cookie `max-age` at the same policy `consentMax` duration, keeping 395 days only when no `consentMax` is set.
+
+### Show all IAB TCF purposes, stacks, and special features on the first layer
+
+Stock IAB TCF web banners across React, Next.js, TanStack Start, Vue, Nuxt, Svelte, Solid, Angular, Astro, and `@inth/sdk` now pass `maxItems: Number.POSITIVE_INFINITY` to `resolveIABBannerSummary`, so every declared purpose (or stack) and every special feature in use is disclosed on the initial layer without hiding items behind a "+N more" chip.
+
+### Keep the consent banner clear of the notch on a landscape phone
+
+On a phone held sideways, with `viewport-fit=cover` in the page's viewport tag, the Card, Banner, Pill and Drawer now stay clear of the notch, the rounded corners and the home indicator. Before, they kept their desktop offsets, so their edges and buttons sat under the notch.
+
+The centred Card also clears the home indicator again, and the start and end Drawers clear the top and bottom of the screen. A flush Banner or Drawer still runs its background to the screen edge, and only its content moves in. Desktop layouts and pages without `viewport-fit=cover` do not change.
+
+### Translate the last fixed labels in the IAB preference panel
+
+The IAB TCF banner and preference panel no longer show English to visitors in other languages. These labels now follow the active language in React, Vue, Svelte, Solid and Angular:
+
+- "Always on" on locked purposes and in the essential functions header
+- The empty vendor search, which now reads "No vendors found matching …" and names the search term
+- The accessible name of each vendor and Google ad tech provider switch ("Consent for …")
+- The fallback names of a purpose or data category the vendor list does not describe
+- The message and Retry button shown when the preference panel fails to load (React)
+
+Every built-in language has the new copy. If you pass your own IAB translations, you can override these keys: `iab.common.alwaysOn`, `iab.common.loadError`, `iab.common.retry`, and `iab.preferenceCenter.vendorList.consentFor`, `purposeFallback`, `dataCategoryFallback` and `noVendorsFound`.
+
+### Show "Consent by" in the banner's language from first paint
+
+The "Consent by" tag above the banner was always in English before the app loaded. On a German site it read "Consent by", then changed to "Einwilligung durch" when the app loaded. The tag now uses the banner's language from the first frame in:
+
+- the static banner that `@inth/vue/vite` and `@inth/svelte/vite` build into `index.html`
+- the first banner `inth.js` draws
+- the banner from `@inth/sdk` without a framework, which `inth.js` hands over to
+
+In right-to-left languages, such as Arabic and Hebrew, the tag is now right to left, as it is when the app has loaded. A language with no bundled translation keeps "Consent by".
+
+`inth.js` now holds the tag's words for each bundled language. This adds about 1.3 kB gzip.
+
+### Fall back to stock English when a wording pack omits a slot
+
+When a published wording pack does not include a slot expected by a newer SDK version (such as a button label or panel string like `status.always-on`), `createSurfaceText` and the static first-paint banner now fall back to stock English tagged `lang="en"` instead of rendering blank buttons or empty labels. The console error is preserved and now notes the English fallback. Rows explicitly sent empty by a wording pack stay empty, and missing notice carriers still refuse delivery.
+
+### Put Customize below Reject and Accept on a narrow bar or pill
+
+When a bar or pill is 360px wide or less, its buttons stack. Reject all and Accept all now share the first row and Customize takes the row below, as on the card's phone footer. Before, Customize sat on top. A notice keeps its link before OK.
+
+### Render Notice at Collection and GPC signal status beside `PrivacyChoicesLink`
+
+`PrivacyChoicesLink` (and `createPrivacyChoicesLink` in `@inth/sdk`) now renders the policy's **Notice at Collection** link and signal-status line (such as **Opt-Out Request Honored** under Global Privacy Control) beside the button when the active policy requires them, without re-introducing an auto-injected floating bar. The Notice at Collection link mounts the `noticeAtCollection` carrier so seeing it in the footer delivers the notice and lets opt-out categories run without an extra OK banner.
+
+Each web SDK also exports a standalone `NoticeAtCollectionLink` component (`<inth-notice-at-collection-link>` in Angular, `createNoticeAtCollectionLink` in `@inth/sdk`) for sites that want to place the Notice at Collection link separately.
+
+### Open optional categories after a notice banner with settings-layer objections
+
+Under opt-out policies with a first-layer notice and objection switches in settings (such as Canada outside Quebec and Asia-Pacific notice & opt-out), optional categories stayed blocked with `objection-route-undelivered` even after the visitor saw or acknowledged the notice. Seeing or acknowledging a first-layer notice that provides a Customize link to those settings-layer objection switches now delivers their objection routes so optional categories run until the visitor objects.
+
+### Draw outlined primary buttons with one primary-colour border
+
+An outlined (`stroke`) primary button now draws its 1px border in the primary colour. Before, it kept the grey base border and drew a 1px primary-colour ring inside it, so the edge looked like a blue outline with a grey halo. The button keeps the same size, and the focus ring and the forced-colours outline do not change.
+
+A site that sets `--button-shadow-primary` or `--button-shadow-primary-dark` still replaces the button's shadow. The default value no longer includes the inset ring.
+
+### Ease the Pill's width when Customize opens and folds back
+
+On screens wider than 640px, pressing Customize on the Pill narrowed it from 820px to 580px in a single frame, and folding back widened it the same way. The width now eases between the two over the same timing as the card's grow animation. With `prefers-reduced-motion: reduce` or `disableAnimation`, the width still changes at once.
+
+### Tint the footer band from a policy's own surface colour
+
+When a policy appearance sets its own surface colour, the footer band under the buttons now takes a 3% step from that surface toward the policy's text colour. Before, it kept the stock grey (`#FAFAFA` light, `#1A1A1A` dark), which showed as a white strip under a cream card or a darker strip under a dark one. The same token draws the rings on neutral outlined buttons and the hover on accordion, switch and preference rows, so those follow the policy too.
+
+Pages without a policy palette keep the stock colours. A site's own `--inth-surface-hover` or `colors.surfaceHover` still wins, and a site `--inth-surface` or `--inth-text` moves the band with it.
+
+### Keep the policy's button style on actions that are not primary
+
+When a site's theme set `consentActions.primary.mode` or `.variant`, the web SDK dropped the policy's value for that field on every action. Reject all and Accept all, which are not primary on the prompt, then fell back to the stock outlined look instead of the policy's button style.
+
+The site's `primary` look now replaces the policy's look only on the actions the policy marks primary. Other actions keep the policy's `buttonStyle` and `emphasis`. A value you set in code for one action (`consentActions.accept`) or for every action (`consentActions.default`) still wins over the policy everywhere.
+
+### Fit start and end drawers to their content
+
+Start and end drawers are now as tall as their content and sit on the bottom edge of the screen. Before, they filled the full screen height and left empty space between the last category and the buttons. A long list still stops at the screen height and scrolls.
+
+The "Consent by" tag now sits 8px above the drawer, aligned to its end, as on every other placement. It no longer floats inside the drawer over the list. A flush start or end drawer also draws its hairline border on the top edge, which now faces the page.
+
+### Keep the slim bar on touch tablets and laptops
+
+On a touch screen wider than 640px, such as a tablet in landscape or a touch laptop, the bar and the Pill keep their 32px one-line buttons. They no longer grow to 44px. Phones still get 44px touch targets, as the card's footer does.
+
+### Show the policy links in the Vue and Svelte first-paint banner
+
+The banner that `@inth/vue/vite` and `@inth/svelte/vite` build into `index.html` now shows the same policy links as the banner the app mounts: Privacy Policy and Cookie Policy on a Card or Drawer, and Privacy Policy on a Banner or Pill. Before, the links appeared only once the app loaded, so the text reflowed and the banner grew.
+
+The build reads the link URLs from your project's consent settings. Links you pass only in app code, through the `legalLinks` option, still appear once the app mounts.
+
+### Translate 13 previously English-only stock wording slots
+
+All 13 unlocked user-visible stock wording slots (`status.exercised`, `control.opt-back-in`, `confirm.opt-back-in`, `confirm.opt-back-in.yes`, `note.needs-guardian`, `note.stale-view`, `note.right-exercised`, `note.prohibited`, `links.label`, `dialog.heading.rights`, `dialog.heading.choices`, `announce.saved`, and `announce.rejected`) now map to `@inth/sdk-translations` keys and ship machine-translated text across all 52 non-English stock languages in `STOCK_TRANSLATIONS`.
+
+### Give every consent surface the same shadow
+
+The Card, Pill, Banner and Drawer now share one three-layer shadow. The Card used a single faint layer before, which almost disappeared in dark mode. A flush Banner or Drawer casts the same layers toward the page: up from the bottom edge, down from the top, and sideways from a side drawer.
+
+`--consent-card-shadow`, `--consent-pill-shadow`, `--consent-bar-shadow`, `--consent-drawer-shadow` and the classic `--consent-banner-shadow` and `--consent-banner-shadow-dark` still override it. The reopened settings dialog, the content gate and the trigger keep `--inth-shadow-lg`.
+
+### The category list takes its height from the screen
+
+When a visitor opens Customize on the Card, Banner, Pill, or top or bottom Drawer, the category list now grows to fit the screen. The old fixed limits were 360px for the Card and Pill and 400px for the Banner and Drawer, a little less on phones. On a 1440×900 window, the Card used to scroll its five categories behind a fade with plenty of room left above it. Now it shows all five.
+
+On a short screen the list still scrolls, and the head and footer stay on screen. The Banner, Pill and Drawer also keep a 12–16px gap from the opposite edge of the viewport, so their tag no longer touches it.
+
+`--consent-card-panel-height`, `--consent-bar-panel-height`, `--consent-pill-panel-height`, `--consent-drawer-panel-height` and `--consent-drawer-details-height` (above 640px) still cap the list when you set them.
+
 ## @inth/sdk-schema@1.0.5
 
 ### The choicemark on `PrivacyChoicesLink` and the dialog trigger

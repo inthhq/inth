@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk-iab",
-	"version": "1.0.5",
+	"version": "1.0.6",
 	"private": true,
 	"description": "IAB TCF CMP addon for Inth (TCF 2.4). Generates TC Strings and GPP strings, loads the Global Vendor List (GVL) and collects consent for programmatic advertising.",
 	"keywords": [
