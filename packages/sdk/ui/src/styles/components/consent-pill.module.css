@@ -38,16 +38,20 @@
 		inset-inline: 0;
 		bottom: 0;
 		align-items: center;
+		/* Physical sides: the notch on a landscape phone does not follow the
+		   page's direction. */
 		padding: 0 var(--inth-space-md)
 			calc(var(--inth-space-md) + env(safe-area-inset-bottom, 0px));
+		padding-right: max(var(--inth-space-md), env(safe-area-inset-right, 0px));
+		padding-left: max(var(--inth-space-md), env(safe-area-inset-left, 0px));
 	}
 
 	.root[data-placement='pill-top'] {
 		--_consent-pill-travel: -8px;
 		top: 0;
 		bottom: auto;
-		padding: calc(var(--inth-space-md) + env(safe-area-inset-top, 0px))
-			var(--inth-space-md) 0;
+		padding-top: calc(var(--inth-space-md) + env(safe-area-inset-top, 0px));
+		padding-bottom: 0;
 	}
 
 	/* Shorter than a full-width bar: a floating capsule up to 820px when
@@ -238,13 +242,6 @@
 		.root {
 			--_consent-radius: var(--consent-pill-radius, var(--inth-radius-lg));
 			--_consent-scroll-height: var(--consent-pill-panel-height, 300px);
-			padding: 0 var(--inth-space-md)
-				calc(var(--inth-space-md) + env(safe-area-inset-bottom, 0px));
-		}
-
-		.root[data-placement='pill-top'] {
-			padding: calc(var(--inth-space-md) + env(safe-area-inset-top, 0px))
-				var(--inth-space-md) 0;
 		}
 
 		.root .shell {
