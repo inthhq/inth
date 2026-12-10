@@ -75,6 +75,37 @@ When editing `turbo.json`, `vercel.json`, `tools/ci/**`, `.github/workflows/**`,
 - Verify hash counts and isolation locally with `turbo run ... --dry=json`
   before pushing.
 
+## Release notes
+
+Every pull request that changes what a published package ships must add a
+Tegami release note in the same pull request. Without one, the change ships
+with no changelog entry. Pick the folder by product:
+
+- Web SDK (`packages/sdk/*`): `.tegami/sdk/YYYY-MM-DD-<slug>.md` with
+  `"group:sdk"`, or run `pnpm tegami:sdk`.
+- Mobile SDKs (`packages/react-native`, `packages/nitro-ui`, `packages/swift`,
+  `packages/android`): `.tegami/react-native/YYYY-MM-DD-<slug>.md` with
+  `"group:mobile"`, or run `pnpm tegami:mobile`.
+- CLI (`packages/cli`, `npm/*`): `.tegami/YYYY-MM-DD-<slug>.md` with
+  `"group:inth"`, or run `pnpm tegami`.
+
+```md
+---
+packages:
+  "group:sdk": patch
+---
+
+### Say what changed in one line
+
+What a site or app using the package will notice, and what to do about it.
+```
+
+Choose `patch`, `minor` or `major`, and ask the user when you are not sure.
+Write for the people who use the package, not for reviewers. Skip the note
+only for changes that ship nothing: tests, CI, examples or repository
+tooling. Never edit generated `CHANGELOG.md` files or `publish-lock.yaml` by
+hand.
+
 ## Releases
 
 Public publishing runs on `inthhq/inth` (`release-sdk.yml`, `release.yml`,
