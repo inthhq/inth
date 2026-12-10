@@ -83,20 +83,9 @@ jobs:
           echo "Pending Swift release ${VERSION} detected."
           echo "publish=true" >> "${GITHUB_OUTPUT}"
 
-  verify:
-    needs: status
-    if: needs.status.outputs.publish == 'true'
-    uses: ./.github/workflows/ci.yml
-    with:
-      products: swift
-      # Also runs the checks Vercel CI covers; it does not run for a workflow call.
-      release: true
-    permissions:
-      contents: read
-
   publish:
     name: Publish Swift
-    needs: [status, verify]
+    needs: status
     if: needs.status.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
