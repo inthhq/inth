@@ -34,7 +34,6 @@ const accountlessEnv = async (parent: string): Promise<NodeJS.ProcessEnv> => {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     APPDATA: configHome,
-    DBUS_SESSION_BUS_ADDRESS: `unix:path=${path.join(home, "missing-bus")}`,
     HOME: home,
     INTH_TELEMETRY_DISABLED: "1",
     USERPROFILE: home,
@@ -54,11 +53,15 @@ export const verifyMobile = async (binary: string): Promise<void> => {
   try {
     const env = await accountlessEnv(parent);
 
-    const runInit = (cwd: string, extra: string[] = []) =>
+    const runInit = (
+      cwd: string,
+      extra: string[] = [],
+      envOverrides: NodeJS.ProcessEnv = {}
+    ) =>
       spawnSync(binary, ["init", "prompt", "--dry-run", "--json", ...extra], {
         cwd,
         encoding: "utf-8",
-        env,
+        env: { ...env, ...envOverrides },
         timeout: 30_000,
       });
 
@@ -139,6 +142,21 @@ export const verifyMobile = async (binary: string): Promise<void> => {
       /docs\/frameworks\/android\/quickstart\.md/u
     );
     assert.deepEqual(await readdir(unknown), ["package.json"]);
+
+    // 6. Headless Linux: unreachable session bus still falls back to anonymous dry-run
+    const headlessRes = runInit(path.join(expo, "app", "screens"), [], {
+      DBUS_SESSION_BUS_ADDRESS: `unix:path=${path.join(parent, "missing-bus")}`,
+      XDG_RUNTIME_DIR: path.join(parent, "mobile-home"),
+    });
+    assert.equal(
+      headlessRes.status,
+      0,
+      headlessRes.stdout + headlessRes.stderr
+    );
+    const headlessData = initPromptSchema.parse(
+      JSON.parse(headlessRes.stdout)
+    ).data;
+    assert.match(headlessData.prompt, /"framework": "expo"/u);
   } finally {
     await rm(parent, { force: true, recursive: true });
   }

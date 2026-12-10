@@ -1194,7 +1194,8 @@ const resolveSetupOrganizationOrAnonymous = async (input: {
     const isAuthError =
       (error instanceof CliError &&
         (error.code === "authentication_required" ||
-          error.code === "authentication_expired")) ||
+          error.code === "authentication_expired" ||
+          error.code === "credential_store_unavailable")) ||
       (error instanceof HttpError && error.status === 401);
     if (
       isAuthError &&
