@@ -248,6 +248,30 @@ const settingsLinkDelivered = function settingsLinkDelivered(
 };
 
 /**
+ * The first-layer notice carries `key`'s objection route when objections live
+ * in settings (not on the first layer), the policy has a notice-or-higher
+ * floor (so no `@settings-link` notice exists), and the first-layer notice
+ * disclosing `key` was delivered (§10.4). The first layer shows the primary
+ * settings link (Customize) that opens those objection switches.
+ */
+const firstLayerRouteDelivered = function firstLayerRouteDelivered(
+	input: GateInput,
+	key: OperationKey
+): boolean {
+	if (
+		input.policy.settings.objectionPlacement === 'first-layer' ||
+		(input.policy.settings.firstLayerFloor ?? 'none') === 'none'
+	) {
+		return false;
+	}
+	const notice = currentNotice(input, 'first-layer', key);
+	return (
+		notice !== undefined &&
+		input.delivered.notices[notice.version] !== undefined
+	);
+};
+
+/**
  * Whether the notice for `key` was delivered and is still current, the
  * instant it stops being current, and its id. A first-layer notice is
  * current under noticeRepeat; a settings-link notice, a persistent link,
@@ -322,10 +346,15 @@ export const artifactDeliveries = function artifactDeliveries(
 	);
 };
 
-/** A site operation's route: delivered directly, or by the visible settings link (§10.4). */
+/**
+ * A site operation's route: delivered directly, by the visible settings link,
+ * or by the first-layer notice when a notice-or-higher floor places objection
+ * switches in settings (§10.4).
+ */
 const siteRouteDelivered = (input: GateInput, key: OperationKey): boolean =>
 	input.delivered.objectionRoutes.includes(key) ||
-	settingsLinkDelivered(input, key);
+	settingsLinkDelivered(input, key) ||
+	firstLayerRouteDelivered(input, key);
 
 const routeDelivered = function routeDelivered(
 	input: GateInput,
@@ -347,7 +376,11 @@ const routeDelivered = function routeDelivered(
 		// the same notice discloses a site operation of its purpose (§10.4).
 		return every && site.some((o) => link.operations.includes(o.key));
 	}
-	return input.delivered.objectionRoutes.includes(op.key) || every;
+	return (
+		input.delivered.objectionRoutes.includes(op.key) ||
+		every ||
+		(site.length === 0 && firstLayerRouteDelivered(input, op.key))
+	);
 };
 
 const objected = function objected(

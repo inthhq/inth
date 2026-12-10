@@ -174,6 +174,16 @@ private fun settingsLinkDelivered(input: GateInput, key: String): Boolean {
 	return settingsLinkShown(input.policy, link) && link.version in input.delivered.notices
 }
 
+private fun firstLayerRouteDelivered(input: GateInput, key: String): Boolean {
+	if (input.policy.settings.objectionPlacement == ObjectionPlacement.FIRST_LAYER ||
+		(input.policy.settings.firstLayerFloor ?: FirstLayer.NONE) == FirstLayer.NONE
+	) {
+		return false
+	}
+	val notice = currentNotice(input, NoticeKind.FIRST_LAYER, key) ?: return false
+	return notice.version in input.delivered.notices
+}
+
 private class NoticeStatus(
 	val current: Boolean,
 	val until: ExactInstant?,
@@ -210,7 +220,9 @@ internal fun collectionNoticeDelivered(input: GateInput, key: String): Boolean {
 }
 
 private fun siteRouteDelivered(input: GateInput, key: String): Boolean =
-	key in input.delivered.objectionRoutes || settingsLinkDelivered(input, key)
+	key in input.delivered.objectionRoutes ||
+		settingsLinkDelivered(input, key) ||
+		firstLayerRouteDelivered(input, key)
 
 private fun routeDelivered(input: GateInput, op: ResolvedOperation): Boolean {
 	if (!op.synthetic) return siteRouteDelivered(input, op.key)
@@ -223,7 +235,9 @@ private fun routeDelivered(input: GateInput, op: ResolvedOperation): Boolean {
 	if (link != null) {
 		return every && site.any { it.key in link.operations }
 	}
-	return op.key in input.delivered.objectionRoutes || every
+	return op.key in input.delivered.objectionRoutes ||
+		every ||
+		(site.isEmpty() && firstLayerRouteDelivered(input, op.key))
 }
 
 private fun objected(state: SessionState, op: ResolvedOperation): Boolean =

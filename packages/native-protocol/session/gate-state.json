@@ -1230,10 +1230,8 @@
 					},
 					"purpose:analytics": {
 						"nextChangeAt": null,
-						"open": false,
-						"reasons": [
-							"objection-route-undelivered"
-						]
+						"open": true,
+						"reasons": []
 					},
 					"purpose:experience": {
 						"nextChangeAt": null,
@@ -1242,24 +1240,18 @@
 					},
 					"purpose:functionality": {
 						"nextChangeAt": null,
-						"open": false,
-						"reasons": [
-							"objection-route-undelivered"
-						]
+						"open": true,
+						"reasons": []
 					},
 					"purpose:marketing": {
 						"nextChangeAt": null,
-						"open": false,
-						"reasons": [
-							"objection-route-undelivered"
-						]
+						"open": true,
+						"reasons": []
 					},
 					"purpose:necessary": {
 						"nextChangeAt": null,
-						"open": false,
-						"reasons": [
-							"objection-route-undelivered"
-						]
+						"open": true,
+						"reasons": []
 					}
 				},
 				"hold": null,
@@ -1795,10 +1787,8 @@
 					},
 					"purpose:analytics": {
 						"nextChangeAt": null,
-						"open": false,
-						"reasons": [
-							"objection-route-undelivered"
-						]
+						"open": true,
+						"reasons": []
 					},
 					"purpose:experience": {
 						"nextChangeAt": null,
@@ -1807,24 +1797,18 @@
 					},
 					"purpose:functionality": {
 						"nextChangeAt": null,
-						"open": false,
-						"reasons": [
-							"objection-route-undelivered"
-						]
+						"open": true,
+						"reasons": []
 					},
 					"purpose:marketing": {
 						"nextChangeAt": null,
-						"open": false,
-						"reasons": [
-							"objection-route-undelivered"
-						]
+						"open": true,
+						"reasons": []
 					},
 					"purpose:necessary": {
 						"nextChangeAt": null,
-						"open": false,
-						"reasons": [
-							"objection-route-undelivered"
-						]
+						"open": true,
+						"reasons": []
 					}
 				},
 				"hold": null,
@@ -3675,8 +3659,7 @@
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
-							"signal-active",
-							"objection-route-undelivered"
+							"signal-active"
 						]
 					},
 					"purpose:experience": {
@@ -3690,24 +3673,21 @@
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
-							"signal-active",
-							"objection-route-undelivered"
+							"signal-active"
 						]
 					},
 					"purpose:marketing": {
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
-							"signal-active",
-							"objection-route-undelivered"
+							"signal-active"
 						]
 					},
 					"purpose:necessary": {
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
-							"signal-active",
-							"objection-route-undelivered"
+							"signal-active"
 						]
 					}
 				},
@@ -4263,8 +4243,7 @@
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
-							"signal-active",
-							"objection-route-undelivered"
+							"signal-active"
 						]
 					},
 					"purpose:experience": {
@@ -4278,24 +4257,21 @@
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
-							"signal-active",
-							"objection-route-undelivered"
+							"signal-active"
 						]
 					},
 					"purpose:marketing": {
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
-							"signal-active",
-							"objection-route-undelivered"
+							"signal-active"
 						]
 					},
 					"purpose:necessary": {
 						"nextChangeAt": null,
 						"open": false,
 						"reasons": [
-							"signal-active",
-							"objection-route-undelivered"
+							"signal-active"
 						]
 					}
 				},

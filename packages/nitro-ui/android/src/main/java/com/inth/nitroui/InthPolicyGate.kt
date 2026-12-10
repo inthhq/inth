@@ -11,6 +11,7 @@ import com.inth.core.policies.CoverageKind
 import com.inth.core.policies.CoverageStatus
 import com.inth.core.policies.Deliveries
 import com.inth.core.policies.EdgeStyle
+import com.inth.core.policies.FirstLayer
 import com.inth.core.policies.GateInput
 import com.inth.core.policies.GateReason as CoreGateReason
 import com.inth.core.policies.GpcHandling
@@ -19,6 +20,7 @@ import com.inth.core.policies.GrantBy
 import com.inth.core.policies.NoticePlacement
 import com.inth.core.policies.NoticeVersion
 import com.inth.core.policies.Objection as CoreObjection
+import com.inth.core.policies.ObjectionPlacement
 import com.inth.core.policies.Purpose
 import com.inth.core.policies.Refusal as CoreRefusal
 import com.inth.core.policies.Requirement
@@ -110,6 +112,10 @@ private fun parseNoticePlacement(value: String): NoticePlacement =
 	parseWire(NoticePlacement.entries, { it.wire }, value, "notice placement")
 private fun parseVendorsMode(value: String): VendorsMode =
 	parseWire(VendorsMode.entries, { it.wire }, value, "vendors mode")
+private fun parseFirstLayer(value: String): FirstLayer =
+	parseWire(FirstLayer.entries, { it.wire }, value, "first layer floor")
+private fun parseObjectionPlacement(value: String): ObjectionPlacement =
+	parseWire(ObjectionPlacement.entries, { it.wire }, value, "objection placement")
 
 /**
  * The part of a contract-2 `ClientPolicy` (`ResolvedPolicy` without `explain`) that
@@ -173,6 +179,8 @@ class InthGatePolicy(
 		val noticeRepeat: List<String>?,
 		val invalidateGrantsBefore: Map<String, String>?,
 		val noticeAtCollection: Boolean?,
+		val firstLayerFloor: String? = null,
+		val objectionPlacement: String? = null,
 	)
 
 	internal enum class Granularity { PURPOSE, OPERATION }
@@ -245,6 +253,8 @@ class InthGatePolicy(
 				)
 			},
 			settings = ResolvedSettings(
+				firstLayerFloor = settings.firstLayerFloor?.let(::parseFirstLayer),
+				objectionPlacement = settings.objectionPlacement?.let(::parseObjectionPlacement),
 				vendors = settings.vendors?.let(::parseVendorsMode),
 				consentMax = settings.consentMax,
 				noticeRepeat = settings.noticeRepeat,
@@ -316,6 +326,8 @@ class InthGatePolicy(
 					Notice(it.string("id"), it.string("version"), it.string("placement"), it.string("scope"), it.strings("operations"))
 				},
 				settings = PolicySettings(
+					firstLayerFloor = settings.stringOrNull("firstLayerFloor"),
+					objectionPlacement = settings.stringOrNull("objectionPlacement"),
 					vendors = settings.stringOrNull("vendors"),
 					consentMax = settings.stringsOrNull("consentMax"),
 					noticeRepeat = settings.stringsOrNull("noticeRepeat"),

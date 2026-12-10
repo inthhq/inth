@@ -165,6 +165,18 @@ extension Policy {
         return settingsLinkShown(input.policy, link) && input.delivered.notices[link.version] != nil
     }
 
+    static func firstLayerRouteDelivered(_ input: Policy.GateInput, key: String) -> Bool {
+        if input.policy.settings.objectionPlacement == .firstLayer
+            || (input.policy.settings.firstLayerFloor ?? .none) == .none
+        {
+            return false
+        }
+        guard let notice = currentNotice(input, kind: .firstLayer, key: key) else {
+            return false
+        }
+        return input.delivered.notices[notice.version] != nil
+    }
+
     static func collectionNoticeDelivered(_ input: Policy.GateInput, key: String) -> Bool {
         if input.policy.settings.noticeAtCollection != true {
             return true
@@ -176,7 +188,9 @@ extension Policy {
     }
 
     private static func siteRouteDelivered(_ input: Policy.GateInput, key: String) -> Bool {
-        input.delivered.objectionRoutes.contains(key) || settingsLinkDelivered(input, key: key)
+        input.delivered.objectionRoutes.contains(key)
+            || settingsLinkDelivered(input, key: key)
+            || firstLayerRouteDelivered(input, key: key)
     }
 
     private static func routeDelivered(_ input: Policy.GateInput, _ op: Policy.ResolvedOperation) -> Bool {
@@ -191,7 +205,9 @@ extension Policy {
         if let link = currentNotice(input, kind: .settingsLink, key: op.key) {
             return every && site.contains { link.operations.contains($0.key) }
         }
-        return input.delivered.objectionRoutes.contains(op.key) || every
+        return input.delivered.objectionRoutes.contains(op.key)
+            || every
+            || (site.isEmpty && firstLayerRouteDelivered(input, key: op.key))
     }
 
     private static func objected(_ state: Policy.SessionState, _ op: Policy.ResolvedOperation) -> Bool {
