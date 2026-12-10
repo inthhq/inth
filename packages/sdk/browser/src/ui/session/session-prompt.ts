@@ -31,6 +31,7 @@ import { consentButton } from '../parts/consent-button';
 import { cx, el, icon } from '../parts/el';
 import type { PartChild, PartRef } from '../parts/el';
 import { renderLegalLinks } from '../render-legal-links';
+import { securedByFor } from '../secured-by';
 import {
 	actionGroups,
 	bound,
@@ -145,16 +146,18 @@ const buildBrandingTag = function buildBrandingTag(
 	if (!tag) {
 		return null;
 	}
+	// As on the live tag: translated words take their language's direction.
+	const securedBy = securedByFor(env.state.text.language);
 	return el(
 		'a',
 		{
 			class: [surfaceStyles.tag, styles.tag].filter(Boolean).join(' '),
-			dir: 'ltr',
+			dir: securedBy ? env.state.text.dir : 'ltr',
 			href: tag.href,
 			rel: 'noreferrer',
 			target: '_blank',
 		},
-		el('span', {}, 'Consent by'),
+		el('span', {}, securedBy ?? 'Consent by'),
 		drawBrandMark(tag.brand),
 		el(
 			'span',
