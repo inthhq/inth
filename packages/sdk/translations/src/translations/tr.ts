@@ -114,7 +114,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Rıza tercihleri, "euconsent-v2" adlı bir çerezde 13 ay boyunca saklanır. Tercihlerinizi güncellediğinizde saklama süresi yenilenebilir.',
+					'Rıza tercihleri, "euconsent-v2" adlı bir çerezde {days} gün boyunca saklanır. Tercihlerinizi güncellediğinizde saklama süresi yenilenebilir.',
 			},
 			purposeItem: {
 				examples: 'Örnekler',

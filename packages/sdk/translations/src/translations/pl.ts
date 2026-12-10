@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Preferencje dotyczące zgody są przechowywane w pliku cookie o nazwie „euconsent-v2” przez 13 miesięcy. Okres przechowywania może zostać odnowiony, gdy zaktualizujesz swoje preferencje.',
+					'Preferencje dotyczące zgody są przechowywane w pliku cookie o nazwie „euconsent-v2” przez {days} dni. Okres przechowywania może zostać odnowiony, gdy zaktualizujesz swoje preferencje.',
 			},
 			purposeItem: {
 				examples: 'Przykłady',

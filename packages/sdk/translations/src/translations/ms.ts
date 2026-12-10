@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Pilihan persetujuan disimpan dalam kuki bernama "euconsent-v2" selama 13 bulan. Tempoh penyimpanan mungkin dilanjutkan apabila anda mengemas kini pilihan anda.',
+					'Pilihan persetujuan disimpan dalam kuki bernama "euconsent-v2" selama {days} hari. Tempoh penyimpanan mungkin dilanjutkan apabila anda mengemas kini pilihan anda.',
 			},
 			purposeItem: {
 				examples: 'Contoh',

@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Le preferenze di consenso vengono memorizzate in un cookie denominato "euconsent-v2" per 13 mesi. La durata di memorizzazione può essere rinnovata quando aggiorni le tue preferenze.',
+					'Le preferenze di consenso vengono memorizzate in un cookie denominato "euconsent-v2" per {days} giorni. La durata di memorizzazione può essere rinnovata quando aggiorni le tue preferenze.',
 			},
 			purposeItem: {
 				examples: 'Esempi',

@@ -114,7 +114,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Preference glede soglasja so shranjene v piškotku z imenom "euconsent-v2" 13 mesecev. Obdobje hrambe se lahko obnovi, ko posodobite svoje preference.',
+					'Preference glede soglasja so shranjene v piškotku z imenom "euconsent-v2" {days} dni. Obdobje hrambe se lahko obnovi, ko posodobite svoje preference.',
 			},
 			purposeItem: {
 				examples: 'Primeri',

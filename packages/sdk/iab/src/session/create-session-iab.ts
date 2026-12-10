@@ -36,6 +36,7 @@ import type {
 } from '@inth/sdk-core/iab-support';
 import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import type { FSMSnapshot, StateScope } from '@inth/sdk-core/runtime/fsm';
+import { consentMaxDaysFromPolicy } from '@inth/sdk-core/session';
 import type { ConsentSession } from '@inth/sdk-core/session';
 import {
 	AD_TECH_PROVIDER_PURPOSES,
@@ -721,6 +722,7 @@ export const createSessionIAB = function createSessionIAB(
 			) as PublisherRestriction[])
 		: [];
 	let activeAdditionalConsent = options.additionalConsent;
+	let activeConsentMaxDays: number | undefined;
 
 	let baseGvl: GlobalVendorList | null = options.gvl ?? null;
 	let narrowedGvl: GlobalVendorList | null = null;
@@ -785,6 +787,7 @@ export const createSessionIAB = function createSessionIAB(
 		adTechProviders: undefined,
 		authority: null,
 		cmpId: activeCmpId || null,
+		consentMaxDays: undefined,
 		customVendors,
 		enabled: false,
 		gvl: null,
@@ -906,6 +909,7 @@ export const createSessionIAB = function createSessionIAB(
 			gdprApplies: applies,
 			getAddtlConsent: (tc) =>
 				tc && tc === confirmedTcString ? confirmedAddtlConsent : undefined,
+			getMaxAgeDays: () => consentMaxDaysFromPolicy(session?.policy),
 			gvl,
 			publisherCountryCode: activePublisherCountryCode,
 		};
@@ -1028,6 +1032,7 @@ export const createSessionIAB = function createSessionIAB(
 			adTechProviders,
 			askAgain: false,
 			cmpId: activeCmpId,
+			consentMaxDays: activeConsentMaxDays,
 			enabled: true,
 			gvl,
 			publisherRestrictions: activeRestrictions,
@@ -1117,6 +1122,7 @@ export const createSessionIAB = function createSessionIAB(
 				adTechProviders,
 				askAgain: false,
 				cmpId: activeCmpId,
+				consentMaxDays: activeConsentMaxDays,
 				enabled: true,
 				gvl,
 				publisherRestrictions: activeRestrictions,
@@ -1186,10 +1192,12 @@ export const createSessionIAB = function createSessionIAB(
 		confirmed = null;
 		confirmedTcString = '';
 		confirmedAddtlConsent = undefined;
+		activeConsentMaxDays = undefined;
 		unregisterVendorCheck?.();
 		unregisterVendorCheck = null;
 		patchStore({
 			cmpId: activeCmpId || null,
+			consentMaxDays: undefined,
 			enabled: false,
 			gvl: null,
 			tcString: null,
@@ -1219,7 +1227,8 @@ export const createSessionIAB = function createSessionIAB(
 		const stored = current.adapterRecords['iab-tcf'];
 		const missingStanding =
 			!stored?.output && hasStandingNonNecessaryConsent(current) ? '1' : '0';
-		return `${adapter ? JSON.stringify(adapter) : 'none'}|${stored?.output ?? ''}|${stored?.nativeInput ?? ''}|${missingStanding}|${gatesSignature(current)}`;
+		const consentMax = current.policy?.settings.consentMax?.join(',') ?? '';
+		return `${adapter ? JSON.stringify(adapter) : 'none'}|${stored?.output ?? ''}|${stored?.nativeInput ?? ''}|${missingStanding}|${consentMax}|${gatesSignature(current)}`;
 	};
 
 	/** Drops the declared custom vendors whose id a listed vendor uses. */
@@ -1288,6 +1297,11 @@ export const createSessionIAB = function createSessionIAB(
 		const stored = current.adapterRecords['iab-tcf'];
 		const sig = syncSignature(current, adapter);
 		if (settled && sig === lastSyncKey) {
+			const nextMaxDays = consentMaxDaysFromPolicy(current.policy);
+			if (nextMaxDays !== activeConsentMaxDays) {
+				activeConsentMaxDays = nextMaxDays;
+				patchStore({ consentMaxDays: activeConsentMaxDays });
+			}
 			publishDisplayStatus();
 			send({ run, type: tcfAdapter ? 'synced' : 'outside' });
 			return;
@@ -1301,6 +1315,7 @@ export const createSessionIAB = function createSessionIAB(
 		}
 
 		applyAdapterConfig(adapter);
+		activeConsentMaxDays = consentMaxDaysFromPolicy(current.policy);
 		let gvl: GlobalVendorList | null;
 		try {
 			gvl = await loadSyncAssets(scope);

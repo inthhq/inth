@@ -220,3 +220,4 @@ export {
 	type OptBackInRefusal,
 	type OptBackInRefusalInput,
 } from './opt-back-in-refusal';
+export { consentMaxDaysFromPolicy } from './consent-max-days';

@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Samtykkepreferanser lagres i en informasjonskapsel kalt "euconsent-v2" i 13 måneder. Lagringsperioden kan fornyes når du oppdaterer preferansene dine.',
+					'Samtykkepreferanser lagres i en informasjonskapsel kalt "euconsent-v2" i {days} dager. Lagringsperioden kan fornyes når du oppdaterer preferansene dine.',
 			},
 			purposeItem: {
 				examples: 'Eksempler',

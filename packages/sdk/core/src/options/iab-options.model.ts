@@ -73,6 +73,16 @@ export interface CMPApiConfig {
 	 * published or saved, so `addtlConsent` always travels with its TC string.
 	 */
 	getAddtlConsent?: (tcString: string) => string | undefined;
+	/**
+	 * Maximum cookie lifetime in days for `euconsent-v2` and `addtl_consent`,
+	 * capped at the 395-day fallback when unset.
+	 */
+	maxAgeDays?: number;
+	/**
+	 * Live provider for `maxAgeDays` when the resolved policy can change
+	 * without replacing the CMP API. Takes precedence over `maxAgeDays`.
+	 */
+	getMaxAgeDays?: () => number | undefined;
 }
 
 /**
@@ -96,7 +106,7 @@ export interface CMPApi {
 	) => void;
 	setDisplayStatus: (status: 'visible' | 'hidden' | 'disabled') => void;
 	loadFromStorage: () => string | null;
-	saveToStorage: (tcString: string) => void;
+	saveToStorage: (tcString: string, maxAgeDays?: number) => void;
 	getTcString: () => string;
 	destroy: () => void;
 }

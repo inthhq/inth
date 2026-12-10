@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Las preferencias de consentimiento se almacenan en una cookie llamada "euconsent-v2" durante 13 meses. La duración del almacenamiento puede renovarse cuando actualices tus preferencias.',
+					'Las preferencias de consentimiento se almacenan en una cookie llamada "euconsent-v2" durante {days} días. La duración del almacenamiento puede renovarse cuando actualices tus preferencias.',
 			},
 			purposeItem: {
 				examples: 'Ejemplos',

@@ -114,7 +114,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'تُخزَّن تفضيلات الموافقة في ملف تعريف ارتباط باسم "euconsent-v2" لمدة 13 شهرًا. وقد تتجدد مدة التخزين عند تحديث تفضيلاتك.',
+					'تُخزَّن تفضيلات الموافقة في ملف تعريف ارتباط باسم "euconsent-v2" لمدة {days} يومًا. وقد تتجدد مدة التخزين عند تحديث تفضيلاتك.',
 			},
 			purposeItem: {
 				examples: 'أمثلة',

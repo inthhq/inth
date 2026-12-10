@@ -114,7 +114,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Suostumusasetukset tallennetaan evästeeseen nimeltä "euconsent-v2" 13 kuukaudeksi. Säilytysaika voi alkaa alusta, kun päivität asetuksiasi.',
+					'Suostumusasetukset tallennetaan evästeeseen nimeltä "euconsent-v2" {days} päiväksi. Säilytysaika voi alkaa alusta, kun päivität asetuksiasi.',
 			},
 			purposeItem: {
 				examples: 'Esimerkit',

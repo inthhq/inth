@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Samtyckesinställningar lagras i en cookie med namnet "euconsent-v2" i 13 månader. Lagringstiden kan förnyas när du uppdaterar dina inställningar.',
+					'Samtyckesinställningar lagras i en cookie med namnet "euconsent-v2" i {days} dagar. Lagringstiden kan förnyas när du uppdaterar dina inställningar.',
 			},
 			purposeItem: {
 				examples: 'Exempel',

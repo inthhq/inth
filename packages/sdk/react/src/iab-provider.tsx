@@ -8,7 +8,10 @@ import type {
 } from '@inth/sdk/engine';
 import { createSessionIAB } from '@inth/sdk/iab';
 import type { CreateSessionIABOptions, IABHandle } from '@inth/sdk/iab';
-import { openBannerWhenIABAsksAgain } from '@inth/sdk/session';
+import {
+	consentMaxDaysFromPolicy,
+	openBannerWhenIABAsksAgain,
+} from '@inth/sdk/session';
 import {
 	useCallback,
 	useContext,
@@ -315,6 +318,7 @@ const buildFallbackIABState = (
 		adTechProviders: undefined,
 		authority: null,
 		cmpId,
+		consentMaxDays: consentMaxDaysFromPolicy(snapshot.policy),
 		customVendors: iabContext.customVendors ?? EMPTY_CUSTOM_VENDORS,
 		enabled: !disabled,
 		gvl,
@@ -348,7 +352,8 @@ const sameIABState = (
 	prev.specialFeatureOptIns === next.specialFeatureOptIns &&
 	prev.adTechProviders === next.adTechProviders &&
 	prev.adTechProviderConsents === next.adTechProviderConsents &&
-	prev.askAgain === next.askAgain;
+	prev.askAgain === next.askAgain &&
+	prev.consentMaxDays === next.consentMaxDays;
 
 export const useIAB = function useIAB(): ReactIABState | null {
 	const kernel = useContext(KernelContext);

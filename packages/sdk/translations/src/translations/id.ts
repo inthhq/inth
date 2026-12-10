@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Preferensi persetujuan disimpan dalam cookie bernama "euconsent-v2" selama 13 bulan. Masa penyimpanan tersebut dapat dimulai ulang saat Anda memperbarui preferensi Anda.',
+					'Preferensi persetujuan disimpan dalam cookie bernama "euconsent-v2" selama {days} hari. Masa penyimpanan tersebut dapat dimulai ulang saat Anda memperbarui preferensi Anda.',
 			},
 			purposeItem: {
 				examples: 'Contoh',

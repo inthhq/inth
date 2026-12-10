@@ -114,7 +114,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Consent preferences are stored in a cookie named "euconsent-v2" for 13 months. The storage duration may be refreshed when you update your preferences.',
+					'Consent preferences are stored in a cookie named "euconsent-v2" for {days} days. The storage duration may be refreshed when you update your preferences.',
 			},
 			purposeItem: {
 				examples: 'Examples',

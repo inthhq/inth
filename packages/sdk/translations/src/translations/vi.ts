@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Tùy chọn đồng ý được lưu trong cookie có tên "euconsent-v2" trong 13 tháng. Thời hạn lưu trữ có thể được gia hạn khi bạn cập nhật tùy chọn của mình.',
+					'Tùy chọn đồng ý được lưu trong cookie có tên "euconsent-v2" trong {days} ngày. Thời hạn lưu trữ có thể được gia hạn khi bạn cập nhật tùy chọn của mình.',
 			},
 			purposeItem: {
 				examples: 'Ví dụ',

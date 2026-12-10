@@ -117,7 +117,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Preferințele de consimțământ sunt stocate într-un cookie numit „euconsent-v2” timp de 13 luni. Durata de stocare poate fi reînnoită atunci când îți actualizezi preferințele.',
+					'Preferințele de consimțământ sunt stocate într-un cookie numit „euconsent-v2” timp de {days} de zile. Durata de stocare poate fi reînnoită atunci când îți actualizezi preferințele.',
 			},
 			purposeItem: {
 				examples: 'Exemple',

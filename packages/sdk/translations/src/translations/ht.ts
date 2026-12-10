@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Nou estoke preferans konsantman ou yo nan yon cookie ki rele "euconsent-v2" pandan 13 mwa. Dire estokaj la ka rekòmanse lè ou mete preferans ou yo ajou.',
+					'Nou estoke preferans konsantman ou yo nan yon cookie ki rele "euconsent-v2" pandan {days} jou. Dire estokaj la ka rekòmanse lè ou mete preferans ou yo ajou.',
 			},
 			purposeItem: {
 				examples: 'Egzanp',

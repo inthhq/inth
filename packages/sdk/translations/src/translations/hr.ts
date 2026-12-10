@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Postavke privole pohranjuju se u kolačiću pod nazivom "euconsent-v2" tijekom 13 mjeseci. Trajanje pohrane može se obnoviti kada ažurirate svoje postavke.',
+					'Postavke privole pohranjuju se u kolačiću pod nazivom "euconsent-v2" tijekom {days} dana. Trajanje pohrane može se obnoviti kada ažurirate svoje postavke.',
 			},
 			purposeItem: {
 				examples: 'Primjeri',

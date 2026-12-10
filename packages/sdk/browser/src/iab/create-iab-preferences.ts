@@ -2,6 +2,7 @@ import type { ConsentSnapshot } from '@inth/sdk-core';
 import {
 	applyPublisherRestrictionsToGVL,
 	countIABPartners,
+	formatIABConsentStorage,
 	isLegitimateInterestAllowed,
 	permittedLegitimateInterestPurposes,
 	resolveIABDialogDisplayModel,
@@ -399,13 +400,28 @@ export const createIABPreferences = (
 				)
 			);
 		}
-		purposes.append(
-			h(
+		const storageTemplate = t.preferenceCenter.footer?.consentStorage;
+		const storageNotice = formatIABConsentStorage(
+			storageTemplate,
+			iabOf(current)?.consentMaxDays
+		);
+		if (storageNotice) {
+			const storageEl = h(
 				'p',
 				{ class: css(styles.consentNotice) },
-				t.preferenceCenter.footer.consentStorage
-			)
-		);
+				storageNotice
+			);
+			purposes.append(storageEl);
+			purposeUpdates.push((value) => {
+				const nextText = formatIABConsentStorage(
+					storageTemplate,
+					iabOf(value)?.consentMaxDays
+				);
+				if (nextText !== undefined && storageEl.textContent !== nextText) {
+					storageEl.textContent = nextText;
+				}
+			});
+		}
 		collect = updates;
 	};
 	renderPurposes(snapshot);

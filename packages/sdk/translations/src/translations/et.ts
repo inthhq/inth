@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Nõusoleku eelistused salvestatakse küpsisesse nimega "euconsent-v2" 13 kuuks. Salvestusaeg võib teie eelistuste uuendamisel uuesti alata.',
+					'Nõusoleku eelistused salvestatakse küpsisesse nimega "euconsent-v2" {days} päevaks. Salvestusaeg võib teie eelistuste uuendamisel uuesti alata.',
 			},
 			purposeItem: {
 				examples: 'Näited',
