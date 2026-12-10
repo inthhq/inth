@@ -35,6 +35,7 @@ export const init = function init(
 export {
 	ACTION_ATTRIBUTE,
 	PREFERENCES_HASH,
+	PRIVACY_CHOICES_ATTRIBUTE,
 } from './create-consent-client-with';
 export type { PageAction } from './create-consent-client-with';
 export {

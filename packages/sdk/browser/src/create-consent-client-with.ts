@@ -56,7 +56,11 @@ import type {
 import type { PublishDevToolsLauncher } from './create-browser-dev-tools';
 import { createDeferred } from './create-deferred';
 import { createBrowserRuntime } from './create-runtime';
-import { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './page-actions.model';
+import {
+	ACTION_ATTRIBUTE,
+	PREFERENCES_HASH,
+	PRIVACY_CHOICES_ATTRIBUTE,
+} from './page-actions.model';
 import type { BrowserManifestMode } from './transports/manifest';
 import { mountClientSessionUI, sessionOf } from './ui/mount-client-session-ui';
 import type {
@@ -65,7 +69,11 @@ import type {
 	SessionUILoader,
 } from './ui/mount-client-session-ui';
 
-export { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './page-actions.model';
+export {
+	ACTION_ATTRIBUTE,
+	PREFERENCES_HASH,
+	PRIVACY_CHOICES_ATTRIBUTE,
+} from './page-actions.model';
 
 /** Values `data-inth-action` accepts. */
 export type PageAction =
@@ -171,6 +179,10 @@ const resolvePageAction = function resolvePageAction(
 	target: EventTarget | null
 ): PageAction | null {
 	if (!(target instanceof Element)) {
+		return null;
+	}
+	const privacyLink = target.closest(`[${PRIVACY_CHOICES_ATTRIBUTE}]`);
+	if (privacyLink?.hasAttribute('data-inth-rights')) {
 		return null;
 	}
 	const actionElement = target.closest(`[${ACTION_ATTRIBUTE}]`);

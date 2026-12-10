@@ -7,11 +7,12 @@ import { publishDevToolsLauncher } from '@inth/sdk-ui/utils/devtools-launcher';
 
 import { autoInit, installGlobal } from '../create-global-with';
 import { createTestingGlobal } from '../testing-global';
-import { mountSessionUI } from '../ui/session-ui';
+import { attachPrivacyChoicesLinks, mountSessionUI } from '../ui/session-ui';
 
 const api = installGlobal(
 	createTestingGlobal({
-		loadSessionUI: () => Promise.resolve({ mountSessionUI }),
+		loadSessionUI: () =>
+			Promise.resolve({ attachPrivacyChoicesLinks, mountSessionUI }),
 		publishDevToolsLauncher,
 	})
 );

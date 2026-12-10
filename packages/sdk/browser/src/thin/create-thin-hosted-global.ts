@@ -37,7 +37,11 @@ import { createDeferred } from '../create-deferred';
 import type { GlobalApiBase, QueuedCall } from '../create-global-with';
 import type { HostedGlobalApi } from '../create-hosted-global';
 import { GLOBAL_NAME } from '../global-name';
-import { ACTION_ATTRIBUTE, PREFERENCES_HASH } from '../page-actions.model';
+import {
+	ACTION_ATTRIBUTE,
+	PREFERENCES_HASH,
+	PRIVACY_CHOICES_ATTRIBUTE,
+} from '../page-actions.model';
 import {
 	MANUAL_ATTRIBUTE,
 	mergeClientOptions,
@@ -652,6 +656,23 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 		updateSnapshot(matched);
 		settleReady(matched);
 		void mountBannerWithContainer(initPayload);
+		const checkDeclarativePrivacyLinks = (): void => {
+			if (
+				!(disposed || realApi) &&
+				document.querySelector(`[${PRIVACY_CHOICES_ATTRIBUTE}]`)
+			) {
+				void upgradeToEngine();
+			}
+		};
+		if (document.readyState === 'loading') {
+			document.addEventListener(
+				'DOMContentLoaded',
+				checkDeclarativePrivacyLinks,
+				{ once: true }
+			);
+		} else {
+			checkDeclarativePrivacyLinks();
+		}
 	};
 
 	const acceptAll = async (): Promise<SaveResult> => {
@@ -693,6 +714,11 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 		const onClick = (event: MouseEvent): void => {
 			const { target } = event;
 			if (!(target instanceof Element)) {
+				return;
+			}
+			if (target.closest(`[${PRIVACY_CHOICES_ATTRIBUTE}]`)) {
+				event.preventDefault();
+				openDialog();
 				return;
 			}
 			const actionEl = target.closest(`[${ACTION_ATTRIBUTE}]`);

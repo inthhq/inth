@@ -1,60 +1,45 @@
 ---
 title: Preferences link
-description: "Reopen Inth privacy settings on a plain HTML site from any footer or CMS menu link to #inth-preferences."
+description: Add a region-aware footer privacy link with data-inth-privacy-choices or a static #inth-preferences link on any plain HTML site.
 group: frameworks
 ---
 
-Let visitors reopen the preference dialog from any footer link, CMS menu item,
-or page builder without writing JavaScript by linking to `#inth-preferences`.
+Add a persistent footer link that adapts its label, icon, and click behavior to each visitor's region without writing JavaScript, or fall back to a plain `#inth-preferences` anchor in CMS menus that strip custom attributes.
 
-## Add a privacy settings link
+## Add a region-aware privacy link
 
-Point an anchor's `href` to `#inth-preferences`:
+Add `data-inth-privacy-choices` to a `#inth-preferences` link in your shared footer:
+
+```html title="index.html"
+<a href="#inth-preferences" data-inth-privacy-choices>Your Privacy Choices</a>
+```
+
+Inth keeps your element's tag (`<a>` or `<button>`) and CSS classes while updating the link automatically once the visitor's policy resolves:
+
+- **California and US opt-out policies:** Rewrites the label to the active opt-out right title (such as **Do Not Sell or Share My Personal Information**), appends the California Privacy Protection Agency opt-out icon, exercises the opt-out on click without opening the dialog, and renders **Request honored** beside the link.
+- **EU, UK, and other regions:** Shows **Your Privacy Choices** (translated to the visitor's active language) with the [choicemark](https://choicemark.org) icon before the label, and opens the preference dialog on click.
+- **External consent sources:** Hides the element while an external consent source owns consent.
+- **Custom icon styling:** Add `data-inth-no-style` to omit inline icon dimensions and classes so your own stylesheet controls icon sizing.
+- **Dynamic DOM updates:** Links inserted after page load bind automatically.
+
+## Use a static `#inth-preferences` link
+
+If your CMS menu editor strips `data-inth-*` attributes, link directly to `#inth-preferences`:
 
 <include src="../../../shared/examples/html/preferences-link.mdx" />
 
-Add it to the shared footer or legal menu rendered on every page. Because it
-uses a plain URL fragment, it works inside CMS menu editors where you cannot
-set `data-inth-*` attributes.
-
-## How the link behaves
-
-- Inth matches any `a[href]` ending in `#inth-preferences`. A path such as
-  `/about#inth-preferences` also opens the dialog on the current page without
-  navigating.
-- Clicking opens the dialog without saving, and calls `preventDefault()` so
-  the URL and scroll position do not change.
-- Links inserted after page load work through document-level click
-  delegation.
-- Loading a URL that already contains `#inth-preferences` does not open the
-  dialog; only clicks do.
-
-You can also use `<button data-inth-action="customize">`; see
-[action buttons](/docs/frameworks/html/components/action-buttons).
-
-## Word the link for your visitors
-
-Use "Privacy settings" or "Cookie settings" for a link that opens the
-preference dialog. For a US state privacy opt-out link, add
-`data-inth-action="opt-out"`. Under an opt-out policy, its action follows
-`presentation.optOutLink` (`data-opt-out-link`): with `'do-not-sell'` ("Do Not
-Sell or Share My Personal Information"), one click records the opt-out and
-opens the confirmation view; with `'privacy-choices'` ("Your Privacy Choices")
-or `'california-privacy-choices'` ("Your California Privacy Choices"), a click
-opens the preference dialog and records nothing. See
-[action buttons](/docs/frameworks/html/components/action-buttons). Inth does
-not rewrite your link text by region.
+- Inth matches any `a[href]` ending in `#inth-preferences` (including paths such as `/about#inth-preferences`) and calls `preventDefault()` so the URL and scroll position stay unchanged.
+- Clicking opens the preference dialog without saving. Loading a URL that already contains `#inth-preferences` does not open the dialog; only clicks do.
+- Without `data-inth-privacy-choices`, Inth keeps your link text as written. Use "Privacy settings" or "Cookie settings" for a dialog link, or add `data-inth-action="opt-out"` for a static US opt-out control (its click behavior follows `data-opt-out-link`; see [action buttons](/docs/frameworks/html/components/action-buttons)).
 
 <include src="../../../shared/privacy-choices-link.mdx" />
 
 ## When the dialog is off
 
-With `ui: { dialog: false }` or `inth.headless.js`, clicking the link emits
-`'dialog'` on the `ui` event without rendering stock UI. Render your own
-dialog in response; see [headless](/docs/frameworks/html/headless).
+With `ui: { dialog: false }` or `inth.headless.js`, clicking a `#inth-preferences` link emits `'dialog'` on the `ui` event without rendering stock UI. Render your own dialog in response; see [headless](/docs/frameworks/html/headless).
 
 ## Check it works
 
-1. Click the link on any page. The dialog opens and the URL stays unchanged.
-2. Change a category and save. The dialog closes.
-3. Verify the link works across every page template on your site.
+1. Open your site under an EU opt-in policy and inspect the footer link. Confirm it shows the choicemark icon beside **Your Privacy Choices** and clicking opens Privacy settings without changing the URL.
+2. Open the same page under a California opt-out policy. Confirm the same element updates to **Do Not Sell or Share My Personal Information** with the CPPA opt-out icon, and clicking displays **Request honored** beside the link.
+3. Check every page template (home, blog, product) to confirm the shared footer renders the link everywhere.

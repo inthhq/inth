@@ -17,7 +17,9 @@ import type {
 	ConsentUIHandle,
 	ConsentUIOptions,
 } from '../consent-client.model';
+import { PRIVACY_CHOICES_ATTRIBUTE } from '../page-actions.model';
 import type {
+	attachPrivacyChoicesLinks,
 	mountSessionUI,
 	SessionUIHandle,
 	SessionUIOptions,
@@ -26,6 +28,7 @@ import type {
 
 /** Loads the module that exports `mountSessionUI`. @internal */
 export type SessionUILoader = (options?: { nonce?: string }) => Promise<{
+	attachPrivacyChoicesLinks?: typeof attachPrivacyChoicesLinks;
 	mountSessionUI: typeof mountSessionUI;
 }>;
 
@@ -332,6 +335,17 @@ export const mountClientSessionUI = function mountClientSessionUI(
 	/** Page actions made before the UI mounted, replayed in order once it does. */
 	const pendingActions: PendingAction[] = [];
 	let fallbackHost: HTMLElement | null = null;
+	let detachPrivacyLinks: (() => void) | null = null;
+	let privacyLinkWatcher: MutationObserver | null = null;
+
+	const stopPrivacyLinkWatcher = (): void => {
+		privacyLinkWatcher?.disconnect();
+		privacyLinkWatcher = null;
+	};
+
+	const hasDeclarativePrivacyLink = (): boolean =>
+		typeof document !== 'undefined' &&
+		document.querySelector(`[${PRIVACY_CHOICES_ATTRIBUTE}]`) !== null;
 
 	const getFallbackHost = (): HTMLElement => {
 		fallbackHost ??= document.createElement('div');
@@ -344,7 +358,10 @@ export const mountClientSessionUI = function mountClientSessionUI(
 
 	const mountLoaded = function mountLoaded(
 		session: ConsentSession,
-		mod: { mountSessionUI: typeof mountSessionUI }
+		mod: {
+			attachPrivacyChoicesLinks?: typeof attachPrivacyChoicesLinks;
+			mountSessionUI: typeof mountSessionUI;
+		}
 	): void {
 		let buffering = true;
 		let bufferedUI: 'none' | 'banner' | 'dialog' | null = null;
@@ -376,6 +393,9 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			handle.destroy();
 			return;
 		}
+		stopPrivacyLinkWatcher();
+		detachPrivacyLinks?.();
+		detachPrivacyLinks = mod.attachPrivacyChoicesLinks?.(client) ?? null;
 		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
 		runner.send({ handle, type: 'loaded' });
 		for (const action of pendingActions.splice(0)) {
@@ -420,7 +440,10 @@ export const mountClientSessionUI = function mountClientSessionUI(
 				);
 			}, UI_LOAD_TIMEOUT_MS);
 			const load = async (): Promise<void> => {
-				let mod: { mountSessionUI: typeof mountSessionUI };
+				let mod: {
+					attachPrivacyChoicesLinks?: typeof attachPrivacyChoicesLinks;
+					mountSessionUI: typeof mountSessionUI;
+				};
 				try {
 					mod = await loadSessionUI({ nonce: client.options.nonce });
 				} catch (error) {
@@ -456,8 +479,9 @@ export const mountClientSessionUI = function mountClientSessionUI(
 		return (
 			snapshot.externalPermissions === undefined &&
 			session.envelope !== null &&
-			session.envelope.firstLayer !== null &&
-			session.envelope.firstLayer !== 'none'
+			((session.envelope.firstLayer !== null &&
+				session.envelope.firstLayer !== 'none') ||
+				hasDeclarativePrivacyLink())
 		);
 	};
 
@@ -468,6 +492,7 @@ export const mountClientSessionUI = function mountClientSessionUI(
 		}
 		const session = sessionOf(client.kernel);
 		if (session && sessionNeedsUI(session)) {
+			stopPrivacyLinkWatcher();
 			runner.send({ session, type: 'session' });
 		}
 	};
@@ -497,6 +522,23 @@ export const mountClientSessionUI = function mountClientSessionUI(
 	warnIgnoredUIOptions(client, uiOptions);
 
 	const unsubscribe = client.subscribe(findSession);
+	if (
+		typeof MutationObserver !== 'undefined' &&
+		typeof document !== 'undefined' &&
+		document.documentElement
+	) {
+		privacyLinkWatcher = new MutationObserver(() => {
+			if (hasDeclarativePrivacyLink()) {
+				findSession();
+			}
+		});
+		privacyLinkWatcher.observe(document.documentElement, {
+			attributeFilter: [PRIVACY_CHOICES_ATTRIBUTE],
+			attributes: true,
+			childList: true,
+			subtree: true,
+		});
+	}
 	findSession();
 
 	return {
@@ -523,6 +565,9 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			const current = mounted();
 			runner.send({ type: 'destroy' });
 			pendingActions.length = 0;
+			stopPrivacyLinkWatcher();
+			detachPrivacyLinks?.();
+			detachPrivacyLinks = null;
 			unsubscribe();
 			current?.destroy();
 			hooks.onDestroy?.();

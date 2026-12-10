@@ -114,8 +114,9 @@ Place these on the `inth.devtools.js` tag:
 
 | Markup | What it does | Page |
 | --- | --- | --- |
+| `<a href="#inth-preferences" data-inth-privacy-choices>` | Region-aware footer privacy link: updates label, CPPA or choicemark icon, and click behavior per policy (`data-inth-no-style` leaves the icon unsized). | [Preferences link](/docs/frameworks/html/components/preferences-link) |
 | `data-inth-action="accept"`, `"reject"`, `"customize"`, `"opt-out"`, `"dismiss"`, `"banner"` or `"close"` | Runs the action on click. | [Action buttons](/docs/frameworks/html/components/action-buttons) |
-| Link whose `href` ends in `#inth-preferences` | Opens the preference dialog on click. | [Preferences link](/docs/frameworks/html/components/preferences-link) |
+| Link whose `href` ends in `#inth-preferences` | Opens the preference dialog on click without rewriting text. | [Preferences link](/docs/frameworks/html/components/preferences-link) |
 | `<script type="text/plain" data-inth-category="...">` | Runs the script once allowed (`data-inth-vendor` adds a vendor gate). | [Gated scripts](/docs/frameworks/html/components/gated-script) |
 | `<iframe data-src="..." data-category="...">` | Sets `src` once allowed (`data-vendor` adds a vendor gate). | [Embeds](/docs/frameworks/html/embeds) |
 
@@ -125,6 +126,8 @@ Inth sets these read-only attributes for CSS and testing:
 | --- | --- | --- |
 | `data-inth-activated` | Gated `<script>` | `true` once run, `invalid` for unknown category, `untrusted` for missing nonce. |
 | `data-inth-paused` | Gated `<iframe>` | Inth stripped an initial `src`. |
+| `data-inth-rights` | `[data-inth-privacy-choices]` element | Space-separated right IDs active under the resolved policy. |
+| `data-opt-out-variant` | `[data-inth-privacy-choices]` element | Active privacy choices link variant (`privacy-choices`). |
 | `data-inth-ui` | UI host `<div>` | Container for the banner, dialog and policy links. |
 | `data-testid` | Stock UI elements | Stable selectors for CSS and tests. |
 

@@ -17,6 +17,7 @@ import { PRIVACY_CHOICES_ICON } from '@inth/sdk-ui/utils/privacy-choices-icon';
 
 import type { ConsentClient } from '../consent-client.model';
 import { classes } from '../generated/styles';
+import { PRIVACY_CHOICES_ATTRIBUTE } from '../page-actions.model';
 import { createOptOutIcon } from './create-opt-out-icon';
 import { createPrivacyChoicesIcon } from './create-privacy-choices-icon';
 import { sessionOf } from './mount-client-session-ui';
@@ -37,11 +38,13 @@ export interface PrivacyChoicesLinkOptions {
 }
 
 /** A mounted "Your Privacy Choices" link. */
-export interface PrivacyChoicesLinkHandle {
-	/** The button. Place it in the page, for example in the footer. */
-	readonly element: HTMLButtonElement;
+export interface PrivacyChoicesLinkHandle<
+	ElementType extends HTMLElement = HTMLButtonElement,
+> {
+	/** The interactive element placed in the page, for example in the footer. */
+	readonly element: ElementType;
 	/**
-	 * Stop following the client. The button stays where it was placed; the
+	 * Stop following the client. The element stays where it was placed; the
 	 * status after it is removed.
 	 */
 	destroy: () => void;
@@ -72,38 +75,29 @@ const pressOnSession = function pressOnSession(
 };
 
 /**
- * A "Your Privacy Choices" button for the page's footer.
- *
- * When it shows a right's title, such as California's "Do Not Sell or
- * Share My Personal Information", a click exercises that right as the
- * persistent link does, and the right's status shows after the button.
- * Otherwise a click opens the preference dialog.
- *
- * Hidden before a policy resolves or while an external consent source owns
- * consent. Shows the CPPA opt-out icon when a right asks for it, and the
- * choicemark (https://choicemark.org) otherwise.
- *
- * @example
- * ```ts
- * const link = createPrivacyChoicesLink(inth);
- * document.querySelector('footer')?.append(link.element);
- * ```
+ * Bind an existing element (such as `<a href="#inth-preferences" data-inth-privacy-choices>`)
+ * so its label, icon, click action, and exercised status follow the active policy.
  */
-export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
+export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
+	ElementType extends HTMLElement,
+>(
 	client: ConsentClient,
+	element: ElementType,
 	options: PrivacyChoicesLinkOptions = {}
-): PrivacyChoicesLinkHandle {
-	const element = document.createElement('button');
-	element.type = 'button';
-	element.setAttribute('data-testid', 'privacy-choices-link');
+): PrivacyChoicesLinkHandle<ElementType> {
+	if (!element.hasAttribute('data-testid')) {
+		element.setAttribute('data-testid', 'privacy-choices-link');
+	}
 	if (options.className) {
 		element.className = options.className;
 	}
+	const noStyle =
+		options.noStyle === true || element.hasAttribute('data-inth-no-style');
 	const status = document.createElement('output');
 	status.setAttribute('data-testid', 'privacy-choices-link-status');
-	/** Whether the right's status should show after the button. */
+	/** Whether the right's status should show after the element. */
 	let showStatus = false;
-	/** Waits for the page to place the button, so the status can follow it. */
+	/** Waits for the page to place the element, so the status can follow it. */
 	let placement: MutationObserver | null = null;
 	const stopWaiting = function stopWaiting(): void {
 		placement?.disconnect();
@@ -130,9 +124,10 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 			placement.observe(document, { childList: true, subtree: true });
 		}
 	};
-	/** The right link whose title the button shows, which a click presses. */
+	/** The right link whose title the element shows, which a click presses. */
 	let pressedRight: string | null = null;
-	element.addEventListener('click', () => {
+	const onClick = (event: MouseEvent): void => {
+		event.preventDefault();
 		const ui = client.ui as ClientSessionUIHandle | null;
 		if (
 			pressedRight &&
@@ -143,7 +138,8 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 			return;
 		}
 		client.openDialog();
-	});
+	};
+	element.addEventListener('click', onClick);
 
 	let rendered: string | null = null;
 	// oxlint-disable-next-line complexity -- Straightforward state-to-DOM projection.
@@ -221,13 +217,11 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 		// California's opt-out icon follows the label where a right asks for
 		// it; everywhere else the choicemark leads it.
 		const icon = hasIcon
-			? createOptOutIcon(
-					options.noStyle ? undefined : classes.legalLinks.optOutIcon
-				)
+			? createOptOutIcon(noStyle ? undefined : classes.legalLinks.optOutIcon)
 			: createPrivacyChoicesIcon(
-					options.noStyle ? undefined : classes.legalLinks.privacyChoicesIcon
+					noStyle ? undefined : classes.legalLinks.privacyChoicesIcon
 				);
-		if (!options.noStyle) {
+		if (!noStyle) {
 			const [, , width = 1, height = 1] = (
 				hasIcon ? CPPA_OPT_OUT_ICON : PRIVACY_CHOICES_ICON
 			).viewBox
@@ -258,9 +252,90 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 	return {
 		destroy() {
 			unsubscribe();
+			element.removeEventListener('click', onClick);
 			stopWaiting();
 			status.remove();
 		},
 		element,
+	};
+};
+
+/**
+ * A "Your Privacy Choices" button for the page's footer.
+ *
+ * When it shows a right's title, such as California's "Do Not Sell or
+ * Share My Personal Information", a click exercises that right as the
+ * persistent link does, and the right's status shows after the button.
+ * Otherwise a click opens the preference dialog.
+ *
+ * Hidden before a policy resolves or while an external consent source owns
+ * consent. Shows the CPPA opt-out icon when a right asks for it, and the
+ * choicemark (https://choicemark.org) otherwise.
+ *
+ * @example
+ * ```ts
+ * const link = createPrivacyChoicesLink(inth);
+ * document.querySelector('footer')?.append(link.element);
+ * ```
+ */
+export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
+	client: ConsentClient,
+	options: PrivacyChoicesLinkOptions = {}
+): PrivacyChoicesLinkHandle {
+	const element = document.createElement('button');
+	element.type = 'button';
+	return bindPrivacyChoicesLink(client, element, options);
+};
+
+/**
+ * Automatically bind every `[data-inth-privacy-choices]` element in the document
+ * and keep newly inserted elements wired until the returned disposer runs.
+ *
+ * @internal
+ */
+export const attachPrivacyChoicesLinks = function attachPrivacyChoicesLinks(
+	client: ConsentClient
+): () => void {
+	if (typeof document === 'undefined') {
+		return () => undefined;
+	}
+	const bound = new Map<HTMLElement, PrivacyChoicesLinkHandle<HTMLElement>>();
+	const selector = `[${PRIVACY_CHOICES_ATTRIBUTE}]`;
+
+	const sync = (): void => {
+		const present = new Set<HTMLElement>();
+		for (const node of document.querySelectorAll<HTMLElement>(selector)) {
+			present.add(node);
+			if (!bound.has(node)) {
+				bound.set(node, bindPrivacyChoicesLink(client, node));
+			}
+		}
+		for (const [el, handle] of bound) {
+			if (!present.has(el)) {
+				handle.destroy();
+				bound.delete(el);
+			}
+		}
+	};
+
+	sync();
+	let observer: MutationObserver | null = null;
+	if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+		observer = new MutationObserver(sync);
+		observer.observe(document.documentElement, {
+			attributeFilter: [PRIVACY_CHOICES_ATTRIBUTE],
+			attributes: true,
+			childList: true,
+			subtree: true,
+		});
+	}
+
+	return () => {
+		observer?.disconnect();
+		observer = null;
+		for (const handle of bound.values()) {
+			handle.destroy();
+		}
+		bound.clear();
 	};
 };
