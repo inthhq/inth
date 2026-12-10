@@ -278,6 +278,7 @@ export const ConsentDialogContent = ({
 			<ConsentSurfaceBody>
 				{selection.rows.map((row) => (
 					<ConsentCategoryRow
+						alwaysOnLabel={copy.alwaysOn}
 						key={row.key}
 						onToggle={(value) => {
 							selection.toggle(row.key, value);
@@ -516,6 +517,7 @@ export const ConsentSessionContent = ({
 		}
 		const rendered = (
 			<ConsentCategoryRow
+				alwaysOnLabel={panel?.copy.alwaysOn ?? panelCopy(text).alwaysOn}
 				key={category.key}
 				onToggle={(value) => {
 					if (control !== null) {
@@ -524,6 +526,7 @@ export const ConsentSessionContent = ({
 				}}
 				parts={parts}
 				row={{
+					alwaysOn: category.alwaysOn,
 					description: category.description,
 					disabled: category.disabled,
 					key: category.key,

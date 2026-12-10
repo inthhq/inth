@@ -16,6 +16,8 @@ import { resolveConsentCopy } from './consent-copy.model';
 
 /** One row in a category list. */
 export interface ConsentCategoryRow {
+	/** Whether the row is always on and shows a status label instead of a switch. */
+	readonly alwaysOn: boolean;
 	/** Whether the row may be switched off. */
 	readonly disabled: boolean;
 	/** What the category covers, in the subject's language. */
@@ -81,7 +83,14 @@ export const buildConsentCategoryRows = function buildConsentCategoryRows(
 		// Necessary is on by definition and is never a written decision, so it
 		// settles before the receipts are read.
 		if (key === 'necessary') {
-			return { description, disabled: true, key, label: title, value: true };
+			return {
+				alwaysOn: true,
+				description,
+				disabled: true,
+				key,
+				label: title,
+				value: true,
+			};
 		}
 
 		const restrictions = snapshot.restrictions[key];
@@ -89,6 +98,7 @@ export const buildConsentCategoryRows = function buildConsentCategoryRows(
 			restrictions?.some((reason) => reason !== 'explicit-denial') ?? false;
 
 		return {
+			alwaysOn: false,
 			description,
 			disabled: restricted,
 			key,
@@ -129,6 +139,7 @@ export const isConsentCategoryRowsEqual = function isConsentCategoryRowsEqual(
 
 		return (
 			other !== undefined &&
+			row.alwaysOn === other.alwaysOn &&
 			row.disabled === other.disabled &&
 			row.description === other.description &&
 			row.key === other.key &&

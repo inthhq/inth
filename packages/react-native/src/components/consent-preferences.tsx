@@ -185,6 +185,7 @@ const ConsentPreferencesContent = ({
 			<ConsentSurfaceBody>
 				{selection.rows.map((row) => (
 					<ConsentCategoryRow
+						alwaysOnLabel={copy.alwaysOn}
 						key={row.key}
 						onToggle={(value) => {
 							selection.toggle(row.key, value);

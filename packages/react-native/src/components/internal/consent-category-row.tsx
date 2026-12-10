@@ -19,7 +19,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import type { ViewStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
 
 import { MIN_TAP_TARGET } from '../theme/consent-theme-parts';
 import type { ConsentResolvedParts } from '../theme/consent-theme-parts';
@@ -31,6 +31,9 @@ import { ConsentSwitch } from './consent-switch';
 
 /** The text column takes the width the disclosure and the switch do not need. */
 const TEXT_COLUMN: ViewStyle = { flex: 1, minWidth: 0 };
+
+/** The "Always on" label keeps its own width beside the title, matching web's `.categoryState`. */
+const ALWAYS_ON_LABEL: TextStyle = { flexShrink: 0, fontWeight: '500' };
 
 /**
  * How far a touch area may reach past the box it belongs to, one edge at a time.
@@ -89,11 +92,14 @@ const hitSlopFor = function hitSlopFor(
 
 /** Props for {@link ConsentCategoryRow}. */
 export interface ConsentCategoryRowProps {
+	/** Localized "Always on" label shown in place of a switch on `alwaysOn` rows. */
+	readonly alwaysOnLabel?: string;
 	/** Row to render: a category, or a contract-2 control keyed by its id. */
 	readonly row: Pick<
 		CategoryRow,
 		'description' | 'disabled' | 'label' | 'value'
 	> & {
+		readonly alwaysOn?: boolean;
 		readonly key: string;
 	};
 	/** Rows nested under this one, shown with the description when it opens. */
@@ -122,6 +128,7 @@ export interface ConsentCategoryRowProps {
  * @returns The row.
  */
 export const ConsentCategoryRow = ({
+	alwaysOnLabel = '',
 	children,
 	onToggle,
 	parts,
@@ -129,11 +136,16 @@ export const ConsentCategoryRow = ({
 	theme,
 }: ConsentCategoryRowProps): ReactNode => {
 	const [open, setOpen] = useState(false);
+	const alwaysOn = row.alwaysOn === true;
+	const triggerLabel =
+		alwaysOn && alwaysOnLabel !== ''
+			? `${row.label}, ${alwaysOnLabel}`
+			: row.label;
 
 	return (
 		<View style={parts.categoryRow}>
 			<Pressable
-				accessibilityLabel={row.label}
+				accessibilityLabel={triggerLabel}
 				accessibilityRole="button"
 				accessibilityState={{ expanded: open }}
 				hitSlop={hitSlopFor(parts)}
@@ -149,15 +161,24 @@ export const ConsentCategoryRow = ({
 					theme={theme}
 				/>
 				<Text style={[parts.categoryTitle, TEXT_COLUMN]}>{row.label}</Text>
-				<ConsentSwitch
-					disabled={row.disabled}
-					label={row.label}
-					onValueChange={onToggle}
-					parts={parts}
-					theme={theme}
-					value={row.value}
-					testID={`inth.prefs.category.${row.key}.switch`}
-				/>
+				{alwaysOn ? (
+					<Text
+						style={[parts.caption, ALWAYS_ON_LABEL]}
+						testID={`inth.prefs.category.${row.key}.always-on`}
+					>
+						{alwaysOnLabel}
+					</Text>
+				) : (
+					<ConsentSwitch
+						disabled={row.disabled}
+						label={row.label}
+						onValueChange={onToggle}
+						parts={parts}
+						theme={theme}
+						value={row.value}
+						testID={`inth.prefs.category.${row.key}.switch`}
+					/>
+				)}
 			</Pressable>
 			{open ? (
 				<View style={parts.categoryContent}>

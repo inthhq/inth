@@ -35,10 +35,9 @@ export interface ConsentThemeColors {
 	 * The disclosure glyph on a collapsed category row: the plus that becomes a
 	 * minus, and nothing else.
 	 *
-	 * Web keeps this one colour outside the palette: `.arrow` falls back to
-	 * `hsl(0, 0%, 63.92%)` when `--accordion-arrow-color` is unset, which is
-	 * lighter than `textMuted` on purpose so the row's own label stays the loudest
-	 * thing on it while the affordance is still findable.
+	 * Matches web's `--accordion-arrow-color` fallback (`--inth-text-muted`,
+	 * `#666666` in light mode, 5.74:1 on white) so the glyph clears WCAG 1.4.11's
+	 * 3:1 non-text contrast floor while staying quieter than the row's label.
 	 */
 	readonly disclosure: string;
 	/**
@@ -485,7 +484,7 @@ const baseMotion: ConsentThemeMotion = {
 const lightColors: ConsentThemeColors = {
 	border: '#E6E6E6',
 	contentText: '#5C5C5C',
-	disclosure: '#A3A3A3',
+	disclosure: '#666666',
 	focus: '#2563EB',
 	overlay: 'rgba(0, 0, 0, 0.5)',
 	primary: '#2563EB',
