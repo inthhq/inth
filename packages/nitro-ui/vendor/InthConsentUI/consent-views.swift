@@ -2142,9 +2142,9 @@ private struct StatusTag: View {
     @Environment(\.consentTheme) private var theme
     var body: some View {
         Text(status).font(theme.font(.caption, weight: .semibold))
-            .foregroundStyle(off ? theme.colors.textMuted.color : theme.colors.primary.color)
+            .foregroundStyle(off ? theme.colors.textMuted.color : theme.activeStatusChipLabel.color)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(off ? theme.colors.text.color.opacity(0.06) : theme.colors.primary.color.opacity(0.14), in: Capsule())
+            .background(off ? theme.colors.text.color.opacity(0.06) : theme.activeStatusChipFill.color, in: Capsule())
     }
 }
 
