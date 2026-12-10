@@ -22,9 +22,9 @@ Banner shape, position, edge style, blocking, and copy (such as a full-width bot
 
 ## Branded card
 
-![Bottom-left card with an off-white surface, serif typography, 4px corners, and a green Customize button](../assets/v3/brand-card.png)
+![Bottom-left card with an off-white surface, serif typography, 4px corners, filled green Reject all and Accept all buttons, and an outlined Customize button](../assets/v3/brand-card.png)
 
-Theme tokens update colors, fonts, and corner radius without changing markup. This theme sets a green primary color, off-white surface, serif font, and 4px corners, and fills every policy primary action.
+Theme tokens update colors, fonts, and corner radius without changing markup. This theme sets a green primary color, off-white surface, serif font, and 4px corners. `consentActions` fills Reject and Accept as an equal pair and keeps Customize as an outline.
 
 <include src="../shared/examples/storybook-react/brand-theme.mdx" />
 
@@ -40,7 +40,11 @@ Render `ConsentTheme` in a Server Component or root layout so token CSS arrives 
 
 The reopened settings view inside `ConsentBanner` reads the same tokens:
 
-![Reopened privacy settings inside ConsentBanner styled with the same off-white surface, serif type, and green Save choices button](../assets/v3/brand-preferences.png)
+![Reopened privacy settings inside ConsentBanner with the same off-white surface and serif type, and green Reject all, Accept all, and Save choices buttons](../assets/v3/brand-preferences.png)
+
+Click **Customize** in the demo below. The settings pick up the same tokens.
+
+<SdkDemo name="brand-card" />
 
 See [theme tokens](/docs/customization/tokens) and your framework's customize guide for [Vue](/docs/frameworks/vue/customize), [Svelte](/docs/frameworks/svelte/customize), [Astro](/docs/frameworks/astro/customize), or [HTML](/docs/frameworks/html/customize).
 
@@ -58,7 +62,7 @@ Spread `slimBar` into `InthProvider` props and place the CSS rules in a global s
 
 ## Headless bar
 
-![Dark navy bottom bar with white copy, underlined Preferences link, and pill Reject all and Accept all buttons](../assets/v3/headless-bar.png)
+![Dark bar floating above the bottom edge with muted copy, a Preferences text button, and light Reject all and Accept all buttons](../assets/v3/headless-bar.png)
 
 The headless bar pairs your own HTML and CSS with Inth's headless API while the policy still decides which actions render.
 
@@ -87,6 +91,10 @@ The headless bar pairs your own HTML and CSS with Inth's headless API while the 
     <include src="../shared/examples/html/headless-bar.mdx" />
   </Tab>
 </Tabs>
+
+The demo below runs the React version. Click **Preferences** to open Inth's settings from your bar.
+
+<SdkDemo name="headless-bar" />
 
 React, Vue, and Svelte import `cookie-bar.css`. The HTML snippet inlines it.
 

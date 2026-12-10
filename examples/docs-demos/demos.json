@@ -1,0 +1,46 @@
+{
+	"demos": [
+		{
+			"name": "banner",
+			"title": "Default banner",
+			"description": "Inth's banner as it ships. Customize opens the categories inside the banner.",
+			"height": 560
+		},
+		{
+			"name": "brand-card",
+			"title": "Branded card",
+			"description": "The default banner restyled with theme tokens: green Reject and Accept buttons, serif type and 4px corners.",
+			"height": 560
+		},
+		{
+			"name": "headless-bar",
+			"title": "Headless bar",
+			"description": "Your own markup and CSS. Inth's headless hooks pick which buttons show, and Preferences opens Inth's settings.",
+			"height": 560
+		},
+		{
+			"name": "gated-video",
+			"title": "Gated video",
+			"description": "A video blocked until Marketing is allowed. The placeholder's button opens the settings, where you can switch on Marketing alone.",
+			"height": 560
+		},
+		{
+			"name": "us-opt-out",
+			"title": "California opt-out",
+			"description": "A California visitor sees no banner. The site's header shows PrivacyChoicesLink as Do Not Sell or Share, and one click opts them out.",
+			"height": 560
+		},
+		{
+			"name": "dark-mode",
+			"title": "Dark mode",
+			"description": "The site's Dark mode switch adds the dark class to the page, and the banner and its settings follow.",
+			"height": 560
+		},
+		{
+			"name": "translations",
+			"title": "Translations",
+			"description": "Switch the language and the banner follows. Arabic and Hebrew flip it right to left.",
+			"height": 560
+		}
+	]
+}

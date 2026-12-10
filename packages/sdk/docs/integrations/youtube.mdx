@@ -9,6 +9,10 @@ group: integrations
 
 Inth gates YouTube videos by wrapping the iframe in your framework's `ConsentGate` or using `data-category` with the HTML script tag, instead of shipping a separate YouTube helper. Until a visitor grants the chosen category, the page contains no YouTube iframe and makes no request to YouTube. On withdrawal, `ConsentGate` unmounts the iframe, and `data-category` moves the URL back from `src` to `data-src`.
 
+The demo below gates a stand-in video on `marketing`. Click **Reject all**, then the placeholder's button, and switch on Marketing alone in the settings that open. The video appears, and the other categories stay off.
+
+<SdkDemo name="gated-video" />
+
 ## Configure the video
 
 Pick an embeddable video ID and the consent category that matches your policy. This example uses `marketing` because the YouTube player can set advertising identifiers; use `analytics` or another category if your policy requires it.

@@ -73,6 +73,10 @@ In Astro, set `colorScheme: 'none'` and toggle `inth-dark` alongside your class.
 
 With the script tag, set `data-color-scheme="none"`. With `init()`, pass `ui: { colorScheme: null }`. Because the UI renders inside a shadow root, Inth mirrors `.dark` and `.inth-dark` from `<html>` onto the shadow host.
 
+In the demo below, the site's **Dark mode** button toggles `.dark` on `<html>`. `colorScheme` is unset, so the banner and its settings follow.
+
+<SdkDemo name="dark-mode" />
+
 ## Prevent a light-mode flash on SSR
 
 Match your framework's server rendering path so dark tokens arrive on the first frame:

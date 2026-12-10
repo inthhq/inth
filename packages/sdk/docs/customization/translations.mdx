@@ -92,6 +92,10 @@ Inth sets `dir="rtl"` for Arabic, Hebrew, Yiddish, Persian, Urdu, Pashto, Sindhi
 - The script tag, `@inth/sdk`, and Astro's banner set both `dir` and `lang`; React, Vue, and Svelte set `dir` only, so set `lang` on `<html>`.
 - The folding `IABConsentBanner` still left-aligns several internal labels, indents, and borders when unfolded.
 
+Pick a language in the demo below. The menu calls `useSetLanguage()` and sets `lang` on `<html>`. Arabic and Hebrew switch the banner to right to left.
+
+<SdkDemo name="translations" />
+
 ## Test more than English
 
 Test your longest labels at narrow widths, with browser zoom, and in right-to-left locales. Check banner actions, category descriptions, legal links, and the preferences save button, and translate explanations alongside buttons so visitors can make an informed choice.

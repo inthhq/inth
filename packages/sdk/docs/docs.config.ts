@@ -13,8 +13,18 @@ const projectUrlHint = defineComponentFlattener({
 	toMarkdown: ({ node }) => node.children,
 });
 
+/**
+ * `<SdkDemo name="banner" />` frames a live demo from `examples/docs-demos`
+ * on the docs site. The site links each demo in its own Markdown mirror;
+ * the package's Markdown has no demo host to link, so it drops the tag.
+ */
+const sdkDemo = defineComponentFlattener({
+	name: 'SdkDemo',
+	toMarkdown: () => null,
+});
+
 export default defineDocsConfig({
-	flatteners: [projectUrlHint],
+	flatteners: [projectUrlHint, sdkDemo],
 	groups: [
 		{
 			slug: 'frameworks',

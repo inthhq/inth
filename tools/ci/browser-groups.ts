@@ -41,11 +41,11 @@ const examples: [string, string][] = [
 const allParity = ["react", "svelte", "vue", "astro", "angular"];
 const allJourneys = ["nextjs", "nuxt", "sveltekit"];
 
-// Starters are the examples/ apps other than showcases and the benchmark-only
-// policies app, plus the Svelte and Angular compatibility apps. Each
-// directory name is its smoke-test target.
+// Starters are the examples/ apps other than showcases, the benchmark-only
+// policies app and the docs demos, plus the Svelte and Angular compatibility
+// apps. Each directory name is its smoke-test target.
 const starterDirectory =
-  /^(?:examples\/(?!showcase-|javascript-policies$)|internals\/(?:svelte|angular)-compat\/)(?<target>[^/]+)$/u;
+  /^(?:examples\/(?!showcase-|javascript-policies$|docs-demos$)|internals\/(?:svelte|angular)-compat\/)(?<target>[^/]+)$/u;
 
 const styleBenches =
   /^benchmarks\/(?:tw3-test|tw4-test|no-tw-test|css-layer-preview|tailwind-matrix\/v[34](?:\/next-15(?:-turbopack)?)?)$/u;

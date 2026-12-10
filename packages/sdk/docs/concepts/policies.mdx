@@ -63,3 +63,7 @@ A missing banner can be expected under your policy or the result of an initializ
 | `resolution.status` is `'no-match'`, `'failed'`, or `'unconfigured'` | Policy resolution did not match. Check `projectUrl`, network connectivity, geo headers, and project policies. Optional categories stay denied until a policy matches. |
 
 While resolution is pending or after it fails, optional categories stay blocked. Read `resolution.policy` only when `resolution.status === 'matched'`.
+
+The demo below is a California visit. The opt-out policy needs no initial prompt, so no banner opens and optional categories start allowed. The site renders `PrivacyChoicesLink` in its header, and the policy's opt-out right labels it **Do Not Sell or Share My Personal Information**. One click records the opt-out.
+
+<SdkDemo name="us-opt-out" />
