@@ -59,6 +59,23 @@
 		--_consent-muted: var(--consent-banner-description-color);
 		--_consent-veil: var(--consent-banner-overlay-background-color);
 		--_consent-classic-shadow: var(--consent-banner-shadow);
+		/* One elevation for every presentation: three layers of the overlay
+		   colour, so the card still lifts off a dark page. It falls along
+		   (x, y): down by default. A flush edge points it at the page, the
+		   bottom edge up (0, -1), a start drawer inline (sign, 0). Declared
+		   here so each sheet's hook and classic fallback still win. */
+		--_consent-elevation-x: 0;
+		--_consent-elevation-y: 1;
+		--_consent-elevation:
+			calc(1px * var(--_consent-elevation-x))
+				calc(1px * var(--_consent-elevation-y)) 2px
+				color-mix(in srgb, var(--inth-overlay) 12%, transparent),
+			calc(8px * var(--_consent-elevation-x))
+				calc(8px * var(--_consent-elevation-y)) 24px -6px
+				color-mix(in srgb, var(--inth-overlay) 28%, transparent),
+			calc(24px * var(--_consent-elevation-x))
+				calc(24px * var(--_consent-elevation-y)) 48px -16px
+				color-mix(in srgb, var(--inth-overlay) 36%, transparent);
 		position: fixed;
 		z-index: var(
 			--consent-surface-z-index,
@@ -238,7 +255,7 @@
 		border-radius: var(--_consent-radius, var(--inth-radius-lg));
 		box-shadow: var(
 			--_consent-blocking-shadow,
-			var(--_consent-shadow, var(--inth-shadow-lg))
+			var(--_consent-shadow, var(--_consent-elevation))
 		);
 	}
 

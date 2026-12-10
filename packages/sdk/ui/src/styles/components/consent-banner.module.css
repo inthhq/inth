@@ -15,7 +15,8 @@
  *   --consent-bar-max-width     (960px, the content column when flush;
  *                                the floating bar ceiling when inset)
  *   --consent-bar-radius        (--inth-radius-lg when inset)
- *   --consent-bar-shadow        (layered when inset)
+ *   --consent-bar-shadow        (the surface's three-layer elevation;
+ *                                cast toward the page when flush)
  *   --consent-bar-panel-height  (400px; 300px on phone)
  *
  * The shadow falls back to the classic `--consent-banner-shadow`, which
@@ -28,6 +29,10 @@
 		--_consent-gutter: max(
 			var(--inth-space-lg),
 			calc(50% - var(--consent-bar-max-width, 960px) / 2)
+		);
+		--_consent-shadow: var(
+			--consent-bar-shadow,
+			var(--_consent-classic-shadow, var(--_consent-elevation))
 		);
 		--_consent-scroll-height: var(--consent-bar-panel-height, 400px);
 		--_consent-enter-duration: calc(var(--inth-duration-slow) * 1.4);
@@ -146,16 +151,6 @@
 	.root[data-edge-style='inset'] {
 		--_consent-gutter: var(--inth-space-lg);
 		--_consent-radius: var(--consent-bar-radius, var(--inth-radius-lg));
-		--_consent-shadow: var(
-			--consent-bar-shadow,
-			var(
-				--_consent-classic-shadow,
-				0 1px 2px color-mix(in srgb, var(--inth-overlay) 12%, transparent),
-				0 8px 24px -6px color-mix(in srgb, var(--inth-overlay) 28%, transparent),
-				0 24px 48px -16px
-					color-mix(in srgb, var(--inth-overlay) 36%, transparent)
-			)
-		);
 		align-items: center;
 		/* Physical sides: the notch on a landscape phone does not follow the
 		   page's direction. */
@@ -186,26 +181,16 @@
 		padding-bottom: 0;
 	}
 
-	/* Flush: square and edge to edge, with no border on the screen side. */
+	/* Flush: square and edge to edge, with no border on the screen side. The
+	   elevation falls toward the page: up from the bottom edge, down from
+	   the top one. */
 	.root[data-edge-style='flush'] {
 		--_consent-radius: 0;
-		--_consent-shadow: var(
-			--consent-bar-shadow,
-			var(
-				--_consent-classic-shadow,
-				0 -8px 24px color-mix(in srgb, var(--inth-overlay) 20%, transparent)
-			)
-		);
+		--_consent-elevation-y: -1;
 	}
 
 	.root[data-edge-style='flush'][data-placement='banner-top'] {
-		--_consent-shadow: var(
-			--consent-bar-shadow,
-			var(
-				--_consent-classic-shadow,
-				0 8px 24px color-mix(in srgb, var(--inth-overlay) 20%, transparent)
-			)
-		);
+		--_consent-elevation-y: 1;
 	}
 
 	/* The card's own padding keeps its surface under the home indicator,

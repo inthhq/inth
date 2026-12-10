@@ -12,7 +12,7 @@
  *   --consent-card-width          (min(440px, 100%); the centre card 480px)
  *   --consent-card-offset         (--inth-space-lg; --inth-space-md on phone)
  *   --consent-card-radius         (--inth-radius-lg)
- *   --consent-card-shadow         (--inth-shadow-lg)
+ *   --consent-card-shadow         (the surface's three-layer elevation)
  *   --consent-card-panel-height   (360px; 320px on phone)
  *
  * Each falls back to the classic banner variable that did the same job on
@@ -31,7 +31,7 @@
 		);
 		--_consent-shadow: var(
 			--consent-card-shadow,
-			var(--_consent-classic-shadow, var(--inth-shadow-lg))
+			var(--_consent-classic-shadow, var(--_consent-elevation))
 		);
 		--_consent-scroll-height: var(--consent-card-panel-height, 360px);
 		--_consent-pad: var(--consent-banner-padding);
