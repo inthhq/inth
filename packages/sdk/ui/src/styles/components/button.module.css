@@ -339,6 +339,7 @@
 	}
 
 	.button:not(:global(.headless))[data-variant='primary'][data-mode='ghost'] {
+		background-color: transparent;
 		color: var(--_btn-primary-text);
 	}
 
@@ -418,6 +419,7 @@
 
 	.button:not(:global(.headless))[data-variant='neutral'][data-mode='ghost'],
 	.button:not(:global(.headless))[data-variant='secondary'][data-mode='ghost'] {
+		background-color: transparent;
 		color: var(--_btn-neutral);
 	}
 
