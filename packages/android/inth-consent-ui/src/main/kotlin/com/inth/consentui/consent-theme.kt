@@ -37,6 +37,9 @@ data class ConsentThemeColor(val light: Int, val dark: Int = light) {
     @Composable @ReadOnlyComposable
     fun color(): Color = Color(0xFF000000L or (if (isSystemInDarkTheme()) dark else light).toLong())
 
+    /** The opaque sRGB `0xRRGGBB` value for [isDark] appearance. */
+    internal fun rgb(isDark: Boolean): Int = if (isDark) dark else light
+
     /**
      * This colour moved [fraction] of the way toward [other] in each appearance, in sRGB.
      * `0f` keeps this colour and `1f` is [other]; values outside `0f..1f` are clamped.
@@ -333,7 +336,16 @@ data class ConsentTheme(
          * The platform's own backgrounds and text colours with the app's accent colour, and a
          * centred first-layer page.
          */
-        System,
+        System;
+
+        internal companion object {
+            /** Parses `paper`, `system`, or the legacy `c15t` alias for [Paper]. */
+            fun of(value: String): Appearance? = when (value.trim().lowercase()) {
+                "paper", "c15t" -> Paper
+                "system" -> System
+                else -> null
+            }
+        }
     }
 
     /**
@@ -509,7 +521,7 @@ data class ConsentTheme(
             copy = Copy(headline = text(Meta.META_HEADLINE) ?: copy.headline, introduction = text(Meta.META_INTRODUCTION) ?: copy.introduction),
             showsBranding = visible,
             branding = provider,
-            appearance = text(Meta.META_APPEARANCE)?.let { value -> Appearance.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } } ?: appearance,
+            appearance = text(Meta.META_APPEARANCE)?.let(Appearance::of) ?: appearance,
             savePlacement = text(Meta.META_SAVE_PLACEMENT)?.let { value -> SavePlacement.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } } ?: savePlacement,
             presentation = text(Meta.META_PRESENTATION)?.let(Presentation::of)
                 ?: text(Meta.META_FIRST_LAYER)?.let(Presentation::ofFirstLayer) ?: presentation,
@@ -616,9 +628,7 @@ data class ConsentTheme(
         val nextPresentation = stringOf(root["presentation"])?.let(Presentation::of)
             ?: stringOf(root["firstLayer"])?.let(Presentation::ofFirstLayer)
             ?: presentation
-        val nextAppearance = stringOf(root["appearance"])?.let { value ->
-            Appearance.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
-        } ?: appearance
+        val nextAppearance = stringOf(root["appearance"])?.let(Appearance::of) ?: appearance
         val nextSavePlacement = stringOf(root["savePlacement"])?.let { value ->
             SavePlacement.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
         } ?: savePlacement
@@ -666,7 +676,10 @@ data class ConsentTheme(
 
     /** The Material scheme the screens are built on. Anything Material draws takes these. */
     @Composable @ReadOnlyComposable
-    fun colorScheme(): ColorScheme {
+    fun colorScheme(): ColorScheme = colorScheme(border = null)
+
+    @Composable @ReadOnlyComposable
+    internal fun colorScheme(border: Color?): ColorScheme {
         val dark = isSystemInDarkTheme()
         val base = if (dark) darkColorScheme() else lightColorScheme()
         return base.copy(
@@ -676,7 +689,7 @@ data class ConsentTheme(
             surfaceContainer = colors.surface.color(), surfaceContainerLow = colors.surface.color(),
             surfaceContainerHigh = colors.surface.color(), surfaceContainerHighest = colors.surfaceMuted.color(),
             surfaceVariant = colors.surfaceMuted.color(), onSurfaceVariant = colors.textMuted.color(),
-            outline = colors.textMuted.color(), outlineVariant = colors.text.color().copy(alpha = 0.1f),
+            outline = colors.textMuted.color(), outlineVariant = border ?: colors.text.color().copy(alpha = 0.1f),
             error = Color(if (dark) 0xFFFF9C8F else 0xFFB42318), errorContainer = Color(if (dark) 0xFF3A1D1A else 0xFFFBEAE7),
             onErrorContainer = Color(if (dark) 0xFFFF9C8F else 0xFFB42318),
         )
@@ -796,17 +809,22 @@ data class ConsentTheme(
         /** Set after the first decision-colour fallback is logged; tests reset it. */
         internal val decisionContrastWarned = java.util.concurrent.atomic.AtomicBoolean(false)
 
+        /** WCAG 2 relative luminance of an opaque sRGB `0xRRGGBB` colour, from 0 (black) to 1 (white). */
+        internal fun relativeLuminance(rgb: Int): Double {
+            fun channel(shift: Int): Double {
+                val value = ((rgb shr shift) and 255) / 255.0
+                return if (value <= 0.03928) value / 12.92 else Math.pow((value + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        }
+
+        /** Whether dark system bar icons (light-bar appearance) read better on [rgb] than white ones. */
+        internal fun usesLightSystemBars(rgb: Int): Boolean = relativeLuminance(rgb) >= 0.179
+
         /** WCAG 2 contrast ratio between two opaque sRGB `0xRRGGBB` colours, from 1 to 21. */
         internal fun contrastRatio(first: Int, second: Int): Double {
-            fun luminance(rgb: Int): Double {
-                fun channel(shift: Int): Double {
-                    val value = ((rgb shr shift) and 255) / 255.0
-                    return if (value <= 0.03928) value / 12.92 else Math.pow((value + 0.055) / 1.055, 2.4)
-                }
-                return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-            }
-            val a = luminance(first)
-            val b = luminance(second)
+            val a = relativeLuminance(first)
+            val b = relativeLuminance(second)
             return (max(a, b) + 0.05) / (min(a, b) + 0.05)
         }
 

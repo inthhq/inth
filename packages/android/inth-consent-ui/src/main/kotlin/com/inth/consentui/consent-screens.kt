@@ -103,6 +103,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.runtime.withFrameNanos
 import androidx.core.view.WindowCompat
 import androidx.core.widget.TextViewCompat
+import com.inth.consentui.generated.ConsentCopy
 import com.inth.consentui.generated.IabCopy
 import com.inth.consentui.headless.ConsentActions
 import com.inth.consentui.headless.ConsentAnnouncements
@@ -150,7 +151,7 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
     // The same announcer the headless blocks use: spoken once, when the commit settles.
     ConsentAnnouncements(presenter.draft)
     CompositionLocalProvider(LocalConsentTheme provides resolved, LocalPolicyLook provides look, LocalBranding provides presenter.branding) {
-        MaterialTheme(colorScheme = resolved.colorScheme(), typography = resolved.materialTypography()) {
+        MaterialTheme(colorScheme = resolved.colorScheme(border = look.border?.color()), typography = resolved.materialTypography()) {
             // The app picks the presentation; the card needs a policies session to draw from.
             val card = resolved.presentation == ConsentTheme.Presentation.Card && presenter.envelope != null
             // A card's partners link opens the partner list in the settings it unfolds into.
@@ -195,12 +196,12 @@ private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String,
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = true)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val dark = isSystemInDarkTheme()
+        val lightBars = ConsentTheme.usesLightSystemBars(theme.colors.canvas.rgb(isSystemInDarkTheme()))
         SideEffect {
             window?.let {
                 WindowCompat.getInsetsController(it, it.decorView).apply {
-                    isAppearanceLightStatusBars = !dark
-                    isAppearanceLightNavigationBars = !dark
+                    isAppearanceLightStatusBars = lightBars
+                    isAppearanceLightNavigationBars = lightBars
                 }
             }
         }
@@ -261,16 +262,15 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
     OnInkGround(theme.colors.canvas) {
     Scaffold(modifier = Modifier.fillMaxSize().imePadding(), containerColor = theme.colors.canvas.color(),
         topBar = {
-            TopAppBar(title = { if (keptTitle == null) Heading(title, "inth.prefs.title", MaterialTheme.typography.titleLarge) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = theme.colors.canvas.color(), titleContentColor = theme.colors.text.color(), navigationIconContentColor = theme.colors.text.color()),
-                navigationIcon = {
-                    IconButton(onClick = back, enabled = !p.pending, modifier = Modifier.testTag(backTag)) {
-                        // Under contract 2 the pack words closing settings (`dialog.close`).
-                        Icon(if (close) ConsentIcons.Close else ConsentIcons.ArrowBack,
-                            contentDescription = p.envelope?.screen?.takeIf { page == "root" }?.string("dialog.close") ?: if (close) p.iabCopy.appClose else p.iabCopy.appBack)
-                    }
-                },
-                actions = { if (page == "root" && saveInBar(p)) SaveInBar(p) })
+            SettingsTopBar(
+                title = if (keptTitle == null) title else null,
+                close = close,
+                backTag = backTag,
+                backDescription = p.envelope?.screen?.takeIf { page == "root" }?.string("dialog.close") ?: if (close) p.iabCopy.appClose else p.iabCopy.appBack,
+                backEnabled = !p.pending,
+                onBack = back,
+                action = if (page == "root" && saveInBar(p)) { { SaveInBar(p) } } else null,
+            )
         },
         bottomBar = { if (page == "root" && (!p.snapshot.policyPending || p.envelope != null)) DecisionFooter(p, first = false) },
     ) { padding ->
@@ -301,6 +301,41 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
 }
 
 // MARK: Shared pieces
+
+/**
+ * Expanding top bar for settings pages: holds at least the 64dp Material bar height for single-line
+ * titles and grows vertically so wrapped long or 200%-scaled titles never clip.
+ */
+@Composable private fun SettingsTopBar(
+    title: String?,
+    close: Boolean,
+    backTag: String,
+    backDescription: String,
+    backEnabled: Boolean,
+    onBack: () -> Unit,
+    action: (@Composable () -> Unit)?,
+) {
+    val theme = LocalConsentTheme.current
+    Surface(color = theme.colors.canvas.color(), contentColor = theme.colors.text.color(), modifier = Modifier.testTag("inth.prefs.topbar")) {
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
+                .defaultMinSize(minHeight = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack, enabled = backEnabled, modifier = Modifier.testTag(backTag)) {
+                Icon(if (close) ConsentIcons.Close else ConsentIcons.ArrowBack, contentDescription = backDescription, tint = theme.colors.text.color())
+            }
+            if (title != null) {
+                Box(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                    Heading(title, "inth.prefs.title", MaterialTheme.typography.titleLarge)
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            action?.invoke()
+        }
+    }
+}
 
 @Composable private fun Heading(text: String, id: String, style: TextStyle = MaterialTheme.typography.titleLarge,
     color: ConsentThemeColor = LocalConsentTheme.current.colors.text, textAlign: TextAlign? = null) {
@@ -398,10 +433,14 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
                     colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = onFill,
                         disabledContainerColor = if (progress) ink else ink.copy(alpha = 0.55f), disabledContentColor = onFill)) { label() }
             }
-            ButtonLook.OUTLINED -> OutlinedButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = padding,
-                border = BorderStroke(1.dp, if (policyLook.primary) faded else theme.colors.text.color().copy(alpha = if (enabled || progress) 0.18f else 0.1f)),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = (if (policyLook.primary) null else policySlot?.backgroundColor)?.color() ?: Color.Transparent,
-                    contentColor = ink, disabledContentColor = faded)) { label() }
+            ButtonLook.OUTLINED -> {
+                val neutralBorder = policy.border?.color()?.let { if (enabled || progress) it else it.copy(alpha = 0.5f) }
+                    ?: theme.colors.text.color().copy(alpha = if (enabled || progress) 0.18f else 0.1f)
+                OutlinedButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = padding,
+                    border = BorderStroke(1.dp, if (policyLook.primary) faded else neutralBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = (if (policyLook.primary) null else policySlot?.backgroundColor)?.color() ?: Color.Transparent,
+                        contentColor = ink, disabledContentColor = faded)) { label() }
+            }
             ButtonLook.GHOST -> TextButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = padding,
                 colors = ButtonDefaults.textButtonColors(contentColor = ink, disabledContentColor = faded)) { label() }
         }
@@ -420,8 +459,10 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
         ButtonVariant.QUIET -> {
             // The settings twins are a tint of the text colour, so they hold on any canvas a host sets.
             val fill = slot?.backgroundColor?.color() ?: if (tonal) theme.colors.text.color().copy(alpha = 0.08f) else Color.Transparent
+            val quietBorder = policy.border?.color()?.let { if (enabled || progress) it else it.copy(alpha = 0.5f) }
+                ?: theme.colors.text.color().copy(alpha = if (enabled || progress) 0.18f else 0.1f)
             OutlinedButton(onClick, modifier, enabled = enabled, shape = shape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (tonal) 11.dp else 14.dp),
-                border = if (tonal && slot?.backgroundColor == null) null else BorderStroke(1.dp, theme.colors.text.color().copy(alpha = if (enabled || progress) 0.18f else 0.1f)),
+                border = if (tonal && slot?.backgroundColor == null) null else BorderStroke(1.dp, quietBorder),
                 colors = ButtonDefaults.outlinedButtonColors(containerColor = fill,
                     contentColor = (slot?.color ?: theme.colors.text).color(),
                     disabledContainerColor = if (!tonal) Color.Unspecified else if (progress) fill else fill.copy(alpha = fill.alpha * 0.55f),
@@ -524,7 +565,8 @@ internal fun inlineSpanLineBounds(layout: TextLayoutResult, span: IntRange): Lis
 }
 
 @Composable private fun Hairline(modifier: Modifier = Modifier) {
-    HorizontalDivider(modifier, color = LocalConsentTheme.current.colors.text.color().copy(alpha = 0.1f))
+    val color = LocalPolicyLook.current.border?.color() ?: LocalConsentTheme.current.colors.text.color().copy(alpha = 0.1f)
+    HorizontalDivider(modifier, color = color)
 }
 
 /**
@@ -619,11 +661,14 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
 
 /**
  * Whether Save Settings is the top app bar's action: the theme asks for it, text is below the
- * accessibility threshold, and there is a draft to save.
+ * accessibility threshold, and there is a draft or staged choice to save.
  */
-@Composable private fun saveInBar(p: ConsentPresenter): Boolean = p.envelope == null &&
-    LocalConsentTheme.current.savePlacement == ConsentTheme.SavePlacement.Top && !actionsInPage() && p.preferences
-        && !p.stale && !p.snapshot.policyPending && !p.listUnavailable
+@Composable private fun saveInBar(p: ConsentPresenter): Boolean {
+    if (LocalConsentTheme.current.savePlacement != ConsentTheme.SavePlacement.Top || actionsInPage() || !p.preferences) return false
+    if (p.envelope == null) return !p.stale && !p.snapshot.policyPending && !p.listUnavailable
+    if (p.tcfDraft) return !p.stale && !p.listUnavailable
+    return true
+}
 
 /**
  * Save Settings in the top app bar, for themes that place it at the top. It carries the footer
@@ -631,16 +676,21 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
  */
 @Composable private fun SaveInBar(p: ConsentPresenter) {
     val theme = LocalConsentTheme.current
-    // The bar has room for one word; the footer button keeps the full label.
-    val label = p.iabCopy.appSave
-    val busy = p.showProgress && p.pendingAction == ConsentPresenter.Action.SAVE
-    val accent = theme.colors.primary.color()
-    TextButton(onClick = { p.commit(ConsentPresenter.Action.SAVE) }, enabled = !p.pending,
-        modifier = Modifier.testTag(decisionTag(first = false, p.iab, ConsentPresenter.Action.SAVE)).semantics {
+    val session = p.envelope
+    val usesEnvelope = session != null && !p.tcfDraft
+    val label = session?.screen?.string("control.save")?.takeIf { it.isNotEmpty() } ?: p.iabCopy.appSave
+    val busy = !usesEnvelope && p.showProgress && p.pendingAction == ConsentPresenter.Action.SAVE
+    val accent = theme.linkInk.color()
+    val tag = if (session != null) "inth.prefs.save" else decisionTag(first = false, p.iab, ConsentPresenter.Action.SAVE)
+    TextButton(
+        onClick = { if (usesEnvelope) session!!.save() else p.commit(ConsentPresenter.Action.SAVE) },
+        enabled = !p.pending,
+        modifier = Modifier.testTag(tag).semantics {
             contentDescription = label
             if (busy) stateDescription = p.copy.saving
         },
-        colors = ButtonDefaults.textButtonColors(contentColor = accent, disabledContentColor = if (busy) accent else theme.colors.textMuted.color())) {
+        colors = ButtonDefaults.textButtonColors(contentColor = accent, disabledContentColor = if (busy) accent else theme.colors.textMuted.color()),
+    ) {
         if (busy) CircularProgressIndicator(Modifier.size(20.dp).testTag("inth.status.progress"), color = LocalContentColor.current, strokeWidth = 2.dp)
         else Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
     }
@@ -654,7 +704,9 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
 @Composable private fun DecisionFooter(p: ConsentPresenter, first: Boolean) {
     val theme = LocalConsentTheme.current
     val page = actionsInPage()
-    if (p.envelope == null && page && (first || !showsPinned(p))) return
+    val session = p.envelope
+    if (session == null && page && (first || !showsPinned(p))) return
+    if (session != null && !first && !p.tcfDraft && saveInBar(p) && session.screen.decisions.isEmpty() && !(session.failed && session.failureMessage.isNotEmpty())) return
     Surface(color = theme.colors.canvas.color()) {
       OnInkGround(theme.colors.canvas) {
         Column(Modifier.fillMaxWidth()) {
@@ -664,7 +716,6 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                 Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding().testTag("inth.footer").animateContentSize()
                     .padding(horizontal = if (first) theme.spacing.lg else theme.spacing.md, vertical = theme.spacing.sm + theme.spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
-                    val session = p.envelope
                     if (session != null) { if (first) EnvelopeFirstLayerActions(p, session) else EnvelopeSettingsActions(p, session) }
                     else DecisionGroup(p, first, if (page) DecisionPart.PINNED else DecisionPart.ALL)
                 }
@@ -701,6 +752,17 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
     }
 }
 
+/** Top padding for full-page first-layer and notice content; collapses in compact-height windows so the headline stays visible in landscape. */
+@Composable private fun firstLayerTopPadding(iab: Boolean = false): Dp {
+    val theme = LocalConsentTheme.current
+    val compactHeight = LocalConfiguration.current.screenHeightDp < 480
+    return when {
+        compactHeight -> theme.spacing.lg
+        iab -> theme.spacing.xl * 2
+        else -> theme.spacing.xl * 3 + theme.spacing.lg
+    }
+}
+
 /**
  * What the first layer says. The system page centres its identity, headline and introduction; the
  * IAB disclosure stays at the start edge.
@@ -711,8 +773,8 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
     val alignment = Alignment.CenterHorizontally
     val textAlign = TextAlign.Center
     val gutter = theme.spacing.lg
-    // The page starts lower when there is no disclosure to fill it.
-    val top = if (p.iab) theme.spacing.xl * 2 else theme.spacing.xl * 3 + theme.spacing.lg
+    // The page starts lower when there is no disclosure to fill it, collapsing in compact height.
+    val top = firstLayerTopPadding(iab = p.iab)
     Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = top, bottom = theme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(theme.spacing.md + theme.spacing.xs), horizontalAlignment = alignment) {
         if (!theme.brand.hidden) IdentityHeader(p.copy.brandPlaceholder)
@@ -786,7 +848,7 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
 @Composable private fun SummaryRows(lines: List<SummaryLine>, icons: SummaryIcons, partnersLabel: String, enabled: Boolean, partners: () -> Unit) {
     val theme = LocalConsentTheme.current
     val accent = theme.colors.primary.color()
-    Surface(color = theme.colors.surface.color(), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().testTag("inth.first-layer.summary")) {
+    Surface(color = theme.colors.surface.color(), shape = RoundedCornerShape(theme.radius.md), modifier = Modifier.fillMaxWidth().testTag("inth.first-layer.summary")) {
         Column {
             lines.forEach { line ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -824,12 +886,12 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
     Dialog(onDismissRequest = { p.closeNotice() }, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = true)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val dark = isSystemInDarkTheme()
+        val lightBars = ConsentTheme.usesLightSystemBars(theme.colors.canvas.rgb(isSystemInDarkTheme()))
         SideEffect {
             window?.let {
                 WindowCompat.getInsetsController(it, it.decorView).apply {
-                    isAppearanceLightStatusBars = !dark
-                    isAppearanceLightNavigationBars = !dark
+                    isAppearanceLightStatusBars = lightBars
+                    isAppearanceLightNavigationBars = lightBars
                 }
             }
         }
@@ -859,7 +921,7 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
 @Composable private fun NoticeContent(p: ConsentPresenter, privacyPolicyUrl: String) {
     val theme = LocalConsentTheme.current
     Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = theme.spacing.lg, end = theme.spacing.lg,
-        top = theme.spacing.xl * 3 + theme.spacing.lg, bottom = theme.spacing.md),
+        top = firstLayerTopPadding(), bottom = theme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(theme.spacing.md + theme.spacing.xs), horizontalAlignment = Alignment.CenterHorizontally) {
         if (!theme.brand.hidden) IdentityHeader(p.copy.brandPlaceholder)
         Box(Modifier.padding(horizontal = CloseRoom)) {
@@ -871,37 +933,72 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
     }
 }
 
-/** The notice's pinned actions: Customize, outlined, then the acknowledgement, filled and full width. */
+/** The notice's pinned actions: Customize as a text link beside the acknowledgement. */
 @Composable private fun NoticeFooter(p: ConsentPresenter) {
     val theme = LocalConsentTheme.current
     Surface(color = theme.colors.canvas.color()) {
+      OnInkGround(theme.colors.canvas) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding().testTag("inth.footer").animateContentSize()
                 .padding(horizontal = theme.spacing.lg, vertical = theme.spacing.sm + theme.spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) { NoticeActions(p) }
         }
+      }
     }
 }
 
-/** The notice's actions: Customize, outlined, then the acknowledgement, filled and full width. */
+/** Customize on a notice first layer: a text link beside the acknowledgement, matching web, RN, and NitroUI. */
+@Composable private fun NoticeCustomizeLink(text: String, id: String, enabled: Boolean, onClick: () -> Unit) {
+    val theme = LocalConsentTheme.current
+    val slot = theme.slot(ConsentTheme.Slot.ButtonSecondary)
+    val ink = (slot.color ?: theme.linkInk).color()
+    val style = MaterialTheme.typography.bodyLarge
+    val textStyle = slot.fontSize?.let { style.copy(fontSize = it, lineHeight = (style.lineHeight.value * it.value / style.fontSize.value).sp) } ?: style
+    val radius = slot.borderRadius ?: LocalPolicyLook.current.buttonRadius ?: theme.radius.md
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(radius),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = ink, disabledContentColor = ink.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).testTag(id).semantics { contentDescription = text },
+    ) {
+        Text(text, style = textStyle, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The notice's actions: Customize as a text link beside the acknowledgement (stacking at large text or narrow width). */
 @Composable private fun NoticeActions(p: ConsentPresenter) {
     val session = p.envelope
     if (session != null) {
         val screen = session.screen
         EnvelopeFailure(session)
-        drawOrder(screen.firstLayer?.actions.orEmpty()).forEach { action ->
-            if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET,
-                role = ActionRole.CUSTOMIZE) { session.openSettings() }
-            else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy,
-                role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
+        val actions = drawOrder(screen.firstLayer?.actions.orEmpty())
+        val settings = actions.firstOrNull { it.kind == "settings-link" }
+        val others = actions.filter { it.kind != "settings-link" }
+        if (settings != null && others.isNotEmpty()) {
+            EqualDecisions {
+                NoticeCustomizeLink(screen.label(settings), "inth.first-layer.customize", !session.busy) { session.openSettings() }
+                others.forEach { action ->
+                    ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy,
+                        role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
+                }
+            }
+        } else {
+            actions.forEach { action ->
+                if (action.kind == "settings-link") NoticeCustomizeLink(screen.label(action), "inth.first-layer.customize", !session.busy) { session.openSettings() }
+                else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy,
+                    role = envelopeRole(action)) { session.press(action, ConsentEnvelopeSource.BANNER) }
+            }
         }
     } else {
         p.errorMessage?.let { FailureRow(it, "inth.notice.error", !p.pending, p.iabCopy.appTryAgain, p::retry) }
-        ConsentButton(p.copy.privacySettings, "inth.notice.settings", !p.pending, ButtonVariant.QUIET,
-            role = ActionRole.CUSTOMIZE) { p.presentPreferences() }
-        ConsentButton(p.copy.acknowledge, "inth.notice.acknowledge", !p.pending,
-            progress = p.showProgress && p.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = p.copy.saving,
-            role = ActionRole.DISMISS) { p.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
+        EqualDecisions {
+            NoticeCustomizeLink(p.copy.privacySettings, "inth.notice.settings", !p.pending) { p.presentPreferences() }
+            ConsentButton(p.copy.acknowledge, "inth.notice.acknowledge", !p.pending,
+                progress = p.showProgress && p.pendingAction == ConsentPresenter.Action.ACKNOWLEDGE, progressLabel = p.copy.saving,
+                role = ActionRole.DISMISS) { p.commit(ConsentPresenter.Action.ACKNOWLEDGE) }
+        }
     }
 }
 
@@ -943,8 +1040,10 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
     val screen = session.screen
     val close = screen.close
     val closes = notice || close != null
-    val shape = RoundedCornerShape(theme.radius.lg ?: 28.dp)
+    val shape = RoundedCornerShape(theme.radius.resolvedLg)
+    val cardBorder = LocalPolicyLook.current.border?.color() ?: theme.colors.text.color().copy(alpha = 0.08f)
     val height = LocalConfiguration.current.screenHeightDp.dp
+    val actionsInScroll = actionsInPage()
     Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding()
         .padding(horizontal = theme.spacing.sm + theme.spacing.xs, vertical = theme.spacing.sm)
         .semantics { testTagsAsResourceId = true; paneTitle = screen.string("firstLayer.title") }) {
@@ -953,11 +1052,12 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
             ConsentTag(p.copy.securedBy, if (notice) "inth.notice.branding" else "inth.first-layer.branding", Modifier.align(Alignment.BottomEnd).padding(end = theme.spacing.xs))
         }
         Surface(Modifier.fillMaxWidth().testTag(if (notice) "inth.notice.card" else "inth.first-layer.card"), shape = shape,
-            color = theme.colors.surface.color(), shadowElevation = 8.dp, border = BorderStroke(1.dp, theme.colors.text.color().copy(alpha = 0.08f))) {
+            color = theme.colors.surface.color(), shadowElevation = 8.dp, border = BorderStroke(1.dp, cardBorder)) {
             Box {
                 Column(Modifier.heightIn(max = height * 0.85f)) {
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                        .padding(start = theme.spacing.lg, end = theme.spacing.lg, top = theme.spacing.lg),
+                        .padding(start = theme.spacing.lg, end = theme.spacing.lg, top = theme.spacing.lg,
+                            bottom = if (actionsInScroll) theme.spacing.md else 0.dp),
                         verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
                         if (!theme.brand.hidden) Box(Modifier.padding(end = if (closes) CloseRoom else 0.dp)) { CardIdentityHeader(p.copy.brandPlaceholder) }
                         Box(Modifier.padding(end = if (closes && theme.brand.hidden) CloseRoom else 0.dp)) {
@@ -976,10 +1076,18 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
                             }
                         }
                         EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: privacyPolicyUrl, footnoteStyle())
+                        if (actionsInScroll) {
+                            Column(Modifier.fillMaxWidth().testTag("inth.footer").padding(top = theme.spacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
+                                if (notice) NoticeActions(p) else EnvelopeFirstLayerActions(p, session)
+                            }
+                        }
                     }
-                    Column(Modifier.fillMaxWidth().testTag("inth.footer").padding(theme.spacing.md),
-                        verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
-                        if (notice) NoticeActions(p) else EnvelopeFirstLayerActions(p, session)
+                    if (!actionsInScroll) {
+                        Column(Modifier.fillMaxWidth().testTag("inth.footer").padding(horizontal = theme.spacing.lg, vertical = theme.spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
+                            if (notice) NoticeActions(p) else EnvelopeFirstLayerActions(p, session)
+                        }
                     }
                 }
                 if (notice) NoticeCloseButton(p, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs))
@@ -1551,7 +1659,7 @@ private class SearchFieldLayout {
     val accent = theme.colors.primary.color().toArgb()
     val selection = theme.colors.primary.color().copy(alpha = 0.4f).toArgb()
     val colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = theme.colors.surface.color(), unfocusedContainerColor = theme.colors.surface.color(),
-        focusedBorderColor = theme.colors.primary.color(), unfocusedBorderColor = theme.colors.text.color().copy(alpha = 0.18f))
+        focusedBorderColor = theme.colors.primary.color(), unfocusedBorderColor = LocalPolicyLook.current.border?.color() ?: theme.colors.text.color().copy(alpha = 0.18f))
     val lineHeight = with(LocalDensity.current) { style.lineHeight.roundToPx() }
     val contentHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
     val labelPadding = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() / 2 }
@@ -1969,7 +2077,8 @@ private val CloseRoom = 32.dp
     val gutter = theme.spacing.lg
     // A notice always has its ×; a choice has one when its policy does not block the app.
     val room = if (screen.surface == ConsentEnvelopeScreen.Surface.NOTICE || screen.close != null) CloseRoom else 0.dp
-    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = theme.spacing.xl * 3 + theme.spacing.lg, bottom = theme.spacing.md),
+    val top = firstLayerTopPadding(iab = p.iab && screen.surface == ConsentEnvelopeScreen.Surface.CHOICE)
+    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = top, bottom = theme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(theme.spacing.md + theme.spacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (!theme.brand.hidden) IdentityHeader(p.copy.brandPlaceholder)
@@ -2084,14 +2193,19 @@ private fun draftDecision(p: ConsentPresenter, control: ConsentEnvelopeScreen.Co
 @Composable private fun EnvelopeSettingsActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
     val screen = session.screen
     val enabled = !session.busy && !p.pending
+    val saveAtTop = saveInBar(p)
     EnvelopeFailure(session)
     if (!p.tcfDraft) {
-        EqualDecisions {
-            screen.decisions.forEach { control ->
-                ConsentButton(screen.label(control), "inth.prefs.${control.kind}", enabled, role = envelopeRole(control)) { session.press(control, ConsentEnvelopeSource.DIALOG) }
+        if (screen.decisions.isNotEmpty()) {
+            EqualDecisions {
+                screen.decisions.forEach { control ->
+                    ConsentButton(screen.label(control), "inth.prefs.${control.kind}", enabled, role = envelopeRole(control)) { session.press(control, ConsentEnvelopeSource.DIALOG) }
+                }
             }
         }
-        ConsentButton(screen.string("control.save"), "inth.prefs.save", enabled, ButtonVariant.ACCENT, settings = true) { session.save() }
+        if (!saveAtTop) {
+            ConsentButton(screen.string("control.save"), "inth.prefs.save", enabled, ButtonVariant.ACCENT, settings = true) { session.save() }
+        }
         return
     }
     if (!TcfDraftStatus(p, screen, first = false)) return
@@ -2106,8 +2220,10 @@ private fun draftDecision(p: ConsentPresenter, control: ConsentEnvelopeScreen.Co
         decision("reject-all", p.iabCopy.commonRejectAll, ConsentPresenter.Action.REJECT, ActionRole.REJECT)
         decision("accept-all", p.iabCopy.commonAcceptAll, ConsentPresenter.Action.ACCEPT, ActionRole.ACCEPT)
     }
-    ConsentButton(screen.string("control.save").ifEmpty { p.iabCopy.commonSaveSettings }, "inth.prefs.save", enabled, ButtonVariant.ACCENT,
-        progress = busy(ConsentPresenter.Action.SAVE), progressLabel = p.copy.saving, settings = true) { p.commit(ConsentPresenter.Action.SAVE) }
+    if (!saveAtTop) {
+        ConsentButton(screen.string("control.save").ifEmpty { p.iabCopy.commonSaveSettings }, "inth.prefs.save", enabled, ButtonVariant.ACCENT,
+            progress = busy(ConsentPresenter.Action.SAVE), progressLabel = p.copy.saving, settings = true) { p.commit(ConsentPresenter.Action.SAVE) }
+    }
 }
 
 /** The first layer's title at the top of settings unfolded from it, so the page reads as one surface. */
@@ -2120,19 +2236,37 @@ private fun draftDecision(p: ConsentPresenter, control: ConsentEnvelopeScreen.Co
 }
 
 /**
- * Contract-2 settings in the same grouped cards: the introduction, the purpose switches with their
- * nested operation, separate and joint-consent rows, the objection switches, then the right links,
- * the notice at collection and the signal status, and the policy link.
+ * Contract-2 settings in the same grouped cards: the introduction, the always-on strictly necessary
+ * row when the envelope sends no switch for it, the purpose switches with their nested operation,
+ * separate and joint-consent rows, the objection switches, then the right links, the notice at
+ * collection and the signal status, and the policy link.
  */
 @Composable private fun EnvelopePreferences(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String, keptTitle: String?) {
     val screen = session.screen
     val rows = screen.settingsRows
     val links = screen.settingsLinks
+    val showAlwaysOn = rows.none { it.control.kind == "purpose-switch" && (it.control.id == "purpose:necessary" || it.control.group == "purpose:necessary") }
+    val lang = screen.wording.language.ifEmpty { p.copyLanguage }
+    val necessaryTitle = if (showAlwaysOn) screen.string("necessary.title").ifEmpty { ConsentCopy.forLanguage(lang).necessaryTitle } else ""
+    val necessaryDescription = if (showAlwaysOn) screen.string("necessary.description").ifEmpty { ConsentCopy.forLanguage(lang).necessaryDescription } else ""
+    val alwaysOnStatus = if (showAlwaysOn) screen.string("status.always-on").ifEmpty { IabCopy.forLanguage(lang).appAlwaysOn } else ""
+    val rowCount = rows.size + if (showAlwaysOn) 1 else 0
     LazyColumn(Modifier.fillMaxSize().then(deliveredWhenVisible(session, ConsentEnvelopeSurface.SETTINGS)).testTag("inth.prefs"),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
         keptTitle?.let { item { KeptTitle(it) } }
         item { Body(screen.string("dialog.intro"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-        group(rows.size, key = { rows[it].control.id }) { index -> EnvelopeRow(session, rows[index], ConsentEnvelopeSurface.SETTINGS) }
+        group(rowCount, key = { index -> if (showAlwaysOn && index == 0) "necessary-always-on" else rows[index - if (showAlwaysOn) 1 else 0].control.id }) { index ->
+            if (showAlwaysOn && index == 0) {
+                StatusRow(
+                    title = necessaryTitle,
+                    description = necessaryDescription,
+                    status = alwaysOnStatus,
+                    statusTag = "inth.prefs.category.necessary.locked",
+                )
+            } else {
+                EnvelopeRow(session, rows[index - if (showAlwaysOn) 1 else 0], ConsentEnvelopeSurface.SETTINGS)
+            }
+        }
         if (links.isNotEmpty()) item { Spacer(Modifier.height(16.dp)) }
         group(links.size, key = { "link:" + links[it].id }) { index ->
             Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EnvelopeSettingsLink(session, links[index]) }

@@ -73,6 +73,9 @@ internal val NATIVE_SURFACE_SLOTS: List<String> = listOf(
     "announce.saved",
     "announce.rejected",
     "announce.expanded",
+    "necessary.title",
+    "necessary.description",
+    "status.always-on",
 )
 
 private fun controlLabelSlot(control: Control): String =
