@@ -49,6 +49,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +71,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -193,8 +195,10 @@ private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String,
             else -> presenter.backFromFirstLayer()
         }
     }
+    val layoutDirection = LocalLayoutDirection.current
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = true)) {
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         val lightBars = ConsentTheme.usesLightSystemBars(theme.colors.canvas.rgb(isSystemInDarkTheme()))
         SideEffect {
@@ -229,6 +233,7 @@ private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String,
                 title = { Text(presenter.iabCopy.appDiscardChangesTitle) }, text = { Text(presenter.iabCopy.appDiscardChangesDetail) },
                 confirmButton = { TextButton(onClick = { presenter.discard() }, modifier = Modifier.testTag("inth.prefs.discard.confirm")) { Text(presenter.iabCopy.appDiscardChanges) } },
                 dismissButton = { TextButton(onClick = { presenter.confirmDiscard = false }, modifier = Modifier.testTag("inth.prefs.discard.keep")) { Text(presenter.iabCopy.appKeepEditing) } })
+        }
         }
     }
 }
@@ -518,7 +523,7 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Box(modifier) {
         Text(text, color = color, style = style, onTextLayout = { layout = it },
-            modifier = textModifier.semantics { if (paragraphDescription != null) contentDescription = paragraphDescription })
+            modifier = textModifier.fillMaxWidth().semantics { if (paragraphDescription != null) contentDescription = paragraphDescription })
         layout?.let { result ->
             val floor = with(density) { 48.dp.toPx() }
             val slop = with(density) { 8.dp.toPx() }
@@ -527,7 +532,8 @@ private enum class ButtonVariant(val slot: ConsentTheme.Slot?) {
                 val height = max(floor, bounds.height)
                 val announced = if (line == 0) Modifier.semantics { contentDescription = label }.testTag(id)
                     else Modifier.clearAndSetSemantics { testTag = "$id.line.$line" }
-                Box(Modifier.offset { IntOffset((bounds.center.x - width / 2).roundToInt(), (bounds.center.y - height / 2).roundToInt()) }
+                Box(Modifier.align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset { IntOffset((bounds.center.x - width / 2).roundToInt(), (bounds.center.y - height / 2).roundToInt()) }
                     .size(with(density) { width.toDp() }, with(density) { height.toDp() })
                     .then(announced)
                     .clickable(enabled = enabled, role = Role.Button, onClick = onClick))
@@ -883,8 +889,10 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
 @Composable private fun NoticePage(p: ConsentPresenter, privacyPolicyUrl: String, modifier: Modifier) {
     val theme = LocalConsentTheme.current
     val session = p.envelope
+    val layoutDirection = LocalLayoutDirection.current
     Dialog(onDismissRequest = { p.closeNotice() }, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = true)) {
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         val lightBars = ConsentTheme.usesLightSystemBars(theme.colors.canvas.rgb(isSystemInDarkTheme()))
         SideEffect {
@@ -913,6 +921,7 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
                     NoticeCloseButton(p, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs))
                 }
             }
+        }
         }
     }
 }
@@ -1020,12 +1029,15 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
     val close = session.screen.close
     val blocking = !notice && close == null
     if (blocking) {
+        val layoutDirection = LocalLayoutDirection.current
         Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = false)) {
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
             BackHandler {}
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).testTag("inth.card.scrim").semantics { testTagsAsResourceId = true },
                 contentAlignment = Alignment.BottomCenter) {
                 CardBody(p, session, privacyPolicyUrl, notice, partners)
+            }
             }
         }
     } else {
@@ -1404,7 +1416,9 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
     val theme = LocalConsentTheme.current
     val copy = p.optOutCopy
     val receipt = p.optOutReceipt
+    val layoutDirection = LocalLayoutDirection.current
     Dialog(onDismissRequest = p::closeOptOutConfirmation, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         Box(Modifier.fillMaxWidth().padding(16.dp).semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
             Surface(color = theme.colors.surface.color(), shape = RoundedCornerShape(theme.radius.resolvedLg),
                 modifier = Modifier.widthIn(max = ContentWidth).testTag("inth.opt-out-confirmation")) {
@@ -1424,6 +1438,7 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
                     }
                 }
             }
+        }
         }
     }
 }
