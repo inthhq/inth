@@ -119,8 +119,9 @@ android {
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
-    implementation("com.inth:inth-core:3.0.0-alpha.1")
-    implementation("com.inth:inth-android:3.0.0-alpha.1")
+    def inthCoreVersion = findProperty('inth.core.version') ?: '0.1.0-alpha.0'
+    implementation("com.inth:inth-core:$inthCoreVersion")
+    implementation("com.inth:inth-android:$inthCoreVersion")
 
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
