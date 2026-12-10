@@ -203,6 +203,8 @@
 		}
 	}
 
+	/* Too narrow for three labels on one row: Reject and Accept share a
+	   row and Customize takes the next, as in the card's phone footer. */
 	@container (max-width: 360px) {
 		.actions {
 			display: flex;
@@ -214,6 +216,14 @@
 		.root .actions > .actionGroup:has(> :nth-child(3)),
 		.root .actions > .actionGroup:has(> :nth-child(4)) {
 			grid-template-columns: none;
+		}
+
+		/* Customize comes first in the markup, so it moves below the pair.
+		   Only beside a pair: a notice has none, so its right link, which
+		   also opens Customize's panel, keeps its place before OK. The link
+		   carries the surface sheet's class, which this sheet can't name. */
+		.actions:has(> .actionGroup) > [data-action='customize'] {
+			order: 1;
 		}
 	}
 

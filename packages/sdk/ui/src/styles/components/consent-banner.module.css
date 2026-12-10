@@ -303,6 +303,14 @@
 		.root .actions > .actionGroup:has(> :nth-child(4)) {
 			grid-template-columns: none;
 		}
+
+		/* Customize comes first in the markup, so it moves below the pair.
+		   Only beside a pair: a notice has none, so its right link, which
+		   also opens Customize's panel, keeps its place before OK. The link
+		   carries the surface sheet's class, which this sheet can't name. */
+		.actions:has(> .actionGroup) > [data-action='customize'] {
+			order: 1;
+		}
 	}
 
 	/* `.root.root` ties the collapsed bar's 32px rule and comes later, so a
