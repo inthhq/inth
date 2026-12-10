@@ -53,10 +53,9 @@ if FileManager.default.fileExists(atPath: manifestDir.appendingPathComponent("pa
 let package = Package(
     name: "inth",
     platforms: [
-        .macOS(.v13),
         .iOS("16.4"),
-        .tvOS("16.4"),
-        .watchOS("9.3"),
+        // Declared so `swift test` runs on macOS hosts; shipping support targets iOS 16.4+.
+        .macOS(.v13),
     ],
     products: [
         .library(name: "InthCore", targets: ["InthCore"]),

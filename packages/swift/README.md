@@ -1,8 +1,9 @@
 # Inth for Swift
 
-Native consent management for SwiftUI and UIKit apps. Inth resolves your Inth
-project's policy, stores choices on the device, presents consent screens and
-provides synchronous gates for optional SDKs. It also powers the Apple side of
+Native iOS consent management for SwiftUI and UIKit apps (iOS 16.4+). Inth
+resolves your Inth project's policy, stores choices on the device, presents
+consent screens, handles IAB TCF 2.4, Google Additional Consent v2, and GPP,
+and provides synchronous gates for optional SDKs. It also powers the iOS side of
 `@inth/react-native`.
 
 Start with the [Swift quickstart](../sdk/docs/frameworks/swift/quickstart.mdx).
