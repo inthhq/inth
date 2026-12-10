@@ -37,7 +37,7 @@ object InthProtocol {
 	const val PLATFORM_NITRO_UI = "nitro-ui"
 
 	/** Default SDK version, kept in step with the native Android release line. */
-	const val DEFAULT_SDK_VERSION = "0.1.0"
+	const val DEFAULT_SDK_VERSION = "0.1.1"
 
 	/** The telemetry header every Inth-bound request carries. */
 	fun protocolHeaders(
