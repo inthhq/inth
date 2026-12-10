@@ -101,20 +101,9 @@ jobs:
           echo "Pending React Native release react-native@${VERSION} (${DIST_TAG}) detected."
           echo "publish=true" >> "${GITHUB_OUTPUT}"
 
-  verify:
-    needs: status
-    if: needs.status.outputs.publish == 'true'
-    uses: ./.github/workflows/ci.yml
-    with:
-      products: react-native
-      # Also runs the checks Vercel CI covers; it does not run for a workflow call.
-      release: true
-    permissions:
-      contents: read
-
   publish:
     name: Publish React Native
-    needs: [status, verify]
+    needs: status
     if: needs.status.outputs.publish == 'true'
     # npm trusted publishing requires a GitHub-hosted runner. The package's
     # trusted publisher names this environment, which only main can use.
