@@ -55,9 +55,12 @@
 	}
 
 	/* Shorter than a full-width bar: a floating capsule up to 820px when
-	   collapsed, settling into a centred 580px floating panel when expanded. */
+	   collapsed, settling into a centred 580px floating panel when expanded.
+	   The width eases between the two over the card's grow animation, so
+	   Customize and folding back don't snap in one frame. */
 	.root .shell {
 		width: min(var(--consent-pill-max-width, 820px), 100%);
+		transition: width calc(var(--inth-duration-slow) * 1.1) var(--_consent-ease);
 	}
 
 	.root[data-expanded='true'] .shell {
@@ -250,11 +253,22 @@
 		}
 	}
 
+	/* `disableAnimation`: this sheet's `.root .shell` outweighs the surface
+	   sheet's `[data-animation='off']` rules, so it switches its own width
+	   transition off. */
+	.root[data-animation='off'] .shell {
+		transition: none;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.root[data-placement='pill-bottom'] .shell,
 		.root[data-placement='pill-top'] .shell,
 		.root[data-expanded='true'] .card {
 			animation: none;
+		}
+
+		.root .shell {
+			transition: none;
 		}
 	}
 
