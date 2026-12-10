@@ -1,6 +1,6 @@
 {
 	"name": "@inth/vue",
-	"version": "1.0.4",
+	"version": "1.0.5",
 	"description": "Vue 3 cookie consent banner and preference center for Inth, with composables and consent-gated scripts. Nuxt apps use @inth/nuxt.",
 	"keywords": [
 		"banner",

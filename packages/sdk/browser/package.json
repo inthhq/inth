@@ -1,6 +1,6 @@
 {
 	"name": "@inth/sdk-browser",
-	"version": "1.0.4",
+	"version": "1.0.5",
 	"private": true,
 	"description": "Script-tag build of Inth for Webflow, WordPress, Framer, Squarespace and plain HTML. One script tag, script blocking and an optional IAB TCF build.",
 	"keywords": [
