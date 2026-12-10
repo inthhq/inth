@@ -22,6 +22,7 @@ import { Image, Linking, PixelRatio, Pressable, Text } from 'react-native';
 import type { ViewStyle } from 'react-native';
 
 import { useConsentBranding } from '../../hooks/use-consent-session';
+import { MIN_TAP_TARGET } from '../theme/consent-theme-parts';
 import type { ConsentResolvedParts } from '../theme/consent-theme-parts';
 import { selectBrandingMark } from './branding-mark';
 import type { BrandingMark } from './branding-mark';
@@ -66,6 +67,67 @@ const MARK_STYLE = { height: MARK_SIZE, width: MARK_SIZE };
 
 /** `--inth-space-sm`: the web tag's distance from the surface. */
 export const BRANDING_TAG_GAP = 8;
+
+/**
+ * How far a touch area may reach past the tag's box, one edge at a time.
+ *
+ * Spelled here for the reason `consent-button.tsx` spells it: `Pressable`'s
+ * `hitSlop` type is a structural shape React Native has renamed between releases.
+ */
+interface TouchInset {
+	bottom?: number;
+	left?: number;
+	right?: number;
+	top?: number;
+}
+
+/** A style length that can be added to, or nothing when the host wrote a percentage. */
+const points = function points(candidate: unknown, fallback = 0): number {
+	return typeof candidate === 'number' && Number.isFinite(candidate)
+		? candidate
+		: fallback;
+};
+
+/**
+ * The touch area the tag asks for, derived from the box it was drawn with.
+ *
+ * The pill is 28pt tall and a finger still needs 44pt, so the shortfall goes on
+ * `hitSlop` rather than `minHeight`. A host override that already pushes the
+ * pill to 44pt asks for no slop.
+ *
+ * @param parts - Parts in force for this surface.
+ * @returns An inset for `hitSlop`, or `undefined` when the box clears the floor.
+ */
+const hitSlopFor = function hitSlopFor(
+	parts: ConsentResolvedParts
+): TouchInset | undefined {
+	const box = parts.branding;
+	const paddingTop = points(
+		box.paddingTop,
+		points(box.paddingVertical, points(box.padding))
+	);
+	const paddingBottom = points(
+		box.paddingBottom,
+		points(box.paddingVertical, points(box.padding))
+	);
+	const border = points(box.borderWidth) * 2;
+	const contentHeight = Math.max(
+		points(parts.brandingLabel.lineHeight),
+		MARK_SIZE
+	);
+	const drawn = Math.max(
+		points(box.minHeight),
+		points(box.height),
+		paddingTop + paddingBottom + contentHeight + border
+	);
+	const inset = Math.ceil((MIN_TAP_TARGET - drawn) / 2);
+
+	if (inset <= 0) {
+		return undefined;
+	}
+
+	return { bottom: inset, left: inset, right: inset, top: inset };
+};
 
 /**
  * Where the tag sits, per presentation, as the web places `.tag`.
@@ -153,6 +215,7 @@ export const ConsentBrandingTag = ({
 		<Pressable
 			accessibilityLabel={`${label} ${BRAND_NAME}`}
 			accessibilityRole="link"
+			hitSlop={hitSlopFor(parts)}
 			onPress={() => {
 				void open();
 			}}

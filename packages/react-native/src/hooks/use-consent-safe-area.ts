@@ -35,6 +35,19 @@ import type { ConsentSafeAreaInsets } from '../provider/consent-safe-area-contex
  */
 export const RESERVED_BOTTOM_INSET = MIN_TAP_TARGET;
 
+/**
+ * Top band reserved on iOS when the host measured nothing.
+ *
+ * React Native exposes no status-bar height constant on iOS (unlike Android's
+ * `StatusBar.currentHeight`), so without host-measured insets a full-page
+ * `Modal` starts at y = 0 and draws its close button and heading under the
+ * status bar or Dynamic Island. 59 points matches the portrait top inset of
+ * Dynamic Island iPhones (and clears notched and classic status bars too),
+ * while passing `safeAreaInsets` to `InthProvider` overrides it with the
+ * device's real measurements.
+ */
+export const RESERVED_IOS_TOP_INSET = 59;
+
 /** The bands in force, plus whether anything measured them. */
 export interface ConsentSafeArea extends ConsentSafeAreaInsets {
 	/**
@@ -70,19 +83,23 @@ export const resolveConsentSafeArea = function resolveConsentSafeArea(
 		};
 	}
 
-	// Android is the one platform React Native itself reports a band for, and
-	// it reports it as the status bar height rather than a full `WindowInsets`
-	// read: it misses the navigation bar and does not move with rotation. That
-	// is enough to keep a heading off the clock, and nothing more.
-	const androidTop =
-		Platform.OS === 'android' ? clamp(StatusBar.currentHeight ?? 0) : 0;
+	// Android reports the status bar height through `StatusBar.currentHeight`
+	// (missing the navigation bar and rotation changes, but enough to keep a
+	// heading off the clock). iOS exposes no equivalent constant, so fall back
+	// to `RESERVED_IOS_TOP_INSET` until the host supplies real measurements.
+	let top = 0;
+	if (Platform.OS === 'android') {
+		top = clamp(StatusBar.currentHeight ?? 0);
+	} else if (Platform.OS === 'ios') {
+		top = RESERVED_IOS_TOP_INSET;
+	}
 
 	return {
 		bottom: RESERVED_BOTTOM_INSET,
 		left: 0,
 		measured: false,
 		right: 0,
-		top: androidTop,
+		top,
 	};
 };
 

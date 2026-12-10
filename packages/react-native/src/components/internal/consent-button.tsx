@@ -33,12 +33,16 @@ export const CONSENT_BUTTON_ROW_ITEM: ViewStyle = {
 	flexShrink: 1,
 };
 
-/** A label with the opt-out icon after it, on one line. */
+/** A label with the opt-out icon after it, wrapping before pushing the icon out. */
 const ICON_ROW: ViewStyle = {
 	alignItems: 'center',
 	columnGap: 6,
 	flexDirection: 'row',
+	maxWidth: '100%',
 };
+
+/** The label gives way to the icon on a narrow control rather than pushing it off. */
+const ICON_LABEL_SHRINKS: TextStyle = { flexShrink: 1 };
 
 /** How a button is dressed. */
 export type ConsentButtonKind = 'link' | 'primary' | 'secondary';
@@ -253,7 +257,9 @@ export const ConsentButton = ({
 			<Text style={[parts[LABEL_PART[kind]], labelStyle]}>{label}</Text>
 		) : (
 			<View style={ICON_ROW}>
-				<Text style={[parts[LABEL_PART[kind]], labelStyle]}>{label}</Text>
+				<Text style={[parts[LABEL_PART[kind]], ICON_LABEL_SHRINKS, labelStyle]}>
+					{label}
+				</Text>
 				<Image
 					accessible={false}
 					importantForAccessibility="no"

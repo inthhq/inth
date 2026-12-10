@@ -12,7 +12,7 @@
 
 import type { ReactNode } from 'react';
 import { Image, PixelRatio, Pressable, Text, View } from 'react-native';
-import type { ViewStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
 
 import type { ConsentResolvedParts } from '../theme/consent-theme-parts';
 import { CONSENT_BUTTON_ROW_ITEM, ConsentButton } from './consent-button';
@@ -26,6 +26,9 @@ const TITLE_ROW: ViewStyle = {
 	flexDirection: 'row',
 	gap: 6,
 };
+
+/** The title gives way to the opt-out icon on a narrow row rather than pushing it off. */
+const TITLE_SHRINKS: TextStyle = { flexShrink: 1 };
 
 /** The segmented pair: two options of equal width. */
 const OPTIONS: ViewStyle = { flexDirection: 'row', gap: 8 };
@@ -93,7 +96,7 @@ export const ConsentRightsRow = ({
 			testID={`${testIDPrefix}.rights-row.${right.key}`}
 		>
 			<View style={TITLE_ROW}>
-				<Text style={parts.categoryTitle}>{right.title}</Text>
+				<Text style={[parts.categoryTitle, TITLE_SHRINKS]}>{right.title}</Text>
 				{right.icon === undefined ? null : (
 					<Image
 						accessible={false}

@@ -28,6 +28,8 @@ export interface ConsentCopy {
 	readonly acceptAll: string;
 	/** Label for the acknowledgement action on a notice. */
 	readonly acknowledge: string;
+	/** Status label shown in place of a switch for an always-on category. */
+	readonly alwaysOn: string;
 	/** Body of the opt-in banner. */
 	readonly bannerDescription: string;
 	/** Heading of the opt-in banner. */
@@ -77,6 +79,7 @@ export interface ConsentCopy {
 const ENGLISH: Omit<ConsentCopy, 'categories'> = {
 	acceptAll: 'Accept All',
 	acknowledge: 'Acknowledge',
+	alwaysOn: 'Always on',
 	bannerDescription:
 		'Choose how your data may be used. You can change this at any time.',
 	bannerTitle: 'We value your privacy',
@@ -158,6 +161,9 @@ interface CopySource {
 	readonly cookieBanner?: TitleDescription & {
 		readonly noticeDescription?: string | null;
 		readonly noticeTitle?: string | null;
+	};
+	readonly privacyChoices?: {
+		readonly alwaysOn?: string | null;
 	};
 	readonly rights?: {
 		readonly preferences?: string | null;
@@ -291,6 +297,7 @@ export const isConsentCopyEqual = function isConsentCopyEqual(
 	for (const key of [
 		'acceptAll',
 		'acknowledge',
+		'alwaysOn',
 		'bannerDescription',
 		'bannerTitle',
 		'close',
@@ -359,6 +366,7 @@ export const resolveConsentCopy = function resolveConsentCopy(
 
 	return {
 		...actionCopy(common),
+		alwaysOn: text(source.privacyChoices?.alwaysOn, ENGLISH.alwaysOn),
 		// Read here rather than in `actionCopy`: every other field in that group is
 		// a verb a subject presses, and this one is the lead-in to a brand name.
 		securedBy: text(common.securedBy, ENGLISH.securedBy),

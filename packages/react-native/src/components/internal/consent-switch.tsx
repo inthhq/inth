@@ -16,7 +16,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { Animated, Platform, Pressable, View } from 'react-native';
+import { Animated, I18nManager, Platform, Pressable, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
 
 import { MIN_TAP_TARGET } from '../theme/consent-theme-parts';
@@ -138,6 +138,10 @@ export const ConsentSwitch = ({
 		0,
 		points(track.width, width) - thumb - 2 * points(track.padding, padding)
 	);
+	// React Native mirrors flex layout in RTL (starting the thumb at the right
+	// edge of the track) but does not mirror `transform`, so negate `translateX`
+	// in RTL to slide the thumb inward rather than past the track edge.
+	const signedTravel = I18nManager.isRTL && travel > 0 ? -travel : travel;
 
 	// The inset that carries the track to the platform minimum on each axis, read
 	// off the track in force rather than hardcoded: 14 past a 16pt track, 8 past a
@@ -235,7 +239,7 @@ export const ConsentSwitch = ({
 								{
 									translateX: position.interpolate({
 										inputRange: [0, 1],
-										outputRange: [0, travel],
+										outputRange: [0, signedTravel],
 									}),
 								},
 							],
