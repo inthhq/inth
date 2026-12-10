@@ -47,6 +47,24 @@ Use `as="a"` when your footer styles links instead of buttons:
 
 The active policy decides the link's label and icon.
 
+### Standalone `NoticeAtCollectionLink`
+
+Import `NoticeAtCollectionLink` from `@inth/astro/components` to place the Notice at Collection link separately:
+
+{/* example: fragment */}
+
+```astro title="src/layouts/base.astro (partial)"
+---
+import { NoticeAtCollectionLink } from '@inth/astro/components';
+---
+<NoticeAtCollectionLink class="footer-link" href="/privacy#notice" />
+```
+
+| Prop | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `class` | `string` | None | Extra class names for the rendered `<a>`. |
+| `href` | `string` | Policy notice URL | Overrides the resolved notice link destination. |
+
 ## Behavior
 
 <include src="../../../shared/privacy-choices-link-press.mdx" />
@@ -61,8 +79,8 @@ The component renders with the `hidden` attribute when no policy is resolved yet
 
 ## Accessibility
 
-`PrivacyChoicesLink` renders a real `<button type="button">` (or `<a href="#inth-preferences">`) with `data-testid="privacy-choices-link"`, reachable with Tab and activated with Enter. The trailing icon carries `aria-hidden="true"` so screen readers announce the visible label once.
+`PrivacyChoicesLink` renders a real `<button type="button">` (or `<a href="#inth-preferences">`) with `data-testid="privacy-choices-link"`, reachable with Tab and activated with Enter. Both icons carry `aria-hidden="true"` so screen readers announce the visible label once. When required by the active policy, **Notice at Collection** renders as a sibling `<a data-testid="consent-control-notice-at-collection">` (inheriting `class`), and status messages render in `<output>` elements (`privacy-choices-link-status` and `consent-control-signal-status`). Place `PrivacyChoicesLink` inside a flex or grid footer `<nav>` with `gap`.
 
 ## Check it works
 
-Open a page under a US opt-out policy and check the footer. Confirm the link displays the active policy's right title, with the trailing opt-out icon when the right sets `icon: 'ca-privacy-options'`, as California's stock policy does, and clicking it shows "Request honored" after it without opening the settings. Switch to an EU opt-in policy and confirm it displays the policy wording, with the choicemark before it, and reopens settings with your categories. Under a policy that owes nothing, confirm the element stays `hidden`.
+Open a page under a California opt-out policy (`US-CA`) and check the footer. Confirm the link displays the active policy's right title with the trailing CPPA opt-out icon, **Notice at Collection** appears beside it, and seeing the footer delivers the notice without a blocking banner wall. Click the opt-out link and confirm "Request honored" appears after it without opening settings. With Global Privacy Control enabled (`Sec-GPC: 1`), confirm "Opt-Out Request Honored" renders beside it. Switch to an EU opt-in policy and confirm it displays the policy wording with the choicemark before it, hides Notice at Collection, and reopens settings with your categories. Under a policy that owes nothing, confirm the elements stay `hidden`.

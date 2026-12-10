@@ -87,7 +87,10 @@ export type {
 	OptOutConfirmationProps,
 	OptOutConfirmationRootProps,
 } from './components/opt-out-confirmation';
-export type { PrivacyChoicesLinkProps } from './components/privacy-choices-link';
+export type {
+	NoticeAtCollectionLinkProps,
+	PrivacyChoicesLinkProps,
+} from './components/privacy-choices-link';
 export type {
 	ConsentBannerTriggerProps,
 	ConsentBannerTriggerToolbarAction,

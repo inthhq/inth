@@ -47,6 +47,7 @@ export const angularSurfaceAdapter =
 			zone.runOutsideAngular(() => dom.schedule(() => zone.run(run), ms));
 		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
 			return {
+				observeRendered: () => noop,
 				observeVisible: () => noop,
 				schedule,
 				viewportWidth: () => undefined,
@@ -64,6 +65,12 @@ export const angularSurfaceAdapter =
 		});
 		return {
 			narrow: dom.narrow,
+			observeRendered: (element, visible) =>
+				zone.runOutsideAngular(() =>
+					(dom.observeRendered ?? dom.observeVisible)(element, () =>
+						zone.run(visible)
+					)
+				),
 			observeVisible: (element, visible) =>
 				zone.runOutsideAngular(() =>
 					dom.observeVisible(element, () => zone.run(visible))

@@ -667,6 +667,61 @@ export type CarrierId =
 
 const SETTINGS_LINK_NOTICE = '@settings-link';
 
+/** Matches a URL scheme prefix such as `https:` or `javascript:`. */
+const URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/iu;
+
+const stripAsciiControls = function stripAsciiControls(value: string): string {
+	let result = '';
+	for (let i = 0; i < value.length; i += 1) {
+		const code = value.charCodeAt(i);
+		if (code >= 0x20 && code !== 0x7f) {
+			result += value[i];
+		}
+	}
+	return result;
+};
+
+/**
+ * Resolves the first safe Notice at Collection URL from `candidates`.
+ * Trims strings, skips empty values and bare `#`, and allows only `http:`,
+ * `https:`, safe relative paths (`privacy#notice`, `/privacy`, `./notice`,
+ * `?section=notice`), or non-empty `#fragment` anchors — rejecting
+ * `javascript:`, `data:`, `vbscript:`, protocol-relative `//`, and `/\`.
+ */
+export const resolveSafeNoticeHref = function resolveSafeNoticeHref(
+	...candidates: readonly (string | null | undefined)[]
+): string {
+	for (const candidate of candidates) {
+		const trimmed = candidate?.trim();
+		if (!trimmed || trimmed === '#') {
+			continue;
+		}
+		const normalized = stripAsciiControls(trimmed);
+		if (
+			!normalized ||
+			normalized === '#' ||
+			normalized.startsWith('//') ||
+			normalized.startsWith('/\\') ||
+			normalized.startsWith('\\')
+		) {
+			continue;
+		}
+		if (URL_SCHEME_PATTERN.test(normalized)) {
+			try {
+				const parsed = new URL(normalized);
+				if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+					return trimmed;
+				}
+			} catch {
+				// Skip malformed URLs.
+			}
+			continue;
+		}
+		return trimmed;
+	}
+	return '#';
+};
+
 /**
  * What each carrier delivers once it is visible (§4.6, §10.4): the notice
  * versions it renders, as `markDelivered` takes them, and the objection

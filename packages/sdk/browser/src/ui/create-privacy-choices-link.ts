@@ -4,11 +4,15 @@
  * @packageDocumentation
  */
 
+import type { ConsentSession } from '@inth/sdk-core/session';
+import { bindControl } from '@inth/sdk-ui/utils/envelope-binding';
+import type { BindingSession } from '@inth/sdk-ui/utils/envelope-binding';
 import { placedPersistent } from '@inth/sdk-ui/utils/envelope-controller-banner';
 import {
 	createSurfaceText,
 	rightExercised,
 } from '@inth/sdk-ui/utils/envelope-surface';
+import type { SurfaceControl } from '@inth/sdk-ui/utils/envelope-surface';
 import {
 	CPPA_OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
@@ -18,6 +22,11 @@ import { PRIVACY_CHOICES_ICON } from '@inth/sdk-ui/utils/privacy-choices-icon';
 import type { ConsentClient } from '../consent-client.model';
 import { classes } from '../generated/styles';
 import { PRIVACY_CHOICES_ATTRIBUTE } from '../page-actions.model';
+import {
+	createNoticeAtCollectionCarrier,
+	resolveNoticeAtCollectionHref,
+	setControlLabelText,
+} from './create-notice-at-collection-link';
 import { createOptOutIcon } from './create-opt-out-icon';
 import { createPrivacyChoicesIcon } from './create-privacy-choices-icon';
 import { sessionOf } from './mount-client-session-ui';
@@ -95,9 +104,34 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 		options.noStyle === true || element.hasAttribute('data-inth-no-style');
 	const status = document.createElement('output');
 	status.setAttribute('data-testid', 'privacy-choices-link-status');
+	const noticeLink = document.createElement('a');
+	noticeLink.setAttribute('data-inth-carrier', 'noticeAtCollection');
+	if (options.className) {
+		noticeLink.className = options.className;
+	}
+	const noticeCarrier = createNoticeAtCollectionCarrier(noticeLink);
+	const signalOutput = document.createElement('output');
+	signalOutput.setAttribute('data-testid', 'consent-control-signal-status');
+	let signalBoundSession: ConsentSession | null = null;
+	let signalBoundId: string | null = null;
+	let unbindSignal: (() => void) | null = null;
+	const stopSignalBinding = (): void => {
+		unbindSignal?.();
+		unbindSignal = null;
+		signalBoundSession = null;
+		signalBoundId = null;
+	};
 	/** Whether the right's status should show after the element. */
 	let showStatus = false;
-	/** Waits for the page to place the element, so the status can follow it. */
+	/** Active Notice at Collection control, when the policy asks for one. */
+	let activeNotice: {
+		control: SurfaceControl;
+		hasLabel: boolean;
+		session: ConsentSession;
+	} | null = null;
+	/** Whether the signal-status line should show after the link. */
+	let showSignal = false;
+	/** Waits for the page to place the element, so siblings can follow it. */
 	let placement: MutationObserver | null = null;
 	const stopWaiting = function stopWaiting(): void {
 		placement?.disconnect();
@@ -106,24 +140,65 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 	// The button is often created before the page places it, as on a
 	// returning visit whose right is already exercised. `after()` does
 	// nothing without a parent, so wait for one.
-	const placeStatus = function placeStatus(): void {
+	const placeSiblings = function placeSiblings(): void {
+		const needsParent = showStatus || activeNotice !== null || showSignal;
 		if (!showStatus) {
-			stopWaiting();
 			status.remove();
+		}
+		if (activeNotice === null) {
+			noticeLink.remove();
+			noticeCarrier.sync(null, undefined, false);
+		}
+		if (!showSignal) {
+			signalOutput.remove();
+		}
+		if (!needsParent) {
+			stopWaiting();
 			return;
 		}
 		if (element.parentNode) {
-			stopWaiting();
-			if (status.previousSibling !== element) {
-				element.after(status);
+			let anchor: ChildNode = element;
+			if (showStatus) {
+				if (status.previousSibling !== anchor) {
+					anchor.after(status);
+				}
+				anchor = status;
 			}
-			return;
+			if (activeNotice !== null) {
+				if (noticeLink.previousSibling !== anchor) {
+					anchor.after(noticeLink);
+				}
+				anchor = noticeLink;
+				noticeCarrier.sync(
+					activeNotice.session,
+					activeNotice.control,
+					activeNotice.hasLabel
+				);
+			}
+			if (showSignal && signalOutput.previousSibling !== anchor) {
+				anchor.after(signalOutput);
+			}
+			if (
+				element.isConnected &&
+				(activeNotice === null || noticeLink.isConnected)
+			) {
+				stopWaiting();
+				return;
+			}
 		}
 		if (placement === null && typeof MutationObserver !== 'undefined') {
-			placement = new MutationObserver(placeStatus);
+			placement = new MutationObserver(placeSiblings);
 			placement.observe(document, { childList: true, subtree: true });
 		}
 	};
+	noticeLink.addEventListener('click', (event) => {
+		if (event.defaultPrevented || activeNotice === null) {
+			return;
+		}
+		void activeNotice.session.press(activeNotice.control.id, {
+			source: 'widget',
+		});
+	});
 	/** The right link whose title the element shows, which a click presses. */
 	let pressedRight: string | null = null;
 	const onClick = (event: MouseEvent): void => {
@@ -142,7 +217,7 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 	element.addEventListener('click', onClick);
 
 	let rendered: string | null = null;
-	// oxlint-disable-next-line complexity -- Straightforward state-to-DOM projection.
+	// oxlint-disable-next-line complexity, max-statements -- Straightforward state-to-DOM projection.
 	const render = function render(): void {
 		const snapshot = client.getSnapshot();
 		const session = sessionOf(client.kernel);
@@ -153,7 +228,10 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 		) {
 			pressedRight = null;
 			showStatus = false;
-			placeStatus();
+			activeNotice = null;
+			showSignal = false;
+			stopSignalBinding();
+			placeSiblings();
 			if (rendered !== '') {
 				rendered = '';
 				element.hidden = true;
@@ -205,7 +283,67 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 		if (showStatus) {
 			status.textContent = ` ${text.slot('status.exercised')?.text ?? ''}`;
 		}
-		placeStatus();
+		const nacControl = session.envelope.controls.find(
+			(control) => control.kind === 'notice-at-collection-link'
+		);
+		if (nacControl) {
+			const nacLabel = text.persistentLinkLabelOf(nacControl);
+			noticeLink.setAttribute('data-inth-control', nacControl.id);
+			noticeLink.setAttribute(
+				'data-testid',
+				`consent-control-${nacControl.id}`
+			);
+			noticeLink.setAttribute(
+				'href',
+				resolveNoticeAtCollectionHref(
+					session,
+					nacControl.id,
+					client.options.legalLinks?.privacyPolicy?.href
+				)
+			);
+			setControlLabelText(noticeLink, nacLabel, text.language);
+			activeNotice = {
+				control: nacControl,
+				hasLabel: nacLabel !== null && nacLabel.text !== '',
+				session,
+			};
+		} else {
+			activeNotice = null;
+		}
+		const signalControl = session.envelope.controls.find(
+			(control) => control.kind === 'signal-status'
+		);
+		const entryRights = rightLinks.filter(
+			(control) => (control.rights?.length ?? 0) > 0
+		);
+		showSignal =
+			signalControl !== undefined &&
+			(entryRights.length === 0 ||
+				entryRights.some((control) => rightExercised(control)));
+		if (showSignal && signalControl) {
+			signalOutput.setAttribute('data-inth-control', signalControl.id);
+			setControlLabelText(
+				signalOutput,
+				text.labelOf(signalControl),
+				text.language
+			);
+			if (
+				signalBoundSession !== session ||
+				signalBoundId !== signalControl.id
+			) {
+				stopSignalBinding();
+				signalBoundSession = session;
+				signalBoundId = signalControl.id;
+				unbindSignal = bindControl(
+					session as unknown as BindingSession,
+					signalControl.id,
+					signalOutput
+				);
+			}
+		} else {
+			stopSignalBinding();
+		}
+		placeSiblings();
 		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${hasIcon ? '1' : '0'}|${label}|${rights}`;
 		if (key === rendered) {
 			return;
@@ -254,7 +392,11 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 			unsubscribe();
 			element.removeEventListener('click', onClick);
 			stopWaiting();
+			noticeCarrier.destroy();
+			stopSignalBinding();
 			status.remove();
+			noticeLink.remove();
+			signalOutput.remove();
 		},
 		element,
 	};

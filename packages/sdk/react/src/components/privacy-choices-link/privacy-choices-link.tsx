@@ -24,6 +24,10 @@ import { DeferredSessionContext } from '~/deferred/deferred-session-context';
 import { useTheme } from '~/hooks/use-theme';
 
 import {
+	NoticeAtCollectionLink,
+	SignalStatus,
+} from './notice-at-collection-link';
+import {
 	sessionPrivacyChoicesLink,
 	sessionPrivacyChoicesRight,
 } from './session-privacy-choices-link.model';
@@ -178,23 +182,32 @@ export const PrivacyChoicesLink = createForwardRef<
 
 	return (
 		<>
-			<ConsentButton
-				ref={ref as Ref<HTMLButtonElement>}
-				action="open-consent-dialog"
-				asChild={asChild}
-				noStyle={noStyle}
-				data-testid="privacy-choices-link"
-				{...props}
-				onClick={pressRightOnClick(
-					rightPress(session, right, keep, fallbackLink),
-					onClick
-				)}
-			>
-				{buttonContent}
-			</ConsentButton>
-			{status === null ? null : (
-				<output data-testid="privacy-choices-link-status"> {status}</output>
+			{sessionLink.hidden ? null : (
+				<>
+					<ConsentButton
+						ref={ref as Ref<HTMLButtonElement>}
+						action="open-consent-dialog"
+						asChild={asChild}
+						noStyle={noStyle}
+						data-testid="privacy-choices-link"
+						{...props}
+						onClick={pressRightOnClick(
+							rightPress(session, right, keep, fallbackLink),
+							onClick
+						)}
+					>
+						{buttonContent}
+					</ConsentButton>
+					{status === null ? null : (
+						<output data-testid="privacy-choices-link-status"> {status}</output>
+					)}
+				</>
 			)}
+			<NoticeAtCollectionLink className={props.className} />
+			<SignalStatus
+				fallback={fallbackLink?.signalStatus}
+				surface={session}
+			/>
 		</>
 	);
 });

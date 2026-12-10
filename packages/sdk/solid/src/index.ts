@@ -101,6 +101,8 @@ export {
 	type ConsentWidgetProps,
 } from './components/preferences';
 export {
+	NoticeAtCollectionLink,
+	type NoticeAtCollectionLinkProps,
 	PrivacyChoicesLink,
 	type PrivacyChoicesLinkProps,
 } from './components/privacy-choices-link';

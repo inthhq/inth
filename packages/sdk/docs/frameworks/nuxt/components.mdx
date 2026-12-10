@@ -14,7 +14,8 @@ component ships its own styles.
 | --- | --- | --- |
 | [`InthProvider`](/docs/frameworks/nuxt/components/inth-provider) | Global | Server-rendered consent banner and optional floating trigger (switches to IAB surfaces under an IAB policy when `iab` is set). |
 | [`ConsentWidget`](/docs/frameworks/nuxt/components/consent-widget) | Global | Inline category switches and save buttons for a privacy page. |
-| [`PrivacyChoicesLink`](/docs/frameworks/nuxt/components/privacy-choices-link) | Global | Policy-labeled footer link with California's opt-out icon or the choicemark. Under a right's title, such as California's opt-out, a click records the opt-out. Otherwise it reopens `ConsentBanner` in settings. |
+| [`PrivacyChoicesLink`](/docs/frameworks/nuxt/components/privacy-choices-link) | Global | Policy-labeled footer link with California's opt-out icon or the choicemark, plus Notice at Collection and GPC signal status beside it when the policy requires them. Under a right's title, a click records the opt-out; otherwise it reopens `ConsentBanner` in settings. |
+| [`NoticeAtCollectionLink`](/docs/frameworks/nuxt/components/privacy-choices-link) | Global | Standalone footer anchor for a policy's Notice at Collection that delivers the notice on mount without a blocking banner. |
 | [`ConsentBannerTrigger`](/docs/frameworks/nuxt/components/consent-banner-trigger) | Global | Floating, draggable button that reopens `ConsentBanner` in settings. |
 | [`ConsentGate`](/docs/frameworks/nuxt/components/consent-gate) | Global | Default slot while a category is allowed, otherwise its `placeholder` slot. |
 | [`ConsentBanner`](/docs/frameworks/nuxt/components/consent-banner) | `@inth/nuxt/components/consent-banner` | Consent banner and reopened settings on its own. |

@@ -12,6 +12,12 @@ export const setRawConsentContext = function setRawConsentContext(
 };
 
 /** @internal */
+export const getOptionalRawConsentContext =
+	function getOptionalRawConsentContext(): ConsentContextValue | undefined {
+		return getContext<ConsentContextValue | undefined>(CONSENT_CONTEXT_KEY);
+	};
+
+/** @internal */
 export const getRawConsentContext =
 	function getRawConsentContext(): ConsentContextValue {
 		const context = getContext<ConsentContextValue | undefined>(

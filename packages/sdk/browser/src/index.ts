@@ -85,6 +85,11 @@ export type {
 	ConsentUIOptions,
 	ScriptTagClientOptions,
 } from './consent-client.model';
+export { createNoticeAtCollectionLink } from './ui/create-notice-at-collection-link';
+export type {
+	NoticeAtCollectionLinkHandle,
+	NoticeAtCollectionLinkOptions,
+} from './ui/create-notice-at-collection-link';
 export {
 	bindPrivacyChoicesLink,
 	createPrivacyChoicesLink,

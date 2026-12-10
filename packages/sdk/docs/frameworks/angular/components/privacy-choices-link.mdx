@@ -38,7 +38,24 @@ The link's label and icon come from the resolved policy in the Inth Dashboard.
 | `rootClass` | `string` | none | A class for the rendered `<button>`. |
 
 The button carries no `inth` classes, so your footer CSS controls how it
-looks.
+looks. When the policy includes a Notice at Collection link, `rootClass` also
+passes to that sibling `<a>`.
+
+### Standalone `<inth-notice-at-collection-link>`
+
+Import `NoticeAtCollectionLink` from `@inth/angular` if you want to place the
+Notice at Collection link separately:
+
+{/* example: fragment */}
+
+```html
+<inth-notice-at-collection-link rootClass="footer-link" href="/privacy#notice" />
+```
+
+| Input | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `rootClass` | `string` | none | A class for the rendered `<a>`. |
+| `href` | `string` | Policy notice URL | Overrides the resolved notice link destination. |
 
 ## What it shows
 
@@ -80,14 +97,21 @@ consent source owns consent.
 
 The link renders a native `<button type="button">` and activates with Enter
 and Space. The icon is decorative, so screen readers announce the visible
-label once.
+label once. When the active policy requires them, **Notice at Collection**
+renders as a sibling `<a data-testid="consent-control-notice-at-collection">`
+and status updates render in `<output>` elements
+(`privacy-choices-link-status` and `consent-control-signal-status`). Because
+the host uses `display: contents`, place `<inth-privacy-choices-link>` inside
+a flex or grid footer `<nav>` with `gap`.
 
 ## Verify it
 
-Open the page under a US opt-out policy and check the footer. Confirm the
-link shows the right's title, with the opt-out icon when the right sets
-`icon: 'ca-privacy-options'`, as California's stock policy does. Click it and
-confirm "Request honored" appears after it and `<inth-consent-banner>` stays
-closed.
-Switch to an EU opt-in region and confirm the link reads "Your Privacy
-Choices", shows the choicemark, and reopens settings.
+Open the page under a California opt-out policy (`US-CA`) and check the footer.
+Confirm the link shows the right's title with the CPPA opt-out icon, **Notice
+at Collection** appears beside it, and seeing the footer delivers the notice
+without a blocking banner wall. Click the opt-out link and confirm "Request
+honored" appears after it while `<inth-consent-banner>` stays closed. With
+Global Privacy Control enabled, confirm "Opt-Out Request Honored" renders
+beside it. Switch to an EU opt-in region and confirm the link reads "Your
+Privacy Choices", shows the choicemark, omits Notice at Collection, and reopens
+settings.

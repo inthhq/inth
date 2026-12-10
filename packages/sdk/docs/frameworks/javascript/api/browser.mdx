@@ -154,8 +154,9 @@ config callbacks.
 | `hosted`, `manifest`, `policies` | Mode factories and session contract options; see [transports](/docs/frameworks/javascript/transports). |
 | `activateGatedScripts(snapshot, root?, options?)` | Activates allowed `text/plain` tags under `root` (`options.nonce` enforces nonce matching). |
 | `mountSessionUI(client, options?)` | Mounts stock UI for a client. |
-| `createPrivacyChoicesLink(client, options?)` | Creates a policy-driven footer privacy button with California's opt-out icon when a right asks for it, and the [choicemark](https://choicemark.org) otherwise. When it shows a right's title, a click exercises that right as the policy's own link does and shows its status after the button; otherwise a click opens the preference dialog. |
+| `createPrivacyChoicesLink(client, options?)` | Creates a policy-driven footer privacy button with California's opt-out icon when a right asks for it, and the [choicemark](https://choicemark.org) otherwise. When it shows a right's title, a click exercises that right as the policy's own link does and shows its status after the button; otherwise a click opens the preference dialog. When the policy requires a Notice at Collection or a signal-status line (such as California under GPC), those render beside the button and mount the Notice at Collection carrier so seeing the footer link delivers the notice. |
 | `bindPrivacyChoicesLink(client, element, options?)` | Binds an existing DOM element (such as an `<a>` or `<button>`) to the same region-aware label, icon, click action, and status lifecycle while preserving its tag and CSS classes. |
+| `createNoticeAtCollectionLink(client, options?)` | Creates a standalone footer Notice at Collection anchor that mounts the `noticeAtCollection` carrier so seeing the link delivers the notice. |
 | `ACTION_ATTRIBUTE`, `PRIVACY_CHOICES_ATTRIBUTE`, `PREFERENCES_HASH`, `CATEGORY_ATTRIBUTE`, `ACTIVATED_ATTRIBUTE` | `'data-inth-action'`, `'data-inth-privacy-choices'`, `'#inth-preferences'`, `'data-inth-category'` and `'data-inth-activated'`. |
 | `version` | Package version string. |
 

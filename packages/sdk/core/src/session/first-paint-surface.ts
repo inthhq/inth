@@ -10,8 +10,10 @@ import { PURPOSES, syntheticKey } from '@inth/policies/vocabulary';
 
 import type {
 	FirstPaintJson,
+	FirstPaintNoticeAtCollection,
 	FirstPaintPayload,
 	FirstPaintPrivacyChoicesLink,
+	FirstPaintSignalStatus,
 	FirstPaintSurfaceData,
 	SnapshotAdapter,
 	SnapshotPolicy,
@@ -32,13 +34,113 @@ const fallbackPrivacyLabel = function fallbackPrivacyLabel(
 const localizedRightTitle = function localizedRightTitle(
 	titles: Readonly<Record<string, string>> | undefined,
 	language: string
-): string | undefined {
+): { readonly lang: string; readonly text: string } | undefined {
 	if (!titles) {
 		return undefined;
 	}
 	const lang =
 		titles[language] === undefined ? Object.keys(titles)[0] : language;
-	return lang === undefined ? undefined : titles[lang];
+	if (lang === undefined) {
+		return undefined;
+	}
+	const text = titles[lang];
+	return text === undefined ? undefined : { lang, text };
+};
+
+const firstPaintNoticeAtCollection = function firstPaintNoticeAtCollection(
+	controls: FirstPaint['envelope']['controls'],
+	slots: ReadonlyMap<string, string>,
+	slotLangs: ReadonlyMap<string, string>,
+	legalLinks: Readonly<Record<string, string>>,
+	wordingLang: string
+): FirstPaintNoticeAtCollection | undefined {
+	const control = controls.find(
+		(item) => item.kind === 'notice-at-collection-link'
+	);
+	if (!control) {
+		return undefined;
+	}
+	const slotLabel = slots.get('noticeAtCollection.title');
+	let label: string | undefined;
+	let lang: string | undefined;
+	if (slotLabel) {
+		label = slotLabel;
+		lang = slotLangs.get('noticeAtCollection.title');
+	} else {
+		const fallbackTitle = localizedRightTitle(control.titles, wordingLang);
+		label = fallbackTitle?.text;
+		lang = fallbackTitle?.lang;
+	}
+	if (!label) {
+		return undefined;
+	}
+	const href = legalLinks[control.id] ?? legalLinks.privacyPolicy ?? '#';
+	return lang && lang !== wordingLang
+		? { control: control.id, href, label, lang }
+		: { control: control.id, href, label };
+};
+
+const firstPaintSignalStatus = function firstPaintSignalStatus(
+	controls: FirstPaint['envelope']['controls'],
+	entryRights: FirstPaint['envelope']['controls'],
+	slots: ReadonlyMap<string, string>,
+	slotLangs: ReadonlyMap<string, string>,
+	wordingLang: string
+): FirstPaintSignalStatus | undefined {
+	const control = controls.find((item) => item.kind === 'signal-status');
+	const show =
+		control !== undefined &&
+		(entryRights.length === 0 ||
+			entryRights.some((item) => (item.exercised?.length ?? 0) > 0));
+	if (!show) {
+		return undefined;
+	}
+	const key = `control.${control.id}`;
+	const label = slots.get(key);
+	if (!label) {
+		return undefined;
+	}
+	const lang = slotLangs.get(key);
+	return lang && lang !== wordingLang
+		? { control: control.id, label, lang }
+		: { control: control.id, label };
+};
+
+const withLinkExtras = function withLinkExtras(
+	base: FirstPaintPrivacyChoicesLink,
+	noticeAtCollection: FirstPaintNoticeAtCollection | undefined,
+	signalStatus: FirstPaintSignalStatus | undefined
+): FirstPaintPrivacyChoicesLink {
+	const out: {
+		-readonly [
+			Key in keyof FirstPaintPrivacyChoicesLink
+		]: FirstPaintPrivacyChoicesLink[Key];
+	} = { ...base };
+	if (noticeAtCollection) {
+		out.noticeAtCollection = noticeAtCollection;
+	}
+	if (signalStatus) {
+		out.signalStatus = signalStatus;
+	}
+	return out;
+};
+
+const selectPrimaryRight = function selectPrimaryRight(
+	persistentRights: FirstPaint['envelope']['controls'],
+	entryRights: FirstPaint['envelope']['controls']
+) {
+	const marked = [...persistentRights, ...entryRights].find(
+		(control) => control.icon === OPT_OUT_ICON_KIND
+	);
+	let primaryRight = marked;
+	if (primaryRight === undefined) {
+		if (persistentRights.length === 1) {
+			[primaryRight] = persistentRights;
+		} else if (persistentRights.length === 0 && entryRights.length === 1) {
+			[primaryRight] = entryRights;
+		}
+	}
+	return { icon: marked !== undefined, primaryRight };
 };
 
 /**
@@ -60,13 +162,15 @@ export const firstPaintPrivacyChoicesLink =
 				control.kind === 'reject-all' ||
 				(control.layer === 'settings' && control.kind.endsWith('-switch'))
 		);
-		if (!hasControls) {
-			return undefined;
-		}
 		const { wording } = paint.init;
+		const wordingLang = wording?.language ?? 'en';
 		const slots = new Map<string, string>();
-		for (const [id, text] of wording?.slots ?? []) {
+		const slotLangs = new Map<string, string>();
+		for (const [id, text, _locked, lang] of wording?.slots ?? []) {
 			slots.set(id, text);
+			if (lang !== undefined) {
+				slotLangs.set(id, lang);
+			}
 		}
 		const persistentRightIds = new Set(
 			paint.init.policy.rights
@@ -82,30 +186,55 @@ export const firstPaintPrivacyChoicesLink =
 		const entryRights = rightLinks.filter(
 			(control) => (control.rights?.length ?? 0) > 0
 		);
-		const marked = [...persistentRights, ...entryRights].find(
-			(control) => control.icon === OPT_OUT_ICON_KIND
+		const legalLinks = paint.init.envelopeInputs.legalLinks ?? {};
+		const noticeAtCollection = firstPaintNoticeAtCollection(
+			controls,
+			slots,
+			slotLangs,
+			legalLinks,
+			wordingLang
 		);
-		let primaryRight = marked;
-		if (primaryRight === undefined) {
-			if (persistentRights.length === 1) {
-				[primaryRight] = persistentRights;
-			} else if (persistentRights.length === 0 && entryRights.length === 1) {
-				[primaryRight] = entryRights;
+		const signalStatus = firstPaintSignalStatus(
+			controls,
+			entryRights,
+			slots,
+			slotLangs,
+			wordingLang
+		);
+		if (!hasControls) {
+			if (!(noticeAtCollection || signalStatus)) {
+				return undefined;
 			}
+			return withLinkExtras(
+				{ hidden: true, icon: false, label: '' },
+				noticeAtCollection,
+				signalStatus
+			);
 		}
-		const icon = marked !== undefined;
+		const { icon, primaryRight } = selectPrimaryRight(
+			persistentRights,
+			entryRights
+		);
 		const fallbackLabel = fallbackPrivacyLabel(slots);
 		if (!primaryRight) {
-			return { icon, label: fallbackLabel };
+			return withLinkExtras(
+				{ icon, label: fallbackLabel },
+				noticeAtCollection,
+				signalStatus
+			);
 		}
 		// Use the right's own title when present: § 7015 reserves "Your Privacy
 		// Choices" for a link that also offers the right to limit and carries
 		// the opt-out icon, and non-CA states specify their own statutory wording.
 		const label =
 			slots.get(`control.${primaryRight.id}`) ||
-			localizedRightTitle(primaryRight.titles, wording?.language ?? 'en');
+			localizedRightTitle(primaryRight.titles, wordingLang)?.text;
 		if (!label) {
-			return { icon, label: fallbackLabel };
+			return withLinkExtras(
+				{ icon, label: fallbackLabel },
+				noticeAtCollection,
+				signalStatus
+			);
 		}
 		// A link named after a right exercises it, and shows its status once
 		// it is exercised, as the server's session surface renders it.
@@ -113,9 +242,13 @@ export const firstPaintPrivacyChoicesLink =
 			(primaryRight.exercised?.length ?? 0) > 0
 				? slots.get('status.exercised')
 				: undefined;
-		return status
-			? { icon, label, right: primaryRight.id, status }
-			: { icon, label, right: primaryRight.id };
+		return withLinkExtras(
+			status
+				? { icon, label, right: primaryRight.id, status }
+				: { icon, label, right: primaryRight.id },
+			noticeAtCollection,
+			signalStatus
+		);
 	};
 
 /** Extract the JSON-serializable surface view `projectFirstPaint` needs from a resolved first paint. */

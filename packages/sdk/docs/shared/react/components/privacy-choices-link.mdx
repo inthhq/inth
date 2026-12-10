@@ -15,9 +15,24 @@ group: reference
   | `noStyle` | `boolean` | `true` | Omits Inth button classes so your footer CSS controls the appearance. Pass `false` for Inth button styling. |
   | `onClick` | `(event) => void` | none | Runs before the link acts. Call `event.preventDefault()` to stop it. |
 
-  Other `button` attributes such as `className`, `style`, `id`, and `aria-*` pass through to the rendered element. The component forwards a `ref` to the rendered button.
+  Other `button` attributes such as `className`, `style`, `id`, and `aria-*` pass through to the rendered element. The component forwards a `ref` to the rendered button. When the active policy includes a Notice at Collection link, `className` also passes to that sibling `<a>`.
 
   The link's words come from the visitor's policy.
+
+  ### Standalone `NoticeAtCollectionLink`
+
+  Import `NoticeAtCollectionLink` from the same package (`@inth/react`, `@inth/nextjs`, or `@inth/tanstack-start`, or `@inth/react/privacy-choices-link`) if you want to place the Notice at Collection link separately from `PrivacyChoicesLink`:
+
+  ```tsx
+  <NoticeAtCollectionLink className="footer-link" href="/privacy#notice" />
+  ```
+
+  | Prop | Type | Default | Description |
+  | --- | --- | --- | --- |
+  | `href` | `string` | Policy notice URL | Overrides the resolved notice link destination. |
+  | `onClick` | `(event) => void` | none | Runs before Inth records the link press. Call `event.preventDefault()` to stop it. |
+
+  Other `<a>` attributes such as `className`, `style`, `target`, and `rel` pass through, and `ref` forwards to the rendered anchor. It takes no `children` and renders nothing outside policies that require a Notice at Collection.
 </section>
 
 <section id="behavior">
@@ -41,11 +56,13 @@ group: reference
 <section id="accessibility">
   ## Accessibility
 
-  The rendered `button` uses `type="button"`, carries `data-testid="privacy-choices-link"`, and activates with Enter and Space. The California Privacy Protection Agency opt-out icon carries `aria-hidden="true"` so screen readers announce the visible label once. With `asChild`, pass a focusable element such as a `button` or an anchor with an `href`.
+  The rendered `button` uses `type="button"`, carries `data-testid="privacy-choices-link"`, and activates with Enter and Space. The California Privacy Protection Agency opt-out icon and the choicemark both carry `aria-hidden="true"` so screen readers announce the visible label once. With `asChild`, pass a focusable element such as a `button` or an anchor with an `href`.
+
+  When required by the active policy, the sibling **Notice at Collection** link renders as a native `<a data-testid="consent-control-notice-at-collection">`, and status updates (**Request honored** and **Opt-Out Request Honored**) render in semantic `<output>` elements (`data-testid="privacy-choices-link-status"` and `data-testid="consent-control-signal-status"`). Place `PrivacyChoicesLink` inside a flex or grid footer `<nav>` with `gap` so sibling elements have clear spacing.
 </section>
 
 <section id="verify">
   ## Verify
 
-  Open the page under a US opt-out policy and check the footer. Confirm the link shows the policy's opt-out title, with the opt-out icon under a California policy. Click it and confirm "Request honored" appears after it and the banner stays closed. Switch to an EU opt-in region and confirm the link reads "Your Privacy Choices", shows no icon, and reopens the banner with the categories. Under a policy that owes nothing, confirm the link is absent from the DOM.
+  Open the page under a California opt-out policy (`US-CA`) and check the footer. Confirm the opt-out link shows the policy's title with the CPPA opt-out icon, **Notice at Collection** appears beside it, and rendering the footer delivers the notice automatically with no popup banner wall (even below the fold). Click the opt-out link and confirm "Request honored" appears after it while settings stay closed. Enable Global Privacy Control (`Sec-GPC: 1` or `overrides: { gpc: true }`) and confirm "Opt-Out Request Honored" renders beside it with no popup banner. Switch to an EU opt-in region and confirm the link reads "Your Privacy Choices" with the choicemark before it, shows no Notice at Collection link, and reopens the banner with categories. Under a policy that owes nothing, confirm the component renders nothing.
 </section>

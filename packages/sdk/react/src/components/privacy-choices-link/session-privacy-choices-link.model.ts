@@ -1,3 +1,7 @@
+import type {
+	FirstPaintNoticeAtCollection,
+	FirstPaintSignalStatus,
+} from '@inth/sdk/session';
 import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
@@ -13,6 +17,11 @@ import type { SessionSurface } from '~/context/session-surface-context';
  */
 export interface PrivacyChoicesLinkProjection {
 	/**
+	 * True when the policy carries a Notice at Collection or signal-status
+	 * control without any privacy-choices button controls (notice-only policy).
+	 */
+	readonly hidden?: boolean;
+	/**
 	 * Whether a right asks for California's opt-out icon. Without it the
 	 * link carries the choicemark.
 	 */
@@ -22,6 +31,10 @@ export interface PrivacyChoicesLinkProjection {
 	readonly right?: string;
 	/** The status the link shows beside it once `right` is exercised. */
 	readonly status?: string;
+	/** Notice at Collection link when the policy asks for one. */
+	readonly noticeAtCollection?: FirstPaintNoticeAtCollection;
+	/** Signal status line (such as GPC) when the policy asks for one. */
+	readonly signalStatus?: FirstPaintSignalStatus;
 }
 
 /** Whether `session` has anything for the link to open. */
@@ -70,24 +83,92 @@ export const sessionPrivacyChoicesRight = function sessionPrivacyChoicesRight(
 		: null;
 };
 
+const sessionNoticeAtCollection = function sessionNoticeAtCollection(
+	session: SessionSurface
+): FirstPaintNoticeAtCollection | undefined {
+	const nac = session.persistent.noticeAtCollection;
+	const nacLabel = nac ? session.text.persistentLinkLabelOf(nac) : null;
+	if (!(nac && nacLabel && nacLabel.text !== '')) {
+		return undefined;
+	}
+	return nacLabel.lang === session.text.language
+		? { control: nac.id, href: session.noticeHref, label: nacLabel.text }
+		: {
+				control: nac.id,
+				href: session.noticeHref,
+				label: nacLabel.text,
+				lang: nacLabel.lang,
+			};
+};
+
+const sessionSignalStatus = function sessionSignalStatus(
+	session: SessionSurface
+): FirstPaintSignalStatus | undefined {
+	const signal = session.persistent.signalStatus;
+	const signalLabel = signal ? session.text.labelOf(signal) : null;
+	if (!(signal && signalLabel && signalLabel.text !== '')) {
+		return undefined;
+	}
+	return signalLabel.lang === session.text.language
+		? { control: signal.id, label: signalLabel.text }
+		: {
+				control: signal.id,
+				label: signalLabel.text,
+				lang: signalLabel.lang,
+			};
+};
+
+const attachLinkExtras = function attachLinkExtras(
+	projection: {
+		-readonly [
+			Key in keyof PrivacyChoicesLinkProjection
+		]: PrivacyChoicesLinkProjection[Key];
+	},
+	noticeAtCollection: FirstPaintNoticeAtCollection | undefined,
+	signalStatus: FirstPaintSignalStatus | undefined
+): PrivacyChoicesLinkProjection {
+	if (noticeAtCollection) {
+		projection.noticeAtCollection = noticeAtCollection;
+	}
+	if (signalStatus) {
+		projection.signalStatus = signalStatus;
+	}
+	return projection;
+};
+
 export const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 	session: SessionSurface
 ): PrivacyChoicesLinkProjection | null {
+	const noticeAtCollection = sessionNoticeAtCollection(session);
+	const signalStatus = sessionSignalStatus(session);
+
 	if (!hasControls(session)) {
-		return null;
+		if (!(noticeAtCollection || signalStatus)) {
+			return null;
+		}
+		return attachLinkExtras(
+			{ hidden: true, icon: false, label: '' },
+			noticeAtCollection,
+			signalStatus
+		);
 	}
 	const { marked } = primaryRightOf(session);
 	const right = sessionPrivacyChoicesRight(session);
-	const projection: PrivacyChoicesLinkProjection = {
+	const projection: {
+		-readonly [
+			Key in keyof PrivacyChoicesLinkProjection
+		]: PrivacyChoicesLinkProjection[Key];
+	} = {
 		icon: marked !== undefined,
 		label:
 			(right ? session.text.persistentLinkLabel(right) : '') ||
 			session.text.ui('link.privacy-choices'),
 	};
-	if (!right) {
-		return projection;
+	if (right) {
+		projection.right = right.id;
+		if (rightExercised(right)) {
+			projection.status = session.exercisedText;
+		}
 	}
-	return rightExercised(right)
-		? { ...projection, right: right.id, status: session.exercisedText }
-		: { ...projection, right: right.id };
+	return attachLinkExtras(projection, noticeAtCollection, signalStatus);
 };

@@ -4,7 +4,9 @@
  * footer, driven by the policies session envelope.
  */
 import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
+import { resolveSafeNoticeHref } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import {
 	privacyChoicesLinkChoicemarkSvg,
 	privacyChoicesLinkIconSvg,
@@ -65,6 +67,23 @@ const choicemarkClass = noStyle
 const iconSvg = hasIcon
 	? privacyChoicesLinkIconSvg(iconClass, !noStyle)
 	: privacyChoicesLinkChoicemarkSvg(choicemarkClass, !noStyle);
+const notice = state ? state.persistent.noticeAtCollection : undefined;
+const noticeHref = resolveSafeNoticeHref(
+	state?.noticeHref,
+	inth?.options.legalLinks?.privacyPolicy?.href
+);
+const noticeLabel =
+	state && notice ? state.text.persistentLinkLabelOf(notice) : null;
+const noticeLang =
+	state && noticeLabel && noticeLabel.lang !== state.text.language
+		? noticeLabel.lang
+		: undefined;
+const signal = state ? state.persistent.signalStatus : undefined;
+const signalLabel = state && signal ? state.text.labelOf(signal) : null;
+const signalLang =
+	state && signalLabel && signalLabel.lang !== state.text.language
+		? signalLabel.lang
+		: undefined;
 ---
 
 <ComponentStyles />
@@ -82,7 +101,18 @@ const iconSvg = hasIcon
 	hidden={shows ? undefined : true}
 	href={as === 'a' ? '#inth-preferences' : undefined}
 	type={as === 'button' ? 'button' : undefined}
->{shows && !hasIcon && <Fragment set:html={iconSvg} />}{label}{shows && hasIcon && <Fragment set:html={iconSvg} />}</Tag>
+>{shows && !hasIcon && <Fragment set:html={iconSvg} />}{label}{shows && hasIcon && <Fragment set:html={iconSvg} />}</Tag>{notice && <a
+	class={className}
+	data-inth-carrier="noticeAtCollection"
+	data-inth-control={notice.id}
+	data-inth-privacy-choices-notice=""
+	data-testid={`consent-control-${notice.id}`}
+	href={noticeHref}
+>{noticeLang ? <span lang={noticeLang} dir={getTextDirection(noticeLang)}>{noticeLabel?.text ?? ''}</span> : (noticeLabel?.text ?? '')}</a>}{signal && <output
+	data-inth-control={signal.id}
+	data-inth-privacy-choices-signal=""
+	data-testid="consent-control-signal-status"
+>{signalLang ? <span lang={signalLang} dir={getTextDirection(signalLang)}>{signalLabel?.text ?? ''}</span> : (signalLabel?.text ?? '')}</output>}
 
 <script>
 	import { attachBannerActions } from '@inth/astro/client';

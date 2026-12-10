@@ -154,10 +154,36 @@ export type FirstPaintJson =
 	| { readonly [key: string]: FirstPaintJson | undefined };
 
 /**
+ * Serializable Notice at Collection link projection carried on
+ * {@link FirstPaintPrivacyChoicesLink} so deferred roots match SSR.
+ */
+export interface FirstPaintNoticeAtCollection {
+	readonly control: string;
+	readonly href: string;
+	readonly label: string;
+	readonly lang?: string;
+}
+
+/**
+ * Serializable signal-status projection (e.g. "Opt-Out Request Honored")
+ * carried on {@link FirstPaintPrivacyChoicesLink} so deferred roots match SSR.
+ */
+export interface FirstPaintSignalStatus {
+	readonly control: string;
+	readonly label: string;
+	readonly lang?: string;
+}
+
+/**
  * Minimal projection of `PrivacyChoicesLink` derived from a server first paint
  * so deferred roots hydrate the link in place before the engine attaches.
  */
 export interface FirstPaintPrivacyChoicesLink {
+	/**
+	 * True when the policy carries a Notice at Collection or signal-status
+	 * control without any privacy-choices button controls (notice-only policy).
+	 */
+	readonly hidden?: boolean;
 	readonly icon: boolean;
 	readonly label: string;
 	/**
@@ -167,6 +193,10 @@ export interface FirstPaintPrivacyChoicesLink {
 	readonly right?: string;
 	/** The status the link shows beside it when the visitor already exercised `right`. */
 	readonly status?: string;
+	/** Notice at Collection link when the policy asks for one. */
+	readonly noticeAtCollection?: FirstPaintNoticeAtCollection;
+	/** Signal status line (such as GPC) when the policy asks for one. */
+	readonly signalStatus?: FirstPaintSignalStatus;
 }
 
 /**

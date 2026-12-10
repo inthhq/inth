@@ -13,7 +13,8 @@ Every `@inth/solid` component reads the consent runtime from the nearest [`InthP
 | [`InthProvider`](/docs/frameworks/solid/components/inth-provider) | The consent runtime for the components and hooks below it. It renders no banner of its own. |
 | [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner) | Consent prompt and reopened settings. |
 | [`ConsentWidget`](/docs/frameworks/solid/components/consent-widget) | Inline category switches and save buttons for a privacy page. |
-| [`PrivacyChoicesLink`](/docs/frameworks/solid/components/privacy-choices-link) | Policy-labeled footer link, with the opt-out icon where the policy asks for it and the choicemark elsewhere. Under a right's title, such as California's opt-out, a click records the opt-out. Otherwise it reopens the banner in settings. |
+| [`PrivacyChoicesLink`](/docs/frameworks/solid/components/privacy-choices-link) | Policy-labeled footer link, with the opt-out icon where the policy asks for it and the choicemark elsewhere, plus Notice at Collection and GPC signal status beside it when the policy requires them. Under a right's title, a click records the opt-out; otherwise it reopens the banner in settings. |
+| [`NoticeAtCollectionLink`](/docs/frameworks/solid/components/privacy-choices-link) | Standalone footer anchor for a policy's Notice at Collection that delivers the notice on mount without a blocking banner. |
 | [`ConsentBannerTrigger`](/docs/frameworks/solid/components/consent-banner-trigger) | Floating, draggable button that reopens the banner in settings. |
 | [`ConsentGate`](/docs/frameworks/solid/components/consent-gate) | Its children while a category is allowed, otherwise a placeholder. |
 | [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) | Folding IAB TCF banner and preference center, from `@inth/solid/iab`. |
@@ -32,7 +33,7 @@ Each component also has an entry of its own:
 | --- | --- |
 | `@inth/solid/consent-banner` | `ConsentBanner`, `useBannerCopy` |
 | `@inth/solid/consent-widget` | `ConsentWidget` |
-| `@inth/solid/privacy-choices-link` | `PrivacyChoicesLink` |
+| `@inth/solid/privacy-choices-link` | `PrivacyChoicesLink`, `NoticeAtCollectionLink` |
 | `@inth/solid/panel-trigger` | `ConsentBannerTrigger`, `ConsentBannerTriggerToolbar`, and the trigger parts |
 | `@inth/solid/consent-gate` | `ConsentGate` and its parts |
 | `@inth/solid/iab` | `IABConsentBanner`, `useHeadlessIABConsentUI` |

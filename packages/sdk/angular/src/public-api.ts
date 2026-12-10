@@ -185,6 +185,7 @@ export type { ConsentBannerButton, ConsentBannerLayout } from './lib/prompt';
 export { OptOutConfirmation } from './lib/opt-out-confirmation/opt-out-confirmation';
 
 // links
+export { NoticeAtCollectionLink } from './lib/dialog/notice-at-collection-link';
 export { PrivacyChoicesLink } from './lib/dialog/privacy-choices-link';
 
 // Private (`ɵ`): building blocks shared across `@inth/angular/*` secondary entry points.

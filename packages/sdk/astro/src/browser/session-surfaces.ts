@@ -58,7 +58,10 @@ import type {
 import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { pressPanelRight } from '@inth/sdk/ui/utils/envelope-primitives';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
-import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
+import {
+	resolveSafeNoticeHref,
+	rightExercised,
+} from '@inth/sdk/ui/utils/envelope-surface';
 import type {
 	CarrierId,
 	SurfaceAction,
@@ -67,6 +70,7 @@ import type {
 } from '@inth/sdk/ui/utils/envelope-surface';
 import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 import type {
 	AstroConsentSaveInput,
@@ -118,12 +122,19 @@ import type { SessionPromptModel } from '../prompt/session-prompt.model';
 /** Marks a stock `<PrivacyChoicesLink />`. */
 export const PRIVACY_CHOICES_LINK_ATTRIBUTE = 'data-inth-privacy-choices-link';
 
+/** Marks a standalone `<NoticeAtCollectionLink />`. */
+export const NOTICE_AT_COLLECTION_LINK_ATTRIBUTE =
+	'data-inth-notice-at-collection-link';
+
 /**
  * On a `<PrivacyChoicesLink />` that shows a right's title: the right link
  * a click presses, as the persistent link with that title does.
  */
 const PRIVACY_CHOICES_RIGHT_ATTRIBUTE = 'data-inth-right-control';
 const PRIVACY_CHOICES_STATUS_TEST_ID = 'privacy-choices-link-status';
+const PRIVACY_CHOICES_NOTICE_ATTRIBUTE = 'data-inth-privacy-choices-notice';
+const PRIVACY_CHOICES_SIGNAL_ATTRIBUTE = 'data-inth-privacy-choices-signal';
+const NOTICE_HREF_ATTRIBUTE = 'data-inth-notice-href';
 
 /** Marks a link that shows the resolved label, not slotted content. */
 export const DEFAULT_LABEL_ATTRIBUTE = 'data-inth-default-label';
@@ -482,42 +493,265 @@ const syncPrivacyChoicesLinkIcon = function syncPrivacyChoicesLinkIcon(
 	);
 };
 
+const setControlText = function setControlText(
+	element: HTMLElement,
+	label: SurfaceLabel | null,
+	surfaceLanguage: string
+): void {
+	if (!label) {
+		element.textContent = '';
+		return;
+	}
+	if (label.lang === surfaceLanguage) {
+		element.textContent = label.text;
+		return;
+	}
+	const span = document.createElement('span');
+	span.lang = label.lang;
+	span.dir = getTextDirection(label.lang);
+	span.textContent = label.text;
+	element.replaceChildren(span);
+};
+
 /** The status after a link, as the persistent link shows it for its right. */
 const syncPrivacyChoicesStatus = function syncPrivacyChoicesStatus(
 	link: HTMLElement,
 	text: string | null
-): void {
+): HTMLElement | null {
 	const next = link.nextElementSibling;
 	const status =
 		next?.getAttribute('data-testid') === PRIVACY_CHOICES_STATUS_TEST_ID
-			? next
+			? (next as HTMLElement)
 			: null;
 	if (text === null) {
 		status?.remove();
-		return;
+		return null;
 	}
 	if (status) {
 		status.textContent = text;
-		return;
+		return status;
 	}
 	const output = document.createElement('output');
 	output.setAttribute('data-testid', PRIVACY_CHOICES_STATUS_TEST_ID);
 	output.textContent = text;
 	link.after(output);
+	return output;
+};
+
+const syncPrivacyChoicesNotice = function syncPrivacyChoicesNotice(
+	afterElement: HTMLElement,
+	link: HTMLElement,
+	state: SurfaceState,
+	control: SurfaceControl | undefined,
+	controller: SurfaceController,
+	cleanups: (() => void)[],
+	fallbackPrivacyHref?: string
+): HTMLElement | null {
+	const next = afterElement.nextElementSibling;
+	const existing = next?.hasAttribute(PRIVACY_CHOICES_NOTICE_ATTRIBUTE)
+		? (next as HTMLAnchorElement)
+		: null;
+	if (!control) {
+		existing?.remove();
+		return null;
+	}
+	const anchor = existing ?? document.createElement('a');
+	anchor.setAttribute(PRIVACY_CHOICES_NOTICE_ATTRIBUTE, '');
+	anchor.setAttribute(CARRIER, 'noticeAtCollection');
+	anchor.setAttribute(CONTROL, control.id);
+	anchor.setAttribute('data-testid', `consent-control-${control.id}`);
+	anchor.setAttribute(
+		'href',
+		resolveSafeNoticeHref(state.noticeHref, fallbackPrivacyHref)
+	);
+	if (link.className) {
+		anchor.className = link.className;
+	} else {
+		anchor.removeAttribute('class');
+	}
+	setControlText(
+		anchor,
+		state.text.persistentLinkLabelOf(control),
+		state.text.language
+	);
+	if (!existing) {
+		afterElement.after(anchor);
+	}
+	cleanups.push(
+		controller.bind(control.id, anchor),
+		controller.observe('noticeAtCollection', anchor)
+	);
+	return anchor;
+};
+
+const syncPrivacyChoicesSignal = function syncPrivacyChoicesSignal(
+	afterElement: HTMLElement,
+	state: SurfaceState,
+	control: SurfaceControl | undefined,
+	controller: SurfaceController,
+	cleanups: (() => void)[]
+): void {
+	const next = afterElement.nextElementSibling;
+	const existing = next?.hasAttribute(PRIVACY_CHOICES_SIGNAL_ATTRIBUTE)
+		? (next as HTMLElement)
+		: null;
+	if (!control) {
+		existing?.remove();
+		return;
+	}
+	const output = existing ?? document.createElement('output');
+	output.setAttribute(PRIVACY_CHOICES_SIGNAL_ATTRIBUTE, '');
+	output.setAttribute(CONTROL, control.id);
+	output.setAttribute('data-testid', 'consent-control-signal-status');
+	setControlText(output, state.text.labelOf(control), state.text.language);
+	if (!existing) {
+		afterElement.after(output);
+	}
+	cleanups.push(controller.bind(control.id, output));
+};
+
+const syncStandaloneNoticeLinks = function syncStandaloneNoticeLinks(
+	state: SurfaceState,
+	controller: SurfaceController,
+	cleanups: (() => void)[],
+	fallbackPrivacyHref?: string
+): void {
+	const standaloneNotice = state.persistent.noticeAtCollection;
+	for (const anchor of document.querySelectorAll<HTMLAnchorElement>(
+		`[${NOTICE_AT_COLLECTION_LINK_ATTRIBUTE}]`
+	)) {
+		anchor.hidden = !standaloneNotice;
+		if (!standaloneNotice) {
+			anchor.removeAttribute('data-testid');
+			anchor.removeAttribute(CONTROL);
+			continue;
+		}
+		anchor.setAttribute(CARRIER, 'noticeAtCollection');
+		anchor.setAttribute(CONTROL, standaloneNotice.id);
+		anchor.setAttribute(
+			'data-testid',
+			`consent-control-${standaloneNotice.id}`
+		);
+		anchor.setAttribute(
+			'href',
+			resolveSafeNoticeHref(
+				anchor.getAttribute(NOTICE_HREF_ATTRIBUTE),
+				state.noticeHref,
+				fallbackPrivacyHref
+			)
+		);
+		setControlText(
+			anchor,
+			state.text.persistentLinkLabelOf(standaloneNotice),
+			state.text.language
+		);
+		cleanups.push(
+			controller.bind(standaloneNotice.id, anchor),
+			controller.observe('noticeAtCollection', anchor)
+		);
+	}
+};
+
+const syncOnePrivacyChoicesLink = function syncOnePrivacyChoicesLink(input: {
+	readonly cleanups: (() => void)[];
+	readonly controller: SurfaceController;
+	readonly dialog: ConsentDialogKind;
+	readonly fallbackPrivacyHref?: string;
+	readonly hasIcon: boolean;
+	readonly link: HTMLElement;
+	readonly linkLabel: () => SurfaceLabel;
+	readonly pressedRight: SurfaceControl | undefined;
+	readonly shows: boolean;
+	readonly state: SurfaceState;
+}): void {
+	const {
+		cleanups,
+		controller,
+		dialog,
+		fallbackPrivacyHref,
+		hasIcon,
+		link,
+		linkLabel,
+		pressedRight,
+		shows,
+		state,
+	} = input;
+	const { persistent } = state;
+	link.hidden = !shows;
+	if (!shows) {
+		link.removeAttribute('data-testid');
+		link.removeAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE);
+		syncPrivacyChoicesStatus(link, null);
+		const noticeAnchor = syncPrivacyChoicesNotice(
+			link,
+			link,
+			state,
+			persistent.noticeAtCollection,
+			controller,
+			cleanups
+		);
+		syncPrivacyChoicesSignal(
+			noticeAnchor ?? link,
+			state,
+			persistent.signalStatus,
+			controller,
+			cleanups
+		);
+		return;
+	}
+	if (pressedRight) {
+		link.setAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE, pressedRight.id);
+	} else {
+		link.removeAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE);
+	}
+	const statusEl = syncPrivacyChoicesStatus(
+		link,
+		pressedRight && rightExercised(pressedRight)
+			? ` ${state.exercisedText}`
+			: null
+	);
+	link.setAttribute('data-testid', 'privacy-choices-link');
+	link.setAttribute('data-inth-dialog', dialog);
+	// Contract 2 records rights through the envelope, never a
+	// contract-1 opt-out variant.
+	link.removeAttribute('data-opt-out-variant');
+	link.removeAttribute('data-inth-rights');
+	setPackLabel(link, 'PrivacyChoicesLink', linkLabel(), state.text.language);
+	syncPrivacyChoicesLinkIcon(link, hasIcon);
+	const noticeAnchor = syncPrivacyChoicesNotice(
+		statusEl ?? link,
+		link,
+		state,
+		persistent.noticeAtCollection,
+		controller,
+		cleanups,
+		fallbackPrivacyHref
+	);
+	syncPrivacyChoicesSignal(
+		noticeAnchor ?? statusEl ?? link,
+		state,
+		persistent.signalStatus,
+		controller,
+		cleanups
+	);
 };
 
 /**
- * Keeps every `<PrivacyChoicesLink />` in step with the session: shown
- * while the envelope requires a link or a right, with the CPPA opt-out
- * icon when a right asks for it and the choicemark otherwise. When it
- * shows a right's title, a click exercises that right as the persistent
- * link does (see {@link PRIVACY_CHOICES_RIGHT_ATTRIBUTE}) and the right's
- * status follows the link. Otherwise a click opens the Privacy Choices
- * dialog, or the IAB banner under an IAB policy.
+ * Keeps every `<PrivacyChoicesLink />` and `<NoticeAtCollectionLink />` in
+ * step with the session: shown while the envelope requires a link or a right,
+ * with the CPPA opt-out icon when a right asks for it and the choicemark
+ * otherwise. When it shows a right's title, a click exercises that right as
+ * the persistent link does (see {@link PRIVACY_CHOICES_RIGHT_ATTRIBUTE}) and
+ * the right's status follows the link. When the policy includes a Notice at
+ * Collection or signal-status control (such as California), those controls
+ * render beside the link with their real carrier and bindings.
  */
 const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 	state: SurfaceState,
-	dialog: ConsentDialogKind
+	dialog: ConsentDialogKind,
+	controller: SurfaceController,
+	cleanups: (() => void)[],
+	fallbackPrivacyHref?: string
 ): void {
 	const { persistent } = state;
 	const persistentRights = persistent.rights;
@@ -551,33 +785,20 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 	for (const link of document.querySelectorAll<HTMLElement>(
 		`[${PRIVACY_CHOICES_LINK_ATTRIBUTE}]`
 	)) {
-		link.hidden = !shows;
-		if (!shows) {
-			link.removeAttribute('data-testid');
-			link.removeAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE);
-			syncPrivacyChoicesStatus(link, null);
-			continue;
-		}
-		if (pressedRight) {
-			link.setAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE, pressedRight.id);
-		} else {
-			link.removeAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE);
-		}
-		syncPrivacyChoicesStatus(
+		syncOnePrivacyChoicesLink({
+			cleanups,
+			controller,
+			dialog,
+			fallbackPrivacyHref,
+			hasIcon,
 			link,
-			pressedRight && rightExercised(pressedRight)
-				? ` ${state.exercisedText}`
-				: null
-		);
-		link.setAttribute('data-testid', 'privacy-choices-link');
-		link.setAttribute('data-inth-dialog', dialog);
-		// Contract 2 records rights through the envelope, never a
-		// contract-1 opt-out variant.
-		link.removeAttribute('data-opt-out-variant');
-		link.removeAttribute('data-inth-rights');
-		setPackLabel(link, 'PrivacyChoicesLink', linkLabel(), state.text.language);
-		syncPrivacyChoicesLinkIcon(link, hasIcon);
+			linkLabel,
+			pressedRight,
+			shows,
+			state,
+		});
 	}
+	syncStandaloneNoticeLinks(state, controller, cleanups, fallbackPrivacyHref);
 };
 
 type Phase = 'hidden' | 'shown';
@@ -1844,7 +2065,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			syncTriggers(state);
 			syncPrivacyChoicesLinks(
 				state,
-				isIabPolicy(kernel.getSnapshot()) ? 'iab' : 'preferences'
+				isIabPolicy(kernel.getSnapshot()) ? 'iab' : 'preferences',
+				controller,
+				cleanups,
+				options.legalLinks?.privacyPolicy?.href
 			);
 		} finally {
 			syncing = false;
@@ -1915,7 +2139,16 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	// `data-inth-action` listener, which would open the dialog instead, and
 	// leaves the click to it when the envelope has no such right.
 	const onPrivacyChoicesClick = (event: Event): void => {
-		const link = (event.target as Element | null)?.closest<HTMLElement>(
+		const target = event.target as Element | null;
+		const notice = target?.closest<HTMLElement>(
+			`[${PRIVACY_CHOICES_NOTICE_ATTRIBUTE}],[${NOTICE_AT_COLLECTION_LINK_ATTRIBUTE}]`
+		);
+		const noticeId = notice?.getAttribute(CONTROL);
+		if (noticeId && !event.defaultPrevented) {
+			void rendered.state?.persistent.actions.press(noticeId);
+			return;
+		}
+		const link = target?.closest<HTMLElement>(
 			`[${PRIVACY_CHOICES_LINK_ATTRIBUTE}][${PRIVACY_CHOICES_RIGHT_ATTRIBUTE}]`
 		);
 		const id = link?.getAttribute(PRIVACY_CHOICES_RIGHT_ATTRIBUTE);

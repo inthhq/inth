@@ -1,0 +1,48 @@
+---
+/**
+ * `<NoticeAtCollectionLink>`: footer link for a policy's Notice at Collection
+ * (such as California's CCPA notice). Mounts the `noticeAtCollection` carrier
+ * so seeing the link delivers the notice without a blocking banner.
+ */
+import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
+import { resolveSafeNoticeHref } from '@inth/sdk/ui/utils/envelope-surface';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
+
+interface Props {
+	/** Extra class names. */
+	class?: string;
+	/** Optional URL override; defaults to the session's resolved notice URL. */
+	href?: string;
+}
+
+const { class: className, href } = Astro.props;
+const { inth } = Astro.locals;
+const state = inth?.firstPaint ? projectFirstPaint(inth.firstPaint) : null;
+const notice = state?.persistent.noticeAtCollection;
+const label = state && notice ? state.text.persistentLinkLabelOf(notice) : null;
+const resolvedHref = resolveSafeNoticeHref(
+	href,
+	state?.noticeHref,
+	inth?.options.legalLinks?.privacyPolicy?.href
+);
+const foreignLang =
+	state && label && label.lang !== state.text.language ? label.lang : undefined;
+---
+
+<a
+	class={className}
+	data-inth-carrier="noticeAtCollection"
+	data-inth-control={notice?.id}
+	data-inth-notice-at-collection-link=""
+	data-inth-notice-href={href}
+	data-testid={notice ? `consent-control-${notice.id}` : undefined}
+	hidden={notice ? undefined : true}
+	href={resolvedHref}
+	>{foreignLang ? <span lang={foreignLang} dir={getTextDirection(foreignLang)}>{label?.text ?? ''}</span> : (label?.text ?? '')}</a
+>
+
+<script>
+	import { attachBannerActions } from '@inth/astro/client';
+
+	attachBannerActions();
+</script>

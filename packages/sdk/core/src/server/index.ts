@@ -76,8 +76,10 @@ export {
 export type {
 	FirstPaintAge,
 	FirstPaintInput,
+	FirstPaintNoticeAtCollection,
 	FirstPaintPayload,
 	FirstPaintPrivacyChoicesLink,
+	FirstPaintSignalStatus,
 	FirstPaintRequest,
 	FirstPaintResolver,
 	VerifiedState,

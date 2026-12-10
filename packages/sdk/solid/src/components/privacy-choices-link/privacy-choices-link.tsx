@@ -1,5 +1,6 @@
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import type { JSX } from '@solidjs/web';
 import { createMemo, omit, Show } from 'solid-js';
 import type { Component } from 'solid-js';
@@ -7,10 +8,12 @@ import type { Component } from 'solid-js';
 import { useSessionSurface } from '../../hooks';
 import { useTheme } from '../../hooks/use-theme';
 import { callHandler } from '../../primitives/dom-props';
+import { useSessionRefs } from '../../session/element-refs';
 import { ConsentOptOutIcon } from '../opt-out-icon';
 import { ChoiceButton } from '../parts/choice-button';
 import type { ChoiceButtonProps } from '../parts/choice-button';
 import { ConsentPrivacyChoicesIcon } from '../privacy-choices-icon';
+import { NoticeAtCollectionLink } from './notice-at-collection-link';
 import {
 	sessionPrivacyChoicesLink,
 	sessionPrivacyChoicesRight,
@@ -48,6 +51,7 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 ) => {
 	const theme = useTheme();
 	const surface = useSessionSurface();
+	const refs = useSessionRefs();
 	const link = createMemo(() => {
 		const current = surface();
 		return current ? sessionPrivacyChoicesLink(current) : null;
@@ -58,6 +62,13 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 		const current = surface();
 		return current ? sessionPrivacyChoicesRight(current) : null;
 	});
+	const signal = createMemo(() => surface()?.persistent.signalStatus ?? null);
+	const signalLabel = createMemo(() => {
+		const current = surface();
+		const control = signal();
+		return current && control ? current.text.labelOf(control) : null;
+	});
+	const signalRef = refs.bind(() => signal()?.id);
 	const rest = omit(props, 'noStyle', 'onClick');
 	const exercised = () => {
 		const pressed = right();
@@ -75,46 +86,76 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 	};
 
 	return (
-		<Show when={link()}>
-			{(shown) => (
-				<>
-					<ChoiceButton
-						action="open-consent-dialog"
-						noStyle={props.noStyle ?? true}
-						data-testid="privacy-choices-link"
-						{...rest}
-						onClick={onClick}
+		<>
+			<Show when={link()}>
+				{(shown) => (
+					<>
+						<ChoiceButton
+							action="open-consent-dialog"
+							noStyle={props.noStyle ?? true}
+							data-testid="privacy-choices-link"
+							{...rest}
+							onClick={onClick}
+						>
+							{/* The choicemark leads the label outside California;
+							California's opt-out icon follows it where a right asks for it. */}
+							<Show when={!shown().icon}>
+								<ConsentPrivacyChoicesIcon
+									class={
+										theme().noStyle
+											? undefined
+											: legalLinkStyles.privacyChoicesIcon
+									}
+									data-testid="privacy-choices-icon"
+									height={theme().noStyle ? undefined : 18}
+									width={theme().noStyle ? undefined : 18}
+								/>
+							</Show>
+							{shown().label}
+							<Show when={shown().icon}>
+								<ConsentOptOutIcon
+									class={
+										theme().noStyle ? undefined : legalLinkStyles.optOutIcon
+									}
+									sized={!theme().noStyle}
+								/>
+							</Show>
+						</ChoiceButton>
+						<Show when={exercised()}>
+							<output data-testid="privacy-choices-link-status">
+								{' '}
+								{surface()?.exercisedText}
+							</output>
+						</Show>
+					</>
+				)}
+			</Show>
+			<NoticeAtCollectionLink class={props.class} />
+			<Show when={signal()}>
+				{(control) => (
+					<output
+						ref={signalRef}
+						data-inth-control={control().id}
+						data-testid="consent-control-signal-status"
 					>
-						{/* The choicemark leads the label outside California;
-						California's opt-out icon follows it where a right asks for it. */}
-						<Show when={!shown().icon}>
-							<ConsentPrivacyChoicesIcon
-								class={
-									theme().noStyle
-										? undefined
-										: legalLinkStyles.privacyChoicesIcon
-								}
-								data-testid="privacy-choices-icon"
-								height={theme().noStyle ? undefined : 18}
-								width={theme().noStyle ? undefined : 18}
-							/>
+						<Show
+							when={
+								signalLabel() &&
+								surface() &&
+								signalLabel()?.lang !== surface()?.text.language
+							}
+							fallback={signalLabel()?.text ?? ''}
+						>
+							<span
+								lang={signalLabel()?.lang}
+								dir={getTextDirection(signalLabel()?.lang ?? 'en')}
+							>
+								{signalLabel()?.text ?? ''}
+							</span>
 						</Show>
-						{shown().label}
-						<Show when={shown().icon}>
-							<ConsentOptOutIcon
-								class={theme().noStyle ? undefined : legalLinkStyles.optOutIcon}
-								sized={!theme().noStyle}
-							/>
-						</Show>
-					</ChoiceButton>
-					<Show when={exercised()}>
-						<output data-testid="privacy-choices-link-status">
-							{' '}
-							{surface()?.exercisedText}
-						</output>
-					</Show>
-				</>
-			)}
-		</Show>
+					</output>
+				)}
+			</Show>
+		</>
 	);
 };

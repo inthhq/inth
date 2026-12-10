@@ -18,7 +18,8 @@ Import every component except `ConsentDevTools` by name from
 | [`InthProvider`](/docs/frameworks/vue/components/inth-provider) | Consent banner and optional floating trigger (switching to IAB surfaces under an IAB policy when `iab` is set). |
 | [`ConsentBanner`](/docs/frameworks/vue/components/consent-banner) | Consent banner and reopened settings on its own. |
 | [`ConsentWidget`](/docs/frameworks/vue/components/consent-widget) | Inline category switches and save buttons for a privacy page. |
-| [`PrivacyChoicesLink`](/docs/frameworks/vue/components/privacy-choices-link) | Policy-labeled footer link with California's opt-out icon or the choicemark. Under a right's title, such as California's opt-out, a click records the opt-out. Otherwise it reopens `ConsentBanner` in settings. |
+| [`PrivacyChoicesLink`](/docs/frameworks/vue/components/privacy-choices-link) | Policy-labeled footer link with California's opt-out icon or the choicemark, plus Notice at Collection and GPC signal status beside it when the policy requires them. Under a right's title, a click records the opt-out; otherwise it reopens `ConsentBanner` in settings. |
+| [`NoticeAtCollectionLink`](/docs/frameworks/vue/components/privacy-choices-link) | Standalone footer anchor for a policy's Notice at Collection that delivers the notice on mount without a blocking banner. |
 | [`ConsentBannerTrigger`](/docs/frameworks/vue/components/consent-banner-trigger) | Floating, draggable button that reopens `ConsentBanner` in settings. |
 | [`ConsentGate`](/docs/frameworks/vue/components/consent-gate) | Default slot while a category is allowed, otherwise its `placeholder` slot. |
 | [`IABConsentBanner`](/docs/frameworks/vue/components/iab-consent-banner) | Folding IAB TCF banner and preference center. |
