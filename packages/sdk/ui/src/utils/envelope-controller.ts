@@ -140,7 +140,7 @@ const createViewHelpers = function createViewHelpers(rt: ControllerRuntime) {
 		const error = `${slot}: no pack wording for this slot`;
 		if (!reported.has(error)) {
 			reported.add(error);
-			console.error(`@inth/sdk: ${error}; it renders empty.`);
+			console.error(`@inth/sdk: ${error}; falling back to stock English.`);
 		}
 	};
 

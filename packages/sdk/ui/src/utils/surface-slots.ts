@@ -8,6 +8,7 @@
  */
 
 import type { StockPanelSlot, StockUiSlot } from '@inth/policies/templates';
+import { translations as en } from '@inth/sdk-translations/en';
 
 /** A named slot the stock UI renders, as `STOCK_UI_SLOTS` lists it. */
 export type SurfaceSlot = Exclude<StockUiSlot, StockPanelSlot>;
@@ -148,3 +149,93 @@ export const controlNoteSlot = function controlNoteSlot(
 			return null;
 	}
 };
+
+/**
+ * Stock English fallback for every known wording slot, reused from
+ * `@inth/sdk-translations/en` (already bundled in core) plus the slots that
+ * have no key there. Used only when a wording pack did not send a slot;
+ * a slot sent empty by the pack stays empty.
+ */
+const { optOut, privacyChoices: pc, trigger } = en;
+
+const STOCK_ENGLISH_FALLBACK: Readonly<Record<string, string | undefined>> = {
+	'announce.expanded': pc?.panelExpanded,
+	'announce.rejected': 'Optional uses turned off.',
+	'announce.saved': 'Choices saved.',
+	'confirm.opt-back-in': 'Confirm that you want to opt back in.',
+	'confirm.opt-back-in.description': optOut?.optInDescription,
+	'confirm.opt-back-in.yes': 'Confirm',
+	'control.accept-all': pc?.acceptAll,
+	'control.acknowledge': en.common.acknowledge,
+	'control.cancel': pc?.confirmKeepOptedOut,
+	'control.close': pc?.close,
+	'control.opt-back-in': optOut?.optInConfirm,
+	'control.purpose:analytics': en.consentTypes.analytics.title,
+	'control.purpose:analytics.description':
+		en.consentTypes.analytics.description,
+	'control.purpose:experience': en.consentTypes.experience.title,
+	'control.purpose:experience.description':
+		en.consentTypes.experience.description,
+	'control.purpose:functionality': en.consentTypes.functionality.title,
+	'control.purpose:functionality.description':
+		en.consentTypes.functionality.description,
+	'control.purpose:marketing': en.consentTypes.marketing.title,
+	'control.purpose:marketing.description':
+		en.consentTypes.marketing.description,
+	'control.purpose:necessary': en.consentTypes.necessary.title,
+	'control.purpose:necessary.description':
+		en.consentTypes.necessary.description,
+	'control.reject-all': pc?.rejectAll,
+	'control.save': pc?.saveChoices,
+	'control.settings-link': en.common.customize,
+	'control.signal-status': 'Opt-Out Request Honored',
+	'dialog.close': pc?.close,
+	'dialog.done': pc?.done,
+	'dialog.heading.choices': 'Your choices',
+	'dialog.heading.rights': 'Your rights',
+	'dialog.intro': en.consentManagerDialog.description,
+	'dialog.saved-cue': pc?.savedCue,
+	'dialog.sheet-note': pc?.saveInSettings,
+	'dialog.title': pc?.euDialogTitle,
+	'firstLayer.body': en.cookieBanner.description,
+	'firstLayer.title': pc?.optInTitle,
+	'link.cookie-policy': en.legalLinks.cookiePolicy,
+	'link.privacy-choices': en.rights.privacyChoices,
+	'link.privacy-policy': en.legalLinks.privacyPolicy,
+	'links.label': 'Privacy links',
+	'necessary.description': en.consentTypes.necessary.description,
+	'necessary.title': en.consentTypes.necessary.title,
+	'note.needs-guardian': 'Needs a parent or guardian',
+	'note.prohibited': 'Not available where you are.',
+	'note.right-exercised': 'Off because you opted out.',
+	'note.signal-active': optOut?.lockedByGpc,
+	'note.stale-view':
+		'A choice changed since you opened this. Review and save again.',
+	'noticeAtCollection.title': 'Notice at Collection',
+	'right.option.allow': pc?.allow,
+	'right.option.protect': pc?.optOutOption,
+	'settingsLink.label': pc?.euDialogTitle,
+	'status.always-on': pc?.alwaysOn,
+	'status.exercised': 'Request honored',
+	'trigger.label': trigger?.label,
+	'vendors.close': pc?.vendorsClose,
+	'vendors.column.policy': pc?.policyColumn,
+	'vendors.column.purpose': pc?.purposeColumn,
+	'vendors.column.switch': pc?.switchColumn,
+	'vendors.column.vendor': pc?.vendorColumn,
+	'vendors.for': pc?.vendorsFor,
+	'vendors.hide': pc?.vendorsHide,
+	'vendors.hide-one': pc?.vendorsHideOne,
+	'vendors.on-count': pc?.vendorsOnCount,
+	'vendors.policy': pc?.vendorPolicy,
+	'vendors.sheet-intro': pc?.nestedSheetNote,
+	'vendors.table': pc?.vendorsTable,
+	'vendors.view': pc?.vendorsView,
+	'vendors.view-one': pc?.vendorsViewOne,
+};
+
+/** Stock English fallback for a slot missing from the wording pack, or `undefined`. */
+export const fallbackEnglishSlot = (id: string): string | undefined =>
+	Object.hasOwn(STOCK_ENGLISH_FALLBACK, id)
+		? STOCK_ENGLISH_FALLBACK[id]
+		: undefined;

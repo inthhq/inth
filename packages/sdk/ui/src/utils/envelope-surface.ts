@@ -23,6 +23,7 @@ import {
 	controlDescriptionSlot,
 	controlLabelSlot,
 	controlNoteSlot,
+	fallbackEnglishSlot,
 } from './surface-slots';
 import type { SurfacePanelSlot, SurfaceSlot } from './surface-slots';
 
@@ -280,6 +281,12 @@ export const createSurfaceText = function createSurfaceText(
 		}
 		return cache.get(id) ?? null;
 	};
+	const fallbackOf = (id: string): SurfaceLabel | null => {
+		const text = fallbackEnglishSlot(id);
+		return text === undefined
+			? null
+			: { code: true, lang: 'en', locked: false, text };
+	};
 	const required = (id: string): SurfaceLabel | null => {
 		const own = slot(id);
 		if (own === null) {
@@ -288,7 +295,8 @@ export const createSurfaceText = function createSurfaceText(
 		return own;
 	};
 	const uiOf = (id: SurfaceSlot): SurfaceLabel =>
-		required(id) ?? { lang: language, locked: false, text: '' };
+		required(id) ??
+		fallbackOf(id) ?? { lang: language, locked: false, text: '' };
 	const titleOf = (control: SurfaceControl): SurfaceLabel | null => {
 		const titles = control.titles ?? {};
 		const lang =
@@ -304,10 +312,11 @@ export const createSurfaceText = function createSurfaceText(
 			return own;
 		}
 		const title = titleOf(control);
-		if (title === null) {
-			onMissing(id);
+		if (title !== null) {
+			return title;
 		}
-		return title;
+		onMissing(id);
+		return fallbackOf(id);
 	};
 	// A slot the pack sent empty reads as the right's title, as the first
 	// paint reads it, so the link keeps its label through hydration.
@@ -317,8 +326,12 @@ export const createSurfaceText = function createSurfaceText(
 		const own = labelOf(control);
 		return own !== null && own.text === '' ? (titleOf(control) ?? own) : own;
 	};
-	const optional = (id: string | null): SurfaceLabel | null =>
-		id === null ? null : required(id);
+	const optional = (id: string | null): SurfaceLabel | null => {
+		if (id === null) {
+			return null;
+		}
+		return required(id) ?? fallbackOf(id);
+	};
 	const panelOf = (
 		id: SurfacePanelSlot,
 		variables?: Readonly<Record<string, string | number>>
@@ -326,7 +339,10 @@ export const createSurfaceText = function createSurfaceText(
 		const raw = source?.template?.(id) ?? null;
 		if (raw === null) {
 			onMissing(id);
-			return { lang: language, locked: false, text: '' };
+			const fallback = fallbackOf(id);
+			return fallback
+				? { ...fallback, text: fillTemplate(fallback.text, variables) }
+				: { lang: language, locked: false, text: '' };
 		}
 		return { ...raw, text: fillTemplate(raw.text, variables) };
 	};
