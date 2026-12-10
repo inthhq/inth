@@ -24,6 +24,7 @@ import type { HasCondition } from '../libs/has';
 import type { Script } from '../libs/script-loader/script.model';
 import { codeVendorsOf, gateHas } from '../session/gate-has';
 import type { HasTarget, LegacyCondition } from '../session/has';
+import type { FirstPaint } from '../session/server';
 import { loaderRuleOf } from './catalogue-rule';
 import { declarationGate, iabNeedsFrom } from './gate-key';
 import type { DeclarationGate, GateDeclaration, KeySource } from './gate-key';
@@ -183,16 +184,13 @@ export const isFirstPaintScriptOpen = function isFirstPaintScriptOpen(
 export { isFirstPaintRemoteScriptOpen } from './remote-first-paint';
 
 /**
- * Evaluates `has(target)` against a first paint (or a pre-built
- * {@link firstPaintGateView}) through the shared contract-2 {@link gateHas}
- * rule: purposes read `site-<purpose>` when declared else `purpose:<purpose>`,
- * policy-declared services and operations read their own gates, category trees
- * evaluate over the same purpose keys, and services declared only in code stay
- * closed until the live session runs (with no dev warning).
+ * Evaluates `has(target)` against a first-paint payload or pre-built
+ * {@link firstPaintGateView}, including deprecated contract-1 category trees,
+ * for framework adapters before the live session runs.
  *
  * @internal
  */
-export const firstPaintHas = function firstPaintHas(
+export const firstPaintViewHas = function firstPaintViewHas(
 	paintOrView: FirstPaintPayload | KeySource,
 	target: HasTarget | LegacyCondition
 ): boolean {
@@ -217,4 +215,28 @@ export const firstPaintHas = function firstPaintHas(
 		},
 		target
 	);
+};
+
+const isFullFirstPaint = (
+	value: FirstPaint | FirstPaintPayload
+): value is FirstPaint => 'gates' in value && 'init' in value;
+
+/**
+ * Evaluates whether a purpose, policy-declared service, or service operation
+ * is open on a server-resolved first paint (`FirstPaint` from
+ * `resolveFirstPaint()` or `FirstPaintPayload` from `firstPaintForRequest()`
+ * or `resolveConsent().initialFirstPaint`).
+ *
+ * Purposes read `site-<purpose>` when declared by the policy, else
+ * `purpose:<purpose>`. Services declared only in code (not registered in the
+ * policy) and IAB TCF vendor checks stay closed until the browser session
+ * runs, with no development warning.
+ */
+export const firstPaintHas = function firstPaintHas(
+	paint: FirstPaint | FirstPaintPayload,
+	target: HasTarget
+): boolean {
+	return isFullFirstPaint(paint)
+		? paint.has(target)
+		: firstPaintViewHas(paint, target);
 };

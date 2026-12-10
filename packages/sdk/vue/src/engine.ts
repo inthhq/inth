@@ -16,6 +16,7 @@ export { validateExperiment } from '@inth/sdk/experiment';
 export {
 	declaredConsentCategories,
 	firstPaintForRequest,
+	firstPaintHas,
 	firstPaintPayload,
 	policies,
 	readVerifiedState,

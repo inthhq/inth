@@ -55,6 +55,7 @@ export type {
 };
 export {
 	firstPaintForRequest,
+	firstPaintHas,
 	firstPaintPayload,
 	readVerifiedState,
 	resolveFirstPaint,

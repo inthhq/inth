@@ -83,6 +83,8 @@ import {
 	openKeys,
 	serverInitOf,
 } from './first-paint-surface';
+import { gateHas } from './gate-has';
+import type { HasTarget } from './has';
 import { createManifestTransport } from './manifest';
 import {
 	cookieRestrictions,
@@ -302,6 +304,14 @@ export interface FirstPaint {
 	/** Canonical consent-choice purposes the server resolved this first paint with. */
 	choicePurposes?: readonly Purpose[];
 	instantOutcomes: InstantOutcomes;
+	/**
+	 * Whether a purpose, policy-declared service, or service operation is open
+	 * on this first paint. Purposes read `site-<purpose>` when declared, else
+	 * `purpose:<purpose>`. Services declared only in code (not registered in
+	 * the policy) and IAB TCF vendor checks stay closed until the browser
+	 * session runs, with no development warning.
+	 */
+	has: (target: HasTarget) => boolean;
 	/** The server gate for `serverStart`: an operation key's gate is open. */
 	isOpen: (key: OperationKey) => boolean;
 	/** The record v4 cookie the render read. */
@@ -967,6 +977,23 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		firstLayer: paintFirstLayer,
 		gates,
 		gpc,
+		has: (target) => {
+			if (
+				target === null ||
+				(typeof target !== 'string' && typeof target !== 'object')
+			) {
+				return false;
+			}
+			return gateHas(
+				{
+					available: true,
+					contract: 2,
+					gates,
+					registration: init.resolution.registration,
+				},
+				target
+			);
+		},
 		init,
 		instantOutcomes: instantOutcomesOf(input, env, {
 			observedSignals: gpc ? ['gpc'] : [],

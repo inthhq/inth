@@ -13,6 +13,7 @@
 export {
 	declaredConsentCategories,
 	firstPaintForRequest,
+	firstPaintHas,
 	firstPaintPayload,
 	readCookie,
 	readVerifiedState,
@@ -24,6 +25,7 @@ export type {
 	FirstPaintPayload,
 	FirstPaintResult,
 	FirstPaintSurfaceData,
+	HasTarget,
 	InstantOutcomes,
 	ReadVerifiedStateOptions,
 	VerifiedState,

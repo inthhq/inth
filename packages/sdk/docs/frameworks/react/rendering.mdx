@@ -75,6 +75,8 @@ Because these frameworks render their own HTML document, resolve first paint in 
 
 Optionally, call `firstPaintForRequest` (or `resolveFirstPaint`) from `@inth/react/server` in your server loader to resolve `/v1/consent/init` server-side with the visitor's location, language, and cookie headers. Pass the returned `firstPaintPayload(paint)` object as `options.firstPaint` on `InthProvider`. The provider seeds the policies session from that first-paint data immediately on hydration without a banner flash.
 
+To check consent on the server before rendering, call `paint.has('analytics')` on the result of `resolveFirstPaint()`, or pass a `FirstPaint` or `FirstPaintPayload` to `firstPaintHas(payload, 'analytics')` (also accepts `{ service }` and `{ service, operation }` for policy-declared services). Services declared only in code and IAB TCF vendor checks stay closed until the browser session runs.
+
 Keep these limits in mind:
 
 - Every request resolves `/v1/consent/init` for that visitor. Never cache the response across visitors.

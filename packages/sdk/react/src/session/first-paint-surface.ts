@@ -9,7 +9,7 @@
  * @internal
  */
 
-import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
+import { firstPaintGateView, firstPaintViewHas } from '@inth/sdk/session';
 import type {
 	FirstPaintPayload,
 	FirstPaintSurfaceData,
@@ -98,7 +98,7 @@ export const buildFirstPaintSurface = function buildFirstPaintSurface(
 		dismiss: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
 		envelope: input.envelope,
 		has(target: unknown): boolean {
-			return firstPaintHas(gateView, target as HasTarget | LegacyCondition);
+			return firstPaintViewHas(gateView, target as HasTarget | LegacyCondition);
 		},
 		markDelivered: () => undefined,
 		pendingOptBackIns: [],

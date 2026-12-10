@@ -12,6 +12,7 @@ import {
 	assertRemovedOptionsAbsent,
 	declaredConsentCategories,
 	firstPaintForRequest,
+	firstPaintHas,
 	firstPaintPayload,
 	readCookie,
 	readVerifiedState,
@@ -28,6 +29,7 @@ type Awaitable<Value> = Promise<Value> | Value;
 
 export {
 	firstPaintForRequest,
+	firstPaintHas,
 	firstPaintPayload,
 	readCookie,
 	readVerifiedState,
@@ -39,6 +41,7 @@ export type {
 	FirstPaintPayload,
 	FirstPaintResult,
 	FirstPaintSurfaceData,
+	HasTarget,
 	InstantOutcomes,
 	ReadVerifiedStateOptions,
 	VerifiedState,

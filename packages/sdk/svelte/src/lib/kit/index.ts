@@ -33,6 +33,7 @@ export type {
 export { manifest } from '../transports/manifest';
 export {
 	firstPaintForRequest,
+	firstPaintHas,
 	readVerifiedState,
 	resolveFirstPaint,
 } from '@inth/sdk/session';
@@ -40,6 +41,7 @@ export type {
 	FirstPaint,
 	FirstPaintOptions,
 	FirstPaintResult,
+	HasTarget,
 	ReadVerifiedStateOptions,
 	VerifiedState,
 } from '@inth/sdk/session';

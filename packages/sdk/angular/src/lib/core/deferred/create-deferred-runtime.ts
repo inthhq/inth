@@ -20,7 +20,7 @@ import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
 import {
 	firstPaintGateView,
-	firstPaintHas,
+	firstPaintViewHas,
 	isFirstPaintScriptOpen,
 	RECORD_V4_KEY,
 } from '@inth/sdk/session';
@@ -374,11 +374,11 @@ export const createDeferredRuntime = function createDeferredRuntime(
 							runnable,
 							{
 								effectivePermissions: {
-									analytics: firstPaintHas(view, 'analytics'),
-									experience: firstPaintHas(view, 'experience'),
-									functionality: firstPaintHas(view, 'functionality'),
-									marketing: firstPaintHas(view, 'marketing'),
-									necessary: firstPaintHas(view, 'necessary'),
+									analytics: firstPaintViewHas(view, 'analytics'),
+									experience: firstPaintViewHas(view, 'experience'),
+									functionality: firstPaintViewHas(view, 'functionality'),
+									marketing: firstPaintViewHas(view, 'marketing'),
+									necessary: firstPaintViewHas(view, 'necessary'),
 								},
 							},
 							nonce

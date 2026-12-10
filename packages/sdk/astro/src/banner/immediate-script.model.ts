@@ -8,7 +8,7 @@
 
 import type { Script } from '@inth/sdk/engine';
 import type { FirstPaintPayload } from '@inth/sdk/server';
-import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
+import { firstPaintGateView, firstPaintViewHas } from '@inth/sdk/session';
 
 const OPT_IN_DEFAULT_FIRST_PAINT = {
 	firstLayer: 'choice',
@@ -48,14 +48,14 @@ export const hasImmediateScript = function hasImmediateScript(
 			const target = script.operation
 				? { operation: script.operation, service: script.service }
 				: { service: script.service };
-			if (firstPaintHas(view, target)) {
+			if (firstPaintViewHas(view, target)) {
 				return true;
 			}
 		}
-		if (script.purpose && firstPaintHas(view, script.purpose)) {
+		if (script.purpose && firstPaintViewHas(view, script.purpose)) {
 			return true;
 		}
-		if (script.category && firstPaintHas(view, script.category)) {
+		if (script.category && firstPaintViewHas(view, script.category)) {
 			return true;
 		}
 		return false;

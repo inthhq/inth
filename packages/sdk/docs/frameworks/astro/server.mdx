@@ -167,6 +167,7 @@ a custom middleware or your own components:
 | --- | --- |
 | `resolveConsentContext({ headers, url, options, prerendered?, timeoutMs?, fetch?, onBackgroundRevalidate? })` | Resolves the value the middleware stores on `Astro.locals.inth` |
 | `resolveFirstPaint(options)` and `firstPaintForRequest(options)` | Resolves first paint directly from the policies session for custom server setups |
+| `firstPaintHas(paint, target)` | Checks a purpose, policy-declared `{ service }`, or `{ service, operation }` against a `FirstPaint` or `FirstPaintPayload` |
 | `readVerifiedState(options)` | Reads a signed verified consent state passed with `user: { externalId, identityToken }` |
 | `buildConfigJSON(config)` | The boot payload as JSON, for a `<script type="application/json" data-inth-config>` data block |
 | `buildConfigScript(config)` | The boot payload as a script that sets `window.__inthAstroConfig`. The browser still reads it. It changes per visitor, so a policy can allow it only by nonce or `'unsafe-inline'` |

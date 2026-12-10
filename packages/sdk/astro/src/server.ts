@@ -49,8 +49,8 @@ import {
 	createManifestTransport,
 	declaredConsentCategories,
 	firstPaintGateView,
-	firstPaintHas,
 	firstPaintPayload,
+	firstPaintViewHas,
 	resolveFirstPaint,
 	serverInitOf,
 	TEST_RECORD_V4_KEY,
@@ -696,7 +696,7 @@ export const resolveConsentContext = async function resolveConsentContext(
 		config,
 		experiment: resolvedExperiment,
 		firstPaint: firstPaintOf(paint),
-		has: (target) => gateView !== null && firstPaintHas(gateView, target),
+		has: (target) => gateView !== null && firstPaintViewHas(gateView, target),
 		hasConsentUI,
 		hasPolicy: paint !== null,
 		iabState,
@@ -871,6 +871,7 @@ export type {
 } from './inth-options.model';
 export {
 	firstPaintForRequest,
+	firstPaintHas,
 	readVerifiedState,
 	resolveFirstPaint,
 } from '@inth/sdk/session';

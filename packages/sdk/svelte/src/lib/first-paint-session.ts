@@ -8,7 +8,7 @@
  * @packageDocumentation
  * @internal
  */
-import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
+import { firstPaintGateView, firstPaintViewHas } from '@inth/sdk/session';
 import type { HasTarget, LegacyCondition } from '@inth/sdk/session';
 import type { SurfacePressResult } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceLabel } from '@inth/sdk/ui/utils/envelope-surface';
@@ -76,7 +76,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		experiment: experiment ?? null,
 		experimentTheme,
 		has: (target: unknown) =>
-			firstPaintHas(gateView, target as HasTarget | LegacyCondition),
+			firstPaintViewHas(gateView, target as HasTarget | LegacyCondition),
 		markDelivered: () => undefined,
 		pendingOptBackIns: [],
 		press: () => PENDING_PRESS,
