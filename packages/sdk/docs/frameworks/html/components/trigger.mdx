@@ -13,7 +13,11 @@ their privacy settings at any time:
 - A [`data-inth-action="customize"` button](/docs/frameworks/html/components/action-buttons).
 - `createPrivacyChoicesLink(inth)` when using `@inth/sdk` in JavaScript. When
   the policy shows a right's title, a click exercises that right instead of
-  opening settings.
+  opening settings; under policies that require a **Notice at Collection** link
+  or Global Privacy Control signal status (such as California), both render
+  beside the button and deliver the notice on mount. Use
+  `createNoticeAtCollectionLink(inth)` when placing the Notice at Collection
+  link separately.
 - `inth.openDialog()` from your own script.
 
 ## Check it works

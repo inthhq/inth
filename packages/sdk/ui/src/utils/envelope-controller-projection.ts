@@ -29,6 +29,7 @@ import {
 import {
 	controlInitiallyChecked,
 	SAVE_CONTROL,
+	resolveSafeNoticeHref,
 	surfaceActions,
 	surfaceLinks,
 } from './envelope-surface';
@@ -358,9 +359,10 @@ const resolveNoticeHref = (
 	links: SurfaceLinks | null,
 	legal: Readonly<Record<string, string>>
 ): string =>
-	(links?.noticeAtCollection && legal[links.noticeAtCollection.id]) ??
-	legal.privacyPolicy ??
-	'#';
+	resolveSafeNoticeHref(
+		links?.noticeAtCollection ? legal[links.noticeAtCollection.id] : undefined,
+		legal.privacyPolicy
+	);
 
 const projectBannerFields = (input: {
 	readonly layout: SurfaceLayout | null;

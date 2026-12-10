@@ -34,19 +34,31 @@ group: reference
   The component renders a native `<button type="button">` with
   `data-testid="privacy-choices-link"` and no Inth button classes, so your
   footer CSS controls its appearance. Attributes such as `class` and `style`
-  go to the `<button>`, not to the status after it. The icon is decorative, so screen
+  go to the `<button>`, and `class` also passes to the sibling **Notice at
+  Collection** `<a>` (`data-testid="consent-control-notice-at-collection"`)
+  when the policy includes one. Status messages render in semantic `<output>`
+  elements (`privacy-choices-link-status` and `consent-control-signal-status`).
+  Place `PrivacyChoicesLink` inside a flex or grid footer `<nav>` with `gap`
+  so sibling elements are spaced cleanly. Both icons are decorative, so screen
   readers announce the visible label once.
+
+  For standalone placement, render `<NoticeAtCollectionLink />` (imported from
+  `@inth/vue/vue-plugin` in Vue, or globally registered in `@inth/nuxt`). It
+  accepts an optional `href` prop to override the resolved notice URL and
+  forwards `class` and standard `<a>` attributes.
 </section>
 
 <section id="verify">
   ## Verify
 
-  Open the page under a US opt-out policy and inspect the footer. Confirm the
-  link shows the policy's opt-out title, with the opt-out icon under a
-  California policy. Click it and
-  confirm "Request honored" appears after it and `ConsentBanner` stays
-  closed.
-  Switch to an EU opt-in region and confirm the link matches the active
-  policy's `link.privacy-choices` wording (defaulting to "Your Privacy
-  Choices"), shows the choicemark, and reopens `ConsentBanner` in settings.
+  Open the page under a California opt-out policy (`US-CA`) and inspect the
+  footer. Confirm the link shows the policy's opt-out title with the CPPA
+  opt-out icon, **Notice at Collection** appears beside it, and seeing the
+  footer delivers the notice without a blocking banner wall. Click the opt-out
+  link and confirm "Request honored" appears after it while `ConsentBanner`
+  stays closed. With Global Privacy Control enabled (`Sec-GPC: 1`), confirm
+  "Opt-Out Request Honored" appears beside it. Switch to an EU opt-in region
+  and confirm the link matches the active policy's `link.privacy-choices`
+  wording (defaulting to "Your Privacy Choices"), shows the choicemark, omits
+  Notice at Collection, and reopens `ConsentBanner` in settings.
 </section>

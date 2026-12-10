@@ -11,16 +11,20 @@ import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import { computed } from 'vue';
 
+import { useSessionRefs } from '../session-adapter';
 import { useSessionSurface } from '../session-surface';
+import NoticeAtCollectionLink from './notice-at-collection-link.vue';
 import OptOutIcon from './opt-out-icon.vue';
 import PrivacyChoicesIcon from './privacy-choices-icon.vue';
 
-// The status follows the button, so attributes go to the button only.
+// The status and notice links follow the button, so attributes go to the button only.
 defineOptions({ inheritAttrs: false });
 
 const session = useSessionSurface();
+const refs = useSessionRefs();
 // The choicemark leads the label outside California; California's opt-out
 // icon follows it where a right asks for it.
 const iconClass = legalLinkStyles.optOutIcon;
@@ -63,6 +67,31 @@ const link = computed(() => {
 	};
 });
 
+const signal = computed(() => session.value?.persistent.signalStatus ?? null);
+
+const signalLabel = computed(() => {
+	const current = session.value;
+	const control = signal.value;
+	if (!(current && control)) {
+		return null;
+	}
+	return current.text.labelOf(control);
+});
+
+const signalLabelSpan = computed(() => {
+	const current = session.value;
+	const own = signalLabel.value;
+	if (!(current && own) || own.lang === current.text.language) {
+		return null;
+	}
+	return { dir: getTextDirection(own.lang), lang: own.lang, text: own.text };
+});
+
+const signalRef = computed(() => {
+	const control = signal.value;
+	return control ? refs.bind(control.id) : undefined;
+});
+
 const onClick = function onClick() {
 	const current = session.value;
 	const right = link.value?.right;
@@ -99,4 +128,18 @@ const onClick = function onClick() {
 		data-testid="privacy-choices-link-status"
 		>{{ ` ${session?.exercisedText ?? ''}` }}</output
 	>
+	<NoticeAtCollectionLink :class="$attrs.class" />
+	<output
+		v-if="signal"
+		:ref="signalRef"
+		:data-inth-control="signal.id"
+		data-testid="consent-control-signal-status"
+	>
+		<span
+			v-if="signalLabelSpan"
+			:lang="signalLabelSpan.lang"
+			:dir="signalLabelSpan.dir"
+			>{{ signalLabelSpan.text }}</span
+		><template v-else>{{ signalLabel?.text ?? '' }}</template>
+	</output>
 </template>

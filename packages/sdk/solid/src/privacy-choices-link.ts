@@ -4,5 +4,9 @@
  * @packageDocumentation
  */
 // oxlint-disable oxc/no-barrel-file -- A package entry.
-export { PrivacyChoicesLink } from './components/privacy-choices-link';
-export type { PrivacyChoicesLinkProps } from './components/privacy-choices-link';
+export {
+	NoticeAtCollectionLink,
+	type NoticeAtCollectionLinkProps,
+	PrivacyChoicesLink,
+	type PrivacyChoicesLinkProps,
+} from './components/privacy-choices-link';

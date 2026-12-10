@@ -130,8 +130,10 @@ export {
 } from './transport';
 export { type V3Records, importV3 } from './legacy-import.model';
 export type {
+	FirstPaintNoticeAtCollection,
 	FirstPaintPayload,
 	FirstPaintPrivacyChoicesLink,
+	FirstPaintSignalStatus,
 	FirstPaintSurfaceData,
 } from '../consent-kernel.model';
 export {

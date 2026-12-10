@@ -83,6 +83,7 @@ export { default as ConsentWidget } from './components/preferences.svelte';
 export { default as ConsentGate } from './components/consent-gate.svelte';
 export { default as IABConsentBanner } from './components/iab/iab-prompt.svelte';
 export { default as OptOutConfirmation } from './components/confirmation/deferred-opt-out-confirmation.svelte';
+export { default as NoticeAtCollectionLink } from './components/notice-at-collection-link.svelte';
 export { default as PrivacyChoicesLink } from './components/privacy-choices-link.svelte';
 export type {
 	ConsentManagerState,

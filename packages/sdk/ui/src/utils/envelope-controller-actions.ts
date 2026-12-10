@@ -43,6 +43,8 @@ import type {
 
 const ANSWERS_FIRST_LAYER = new Set(['accept-all', 'reject-all']);
 
+const RENDERED_ON_MOUNT_CARRIERS = new Set<CarrierId>(['noticeAtCollection']);
+
 const carriedBy = (state: SurfaceState, carrier: CarrierId) =>
 	carrier === 'firstLayer' || carrier.startsWith('objection:')
 		? state.banner?.carriers[carrier]
@@ -68,7 +70,12 @@ export const createWatchArmer = (
 		if (key === null) {
 			return;
 		}
-		watch.stop = rt.adapter.observeVisible(watch.element, () => {
+		const observe =
+			RENDERED_ON_MOUNT_CARRIERS.has(watch.carrier) &&
+			rt.adapter.observeRendered
+				? rt.adapter.observeRendered
+				: rt.adapter.observeVisible;
+		watch.stop = observe(watch.element, () => {
 			watch.stop = null;
 			watch.armed = null;
 			// At the frame: deliver only what the carrier still renders.

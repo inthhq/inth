@@ -38,6 +38,11 @@ export const GLOBAL_COMPONENTS: readonly GlobalComponentEntry[] = [
 		specifier: '@inth/vue/runtime/components/consent-gate.vue',
 	},
 	{
+		file: 'notice-at-collection-link',
+		name: 'NoticeAtCollectionLink',
+		specifier: '@inth/vue/runtime/components/notice-at-collection-link.vue',
+	},
+	{
 		file: 'privacy-choices-link',
 		name: 'PrivacyChoicesLink',
 		specifier: '@inth/vue/runtime/components/privacy-choices-link.vue',

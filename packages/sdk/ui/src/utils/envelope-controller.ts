@@ -577,6 +577,7 @@ export const projectFirstPaint = function projectFirstPaint(
 	};
 	const controller = createSurfaceController(inert, {
 		adapter: {
+			observeRendered: () => () => undefined,
 			observeVisible: () => () => undefined,
 			schedule: () => () => undefined,
 			viewportWidth: () => undefined,

@@ -6,6 +6,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
 	ConsentBanner,
 	InthProvider,
+	NoticeAtCollectionLink,
 	PrivacyChoicesLink,
 } from '../../../packages/sdk/react/src/index';
 import { storybookPolicy } from '../../storybook-consent-policy';
@@ -55,6 +56,11 @@ export const YourPrivacyChoices: Story = {
 		expect(
 			link.querySelector('[data-testid="privacy-choices-icon"]')
 		).toBeNull();
+		const notice = await body.findByTestId(
+			'consent-control-notice-at-collection'
+		);
+		expect(notice).toHaveTextContent('Notice at Collection');
+		expect(notice).toHaveAttribute('data-inth-carrier', 'noticeAtCollection');
 		await userEvent.click(link);
 		await waitFor(() =>
 			expect(body.getByTestId('privacy-choices-link-status')).toHaveTextContent(
@@ -83,6 +89,84 @@ export const YourPrivacyChoices: Story = {
 		>
 			<FooterLayout>
 				<PrivacyChoicesLink />
+			</FooterLayout>
+			<ConsentBanner disableAnimation />
+		</InthProvider>
+	),
+};
+
+/**
+ * California with Global Privacy Control active (`Sec-GPC: 1`): renders the
+ * opt-out link, the Notice at Collection anchor, and the "Opt-Out Request
+ * Honored" signal-status output beside them.
+ */
+export const CaliforniaWithGPC: Story = {
+	play: async () => {
+		const body = within(document.body);
+		await body.findByTestId('privacy-choices-link');
+		const notice = await body.findByTestId(
+			'consent-control-notice-at-collection'
+		);
+		expect(notice).toHaveTextContent('Notice at Collection');
+		expect(notice).toHaveAttribute('data-inth-carrier', 'noticeAtCollection');
+		const signal = await body.findByTestId('consent-control-signal-status');
+		expect(signal).toHaveTextContent('Opt-Out Request Honored');
+	},
+	render: () => (
+		<InthProvider
+			options={{
+				...editableConsentOptions,
+				contract: policies({
+					cookie: null,
+					indexedDB: null,
+					locks: null,
+					readGpc: () => true,
+					setTimer: null,
+					storage: null,
+					transport: createMockV2Transport('US-CA'),
+				}),
+				persistence: false,
+			}}
+		>
+			<FooterLayout>
+				<PrivacyChoicesLink />
+			</FooterLayout>
+			<ConsentBanner disableAnimation />
+		</InthProvider>
+	),
+};
+
+/**
+ * Standalone `NoticeAtCollectionLink`: mounts the Notice at Collection anchor
+ * independently when placed outside `PrivacyChoicesLink`.
+ */
+export const StandaloneNoticeAtCollection: Story = {
+	play: async () => {
+		const body = within(document.body);
+		const notice = await body.findByTestId(
+			'consent-control-notice-at-collection'
+		);
+		expect(notice).toHaveTextContent('Notice at Collection');
+		expect(notice).toHaveAttribute('href', '/privacy#notice');
+		expect(notice).toHaveAttribute('data-inth-carrier', 'noticeAtCollection');
+	},
+	render: () => (
+		<InthProvider
+			options={{
+				...editableConsentOptions,
+				contract: policies({
+					cookie: null,
+					indexedDB: null,
+					locks: null,
+					setTimer: null,
+					storage: null,
+					transport: createMockV2Transport('US-CA'),
+				}),
+				persistence: false,
+			}}
+		>
+			<FooterLayout>
+				<NoticeAtCollectionLink href="/privacy#notice" />
 			</FooterLayout>
 			<ConsentBanner disableAnimation />
 		</InthProvider>

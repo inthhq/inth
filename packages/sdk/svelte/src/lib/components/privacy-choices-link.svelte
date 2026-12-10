@@ -12,12 +12,14 @@
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 	import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+	import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 	import { getThemeContext } from '../get-theme-context';
-	import { getSessionSurface } from '../session-binding';
+	import { getSessionSurface, sessionControl } from '../session-binding';
 	import ConsentButton from './action-button.svelte';
 	import OptOutIcon from './icons/opt-out-icon.svelte';
 	import PrivacyChoicesIcon from './icons/privacy-choices-icon.svelte';
+	import NoticeAtCollectionLink from './notice-at-collection-link.svelte';
 
 	let {
 		noStyle = true,
@@ -73,6 +75,11 @@
 		};
 	});
 
+	const signal = $derived(surface?.state.persistent.signalStatus ?? null);
+	const signalLabel = $derived(
+		surface && signal ? surface.state.text.labelOf(signal) : null
+	);
+
 	const handleClick = (event: MouseEvent) => {
 		onclick?.(event);
 		const right = sessionLink?.right;
@@ -104,4 +111,14 @@
 			data-testid="privacy-choices-link-status"
 			>{' '}{surface.state.exercisedText}</output
 		>{/if}
-{/if}
+{/if}<NoticeAtCollectionLink
+	class={restProps.class}
+/>{#if surface && signal}<output
+		use:sessionControl={{ control: signal.id, surface }}
+		data-inth-control={signal.id}
+		data-testid="consent-control-signal-status"
+		>{#if signalLabel && signalLabel.lang !== surface.state.text.language}<span
+				lang={signalLabel.lang}
+				dir={getTextDirection(signalLabel.lang)}>{signalLabel.text}</span
+			>{:else}{signalLabel?.text ?? ''}{/if}</output
+	>{/if}

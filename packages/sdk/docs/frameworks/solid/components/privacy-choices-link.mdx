@@ -34,13 +34,17 @@ The settings open in [`ConsentBanner`](/docs/frameworks/solid/components/consent
 | --- | --- | --- | --- |
 | `noStyle` | `boolean` | `true` | Leaves the link unstyled so it takes your footer's link style. `false` gives it the stock button look. |
 
+### Standalone `NoticeAtCollectionLink`
+
+Import `NoticeAtCollectionLink` from `@inth/solid` or `@inth/solid/privacy-choices-link` to place the Notice at Collection link separately. It accepts `href` (defaulting to the policy's notice URL) plus standard `<a>` attributes (`class`, `style`, `onClick`), and renders nothing when the active policy does not require one.
+
 ## Accessibility and styling
 
-The component renders a native `<button type="button">` with `data-testid="privacy-choices-link"`. It carries no Inth button classes by default, so your footer CSS controls how it looks. Both icons are decorative, so screen readers announce the visible label once. The choicemark carries `data-testid="privacy-choices-icon"`.
+The component renders a native `<button type="button">` with `data-testid="privacy-choices-link"`. It carries no Inth button classes by default, so your footer CSS controls how it looks. Both icons are decorative, so screen readers announce the visible label once. The choicemark carries `data-testid="privacy-choices-icon"`. When required by the policy, **Notice at Collection** renders as a sibling `<a data-testid="consent-control-notice-at-collection">` (inheriting `class`), and status messages render in semantic `<output>` elements (`privacy-choices-link-status` and `consent-control-signal-status`). Place `PrivacyChoicesLink` inside a flex or grid footer `<nav>` with `gap`.
 
 ## Verify
 
-Open the page under a US opt-out policy and inspect the footer. Confirm the link shows the policy's opt-out title, with the opt-out icon under a California policy. Click it and confirm "Request honored" appears after it and the banner stays closed. Switch to an EU opt-in region with `overrides: { country: 'DE' }` and confirm the link shows the policy's wording with the choicemark.
+Open the page under a California opt-out policy (`US-CA`) and inspect the footer. Confirm the link shows the policy's opt-out title with the CPPA opt-out icon, **Notice at Collection** appears beside it, and seeing the footer delivers the notice without a blocking banner wall. Click the opt-out link and confirm "Request honored" appears after it and the banner stays closed. With Global Privacy Control enabled (`overrides: { gpc: true }`), confirm "Opt-Out Request Honored" renders beside it. Switch to an EU opt-in region with `overrides: { country: 'DE' }` and confirm the link shows the policy's wording with the choicemark and omits Notice at Collection.
 
 ## Next steps
 

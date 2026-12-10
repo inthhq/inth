@@ -11,7 +11,10 @@ import {
 } from '@angular/core';
 import type { PrivacyChoicesLinkState } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
-import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
+import {
+	resolveSafeNoticeHref,
+	rightExercised,
+} from '@inth/sdk/ui/utils/envelope-surface';
 import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
@@ -21,6 +24,7 @@ import { holdIdleDialogWarming, warmDialog } from '../core/warm-dialog';
 import { ConsentSession } from '../shared/consent-session';
 import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 import { PrivacyChoicesIcon } from '../shared/privacy-choices-icon';
+import { SessionBinding } from '../shared/session-binding';
 
 /** The choicemark's own size where no stylesheet sizes it. */
 const PRIVACY_CHOICES_ICON_SIZE = 18;
@@ -40,7 +44,7 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { style: 'display: contents' },
-	imports: [OptOutIcon, PrivacyChoicesIcon],
+	imports: [OptOutIcon, PrivacyChoicesIcon, SessionBinding],
 	selector: 'inth-privacy-choices-link',
 	// Single-quoted template concatenation keeps icon and label adjacent without
 	// formatter-injected whitespace between {{ link.label }} and <svg>.
@@ -54,7 +58,9 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
 		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null"></svg>}' +
 		'</button>' +
 		'@if (status(); as status) {<output data-testid="privacy-choices-link-status">{{ status }}</output>}' +
-		'}',
+		'}' +
+		'@if (notice(); as notice) {<a [attr.class]="rootClass() ?? null" [attr.href]="noticeHref()" data-inth-carrier="noticeAtCollection" [attr.data-inth-control]="notice.id" [attr.data-testid]="noticeTestId()" [inthSessionBind]="notice.id" [inthSessionCarrier]="\'noticeAtCollection\'" [inthSessionLabel]="notice" (click)="pressNotice($event)"></a>}' +
+		'@if (signal(); as signal) {<output [inthSessionBind]="signal.id" [inthSessionLabel]="signal" [attr.data-inth-control]="signal.id" data-testid="consent-control-signal-status"></output>}',
 })
 export class PrivacyChoicesLink {
 	readonly #consent = inject(ConsentManager);
@@ -132,6 +138,30 @@ export class PrivacyChoicesLink {
 	});
 
 	/** @internal */
+	protected readonly notice = computed(
+		() => this.#session.state().persistent.noticeAtCollection ?? null
+	);
+
+	/** @internal */
+	protected readonly noticeHref = computed(() =>
+		resolveSafeNoticeHref(
+			this.#session.state().noticeHref,
+			this.#consent.legalLinks()?.privacyPolicy?.href
+		)
+	);
+
+	/** @internal */
+	protected readonly noticeTestId = computed(() => {
+		const notice = this.notice();
+		return notice ? `consent-control-${notice.id}` : null;
+	});
+
+	/** @internal */
+	protected readonly signal = computed(
+		() => this.#session.state().persistent.signalStatus ?? null
+	);
+
+	/** @internal */
 	protected readonly iconSize = computed(() =>
 		this.#theme.noStyle() ? null : OPT_OUT_ICON_SIZE
 	);
@@ -172,6 +202,15 @@ export class PrivacyChoicesLink {
 			return;
 		}
 		this.#session.openSettings();
+	}
+
+	/** @internal */
+	protected pressNotice(event: Event): void {
+		const notice = this.notice();
+		if (event.defaultPrevented || !notice) {
+			return;
+		}
+		void this.#session.press(notice.id, { source: 'widget' });
 	}
 
 	/** @internal */

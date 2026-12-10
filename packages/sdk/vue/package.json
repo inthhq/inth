@@ -143,6 +143,11 @@
 			"import": "./dist/runtime/components/branding-icon.vue",
 			"default": "./dist/runtime/components/branding-icon.vue"
 		},
+		"./runtime/components/notice-at-collection-link.vue": {
+			"types": "./dist/runtime/components/notice-at-collection-link.d.vue.ts",
+			"import": "./dist/runtime/components/notice-at-collection-link.vue",
+			"default": "./dist/runtime/components/notice-at-collection-link.vue"
+		},
 		"./runtime/components/privacy-choices-link.vue": {
 			"types": "./dist/runtime/components/privacy-choices-link.d.vue.ts",
 			"import": "./dist/runtime/components/privacy-choices-link.vue",

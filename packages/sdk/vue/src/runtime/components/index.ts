@@ -12,6 +12,7 @@ export { default as ConsentBannerTrigger } from './panel-trigger.vue';
 export { default as ConsentGate } from './consent-gate.vue';
 export { default as ConsentLink } from './link.vue';
 export { default as InthProvider } from './inth-provider.vue';
+export { default as NoticeAtCollectionLink } from './notice-at-collection-link.vue';
 export { default as PrivacyChoicesLink } from './privacy-choices-link.vue';
 export { default as ConsentSwitch } from './switch.vue';
 export { default as ConsentTag } from './tag.vue';

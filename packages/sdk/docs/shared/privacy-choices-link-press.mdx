@@ -7,7 +7,37 @@ What a click does depends on the label:
 - **The settings text**, "Your Privacy Choices" or the policy's own wording:
   the click opens the settings, where the visitor can change their choices.
 
-Inth also renders its own link for each right on every page, in
-`<nav data-testid="consent-persistent-links">`, because the policy requires
-one there. Your footer link does not replace it. Both links exercise the same
-right and show the same status.
+### What it renders by policy
+
+`PrivacyChoicesLink` renders sibling elements (with no extra wrapper element)
+so placing it inside a flex or grid footer `<nav>` with `gap` lays every item
+out beside your own links:
+
+| Policy state | Rendered elements | What it gets you |
+| --- | --- | --- |
+| **California (`US-CA`), initial load** | `<button data-testid="privacy-choices-link">` (opt-out right title + CPPA icon) and `<a data-testid="consent-control-notice-at-collection">` (**Notice at Collection**) | The Notice at Collection anchor carries `data-inth-carrier="noticeAtCollection"` and delivers the notice automatically as soon as it is visibly rendered on the page (no scrolling to the footer required, and no popup banner wall). Optional opt-out categories run immediately unless GPC is active. |
+| **California (`US-CA`), after clicking opt-out** | The opt-out `<button>`, `<output data-testid="privacy-choices-link-status">` (**Request honored**), and the **Notice at Collection** `<a>` | One-click opt-out confirmation right beside the link while settings stay closed. |
+| **California (`US-CA`), Global Privacy Control active** | The opt-out `<button>`, the **Notice at Collection** `<a>`, and `<output data-testid="consent-control-signal-status">` (**Opt-Out Request Honored**) | Displays the required GPC acknowledgment automatically (including on server first paint) whenever `Sec-GPC: 1` or `navigator.globalPrivacyControl` is active, with zero popup banner (`11 CCR § 7025(f)(3)`). |
+| **EU / opt-in (e.g. `DE`)** | `<button data-testid="privacy-choices-link">` (choicemark + **Your Privacy Choices**) only | Reopens the consent banner in settings; no Notice at Collection or GPC status renders. |
+| **Exempt / owes nothing** | Nothing (or `hidden` in Astro) | Keeps the footer uncluttered where no rights or preferences apply. |
+
+### How California works (30-second guide)
+
+1. **For most sites — mount `PrivacyChoicesLink` in your footer.** Under California opt-out (`california_opt_out`), it automatically renders both the opt-out link and **Notice at Collection** (plus **Opt-Out Request Honored** when GPC is active). Because the link is visibly rendered on the page (`11 CCR § 7012(c)(1)`), Notice at Collection is delivered on mount with **no popup banner** and without waiting for visitors to scroll to the footer.
+2. **Automatic fail-closed safety net.** If `PrivacyChoicesLink` (or `NoticeAtCollectionLink`) is missing from the page or hidden with CSS (`display: none`, `visibility: hidden`, `opacity: 0`, `hidden`, or `0×0`), Inth automatically falls back to a one-time notice banner so collection does not run without notice (`11 CCR § 7012(d)`).
+3. **Deep-link directly to your Notice at Collection section (`11 CCR § 7012(f)`).** Configure **Notice at Collection URL** in Dashboard **Consent Settings** (or pass `href` / `legalLinks.privacyPolicy`) pointing directly to the section listing categories collected, purposes, retention, and sale/sharing — for example `https://example.com/privacy#notice-at-collection` — rather than the top of a general privacy policy.
+4. **Opt-out vs opt-in in California.** Use `california_opt_out` for CCPA opt-out with no popup banner; choose `california_opt_in` if your legal team prefers an affirmative Accept / Reject choice banner before optional tags run.
+
+### Standalone Notice at Collection link
+
+Under California's policy, rendering `PrivacyChoicesLink` in your footer
+already renders the **Notice at Collection** link and delivers the notice on
+mount. Use the standalone `NoticeAtCollectionLink` component
+(`<inth-notice-at-collection-link>` in Angular,
+`createNoticeAtCollectionLink` in `@inth/sdk`) only when you also want the
+Notice at Collection link somewhere separate from your footer — most commonly
+right next to a signup, newsletter, or checkout webform (`11 CCR § 7012(c)(2)`).
+It renders the same `<a data-inth-carrier="noticeAtCollection">` anchor, accepts
+an optional `href` override (defaulting to the policy's Notice at Collection or
+Privacy Policy URL), and renders nothing when the active policy does not require
+a Notice at Collection.

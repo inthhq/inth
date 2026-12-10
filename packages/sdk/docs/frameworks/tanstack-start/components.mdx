@@ -13,7 +13,8 @@ group: frameworks
 | `InthProvider` | The consent runtime seeded with your root loader's state | [Below](#inthprovider) |
 | `ConsentBanner` | The consent banner when the policy requires one, and the visitor's settings when something reopens it | [ConsentBanner](/docs/frameworks/tanstack-start/components/consent-banner) |
 | `ConsentWidget` | Preference controls inline on a privacy page | [ConsentWidget](/docs/frameworks/tanstack-start/components/consent-widget) |
-| `PrivacyChoicesLink` | A footer link. Where the policy names an opt-out right, it shows that right's title and a click records the opt-out. Elsewhere it reopens the banner in settings | [PrivacyChoicesLink](/docs/frameworks/tanstack-start/components/privacy-choices-link) |
+| `PrivacyChoicesLink` | A footer link. Where the policy names an opt-out right, it shows that right's title and a click records the opt-out; where the policy requires a Notice at Collection or GPC signal status, both render beside it. Elsewhere it reopens the banner in settings | [PrivacyChoicesLink](/docs/frameworks/tanstack-start/components/privacy-choices-link) |
+| `NoticeAtCollectionLink` | Standalone footer anchor for a policy's Notice at Collection that delivers the notice on mount without a blocking banner | [PrivacyChoicesLink](/docs/frameworks/tanstack-start/components/privacy-choices-link#standalone-noticeatcollectionlink) |
 | `ConsentBannerTrigger` | A floating, draggable corner button that reopens the banner in settings. `ConsentBannerTriggerToolbar` adds app actions beside it | [ConsentBannerTrigger](/docs/frameworks/tanstack-start/components/consent-banner-trigger) |
 | `ConsentGate` | Its children while a category is allowed, or a placeholder otherwise | [ConsentGate](/docs/frameworks/tanstack-start/components/consent-gate) |
 | `ConsentTheme` | A `<style>` element with your theme tokens | [Customize](/docs/frameworks/tanstack-start/customize) |

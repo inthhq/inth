@@ -138,6 +138,36 @@ export interface BannerLifecycle {
 	readonly snapshotBanner: (env: SurfaceEnvelope) => BannerShown;
 }
 
+const PERSISTENT_LINK_GRACE_MS = 150;
+
+const FALLBACK_NOTICE_WARNING = 'fallback-notice-at-collection';
+
+const isPersistentOnlyNotice = (
+	session: ControllerSession,
+	env: SurfaceEnvelope
+): boolean => {
+	if (env.firstLayer !== 'notice' || env.notices.length === 0) {
+		return false;
+	}
+	// An explicit firstLayerFloor: 'notice' asks for a first-visit notice banner
+	// even when a persistent Notice at Collection link is also mounted.
+	if (session.view?.policy.settings?.firstLayerFloor === 'notice') {
+		return false;
+	}
+	const notices = session.view?.policy.notices;
+	if (!notices || notices.length === 0) {
+		return false;
+	}
+	const byVersion = new Map(notices.map((n) => [n.version, n]));
+	for (const version of env.notices) {
+		const notice = byVersion.get(version);
+		if (!notice || notice.placement !== 'persistent-link') {
+			return false;
+		}
+	}
+	return true;
+};
+
 export const createBannerLifecycle = function createBannerLifecycle(
 	rt: ControllerRuntime,
 	deps: {
@@ -149,6 +179,19 @@ export const createBannerLifecycle = function createBannerLifecycle(
 	}
 ): BannerLifecycle {
 	const { session } = rt;
+	let fallbackNoticeOpen = false;
+	let cancelGrace: (() => void) | null = null;
+	let gracePolicy: string | undefined;
+
+	const stopGrace = (): void => {
+		if (cancelGrace) {
+			const stop = cancelGrace;
+			cancelGrace = null;
+			gracePolicy = undefined;
+			rt.running.delete(stop);
+			stop();
+		}
+	};
 
 	const snapshotBanner = function snapshotBanner(
 		env: SurfaceEnvelope
@@ -291,13 +334,19 @@ export const createBannerLifecycle = function createBannerLifecycle(
 		if (bannerPolicy() !== policy) {
 			// Another policy's banner is another prompt: a lift the old one
 			// asked for is not asked on the new, answered yet or not.
+			stopGrace();
+			fallbackNoticeOpen = false;
 			moveBanner({ policy, type: 'reset' });
 		}
 		followDismissal(policy);
 		followStaleRejections(env, policy);
-		if (
-			env !== null &&
-			env.firstLayer !== 'none' &&
+		if (env === null || env.firstLayer === 'none') {
+			stopGrace();
+			if (fallbackNoticeOpen && rt.banner.matches('open')) {
+				fallbackNoticeOpen = false;
+				moveBanner({ policy, type: 'end' });
+			}
+		} else if (
 			rt.banner.matches('unseen') &&
 			// Not yet: the session is still asking the server what this
 			// visitor chose. An open banner is never taken from under a
@@ -305,11 +354,92 @@ export const createBannerLifecycle = function createBannerLifecycle(
 			// that nothing is owed.
 			session.awaitingFirstState !== true
 		) {
-			moveBanner({
-				policy,
-				shown: snapshotBanner(session.firstDueEnvelope ?? env),
-				type: 'open',
-			});
+			if (isPersistentOnlyNotice(session, env)) {
+				// Give a mounted persistent link (such as <PrivacyChoicesLink /> in
+				// the footer) a brief grace window to report conspicuous render
+				// before opening the fail-closed fallback notice banner.
+				if (cancelGrace === null || gracePolicy !== policy) {
+					stopGrace();
+					gracePolicy = policy;
+					const armTimer = () => {
+						const stop = rt.adapter.schedule(() => {
+							if (cancelGrace === stop) {
+								cancelGrace = null;
+								gracePolicy = undefined;
+							}
+							rt.running.delete(stop);
+							if (
+								rt.disposed ||
+								!rt.banner.matches('unseen') ||
+								session.awaitingFirstState === true
+							) {
+								return;
+							}
+							const current = session.envelope;
+							const currentPolicy = session.view?.policy.hash;
+							if (
+								current === null ||
+								current.firstLayer === 'none' ||
+								currentPolicy !== policy
+							) {
+								return;
+							}
+							fallbackNoticeOpen = isPersistentOnlyNotice(session, current);
+							moveBanner({
+								policy: currentPolicy,
+								shown: snapshotBanner(session.firstDueEnvelope ?? current),
+								type: 'open',
+							});
+							if (
+								fallbackNoticeOpen &&
+								current.controls.some(
+									(c) => c.kind === 'notice-at-collection-link'
+								) &&
+								!rt.reported.has(FALLBACK_NOTICE_WARNING)
+							) {
+								rt.reported.add(FALLBACK_NOTICE_WARNING);
+								console.warn(
+									'@inth/sdk: Showing a fallback Notice at Collection banner because <PrivacyChoicesLink /> (or <NoticeAtCollectionLink />) is not rendered on this page. Mount <PrivacyChoicesLink /> in your site footer to deliver Notice at Collection without a banner.'
+								);
+							}
+							deps.notify();
+						}, PERSISTENT_LINK_GRACE_MS);
+						cancelGrace = stop;
+						rt.running.add(stop);
+					};
+					if (
+						typeof document !== 'undefined' &&
+						document.visibilityState === 'hidden'
+					) {
+						const onVisible = () => {
+							if (document.visibilityState === 'hidden') {
+								return;
+							}
+							stopGrace();
+							if (!rt.disposed && rt.banner.matches('unseen')) {
+								gracePolicy = policy;
+								armTimer();
+							}
+						};
+						document.addEventListener('visibilitychange', onVisible);
+						const stopWait = () => {
+							document.removeEventListener('visibilitychange', onVisible);
+						};
+						cancelGrace = stopWait;
+						rt.running.add(stopWait);
+					} else {
+						armTimer();
+					}
+				}
+			} else {
+				stopGrace();
+				fallbackNoticeOpen = false;
+				moveBanner({
+					policy,
+					shown: snapshotBanner(session.firstDueEnvelope ?? env),
+					type: 'open',
+				});
+			}
 		}
 		// The next read builds the state again.
 		if (rt.banner.getSnapshot() !== before || rt.confirm !== asked) {
