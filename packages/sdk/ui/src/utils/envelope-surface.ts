@@ -666,10 +666,34 @@ export const carrierTargets = function carrierTargets(
 			.filter((n) => shown.has(n.version) && keep(n))
 			.map((n) => n.version);
 	const out: Partial<Record<CarrierId, readonly string[]>> = {};
-	if (env.firstLayer !== 'none') {
-		out.firstLayer = versions((n) => n.placement === 'first-layer');
-	}
 	const links = surfaceLinks(env);
+	if (env.firstLayer !== 'none') {
+		const firstNotices = notices.filter(
+			(n) => shown.has(n.version) && n.placement === 'first-layer'
+		);
+		const hasPrimarySettings = env.controls.some(
+			(c) =>
+				c.kind === 'settings-link' &&
+				c.layer === 'first' &&
+				c.group === 'primary'
+		);
+		const settingsObjections = new Set(
+			links.objections
+				.filter((c) => c.layer === 'settings' && c.operation !== undefined)
+				.map((c) => c.operation)
+		);
+		const routes =
+			env.firstLayer === 'notice' && hasPrimarySettings
+				? [
+						...new Set(
+							firstNotices.flatMap((n) =>
+								n.operations.filter((o) => settingsObjections.has(o))
+							)
+						),
+					].map((o) => `operation:${o}`)
+				: [];
+		out.firstLayer = [...firstNotices.map((n) => n.version), ...routes];
+	}
 	if (links.noticeAtCollection) {
 		// The link delivers its own notice: the one it names, else the notices at collection.
 		const own = links.noticeAtCollection.notice;

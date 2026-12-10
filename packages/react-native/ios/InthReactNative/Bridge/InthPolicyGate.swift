@@ -56,6 +56,8 @@ public struct InthGatePolicy: Decodable, Sendable {
         public let noticeRepeat: [String]?
         public let invalidateGrantsBefore: [String: String]?
         public let noticeAtCollection: Bool?
+        public let firstLayerFloor: String?
+        public let objectionPlacement: String?
     }
 
     public let hash: String
@@ -205,6 +207,30 @@ public struct InthGatePolicy: Decodable, Sendable {
         } else {
             vendorsDuty = nil
         }
+        let firstLayerFloor: Policy.FirstLayerFloor?
+        if let rawFloor = settings.firstLayerFloor {
+            guard let parsed = Policy.FirstLayerFloor(rawValue: rawFloor) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .settings, in: container,
+                    debugDescription: "Unknown first layer floor '\(rawFloor)'"
+                )
+            }
+            firstLayerFloor = parsed
+        } else {
+            firstLayerFloor = nil
+        }
+        let objectionPlacement: Policy.ObjectionPlacement?
+        if let rawPlacement = settings.objectionPlacement {
+            guard let parsed = Policy.ObjectionPlacement(rawValue: rawPlacement) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .settings, in: container,
+                    debugDescription: "Unknown objection placement '\(rawPlacement)'"
+                )
+            }
+            objectionPlacement = parsed
+        } else {
+            objectionPlacement = nil
+        }
         var invalidateBefore: [Policy.Purpose: String]?
         if let rawMap = settings.invalidateGrantsBefore {
             var typed: [Policy.Purpose: String] = [:]
@@ -220,6 +246,8 @@ public struct InthGatePolicy: Decodable, Sendable {
             invalidateBefore = typed
         }
         let coreDuties = Policy.ResolvedSettings(
+            firstLayerFloor: firstLayerFloor,
+            objectionPlacement: objectionPlacement,
             noticeAtCollection: settings.noticeAtCollection,
             vendors: vendorsDuty,
             consentMax: settings.consentMax,

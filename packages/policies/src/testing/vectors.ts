@@ -558,6 +558,40 @@ const noServicesNotice: Scenario = {
 	services: [],
 };
 
+const noServicesNoticeCanObject: Scenario = {
+	coverage: { CA: [{ effective: { from: T0 }, packs: ['ca-opt-out'] }] },
+	packs: [
+		pack({
+			activities: {
+				processing: rule('processing', { default: 'can-object' }),
+			},
+			appliesTo: ['CA'],
+			id: 'ca-opt-out',
+			interpretations: [
+				{
+					activity: 'processing',
+					id: 'optional',
+					sources: ['law'],
+					when: [
+						{
+							fact: 'purpose',
+							in: ['functionality', 'experience', 'analytics', 'marketing'],
+						},
+					],
+				},
+			],
+			settings: [
+				{
+					id: 'floor',
+					sources: ['law'],
+					value: { firstLayerFloor: 'notice' },
+				},
+			],
+		}),
+	],
+	services: [],
+};
+
 const adapterWhereScenario: Scenario = {
 	config: {
 		adapters: [
@@ -1895,6 +1929,23 @@ export const vectorInputs = function vectorInputs(): Record<
 					place: 'XT',
 				},
 				name: 'no-services-notice-delivered',
+			},
+			{
+				input: {
+					acts: [],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(noServicesNoticeCanObject),
+					delivered: { notices: ['first-layer'], objectionRoutes: [] },
+					operations: [
+						'purpose:analytics',
+						'purpose:experience',
+						'purpose:functionality',
+						'purpose:marketing',
+					],
+					place: 'CA',
+				},
+				name: 'notice-floor-objection-settings-delivered',
 			},
 			{
 				input: {
