@@ -579,7 +579,7 @@ export class IABConsentBanner {
 	);
 	/** @internal */
 	protected readonly summary: Signal<IABBannerSummary> = computed(() =>
-		resolveIABBannerSummary(this.#iab())
+		resolveIABBannerSummary(this.#iab(), { maxItems: Number.POSITIVE_INFINITY })
 	);
 	/** @internal */
 	protected readonly shouldShow = computed(

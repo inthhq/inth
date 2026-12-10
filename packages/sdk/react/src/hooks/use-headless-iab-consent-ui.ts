@@ -83,7 +83,11 @@ export const useHeadlessIABConsentUI =
 			(snap) =>
 				isSessionIABPolicy(snap) && (snap.firstLayer === 'choice' || asksAgain)
 		);
-		const bannerSummary = useMemo(() => resolveIABBannerSummary(iab), [iab]);
+		const bannerSummary = useMemo(
+			() =>
+				resolveIABBannerSummary(iab, { maxItems: Number.POSITIVE_INFINITY }),
+			[iab]
+		);
 
 		const openBanner = useCallback<UseHeadlessIABConsentUIResult['openBanner']>(
 			(options) => {

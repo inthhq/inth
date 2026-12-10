@@ -35,9 +35,10 @@ export interface HeadlessIABBannerState {
 }
 
 /**
- * How many summary items the banner lists before it collapses the rest
- * into "and {count} more". Exported so an adapter that wants to say how
- * many it dropped does not re-guess the number.
+ * Default item cap for {@link resolveIABBannerSummary} when a caller omits
+ * `maxItems`. Stock Inth web banners pass `maxItems: Number.POSITIVE_INFINITY`
+ * so every purpose, stack and special feature appears on the first layer
+ * (IAB TCF Policies Appendix B, Policy C(b)(IV)–(V)).
  */
 export const IAB_BANNER_MAX_DISPLAY_ITEMS = 5;
 
@@ -48,6 +49,11 @@ export interface ResolveIABBannerSummaryOptions {
 	/**
 	 * How many items to list before collapsing the rest into the
 	 * "and {count} more" line. Defaults to {@link IAB_BANNER_MAX_DISPLAY_ITEMS}.
+	 *
+	 * Pass `Number.POSITIVE_INFINITY` for IAB TCF-compliant first layers:
+	 * TCF Policies require every declared purpose (or stack) and every special
+	 * feature in use to be disclosed on the initial layer without hiding items
+	 * behind a "+N more" chip.
 	 */
 	maxItems?: number;
 }

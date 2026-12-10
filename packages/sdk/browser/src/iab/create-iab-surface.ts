@@ -546,7 +546,9 @@ export const createIABSurface = (
 				)
 			);
 		} else {
-			const summary = resolveIABBannerSummary(readIabState(client, snapshot));
+			const summary = resolveIABBannerSummary(readIabState(client, snapshot), {
+				maxItems: Number.POSITIVE_INFINITY,
+			});
 			const bannerCopy = resolveIABBannerCopy(
 				t,
 				summary,

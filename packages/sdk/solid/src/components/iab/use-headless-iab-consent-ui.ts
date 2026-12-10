@@ -91,12 +91,15 @@ export const useIABBannerSummary =
 			() => context.iabState()?.adTechProviders
 		);
 		return createMemo(() =>
-			resolveIABBannerSummary({
-				adTechProviders: adTechProviders(),
-				customVendors: customVendors(),
-				gvl: gvl(),
-				gvlReference: gvlReference(),
-			})
+			resolveIABBannerSummary(
+				{
+					adTechProviders: adTechProviders(),
+					customVendors: customVendors(),
+					gvl: gvl(),
+					gvlReference: gvlReference(),
+				},
+				{ maxItems: Number.POSITIVE_INFINITY }
+			)
 		);
 	};
 
