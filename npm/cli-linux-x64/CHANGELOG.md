@@ -1,3 +1,13 @@
+## @inth/cli-linux-x64@0.0.13
+
+### Fall back to anonymous setup in `inth init` when the credential store is unavailable
+
+On headless Linux systems without a reachable D-Bus session bus, `libsecret`, or a running Secret Service, `inth init` now falls back to anonymous sandbox setup instead of failing with `credential_store_unavailable`.
+
+### Support mobile apps in `inth init` and remove `inth mobile setup`
+
+`inth init` now detects Expo, bare React Native, NitroUI, Swift, and Android apps (or accepts `--framework expo|react-native|nitro-ui|swift|android`) and generates a mobile agent setup prompt using the same project selection and 72-hour sandbox flow as web apps. Removed the standalone `inth mobile setup` scaffolding command.
+
 ## @inth/cli-linux-x64@0.0.12
 
 ### Filter MCP tools with `--toolsets` and `--omit-tools`

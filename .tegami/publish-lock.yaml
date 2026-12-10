@@ -1,26 +1,34 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Filter MCP tools with `--toolsets` and `--omit-tools`\n\n`inth mcp setup` and `inth mcp` take `--toolsets <list>` and `--omit-tools <list>` to limit the tools the hosted Inth MCP server exposes. `inth mcp list` and `inth mcp remove` recognize filtered entries.\n"
-    filename: cli-mcp-toolsets.md
+  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Fall back to anonymous setup in `inth init` when the credential store is unavailable\n\nOn headless Linux systems without a reachable D-Bus session bus, `libsecret`, or a running Secret Service, `inth init` now falls back to anonymous sandbox setup instead of failing with `credential_store_unavailable`.\n"
+    filename: 2026-12-10-init-headless-credential-store-fallback.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Support mobile apps in `inth init` and remove `inth mobile setup`\n\n`inth init` now detects Expo, bare React Native, NitroUI, Swift, and Android apps (or accepts `--framework expo|react-native|nitro-ui|swift|android`) and generates a mobile agent setup prompt using the same project selection and 72-hour sandbox flow as web apps. Removed the standalone `inth mobile setup` scaffolding command.\n"
+    filename: 2026-12-10-init-mobile-agent-setup.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - cli-mcp-toolsets.md
+      - 2026-12-10-init-headless-credential-store-fallback.md
+      - 2026-12-10-init-mobile-agent-setup.md
     id: npm:@inth/cli-darwin-arm64
     updated: true
   - changelogIds:
-      - cli-mcp-toolsets.md
+      - 2026-12-10-init-headless-credential-store-fallback.md
+      - 2026-12-10-init-mobile-agent-setup.md
     id: npm:@inth/cli-linux-arm64
     updated: true
   - changelogIds:
-      - cli-mcp-toolsets.md
+      - 2026-12-10-init-headless-credential-store-fallback.md
+      - 2026-12-10-init-mobile-agent-setup.md
     id: npm:@inth/cli-linux-x64
     updated: true
   - changelogIds:
-      - cli-mcp-toolsets.md
+      - 2026-12-10-init-headless-credential-store-fallback.md
+      - 2026-12-10-init-mobile-agent-setup.md
     id: npm:@inth/cli-win32-x64
     updated: true
   - changelogIds:
-      - cli-mcp-toolsets.md
+      - 2026-12-10-init-headless-credential-store-fallback.md
+      - 2026-12-10-init-mobile-agent-setup.md
     id: npm:@inth/cli
     updated: true
 npm:packages:
