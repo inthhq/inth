@@ -462,7 +462,8 @@ class CentralHttpError extends Error {
 const centralRequest = async function centralRequest(
 	options: MavenDeploymentOptions,
 	path: string,
-	body?: FormData
+	body?: FormData,
+	method: 'GET' | 'POST' = 'POST'
 ) {
 	const credentials = centralCredentials(options);
 	let response: Response;
@@ -472,8 +473,8 @@ const centralRequest = async function centralRequest(
 			headers: {
 				Authorization: `Bearer ${Buffer.from(`${credentials.username}:${credentials.token}`).toString('base64')}`,
 			},
-			method: 'POST',
-			redirect: 'error',
+			method,
+			redirect: method === 'GET' ? 'follow' : 'error',
 			signal: AbortSignal.timeout(120_000),
 		});
 	} catch {
@@ -486,6 +487,68 @@ const centralRequest = async function centralRequest(
 	}
 	return response;
 };
+
+const verifyDeploymentPurls = function verifyDeploymentPurls(
+	purls: unknown[],
+	version: string
+) {
+	const expected = new Set(
+		artifacts.map(([artifact]) => `pkg:maven/com.inth/${artifact}@${version}`)
+	);
+	const seen = new Set<string>();
+	for (const purl of purls) {
+		if (typeof purl !== 'string') {
+			throw new Error(
+				`Central deployment coordinates differ from the saved native release (received purls: ${JSON.stringify(purls)}).`
+			);
+		}
+		const coordinate = purl.split(/[?#]/u, 1)[0] ?? '';
+		if (!expected.has(coordinate)) {
+			throw new Error(
+				`Central deployment coordinates differ from the saved native release (received purls: ${JSON.stringify(purls)}).`
+			);
+		}
+		seen.add(coordinate);
+	}
+	if (seen.size !== expected.size) {
+		throw new Error(
+			`Central deployment coordinates differ from the saved native release (received purls: ${JSON.stringify(purls)}).`
+		);
+	}
+};
+
+const verifyValidatedDeploymentPoms =
+	async function verifyValidatedDeploymentPoms(
+		options: MavenDeploymentOptions,
+		id: string,
+		version: string
+	) {
+		const workspace = mkdtempSync(join(tmpdir(), 'inth-maven-pom-'));
+		try {
+			for (const [artifact, extension] of artifacts) {
+				const relativePath = `com/inth/${artifact}/${version}/${artifact}-${version}.pom`;
+				let response: Response;
+				try {
+					response = await centralRequest(
+						options,
+						`deployment/${encodeURIComponent(id)}/download/${relativePath}`,
+						undefined,
+						'GET'
+					);
+				} catch (error) {
+					throw new Error(
+						`Central deployment coordinates differ from the saved native release (could not verify uploaded POM for com.inth:${artifact}:${version}).`,
+						{ cause: error }
+					);
+				}
+				const pomFile = join(workspace, `${artifact}-${version}.pom`);
+				writeFileSync(pomFile, await response.text());
+				verifyPom(pomFile, artifact, extension, version);
+			}
+		} finally {
+			rmSync(workspace, { force: true, recursive: true });
+		}
+	};
 
 const readMavenDeploymentStatus = async function readMavenDeploymentStatus(
 	options: MavenDeploymentOptions
@@ -511,21 +574,12 @@ const readMavenDeploymentStatus = async function readMavenDeploymentStatus(
 	if (!deploymentState) {
 		throw new Error('Central returned an invalid deployment status.');
 	}
-	if (
-		['VALIDATED', 'PUBLISHING', 'PUBLISHED'].includes(deploymentState) &&
-		(!Array.isArray(value.purls) ||
-			value.purls.length !== artifacts.length ||
-			!artifacts.every(
-				([artifact]) =>
-					Array.isArray(value.purls) &&
-					value.purls.includes(
-						`pkg:maven/com.inth/${artifact}@${record.version}`
-					)
-			))
-	) {
-		throw new Error(
-			'Central deployment coordinates differ from the saved native release.'
-		);
+	if (['VALIDATED', 'PUBLISHING', 'PUBLISHED'].includes(deploymentState)) {
+		if (Array.isArray(value.purls) && value.purls.length > 0) {
+			verifyDeploymentPurls(value.purls, record.version);
+		} else if (deploymentState === 'VALIDATED') {
+			await verifyValidatedDeploymentPoms(options, id, record.version);
+		}
 	}
 	return { deploymentId: id, deploymentState };
 };
