@@ -563,7 +563,11 @@ const ConsentBannerSessionActions = ({
 				</View>
 			) : (
 				<View layout={{ gap: theme.spacing.xs }}>
-					{/* Customize leads in the accent; reject and accept follow as one equal pair. */}
+					{/* Reject and accept as one equal pair, then Customize in the accent below, as on the web on a phone. */}
+					<View layout={{ flexDirection: 'row', gap: theme.spacing.xs }}>
+						{button(ofKind('reject-all'), looks.reject)}
+						{button(ofKind('accept-all'), looks.accept)}
+					</View>
 					{settings === undefined ||
 					lockedTextMissing(text, settings) ? null : (
 						<NitroButton
@@ -575,10 +579,6 @@ const ConsentBannerSessionActions = ({
 							theme={theme}
 						/>
 					)}
-					<View layout={{ flexDirection: 'row', gap: theme.spacing.xs }}>
-						{button(ofKind('reject-all'), looks.reject)}
-						{button(ofKind('accept-all'), looks.accept)}
-					</View>
 				</View>
 			)}
 			{links.length === 0 ? null : (
@@ -734,15 +734,7 @@ const ConsentBannerLegacyActions = ({
 			</View>
 		) : (
 			<View layout={{ gap: theme.spacing.xs }}>
-				{/* Customize leads in the accent; reject and accept follow as one equal pair. */}
-				<NitroButton
-					colors={colors}
-					disabled={busy}
-					label={copy.customize}
-					look={DEFAULT_ACTION_LOOKS.customize}
-					onPress={customize}
-					theme={theme}
-				/>
+				{/* Reject and accept as one equal pair, then Customize in the accent below, as on the web on a phone. */}
 				<View layout={{ flexDirection: 'row', gap: theme.spacing.xs }}>
 					<NitroButton
 						colors={colors}
@@ -765,6 +757,14 @@ const ConsentBannerLegacyActions = ({
 						theme={theme}
 					/>
 				</View>
+				<NitroButton
+					colors={colors}
+					disabled={busy}
+					label={copy.customize}
+					look={DEFAULT_ACTION_LOOKS.customize}
+					onPress={customize}
+					theme={theme}
+				/>
 			</View>
 		)}
 	</>

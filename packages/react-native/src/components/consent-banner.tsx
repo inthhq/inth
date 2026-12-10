@@ -244,22 +244,15 @@ const ConsentBannerActions = ({
 			) : (
 				<>
 					{/*
-					 * Customize leads on a row of its own, then the two decisions share the next
-					 * row at equal width: the web's default layout (`defaultLayout` in
-					 * `policy-actions.ts`) on a phone. The accent is on Customize rather than on
+					 * The two decisions share the first row at equal width, then Customize takes
+					 * a row of its own below them: the web banner's phone layout, which moves
+					 * Customize to the bottom row. The accent is on Customize rather than on
 					 * the decisions: `primaryActions` defaults to `customize` so that reject and
 					 * accept stay neutral together, which stops the prompt leaning on a subject
 					 * either way. With all three in one flex row the labels decided the arithmetic
 					 * instead: measured on a device, reject came out 724px wide against customize's
 					 * 167, which left the action that opens the choices reading as a caption.
 					 */}
-					<ConsentButton
-						disabled={busy}
-						testID="inth.first-layer.customize"
-						label={copy.customize}
-						onPress={customize}
-						parts={parts}
-					/>
 					<View style={parts.row}>
 						<ConsentButton
 							disabled={busy}
@@ -284,6 +277,13 @@ const ConsentBannerActions = ({
 							style={CONSENT_BUTTON_ROW_ITEM}
 						/>
 					</View>
+					<ConsentButton
+						disabled={busy}
+						testID="inth.first-layer.customize"
+						label={copy.customize}
+						onPress={customize}
+						parts={parts}
+					/>
 				</>
 			)}
 		</>
@@ -776,19 +776,7 @@ const ConsentBannerSessionActions = ({
 				</View>
 			) : (
 				<>
-					{/* Customize leads; reject and accept follow as one equal pair. */}
-					{settings === undefined ? null : (
-						<ConsentButton
-							disabled={busy}
-							kind={customizeLook.kind}
-							label={controlLabel(text, settings)}
-							labelStyle={customizeLook.labelStyle}
-							onPress={customize}
-							parts={parts}
-							style={customizeLook.style}
-							testID="inth.first-layer.customize"
-						/>
-					)}
+					{/* Reject and accept as one equal pair, then Customize below, as on the web on a phone. */}
 					<View style={parts.row}>
 						{button(
 							ofKind('reject-all'),
@@ -801,6 +789,18 @@ const ConsentBannerSessionActions = ({
 							dress('accept', 'secondary')
 						)}
 					</View>
+					{settings === undefined ? null : (
+						<ConsentButton
+							disabled={busy}
+							kind={customizeLook.kind}
+							label={controlLabel(text, settings)}
+							labelStyle={customizeLook.labelStyle}
+							onPress={customize}
+							parts={parts}
+							style={customizeLook.style}
+							testID="inth.first-layer.customize"
+						/>
+					)}
 				</>
 			)}
 			<View testID="inth.first-layer.links">
