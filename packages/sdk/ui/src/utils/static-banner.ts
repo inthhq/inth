@@ -22,7 +22,7 @@ import { projectFirstPaint } from './envelope-controller';
 import type { FirstPaintInput, SurfaceState } from './envelope-controller';
 import { panelClose } from './envelope-primitives';
 import type { SurfaceAction } from './envelope-surface';
-import { equalWeight } from './surface-parts';
+import { equalWeight, sessionLegalLinkEntries } from './surface-parts';
 import { getTextDirection } from './text-direction';
 
 /** Component class maps required to render the stock static banner. @internal */
@@ -32,6 +32,8 @@ export interface StaticBannerClassNames {
 	readonly card: Readonly<Record<string, string>>;
 	readonly drawer: Readonly<Record<string, string>>;
 	readonly expand: Readonly<Record<string, string>>;
+	/** `legal-links.module.css`, for the policy links after the description. */
+	readonly legalLinks: Readonly<Record<string, string>>;
 	readonly pill: Readonly<Record<string, string>>;
 	readonly surface: Readonly<Record<string, string>>;
 }
@@ -45,6 +47,8 @@ export interface StaticBannerSheetSet {
 	readonly banner: StaticBannerSheet;
 	readonly drawer: StaticBannerSheet;
 	readonly pill: StaticBannerSheet;
+	/** The `parts` sheet, which holds the legal-link rules. */
+	readonly parts: StaticBannerSheet;
 }
 
 const escapeHtml = (value: string): string =>
@@ -120,6 +124,46 @@ const renderBrandTag = (
 	})}><span>Consent by</span>${svg}<span${attrs({
 		class: classNames.surface.visuallyHidden,
 	})}>${tag.brand === 'inth' ? 'Inth' : 'c15t'}</span></a>`;
+};
+
+/** The links the live banner shows by default: both on a Card or Drawer, the privacy policy alone on a Banner or Pill. */
+const CARD_LEGAL_LINKS = ['privacyPolicy', 'cookiePolicy'] as const;
+const BAR_LEGAL_LINKS = ['privacyPolicy'] as const;
+
+/**
+ * The policy links after the description, as the live banner renders them
+ * by default: labelled from the pack (`link.*`) at the URLs `/init` gives.
+ * Links an app passes only in its runtime code (the `legalLinks` option)
+ * are not known at build time; they appear once the app mounts.
+ */
+const renderLegalLinksHtml = (
+	state: SurfaceState,
+	classNames: StaticBannerClassNames,
+	barCollapsed: boolean,
+	sessionLinks: Readonly<Record<string, string>> | undefined
+): string => {
+	const entries = sessionLegalLinkEntries(
+		undefined,
+		barCollapsed ? BAR_LEGAL_LINKS : CARD_LEGAL_LINKS,
+		state.text,
+		sessionLinks
+	);
+	if (entries.length === 0) {
+		return '';
+	}
+	const links = entries
+		.map(
+			(entry) =>
+				`<span><a${attrs({
+					class: classNames.legalLinks.legalLink,
+					'data-testid': `consent-banner-legal-link-${entry.key}`,
+					href: entry.href,
+					rel: entry.rel,
+					target: entry.target,
+				})}>${escapeHtml(entry.label)}${entry.separated ? ',' : ''}</a>${entry.separated ? ' ' : ''}</span>`
+		)
+		.join('');
+	return `<span> ${links}</span>`;
 };
 
 const renderFooterGroupsHtml = (
@@ -202,6 +246,7 @@ const renderCardBodyHtml = (input: {
 	barCollapsed: boolean;
 	classNames: StaticBannerClassNames;
 	closeButtonHtml: string;
+	legalLinksHtml: string;
 	panelId: string;
 	presentation: Readonly<Record<string, string>>;
 	state: SurfaceState;
@@ -211,6 +256,7 @@ const renderCardBodyHtml = (input: {
 		barCollapsed,
 		classNames,
 		closeButtonHtml,
+		legalLinksHtml,
 		panelId,
 		presentation,
 		state,
@@ -251,7 +297,7 @@ const renderCardBodyHtml = (input: {
 				'data-testid': 'consent-banner-description',
 				...langAttrs(bodyLang, surfaceLang),
 			}
-		)}>${escapeHtml(bodyText)}</p><div${attrs({
+		)}>${escapeHtml(bodyText)}${legalLinksHtml}</p><div${attrs({
 			class: presentation.actions,
 			'data-testid': 'consent-banner-footer',
 		})}>${footerHtml}</div>${closeButtonHtml}</div>${statusHtml}`;
@@ -270,13 +316,15 @@ const renderCardBodyHtml = (input: {
 		'data-inth-carrier': carrier,
 		'data-testid': 'consent-banner-description',
 		...langAttrs(bodyLang, surfaceLang),
-	})}>${escapeHtml(bodyText)}</p>${closeButtonHtml}</div><div${attrs({
-		class: expand.panel,
-		'data-open': 'false',
-		'data-testid': 'consent-banner-expand-panel',
-		id: panelId,
-		inert: true,
-	})}><div${attrs({ class: expand.inner })}><div${attrs({
+	})}>${escapeHtml(bodyText)}${legalLinksHtml}</p>${closeButtonHtml}</div><div${attrs(
+		{
+			class: expand.panel,
+			'data-open': 'false',
+			'data-testid': 'consent-banner-expand-panel',
+			id: panelId,
+			inert: true,
+		}
+	)}><div${attrs({ class: expand.inner })}><div${attrs({
 		class: expand.scroll,
 		'data-testid': 'consent-banner-body',
 		tabindex: '-1',
@@ -337,6 +385,12 @@ export const renderStaticBannerHtmlFromFirstPaint =
 			barCollapsed,
 			classNames,
 			closeButtonHtml,
+			legalLinksHtml: renderLegalLinksHtml(
+				state,
+				classNames,
+				barCollapsed,
+				paint.surface.view?.legalLinks
+			),
 			panelId,
 			presentation,
 			state,
@@ -403,7 +457,9 @@ export const createStaticBannerRenderer =
 		sheets: StaticBannerSheetSet;
 	}): StaticBannerRenderer {
 		const { classNames, sheets } = input;
-		const shared = [sheets.tokens, sheets.button, sheets.surface];
+		// In `styles.css` order: the legal-link rules in `parts` come before
+		// the surface's.
+		const shared = [sheets.tokens, sheets.button, sheets.parts, sheets.surface];
 		const containerSheets: Record<string, readonly StaticBannerSheet[]> = {
 			banner: uniqueSheets([...shared, sheets.banner]),
 			card: uniqueSheets([...shared, sheets.card]),
