@@ -18,11 +18,11 @@ Swift apps can use the core and platform services without the stock UI. Kotlin a
 
 ## Install the Swift package
 
-Add `https://github.com/inthhq/inth` (`from: "0.1.0"`) with Swift Package Manager in Xcode or `Package.swift`. The package exports `InthCore`, `InthApple`, and `InthConsentUI`.
+Add `https://github.com/inthhq/inth-swift` (`from: "0.1.0"`) with Swift Package Manager in Xcode or `Package.swift`. The package exports `InthCore`, `InthApple`, and `InthConsentUI`.
 
 Every Inth mobile SDK connects exclusively to Inth hosted projects. It takes your project URL from the Inth dashboard, such as `https://your-project.inth.app`, and refuses any other host.
 
-Verify the SwiftPM repository URL is `https://github.com/inthhq/inth`.
+Verify the SwiftPM repository URL is `https://github.com/inthhq/inth-swift`.
 
 ## Release scope
 

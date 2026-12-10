@@ -23,7 +23,7 @@ SwiftUI and UIKit consent UI requires iOS 16.4 or later. The core and platform
 products do not depend on React Native, Expo or a JavaScript runtime. Apps with
 their own UI can omit `InthConsentUI`.
 
-Add `https://github.com/inthhq/inth` (`from: "0.1.0"`) with Swift Package
+Add `https://github.com/inthhq/inth-swift` (`from: "0.1.0"`) with Swift Package
 Manager in Xcode or `Package.swift`. See
 [mobile availability](../sdk/docs/frameworks/swift/availability.mdx) for
 package coordinates and release scope.

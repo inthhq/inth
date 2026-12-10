@@ -74,7 +74,7 @@ The manual live PostHog check, `android-posthog-live.yml`, runs by hand on `main
 | CLI | `release.yml` (Release CLI) | CLI jobs only | npm, with trusted publishing | `inth@<version>` | Live |
 | Web SDK | `release-sdk.yml` (Release SDK) | SDK jobs only | npm `latest` dist-tag, with trusted publishing | `sdk@<version>` | Disabled until `SDK_RELEASE_ENABLED` is `true` and trusted publishing is connected |
 | React Native | `release-react-native.yml` | React Native jobs | npm | `react-native@<version>` | Disabled |
-| Swift | `release-swift.yml` | Swift jobs | Git tags read by SwiftPM | `<version>`, no prefix | Disabled |
+| Swift | SwiftPM mirror | Swift jobs | Git tags on `inthhq/inth-swift` read by SwiftPM | `<version>`, no prefix | Live |
 | Android | `release-android.yml` | Android jobs | Maven Central | `android@<version>` | Disabled |
 
 The release workflows run only in the public `inthhq/inth` repository. Each calls `ci.yml` with its product and `release: true` to verify before it publishes. Vercel CI does not run for a workflow call, and its output is not a GitHub artifact, so `release: true` turns on the jobs Vercel CI covers, on GitHub-hosted runners: Documentation, lint, types and unit tests, the SDK jobs, React Native and its compatibility matrix, and Android. It also adds Linux x64 to the **Native CLI** matrix, whose job uploads the `inth-Linux-X64` package that `release.yml` publishes. The planner selects which of these jobs a release runs from its `products`, as before Vercel CI. Pull requests and pushes never set `release`, so they skip those jobs. To run a release's checks without releasing, run CI by hand with `release` checked and the product in `products`.
