@@ -1,6 +1,6 @@
 ---
 packages:
-  "group:sdk": minor
+  "group:sdk": patch
 ---
 
 ### Render Notice at Collection and GPC signal status beside `PrivacyChoicesLink`
