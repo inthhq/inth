@@ -48,6 +48,9 @@ final class NativeConsentEnvelopeController {
         "announce.saved",
         "announce.rejected",
         "announce.expanded",
+        "necessary.title",
+        "necessary.description",
+        "status.always-on",
     ]
 
     private let session: ConsentSession

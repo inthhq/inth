@@ -370,6 +370,42 @@ public extension ConsentEnvelopeScreen {
             + envelope.controls.filter { $0.kind == "objection-switch" && shows($0) }.map { row($0, in: envelope) }
     }
 
+    /// The read-only Strictly Necessary row shown first in Privacy Settings when the policy
+    /// envelope sends no `purpose-switch` covering `necessary` (matching web's `withAlwaysOn`).
+    struct AlwaysOnRow: Equatable, Sendable {
+        public let title: String
+        public let description: String
+        public let status: String
+    }
+
+    /// Whether Privacy Settings prepends the read-only Strictly Necessary row: `true` whenever
+    /// no shown `purpose-switch` in the envelope already covers `necessary`.
+    var showsNecessaryRow: Bool {
+        !envelope.controls.contains { control in
+            control.kind == "purpose-switch" && shows(control)
+                && (control.purposes?.contains("necessary") == true || control.id == "purpose:necessary")
+        }
+    }
+
+    /// The read-only Strictly Necessary row to prepend in Privacy Settings, or `nil` when the
+    /// envelope already offers a switch for necessary uses. Reads the pack's `necessary.title`,
+    /// `necessary.description` and `status.always-on` slots first, falling back to localized
+    /// package copy for `wording.language` (or `fallbackLanguage`).
+    func alwaysOnNecessaryRow(fallbackLanguage: String = "en") -> AlwaysOnRow? {
+        guard showsNecessaryRow else { return nil }
+        let language = wording.language.isEmpty ? fallbackLanguage : wording.language
+        let copy = ConsentCopy.forLanguage(language)
+        let iabCopy = IABCopy.forLanguage(language)
+        let packTitle = string("necessary.title")
+        let packDescription = string("necessary.description")
+        let packStatus = string("status.always-on")
+        return AlwaysOnRow(
+            title: packTitle.isEmpty ? copy.necessaryTitle : packTitle,
+            description: packDescription.isEmpty ? copy.necessaryDescription : packDescription,
+            status: packStatus.isEmpty ? iabCopy.appAlwaysOn : packStatus
+        )
+    }
+
     /// Right links, the notice-at-collection link and the signal status line, under the rows.
     var settingsLinks: [Control] {
         envelope.controls.filter { ["right-link", "notice-at-collection-link", "signal-status"].contains($0.kind) && shows($0) }

@@ -425,6 +425,9 @@ public struct ConsentTheme: Equatable, Sendable {
     /// it. Elsewhere the prompt stays translucent. The system page's footer follows the same
     /// rule. Only ``applyingPolicy(_:host:)`` sets it.
     var promptSurface = PromptCardSurface()
+    /// Policy-supplied border colour per appearance (`nil` keeps the stock tint). Only
+    /// ``applyingPolicy(_:host:)`` sets it.
+    var policyBorder = PolicyBorder()
 
     public init(colors: Colors = .default, radius: Radius = Radius(), spacing: Spacing = Spacing(),
         typography: Typography = Typography(), slots: [Slot: SlotStyle] = [:],
@@ -819,6 +822,14 @@ struct PromptCardSurface: Equatable, Sendable {
     func draws(dark isDark: Bool) -> Bool { isDark ? dark : light }
 }
 
+/// Policy-supplied border colour per appearance. `nil` in an appearance keeps the stock tint.
+struct PolicyBorder: Equatable, Sendable {
+    var light: UInt32?
+    var dark: UInt32?
+
+    func value(dark isDark: Bool) -> UInt32? { isDark ? dark : light }
+}
+
 /// How the first-layer page is set: `system` centres it in the platform's own colours and type,
 /// `standard` sets it in the theme's.
 enum FirstLayerChrome: Equatable { case standard, system }
@@ -887,7 +898,8 @@ extension ConsentTheme {
     /// `self` is the theme the screens would draw (stock colours already resolved). `host` is the
     /// theme the app passed. A colour, radius or slot the app moved off its stock value wins; every
     /// other field takes the policy's. A palette only for light leaves dark mode stock, and the
-    /// reverse. `border` has no native token yet and is not drawn.
+    /// reverse. `border` styles outlined neutral buttons, card edges and dividers in each scheme
+    /// that supplies one.
     func applyingPolicy(_ appearance: ConsentEnvelopeScreen.Appearance?, host: ConsentTheme) -> ConsentTheme {
         guard let appearance else { return self }
         var theme = self
@@ -911,6 +923,8 @@ extension ConsentTheme {
         paint(\.textOnPrimary) { Self.rgb($0.button).map(Self.contrastLabel(on:)) }
         paint(\.decision) { Self.rgb($0.button) }
         paint(\.textOnDecision) { Self.rgb($0.button).map(Self.contrastLabel(on:)) }
+        theme.policyBorder.light = appearance.light.flatMap { Self.rgb($0.border) }
+        theme.policyBorder.dark = appearance.dark.flatMap { Self.rgb($0.border) }
         if let radius = appearance.radius, host.radius.lg == nil { theme.radius.lg = CGFloat(radius) }
         if let radius = appearance.buttonRadius, host.radius.md == Radius().md {
             theme.radius.md = CGFloat(radius)
@@ -918,6 +932,12 @@ extension ConsentTheme {
         }
         theme.policyButtons = PolicyButtons(appearance)
         return theme
+    }
+
+    /// Whether Save sits in the navigation bar rather than the Privacy Settings footer.
+    /// At accessibility text sizes Save always stays in the footer.
+    func placesSaveInNavigationBar(isAccessibilitySize: Bool) -> Bool {
+        savePlacement == .top && !isAccessibilitySize
     }
 
     /// The label of a button in a policy `look`, unless the app set one on its slot. A filled
@@ -1058,6 +1078,16 @@ extension ConsentTheme {
     var firstLayerHeadlineFont: Font {
         typography.headlineFont.font(.largeTitle, weight: .semibold,
             size: slot(.consentBannerTitle).fontSize ?? typography.fontSize.lg)
+    }
+
+    /// The policy border colour for `isDark`, or `nil` when the policy sets none for that scheme.
+    func policyBorderColor(dark isDark: Bool) -> Color? {
+        policyBorder.value(dark: isDark).map { ConsentThemeColor(light: $0).color }
+    }
+
+    /// Policy border colour for `isDark`, falling back to `fallback` when unset.
+    func borderColor(dark isDark: Bool, fallback: Color) -> Color {
+        policyBorderColor(dark: isDark) ?? fallback
     }
 }
 
