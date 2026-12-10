@@ -2,10 +2,9 @@
  * One category, its switch, and the description hidden behind a disclosure.
  *
  * The card is collapsed until the subject opens it, which is what the web
- * accordion does and what keeps five categories on one screen. The whole trigger
- * row is the control, so the label, the glyph, and the space between them all
- * open the card; the switch sits inside that row and keeps its own touch target,
- * because React Native hands a touch to the innermost responder.
+ * accordion does and what keeps five categories on one screen. The expand
+ * button spans the label, glyph, and row padding as a sibling of the switch so
+ * iOS VoiceOver can reach both controls while preserving the full tap target.
  *
  * The row is deliberately not `accessible`: folding it into one stop in the
  * reader tree would hide the switch inside it, and the switch is the one thing on
@@ -35,6 +34,53 @@ const TEXT_COLUMN: ViewStyle = { flex: 1, minWidth: 0 };
 /** The "Always on" label keeps its own width beside the title, matching web's `.categoryState`. */
 const ALWAYS_ON_LABEL: TextStyle = { flexShrink: 0, fontWeight: '500' };
 
+/** The expand trigger shares the row's gap and takes every point beside the switch. */
+const TRIGGER_BUTTON: ViewStyle = {
+	alignItems: 'center',
+	alignSelf: 'stretch',
+	flex: 1,
+	flexDirection: 'row',
+	minWidth: 0,
+};
+
+/** A style length that can be added to, or nothing when the host wrote a percentage. */
+const points = function points(candidate: unknown, fallback = 0): number {
+	return typeof candidate === 'number' && Number.isFinite(candidate)
+		? candidate
+		: fallback;
+};
+
+/**
+ * Extends the expand button across the parent row's top, bottom, and leading
+ * padding via matching negative margins + inner padding so taps in the row's
+ * padding stay interactive without shifting layout or overlapping the switch.
+ */
+const triggerBleedStyle = function triggerBleedStyle(
+	box: ViewStyle
+): ViewStyle {
+	const padTop = points(
+		box.paddingTop,
+		points(box.paddingVertical, points(box.padding))
+	);
+	const padBottom = points(
+		box.paddingBottom,
+		points(box.paddingVertical, points(box.padding))
+	);
+	const padStart = points(
+		box.paddingStart,
+		points(box.paddingLeft, points(box.paddingHorizontal, points(box.padding)))
+	);
+	return {
+		gap: box.gap,
+		marginBottom: -padBottom,
+		marginStart: -padStart,
+		marginTop: -padTop,
+		paddingBottom: padBottom,
+		paddingStart: padStart,
+		paddingTop: padTop,
+	};
+};
+
 /**
  * How far a touch area may reach past the box it belongs to, one edge at a time.
  *
@@ -48,13 +94,6 @@ interface TouchInset {
 	right?: number;
 	top?: number;
 }
-
-/** A style length that can be added to, or nothing when the host wrote a percentage. */
-const points = function points(candidate: unknown, fallback = 0): number {
-	return typeof candidate === 'number' && Number.isFinite(candidate)
-		? candidate
-		: fallback;
-};
 
 /**
  * The touch area the row asks for, derived from the box it was drawn with.
@@ -144,23 +183,25 @@ export const ConsentCategoryRow = ({
 
 	return (
 		<View style={parts.categoryRow}>
-			<Pressable
-				accessibilityLabel={triggerLabel}
-				accessibilityRole="button"
-				accessibilityState={{ expanded: open }}
-				hitSlop={hitSlopFor(parts)}
-				onPress={() => {
-					setOpen((current) => !current);
-				}}
-				style={parts.categoryTrigger}
-			>
-				<ConsentDisclosureGlyph
-					geometry={CONSENT_DISCLOSURE_GEOMETRY}
-					open={open}
-					parts={parts}
-					theme={theme}
-				/>
-				<Text style={[parts.categoryTitle, TEXT_COLUMN]}>{row.label}</Text>
+			<View style={parts.categoryTrigger}>
+				<Pressable
+					accessibilityLabel={triggerLabel}
+					accessibilityRole="button"
+					accessibilityState={{ expanded: open }}
+					hitSlop={hitSlopFor(parts)}
+					onPress={() => {
+						setOpen((current) => !current);
+					}}
+					style={[TRIGGER_BUTTON, triggerBleedStyle(parts.categoryTrigger)]}
+				>
+					<ConsentDisclosureGlyph
+						geometry={CONSENT_DISCLOSURE_GEOMETRY}
+						open={open}
+						parts={parts}
+						theme={theme}
+					/>
+					<Text style={[parts.categoryTitle, TEXT_COLUMN]}>{row.label}</Text>
+				</Pressable>
 				{alwaysOn ? (
 					<Text
 						style={[parts.caption, ALWAYS_ON_LABEL]}
@@ -179,7 +220,7 @@ export const ConsentCategoryRow = ({
 						testID={`inth.prefs.category.${row.key}.switch`}
 					/>
 				)}
-			</Pressable>
+			</View>
 			{open ? (
 				<View style={parts.categoryContent}>
 					{row.description === '' ? null : (

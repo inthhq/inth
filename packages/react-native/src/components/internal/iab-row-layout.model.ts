@@ -30,10 +30,53 @@ export const TEXT_COLUMN: ViewStyle = { flex: 1, minWidth: 0 };
  */
 export const LABEL_ROW: ViewStyle = {
 	alignItems: 'flex-start',
+	alignSelf: 'stretch',
 	flex: 1,
 	flexDirection: 'row',
 	gap: 8,
 	minWidth: 0,
+};
+
+const numericPoints = (candidate: unknown, fallback = 0): number =>
+	typeof candidate === 'number' && Number.isFinite(candidate)
+		? candidate
+		: fallback;
+
+/**
+ * Extends the expand Pressable across the parent `rowHeader`'s top, bottom, and
+ * leading padding via matching negative margins + inner padding so taps in the
+ * header padding stay interactive without shifting layout or overlapping the
+ * sibling switch column.
+ *
+ * @param header - Resolved style applied to the parent header `View`.
+ * @returns Style properties to merge with {@link LABEL_ROW}.
+ */
+export const expandTriggerPadding = function expandTriggerPadding(
+	header: ViewStyle
+): ViewStyle {
+	const padTop = numericPoints(
+		header.paddingTop,
+		numericPoints(header.paddingVertical, numericPoints(header.padding))
+	);
+	const padBottom = numericPoints(
+		header.paddingBottom,
+		numericPoints(header.paddingVertical, numericPoints(header.padding))
+	);
+	const padStart = numericPoints(
+		header.paddingStart,
+		numericPoints(
+			header.paddingLeft,
+			numericPoints(header.paddingHorizontal, numericPoints(header.padding))
+		)
+	);
+	return {
+		marginBottom: -padBottom,
+		marginStart: -padStart,
+		marginTop: -padTop,
+		paddingBottom: padBottom,
+		paddingStart: padStart,
+		paddingTop: padTop,
+	};
 };
 
 /** The control keeps its own width at the trailing end of the header. */

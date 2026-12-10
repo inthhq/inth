@@ -18,6 +18,7 @@ import type { ConsentIabCopy } from './iab-copy.model';
 import { partnerClaims, withTotal } from './iab-copy.model';
 import {
 	CONTROL_COLUMN,
+	expandTriggerPadding,
 	hitSlopFor,
 	LABEL_ROW,
 	STACKED,
@@ -88,26 +89,28 @@ export const ConsentIabVendorRow = ({
 		},
 	].filter((list) => list.names.length > 0);
 
+	const vendorHeaderStyle = {
+		...parts.rowHeader,
+		gap: 8,
+		padding: 10,
+	};
+
 	return (
 		<View
 			style={[parts.rowCard, { backgroundColor: 'transparent' }]}
 			testID={consentIabVendorTestId(vendor.id)}
 		>
-			<Pressable
-				accessibilityLabel={vendor.name}
-				accessibilityRole="button"
-				accessibilityState={{ expanded: open }}
-				hitSlop={hitSlopFor(parts)}
-				onPress={() => {
-					setOpen(!open);
-				}}
-				style={{
-					...parts.rowHeader,
-					gap: 8,
-					padding: 10,
-				}}
-			>
-				<View style={LABEL_ROW}>
+			<View style={vendorHeaderStyle}>
+				<Pressable
+					accessibilityLabel={vendor.name}
+					accessibilityRole="button"
+					accessibilityState={{ expanded: open }}
+					hitSlop={hitSlopFor({ ...parts, rowHeader: vendorHeaderStyle })}
+					onPress={() => {
+						setOpen(!open);
+					}}
+					style={[LABEL_ROW, expandTriggerPadding(vendorHeaderStyle)]}
+				>
 					<ConsentDisclosureGlyph
 						geometry={CONSENT_IAB_DISCLOSURE_GEOMETRY}
 						open={open}
@@ -124,7 +127,7 @@ export const ConsentIabVendorRow = ({
 							})}
 						</Text>
 					</View>
-				</View>
+				</Pressable>
 				<View style={CONTROL_COLUMN}>
 					<ConsentSwitch
 						disabled={false}
@@ -136,7 +139,7 @@ export const ConsentIabVendorRow = ({
 						value={vendorConsented}
 					/>
 				</View>
-			</Pressable>
+			</View>
 			{open ? (
 				<View style={parts.vendorContent}>
 					{lists.map((list) => (
