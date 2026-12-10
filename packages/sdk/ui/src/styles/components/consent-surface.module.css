@@ -465,7 +465,12 @@
 		border-radius: min(var(--inth-radius-md), 13px);
 		background: var(--inth-surface);
 		color: var(--inth-text-muted);
-		font-size: calc(var(--inth-font-size-sm) * 0.7857);
+		/* 12px at the default sizes, on every screen. The 0.75rem floor holds
+		   however small a theme sets the small size. */
+		font-size: max(
+			var(--inth-font-size-xs, 0.75rem),
+			calc(var(--inth-font-size-sm) * 0.8571)
+		);
 		line-height: 1;
 		white-space: nowrap;
 		text-decoration: none;
@@ -598,14 +603,6 @@
 		.footer button,
 		.footer a {
 			min-height: 44px;
-		}
-
-		.tag {
-			font-size: calc(var(--inth-font-size-sm) * 0.7143);
-		}
-
-		.tagMark {
-			height: 13px;
 		}
 	}
 
