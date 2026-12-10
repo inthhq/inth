@@ -460,7 +460,9 @@
 		min-height: 26px;
 		margin: 0 0 var(--inth-space-sm);
 		padding: var(--inth-space-xs) calc(var(--inth-space-xs) * 2.5);
-		border-radius: var(--inth-radius-nested, 8px);
+		/* Follows the button radius, so pill buttons get a pill tag. 13px is
+		   half the 26px height: a full pill, never a lozenge. */
+		border-radius: min(var(--inth-radius-md), 13px);
 		background: var(--inth-surface);
 		color: var(--inth-text-muted);
 		font-size: calc(var(--inth-font-size-sm) * 0.7857);
