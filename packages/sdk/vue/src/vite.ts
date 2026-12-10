@@ -30,10 +30,12 @@ import drawerStyles from '@inth/sdk/ui/styles/components/consent-drawer';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import pillStyles from '@inth/sdk/ui/styles/components/consent-pill';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import * as bannerSheet from '@inth/sdk/ui/styles/sheets/banner';
 import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button';
 import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
 import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
+import * as partsSheet from '@inth/sdk/ui/styles/sheets/parts';
 import * as pillSheet from '@inth/sdk/ui/styles/sheets/pill';
 import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
@@ -106,6 +108,7 @@ const getVueStaticBannerRenderer = (): StaticBannerRenderer => {
 			card: cardStyles,
 			drawer: drawerStyles,
 			expand: expandStyles,
+			legalLinks: legalLinkStyles,
 			pill: pillStyles,
 			surface: surfaceStyles,
 		},
@@ -114,6 +117,7 @@ const getVueStaticBannerRenderer = (): StaticBannerRenderer => {
 			button: buttonSheet,
 			card: cardSheet,
 			drawer: drawerSheet,
+			parts: partsSheet,
 			pill: pillSheet,
 			surface: surfaceSheet,
 			tokens: tokensSheet,
