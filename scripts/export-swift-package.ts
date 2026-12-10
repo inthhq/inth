@@ -21,6 +21,7 @@ const sourceRoots = [
 	`${nativeRoot}/Sources/`,
 	`${nativeRoot}/Tests/`,
 	`${nativeRoot}/Resources/`,
+	`${nativeRoot}/docs/`,
 	'packages/native-protocol/',
 	'examples/native/consent-demo/fixtures/',
 ];
@@ -32,6 +33,7 @@ const sourceFiles = new Set([
 	// Where the guides are, for an agent in an app that depends on the package. The
 	// monorepo's root AGENTS.md is contributor guidance and stays out.
 	`${nativeRoot}/AGENTS.md`,
+	`${nativeRoot}/SKILL.md`,
 ]);
 const excludedSegments = new Set([
 	'.build',

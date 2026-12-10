@@ -7,14 +7,17 @@ and which rules the integration must keep.
 
 ## Where the docs are
 
-Read the Android guides at `https://inth.com/docs/sdk/android` (quickstart,
-configuration, headless, customize, IAB, GPP, offline consent, identity,
-WebViews, verification, and troubleshooting).
+Complete, version-matched Markdown guides ship inside each artifact's `-sources.jar`
+beside this file:
 
-- The same pages also ship as bundled Markdown inside `@inth/react-native`
-  under `docs/frameworks/android/`, and live in source at
-  `packages/sdk/docs/frameworks/android/` (built with shared mobile sections in
-  `packages/sdk/docs/shared/mobile/`).
+- Start with `./docs/frameworks/android/quickstart.md` (and `./docs/README.md` for
+  the full index of Android and mobile integration guides).
+- Read `./SKILL.md` for Android integration rules and topic links.
+- Online docs are at `https://inth.com/docs/sdk/android` (quickstart,
+  configuration, headless, customize, IAB, GPP, offline consent, identity,
+  WebViews, verification, and troubleshooting).
+- Source pages live in `packages/sdk/docs/frameworks/android/` (built with shared
+  mobile sections in `packages/sdk/docs/shared/mobile/`).
 - `packages/android/README.md` beside this file lists the Maven artifacts.
 
 ## Rules the integration keeps

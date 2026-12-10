@@ -38,6 +38,11 @@ def apiDocs = tasks.register('apiDocsJar', Jar) {
 // jar, and as the module overview page of the API docs, which Dokka wants under a
 // `# Module <name>` heading.
 def agentNotes = rootProject.file('AGENTS.md')
+def generatedDocsRoot = rootProject.layout.buildDirectory.dir('generated-docs').get().asFile
+def generatedDocsDir = new File(generatedDocsRoot, 'docs')
+def generatedSkill = new File(generatedDocsRoot, 'SKILL.md')
+def generatedQuickstart = new File(generatedDocsDir, 'frameworks/android/quickstart.md')
+
 def agentModuleDoc = tasks.register('agentModuleDoc') {
 	def output = layout.buildDirectory.file('generated/dokka/module.md')
 	inputs.file(agentNotes)
@@ -54,6 +59,24 @@ dokka {
 }
 tasks.matching { it.name in ['sourcesJar', 'sourceReleaseJar'] }.configureEach {
 	from(agentNotes)
+	from(generatedDocsDir) {
+		into 'docs'
+	}
+	from(generatedDocsRoot) {
+		include 'SKILL.md'
+	}
+	doFirst {
+		if (centralPublication && !generatedQuickstart.isFile()) {
+			throw new GradleException(
+				"Maven Central publication requires bundled Android docs at ${generatedQuickstart}. Run `bun scripts/generate-package-docs.ts com.inth:inth-android` first."
+			)
+		}
+		if (centralPublication && !generatedSkill.isFile()) {
+			throw new GradleException(
+				"Maven Central publication requires bundled Android SKILL.md at ${generatedSkill}. Run `bun scripts/generate-package-docs.ts com.inth:inth-android` first."
+			)
+		}
+	}
 }
 
 tasks.withType(AbstractArchiveTask).configureEach {

@@ -93,6 +93,8 @@ jobs:
           chmod 700 "${gnupg_home}"
           printf '%s\n' "${INTH_GPG_KEY}" | GNUPGHOME="${gnupg_home}" gpg --batch --no-tty --pinentry-mode loopback --passphrase-fd 3 3<<<"${INTH_GPG_PASSPHRASE}" --import
           echo "GNUPGHOME=${gnupg_home}" >> "${GITHUB_ENV}"
+      - name: Generate Android documentation bundle
+        run: bun scripts/generate-package-docs.ts com.inth:inth-android
       - name: Stage signed Maven publications
         env:
           INTH_MAVEN_SIGNING_KEY: ${{ secrets.INTH_GPG_KEY }}
