@@ -1,18 +1,24 @@
 name: Release Swift
 
-# Creates a plain semver git tag (such as 0.1.0-alpha.0 or 0.1.0) and GitHub
-# release on inthhq/inth so SwiftPM can resolve the root Package.swift. Only
-# this release line creates bare version tags. Runbook:
-# packages/sdk/docs/internal/mobile-releases.md.
+# Creates a plain semver git tag (such as 0.1.0) and GitHub release on
+# inthhq/inth so SwiftPM can resolve the root Package.swift. Only this release
+# line creates bare version tags.
+#
+# Runs automatically on pushes to main in inthhq/inth when a Tegami mobile
+# publish lock is pending and the bare semver tag does not exist yet, or
+# manually via workflow_dispatch.
+# Runbook: packages/sdk/docs/internal/mobile-releases.md.
 #
 # tools/ci/release-guard.ts stops the publish job until the
 # SWIFT_RELEASE_ENABLED repository variable is "true".
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
-        description: Plain semver tag to release for SwiftPM (for example 0.1.0-alpha.0 or 0.1.0). No v prefix.
-        required: true
+        description: Plain semver tag to release for SwiftPM (defaults to Inth.version in Transports.swift). No v prefix.
+        required: false
         type: string
 
 permissions: {}
@@ -22,8 +28,64 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
+  status:
+    name: Check for a pending Swift release
     if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Check pending mobile publish lock and Swift tag
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          RELEASE_ENABLED: ${{ vars.SWIFT_RELEASE_ENABLED }}
+        run: |
+          set -euo pipefail
+          VERSION="${INPUT_VERSION}"
+          if [[ -z "${VERSION}" ]]; then
+            VERSION="$(sed -n 's/.*public static let version = "\([^"]*\)".*/\1/p' packages/swift/Sources/InthCore/Transports.swift | head -n 1)"
+          fi
+          if [[ ! "${VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::Swift release version must be plain semver without a leading v (got: ${VERSION})."
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "publish=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [[ "${RELEASE_ENABLED}" != "true" ]]; then
+            echo "SWIFT_RELEASE_ENABLED is not true; skipping automatic publish."
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [[ "${VERSION}" == "0.0.0" || ! -f ".tegami/react-native/publish-lock.yaml" ]]; then
+            echo "No pending mobile publish lock; skipping."
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if git rev-parse --verify "refs/tags/${VERSION}^{commit}" >/dev/null 2>&1; then
+            echo "Tag ${VERSION} already exists; skipping."
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          echo "Pending Swift release ${VERSION} detected."
+          echo "publish=true" >> "${GITHUB_OUTPUT}"
+
+  verify:
+    needs: status
+    if: needs.status.outputs.publish == 'true'
     uses: ./.github/workflows/ci.yml
     with:
       products: swift
@@ -34,8 +96,8 @@ jobs:
 
   publish:
     name: Publish Swift
-    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [status, verify]
+    if: needs.status.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -58,7 +120,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_REPO: ${{ github.repository }}
           TARGET_SHA: ${{ github.sha }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.status.outputs.version }}
         run: |
           set -euo pipefail
           if [[ ! "${VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
