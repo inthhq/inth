@@ -195,12 +195,15 @@ const isChoiceFirstLayer = computed(
 const isReopened = computed(() => activeUI.value === 'dialog');
 
 const bannerSummary = computed(() =>
-	resolveIABBannerSummary({
-		adTechProviders: iabState.value?.adTechProviders,
-		customVendors: customVendors.value,
-		gvl: gvl.value,
-		gvlReference: initValue.value?.gvlReference,
-	})
+	resolveIABBannerSummary(
+		{
+			adTechProviders: iabState.value?.adTechProviders,
+			customVendors: customVendors.value,
+			gvl: gvl.value,
+			gvlReference: initValue.value?.gvlReference,
+		},
+		{ maxItems: Number.POSITIVE_INFINITY }
+	)
 );
 
 const shouldShow = computed(() => {

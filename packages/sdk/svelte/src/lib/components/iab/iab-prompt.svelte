@@ -205,7 +205,9 @@
 	const iabMatches = $derived(
 		consent.state.model === 'iab' && models.includes('iab')
 	);
-	const summary = $derived(resolveIABBannerSummary(iabState));
+	const summary = $derived(
+		resolveIABBannerSummary(iabState, { maxItems: Number.POSITIVE_INFINITY })
+	);
 	const isLoading = $derived(Boolean(iabState?.isLoadingGVL || !iabState?.gvl));
 
 	const shouldShow = $derived(

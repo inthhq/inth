@@ -360,7 +360,8 @@ export const resolveIABPromptModel = function resolveIABPromptModel(
 	const disableAnimation =
 		props.disableAnimation ?? input.disableAnimation ?? false;
 	const summary = resolveIABBannerSummary(
-		iabState?.enabled === false ? null : iabState
+		iabState?.enabled === false ? null : iabState,
+		{ maxItems: Number.POSITIVE_INFINITY }
 	);
 	const translations = resolveBannerTranslations(input.translations);
 	const textDirection = getTextDirection(input.language);
