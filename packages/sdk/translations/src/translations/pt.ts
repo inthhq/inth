@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Aceitar todos',
+			alwaysOn: 'Sempre ativo',
 			clearSelection: 'Limpar',
 			customPartner: 'Parceiro personalizado não registado no IAB',
 			customize: 'Personalizar',
+			loadError: 'Não foi possível carregar as preferências.',
 			loading: 'A carregar...',
 			rejectAll: 'Rejeitar todos',
+			retry: 'Tentar novamente',
 			saveSettings: 'Salvar configurações',
 			showingSelectedVendor: 'A mostrar o fornecedor selecionado',
 		},
@@ -141,18 +144,22 @@ export const translations: CompleteTranslations = {
 					'Fornecedores de tecnologia publicitária da Google',
 				adTechProvidersNotice:
 					'A Google trabalha com estes fornecedores de tecnologia publicitária fora do quadro do IAB. O seu consentimento só chega a um fornecedor se o ativar e permitir também o armazenamento de informações no seu dispositivo e a publicidade personalizada.',
+				consentFor: 'Consentimento para {name}',
 				customVendorsHeading: 'Parceiros personalizados',
 				customVendorsNotice:
 					'Estes são parceiros personalizados não registados no IAB Transparency & Consent Framework (TCF). Processam dados com base no seu consentimento e podem ter práticas de privacidade diferentes das dos fornecedores registados no IAB.',
 				dataCategories: 'Categorias de dados',
+				dataCategoryFallback: 'Categoria de dados {id}',
 				features: 'Funcionalidades',
 				iabVendorsHeading: 'Fornecedores registados no IAB',
 				iabVendorsNotice:
 					'Estes parceiros estão registados no IAB Transparency & Consent Framework (TCF), um padrão da indústria para gerir o consentimento',
 				legitimateInterest: 'Int. legítimo',
 				maxAge: 'Idade máx.: {days}d',
+				noVendorsFound: 'Nenhum fornecedor corresponde a "{searchTerm}"',
 				nonCookieAccess: 'Acesso sem cookies',
 				privacyPolicy: 'Política de privacidade',
+				purposeFallback: 'Finalidade {id}',
 				purposes: 'Finalidades',
 				requiredNotice:
 					'Necessário para a funcionalidade do site, não pode ser desativado',

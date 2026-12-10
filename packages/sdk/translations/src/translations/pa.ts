@@ -91,11 +91,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'ਸਭ ਸਵੀਕਾਰ ਕਰੋ',
+			alwaysOn: 'ਹਮੇਸ਼ਾ ਚਾਲੂ',
 			clearSelection: 'ਸਾਫ਼ ਕਰੋ',
 			customPartner: 'IAB ਨਾਲ ਰਜਿਸਟਰ ਨਾ ਹੋਇਆ ਕਸਟਮ ਭਾਈਵਾਲ',
 			customize: 'ਅਨੁਕੂਲਿਤ ਕਰੋ',
+			loadError: 'ਤਰਜੀਹਾਂ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀਆਂ।',
 			loading: 'ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ...',
 			rejectAll: 'ਸਭ ਰੱਦ ਕਰੋ',
+			retry: 'ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ',
 			saveSettings: 'ਸੈਟਿੰਗਾਂ ਸੰਭਾਲੋ',
 			showingSelectedVendor: 'ਚੁਣਿਆ ਹੋਇਆ ਵਿਕਰੇਤਾ ਦਿਖਾਇਆ ਜਾ ਰਿਹਾ ਹੈ',
 		},
@@ -138,10 +141,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google ਇਸ਼ਤਿਹਾਰ ਤਕਨੀਕ ਪ੍ਰਦਾਤਾ',
 				adTechProvidersNotice:
 					'Google ਇਹਨਾਂ ਇਸ਼ਤਿਹਾਰ ਤਕਨੀਕ ਪ੍ਰਦਾਤਿਆਂ ਨਾਲ IAB ਫ਼ਰੇਮਵਰਕ ਤੋਂ ਬਾਹਰ ਕੰਮ ਕਰਦਾ ਹੈ। ਤੁਹਾਡੀ ਸਹਿਮਤੀ ਕਿਸੇ ਪ੍ਰਦਾਤਾ ਤੱਕ ਤਾਂ ਹੀ ਪਹੁੰਚਦੀ ਹੈ ਜੇ ਤੁਸੀਂ ਉਸ ਨੂੰ ਚਾਲੂ ਕਰਦੇ ਹੋ ਅਤੇ ਨਾਲ ਹੀ ਡਿਵਾਈਸ ਉੱਤੇ ਸਟੋਰੇਜ ਅਤੇ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਇਸ਼ਤਿਹਾਰਾਂ ਦੀ ਇਜਾਜ਼ਤ ਦਿੰਦੇ ਹੋ।',
+				consentFor: '{name} ਲਈ ਸਹਿਮਤੀ',
 				customVendorsHeading: 'ਕਸਟਮ ਭਾਈਵਾਲ',
 				customVendorsNotice:
 					'ਇਹ ਕਸਟਮ ਭਾਈਵਾਲ ਹਨ ਜੋ IAB ਪਾਰਦਰਸ਼ਤਾ ਅਤੇ ਸਹਿਮਤੀ ਫ਼ਰੇਮਵਰਕ (TCF) ਨਾਲ ਰਜਿਸਟਰ ਨਹੀਂ ਹਨ। ਇਹ ਤੁਹਾਡੀ ਸਹਿਮਤੀ ਮੁਤਾਬਕ ਡਾਟੇ ਉੱਤੇ ਕਾਰਵਾਈ ਕਰਦੇ ਹਨ ਅਤੇ ਇਹਨਾਂ ਦੇ ਪਰਦੇਦਾਰੀ ਤਰੀਕੇ IAB-ਰਜਿਸਟਰਡ ਵਿਕਰੇਤਾਵਾਂ ਤੋਂ ਵੱਖਰੇ ਹੋ ਸਕਦੇ ਹਨ।',
 				dataCategories: 'ਡਾਟਾ ਸ਼੍ਰੇਣੀਆਂ',
+				dataCategoryFallback: 'ਡਾਟਾ ਸ਼੍ਰੇਣੀ {id}',
 				features: 'ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ',
 				iabVendorsHeading: 'IAB ਨਾਲ ਰਜਿਸਟਰਡ ਵਿਕਰੇਤਾ',
 				iabVendorsNotice:
@@ -155,6 +160,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'ਭਾਈਵਾਲ',
 				partnerSingular: 'ਭਾਈਵਾਲ',
 				privacyPolicy: 'ਪਰਦੇਦਾਰੀ ਨੀਤੀ',
+				purposeFallback: 'ਮਕਸਦ {id}',
 				purposes: 'ਮਕਸਦ',
 				requiredNotice: 'ਸਾਈਟ ਚੱਲਣ ਲਈ ਲੋੜੀਂਦਾ, ਬੰਦ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਦਾ',
 				retainedDays: 'ਸੰਭਾਲਿਆ ਜਾਂਦਾ ਹੈ: {days} ਦਿਨ',

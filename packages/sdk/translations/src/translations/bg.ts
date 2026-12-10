@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Приеми всички',
+			alwaysOn: 'Винаги включено',
 			clearSelection: 'Изчисти',
 			customPartner: 'Персонализиран партньор, нерегистриран в IAB',
 			customize: 'Персонализирай',
+			loadError: 'Предпочитанията не можаха да се заредят.',
 			loading: 'Зареждане...',
 			rejectAll: 'Отхвърли всички',
+			retry: 'Опитайте отново',
 			saveSettings: 'Запази настройките',
 			showingSelectedVendor: 'Показване на избран доставчик',
 		},
@@ -140,18 +143,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Доставчици на рекламни технологии на Google',
 				adTechProvidersNotice:
 					'Google работи с тези доставчици на рекламни технологии извън рамката на IAB. Вашето съгласие достига до даден доставчик само ако го включите и разрешите също съхраняването на информация на вашето устройство и персонализираната реклама.',
+				consentFor: 'Съгласие за {name}',
 				customVendorsHeading: 'Персонализирани партньори',
 				customVendorsNotice:
 					'Това са персонализирани партньори, които не са регистрирани в IAB Transparency & Consent Framework (TCF). Те обработват данни въз основа на вашето съгласие и може да имат различни практики за поверителност от регистрираните в IAB доставчици.',
 				dataCategories: 'Категории данни',
+				dataCategoryFallback: 'Категория данни {id}',
 				features: 'Функции',
 				iabVendorsHeading: 'Регистрирани доставчици в IAB',
 				iabVendorsNotice:
 					'Тези партньори са регистрирани в IAB Transparency & Consent Framework (TCF), индустриален стандарт за управление на съгласието',
 				legitimateInterest: 'Законен интерес',
 				maxAge: 'Максимална давност: {days} д',
+				noVendorsFound: 'Няма доставчици, които отговарят на „{searchTerm}“',
 				nonCookieAccess: 'Достъп без бисквитки',
 				privacyPolicy: 'Политика за поверителност',
+				purposeFallback: 'Цел {id}',
 				purposes: 'Цели',
 				requiredNotice:
 					'Необходимо за функционалността на сайта, не може да бъде деактивирано',

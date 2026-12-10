@@ -335,7 +335,11 @@ const lookup = function lookup(
 															vendorData()?.dataCategories?.[categoryId];
 														<li [attr.title]="category?.description">
 															{{
-																category?.name || 'Data Category ' + categoryId
+																category?.name ||
+																	t.vendorList.dataCategoryFallback.replace(
+																		'{id}',
+																		'' + categoryId
+																	)
 															}}
 														</li>
 													}
@@ -543,7 +547,12 @@ const lookup = function lookup(
 									</div>
 									<button
 										inthSwitch
-										[attr.aria-label]="'Consent for ' + provider.name"
+										[attr.aria-label]="
+											iabT().preferenceCenter.vendorList.consentFor.replace(
+												'{name}',
+												provider.name
+											)
+										"
 										[checked]="consented"
 										(checkedChange)="
 											adTechProviderToggle.emit({
@@ -586,7 +595,12 @@ const lookup = function lookup(
 		>
 			<button
 				inthSwitch
-				[attr.aria-label]="'Consent for ' + vendor.name"
+				[attr.aria-label]="
+					iabT().preferenceCenter.vendorList.consentFor.replace(
+						'{name}',
+						vendor.name
+					)
+				"
 				[checked]="vendorConsents()['' + vendor.id] ?? false"
 				(checkedChange)="
 					vendorToggle.emit({ vendorId: vendor.id, value: $event })

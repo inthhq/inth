@@ -124,7 +124,10 @@
 							</a>
 							{#if !row.locked}
 								<IABRowSwitch
-									label={`Consent for ${provider.name}`}
+									label={iabT.preferenceCenter.vendorList.consentFor.replace(
+										'{name}',
+										provider.name
+									)}
 									checked={iabState.adTechProviderConsents?.[
 										String(provider.id)
 									] ?? false}

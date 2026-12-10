@@ -91,11 +91,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'എല്ലാം സ്വീകരിക്കുക',
+			alwaysOn: 'എപ്പോഴും ഓൺ',
 			clearSelection: 'മായ്ക്കുക',
 			customPartner: 'IAB-യിൽ രജിസ്റ്റർ ചെയ്യാത്ത ഇഷ്ടാനുസൃത പങ്കാളി',
 			customize: 'ഇഷ്ടാനുസൃതമാക്കുക',
+			loadError: 'മുൻഗണനകൾ ലോഡ് ചെയ്യാനായില്ല.',
 			loading: 'ലോഡ് ചെയ്യുന്നു...',
 			rejectAll: 'എല്ലാം നിരസിക്കുക',
+			retry: 'വീണ്ടും ശ്രമിക്കുക',
 			saveSettings: 'ക്രമീകരണങ്ങൾ സംരക്ഷിക്കുക',
 			showingSelectedVendor: 'തിരഞ്ഞെടുത്ത വെണ്ടറെ കാണിക്കുന്നു',
 		},
@@ -138,10 +141,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google പരസ്യ സാങ്കേതിക ദാതാക്കൾ',
 				adTechProvidersNotice:
 					'IAB ചട്ടക്കൂടിന് പുറത്ത് Google ഈ പരസ്യ സാങ്കേതിക ദാതാക്കളുമായി പ്രവർത്തിക്കുന്നു. നിങ്ങൾ ഒരു ദാതാവിനെ ഓണാക്കുകയും ഉപകരണത്തിലെ സംഭരണവും വ്യക്തിഗതമാക്കിയ പരസ്യങ്ങളും അനുവദിക്കുകയും ചെയ്താൽ മാത്രമേ നിങ്ങളുടെ സമ്മതം ആ ദാതാവിൽ എത്തുകയുള്ളൂ.',
+				consentFor: '{name} എന്നതിനുള്ള സമ്മതം',
 				customVendorsHeading: 'ഇഷ്ടാനുസൃത പങ്കാളികൾ',
 				customVendorsNotice:
 					'IAB സുതാര്യത, സമ്മത ചട്ടക്കൂടിൽ (TCF) രജിസ്റ്റർ ചെയ്യാത്ത ഇഷ്ടാനുസൃത പങ്കാളികളാണ് ഇവർ. നിങ്ങളുടെ സമ്മതത്തിന്റെ അടിസ്ഥാനത്തിൽ ഇവർ ഡാറ്റ പ്രോസസ്സ് ചെയ്യുന്നു. IAB-യിൽ രജിസ്റ്റർ ചെയ്ത വെണ്ടർമാരുടേതിൽ നിന്ന് വ്യത്യസ്തമായ സ്വകാര്യതാ രീതികൾ ഇവർക്ക് ഉണ്ടായേക്കാം.',
 				dataCategories: 'ഡാറ്റ വിഭാഗങ്ങൾ',
+				dataCategoryFallback: 'ഡാറ്റ വിഭാഗം {id}',
 				features: 'സവിശേഷതകൾ',
 				iabVendorsHeading: 'IAB-യിൽ രജിസ്റ്റർ ചെയ്ത വെണ്ടർമാർ',
 				iabVendorsNotice:
@@ -156,6 +161,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'പങ്കാളികൾ',
 				partnerSingular: 'പങ്കാളി',
 				privacyPolicy: 'സ്വകാര്യതാ നയം',
+				purposeFallback: 'ഉദ്ദേശ്യം {id}',
 				purposes: 'ഉദ്ദേശ്യങ്ങൾ',
 				requiredNotice: 'സൈറ്റ് പ്രവർത്തിക്കാൻ ആവശ്യമാണ്, ഓഫാക്കാൻ കഴിയില്ല',
 				retainedDays: 'സൂക്ഷിക്കുന്നത്: {days} ദിവസം',

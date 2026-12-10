@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Chấp nhận tất cả',
+			alwaysOn: 'Luôn bật',
 			clearSelection: 'Xóa',
 			customPartner: 'Đối tác tùy chỉnh chưa đăng ký với IAB',
 			customize: 'Tùy chỉnh',
+			loadError: 'Không thể tải tùy chọn.',
 			loading: 'Đang tải...',
 			rejectAll: 'Từ chối tất cả',
+			retry: 'Thử lại',
 			saveSettings: 'Lưu cài đặt',
 			showingSelectedVendor: 'Đang hiển thị nhà cung cấp đã chọn',
 		},
@@ -140,10 +143,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Nhà cung cấp công nghệ quảng cáo của Google',
 				adTechProvidersNotice:
 					'Google hợp tác với các nhà cung cấp công nghệ quảng cáo này ngoài khuôn khổ của IAB. Sự đồng ý của bạn chỉ được chuyển đến một nhà cung cấp khi bạn bật nhà cung cấp đó, đồng thời cho phép lưu trữ trên thiết bị và quảng cáo được cá nhân hóa.',
+				consentFor: 'Đồng ý cho {name}',
 				customVendorsHeading: 'Đối tác tùy chỉnh',
 				customVendorsNotice:
 					'Đây là các đối tác tùy chỉnh chưa đăng ký với Khung Minh bạch & Đồng ý của IAB (TCF). Họ xử lý dữ liệu dựa trên sự đồng ý của bạn và có thể áp dụng các thông lệ về quyền riêng tư khác với các nhà cung cấp đã đăng ký với IAB.',
 				dataCategories: 'Danh mục dữ liệu',
+				dataCategoryFallback: 'Danh mục dữ liệu {id}',
 				features: 'Tính năng',
 				iabVendorsHeading: 'Nhà cung cấp đã đăng ký với IAB',
 				iabVendorsNotice:
@@ -158,6 +163,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'đối tác',
 				partnerSingular: 'đối tác',
 				privacyPolicy: 'Chính sách quyền riêng tư',
+				purposeFallback: 'Mục đích {id}',
 				purposes: 'Mục đích',
 				requiredNotice: 'Cần thiết cho chức năng của trang web, không thể tắt',
 				retainedDays: 'Lưu giữ: {days} ngày',

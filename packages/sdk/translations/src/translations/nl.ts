@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Alles accepteren',
+			alwaysOn: 'Altijd aan',
 			clearSelection: 'Wissen',
 			customPartner: 'Aangepaste partner niet geregistreerd bij het IAB',
 			customize: 'Aanpassen',
+			loadError: 'Voorkeuren kunnen niet worden geladen.',
 			loading: 'Laden...',
 			rejectAll: 'Alles weigeren',
+			retry: 'Opnieuw proberen',
 			saveSettings: 'Instellingen opslaan',
 			showingSelectedVendor: 'Geselecteerde leverancier wordt getoond',
 		},
@@ -141,18 +144,22 @@ export const translations: CompleteTranslations = {
 					'Google-leveranciers van advertentietechnologie',
 				adTechProvidersNotice:
 					'Google werkt buiten het IAB-framework samen met deze leveranciers van advertentietechnologie. Uw toestemming bereikt een leverancier alleen als u deze inschakelt en ook het opslaan van informatie op uw apparaat en gepersonaliseerde advertenties toestaat.',
+				consentFor: 'Toestemming voor {name}',
 				customVendorsHeading: 'Aangepaste partners',
 				customVendorsNotice:
 					'Dit zijn aangepaste partners die niet zijn geregistreerd bij het IAB Transparency & Consent Framework (TCF). Ze verwerken gegevens op basis van uw toestemming en kunnen andere privacypraktijken hebben dan IAB-geregistreerde leveranciers.',
 				dataCategories: 'Datacategorieën',
+				dataCategoryFallback: 'Datacategorie {id}',
 				features: 'Functies',
 				iabVendorsHeading: 'IAB-geregistreerde leveranciers',
 				iabVendorsNotice:
 					'Deze partners zijn geregistreerd bij het IAB Transparency & Consent Framework (TCF), een industriestandaard voor het beheren van toestemming',
 				legitimateInterest: 'Gerechtv. belang',
 				maxAge: 'Max. leeftijd: {days}d',
+				noVendorsFound: 'Geen leveranciers gevonden voor "{searchTerm}"',
 				nonCookieAccess: 'Toegang zonder cookies',
 				privacyPolicy: 'Privacybeleid',
+				purposeFallback: 'Doeleinde {id}',
 				purposes: 'Doeleinden',
 				requiredNotice:
 					'Vereist voor websitefunctionaliteit, kan niet worden uitgeschakeld',

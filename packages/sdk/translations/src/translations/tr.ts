@@ -92,11 +92,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Tümünü Kabul Et',
+			alwaysOn: 'Her zaman açık',
 			clearSelection: 'Temizle',
 			customPartner: "IAB'ye kayıtlı olmayan özel iş ortağı",
 			customize: 'Özelleştir',
+			loadError: 'Tercihler yüklenemedi.',
 			loading: 'Yükleniyor...',
 			rejectAll: 'Tümünü Reddet',
+			retry: 'Tekrar dene',
 			saveSettings: 'Ayarları Kaydet',
 			showingSelectedVendor: 'Seçilen satıcı gösteriliyor',
 		},
@@ -139,10 +142,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google Reklam Teknolojisi Sağlayıcıları',
 				adTechProvidersNotice:
 					'Google, bu reklam teknolojisi sağlayıcılarıyla IAB çerçevesinin dışında çalışır. Rızanız bir sağlayıcıya yalnızca o sağlayıcıyı açtığınızda ve ayrıca cihazda depolamaya ve kişiselleştirilmiş reklamlara izin verdiğinizde ulaşır.',
+				consentFor: '{name} için onay',
 				customVendorsHeading: 'Özel İş Ortakları',
 				customVendorsNotice:
 					"Bunlar, IAB Şeffaflık ve Rıza Çerçevesi'ne (TCF) kayıtlı olmayan özel iş ortaklarıdır. Verileri rızanıza dayanarak işlerler ve gizlilik uygulamaları IAB'ye kayıtlı satıcılardan farklı olabilir.",
 				dataCategories: 'Veri Kategorileri',
+				dataCategoryFallback: 'Veri Kategorisi {id}',
 				features: 'Özellikler',
 				iabVendorsHeading: "IAB'ye Kayıtlı Satıcılar",
 				iabVendorsNotice:
@@ -156,6 +161,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'iş ortağı',
 				partnerSingular: 'iş ortağı',
 				privacyPolicy: 'Gizlilik Politikası',
+				purposeFallback: 'Amaç {id}',
 				purposes: 'Amaçlar',
 				requiredNotice:
 					'Sitenin çalışması için gereklidir, devre dışı bırakılamaz',

@@ -346,7 +346,7 @@ const handleTabKeyDown = function handleTabKeyDown(
 				>
 					<span>
 						{{ iabT.preferenceCenter.specialPurposes.title }}
-						({{ display.essentialRows.length }}) · Always on
+						({{ display.essentialRows.length }}) · {{ iabT.common.alwaysOn }}
 					</span>
 					<svg
 						aria-hidden="true"

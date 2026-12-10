@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Accetta tutto',
+			alwaysOn: 'Sempre attivi',
 			clearSelection: 'Cancella',
 			customPartner: 'Partner personalizzato non registrato presso l’IAB',
 			customize: 'Personalizza',
+			loadError: 'Impossibile caricare le preferenze.',
 			loading: 'Caricamento...',
 			rejectAll: 'Rifiuta tutto',
+			retry: 'Riprova',
 			saveSettings: 'Salva impostazioni',
 			showingSelectedVendor: 'Visualizzazione del fornitore selezionato',
 		},
@@ -141,18 +144,22 @@ export const translations: CompleteTranslations = {
 					'Fornitori di tecnologia pubblicitaria di Google',
 				adTechProvidersNotice:
 					'Google collabora con questi fornitori di tecnologia pubblicitaria al di fuori del framework IAB. Il tuo consenso raggiunge un fornitore solo se lo attivi e consenti anche l’archiviazione di informazioni sul dispositivo e la pubblicità personalizzata.',
+				consentFor: 'Consenso per {name}',
 				customVendorsHeading: 'Partner personalizzati',
 				customVendorsNotice:
 					'Si tratta di partner personalizzati non registrati presso l’IAB Transparency & Consent Framework (TCF). Trattano i dati sulla base del tuo consenso e possono avere pratiche di privacy diverse rispetto ai fornitori registrati IAB.',
 				dataCategories: 'Categorie di dati',
+				dataCategoryFallback: 'Categoria di dati {id}',
 				features: 'Funzionalità',
 				iabVendorsHeading: 'Fornitori registrati IAB',
 				iabVendorsNotice:
 					'Questi partner sono registrati presso l’IAB Transparency & Consent Framework (TCF), uno standard industriale per la gestione del consenso',
 				legitimateInterest: 'Int. legittimo',
 				maxAge: 'Durata massima: {days}g',
+				noVendorsFound: 'Nessun fornitore corrisponde a "{searchTerm}"',
 				nonCookieAccess: 'Accesso senza cookie',
 				privacyPolicy: 'Informativa sulla privacy',
+				purposeFallback: 'Finalità {id}',
 				purposes: 'Finalità',
 				requiredNotice:
 					'Richiesto per la funzionalità del sito, non può essere disabilitato',

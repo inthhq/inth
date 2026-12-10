@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Terima Semua',
+			alwaysOn: 'Sentiasa hidup',
 			clearSelection: 'Kosongkan',
 			customPartner: 'Rakan kongsi tersuai yang tidak berdaftar dengan IAB',
 			customize: 'Sesuaikan',
+			loadError: 'Tidak dapat memuatkan pilihan.',
 			loading: 'Memuatkan...',
 			rejectAll: 'Tolak Semua',
+			retry: 'Cuba lagi',
 			saveSettings: 'Simpan Tetapan',
 			showingSelectedVendor: 'Memaparkan vendor yang dipilih',
 		},
@@ -140,10 +143,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Penyedia Teknologi Iklan Google',
 				adTechProvidersNotice:
 					'Google bekerjasama dengan penyedia teknologi iklan ini di luar rangka kerja IAB. Persetujuan anda hanya sampai kepada penyedia jika anda menghidupkannya dan juga membenarkan storan peranti serta pengiklanan yang diperibadikan.',
+				consentFor: 'Persetujuan untuk {name}',
 				customVendorsHeading: 'Rakan Kongsi Tersuai',
 				customVendorsNotice:
 					'Ini ialah rakan kongsi tersuai yang tidak berdaftar dengan Rangka Kerja Ketelusan & Persetujuan (TCF) IAB. Mereka memproses data berdasarkan persetujuan anda dan mungkin mempunyai amalan privasi yang berbeza daripada vendor yang berdaftar dengan IAB.',
 				dataCategories: 'Kategori Data',
+				dataCategoryFallback: 'Kategori Data {id}',
 				features: 'Ciri',
 				iabVendorsHeading: 'Vendor Berdaftar IAB',
 				iabVendorsNotice:
@@ -157,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'rakan kongsi',
 				partnerSingular: 'rakan kongsi',
 				privacyPolicy: 'Dasar Privasi',
+				purposeFallback: 'Tujuan {id}',
 				purposes: 'Tujuan',
 				requiredNotice:
 					'Diperlukan untuk fungsi laman, tidak boleh dilumpuhkan',

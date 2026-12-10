@@ -89,11 +89,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'అన్నింటినీ అంగీకరించండి',
+			alwaysOn: 'ఎల్లప్పుడూ ఆన్',
 			clearSelection: 'క్లియర్ చేయండి',
 			customPartner: 'IAB లో నమోదు కాని కస్టమ్ భాగస్వామి',
 			customize: 'అనుకూలీకరించండి',
+			loadError: 'ప్రాధాన్యతలను లోడ్ చేయడం సాధ్యపడలేదు.',
 			loading: 'లోడ్ అవుతోంది...',
 			rejectAll: 'అన్నింటినీ తిరస్కరించండి',
+			retry: 'మళ్లీ ప్రయత్నించండి',
 			saveSettings: 'సెట్టింగ్‌లను సేవ్ చేయండి',
 			showingSelectedVendor: 'ఎంచుకున్న విక్రేత చూపబడుతున్నారు',
 		},
@@ -136,10 +139,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google ప్రకటన సాంకేతిక ప్రదాతలు',
 				adTechProvidersNotice:
 					'Google, IAB ఫ్రేమ్‌వర్క్ వెలుపల ఈ ప్రకటన సాంకేతిక ప్రదాతలతో కలిసి పనిచేస్తుంది. మీరు ఒక ప్రదాతను ఆన్ చేసి, పరికర నిల్వను మరియు వ్యక్తిగతీకరించిన ప్రకటనలను కూడా అనుమతించినప్పుడు మాత్రమే మీ సమ్మతి ఆ ప్రదాతకు చేరుతుంది.',
+				consentFor: '{name} కోసం సమ్మతి',
 				customVendorsHeading: 'కస్టమ్ భాగస్వాములు',
 				customVendorsNotice:
 					'వీరు IAB పారదర్శకత మరియు సమ్మతి ఫ్రేమ్‌వర్క్ (TCF)లో నమోదు కాని కస్టమ్ భాగస్వాములు. వీరు మీ సమ్మతి ఆధారంగా డేటాను ప్రాసెస్ చేస్తారు, మరియు IAB లో నమోదైన విక్రేతల కంటే భిన్నమైన గోప్యతా పద్ధతులను కలిగి ఉండవచ్చు.',
 				dataCategories: 'డేటా వర్గాలు',
+				dataCategoryFallback: 'డేటా వర్గం {id}',
 				features: 'ఫీచర్‌లు',
 				iabVendorsHeading: 'IAB లో నమోదైన విక్రేతలు',
 				iabVendorsNotice:
@@ -153,6 +158,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'భాగస్వాములు',
 				partnerSingular: 'భాగస్వామి',
 				privacyPolicy: 'గోప్యతా విధానం',
+				purposeFallback: 'ఉద్దేశ్యం {id}',
 				purposes: 'ఉద్దేశ్యాలు',
 				requiredNotice: 'సైట్ పనిచేయడానికి అవసరం, నిలిపివేయడం సాధ్యం కాదు',
 				retainedDays: 'నిల్వ ఉంచే వ్యవధి (రోజులు): {days}',

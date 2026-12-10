@@ -94,11 +94,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: '모두 허용',
+			alwaysOn: '항상 켜짐',
 			clearSelection: '지우기',
 			customPartner: 'IAB에 등록되지 않은 사용자 지정 파트너',
 			customize: '맞춤 설정',
+			loadError: '설정을 불러올 수 없습니다.',
 			loading: '불러오는 중...',
 			rejectAll: '모두 거부',
+			retry: '다시 시도',
 			saveSettings: '설정 저장',
 			showingSelectedVendor: '선택한 공급업체 표시 중',
 		},
@@ -141,10 +144,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google 광고 기술 제공업체',
 				adTechProvidersNotice:
 					'Google은 IAB 프레임워크와 별도로 이러한 광고 기술 제공업체와 협력합니다. 귀하가 해당 제공업체를 켜고 기기 저장소 사용과 맞춤형 광고도 허용한 경우에만 귀하의 동의가 해당 제공업체에 전달됩니다.',
+				consentFor: '{name}에 대한 동의',
 				customVendorsHeading: '사용자 지정 파트너',
 				customVendorsNotice:
 					'IAB 투명성 및 동의 프레임워크(TCF)에 등록되지 않은 사용자 지정 파트너입니다. 이들은 귀하의 동의에 따라 데이터를 처리하며, IAB에 등록된 공급업체와 개인정보 처리 관행이 다를 수 있습니다.',
 				dataCategories: '데이터 카테고리',
+				dataCategoryFallback: '데이터 카테고리 {id}',
 				features: '기능',
 				iabVendorsHeading: 'IAB 등록 공급업체',
 				iabVendorsNotice:
@@ -158,6 +163,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: '파트너',
 				partnerSingular: '파트너',
 				privacyPolicy: '개인정보 처리방침',
+				purposeFallback: '목적 {id}',
 				purposes: '목적',
 				requiredNotice: '사이트 기능에 필수적이므로 비활성화할 수 없습니다',
 				retainedDays: '{days}일 보관',

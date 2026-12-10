@@ -79,7 +79,8 @@ const VendorItem: Component<{
 	const retained = (days: number | undefined): string =>
 		days ? ` (Retained: ${days}d)` : '';
 	const purposeLabel = (purposeId: number): string =>
-		(props.purposeNames[purposeId] ?? `Purpose ${purposeId}`) +
+		(props.purposeNames[purposeId] ??
+			vendorList().purposeFallback.replace('{id}', String(purposeId))) +
 		retained(
 			props.vendor.dataRetention?.purposes?.[purposeId] ?? standardRetention()
 		);
@@ -127,7 +128,12 @@ const VendorItem: Component<{
 				</button>
 				<Show when={props.vendor.purposes.length > 0}>
 					<IABSwitch
-						label={`Consent for ${props.vendor.name}`}
+						label={panel
+							.copy()
+							.preferenceCenter.vendorList.consentFor.replace(
+								'{name}',
+								props.vendor.name
+							)}
 						checked={panel.state()?.vendorConsents[key()] ?? false}
 						onChange={(next) =>
 							panel.controls.setVendorConsent(props.vendor.id, next)
@@ -264,7 +270,10 @@ const VendorItem: Component<{
 												}
 											>
 												{props.gvl?.dataCategories?.[categoryId]?.name ??
-													`Data Category ${categoryId}`}
+													vendorList().dataCategoryFallback.replace(
+														'{id}',
+														String(categoryId)
+													)}
 											</li>
 										)}
 									</For>
@@ -365,7 +374,12 @@ const AdTechProviderItem: Component<{ provider: AdTechProvider }> = (props) => {
 					/>
 				</div>
 				<IABSwitch
-					label={`Consent for ${props.provider.name}`}
+					label={panel
+						.copy()
+						.preferenceCenter.vendorList.consentFor.replace(
+							'{name}',
+							props.provider.name
+						)}
 					checked={
 						panel.state()?.adTechProviderConsents?.[
 							String(props.provider.id)
@@ -533,7 +547,9 @@ export const IABVendorList: Component<IABVendorListProps> = (props) => {
 				when={filteredCount() > 0}
 				fallback={
 					<div class={panel.cls(expandStyles.group, iabStyles.groupReset)}>
-						<p class={panel.cls(iabStyles.emptyState)}>No matching partners</p>
+						<p class={panel.cls(iabStyles.emptyState)}>
+							{vendorList().noVendorsFound.replace('{searchTerm}', query())}
+						</p>
 					</div>
 				}
 			>

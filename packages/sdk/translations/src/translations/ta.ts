@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'அனைத்தையும் ஏற்கவும்',
+			alwaysOn: 'எப்போதும் இயக்கத்தில்',
 			clearSelection: 'அழிக்கவும்',
 			customPartner: 'IAB-இல் பதிவு செய்யப்படாத தனிப்பயன் கூட்டாளர்',
 			customize: 'தனிப்பயனாக்கவும்',
+			loadError: 'விருப்பங்களை ஏற்ற முடியவில்லை.',
 			loading: 'ஏற்றப்படுகிறது...',
 			rejectAll: 'அனைத்தையும் நிராகரிக்கவும்',
+			retry: 'மீண்டும் முயலவும்',
 			saveSettings: 'அமைப்புகளைச் சேமிக்கவும்',
 			showingSelectedVendor: 'தேர்ந்தெடுத்த விற்பனையாளர் காட்டப்படுகிறார்',
 		},
@@ -140,10 +143,12 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google விளம்பரத் தொழில்நுட்ப வழங்குநர்கள்',
 				adTechProvidersNotice:
 					'IAB கட்டமைப்புக்கு வெளியே Google இந்த விளம்பரத் தொழில்நுட்ப வழங்குநர்களுடன் இணைந்து செயல்படுகிறது. நீங்கள் ஒரு வழங்குநரை இயக்கி, சாதனச் சேமிப்பையும் தனிப்பயனாக்கப்பட்ட விளம்பரங்களையும் அனுமதித்தால் மட்டுமே உங்கள் ஒப்புதல் அந்த வழங்குநரைச் சென்றடையும்.',
+				consentFor: '{name} க்கான ஒப்புதல்',
 				customVendorsHeading: 'தனிப்பயன் கூட்டாளர்கள்',
 				customVendorsNotice:
 					'இவர்கள் IAB வெளிப்படைத்தன்மை மற்றும் ஒப்புதல் கட்டமைப்பில் (TCF) பதிவு செய்யப்படாத தனிப்பயன் கூட்டாளர்கள். இவர்கள் உங்கள் ஒப்புதலின் அடிப்படையில் தரவைச் செயலாக்குகின்றனர், மேலும் IAB-இல் பதிவுசெய்த விற்பனையாளர்களிடமிருந்து வேறுபட்ட தனியுரிமை நடைமுறைகளைக் கொண்டிருக்கலாம்.',
 				dataCategories: 'தரவு வகைகள்',
+				dataCategoryFallback: 'தரவு வகை {id}',
 				features: 'அம்சங்கள்',
 				iabVendorsHeading: 'IAB-இல் பதிவுசெய்த விற்பனையாளர்கள்',
 				iabVendorsNotice:
@@ -157,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'கூட்டாளர்கள்',
 				partnerSingular: 'கூட்டாளர்',
 				privacyPolicy: 'தனியுரிமைக் கொள்கை',
+				purposeFallback: 'நோக்கம் {id}',
 				purposes: 'நோக்கங்கள்',
 				requiredNotice: 'தளம் செயல்படத் தேவையானது, முடக்க முடியாது',
 				retainedDays: 'தக்கவைக்கப்படும் காலம் (நாட்கள்): {days}',

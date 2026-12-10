@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Acceptera alla',
+			alwaysOn: 'Alltid på',
 			clearSelection: 'Rensa',
 			customPartner: 'Anpassad partner som inte är registrerad i IAB',
 			customize: 'Anpassa',
+			loadError: 'Det gick inte att läsa in inställningarna.',
 			loading: 'Laddar...',
 			rejectAll: 'Avvisa alla',
+			retry: 'Försök igen',
 			saveSettings: 'Spara inställningar',
 			showingSelectedVendor: 'Visar vald leverantör',
 		},
@@ -140,18 +143,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googles annonsteknikleverantörer',
 				adTechProvidersNotice:
 					'Google samarbetar med dessa annonsteknikleverantörer utanför IAB-ramverket. Ditt samtycke når bara en leverantör om du slår på den och även tillåter lagring av information på din enhet och personligt anpassade annonser.',
+				consentFor: 'Samtycke för {name}',
 				customVendorsHeading: 'Anpassade partner',
 				customVendorsNotice:
 					'Dessa är anpassade partner som inte är registrerade i IAB Transparency & Consent Framework (TCF). De behandlar data baserat på ditt samtycke och kan ha andra integritetspraxis än IAB-registrerade leverantörer.',
 				dataCategories: 'Datakategorier',
+				dataCategoryFallback: 'Datakategori {id}',
 				features: 'Funktioner',
 				iabVendorsHeading: 'IAB-registrerade leverantörer',
 				iabVendorsNotice:
 					'Dessa partner är registrerade i IAB Transparency & Consent Framework (TCF), en branschstandard för hantering av samtycke',
 				legitimateInterest: 'Berätt. intresse',
 				maxAge: 'Max ålder: {days}d',
+				noVendorsFound: 'Inga leverantörer matchar ”{searchTerm}”',
 				nonCookieAccess: 'Icke-cookie-åtkomst',
 				privacyPolicy: 'Integritetspolicy',
+				purposeFallback: 'Ändamål {id}',
 				purposes: 'Ändamål',
 				requiredNotice:
 					'Krävs för webbplatsens funktionalitet, kan inte inaktiveras',

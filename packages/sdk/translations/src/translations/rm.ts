@@ -94,11 +94,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Acceptar tut',
+			alwaysOn: 'Adina activ',
 			clearSelection: 'Stizzar',
 			customPartner: 'Partunari persunalisà betg registrà tar l’IAB',
 			customize: 'Persunalisar',
+			loadError: 'Impussibel da chargiar las preferenzas.',
 			loading: 'Chargia...',
 			rejectAll: 'Refusar tut',
+			retry: 'Empruvar anc ina giada',
 			saveSettings: 'Memorisar las configuraziuns',
 			showingSelectedVendor: 'Mussa il proveder tschernì',
 		},
@@ -141,18 +144,22 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Proveders da tecnologia da reclama da Google',
 				adTechProvidersNotice:
 					'Google lavura cun quests proveders da tecnologia da reclama ordaifer il framework da l’IAB. Voss consentiment cuntanscha in proveder mo sche vus l’activais e lubis er la memorisaziun d’infurmaziuns sin voss apparat e la reclama persunalisada.',
+				consentFor: 'Consentiment per {name}',
 				customVendorsHeading: 'Partunaris persunalisads',
 				customVendorsNotice:
 					'Quai èn partunaris persunalisads che n’èn betg registrads tar l’IAB Transparency & Consent Framework (TCF). Els processan datas sa basond sin voss consentiment e pon avair autras praticas da protecziun da datas che proveders registrads tar l’IAB.',
 				dataCategories: 'Categorias da datas',
+				dataCategoryFallback: 'Categoria da datas {id}',
 				features: 'Funcziuns',
 				iabVendorsHeading: 'Proveders registrads tar l’IAB',
 				iabVendorsNotice:
 					'Quests partunaris èn registrads tar l’IAB Transparency & Consent Framework (TCF), in standard industrial per la gestiun dal consentiment',
 				legitimateInterest: 'Int. legitim',
 				maxAge: 'Gradi maximal: {days}d',
+				noVendorsFound: 'Nagins proveders na correspundan a «{searchTerm}»',
 				nonCookieAccess: 'Access betg tras cookies',
 				privacyPolicy: 'Directivas da protecziun da datas',
+				purposeFallback: 'Finamira {id}',
 				purposes: 'Finamiras',
 				requiredNotice:
 					'Necessari per la funcziunalitad da la pagina, na po betg vegnir deactivà',

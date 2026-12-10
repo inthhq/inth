@@ -275,7 +275,12 @@ watch(
 			v-if="filteredCount === 0"
 			:class="iabStyles.emptyState"
 		>
-			No matching partners
+			{{
+				iabT.preferenceCenter.vendorList.noVendorsFound.replace(
+					'{searchTerm}',
+					searchTerm
+				)
+			}}
 		</p>
 
 		<section v-if="filteredIabVendors.length > 0">
@@ -338,7 +343,12 @@ watch(
 
 						<SwitchRoot
 							v-if="vendor.usesConsent"
-							:aria-label="vendor.name"
+							:aria-label="
+								iabT.preferenceCenter.vendorList.consentFor.replace(
+									'{name}',
+									vendor.name
+								)
+							"
 							:model-value="getVendorConsent(vendor.id)"
 							:class="switchStyles.root"
 							data-size="small"
@@ -484,7 +494,13 @@ watch(
 											v-for="pid in vendor.purposes"
 											:key="pid"
 										>
-											{{ purposeNames[pid] ?? `Purpose ${pid}` }}
+											{{
+												purposeNames[pid] ??
+												iabT.preferenceCenter.vendorList.purposeFallback.replace(
+													'{id}',
+													String(pid)
+												)
+											}}
 										</li>
 									</ul>
 								</div>
@@ -560,7 +576,12 @@ watch(
 
 						<SwitchRoot
 							v-if="vendor.usesConsent"
-							:aria-label="vendor.name"
+							:aria-label="
+								iabT.preferenceCenter.vendorList.consentFor.replace(
+									'{name}',
+									vendor.name
+								)
+							"
 							:model-value="getVendorConsent(vendor.id)"
 							:class="switchStyles.root"
 							data-size="small"
@@ -654,7 +675,13 @@ watch(
 											v-for="pid in vendor.purposes"
 											:key="pid"
 										>
-											{{ purposeNames[pid] ?? `Purpose ${pid}` }}
+											{{
+												purposeNames[pid] ??
+												iabT.preferenceCenter.vendorList.purposeFallback.replace(
+													'{id}',
+													String(pid)
+												)
+											}}
 										</li>
 									</ul>
 								</div>
@@ -712,7 +739,12 @@ watch(
 							</a>
 						</span>
 						<SwitchRoot
-							:aria-label="`Consent for ${provider.name}`"
+							:aria-label="
+								iabT.preferenceCenter.vendorList.consentFor.replace(
+									'{name}',
+									provider.name
+								)
+							"
 							:model-value="
 								adTechProviderConsents?.[String(provider.id)] ?? false
 							"

@@ -95,12 +95,15 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Αποδοχή όλων',
+			alwaysOn: 'Πάντα ενεργό',
 			clearSelection: 'Εκκαθάριση',
 			customPartner:
 				'Προσαρμοσμένος συνεργάτης που δεν είναι εγγεγραμμένος στο IAB',
 			customize: 'Προσαρμογή',
+			loadError: 'Δεν ήταν δυνατή η φόρτωση των προτιμήσεων.',
 			loading: 'Φόρτωση...',
 			rejectAll: 'Απόρριψη όλων',
+			retry: 'Επανάληψη',
 			saveSettings: 'Αποθήκευση ρυθμίσεων',
 			showingSelectedVendor: 'Εμφάνιση επιλεγμένου συνεργάτη',
 		},
@@ -143,18 +146,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Πάροχοι τεχνολογίας διαφημίσεων της Google',
 				adTechProvidersNotice:
 					'Η Google συνεργάζεται με αυτούς τους παρόχους τεχνολογίας διαφημίσεων εκτός του πλαισίου του IAB. Η συγκατάθεσή σας φτάνει σε έναν πάροχο μόνο αν τον ενεργοποιήσετε και επιτρέψετε επίσης την αποθήκευση πληροφοριών στη συσκευή σας και τις εξατομικευμένες διαφημίσεις.',
+				consentFor: 'Συγκατάθεση για {name}',
 				customVendorsHeading: 'Προσαρμοσμένοι συνεργάτες',
 				customVendorsNotice:
 					'Αυτοί είναι προσαρμοσμένοι συνεργάτες που δεν είναι εγγεγραμμένοι στο IAB Transparency & Consent Framework (TCF). Επεξεργάζονται δεδομένα με βάση τη συγκατάθεσή σας και ενδέχεται να έχουν διαφορετικές πρακτικές απορρήτου από τους εγγεγραμμένους συνεργάτες του IAB.',
 				dataCategories: 'Κατηγορίες δεδομένων',
+				dataCategoryFallback: 'Κατηγορία δεδομένων {id}',
 				features: 'Χαρακτηριστικά',
 				iabVendorsHeading: 'Εγγεγραμμένοι συνεργάτες IAB',
 				iabVendorsNotice:
 					'Αυτοί οι συνεργάτες είναι εγγεγραμμένοι στο IAB Transparency & Consent Framework (TCF), ένα βιομηχανικό πρότυπο για τη διαχείριση της συγκατάθεσης',
 				legitimateInterest: 'Έννομο συμφέρον',
 				maxAge: 'Μέγιστη διάρκεια: {days} ημ.',
+				noVendorsFound:
+					'Δεν βρέθηκαν συνεργάτες που να ταιριάζουν με «{searchTerm}»',
 				nonCookieAccess: 'Πρόσβαση χωρίς cookies',
 				privacyPolicy: 'Πολιτική απορρήτου',
+				purposeFallback: 'Σκοπός {id}',
 				purposes: 'Σκοποί',
 				requiredNotice:
 					'Απαιτείται για τη λειτουργικότητα του ιστότοπου, δεν μπορεί να απενεργοποιηθεί',

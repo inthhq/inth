@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Pieņemt visu',
+			alwaysOn: 'Vienmēr ieslēgts',
 			clearSelection: 'Notīrīt',
 			customPartner: 'Pielāgots partneris, kas nav reģistrēts IAB',
 			customize: 'Pielāgot',
+			loadError: 'Neizdevās ielādēt preferences.',
 			loading: 'Ielādē...',
 			rejectAll: 'Noraidīt visu',
+			retry: 'Mēģināt vēlreiz',
 			saveSettings: 'Saglabāt iestatījumus',
 			showingSelectedVendor: 'Rāda atlasīto piegādātāju',
 		},
@@ -140,18 +143,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google reklāmas tehnoloģiju nodrošinātāji',
 				adTechProvidersNotice:
 					'Google sadarbojas ar šiem reklāmas tehnoloģiju nodrošinātājiem ārpus IAB ietvara. Jūsu piekrišana sasniedz nodrošinātāju tikai tad, ja jūs to ieslēdzat un arī atļaujat informācijas uzglabāšanu jūsu ierīcē un personalizētu reklāmu.',
+				consentFor: 'Piekrišana: {name}',
 				customVendorsHeading: 'Pielāgoti partneri',
 				customVendorsNotice:
 					'Šie ir pielāgoti partneri, kas nav reģistrēti IAB Transparency & Consent Framework (TCF). Viņi apstrādā datus, pamatojoties uz jūsu piekrišanu, un viņiem var būt atšķirīga privātuma prakse nekā IAB reģistrētajiem piegādātājiem.',
 				dataCategories: 'Datu kategorijas',
+				dataCategoryFallback: 'Datu kategorija {id}',
 				features: 'Funkcijas',
 				iabVendorsHeading: 'IAB reģistrētie piegādātāji',
 				iabVendorsNotice:
 					'Šie partneri ir reģistrēti IAB Transparency & Consent Framework (TCF) — nozares standartā piekrišanas pārvaldībai',
 				legitimateInterest: 'Leģ. intereses',
 				maxAge: 'Maks. vecums: {days}d',
+				noVendorsFound:
+					'Netika atrasts neviens piegādātājs, kas atbilst “{searchTerm}”',
 				nonCookieAccess: 'Piekļuve bez sīkdatnēm',
 				privacyPolicy: 'Privātuma politika',
+				purposeFallback: 'Mērķis {id}',
 				purposes: 'Mērķi',
 				requiredNotice: 'Nepieciešams vietnes funkcionalitātei, nevar atspējot',
 				retention: 'Saglabāšana: {days}d',

@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Godta alle',
+			alwaysOn: 'Alltid på',
 			clearSelection: 'Tøm',
 			customPartner: 'Eigendefinert partnar ikkje registrert i IAB',
 			customize: 'Tilpass',
+			loadError: 'Kunne ikkje laste inn innstillingane.',
 			loading: 'Lastar...',
 			rejectAll: 'Avvis alle',
+			retry: 'Prøv igjen',
 			saveSettings: 'Lagre innstillingar',
 			showingSelectedVendor: 'Viser vald leverandør',
 		},
@@ -140,18 +143,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googles leverandørar av annonseteknologi',
 				adTechProvidersNotice:
 					'Google samarbeider med desse leverandørane av annonseteknologi utanfor IAB-rammeverket. Samtykket ditt når berre fram til ein leverandør viss du slår han på og også tillèt lagring av informasjon på eininga di og personleg tilpassa annonsar.',
+				consentFor: 'Samtykke for {name}',
 				customVendorsHeading: 'Eigendefinerte partnarar',
 				customVendorsNotice:
 					'Dette er eigendefinerte partnarar som ikkje er registrerte i IAB Transparency & Consent Framework (TCF). Dei behandlar data basert på ditt samtykke og kan ha annan personvernpraksis enn IAB-registrerte leverandørar.',
 				dataCategories: 'Datakategoriar',
+				dataCategoryFallback: 'Datakategori {id}',
 				features: 'Funksjonar',
 				iabVendorsHeading: 'IAB-registrerte leverandørar',
 				iabVendorsNotice:
 					'Disse partnarane er registrerte i IAB Transparency & Consent Framework (TCF), ein bransjestandard for administrasjon av samtykke',
 				legitimateInterest: 'Leg. interesse',
 				maxAge: 'Maks alder: {days}d',
+				noVendorsFound:
+					'Fann ingen leverandørar som samsvarer med «{searchTerm}»',
 				nonCookieAccess: 'Ikkje-informasjonskapsel-tilgang',
 				privacyPolicy: 'Personvernerklæring',
+				purposeFallback: 'Føremål {id}',
 				purposes: 'Føremål',
 				requiredNotice:
 					'Påkravd for funksjonaliteten til nettstaden, kan ikkje deaktiverast',

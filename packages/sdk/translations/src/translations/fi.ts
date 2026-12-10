@@ -92,11 +92,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Hyväksy kaikki',
+			alwaysOn: 'Aina päällä',
 			clearSelection: 'Tyhjennä',
 			customPartner: 'Mukautettu kumppani, joka ei ole rekisteröitynyt IAB:hen',
 			customize: 'Mukauta',
+			loadError: 'Asetuksia ei voitu ladata.',
 			loading: 'Ladataan...',
 			rejectAll: 'Hylkää kaikki',
+			retry: 'Yritä uudelleen',
 			saveSettings: 'Tallenna asetukset',
 			showingSelectedVendor: 'Näytetään valittu toimittaja',
 		},
@@ -139,18 +142,23 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googlen mainosteknologian tarjoajat',
 				adTechProvidersNotice:
 					'Google tekee yhteistyötä näiden mainosteknologian tarjoajien kanssa IAB-kehyksen ulkopuolella. Suostumuksesi välittyy tarjoajalle vain, jos otat sen käyttöön ja sallit myös tietojen tallentamisen laitteellesi ja yksilöidyn mainonnan.',
+				consentFor: 'Suostumus: {name}',
 				customVendorsHeading: 'Mukautetut kumppanit',
 				customVendorsNotice:
 					'Nämä ovat mukautettuja kumppaneita, jotka eivät ole rekisteröityneet IAB Transparency & Consent Framework (TCF) -järjestelmään. Ne käsittelevät tietoja suostumuksesi perusteella, ja niillä voi olla erilaiset tietosuojakäytännöt kuin IAB:hen rekisteröityneillä toimittajilla.',
 				dataCategories: 'Tietoluokat',
+				dataCategoryFallback: 'Tietoluokka {id}',
 				features: 'Ominaisuudet',
 				iabVendorsHeading: 'IAB-rekisteröidyt kumppanit',
 				iabVendorsNotice:
 					'Nämä kumppanit on rekisteröity IAB Transparency & Consent Framework (TCF) -järjestelmään, joka on alan standardi suostumusten hallintaan',
 				legitimateInterest: 'Oikeutettu etu',
 				maxAge: 'Enimmäisikä: {days} pv',
+				noVendorsFound:
+					'Hakua ”{searchTerm}” vastaavia kumppaneita ei löytynyt',
 				nonCookieAccess: 'Muu kuin evästepohjainen käyttö',
 				privacyPolicy: 'Tietosuojakäytäntö',
+				purposeFallback: 'Tarkoitus {id}',
 				purposes: 'Tarkoitukset',
 				requiredNotice:
 					'Vaaditaan sivuston toiminnallisuuden vuoksi, ei voi poistaa käytöstä',

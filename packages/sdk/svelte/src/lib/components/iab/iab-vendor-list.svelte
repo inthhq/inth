@@ -367,7 +367,10 @@
 							</PreferenceItem.Trigger>
 
 							<Switch.Root
-								aria-label={`Consent for ${vendor.name}`}
+								aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
+									'{name}',
+									vendor.name
+								)}
 								checked={vendorConsents[vendorKey] ?? false}
 								onclick={() =>
 									onVendorToggle(
@@ -534,7 +537,11 @@
 											{@const category =
 												vendorData?.dataCategories?.[categoryId]}
 											<li title={category?.description}>
-												{category?.name || `Data Category ${categoryId}`}
+												{category?.name ||
+													iabT.preferenceCenter.vendorList.dataCategoryFallback.replace(
+														'{id}',
+														String(categoryId)
+													)}
 											</li>
 										{/each}
 									</ul>
@@ -666,7 +673,10 @@
 							</PreferenceItem.Trigger>
 
 							<Switch.Root
-								aria-label={`Consent for ${vendor.name}`}
+								aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
+									'{name}',
+									vendor.name
+								)}
 								checked={vendorConsents[vendorKey] ?? false}
 								onclick={() =>
 									onVendorToggle(
@@ -853,7 +863,10 @@
 							</span>
 
 							<Switch.Root
-								aria-label={`Consent for ${provider.name}`}
+								aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
+									'{name}',
+									provider.name
+								)}
 								checked={adTechProviderConsents[providerKey] ?? false}
 								onclick={() =>
 									onAdTechProviderToggle?.(

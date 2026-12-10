@@ -93,11 +93,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Aceptar todo',
+			alwaysOn: 'Siempre activo',
 			clearSelection: 'Limpiar',
 			customPartner: 'Socio personalizado no registrado en IAB',
 			customize: 'Personalizar',
+			loadError: 'No se pudieron cargar las preferencias.',
 			loading: 'Cargando...',
 			rejectAll: 'Rechazar todo',
+			retry: 'Reintentar',
 			saveSettings: 'Guardar ajustes',
 			showingSelectedVendor: 'Mostrando proveedor seleccionado',
 		},
@@ -141,18 +144,22 @@ export const translations: CompleteTranslations = {
 					'Proveedores de tecnología publicitaria de Google',
 				adTechProvidersNotice:
 					'Google trabaja con estos proveedores de tecnología publicitaria fuera del marco de IAB. Tu consentimiento solo llega a un proveedor si lo activas y además permites el almacenamiento de información en tu dispositivo y la publicidad personalizada.',
+				consentFor: 'Consentimiento para {name}',
 				customVendorsHeading: 'Socios personalizados',
 				customVendorsNotice:
 					'Estos son socios personalizados no registrados en el Marco de Transparencia y Consentimiento de IAB (TCF). Procesan datos basándose en tu consentimiento y pueden tener prácticas de privacidad diferentes a las de los proveedores registrados en IAB.',
 				dataCategories: 'Categorías de datos',
+				dataCategoryFallback: 'Categoría de datos {id}',
 				features: 'Características',
 				iabVendorsHeading: 'Proveedores registrados en IAB',
 				iabVendorsNotice:
 					'Estos socios están registrados en el Marco de Transparencia y Consentimiento (TCF) de IAB, un estándar de la industria para gestionar el consentimiento',
 				legitimateInterest: 'Interés legítimo',
 				maxAge: 'Duración máxima: {days}d',
+				noVendorsFound: 'Ningún proveedor coincide con «{searchTerm}»',
 				nonCookieAccess: 'Acceso sin cookies',
 				privacyPolicy: 'Política de privacidad',
+				purposeFallback: 'Finalidad {id}',
 				purposes: 'Finalidades',
 				requiredNotice:
 					'Requerido para la funcionalidad del sitio, no se puede desactivar',

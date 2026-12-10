@@ -532,8 +532,14 @@ export interface IABPreferenceCenterTranslations {
 		privacyPolicy: string;
 		storageDisclosure: string;
 		requiredNotice: string;
-		/** Use {searchTerm} placeholder. */
-		noVendorsFound?: string;
+		/** Shown when the vendor search matches nothing. Use {searchTerm} placeholder. */
+		noVendorsFound: string;
+		/** Accessible name of a vendor or provider consent switch. Use {name} placeholder. */
+		consentFor: string;
+		/** Label for a purpose missing from the vendor list. Use {id} placeholder. */
+		purposeFallback: string;
+		/** Label for a data category missing from the vendor list. Use {id} placeholder. */
+		dataCategoryFallback: string;
 		/** Use {count} placeholder for partner count. */
 		partnerCount?: string;
 		partnerSingular?: string;
@@ -553,6 +559,12 @@ export interface IABCommonTranslations {
 	showingSelectedVendor: string;
 	clearSelection: string;
 	customPartner: string;
+	/** In place of a switch for a purpose that cannot be refused. */
+	alwaysOn: string;
+	/** Shown when the preferences panel fails to load. */
+	loadError: string;
+	/** Button that tries to load the preferences panel again. */
+	retry: string;
 }
 
 /**

@@ -94,11 +94,14 @@ export const translations: CompleteTranslations = {
 		},
 		common: {
 			acceptAll: 'Glac le gach rud',
+			alwaysOn: 'Ar siúl i gcónaí',
 			clearSelection: 'Glan',
 			customPartner: 'Comhpháirtí saincheaptha nach bhfuil cláraithe le IAB',
 			customize: 'Saincheap',
+			loadError: 'Níorbh fhéidir na roghanna a lódáil.',
 			loading: 'Á lódáil...',
 			rejectAll: 'Diúltaigh do gach rud',
+			retry: 'Bain triail eile as',
 			saveSettings: 'Sábháil socruithe',
 			showingSelectedVendor: 'Díoltóir roghnaithe á thaispeáint',
 		},
@@ -142,18 +145,23 @@ export const translations: CompleteTranslations = {
 					'Soláthróirí teicneolaíochta fógraíochta Google',
 				adTechProvidersNotice:
 					'Oibríonn Google leis na soláthróirí teicneolaíochta fógraíochta seo lasmuigh de chreat IAB. Ní shroicheann do thoiliú soláthraí ach amháin má chasann tú air é agus má cheadaíonn tú freisin stóráil faisnéise ar do ghléas agus fógraíocht phearsantaithe.',
+				consentFor: 'Toiliú do {name}',
 				customVendorsHeading: 'Comhpháirtithe saincheaptha',
 				customVendorsNotice:
 					"Is comhpháirtithe saincheaptha iad seo nach bhfuil cláraithe le Creat Trédhearcachta agus Toilithe IAB (TCF). Próiseálann siad sonraí bunaithe ar do thoiliú agus d'fhéadfadh cleachtais phríobháideachta éagsúla a bheith acu ó dhíoltóirí cláraithe IAB.",
 				dataCategories: 'Catagóirí sonraí',
+				dataCategoryFallback: 'Catagóir sonraí {id}',
 				features: 'Gnéithe',
 				iabVendorsHeading: 'Soláthróirí cláraithe IAB',
 				iabVendorsNotice:
 					'Tá na comhpháirtithe seo cláraithe le Creat Trédhearcachta agus Toilithe IAB (TCF), caighdeán tionscail chun toiliú a bhainistiú',
 				legitimateInterest: 'Leas dlisteanach',
 				maxAge: 'Uasaois: {days}l',
+				noVendorsFound:
+					'Níor aimsíodh aon soláthróir a mheaitseálann "{searchTerm}"',
 				nonCookieAccess: 'Rochtain neamh-fhianán',
 				privacyPolicy: 'Beartas príobháideachta',
+				purposeFallback: 'Cuspóir {id}',
 				purposes: 'Cuspóirí',
 				requiredNotice:
 					"Riachtanach d'fheidhmiúlacht an tsuímh, ní féidir é a dhíchumasú",

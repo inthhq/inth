@@ -879,7 +879,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 					data-testid="iab-folding-panel-error"
 					role="alert"
 				>
-					<span>Unable to load preferences.</span>
+					<span>{iabT.common.loadError}</span>
 					<Button.Root
 						data-testid="iab-folding-panel-retry"
 						mode="stroke"
@@ -889,7 +889,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 						type="button"
 						variant="neutral"
 					>
-						Retry
+						{iabT.common.retry}
 					</Button.Root>
 				</div>
 			}
