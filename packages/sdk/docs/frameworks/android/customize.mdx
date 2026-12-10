@@ -17,7 +17,7 @@ Pass a `ConsentTheme` to `InthConsent` (or `attachConsent`) to match Inth's nati
 | Page gutters, section gaps, and padding | `spacing` |
 | Type sizes and font families | `typography` |
 | Per-part overrides (such as decision buttons) | `slots` |
-| Stock color palette (`system` or `c15t`) | `appearance` |
+| Stock color palette (`system` or `paper`) | `appearance` |
 | Save Settings button placement | `savePlacement` |
 | Fully app-owned controls | [Build your own UI](/docs/frameworks/android/headless) |
 
@@ -96,7 +96,7 @@ A policy that does not require blocking the app gives the page a close button at
 
 A policy rule's `surface` reaches `inth-core` as `snapshot.resolution.surface`, with the phone layout it resolves to as `snapshot.resolution.layout`. Read `resolution.layout` if you present your own UI.
 
-`appearance` picks the stock palette. `system` (default) uses platform backgrounds and text colors with your app theme's `colorPrimary` accent. Every appearance centers the page and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent until white text reaches 5:1 contrast. `c15t` applies the warm paper and ink palette. Explicit colors always win.
+`appearance` picks the stock palette. `system` (default) uses platform backgrounds and text colors with your app theme's `colorPrimary` accent. Every appearance centers the page and falls back to your app name and icon whenever `brand` fields are unset. Accept all and Reject all darken your accent until white text reaches 5:1 contrast. `paper` applies the warm paper and ink palette. Explicit colors always win.
 
 ## Separate app identity from attribution
 
@@ -121,7 +121,7 @@ An explicit `theme` argument takes priority over `ConsentTheme.current` and mani
 | `com.inth.consent.BRAND_NAME`, `BRAND_MARK` | App name and drawable resource |
 | `com.inth.consent.BRAND` | `false` hides app identity |
 | `com.inth.consent.HEADLINE`, `INTRODUCTION` | First-layer copy |
-| `com.inth.consent.APPEARANCE` | `system` or `c15t` |
+| `com.inth.consent.APPEARANCE` | `system` or `paper` |
 | `com.inth.consent.SAVE_PLACEMENT` | `top` or `bottom` |
 | `com.inth.consent.PRESENTATION` | `fullPage` (default) or `card`. Without it, the older `FIRST_LAYER` key is read: `page` is the full page, `sheet` and `prompt` the card |
 

@@ -8,6 +8,8 @@ import com.inth.core.model.OptOutRight
 import com.inth.core.policy.OptOutLock
 import com.inth.core.policy.OptOutVia
 import com.inth.core.policy.ResolvedOptOutState
+import java.util.Locale
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -209,41 +211,82 @@ class OptOutCopy internal constructor(
     }
 }
 
+private data class OptOutDeviceSentences(
+    val notOptedOut: String,
+    val optInDescription: String,
+    val optInDescriptionWithRights: String,
+) {
+    companion object {
+        private val FALLBACK = OptOutDeviceSentences(
+            notOptedOut = "You haven't opted out on this device.",
+            optInDescription = "Confirming ends your opt-out on this device.",
+            optInDescriptionWithRights = "Confirming ends your opt-out of {rights} on this device.",
+        )
+
+        private val others: Map<String, OptOutDeviceSentences> by lazy {
+            val text = OptOutCopy::class.java.getResourceAsStream("opt-out-device-copy.json")
+                ?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return@lazy emptyMap()
+            val root = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+                ?: return@lazy emptyMap()
+            root.mapNotNull { (language, element) ->
+                val values = element as? JsonObject ?: return@mapNotNull null
+                fun field(name: String): String? =
+                    (values[name] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+                language to OptOutDeviceSentences(
+                    notOptedOut = field("notOptedOut") ?: return@mapNotNull null,
+                    optInDescription = field("optInDescription") ?: return@mapNotNull null,
+                    optInDescriptionWithRights = field("optInDescriptionWithRights") ?: return@mapNotNull null,
+                )
+            }.toMap()
+        }
+
+        fun forLanguage(code: String): OptOutDeviceSentences {
+            val normalized = code.lowercase(Locale.ROOT).replace('_', '-')
+            if (normalized == "en" || normalized.substringBefore('-') == "en") return FALLBACK
+            return others[normalized] ?: others[normalized.substringBefore('-')] ?: FALLBACK
+        }
+    }
+}
+
 /**
- * The app's own opt-out copy in [language]: the generated table's strings in that language, and
- * English, as `@inth/sdk-translations` words it, for the rest. Where an opt-out holds, an app
- * says "this device", not "this browser".
+ * The app's own opt-out copy in [language]: the generated table's strings and localized device
+ * opt-out sentences in that language, and English, as `@inth/sdk-translations` words it, for the
+ * rest. Where an opt-out holds, an app says "this device", not "this browser".
  */
-private fun defaultOptOutCopy(language: String): OptOutCopy = ConsentCopy.forLanguage(language).let { c -> OptOutCopy(
-    statusRequest = c.optOutStatusRequest,
-    statusSignal = c.optOutStatusSignal,
-    lockedByGpc = c.restrictedByGpc,
-    lockedByAccount = "Your account has opted out, and you can change this after signing in.",
-    action = "Opt out",
-    done = c.optOutDone,
-    notOptedOut = "You haven't opted out on this device.",
-    optInCancel = "Stay opted out",
-    optInConfirm = "Opt back in",
-    optInDescription = "Confirming ends your opt-out on this device.",
-    optInDescriptionWithRights = "Confirming ends your opt-out of {rights} on this device.",
-    optInLink = "Opt back in…",
-    optInTitle = "Opt back in?",
-    receiptAccount = c.optOutReceiptAccount,
-    receiptAccountWithRights = c.optOutReceiptAccountWithRights,
-    receiptDevice = c.optOutReceiptDevice,
-    receiptDeviceWithRights = c.optOutReceiptDeviceWithRights,
-    recordedLabel = c.optOutRecorded,
-    headingAll = "Sale and sharing of your personal information and targeted advertising",
-    headingSaleAndShare = "Sale and sharing of your personal information",
-    headingSaleAndTargetedAds = "Sale of your personal information and targeted advertising",
-    rightsAll = c.optOutRightsAll,
-    rightsSaleAndShare = c.optOutRightsSaleAndShare,
-    rightsSaleAndTargetedAds = c.optOutRightsSaleAndTargetedAds,
-    doNotSell = c.optOutTitle,
-    privacyChoices = "Your Privacy Choices",
-    californiaPrivacyChoices = "Your California Privacy Choices",
-    preferences = c.managePreferences,
-) }
+private fun defaultOptOutCopy(language: String): OptOutCopy {
+    val c = ConsentCopy.forLanguage(language)
+    val device = OptOutDeviceSentences.forLanguage(language)
+    return OptOutCopy(
+        statusRequest = c.optOutStatusRequest,
+        statusSignal = c.optOutStatusSignal,
+        lockedByGpc = c.restrictedByGpc,
+        lockedByAccount = "Your account has opted out, and you can change this after signing in.",
+        action = "Opt out",
+        done = c.optOutDone,
+        notOptedOut = device.notOptedOut,
+        optInCancel = "Stay opted out",
+        optInConfirm = "Opt back in",
+        optInDescription = device.optInDescription,
+        optInDescriptionWithRights = device.optInDescriptionWithRights,
+        optInLink = "Opt back in…",
+        optInTitle = "Opt back in?",
+        receiptAccount = c.optOutReceiptAccount,
+        receiptAccountWithRights = c.optOutReceiptAccountWithRights,
+        receiptDevice = c.optOutReceiptDevice,
+        receiptDeviceWithRights = c.optOutReceiptDeviceWithRights,
+        recordedLabel = c.optOutRecorded,
+        headingAll = "Sale and sharing of your personal information and targeted advertising",
+        headingSaleAndShare = "Sale and sharing of your personal information",
+        headingSaleAndTargetedAds = "Sale of your personal information and targeted advertising",
+        rightsAll = c.optOutRightsAll,
+        rightsSaleAndShare = c.optOutRightsSaleAndShare,
+        rightsSaleAndTargetedAds = c.optOutRightsSaleAndTargetedAds,
+        doNotSell = c.optOutTitle,
+        privacyChoices = "Your Privacy Choices",
+        californiaPrivacyChoices = "Your California Privacy Choices",
+        preferences = c.managePreferences,
+    )
+}
 
 /**
  * Reads `optOut.*` and `rights.*` copy from the served translation bundle when present, falling

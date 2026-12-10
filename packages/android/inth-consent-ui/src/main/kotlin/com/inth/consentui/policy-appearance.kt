@@ -1,9 +1,11 @@
 package com.inth.consentui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonElement
@@ -31,7 +33,7 @@ internal data class PolicyAppearance(
     /** Corner radius of the card, in dp. Web: `--inth-radius-lg`. */
     val radius: Int? = null,
 ) {
-    /** One colour scheme's five colours, each `0xRRGGBB`. [border] has no native token and is not drawn. */
+    /** One colour scheme's five colours, each `0xRRGGBB`. */
     data class Palette(val border: Int, val button: Int, val surface: Int, val text: Int, val textMuted: Int)
 
     enum class ButtonStyle(val wire: String) { FILLED("filled"), OUTLINED("outlined"), GHOST("ghost") }
@@ -116,18 +118,37 @@ internal data class PolicyActions(val accept: ActionLook, val reject: ActionLook
 internal enum class ActionRole { ACCEPT, REJECT, CUSTOMIZE, DISMISS }
 
 /**
- * What the policy changes beyond the theme's tokens: the first layer's button looks, and the button
- * and card radii where the app sets none (the stock card and its buttons are otherwise rounder than
- * [ConsentTheme.Radius] says). Every field null draws the stock look.
+ * A per-scheme policy colour (each opaque sRGB `0xRRGGBB`), leaving any scheme the policy did not
+ * specify as `null` so stock styling stays intact there.
  */
-internal data class PolicyLook(val actions: PolicyActions? = null, val buttonRadius: Dp? = null, val cardRadius: Dp? = null)
+internal data class PolicySchemeColor(val light: Int? = null, val dark: Int? = null) {
+    @Composable @ReadOnlyComposable
+    fun color(): Color? = (if (isSystemInDarkTheme()) dark else light)?.let { Color(0xFF000000L or it.toLong()) }
+}
+
+/**
+ * What the policy changes beyond the theme's tokens: the first layer's button looks, the button
+ * and card radii where the app sets none, and the palette's border colour. Every field null draws
+ * the stock look.
+ */
+internal data class PolicyLook(
+    val actions: PolicyActions? = null,
+    val buttonRadius: Dp? = null,
+    val cardRadius: Dp? = null,
+    val border: PolicySchemeColor? = null,
+)
 
 /** The policy look in scope. Set by [InthConsent]. */
 internal val LocalPolicyLook = staticCompositionLocalOf { PolicyLook() }
 
 /** [appearance]'s [PolicyLook] under this theme, the one the app passed before [resolved]. */
 internal fun ConsentTheme.policyLook(appearance: PolicyAppearance?): PolicyLook =
-    PolicyLook(appearance?.actions, policyButtonRadius(appearance), policyCardRadius(appearance))
+    PolicyLook(
+        actions = appearance?.actions,
+        buttonRadius = policyButtonRadius(appearance),
+        cardRadius = policyCardRadius(appearance),
+        border = appearance?.takeIf { it.light != null || it.dark != null }?.let { PolicySchemeColor(it.light?.border, it.dark?.border) },
+    )
 
 /**
  * This theme as the screens draw it under [appearance]: the system colours where they apply, then

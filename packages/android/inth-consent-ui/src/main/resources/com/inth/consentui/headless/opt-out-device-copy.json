@@ -1,0 +1,262 @@
+{
+	"ar": {
+		"notOptedOut": "لم تقم بإلغاء الاشتراك على هذا الجهاز.",
+		"optInDescription": "يؤدي التأكيد إلى إنهاء إلغاء الاشتراك على هذا الجهاز.",
+		"optInDescriptionWithRights": "يؤدي التأكيد إلى إنهاء إلغاء الاشتراك في {rights} على هذا الجهاز."
+	},
+	"bg": {
+		"notOptedOut": "Не сте се отказали на това устройство.",
+		"optInDescription": "Потвърждаването прекратява отказа ви на това устройство.",
+		"optInDescriptionWithRights": "Потвърждаването прекратява отказа ви от {rights} на това устройство."
+	},
+	"bn": {
+		"notOptedOut": "আপনি এই ডিভাইসে অপ্ট আউট করেননি।",
+		"optInDescription": "নিশ্চিত করলে এই ডিভাইসে আপনার অপ্ট-আউট শেষ হবে।",
+		"optInDescriptionWithRights": "নিশ্চিত করলে এই ডিভাইসে {rights} থেকে আপনার অপ্ট-আউট শেষ হবে।"
+	},
+	"cs": {
+		"notOptedOut": "V tomto zařízení jste se neodhlásili.",
+		"optInDescription": "Potvrzením ukončíte své odhlášení v tomto zařízení.",
+		"optInDescriptionWithRights": "Potvrzením ukončíte své odhlášení z {rights} v tomto zařízení."
+	},
+	"cy": {
+		"notOptedOut": "Nid ydych wedi optio allan ar y ddyfais hon.",
+		"optInDescription": "Mae cadarnhau yn dod â'ch optio allan i ben ar y ddyfais hon.",
+		"optInDescriptionWithRights": "Mae cadarnhau yn dod â'ch optio allan o {rights} i ben ar y ddyfais hon."
+	},
+	"da": {
+		"notOptedOut": "Du har ikke frameldt dig på denne enhed.",
+		"optInDescription": "Bekræftelse afslutter din framelding på denne enhed.",
+		"optInDescriptionWithRights": "Bekræftelse afslutter din framelding af {rights} på denne enhed."
+	},
+	"de": {
+		"notOptedOut": "Du bist auf diesem Gerät nicht abgemeldet.",
+		"optInDescription": "Mit der Bestätigung endet dein Widerspruch auf diesem Gerät.",
+		"optInDescriptionWithRights": "Mit der Bestätigung endet dein Widerspruch gegen {rights} auf diesem Gerät."
+	},
+	"el": {
+		"notOptedOut": "Δεν έχετε εξαιρεθεί σε αυτή τη συσκευή.",
+		"optInDescription": "Η επιβεβαίωση τερματίζει την εξαίρεσή σας σε αυτή τη συσκευή.",
+		"optInDescriptionWithRights": "Η επιβεβαίωση τερματίζει την εξαίρεσή σας από {rights} σε αυτή τη συσκευή."
+	},
+	"es": {
+		"notOptedOut": "No se ha excluido en este dispositivo.",
+		"optInDescription": "Confirmar finaliza tu exclusión en este dispositivo.",
+		"optInDescriptionWithRights": "Confirmar finaliza tu exclusión de {rights} en este dispositivo."
+	},
+	"et": {
+		"notOptedOut": "Te ei ole selles seadmes loobunud.",
+		"optInDescription": "Kinnitamine lõpetab sinu loobumise selles seadmes.",
+		"optInDescriptionWithRights": "Kinnitamine lõpetab sinu loobumise tegevustest {rights} selles seadmes."
+	},
+	"fi": {
+		"notOptedOut": "Et ole kieltäytynyt tässä laitteessa.",
+		"optInDescription": "Vahvistaminen päättää kieltäytymisesi tässä laitteessa.",
+		"optInDescriptionWithRights": "Vahvistaminen päättää kieltäytymisesi kohteesta {rights} tässä laitteessa."
+	},
+	"fr": {
+		"notOptedOut": "Vous ne vous êtes pas opposé sur cet appareil.",
+		"optInDescription": "Confirmer met fin à votre opposition sur cet appareil.",
+		"optInDescriptionWithRights": "Confirmer met fin à votre opposition concernant {rights} sur cet appareil."
+	},
+	"ga": {
+		"notOptedOut": "Níor dhiúltaigh tú ar an ngléas seo.",
+		"optInDescription": "Cuireann deimhniú deireadh le do dhiúltú ar an ngléas seo.",
+		"optInDescriptionWithRights": "Cuireann deimhniú deireadh le do dhiúltú do {rights} ar an ngléas seo."
+	},
+	"gu": {
+		"notOptedOut": "તમે આ ઉપકરણ પર ઓપ્ટ આઉટ કર્યું નથી.",
+		"optInDescription": "પુષ્ટિ કરવાથી આ ઉપકરણ પર તમારું ઑપ્ટ-આઉટ સમાપ્ત થાય છે.",
+		"optInDescriptionWithRights": "પુષ્ટિ કરવાથી આ ઉપકરણ પર {rights} માંથી તમારું ઑપ્ટ-આઉટ સમાપ્ત થાય છે."
+	},
+	"he": {
+		"notOptedOut": "לא ביטלת הסכמה במכשיר הזה.",
+		"optInDescription": "האישור מסיים את הביטול שלך במכשיר הזה.",
+		"optInDescriptionWithRights": "האישור מסיים את הביטול שלך עבור {rights} במכשיר הזה."
+	},
+	"hi": {
+		"notOptedOut": "आपने इस डिवाइस पर ऑप्ट आउट नहीं किया है।",
+		"optInDescription": "पुष्टि करने से इस डिवाइस पर आपका ऑप्ट-आउट समाप्त हो जाता है।",
+		"optInDescriptionWithRights": "पुष्टि करने से इस डिवाइस पर {rights} से आपका ऑप्ट-आउट समाप्त हो जाता है।"
+	},
+	"hr": {
+		"notOptedOut": "Niste odustali na ovom uređaju.",
+		"optInDescription": "Potvrda završava vaše isključenje na ovom uređaju.",
+		"optInDescriptionWithRights": "Potvrda završava vaše isključenje iz {rights} na ovom uređaju."
+	},
+	"ht": {
+		"notOptedOut": "Ou pa refize sou aparèy sa a.",
+		"optInDescription": "Konfime mete fen nan refi ou sou aparèy sa a.",
+		"optInDescriptionWithRights": "Konfime mete fen nan refi ou pou {rights} sou aparèy sa a."
+	},
+	"hu": {
+		"notOptedOut": "Ezen az eszközön még nem iratkozott le.",
+		"optInDescription": "A megerősítés megszünteti a letiltást ezen az eszközön.",
+		"optInDescriptionWithRights": "A megerősítés megszünteti a letiltást a következőkre ezen az eszközön: {rights}."
+	},
+	"id": {
+		"notOptedOut": "Anda belum memilih keluar di perangkat ini.",
+		"optInDescription": "Mengonfirmasi mengakhiri penolakan Anda di perangkat ini.",
+		"optInDescriptionWithRights": "Mengonfirmasi mengakhiri penolakan Anda atas {rights} di perangkat ini."
+	},
+	"is": {
+		"notOptedOut": "Þú hefur ekki afþakkað í þessu tæki.",
+		"optInDescription": "Staðfesting lýkur afskráningu þinni í þessu tæki.",
+		"optInDescriptionWithRights": "Staðfesting lýkur afskráningu þinni frá {rights} í þessu tæki."
+	},
+	"it": {
+		"notOptedOut": "Non hai esercitato la rinuncia su questo dispositivo.",
+		"optInDescription": "La conferma termina la tua esclusione su questo dispositivo.",
+		"optInDescriptionWithRights": "La conferma termina la tua esclusione da {rights} su questo dispositivo."
+	},
+	"ja": {
+		"notOptedOut": "このデバイスではオプトアウトしていません。",
+		"optInDescription": "確認すると、このデバイスでのオプトアウトが終了します。",
+		"optInDescriptionWithRights": "確認すると、このデバイスでの{rights}のオプトアウトが終了します。"
+	},
+	"kn": {
+		"notOptedOut": "ನೀವು ಈ ಸಾಧನದಲ್ಲಿ ಹೊರಗುಳಿದಿಲ್ಲ.",
+		"optInDescription": "ದೃಢೀಕರಿಸುವುದರಿಂದ ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ ಆಪ್ಟ್-ಔಟ್ ಕೊನೆಗೊಳ್ಳುತ್ತದೆ.",
+		"optInDescriptionWithRights": "ದೃಢೀಕರಿಸುವುದರಿಂದ ಈ ಸಾಧನದಲ್ಲಿ {rights} ಗಾಗಿ ನಿಮ್ಮ ಆಪ್ಟ್-ಔಟ್ ಕೊನೆಗೊಳ್ಳುತ್ತದೆ."
+	},
+	"ko": {
+		"notOptedOut": "이 기기에서 거부하지 않았습니다.",
+		"optInDescription": "확인하면 이 기기에서의 옵트아웃이 종료됩니다.",
+		"optInDescriptionWithRights": "확인하면 이 기기에서의 {rights} 옵트아웃이 종료됩니다."
+	},
+	"lb": {
+		"notOptedOut": "Dir hutt Iech op dësem Apparat net ofgemellt.",
+		"optInDescription": "Mat der Bestätegung endegt ären Widdersproch op dësem Apparat.",
+		"optInDescriptionWithRights": "Mat der Bestätegung endegt ären Widdersproch géint {rights} op dësem Apparat."
+	},
+	"lt": {
+		"notOptedOut": "Šiame įrenginyje neatsisakėte.",
+		"optInDescription": "Patvirtinimas užbaigia jūsų atsisakymą šiame įrenginyje.",
+		"optInDescriptionWithRights": "Patvirtinimas užbaigia jūsų atsisakymą nuo {rights} šiame įrenginyje."
+	},
+	"lv": {
+		"notOptedOut": "Šajā ierīcē neesat atteicies.",
+		"optInDescription": "Apstiprināšana izbeidz jūsu atteikšanos šajā ierīcē.",
+		"optInDescriptionWithRights": "Apstiprināšana izbeidz jūsu atteikšanos no {rights} šajā ierīcē."
+	},
+	"ml": {
+		"notOptedOut": "നിങ്ങൾ ഈ ഉപകരണത്തിൽ ഒഴിവാക്കിയിട്ടില്ല.",
+		"optInDescription": "സ്ഥിരീകരിക്കുന്നത് ഈ ഉപകരണത്തിലെ നിങ്ങളുടെ ഒപ്റ്റ്-ഔട്ട് അവസാനിപ്പിക്കുന്നു.",
+		"optInDescriptionWithRights": "സ്ഥിരീകരിക്കുന്നത് ഈ ഉപകരണത്തിലെ {rights} ഒപ്റ്റ്-ഔട്ട് അവസാനിപ്പിക്കുന്നു."
+	},
+	"mr": {
+		"notOptedOut": "तुम्ही या डिव्हाइसवर ऑप्ट आउट केलेले नाही.",
+		"optInDescription": "पुष्टी केल्याने या डिव्हाइसवरील तुमचे ऑप्ट-आउट समाप्त होते.",
+		"optInDescriptionWithRights": "पुष्टी केल्याने या डिव्हाइसवरील {rights} साठी तुमचे ऑप्ट-आउट समाप्त होते."
+	},
+	"ms": {
+		"notOptedOut": "Anda belum memilih keluar pada peranti ini.",
+		"optInDescription": "Mengesahkan menamatkan pilihan keluar anda pada peranti ini.",
+		"optInDescriptionWithRights": "Mengesahkan menamatkan pilihan keluar anda daripada {rights} pada peranti ini."
+	},
+	"mt": {
+		"notOptedOut": "Ma għażiltx li toħroġ fuq dan it-tagħmir.",
+		"optInDescription": "Il-konferma ttemm l-esklużjoni tiegħek fuq dan it-tagħmir.",
+		"optInDescriptionWithRights": "Il-konferma ttemm l-esklużjoni tiegħek minn {rights} fuq dan it-tagħmir."
+	},
+	"nb": {
+		"notOptedOut": "Du har ikke reservert deg på denne enheten.",
+		"optInDescription": "Bekreftelse avslutter avmeldingen din på denne enheten.",
+		"optInDescriptionWithRights": "Bekreftelse avslutter avmeldingen din fra {rights} på denne enheten."
+	},
+	"nl": {
+		"notOptedOut": "U bent op dit apparaat niet afgemeld.",
+		"optInDescription": "Bevestigen beëindigt je afmelding op dit apparaat.",
+		"optInDescriptionWithRights": "Bevestigen beëindigt je afmelding voor {rights} op dit apparaat."
+	},
+	"nn": {
+		"notOptedOut": "Du har ikkje reservert deg på denne eininga.",
+		"optInDescription": "Stadfesting avsluttar avmeldinga di på denne eininga.",
+		"optInDescriptionWithRights": "Stadfesting avsluttar avmeldinga di frå {rights} på denne eininga."
+	},
+	"pa": {
+		"notOptedOut": "ਤੁਸੀਂ ਇਸ ਡੀਵਾਈਸ ’ਤੇ ਆਪਟ ਆਊਟ ਨਹੀਂ ਕੀਤਾ ਹੈ।",
+		"optInDescription": "ਪੁਸ਼ਟੀ ਕਰਨ ਨਾਲ ਇਸ ਡੀਵਾਈਸ ’ਤੇ ਤੁਹਾਡਾ ਆਪਟ-ਆਊਟ ਖ਼ਤਮ ਹੋ ਜਾਂਦਾ ਹੈ।",
+		"optInDescriptionWithRights": "ਪੁਸ਼ਟੀ ਕਰਨ ਨਾਲ ਇਸ ਡੀਵਾਈਸ ’ਤੇ {rights} ਤੋਂ ਤੁਹਾਡਾ ਆਪਟ-ਆਊਟ ਖ਼ਤਮ ਹੋ ਜਾਂਦਾ ਹੈ।"
+	},
+	"pl": {
+		"notOptedOut": "Nie zrezygnowano na tym urządzeniu.",
+		"optInDescription": "Potwierdzenie kończy Twoją rezygnację na tym urządzeniu.",
+		"optInDescriptionWithRights": "Potwierdzenie kończy Twoją rezygnację z {rights} na tym urządzeniu."
+	},
+	"pt": {
+		"notOptedOut": "Você não recusou neste dispositivo.",
+		"optInDescription": "Confirmar encerra sua exclusão neste dispositivo.",
+		"optInDescriptionWithRights": "Confirmar encerra sua exclusão de {rights} neste dispositivo."
+	},
+	"rm": {
+		"notOptedOut": "Ti n’has betg renunzià sin quest apparat.",
+		"optInDescription": "Cun confermar finescha tia deannunzia sin quest apparat.",
+		"optInDescriptionWithRights": "Cun confermar finescha tia deannunzia da {rights} sin quest apparat."
+	},
+	"ro": {
+		"notOptedOut": "Nu ați renunțat pe acest dispozitiv.",
+		"optInDescription": "Confirmarea încheie renunțarea ta pe acest dispozitiv.",
+		"optInDescriptionWithRights": "Confirmarea încheie renunțarea ta la {rights} pe acest dispozitiv."
+	},
+	"ru": {
+		"notOptedOut": "Вы не отказались на этом устройстве.",
+		"optInDescription": "Подтверждение отменит ваш отказ на этом устройстве.",
+		"optInDescriptionWithRights": "Подтверждение отменит ваш отказ от {rights} на этом устройстве."
+	},
+	"sk": {
+		"notOptedOut": "V tomto zariadení ste sa nezahlásili na odhlásenie.",
+		"optInDescription": "Potvrdením ukončíte svoje odhlásenie v tomto zariadení.",
+		"optInDescriptionWithRights": "Potvrdením ukončíte svoje odhlásenie z {rights} v tomto zariadení."
+	},
+	"sl": {
+		"notOptedOut": "V tej napravi se niste odjavili.",
+		"optInDescription": "Potrditev konča vašo izključitev v tej napravi.",
+		"optInDescriptionWithRights": "Potrditev konča vašo izključitev iz {rights} v tej napravi."
+	},
+	"sv": {
+		"notOptedOut": "Du har inte avsagt dig på den här enheten.",
+		"optInDescription": "Bekräftelse avslutar din avanmälan på den här enheten.",
+		"optInDescriptionWithRights": "Bekräftelse avslutar din avanmälan från {rights} på den här enheten."
+	},
+	"ta": {
+		"notOptedOut": "இந்தச் சாதனத்தில் நீங்கள் விலகவில்லை.",
+		"optInDescription": "உறுதிப்படுத்துவது இந்தச் சாதனத்தில் உங்கள் விலகலை முடிவுக்குக் கொண்டுவரும்.",
+		"optInDescriptionWithRights": "உறுதிப்படுத்துவது இந்தச் சாதனத்தில் {rights} இலிருந்து உங்கள் விலகலை முடிவுக்குக் கொண்டுவரும்."
+	},
+	"te": {
+		"notOptedOut": "మీరు ఈ పరికరంలో వైదొలగలేదు.",
+		"optInDescription": "నిర్ధారించడం ఈ పరికరంలో మీ ఆప్ట్-అవుట్‌ను ముగిస్తుంది.",
+		"optInDescriptionWithRights": "నిర్ధారించడం ఈ పరికరంలో {rights} నుండి మీ ఆప్ట్-అవుట్‌ను ముగిస్తుంది."
+	},
+	"th": {
+		"notOptedOut": "คุณยังไม่ได้เลือกไม่รับในอุปกรณ์นี้",
+		"optInDescription": "การยืนยันจะสิ้นสุดการเลือกไม่รับของคุณบนอุปกรณ์นี้",
+		"optInDescriptionWithRights": "การยืนยันจะสิ้นสุดการเลือกไม่รับ{rights}ของคุณบนอุปกรณ์นี้"
+	},
+	"tr": {
+		"notOptedOut": "Bu cihazda vazgeçmediniz.",
+		"optInDescription": "Onaylamak bu cihazdaki devre dışı bırakma tercihinizi sonlandırır.",
+		"optInDescriptionWithRights": "Onaylamak bu cihazdaki {rights} için devre dışı bırakma tercihinizi sonlandırır."
+	},
+	"ur": {
+		"notOptedOut": "آپ نے اس ڈیوائس پر آپٹ آؤٹ نہیں کیا ہے۔",
+		"optInDescription": "تصدیق کرنے سے اس ڈیوائس پر آپ کا آپٹ آؤٹ ختم ہو جاتا ہے۔",
+		"optInDescriptionWithRights": "تصدیق کرنے سے اس ڈیوائس پر {rights} سے آپ کا آپٹ آؤٹ ختم ہو جاتا ہے۔"
+	},
+	"vi": {
+		"notOptedOut": "Bạn chưa từ chối trên thiết bị này.",
+		"optInDescription": "Xác nhận sẽ kết thúc lựa chọn từ chối của bạn trên thiết bị này.",
+		"optInDescriptionWithRights": "Xác nhận sẽ kết thúc lựa chọn từ chối {rights} của bạn trên thiết bị này."
+	},
+	"yi": {
+		"notOptedOut": "איר האָט זיך נישט אָפּגעזאָגט אױף דעם מכשיר.",
+		"optInDescription": "באַשטעטיקן ענדיקט דײַן אָפּזאָג אױף דעם מכשיר.",
+		"optInDescriptionWithRights": "באַשטעטיקן ענדיקט דײַן אָפּזאָג פֿון {rights} אױף דעם מכשיר."
+	},
+	"zh": {
+		"notOptedOut": "您尚未在此设备中选择退出。",
+		"optInDescription": "确认后将结束您在此设备上的退出状态。",
+		"optInDescriptionWithRights": "确认后将结束您在此设备上对{rights}的退出状态。"
+	}
+}
