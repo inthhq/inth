@@ -6,6 +6,8 @@ group: frameworks
 
 Render `ConsentBanner` once inside `InthProvider` so visitors see the right prompt in the initial server HTML, and so footer links can reopen it in settings.
 
+<SdkDemo name="banner" />
+
 ## Render the banner
 
 The [quickstart](/docs/frameworks/tanstack-start/quickstart#resolve-consent-in-the-root-route) mounts `ConsentBanner` in `src/routes/__root.tsx`. With an awaited root loader, the banner ships in the first HTML for visitors who owe a choice.
