@@ -1,6 +1,6 @@
 ---
 packages:
-  "group:sdk": minor
+  "group:sdk": patch
 ---
 
 ### Check consent at server first paint with `has()`
