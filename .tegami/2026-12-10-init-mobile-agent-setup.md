@@ -1,6 +1,6 @@
 ---
 packages:
-  "group:inth": minor
+  "group:inth": patch
 ---
 
 ### Support mobile apps in `inth init` and remove `inth mobile setup`
