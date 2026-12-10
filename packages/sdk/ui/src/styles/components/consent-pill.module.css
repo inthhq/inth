@@ -231,7 +231,7 @@
 		}
 	}
 
-	@media (pointer: coarse) {
+	@media (pointer: coarse) and (max-width: 640px) {
 		.root.root .actions > :not(.actionGroup),
 		.root.root .actions > .actionGroup > * {
 			min-height: 44px;

@@ -336,9 +336,11 @@
 		}
 	}
 
-	/* `.root.root` ties the collapsed bar's 32px rule and comes later, so a
-	   phone and a touch screen still get their taller buttons. */
-	@media (pointer: coarse) {
+	/* A touch phone gets 44px buttons. `.root.root` ties the collapsed
+	   bar's 32px rule and comes later. Wider touch screens, such as a
+	   tablet or a touch laptop, keep the 32px one-line bar, as the card
+	   keeps its 44px footer to phones. */
+	@media (pointer: coarse) and (max-width: 640px) {
 		.root.root .actions > :not(.actionGroup),
 		.root.root .actions > .actionGroup > * {
 			min-height: 44px;
