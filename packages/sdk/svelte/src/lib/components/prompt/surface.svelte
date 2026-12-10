@@ -219,6 +219,7 @@
 	const phoneLayout = usePhoneLayout();
 	const uid = $props.id();
 	const ids = {
+		description: `inth-banner-${uid}-description`,
 		panel: `inth-banner-${uid}-panel`,
 		prefix: `inth-banner-${uid}`,
 		title: `inth-banner-${uid}-title`,
@@ -739,6 +740,13 @@
 		}
 		return bannerText('body');
 	});
+	// A blocking dialog reads its body as its description when it opens; an
+	// empty body leaves the dialog with its name alone.
+	const describedBy = $derived(
+		layout.blocking && (bodyText ?? '').trim() !== ''
+			? ids.description
+			: undefined
+	);
 	const titleLang = $derived(asSettings ? undefined : bannerLang('title'));
 	const bodyLang = $derived(asSettings ? undefined : bannerLang('body'));
 	const bodyCarrier = $derived(
@@ -1456,6 +1464,7 @@
 			role={layout.blocking ? 'dialog' : undefined}
 			aria-modal={layout.blocking ? true : undefined}
 			aria-labelledby={layout.blocking ? ids.title : undefined}
+			aria-describedby={describedBy}
 			data-testid="consent-banner-shell"
 		>
 			{#if !allInOne}
@@ -1484,6 +1493,7 @@
 						<p
 							class={barDescriptionPart.class}
 							style={barDescriptionPart.style}
+							id={ids.description}
 							data-inth-carrier={bodyCarrier}
 							data-testid="consent-banner-description"
 							{...langAttributes(bodyLang)}
@@ -1526,6 +1536,7 @@
 						<p
 							class={descriptionPart.class}
 							style={descriptionPart.style}
+							id={ids.description}
 							data-inth-carrier={bodyCarrier}
 							data-testid="consent-banner-description"
 							{...langAttributes(bodyLang)}

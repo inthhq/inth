@@ -771,6 +771,7 @@ export const mountSessionUI = function mountSessionUI(
 		shell: { current: null } as PartRef,
 	};
 	const ids = {
+		description: 'inth-sess-b-description',
 		panel: 'inth-sess-b-panel',
 		prefix: 'inth-sess-b',
 		title: 'inth-sess-b-title',

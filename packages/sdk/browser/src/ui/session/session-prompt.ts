@@ -86,7 +86,7 @@ export interface SessionBannerParams {
 	/** The host's legal links, and which the banner shows. */
 	legalLinks: LegalLinks | undefined;
 	legalKeys: readonly (keyof LegalLinks)[] | null;
-	ids: { title: string; panel: string; prefix: string };
+	ids: { description: string; title: string; panel: string; prefix: string };
 	refs: {
 		shell: PartRef;
 		card: PartRef;
@@ -380,6 +380,7 @@ export const buildSessionBanner = function buildSessionBanner(
 				barCollapsed ? styles.text : surfaceStyles.description
 			),
 			'data-testid': 'consent-banner-description',
+			id: ids.description,
 			...langOf(reopened ? null : (shown?.body ?? null), text.language),
 		},
 		descText,
@@ -563,6 +564,9 @@ export const buildSessionBanner = function buildSessionBanner(
 			el(
 				'div',
 				{
+					// A blocking dialog reads its body as its description when it opens.
+					'aria-describedby':
+						blocking && descText.trim() !== '' ? ids.description : undefined,
 					'aria-labelledby': blocking ? ids.title : undefined,
 					'aria-modal': blocking ? 'true' : undefined,
 					class: cx(noStyle, surfaceStyles.shell, styles.shell),

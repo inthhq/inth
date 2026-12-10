@@ -393,6 +393,7 @@ const SurfaceContent = ({
 	const pendingExpandFocus = useRef(false);
 	const id = useId().replace(/:/gu, '');
 	const ids = {
+		description: `inth-banner-${id}-description`,
 		panel: `inth-banner-${id}-panel`,
 		title: `inth-banner-${id}-title`,
 	};
@@ -1154,12 +1155,17 @@ const SurfaceContent = ({
 	if (asSettings && envelope) {
 		shownTitle = envelope.slots['dialog.title'];
 	}
-	const shownDescription = (): ReactNode => {
-		if (asSettings && envelope) {
-			return !settingsEU && rightLocked ? null : envelope.slots['dialog.intro'];
-		}
-		return descriptionText ? descriptionText.content : '';
-	};
+	let shownDescription: string = descriptionText ? descriptionText.content : '';
+	if (asSettings && envelope) {
+		shownDescription =
+			!settingsEU && rightLocked ? '' : envelope.slots['dialog.intro'];
+	}
+	// A blocking dialog reads its body as its description when it opens; an
+	// empty body leaves the dialog with its name alone.
+	const describedBy =
+		layout.blocking && shownDescription.trim() !== ''
+			? ids.description
+			: undefined;
 	const descriptionProps =
 		envelope && !asSettings
 			? {
@@ -1287,10 +1293,11 @@ const SurfaceContent = ({
 							baseClassName: presentation.text,
 							noStyle,
 						})}
+						id={ids.description}
 						data-testid="consent-banner-description"
 						{...descriptionProps}
 					>
-						{shownDescription()}
+						{shownDescription}
 						<InlineLegalLinks
 							links={barLinks}
 							context="banner"
@@ -1342,10 +1349,11 @@ const SurfaceContent = ({
 							baseClassName: surfaceStyles.description,
 							noStyle,
 						})}
+						id={ids.description}
 						data-testid="consent-banner-description"
 						{...descriptionProps}
 					>
-						{shownDescription()}
+						{shownDescription}
 						<InlineLegalLinks
 							links={links}
 							context="banner"
@@ -1456,6 +1464,7 @@ const SurfaceContent = ({
 						role={layout.blocking ? 'dialog' : undefined}
 						aria-modal={layout.blocking ? true : undefined}
 						aria-labelledby={layout.blocking ? ids.title : undefined}
+						aria-describedby={describedBy}
 						data-testid="consent-banner-shell"
 					>
 						{allInOne ? null : tag}

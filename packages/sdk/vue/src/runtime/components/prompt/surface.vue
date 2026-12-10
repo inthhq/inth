@@ -119,6 +119,7 @@ const phone = usePhoneLayout();
 const mounted = useMounted();
 const id = useId().replace(/:/gu, '');
 const ids = {
+	description: `inth-banner-${id}-description`,
 	panel: `inth-banner-${id}-panel`,
 	prefix: `inth-banner-${id}`,
 	title: `inth-banner-${id}-title`,
@@ -642,6 +643,13 @@ const bodyText = computed(() => {
 	}
 	return sessionBody.value?.content ?? '';
 });
+// A blocking dialog reads its body as its description when it opens; an
+// empty body leaves the dialog with its name alone.
+const describedBy = computed(() =>
+	layout.value.blocking && bodyText.value.trim() !== ''
+		? ids.description
+		: undefined
+);
 const sessionTextAttrs = (which: 'title' | 'body') => {
 	const shown = which === 'title' ? sessionTitle.value : sessionBody.value;
 	return shown?.lang ? { dir: shown.dir, lang: shown.lang } : {};
@@ -1088,6 +1096,7 @@ watch(
 				:role="layout.blocking ? 'dialog' : undefined"
 				:aria-modal="layout.blocking ? true : undefined"
 				:aria-labelledby="layout.blocking ? ids.title : undefined"
+				:aria-describedby="describedBy"
 				data-testid="consent-banner-shell"
 			>
 				<BannerTag
@@ -1131,6 +1140,7 @@ watch(
 									),
 									...descriptionAttrs,
 								}"
+								:id="ids.description"
 								:ref="descriptionRef"
 								data-testid="consent-banner-description"
 							>
@@ -1201,6 +1211,7 @@ watch(
 									),
 									...descriptionAttrs,
 								}"
+								:id="ids.description"
 								:ref="descriptionRef"
 								data-testid="consent-banner-description"
 							>

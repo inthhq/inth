@@ -242,10 +242,26 @@ const renderFooterGroupsHtml = (
 		.join('');
 };
 
+/** The first layer's body text, as the description `<p>` shows it. */
+const staticBodyText = (state: SurfaceState): string =>
+	state.banner?.body?.text ?? state.description ?? '';
+
+/**
+ * A blocking dialog reads its body as its description when it opens; an
+ * empty body leaves the dialog with its name alone.
+ */
+const describedByFor = (
+	state: SurfaceState,
+	blocking: boolean,
+	descriptionId: string
+): string | undefined =>
+	blocking && staticBodyText(state).trim() !== '' ? descriptionId : undefined;
+
 const renderCardBodyHtml = (input: {
 	barCollapsed: boolean;
 	classNames: StaticBannerClassNames;
 	closeButtonHtml: string;
+	descriptionId: string;
 	legalLinksHtml: string;
 	panelId: string;
 	presentation: Readonly<Record<string, string>>;
@@ -256,6 +272,7 @@ const renderCardBodyHtml = (input: {
 		barCollapsed,
 		classNames,
 		closeButtonHtml,
+		descriptionId,
 		legalLinksHtml,
 		panelId,
 		presentation,
@@ -266,7 +283,7 @@ const renderCardBodyHtml = (input: {
 	const { expand, surface } = classNames;
 	const surfaceLang = state.text.language;
 	const titleText = shown?.title?.text ?? state.title ?? '';
-	const bodyText = shown?.body?.text ?? state.description ?? '';
+	const bodyText = staticBodyText(state);
 	const titleLang = shown?.title?.lang;
 	const bodyLang = shown?.body?.lang;
 	const carrier = shown?.body ? 'firstLayer' : undefined;
@@ -295,6 +312,7 @@ const renderCardBodyHtml = (input: {
 				class: presentation.text,
 				'data-inth-carrier': carrier,
 				'data-testid': 'consent-banner-description',
+				id: descriptionId,
 				...langAttrs(bodyLang, surfaceLang),
 			}
 		)}>${escapeHtml(bodyText)}${legalLinksHtml}</p><div${attrs({
@@ -315,6 +333,7 @@ const renderCardBodyHtml = (input: {
 		class: surface.description,
 		'data-inth-carrier': carrier,
 		'data-testid': 'consent-banner-description',
+		id: descriptionId,
 		...langAttrs(bodyLang, surfaceLang),
 	})}>${escapeHtml(bodyText)}${legalLinksHtml}</p>${closeButtonHtml}</div><div${attrs(
 		{
@@ -367,6 +386,7 @@ export const renderStaticBannerHtmlFromFirstPaint =
 		const barCollapsed = desktop.type === 'banner' || desktop.type === 'pill';
 		const close = panelClose(state);
 		const titleId = 'inth-banner-static-title';
+		const descriptionId = 'inth-banner-static-description';
 		const panelId = 'inth-banner-static-panel';
 		const closeButtonHtml = close
 			? `<button${attrs({
@@ -385,6 +405,7 @@ export const renderStaticBannerHtmlFromFirstPaint =
 			barCollapsed,
 			classNames,
 			closeButtonHtml,
+			descriptionId,
 			legalLinksHtml: renderLegalLinksHtml(
 				state,
 				classNames,
@@ -421,6 +442,11 @@ export const renderStaticBannerHtmlFromFirstPaint =
 			dir: state.text.dir,
 			lang: state.text.language,
 		})}>${overlayHtml}<div${attrs({
+			'aria-describedby': describedByFor(
+				state,
+				desktop.blocking,
+				descriptionId
+			),
 			'aria-labelledby': desktop.blocking ? titleId : undefined,
 			'aria-modal': desktop.blocking ? 'true' : undefined,
 			class: cx(surface.shell, presentation.shell),
