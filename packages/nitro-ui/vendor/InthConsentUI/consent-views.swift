@@ -764,8 +764,8 @@ private struct EnvelopeParts {
     }
 
     /// First-layer footer actions: a notice places Customize as a text link beside OK (stacking
-    /// at accessibility text sizes or narrow widths), matching web, RN and NitroUI; a choice keeps
-    /// Customize leading above Reject all beside Accept all.
+    /// at accessibility text sizes or narrow widths), matching web, RN and NitroUI; a choice puts
+    /// Reject all beside Accept all with Customize below them, as the web banner does on a phone.
     @ViewBuilder func firstLayerActions(
         _ layer: ConsentEnvelopeScreen.FirstLayer?,
         surface: ActionSurface,
@@ -787,10 +787,10 @@ private struct EnvelopeParts {
                 ForEach(layer?.decisions ?? []) { action($0, settings: false, on: surface) }
             }
         } else {
-            ForEach(layer?.lead ?? []) { action($0, settings: false, on: surface) }
             EqualDecisionLayout(spacing: spacing, stacked: stacked) {
                 ForEach(layer?.decisions ?? []) { action($0, settings: false, on: surface) }
             }
+            ForEach(layer?.lead ?? []) { action($0, settings: false, on: surface) }
         }
     }
 
@@ -976,7 +976,7 @@ private struct FirstLayer: View {
 
     /// A contract-2 choice on a full page: the brand, the title and text from the session's
     /// wording, the first layer's switches and links under them, and the sticky footer with
-    /// Customize over Reject all beside Accept all. The close button sits at the top end when the
+    /// Reject all beside Accept all over Customize. The close button sits at the top end when the
     /// policy does not block the app (``ConsentEnvelopeScreen/firstLayerClose``).
     @ViewBuilder private func envelopeLayer(_ parts: EnvelopeParts) -> some View {
         let session = parts.session
@@ -1051,7 +1051,7 @@ private struct FirstLayer: View {
         .onAppear { titleFocused = true }
     }
 
-    /// Customize, outlined, over Reject all beside Accept all at equal weight (or Customize as a
+    /// Reject all beside Accept all at equal weight over Customize, outlined (or Customize as a
     /// text link beside OK on a notice). The Consent-by pill sits directly above the footer.
     @ViewBuilder private func envelopeFooter(_ parts: EnvelopeParts, chrome: FirstLayerChrome) -> some View {
         let session = parts.session
@@ -1228,7 +1228,7 @@ private struct FirstLayerCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The page's footer: Customize outlined, then Reject all beside Accept all; on a notice,
+    /// The page's footer: Reject all beside Accept all, then Customize outlined; on a notice,
     /// Customize as a text link beside OK.
     @ViewBuilder private func footer(_ parts: EnvelopeParts) -> some View {
         let session = parts.session

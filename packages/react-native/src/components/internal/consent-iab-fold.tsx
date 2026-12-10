@@ -224,7 +224,7 @@ interface FoldedIabLayerProps {
 
 /**
  * The folded first layer: what the partners do, how many there are, and
- * Customize above the equal-weight decisions.
+ * the equal-weight decisions with Customize below them.
  */
 const FoldedIabLayer = ({
 	busy,
@@ -283,6 +283,7 @@ const FoldedIabLayer = ({
 			</ConsentSurfaceBody>
 			<ConsentSurfaceFooter>
 				{failure}
+				{decisions}
 				<ConsentButton
 					disabled={busy}
 					label={copy.customize}
@@ -292,7 +293,6 @@ const FoldedIabLayer = ({
 					parts={parts}
 					testID="inth.first-layer.customize"
 				/>
-				{decisions}
 			</ConsentSurfaceFooter>
 		</>
 	);

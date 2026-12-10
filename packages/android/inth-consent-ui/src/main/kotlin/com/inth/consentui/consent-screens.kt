@@ -648,13 +648,13 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
                 ConsentButton(p.iabCopy.appTryAgain, "$prefix.retry", !p.pending, ButtonVariant.QUIET, settings = !first) { p.refresh() }
             }
         } else {
-            // As on the web banner: Customize leads on its own, then Reject and Accept at equal weight.
-            if (first) ConsentButton(if (p.iab) p.iabCopy.commonCustomize else p.copy.customize, "inth.first-layer.customize", !p.pending, ButtonVariant.QUIET,
-                role = ActionRole.CUSTOMIZE) { p.customize() }
+            // As on the web banner on a phone: Reject and Accept at equal weight, then Customize on its own below.
             EqualDecisions {
                 decision(rejectAll, ConsentPresenter.Action.REJECT)
                 decision(acceptAll, ConsentPresenter.Action.ACCEPT)
             }
+            if (first) ConsentButton(if (p.iab) p.iabCopy.commonCustomize else p.copy.customize, "inth.first-layer.customize", !p.pending, ButtonVariant.QUIET,
+                role = ActionRole.CUSTOMIZE) { p.customize() }
             if (!first && part == DecisionPart.ALL && !saveAtTop) decision(save, ConsentPresenter.Action.SAVE)
         }
     }
@@ -738,8 +738,8 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
 
 /**
  * The first choice, a full page under every policy: brand, headline, one sentence (in IAB mode, the
- * full IAB disclosure), the first layer's switches and links, then the pinned decisions: Customize on
- * its own row, then Reject and Accept at equal weight. The Consent-by tag floats just above them at
+ * full IAB disclosure), the first layer's switches and links, then the pinned decisions: Reject and
+ * Accept at equal weight, then Customize on its own row. The Consent-by tag floats just above them at
  * the end, and a policy that does not block the app gives the page a × at its top end.
  */
 @Composable private fun FirstLayerScreen(p: ConsentPresenter, policyUrl: String, partners: () -> Unit) {
@@ -2191,17 +2191,14 @@ private fun draftDecision(p: ConsentPresenter, control: ConsentEnvelopeScreen.Co
     return false
 }
 
-/** The settings link (Customize) on its own row, as the outlined quiet button, then reject beside accept at equal weight. */
+/** Reject beside accept at equal weight, then the settings link (Customize) on its own row below, as the outlined quiet button. */
 @Composable private fun EnvelopeFirstLayerActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
     val screen = session.screen
     val actions = screen.firstLayer?.actions.orEmpty()
     val enabled = !session.busy && !p.pending
     EnvelopeFailure(session)
     if (!TcfDraftStatus(p, screen, first = true)) return
-    // Customize is the quiet button, as on the web; Reject and Accept keep equal weight.
-    actions.filter { it.kind == "settings-link" }.forEach { action ->
-        ConsentButton(screen.label(action), "inth.first-layer.customize", enabled, ButtonVariant.QUIET, role = ActionRole.CUSTOMIZE) { session.openSettings() }
-    }
+    // Reject and Accept keep equal weight; Customize is the quiet button below them, as on the web on a phone.
     EqualDecisions {
         actions.filter { it.kind != "settings-link" }.forEach { action ->
             val decision = draftDecision(p, action)
@@ -2210,6 +2207,9 @@ private fun draftDecision(p: ConsentPresenter, control: ConsentEnvelopeScreen.Co
                 if (decision != null) p.commit(decision) else session.press(action, ConsentEnvelopeSource.BANNER)
             }
         }
+    }
+    actions.filter { it.kind == "settings-link" }.forEach { action ->
+        ConsentButton(screen.label(action), "inth.first-layer.customize", enabled, ButtonVariant.QUIET, role = ActionRole.CUSTOMIZE) { session.openSettings() }
     }
 }
 
