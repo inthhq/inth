@@ -5,7 +5,10 @@
  * @packageDocumentation
  */
 
+import { resolveIABConsentStorageDays } from '@inth/sdk-core/iab-support';
 import { IAB_STORAGE_KEYS } from '@inth/sdk-schema/types';
+
+const resolveCookieMaxAgeDays = resolveIABConsentStorageDays;
 
 const setCookie = function setCookie(
 	name: string,
@@ -78,7 +81,8 @@ export const clearStoredTCString = function clearStoredTCString(
  */
 export const syncStoredAdditionalConsent = function syncStoredAdditionalConsent(
 	tcString: string,
-	addtlConsent: string | undefined
+	addtlConsent: string | undefined,
+	maxAgeDays?: number
 ): void {
 	try {
 		if (
@@ -90,7 +94,7 @@ export const syncStoredAdditionalConsent = function syncStoredAdditionalConsent(
 			setCookie(
 				IAB_STORAGE_KEYS.additionalConsent,
 				addtlConsent ?? '',
-				addtlConsent ? 395 : 0
+				addtlConsent ? resolveCookieMaxAgeDays(maxAgeDays) : 0
 			);
 		}
 	} catch {
@@ -148,14 +152,17 @@ export const readStoredTCString = function readStoredTCString(): string | null {
  */
 export const writeStoredTCString = function writeStoredTCString(
 	tcString: string,
-	additional: string | undefined
+	additional: string | undefined,
+	maxAgeDays?: number
 ): void {
-	// Save to cookie (per TCF spec, 13 month expiry)
-	setCookie(IAB_STORAGE_KEYS.tcString, tcString, 395);
+	const days = resolveCookieMaxAgeDays(maxAgeDays);
+	// Cap the cookie at the policy's consent period, falling back to 395 days
+	// when no consentMax is configured.
+	setCookie(IAB_STORAGE_KEYS.tcString, tcString, days);
 	// The AC string is stored beside its TC string, or removed so an
 	// older one is never read with the new TC string.
 	if (additional) {
-		setCookie(IAB_STORAGE_KEYS.additionalConsent, additional, 395);
+		setCookie(IAB_STORAGE_KEYS.additionalConsent, additional, days);
 	} else {
 		setCookie(IAB_STORAGE_KEYS.additionalConsent, '', 0);
 	}

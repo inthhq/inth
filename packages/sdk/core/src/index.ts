@@ -46,6 +46,9 @@ export { contractTwoHas, sessionHas } from './session/contract-two-gates';
 export type { HasTarget, LegacyCondition } from './session/has';
 
 export {
+	DEFAULT_IAB_CONSENT_STORAGE_DAYS,
+	formatIABConsentStorage,
+	resolveIABConsentStorageDays,
 	resolveIABBannerCopy,
 	resolveIABBannerSummary,
 	IAB_BANNER_MAX_DISPLAY_ITEMS,

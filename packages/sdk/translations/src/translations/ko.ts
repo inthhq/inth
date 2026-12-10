@@ -116,7 +116,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'동의 설정은 "euconsent-v2"라는 이름의 쿠키에 13개월 동안 저장됩니다. 설정을 변경하면 저장 기간이 갱신될 수 있습니다.',
+					'동의 설정은 "euconsent-v2"라는 이름의 쿠키에 {days}일 동안 저장됩니다. 설정을 변경하면 저장 기간이 갱신될 수 있습니다.',
 			},
 			purposeItem: {
 				examples: '예시',

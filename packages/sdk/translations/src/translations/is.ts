@@ -114,7 +114,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Samþykkisstillingar eru geymdar í vafraköku sem heitir "euconsent-v2" í 13 mánuði. Geymslutíminn kann að endurnýjast þegar þú uppfærir stillingar þínar.',
+					'Samþykkisstillingar eru geymdar í vafraköku sem heitir "euconsent-v2" í {days} daga. Geymslutíminn kann að endurnýjast þegar þú uppfærir stillingar þínar.',
 			},
 			purposeItem: {
 				examples: 'Dæmi',

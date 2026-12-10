@@ -396,6 +396,10 @@ export interface SnapshotPolicy {
 	readonly adapters?: readonly SnapshotAdapter[];
 	/** Fallback visual tokens from the resolved policy, when any. */
 	readonly appearance?: SnapshotPolicyAppearance;
+	/** Policy settings surfaced for storage-duration disclosure before live IAB sync. */
+	readonly settings?: {
+		readonly consentMax?: readonly string[];
+	};
 	readonly operations: readonly {
 		readonly key: string;
 		readonly service: string | null;
@@ -589,6 +593,11 @@ export interface KernelIABState {
 	 * the confirmed `authority`, not these.
 	 */
 	publisherRestrictions?: PublisherRestriction[];
+	/**
+	 * Whole days rounded up from the active policy's `consentMax`, or
+	 * `undefined` when the policy sets no maximum consent duration.
+	 */
+	consentMaxDays?: number;
 }
 
 /**

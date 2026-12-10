@@ -486,8 +486,12 @@ export const createCMPApi = function createCMPApi(
 			return null;
 		},
 
-		saveToStorage: (newTcString: string) => {
-			writeStoredTCString(newTcString, addtlConsentFor(newTcString));
+		saveToStorage: (newTcString: string, maxAgeDays?: number) => {
+			writeStoredTCString(
+				newTcString,
+				addtlConsentFor(newTcString),
+				maxAgeDays ?? config.getMaxAgeDays?.() ?? config.maxAgeDays
+			);
 		},
 
 		setDisplayStatus: (status: DisplayStatus) => {

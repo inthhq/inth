@@ -8,6 +8,9 @@
  */
 
 export {
+	DEFAULT_IAB_CONSENT_STORAGE_DAYS,
+	formatIABConsentStorage,
+	resolveIABConsentStorageDays,
 	IAB_BANNER_MAX_DISPLAY_ITEMS,
 	resolveIABBannerSummary,
 } from '@inth/sdk-core/iab-support';

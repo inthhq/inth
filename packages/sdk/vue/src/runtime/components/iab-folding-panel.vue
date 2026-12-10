@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
 	applyPublisherRestrictionsToGVL,
+	formatIABConsentStorage,
 	resolveIABDialogDisplayModel,
 } from '@inth/sdk/iab/headless';
 import type {
@@ -60,6 +61,12 @@ const publisherRestrictions = computed(
 const adTechProviders = computed(() => iabState.value?.adTechProviders);
 const adTechProviderConsents = computed(
 	() => iabState.value?.adTechProviderConsents
+);
+const consentStorage = computed(() =>
+	formatIABConsentStorage(
+		iabT.value.preferenceCenter.footer?.consentStorage,
+		iabState.value?.consentMaxDays
+	)
 );
 
 const isLoading = computed(() => !gvl.value);
@@ -416,10 +423,10 @@ const handleTabKeyDown = function handleTabKeyDown(
 			</section>
 
 			<p
-				v-if="iabT.preferenceCenter.footer.consentStorage"
+				v-if="consentStorage"
 				:class="iabStyles.consentNotice"
 			>
-				{{ iabT.preferenceCenter.footer.consentStorage }}
+				{{ consentStorage }}
 			</p>
 		</div>
 

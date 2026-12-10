@@ -21,9 +21,12 @@ export {
 	isLegitimateInterestAllowed,
 } from './libs/effective-vendor-list.model';
 export {
+	DEFAULT_IAB_CONSENT_STORAGE_DAYS,
+	formatIABConsentStorage,
 	IAB_BANNER_MAX_DISPLAY_ITEMS,
 	resolveIABBannerCopy,
 	resolveIABBannerSummary,
+	resolveIABConsentStorageDays,
 } from './libs/iab-banner-summary';
 export type {
 	IABBannerCopy,

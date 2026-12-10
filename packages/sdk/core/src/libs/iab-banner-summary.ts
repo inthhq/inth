@@ -258,3 +258,53 @@ export const resolveIABBannerCopy = function resolveIABBannerCopy(
 		partnersLink,
 	};
 };
+
+/**
+ * Default cookie lifetime in days for `euconsent-v2` when the active policy
+ * sets no `consentMax`.
+ */
+export const DEFAULT_IAB_CONSENT_STORAGE_DAYS = 395;
+
+/**
+ * Resolves the effective IAB storage lifetime in whole days used by both the
+ * preference-center disclosure and the `euconsent-v2` / `addtl_consent` cookie
+ * writers: rounds up non-negative policy values capped at
+ * {@link DEFAULT_IAB_CONSENT_STORAGE_DAYS}, falling back to
+ * {@link DEFAULT_IAB_CONSENT_STORAGE_DAYS} when unset or invalid.
+ *
+ * @public
+ */
+export const resolveIABConsentStorageDays =
+	function resolveIABConsentStorageDays(consentMaxDays?: number): number {
+		if (
+			consentMaxDays !== undefined &&
+			Number.isFinite(consentMaxDays) &&
+			consentMaxDays >= 0
+		) {
+			return Math.min(
+				DEFAULT_IAB_CONSENT_STORAGE_DAYS,
+				Math.ceil(consentMaxDays)
+			);
+		}
+		return DEFAULT_IAB_CONSENT_STORAGE_DAYS;
+	};
+
+/**
+ * Formats the IAB preference-center footer storage disclosure, filling `{days}`
+ * from the active policy's `consentMax` in whole days (using the same cap and
+ * {@link DEFAULT_IAB_CONSENT_STORAGE_DAYS} fallback as cookie persistence).
+ *
+ * @public
+ */
+export const formatIABConsentStorage = function formatIABConsentStorage(
+	template: string | undefined,
+	consentMaxDays?: number
+): string | undefined {
+	if (!template) {
+		return undefined;
+	}
+	return template.replace(
+		'{days}',
+		String(resolveIABConsentStorageDays(consentMaxDays))
+	);
+};

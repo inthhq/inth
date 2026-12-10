@@ -116,7 +116,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Las preferenzas da consentiment vegnan memorisadas en in cookie numnà "euconsent-v2" per 13 mais. La durada da memorisaziun po vegnir renovada, cur che vus actualisais vossas preferenzas.',
+					'Las preferenzas da consentiment vegnan memorisadas en in cookie numnà "euconsent-v2" per {days} dis. La durada da memorisaziun po vegnir renovada, cur che vus actualisais vossas preferenzas.',
 			},
 			purposeItem: {
 				examples: 'Exempels',

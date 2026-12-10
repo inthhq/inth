@@ -8,6 +8,7 @@
 	 */
 	import {
 		applyPublisherRestrictionsToGVL,
+		formatIABConsentStorage,
 		isLegitimateInterestAllowed,
 		resolveIABDialogDisplayModel,
 	} from '@inth/sdk/iab/headless';
@@ -364,9 +365,13 @@
 					</section>
 				{/if}
 
-				{#if iabT.preferenceCenter.footer?.consentStorage}
+				{@const consentStorage = formatIABConsentStorage(
+					iabT.preferenceCenter.footer?.consentStorage,
+					iabState.consentMaxDays
+				)}
+				{#if consentStorage}
 					<p class={cx(noStyle, iabStyles.consentNotice)}>
-						{iabT.preferenceCenter.footer.consentStorage}
+						{consentStorage}
 					</p>
 				{/if}
 			{/if}

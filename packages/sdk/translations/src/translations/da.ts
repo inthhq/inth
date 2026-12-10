@@ -114,7 +114,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Samtykkepræferencer gemmes i en cookie med navnet "euconsent-v2" i 13 måneder. Opbevaringsperioden kan blive fornyet, når du opdaterer dine præferencer.',
+					'Samtykkepræferencer gemmes i en cookie med navnet "euconsent-v2" i {days} dage. Opbevaringsperioden kan blive fornyet, når du opdaterer dine præferencer.',
 			},
 			purposeItem: {
 				examples: 'Eksempler',

@@ -116,7 +116,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Predvoľby súhlasu sú uložené v cookie s názvom "euconsent-v2" po dobu 13 mesiacov. Doba uloženia sa môže obnoviť, keď aktualizujete svoje predvoľby.',
+					'Predvoľby súhlasu sú uložené v cookie s názvom "euconsent-v2" po dobu {days} dní. Doba uloženia sa môže obnoviť, keď aktualizujete svoje predvoľby.',
 			},
 			purposeItem: {
 				examples: 'Príklady',

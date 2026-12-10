@@ -1,5 +1,6 @@
 import {
 	applyPublisherRestrictionsToGVL,
+	formatIABConsentStorage,
 	mapCustomVendor,
 	mapGvlVendor,
 	resolveIABDialogDisplayModel,
@@ -96,6 +97,11 @@ const PurposesTab: Component<{
 	const featuresTitle = () => copy().features?.title ?? 'Features';
 	const featuresText = () =>
 		props.rows.featuresStandardText ?? copy().features?.description;
+	const consentStorage = () =>
+		formatIABConsentStorage(
+			copy().footer?.consentStorage,
+			panel.state()?.consentMaxDays
+		);
 
 	return (
 		<div
@@ -181,10 +187,8 @@ const PurposesTab: Component<{
 				</section>
 			</Show>
 
-			<Show when={copy().footer?.consentStorage}>
-				<p class={panel.cls(iabStyles.consentNotice)}>
-					{copy().footer.consentStorage}
-				</p>
+			<Show when={consentStorage()}>
+				{(text) => <p class={panel.cls(iabStyles.consentNotice)}>{text()}</p>}
 			</Show>
 		</div>
 	);

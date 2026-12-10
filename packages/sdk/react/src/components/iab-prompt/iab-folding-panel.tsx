@@ -8,6 +8,7 @@ import type {
 import {
 	applyPublisherRestrictionsToGVL,
 	countIABPartners,
+	formatIABConsentStorage,
 	formatVendorMaxAge,
 	isLegitimateInterestAllowed,
 	mapCustomVendor,
@@ -815,11 +816,17 @@ const PurposesTabPanel = ({
 				</section>
 			) : null}
 
-			{iabT.preferenceCenter.footer?.consentStorage ? (
-				<p className={cx(noStyle, iabStyles.consentNotice)}>
-					{iabT.preferenceCenter.footer.consentStorage}
-				</p>
-			) : null}
+			{(() => {
+				const consentStorage = formatIABConsentStorage(
+					iabT.preferenceCenter.footer?.consentStorage,
+					iabState.consentMaxDays
+				);
+				return consentStorage ? (
+					<p className={cx(noStyle, iabStyles.consentNotice)}>
+						{consentStorage}
+					</p>
+				) : null;
+			})()}
 		</div>
 	);
 };

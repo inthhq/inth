@@ -117,7 +117,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'A hozzájárulási beállításokat egy "euconsent-v2" nevű sütiben tároljuk 13 hónapig. A tárolási időtartam megújulhat, amikor Ön frissíti a beállításait.',
+					'A hozzájárulási beállításokat egy "euconsent-v2" nevű sütiben tároljuk {days} napig. A tárolási időtartam megújulhat, amikor Ön frissíti a beállításait.',
 			},
 			purposeItem: {
 				examples: 'Példák',

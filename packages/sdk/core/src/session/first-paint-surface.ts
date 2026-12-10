@@ -214,6 +214,7 @@ export const firstPaintPolicy = function firstPaintPolicy(
 					policy?: {
 						adapters?: readonly SnapshotAdapter[];
 						presentation?: { appearance?: SnapshotPolicyAppearance };
+						settings?: { consentMax?: readonly string[] };
 					};
 			  }
 			| undefined
@@ -226,6 +227,7 @@ export const firstPaintPolicy = function firstPaintPolicy(
 		(paint.surface?.view?.policy?.appearance as
 			| SnapshotPolicyAppearance
 			| undefined) ?? initPolicy?.presentation?.appearance;
+	const consentMax = initPolicy?.settings?.consentMax;
 	const operations = Object.freeze(
 		paint.operations.map((key) => {
 			const isSynth = key.startsWith('purpose:');
@@ -241,6 +243,7 @@ export const firstPaintPolicy = function firstPaintPolicy(
 		appearance?: SnapshotPolicyAppearance;
 		engine: string;
 		operations: typeof operations;
+		settings?: { readonly consentMax?: readonly string[] };
 	} = {
 		engine: 'e1',
 		operations,
@@ -250,6 +253,9 @@ export const firstPaintPolicy = function firstPaintPolicy(
 	}
 	if (appearance) {
 		policy.appearance = appearance;
+	}
+	if (consentMax) {
+		policy.settings = Object.freeze({ consentMax });
 	}
 	return Object.freeze(policy);
 };

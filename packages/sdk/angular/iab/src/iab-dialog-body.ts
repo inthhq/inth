@@ -28,6 +28,7 @@ import {
 } from '@inth/angular/primitives';
 import {
 	applyPublisherRestrictionsToGVL,
+	formatIABConsentStorage,
 	resolveIABDialogDisplayModel,
 } from '@inth/sdk/iab/headless';
 import type { HeadlessIABVendorId } from '@inth/sdk/iab/headless';
@@ -279,9 +280,11 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 								</section>
 							}
 
-							<p [attr.class]="cx(iabStyles.consentNotice)">
-								{{ pc.footer.consentStorage }}
-							</p>
+							@if (consentStorage(); as storage) {
+								<p [attr.class]="cx(iabStyles.consentNotice)">
+									{{ storage }}
+								</p>
+							}
 						</div>
 					}
 				</div>
@@ -391,6 +394,14 @@ export class IABFoldingBody {
 				: null
 		);
 	});
+
+	/** Formatted consent-storage disclosure for the active policy. @internal */
+	protected readonly consentStorage = computed(() =>
+		formatIABConsentStorage(
+			this.translations().preferenceCenter.footer?.consentStorage,
+			this.iab()?.consentMaxDays
+		)
+	);
 
 	/**
 	 * The vendor tab reads declarations directly, so give it the ones

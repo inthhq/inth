@@ -115,7 +115,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'Настройки согласия хранятся в файле cookie «euconsent-v2» в течение 13 месяцев. Срок хранения может продлеваться, когда вы изменяете настройки.',
+					'Настройки согласия хранятся в файле cookie «euconsent-v2» в течение {days} дн. Срок хранения может продлеваться, когда вы изменяете настройки.',
 			},
 			purposeItem: {
 				examples: 'Примеры',

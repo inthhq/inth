@@ -19,6 +19,7 @@ import type {
 import {
 	applyPublisherRestrictionsToGVL,
 	countIABPartners,
+	formatIABConsentStorage,
 	formatVendorMaxAge,
 	isLegitimateInterestAllowed,
 	mapCustomVendor,
@@ -596,11 +597,28 @@ export const mountIABFoldingPanel = function mountIABFoldingPanel(
 				)
 			);
 		}
-		purposes.append(
-			createElement('p', { class: cls(iabStyles.consentNotice) }, [
-				t.preferenceCenter.footer.consentStorage,
-			])
+		const storageTemplate = t.preferenceCenter.footer?.consentStorage;
+		const storageNotice = formatIABConsentStorage(
+			storageTemplate,
+			stateOf()?.consentMaxDays
 		);
+		if (storageNotice) {
+			const storageEl = createElement(
+				'p',
+				{ class: cls(iabStyles.consentNotice) },
+				[storageNotice]
+			);
+			purposes.append(storageEl);
+			purposeUpdates.push(() => {
+				const nextText = formatIABConsentStorage(
+					storageTemplate,
+					stateOf()?.consentMaxDays
+				);
+				if (nextText !== undefined && storageEl.textContent !== nextText) {
+					storageEl.textContent = nextText;
+				}
+			});
+		}
 		collect = updates;
 	};
 	renderPurposes();

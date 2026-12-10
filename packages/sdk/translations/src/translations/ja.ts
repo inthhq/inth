@@ -116,7 +116,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'同意の設定は「euconsent-v2」という名前のクッキーに13か月間保存されます。設定を更新すると、保存期間が延長される場合があります。',
+					'同意の設定は「euconsent-v2」という名前のクッキーに{days}日間保存されます。設定を更新すると、保存期間が延長される場合があります。',
 			},
 			purposeItem: {
 				examples: '例',

@@ -111,7 +111,7 @@ export const translations: CompleteTranslations = {
 			},
 			footer: {
 				consentStorage:
-					'העדפות הסכמה נשמרות בעוגייה בשם "euconsent-v2" למשך 13 חודשים. משך השמירה עשוי להתחדש כאשר תעדכן את ההעדפות שלך.',
+					'העדפות הסכמה נשמרות בעוגייה בשם "euconsent-v2" למשך {days} ימים. משך השמירה עשוי להתחדש כאשר תעדכן את ההעדפות שלך.',
 			},
 			purposeItem: {
 				examples: 'דוגמאות',
