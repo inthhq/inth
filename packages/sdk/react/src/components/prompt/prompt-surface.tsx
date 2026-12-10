@@ -1371,9 +1371,6 @@ const SurfaceContent = ({
 						data-testid="consent-banner-expand-panel"
 					>
 						{scroll}
-						{tag ? (
-							<div className={cx(noStyle, presentation.tagSlot)}>{tag}</div>
-						) : null}
 					</div>
 				) : (
 					<div
@@ -1467,7 +1464,7 @@ const SurfaceContent = ({
 						aria-describedby={describedBy}
 						data-testid="consent-banner-shell"
 					>
-						{allInOne ? null : tag}
+						{tag}
 						<section
 							ref={cardRef}
 							{...mergeSlotProps(getSlotProps(components, 'banner.card'), {

@@ -483,10 +483,7 @@ export const buildSessionBanner = function buildSessionBanner(
 								class: cx(noStyle, styles.body),
 								'data-testid': 'consent-banner-expand-panel',
 							},
-							scroll,
-							tag
-								? el('div', { class: cx(noStyle, styles.tagSlot) }, tag)
-								: null
+							scroll
 						),
 						'consentBannerExpand'
 					)
@@ -574,7 +571,7 @@ export const buildSessionBanner = function buildSessionBanner(
 					ref: refs.shell,
 					role: blocking ? 'dialog' : undefined,
 				},
-				allInOne ? null : tag,
+				tag,
 				slot(
 					el(
 						'section',

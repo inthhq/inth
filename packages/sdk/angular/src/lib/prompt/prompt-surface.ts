@@ -215,9 +215,7 @@ type Phase = 'hidden' | 'shown';
 					[attr.aria-describedby]="describedBy()"
 					data-testid="consent-banner-shell"
 				>
-					@if (!allInOne()) {
-						<ng-container [ngTemplateOutlet]="tagTemplate" />
-					}
+					<ng-container [ngTemplateOutlet]="tagTemplate" />
 					<section
 						#card
 						[attr.class]="
@@ -374,11 +372,6 @@ type Phase = 'hidden' | 'shown';
 									data-testid="consent-banner-expand-panel"
 								>
 									<ng-container [ngTemplateOutlet]="scrollTemplate" />
-									@if (showTag()) {
-										<div [attr.class]="cx(containerStyles().tagSlot)">
-											<ng-container [ngTemplateOutlet]="tagTemplate" />
-										</div>
-									}
 								</div>
 							} @else {
 								<div
@@ -1119,10 +1112,6 @@ export class PromptSurface {
 				this.packLegal(),
 				this.sessionUrls()
 			).length > 0
-	);
-	/** @internal */
-	protected readonly showTag = computed(
-		() => this.#consent.branding() !== 'none'
 	);
 	readonly #hostname = signal<string | undefined>(undefined);
 	/** @internal */

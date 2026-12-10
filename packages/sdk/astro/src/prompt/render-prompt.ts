@@ -428,8 +428,7 @@ export const renderPrompt = function renderPrompt(
 			bound(parts.body, {
 				'data-testid': 'consent-banner-expand-panel',
 			}),
-			scroll,
-			tag ? h('div', { class: cx(model, presentation.tagSlot) }, tag) : null
+			scroll
 		);
 	} else {
 		optionsArea = h(
@@ -570,7 +569,7 @@ export const renderPrompt = function renderPrompt(
 				'data-testid': 'consent-banner-shell',
 				role: layout.blocking ? 'dialog' : undefined,
 			}),
-			allInOne ? null : tag,
+			tag,
 			h(
 				'section',
 				bound(parts.card, {

@@ -1064,11 +1064,6 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 				data-testid="consent-banner-expand-panel"
 			>
 				{scroll()}
-				<Show when={hasTag()}>
-					<div class={cx(props.presentation.tagSlot)}>
-						<ConsentTag class={props.presentation.tag} />
-					</div>
-				</Show>
 			</div>
 		</Show>
 	);
@@ -1150,7 +1145,7 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 			aria-describedby={describedBy()}
 			data-testid="consent-banner-shell"
 		>
-			<Show when={!allInOne() && hasTag()}>
+			<Show when={hasTag()}>
 				<ConsentTag class={props.presentation.tag} />
 			</Show>
 			<section

@@ -1467,9 +1467,7 @@
 			aria-describedby={describedBy}
 			data-testid="consent-banner-shell"
 		>
-			{#if !allInOne}
-				{@render consentTag()}
-			{/if}
+			{@render consentTag()}
 			<section
 				bind:this={cardEl}
 				class={cardPart.class}
@@ -1559,11 +1557,6 @@
 							data-testid="consent-banner-expand-panel"
 						>
 							{@render scrollArea()}
-							{#if tag}
-								<div class={cx(noStyle, presentation.tagSlot)}>
-									{@render consentTag()}
-								</div>
-							{/if}
 						</div>
 					{:else}
 						<div

@@ -274,9 +274,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 					[attr.role]="isReopened() || effectiveBlocking() ? 'dialog' : null"
 					data-testid="iab-consent-banner-shell"
 				>
-					@if (!allInOne()) {
-						<ng-container [ngTemplateOutlet]="tagTemplate" />
-					}
+					<ng-container [ngTemplateOutlet]="tagTemplate" />
 
 					<section
 						#card
@@ -377,11 +375,6 @@ const resolveBannerLayout = function resolveBannerLayout(
 								[attr.id]="ids.panel"
 							>
 								<ng-container #foldingBody />
-								@if (tag()) {
-									<div [attr.class]="cx(containerStyles().tagSlot)">
-										<ng-container [ngTemplateOutlet]="tagTemplate" />
-									</div>
-								}
 							</div>
 						} @else {
 							<div

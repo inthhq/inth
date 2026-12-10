@@ -59,7 +59,6 @@ const CONTAINER_KEYS = [
 	'root',
 	'shell',
 	'tag',
-	'tagSlot',
 ];
 
 /** The unified folding IAB banner's class names, trimmed to the ones its markup uses. */
