@@ -215,6 +215,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'বিজ্ঞাপন',
 		allow: 'অনুমতি দিন',
 		alwaysOn: 'সবসময় চালু',
+		announceChoicesSaved: 'পছন্দগুলো সংরক্ষিত হয়েছে।',
+		announceOptionalOff: 'ঐচ্ছিক ব্যবহারগুলো বন্ধ করা হয়েছে।',
 		announceSaved: '{message} সংরক্ষিত হয়েছে।',
 		askAll: 'লক্ষ্যযুক্ত বিজ্ঞাপনসহ নানা কাজে আপনার ব্যক্তিগত তথ্য বিক্রি বা শেয়ার করতে',
 		askSaleAndShare: 'আপনার ব্যক্তিগত তথ্য বিক্রি বা শেয়ার করতে',
@@ -235,11 +237,13 @@ export const translations: CompleteTranslations = {
 		choose: 'বেছে নিন',
 		chooseWhatToAllow: 'কীসের অনুমতি দেবেন বেছে নিন',
 		close: 'বন্ধ করুন',
+		confirm: 'নিশ্চিত করুন',
 		confirmDescriptionOptIn:
 			'{business} {rights} পারবে। আপনি যেকোনো সময় এটি পরিবর্তন করতে পারেন।',
 		confirmDescriptionOptOut:
 			'{business} {rights} পারবে। আপনি যেকোনো সময় আবার অপ্ট আউট করতে পারেন।',
 		confirmKeepOptedOut: 'অপ্ট-আউট থাকুন',
+		confirmOptBackIn: 'আপনি আবার সম্মতি দিতে চান কিনা তা নিশ্চিত করুন।',
 		confirmTitleOptIn: '{rights}-এর অনুমতি দেবেন?',
 		confirmTitleOptOut: 'আবার {rights}-এর অনুমতি দেবেন?',
 		copyFailed: 'কপি করা যায়নি। আপনার রেফারেন্স নির্বাচন করে কপি করুন:',
@@ -255,7 +259,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'আপনার ব্রাউজার একটি Global Privacy Control সংকেত পাঠিয়েছে, তাই {business} {scope} {rights}। সংকেত চালু থাকা অবস্থায় “অনুমতি দিন” বিকল্পটি পাওয়া যাবে না।',
 		justNow: 'এইমাত্র',
+		needsGuardian: 'পিতামাতা বা অভিভাবকের প্রয়োজন',
 		nestedSheetNote: 'গোপনীয়তা সেটিংসে সংরক্ষণ করলে পরিবর্তন কার্যকর হবে।',
+		notAvailableHere: 'আপনার অবস্থানে উপলব্ধ নয়।',
 		noticeBarDescription:
 			'এই সাইট চালাতে, ট্রাফিক পরিমাপ করতে এবং বিজ্ঞাপন ব্যক্তিগতকৃত করতে আমরা কুকি ব্যবহার করি। আপনি যেকোনো সময় অপ্ট আউট করতে পারেন।',
 		noticeBarDescriptionGpc:
@@ -263,6 +269,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'আপনার ব্রাউজারের Global Privacy Control সংকেত মেনে চলা হচ্ছে।',
 		noticeRightsAction: 'আমার ডেটা বিক্রি বা শেয়ার করবেন না',
 		nudge: 'আগে দুটি বোতামের একটি বেছে নিন।',
+		offBecauseOptedOut: 'আপনি অপ্ট-আউট করেছেন বলে বন্ধ আছে।',
 		optInBarDescription:
 			'ঐচ্ছিক কুকি ব্যবহার বা {rights} আগে {business} আপনার অনুমতি চায়।',
 		optInDescription:
@@ -276,6 +283,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'পরিবর্তন সঙ্গে সঙ্গে কার্যকর হয়।',
 		preferencesSummary: 'সাইটের ফিচার ও বিশ্লেষণ',
 		preferencesTitle: 'পছন্দ',
+		privacyLinks: 'গোপনীয়তা লিঙ্ক',
 		purposeColumn: 'উদ্দেশ্য',
 		receiptAllowed: '{rights}-এর অনুমতি দেওয়া হয়েছে',
 		receiptDetails: 'বিস্তারিত',
@@ -299,6 +307,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'আপনার ব্যক্তিগত তথ্য বিক্রি করবে না, লক্ষ্যযুক্ত বিজ্ঞাপনেও ব্যবহার করবে না',
 		rejectAll: 'সব প্রত্যাখ্যান করুন',
+		requestHonored: 'অনুরোধ গৃহীত হয়েছে',
 		rightsAllowed: '{rights}-এর অনুমতি দেওয়া হয়েছে।',
 		rightsNotAllowed: '{rights}-এর অনুমতি দেওয়া হয়নি।',
 		rightsOptedOut: '{rights} থেকে অপ্ট আউট করা হয়েছে।',
@@ -318,6 +327,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'বিজ্ঞাপনের জন্য আপনার ডেটা বিক্রি বা শেয়ার করার',
 		shortSaleAndShare: 'আপনার ডেটা বিক্রি বা শেয়ার করার',
 		shortSaleAndTargetedAds: 'আপনার ডেটা বিক্রি বা বিজ্ঞাপনে ব্যবহার করার',
+		staleView:
+			'এটি খোলার পর একটি পছন্দ পরিবর্তিত হয়েছে। পর্যালোচনা করে আবার সংরক্ষণ করুন।',
 		stateOff: 'বন্ধ',
 		stateOn: 'চালু',
 		switchColumn: 'চালু',
@@ -336,6 +347,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} ভেন্ডর',
 		vendorsView: '{count}টি ভেন্ডর দেখুন',
 		vendorsViewOne: '1টি ভেন্ডর দেখুন',
+		yourChoices: 'আপনার পছন্দসমূহ',
+		yourRights: 'আপনার অধিকারসমূহ',
 	},
 	rights: {
 		californiaPrivacyChoices: 'আপনার ক্যালিফোর্নিয়া গোপনীয়তা পছন্দ',

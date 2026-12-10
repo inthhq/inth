@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Reclama',
 		allow: 'Permetter',
 		alwaysOn: 'Adina activ',
+		announceChoicesSaved: 'Tschernas memorisadas.',
+		announceOptionalOff: 'Utilisaziuns opziunalas deactivadas.',
 		announceSaved: '{message} Memorisà.',
 		askAll:
 			'vender u cundivider tias datas persunalas, era per reclama dirigida',
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Tscherner',
 		chooseWhatToAllow: 'Tscherner tge che ti permettas',
 		close: 'Serrar',
+		confirm: 'Confermar',
 		confirmDescriptionOptIn:
 			'{business} dastga {rights}. Ti pos midar quai da tut temp.',
 		confirmDescriptionOptOut:
 			'{business} dastga {rights}. Ti pos puspè renunziar da tut temp.',
 		confirmKeepOptedOut: 'Restar deannunzià',
+		confirmOptBackIn: 'Confermai che vus vulais puspè consentir.',
 		confirmTitleOptIn: 'Permetter {rights}?',
 		confirmTitleOptOut: 'Permetter puspè {rights}?',
 		copyFailed: 'Impussibel da copiar. Marca e copiescha tia referenza:',
@@ -261,8 +265,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			"Tes navigatur ha tramess in signal Global Privacy Control. {business} {rights} {scope}. Permetter n'è betg disponibel uschè ditg ch'il signal è activà.",
 		justNow: 'gist ussa',
+		needsGuardian: 'Basegna in genitur u in tuturi',
 		nestedSheetNote:
 			'Las midadas valan cura che ti memoriseschas en las Configuraziuns da la sfera privata.',
+		notAvailableHere: 'Betg disponibel en vossa regiun.',
 		noticeBarDescription:
 			'Nus duvrain cookies per manar questa pagina, mesirar il traffic e persunalisar reclamas. Ti pos renunziar da tut temp.',
 		noticeBarDescriptionGpc:
@@ -271,6 +277,7 @@ export const translations: CompleteTranslations = {
 			'Il signal Global Privacy Control da tes navigatur vegn respectà.',
 		noticeRightsAction: 'Betg vender ni parter mias datas',
 		nudge: "Tscherna l'emprim in dals dus buttuns.",
+		offBecauseOptedOut: 'Deactivà perquai che vus avais refusà.',
 		optInBarDescription:
 			'{business} dumonda tes consentiment per cookies opziunals e per {rights}.',
 		optInDescription:
@@ -284,6 +291,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Las midadas valan immediat.',
 		preferencesSummary: 'Funcziuns da la pagina ed analisas',
 		preferencesTitle: 'Preferenzas',
+		privacyLinks: 'Colliaziuns da protecziun da datas',
 		purposeColumn: 'Intent',
 		receiptAllowed: 'Permess: {rights}',
 		receiptDetails: 'Detagls',
@@ -308,6 +316,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'na venda betg tias datas persunalas e na las dovra betg per reclama dirigida',
 		rejectAll: 'Refusar tut',
+		requestHonored: 'Dumonda resguardada',
 		rightsAllowed: '{rights}: permess.',
 		rightsNotAllowed: '{rights}: betg permess.',
 		rightsOptedOut: 'Renunzià a {rights}.',
@@ -330,6 +339,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'la vendita u la cundivisiun da tias datas',
 		shortSaleAndTargetedAds:
 			'la vendita da tias datas u lur diever per reclama',
+		staleView:
+			'Ina tscherna è sa midada dapi che vus avais avert quai. Controllai e memorisai anc ina giada.',
 		stateOff: 'Deactivà',
 		stateOn: 'Activà',
 		switchColumn: 'Activà',
@@ -348,6 +359,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Proveders da {category}',
 		vendorsView: 'Mussar {count} proveders',
 		vendorsViewOne: 'Mussar 1 proveder',
+		yourChoices: 'Vossas tschernas',
+		yourRights: 'Voss dretgs',
 	},
 	rights: {
 		californiaPrivacyChoices:

@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Piblisite',
 		allow: 'Pèmèt',
 		alwaysOn: 'Toujou aktive',
+		announceChoicesSaved: 'Chwa yo anrejistre.',
+		announceOptionalOff: 'Itilizasyon opsyonèl yo etenn.',
 		announceSaved: '{message} Anrejistre.',
 		askAll:
 			'vann oswa pataje enfòmasyon pèsonèl ou yo, menm pou piblisite sible',
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Chwazi',
 		chooseWhatToAllow: 'Chwazi sa ou vle pèmèt',
 		close: 'Fèmen',
+		confirm: 'Konfime',
 		confirmDescriptionOptIn:
 			'{business} ap ka {rights}. Ou ka chanje sa nenpòt ki lè.',
 		confirmDescriptionOptOut:
 			'{business} ap ka {rights}. Ou ka refize ankò nenpòt ki lè.',
 		confirmKeepOptedOut: 'Rete refize',
+		confirmOptBackIn: 'Konfime ou vle re-patisipe.',
 		confirmTitleOptIn: 'Pèmèt {rights}?',
 		confirmTitleOptOut: 'Pèmèt {rights} ankò?',
 		copyFailed: 'Kopi a pa mache. Seleksyone epi kopye referans ou:',
@@ -261,8 +265,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Navigatè ou a voye yon siyal Global Privacy Control, kidonk {business} {rights} {scope}. Ou pa ka chwazi Pèmèt toutotan siyal la aktive.',
 		justNow: 'kounye a la',
+		needsGuardian: 'Bezwen yon paran oswa yon gadyen',
 		nestedSheetNote:
 			'Chanjman yo aplike lè ou anrejistre nan Paramèt konfidansyalite.',
+		notAvailableHere: 'Pa disponib kote ou ye a.',
 		noticeBarDescription:
 			'Nou itilize cookie pou fè sit sa a mache, mezire trafik epi pèsonalize piblisite. Ou ka refize nenpòt ki lè.',
 		noticeBarDescriptionGpc:
@@ -271,6 +277,7 @@ export const translations: CompleteTranslations = {
 			'Nou respekte siyal Global Privacy Control navigatè ou a.',
 		noticeRightsAction: 'Pa vann ni pataje done mwen yo',
 		nudge: 'Chwazi youn nan de bouton yo anvan.',
+		offBecauseOptedOut: 'Etenn paske ou te chwazi soti.',
 		optInBarDescription:
 			'{business} mande pèmisyon ou anvan li itilize cookie opsyonèl oswa {rights}.',
 		optInDescription:
@@ -284,6 +291,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Chanjman yo aplike touswit.',
 		preferencesSummary: 'Fonksyon sit la ak analiz',
 		preferencesTitle: 'Preferans',
+		privacyLinks: 'Lyen konfidansyalite',
 		purposeColumn: 'Objektif',
 		receiptAllowed: 'Ou pèmèt {rights}',
 		receiptDetails: 'Detay',
@@ -307,6 +315,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'p ap vann enfòmasyon pèsonèl ou yo ni itilize yo pou piblisite sible',
 		rejectAll: 'Refize tout',
+		requestHonored: 'Demann lan respekte',
 		rightsAllowed: '{rights} pèmèt.',
 		rightsNotAllowed: '{rights} pa pèmèt.',
 		rightsOptedOut: 'Ou refize {rights}.',
@@ -327,6 +336,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'vann oswa pataje done ou yo pou piblisite',
 		shortSaleAndShare: 'vann oswa pataje done ou yo',
 		shortSaleAndTargetedAds: 'vann done ou yo oswa itilize yo pou piblisite',
+		staleView:
+			'Yon chwa chanje depi ou te ouvri sa a. Verifye epi anrejistre ankò.',
 		stateOff: 'Etenn',
 		stateOn: 'Aktive',
 		switchColumn: 'Aktive',
@@ -345,6 +356,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Founisè {category}',
 		vendorsView: 'Gade {count} founisè',
 		vendorsViewOne: 'Gade 1 founisè',
+		yourChoices: 'Chwa ou yo',
+		yourRights: 'Dwa ou yo',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Chwa Konfidansyalite Kalifòni Ou',

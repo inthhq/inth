@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Hysbysebu',
 		allow: 'Caniatáu',
 		alwaysOn: 'Ymlaen bob amser',
+		announceChoicesSaved: 'Dewisiadau wedi’u cadw.',
+		announceOptionalOff: 'Defnyddiau dewisol wedi’u diffodd.',
 		announceSaved: "{message} Wedi'i gadw.",
 		askAll:
 			"werthu neu rannu eich gwybodaeth bersonol, gan gynnwys ar gyfer hysbysebu wedi'i dargedu",
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Dewis',
 		chooseWhatToAllow: "Dewis beth i'w ganiatáu",
 		close: 'Cau',
+		confirm: 'Cadarnhau',
 		confirmDescriptionOptIn:
 			'Gall {business} {rights}. Gallwch newid hyn ar unrhyw adeg.',
 		confirmDescriptionOptOut:
 			'Gall {business} {rights}. Gallwch optio allan eto ar unrhyw adeg.',
 		confirmKeepOptedOut: 'Aros wedi optio allan',
+		confirmOptBackIn: 'Cadarnhewch eich bod am optio i mewn eto.',
 		confirmTitleOptIn: 'Caniatáu {rights}?',
 		confirmTitleOptOut: 'Caniatáu {rights} eto?',
 		copyFailed: 'Wedi methu copïo. Dewiswch a chopïwch eich cyfeirnod:',
@@ -261,8 +265,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			"Anfonodd eich porwr signal Global Privacy Control, felly ni fydd {business} {rights} {scope}. Nid yw Caniatáu ar gael tra bo'r signal ymlaen.",
 		justNow: 'nawr',
+		needsGuardian: 'Mae angen rhiant neu warcheidwad',
 		nestedSheetNote:
 			'Daw newidiadau i rym pan fyddwch yn cadw yn Gosodiadau preifatrwydd.',
+		notAvailableHere: 'Ddim ar gael yn eich ardal.',
 		noticeBarDescription:
 			'Rydym yn defnyddio cwcis i redeg y wefan hon, mesur traffig a phersonoli hysbysebion. Gallwch optio allan ar unrhyw adeg.',
 		noticeBarDescriptionGpc:
@@ -271,6 +277,7 @@ export const translations: CompleteTranslations = {
 			'Mae signal Global Privacy Control eich porwr yn cael ei barchu.',
 		noticeRightsAction: 'Peidiwch â gwerthu na rhannu fy nata',
 		nudge: "Dewiswch un o'r ddau fotwm yn gyntaf.",
+		offBecauseOptedOut: 'I ffwrdd oherwydd i chi optio allan.',
 		optInBarDescription:
 			'Bydd {business} yn gofyn cyn defnyddio cwcis dewisol neu {rights}.',
 		optInDescription:
@@ -284,6 +291,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: "Mae newidiadau'n dod i rym ar unwaith.",
 		preferencesSummary: 'Nodweddion y wefan a dadansoddeg',
 		preferencesTitle: 'Dewisiadau',
+		privacyLinks: 'Dolenni preifatrwydd',
 		purposeColumn: 'Diben',
 		receiptAllowed: "Wedi'i ganiatáu: {rights}",
 		receiptDetails: 'Manylion',
@@ -307,6 +315,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			"yn gwerthu eich gwybodaeth bersonol nac yn ei defnyddio ar gyfer hysbysebu wedi'i dargedu",
 		rejectAll: 'Gwrthod pob un',
+		requestHonored: 'Cais wedi’i anrhydeddu',
 		rightsAllowed: "{rights}: wedi'i ganiatáu.",
 		rightsNotAllowed: '{rights}: heb ei ganiatáu.',
 		rightsOptedOut: 'Wedi optio allan: {rights}.',
@@ -328,6 +337,7 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'werthu neu rannu eich data',
 		shortSaleAndTargetedAds:
 			'werthu eich data neu ei ddefnyddio ar gyfer hysbysebion',
+		staleView: 'Newidiodd dewis ers i chi agor hwn. Adolygwch a chadwch eto.',
 		stateOff: 'I ffwrdd',
 		stateOn: 'Ymlaen',
 		switchColumn: 'Ymlaen',
@@ -346,6 +356,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Gwerthwyr {category}',
 		vendorsView: 'Gweld gwerthwyr ({count})',
 		vendorsViewOne: 'Gweld 1 gwerthwr',
+		yourChoices: 'Eich dewisiadau',
+		yourRights: 'Eich hawliau',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Eich Dewisiadau Preifatrwydd yng Nghaliffornia',

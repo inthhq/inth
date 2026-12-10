@@ -222,6 +222,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: '広告',
 		allow: '許可する',
 		alwaysOn: '常にオン',
+		announceChoicesSaved: '選択が保存されました。',
+		announceOptionalOff: '任意の利用をオフにしました。',
 		announceSaved: '{message}保存しました。',
 		askAll:
 			'ターゲティング広告目的を含め、お客様の個人情報を販売または共有する',
@@ -242,11 +244,13 @@ export const translations: CompleteTranslations = {
 		choose: '選択する',
 		chooseWhatToAllow: '許可する項目を選択する',
 		close: '閉じる',
+		confirm: '確認',
 		confirmDescriptionOptIn:
 			'{business}は、{rights}ことができるようになります。この設定はいつでも変更できます。',
 		confirmDescriptionOptOut:
 			'{business}は、{rights}ことができるようになります。いつでも再度オプトアウトできます。',
 		confirmKeepOptedOut: 'オプトアウトを維持',
+		confirmOptBackIn: '再度オプトインすることを確認してください。',
 		confirmTitleOptIn: '{rights}を許可しますか？',
 		confirmTitleOptOut: '{rights}を再度許可しますか？',
 		copyFailed: 'コピーできませんでした。参照番号を選択してコピーしてください:',
@@ -263,7 +267,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'お使いのブラウザからGlobal Privacy Control信号が送信されたため、{business}は{scope}、{rights}。信号がオンの間は「許可する」を選択できません。',
 		justNow: 'たった今',
+		needsGuardian: '保護者の方の同意が必要です',
 		nestedSheetNote: '変更は、プライバシー設定で保存すると反映されます。',
+		notAvailableHere: 'お住まいの地域では利用できません。',
 		noticeBarDescription:
 			'当サイトでは、サイトの運営、トラフィックの測定、広告のパーソナライズのためにクッキーを使用しています。オプトアウトはいつでも行えます。',
 		noticeBarDescriptionGpc:
@@ -271,6 +277,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'ブラウザのGlobal Privacy Control信号を反映しています。',
 		noticeRightsAction: '個人データの販売・共有を拒否する',
 		nudge: 'まず、2つのボタンのいずれかを選択してください。',
+		offBecauseOptedOut: 'オプトアウトしているためオフになっています。',
 		optInBarDescription:
 			'{business}は、任意のクッキーの使用や{rights}の前に、お客様の許可を求めます。',
 		optInDescription:
@@ -284,6 +291,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: '変更はすぐに反映されます。',
 		preferencesSummary: 'サイト機能と分析',
 		preferencesTitle: '設定',
+		privacyLinks: 'プライバシー関連リンク',
 		purposeColumn: '目的',
 		receiptAllowed: '{rights}を許可済み',
 		receiptDetails: '詳細',
@@ -309,6 +317,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'お客様の個人情報を販売せず、ターゲティング広告にも利用しません',
 		rejectAll: 'すべて拒否する',
+		requestHonored: 'リクエストを受け付けました',
 		rightsAllowed: '{rights}を許可しました。',
 		rightsNotAllowed: '{rights}を許可していません。',
 		rightsOptedOut: '{rights}からオプトアウトしました。',
@@ -329,6 +338,8 @@ export const translations: CompleteTranslations = {
 		shortAll: '広告目的でのデータの販売・共有',
 		shortSaleAndShare: 'データの販売・共有',
 		shortSaleAndTargetedAds: 'データの販売や広告への利用',
+		staleView:
+			'この画面を開いてから選択が変更されました。内容を確認して再度保存してください。',
 		stateOff: 'オフ',
 		stateOn: 'オン',
 		switchColumn: 'オン',
@@ -347,6 +358,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category}のベンダー',
 		vendorsView: '{count}件のベンダーを表示',
 		vendorsViewOne: '1件のベンダーを表示',
+		yourChoices: 'お客様の選択',
+		yourRights: 'お客様の権利',
 	},
 	rights: {
 		californiaPrivacyChoices: 'カリフォルニア州におけるプライバシーの選択',

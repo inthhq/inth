@@ -153,6 +153,8 @@ checksums:
     privacyChoices/advertisingTitle: a2f19dd2e59f0509a2419a90cc1afae0
     privacyChoices/allow: 3e39cc5940255e6bff0fea95c817dd43
     privacyChoices/alwaysOn: 04e6b04c689f6b4269b2ee4b7510c481
+    privacyChoices/announceChoicesSaved: 27bf40bf9623b73bc3838727884d24b4
+    privacyChoices/announceOptionalOff: 76180e23d4b3d616c63cb77f36e26dbd
     privacyChoices/announceSaved: 3968da2f2667bc7c9cb3b4f7d9f60862
     privacyChoices/askAll: aa6a573e735548dcaa8f3b3a01f624da
     privacyChoices/askSaleAndShare: 5a65b67d96b011df128053c1b692c858
@@ -167,9 +169,11 @@ checksums:
     privacyChoices/choose: 325f6958e2f0de36092edc051d712e8f
     privacyChoices/chooseWhatToAllow: 6c1b67aa3f5511729d05516ee08032ac
     privacyChoices/close: 2c2e22f8424a1031de89063bd0022e16
+    privacyChoices/confirm: 90930b51154032f119fa75c1bd422d8b
     privacyChoices/confirmDescriptionOptIn: 2f4cbce88907b2cd1c7d82e3e9ca44be
     privacyChoices/confirmDescriptionOptOut: d24f72a291cfdbf884466ad926788f57
     privacyChoices/confirmKeepOptedOut: 0a3cd2befac9ce420a2679c0331bdf6c
+    privacyChoices/confirmOptBackIn: 22dc54f4ce51199b83f3e77570d25d4d
     privacyChoices/confirmTitleOptIn: 3760e46d86225bc149c037eb1a275abd
     privacyChoices/confirmTitleOptOut: 5ed58eae2f15ac6f78586fcc40850f17
     privacyChoices/copyFailed: ee28c9248d719356fd88a8860209bd8a
@@ -183,12 +187,15 @@ checksums:
     privacyChoices/euDialogTitle: 766782528b7106dd8b6cbf41854b69f3
     privacyChoices/gpcNote: 2ddf27f4562f7a7e00333b5641673a9c
     privacyChoices/justNow: 465da4cf3bd301066d7377dc29d31374
+    privacyChoices/needsGuardian: 821442b33541699a2ac8745b6b8544b7
     privacyChoices/nestedSheetNote: 5444b554568207480e2d547028ab080c
+    privacyChoices/notAvailableHere: 40de3c3ab4dba4728f5b3932589c9182
     privacyChoices/noticeBarDescription: 1f6e26e8421fa542ae6bce72d6094db9
     privacyChoices/noticeBarDescriptionGpc: b376a6d3da6d72b16a51bbfc09026836
     privacyChoices/noticeGpcHonored: 26f70fc32759aab713ba86f49f743d6b
     privacyChoices/noticeRightsAction: af5be4c7f5b2739552ad077ab5656081
     privacyChoices/nudge: 08d03a09ef03d2bfa7d72d160b55d396
+    privacyChoices/offBecauseOptedOut: fafd12eb119eb356473a2a300a97e985
     privacyChoices/optInBarDescription: 90d9168806b345dcdc6233fb97bd870b
     privacyChoices/optInDescription: 272b57b2901be0e4f4d3f88c8cf1267b
     privacyChoices/optInTitle: ca6ed9a3469b6f4b81448fba17c9776a
@@ -200,6 +207,7 @@ checksums:
     privacyChoices/preferencesSheetIntro: 14079369f5eee7048ba8e3a61e1aee0f
     privacyChoices/preferencesSummary: 543637432ce98ae45a7c98dc0a79d692
     privacyChoices/preferencesTitle: e3f4cfb8373d2b888a0c38e743de0e19
+    privacyChoices/privacyLinks: c1c9140656bf42e608b96cde98fecc38
     privacyChoices/purposeColumn: 687830ce20a6ce2fb4d2671d1c127c53
     privacyChoices/receiptAllowed: a8bf76e4d6edb5c7b3a54be1b8810819
     privacyChoices/receiptDetails: 2a8bbb1bc386c059783f925aca2cc522
@@ -220,6 +228,7 @@ checksums:
     privacyChoices/refuseSaleAndShare: 0379effbc69e7bc8a6e55c2c6e348146
     privacyChoices/refuseSaleAndTargetedAds: 431d5527a2c3ae65a6d0d4952ecb285e
     privacyChoices/rejectAll: 4ac22ea1ecf45606d90ad1646b56ac2d
+    privacyChoices/requestHonored: 24342de664e26cf0913082b65674c9a4
     privacyChoices/rightsAllowed: df19268f4613bc9053220b00c4d43854
     privacyChoices/rightsNotAllowed: 0574a426b429d6be45fcb36307118801
     privacyChoices/rightsOptedOut: 45b6a3cc7e5d78059491ae88de8fca7a
@@ -238,6 +247,7 @@ checksums:
     privacyChoices/shortAll: 6677d7258f2e3d50304c55acc7a5567c
     privacyChoices/shortSaleAndShare: 7a489348598713d93748ee2321f7163d
     privacyChoices/shortSaleAndTargetedAds: e032f1de617507671bb403e2a017a726
+    privacyChoices/staleView: 477ec7687667d3c52cf4c9e1f8c5faa2
     privacyChoices/stateOff: 7e33a70258401abe652c9f1b595fabda
     privacyChoices/stateOn: 1929bcf2fba8003c043b446a851bcb4f
     privacyChoices/switchColumn: 1929bcf2fba8003c043b446a851bcb4f
@@ -256,6 +266,8 @@ checksums:
     privacyChoices/vendorsTable: 5917a14aac38b35dcf0ad5dc1f927ef0
     privacyChoices/vendorsView: bce7dbb6f045133da873f66a23860b63
     privacyChoices/vendorsViewOne: 3c686a884a46cacc354907f627f90587
+    privacyChoices/yourChoices: e0e5ce5d9236a6ec22bd542789893abf
+    privacyChoices/yourRights: 585ec4c822474a8008a60649fc3fac56
     rights/californiaPrivacyChoices: 998792feb30a4446e271d638b0a050cf
     rights/optOut: a4b07046484cccf248875524f4a1763a
     rights/preferences: 3455a5578bb56152ab3d9273f5a01123

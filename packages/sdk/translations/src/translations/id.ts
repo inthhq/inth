@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Iklan',
 		allow: 'Izinkan',
 		alwaysOn: 'Selalu aktif',
+		announceChoicesSaved: 'Pilihan disimpan.',
+		announceOptionalOff: 'Penggunaan opsional dimatikan.',
 		announceSaved: '{message} Tersimpan.',
 		askAll:
 			'menjual atau membagikan informasi pribadi Anda, termasuk untuk iklan bertarget',
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Pilih',
 		chooseWhatToAllow: 'Pilih yang ingin diizinkan',
 		close: 'Tutup',
+		confirm: 'Konfirmasi',
 		confirmDescriptionOptIn:
 			'{business} boleh {rights}. Anda dapat mengubahnya kapan saja.',
 		confirmDescriptionOptOut:
 			'{business} boleh {rights}. Anda dapat memilih keluar lagi kapan saja.',
 		confirmKeepOptedOut: 'Tetap menolak',
+		confirmOptBackIn: 'Konfirmasikan bahwa Anda ingin ikut serta kembali.',
 		confirmTitleOptIn: 'Izinkan {rights}?',
 		confirmTitleOptOut: 'Izinkan lagi {rights}?',
 		copyFailed: 'Tidak dapat menyalin. Pilih dan salin referensi Anda:',
@@ -261,8 +265,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Browser Anda mengirim sinyal Global Privacy Control, sehingga {business} {rights} {scope}. Opsi Izinkan tidak tersedia selama sinyal aktif.',
 		justNow: 'baru saja',
+		needsGuardian: 'Memerlukan orang tua atau wali',
 		nestedSheetNote:
 			'Perubahan berlaku saat Anda menyimpan di Pengaturan Privasi.',
+		notAvailableHere: 'Tidak tersedia di lokasi Anda.',
 		noticeBarDescription:
 			'Kami menggunakan cookie untuk menjalankan situs ini, mengukur lalu lintas, dan mempersonalisasi iklan. Anda dapat memilih keluar kapan saja.',
 		noticeBarDescriptionGpc:
@@ -270,6 +276,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'Sinyal Global Privacy Control browser Anda dipatuhi.',
 		noticeRightsAction: 'Jangan jual atau bagikan data saya',
 		nudge: 'Pilih salah satu dari dua tombol terlebih dahulu.',
+		offBecauseOptedOut: 'Nonaktif karena Anda memilih keluar.',
 		optInBarDescription:
 			'{business} meminta izin sebelum menggunakan cookie opsional atau {rights}.',
 		optInDescription:
@@ -283,6 +290,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Perubahan langsung berlaku.',
 		preferencesSummary: 'Fitur situs dan analitik',
 		preferencesTitle: 'Preferensi',
+		privacyLinks: 'Tautan privasi',
 		purposeColumn: 'Tujuan',
 		receiptAllowed: 'Mengizinkan {rights}',
 		receiptDetails: 'Detail',
@@ -307,6 +315,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'tidak akan menjual informasi pribadi Anda atau menggunakannya untuk iklan bertarget',
 		rejectAll: 'Tolak Semua',
+		requestHonored: 'Permintaan dipenuhi',
 		rightsAllowed: '{rights} diizinkan.',
 		rightsNotAllowed: '{rights} tidak diizinkan.',
 		rightsOptedOut: 'Memilih keluar dari {rights}.',
@@ -328,6 +337,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'menjual atau membagikan data Anda',
 		shortSaleAndTargetedAds:
 			'menjual data Anda atau menggunakannya untuk iklan',
+		staleView:
+			'Suatu pilihan berubah sejak Anda membuka ini. Tinjau dan simpan lagi.',
 		stateOff: 'Nonaktif',
 		stateOn: 'Aktif',
 		switchColumn: 'Aktif',
@@ -346,6 +357,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Vendor {category}',
 		vendorsView: 'Lihat {count} vendor',
 		vendorsViewOne: 'Lihat 1 vendor',
+		yourChoices: 'Pilihan Anda',
+		yourRights: 'Hak Anda',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Pilihan Privasi California Anda',

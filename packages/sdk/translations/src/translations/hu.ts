@@ -221,6 +221,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Hirdetések',
 		allow: 'Engedélyezés',
 		alwaysOn: 'Mindig bekapcsolva',
+		announceChoicesSaved: 'Beállítások mentve.',
+		announceOptionalOff: 'Az opcionális felhasználások kikapcsolva.',
 		announceSaved: '{message} Mentve.',
 		askAll:
 			'eladhatja vagy megoszthatja a személyes adatait, célzott hirdetésekhez is',
@@ -242,10 +244,12 @@ export const translations: CompleteTranslations = {
 		choose: 'Választás',
 		chooseWhatToAllow: 'Válassza ki, mit engedélyez',
 		close: 'Bezárás',
+		confirm: 'Megerősítés',
 		confirmDescriptionOptIn: '{business} {rights}. Ezt bármikor módosíthatja.',
 		confirmDescriptionOptOut:
 			'{business} {rights}. Bármikor újra leiratkozhat.',
 		confirmKeepOptedOut: 'Maradjon letiltva',
+		confirmOptBackIn: 'Erősítse meg, hogy újra engedélyezni szeretné.',
 		confirmTitleOptIn: 'Engedélyezi a következőket: {rights}?',
 		confirmTitleOptOut: 'Újra engedélyezi a következőket: {rights}?',
 		copyFailed:
@@ -263,8 +267,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'A böngészője Global Privacy Control jelzést küldött, ezért {business} {rights} {scope}. Amíg a jelzés be van kapcsolva, az Engedélyezés nem választható.',
 		justNow: 'az imént',
+		needsGuardian: 'Szülő vagy gondviselő szükséges',
 		nestedSheetNote:
 			'A módosítások akkor lépnek érvénybe, amikor menti őket az Adatvédelmi beállításokban.',
+		notAvailableHere: 'Az Ön tartózkodási helyén nem érhető el.',
 		noticeBarDescription:
 			'Sütiket használunk a webhely működtetéséhez, a forgalom méréséhez és a hirdetések személyre szabásához. Bármikor leiratkozhat.',
 		noticeBarDescriptionGpc:
@@ -273,6 +279,7 @@ export const translations: CompleteTranslations = {
 			'A böngészője Global Privacy Control jelzését figyelembe vesszük.',
 		noticeRightsAction: 'Ne adják el és ne osszák meg az adataimat',
 		nudge: 'Előbb válasszon a két gomb közül.',
+		offBecauseOptedOut: 'Kikapcsolva, mert leiratkozott.',
 		optInBarDescription:
 			'{business} engedélyt kér, mielőtt opcionális sütiket használna, illetve {rights}.',
 		optInDescription:
@@ -286,6 +293,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'A módosítások azonnal érvénybe lépnek.',
 		preferencesSummary: 'Webhelyfunkciók és elemzés',
 		preferencesTitle: 'Beállítások',
+		privacyLinks: 'Adatvédelmi hivatkozások',
 		purposeColumn: 'Cél',
 		receiptAllowed: 'Engedélyezve: {rights}',
 		receiptDetails: 'Részletek',
@@ -311,6 +319,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'nem adja el a személyes adatait, és nem használja fel őket célzott hirdetésekhez',
 		rejectAll: 'Összes elutasítása',
+		requestHonored: 'Kérelem teljesítve',
 		rightsAllowed: '{rights}: engedélyezve.',
 		rightsNotAllowed: '{rights}: nincs engedélyezve.',
 		rightsOptedOut: 'Leiratkozott a következőkről: {rights}.',
@@ -332,6 +341,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'eladná vagy megosztaná az adatait',
 		shortSaleAndTargetedAds:
 			'eladná az adatait, vagy hirdetésekhez használná fel őket',
+		staleView:
+			'Egy választás megváltozott a megnyitás óta. Ellenőrizze, majd mentse újra.',
 		stateOff: 'Kikapcsolva',
 		stateOn: 'Bekapcsolva',
 		switchColumn: 'Bekapcsolva',
@@ -350,6 +361,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Szolgáltatók: {category}',
 		vendorsView: '{count} szolgáltató megjelenítése',
 		vendorsViewOne: '1 szolgáltató megjelenítése',
+		yourChoices: 'Az Ön választásai',
+		yourRights: 'Az Ön jogai',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Az Ön kaliforniai adatvédelmi beállításai',

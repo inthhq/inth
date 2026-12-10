@@ -223,6 +223,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Fógraíocht',
 		allow: 'Ceadaigh',
 		alwaysOn: 'Ar siúl i gcónaí',
+		announceChoicesSaved: 'Roghanna sábháilte.',
+		announceOptionalOff: 'Úsáidí roghnacha múchta.',
 		announceSaved: '{message} Sábháilte.',
 		askAll:
 			'do chuid faisnéise pearsanta a dhíol nó a chomhroinnt, lena n-áirítear le haghaidh fógraíocht spriocdhírithe',
@@ -244,11 +246,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Roghnaigh',
 		chooseWhatToAllow: 'Roghnaigh a bhfuil le ceadú',
 		close: 'Dún',
+		confirm: 'Deimhnigh',
 		confirmDescriptionOptIn:
 			'Féadfaidh {business} {rights}. Is féidir leat é seo a athrú am ar bith.',
 		confirmDescriptionOptOut:
 			'Féadfaidh {business} {rights}. Is féidir leat diúltú arís am ar bith.',
 		confirmKeepOptedOut: 'Fan diúltaithe',
+		confirmOptBackIn: 'Deimhnigh gur mhaith leat roghnú isteach arís.',
 		confirmTitleOptIn: 'An gceadaíonn tú {rights}?',
 		confirmTitleOptOut: 'An gceadaíonn tú {rights} arís?',
 		copyFailed: 'Níorbh fhéidir cóipeáil. Roghnaigh agus cóipeáil do thagairt:',
@@ -265,8 +269,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Sheol do bhrabhsálaí comhartha Global Privacy Control, mar sin ní dhéanfaidh {business} {rights} {scope}. Níl an rogha Ceadaigh ar fáil fad is atá an comhartha ar siúl.',
 		justNow: 'díreach anois',
+		needsGuardian: 'Teastaíonn tuismitheoir nó caomhnóir',
 		nestedSheetNote:
 			'Bíonn feidhm le hathruithe nuair a shábhálann tú sna Socruithe Príobháideachais.',
+		notAvailableHere: 'Níl ar fáil i do cheantar.',
 		noticeBarDescription:
 			'Úsáidimid fianáin chun an suíomh seo a rith, trácht a thomhas agus fógraí a phearsantú. Is féidir leat diúltú am ar bith.',
 		noticeBarDescriptionGpc:
@@ -275,6 +281,7 @@ export const translations: CompleteTranslations = {
 			'Tá comhartha Global Privacy Control do bhrabhsálaí á urramú.',
 		noticeRightsAction: 'Ná díol agus ná roinn mo shonraí',
 		nudge: 'Roghnaigh ceann den dá chnaipe ar dtús.',
+		offBecauseOptedOut: 'Múchta toisc gur roghnaigh tú amach.',
 		optInBarDescription:
 			'Iarrann {business} cead roimh fhianáin roghnacha a úsáid nó {rights}.',
 		optInDescription:
@@ -288,6 +295,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Bíonn feidhm le hathruithe láithreach.',
 		preferencesSummary: 'Gnéithe an tsuímh agus anailísíocht',
 		preferencesTitle: 'Roghanna',
+		privacyLinks: 'Naisc phríobháideachais',
 		purposeColumn: 'Cuspóir',
 		receiptAllowed: 'Ceadaithe: {rights}',
 		receiptDetails: 'Sonraí',
@@ -313,6 +321,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'do chuid faisnéise pearsanta a dhíol ná a úsáid le haghaidh fógraíocht spriocdhírithe',
 		rejectAll: 'Diúltaigh do Gach Rud',
+		requestHonored: 'Iarratas comhlíonta',
 		rightsAllowed: '{rights}: ceadaithe.',
 		rightsNotAllowed: '{rights}: gan cheadú.',
 		rightsOptedOut: 'Diúltaithe: {rights}.',
@@ -333,6 +342,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'do shonraí a dhíol nó a chomhroinnt le haghaidh fógraí',
 		shortSaleAndShare: 'do shonraí a dhíol nó a chomhroinnt',
 		shortSaleAndTargetedAds: 'do shonraí a dhíol nó a úsáid le haghaidh fógraí',
+		staleView:
+			"D'athraigh rogha ó d'oscail tú é seo. Déan athbhreithniú agus sábháil arís.",
 		stateOff: 'Múchta',
 		stateOn: 'Ar siúl',
 		switchColumn: 'Ar siúl',
@@ -351,6 +362,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Soláthróirí: {category}',
 		vendorsView: 'Féach ar sholáthróirí ({count})',
 		vendorsViewOne: 'Féach ar 1 soláthróir',
+		yourChoices: 'Do roghanna',
+		yourRights: 'Do chearta',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Do Roghanna Príobháideachais i gCalifornia',

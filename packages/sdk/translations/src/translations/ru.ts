@@ -221,6 +221,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Реклама',
 		allow: 'Разрешить',
 		alwaysOn: 'Всегда включено',
+		announceChoicesSaved: 'Настройки сохранены.',
+		announceOptionalOff: 'Необязательные способы использования отключены.',
 		announceSaved: '{message} Сохранено.',
 		askAll:
 			'продавать или передавать ваши персональные данные, в том числе для таргетированной рекламы',
@@ -242,11 +244,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Выбрать',
 		chooseWhatToAllow: 'Выбрать, что разрешить',
 		close: 'Закрыть',
+		confirm: 'Подтвердить',
 		confirmDescriptionOptIn:
 			'{business} сможет {rights}. Вы можете изменить это в любое время.',
 		confirmDescriptionOptOut:
 			'{business} сможет {rights}. Вы можете снова отказаться в любое время.',
 		confirmKeepOptedOut: 'Оставить отказ',
+		confirmOptBackIn: 'Подтвердите, что хотите снова дать согласие.',
 		confirmTitleOptIn: 'Разрешить: {rights}?',
 		confirmTitleOptOut: 'Снова разрешить: {rights}?',
 		copyFailed:
@@ -264,8 +268,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Ваш браузер отправил сигнал Global Privacy Control, поэтому {business} {rights} {scope}. Кнопка «Разрешить» недоступна, пока сигнал включён.',
 		justNow: 'только что',
+		needsGuardian: 'Требуется родитель или опекун',
 		nestedSheetNote:
 			'Изменения применяются после сохранения в разделе «Настройки конфиденциальности».',
+		notAvailableHere: 'Недоступно в вашем регионе.',
 		noticeBarDescription:
 			'Мы используем файлы cookie для работы этого сайта, оценки посещаемости и персонализации рекламы. Вы можете отказаться в любое время.',
 		noticeBarDescriptionGpc:
@@ -274,6 +280,7 @@ export const translations: CompleteTranslations = {
 			'Сигнал Global Privacy Control вашего браузера учитывается.',
 		noticeRightsAction: 'Не продавать и не передавать мои данные',
 		nudge: 'Сначала выберите одну из двух кнопок.',
+		offBecauseOptedOut: 'Отключено, так как вы отказались.',
 		optInBarDescription:
 			'{business} спрашивает разрешение, прежде чем использовать необязательные файлы cookie или {rights}.',
 		optInDescription:
@@ -287,6 +294,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Изменения применяются сразу.',
 		preferencesSummary: 'Функции сайта и аналитика',
 		preferencesTitle: 'Настройки',
+		privacyLinks: 'Ссылки о конфиденциальности',
 		purposeColumn: 'Цель',
 		receiptAllowed: 'Разрешено: {rights}',
 		receiptDetails: 'Подробности',
@@ -313,6 +321,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'не будет продавать ваши персональные данные или использовать их для таргетированной рекламы',
 		rejectAll: 'Отклонить все',
+		requestHonored: 'Запрос выполнен',
 		rightsAllowed: '{rights}: разрешено.',
 		rightsNotAllowed: '{rights}: не разрешено.',
 		rightsOptedOut: 'Отказ оформлен: {rights}.',
@@ -334,6 +343,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'продавать или передавать ваши данные',
 		shortSaleAndTargetedAds:
 			'продавать ваши данные или использовать их для рекламы',
+		staleView:
+			'С момента открытия окна выбор изменился. Проверьте настройки и сохраните их снова.',
 		stateOff: 'Отключено',
 		stateOn: 'Включено',
 		switchColumn: 'Включено',
@@ -352,6 +363,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Поставщики: {category}',
 		vendorsView: 'Показать поставщиков ({count})',
 		vendorsViewOne: 'Показать 1 поставщика',
+		yourChoices: 'Ваш выбор',
+		yourRights: 'Ваши права',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Ваши настройки конфиденциальности в Калифорнии',

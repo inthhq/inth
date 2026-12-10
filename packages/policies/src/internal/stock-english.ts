@@ -146,27 +146,52 @@ export const STOCK_ENGLISH = {
 		text: 'Opt-Out Request Honored',
 	},
 	// Rights: status, "allow again" and the two-step lift (§10.7).
-	'status.exercised': { text: 'Request honored' },
-	'control.opt-back-in': { text: 'Opt back in' },
-	'confirm.opt-back-in': { text: 'Confirm that you want to opt back in.' },
-	'confirm.opt-back-in.yes': { text: 'Confirm' },
+	'status.exercised': {
+		from: 'privacyChoices.requestHonored',
+		text: 'Request honored',
+	},
+	'control.opt-back-in': {
+		from: 'optOut.optInConfirm',
+		text: 'Opt back in',
+	},
+	'confirm.opt-back-in': {
+		from: 'privacyChoices.confirmOptBackIn',
+		text: 'Confirm that you want to opt back in.',
+	},
+	'confirm.opt-back-in.yes': {
+		from: 'privacyChoices.confirm',
+		text: 'Confirm',
+	},
 	'control.cancel': {
 		from: 'privacyChoices.confirmKeepOptedOut',
 		text: 'Keep opted out',
 	},
 	// Row notes.
-	'note.needs-guardian': { text: 'Needs a parent or guardian' },
+	'note.needs-guardian': {
+		from: 'privacyChoices.needsGuardian',
+		text: 'Needs a parent or guardian',
+	},
 	'note.stale-view': {
+		from: 'privacyChoices.staleView',
 		text: 'A choice changed since you opened this. Review and save again.',
 	},
 	'note.signal-active': {
 		from: 'optOut.lockedByGpc',
 		text: "Your browser's Global Privacy Control signal is on, so this stays off.",
 	},
-	'note.right-exercised': { text: 'Off because you opted out.' },
-	'note.prohibited': { text: 'Not available where you are.' },
+	'note.right-exercised': {
+		from: 'privacyChoices.offBecauseOptedOut',
+		text: 'Off because you opted out.',
+	},
+	'note.prohibited': {
+		from: 'privacyChoices.notAvailableHere',
+		text: 'Not available where you are.',
+	},
 	// Persistent links and the settings trigger.
-	'links.label': { text: 'Privacy links' },
+	'links.label': {
+		from: 'privacyChoices.privacyLinks',
+		text: 'Privacy links',
+	},
 	'link.privacy-policy': {
 		from: 'legalLinks.privacyPolicy',
 		text: 'Privacy Policy',
@@ -192,11 +217,23 @@ export const STOCK_ENGLISH = {
 	'dialog.close': { from: 'privacyChoices.close', text: 'Close' },
 	'dialog.done': { from: 'privacyChoices.done', text: 'Done' },
 	'dialog.saved-cue': { from: 'privacyChoices.savedCue', text: 'Saved' },
-	'dialog.heading.rights': { text: 'Your rights' },
-	'dialog.heading.choices': { text: 'Your choices' },
+	'dialog.heading.rights': {
+		from: 'privacyChoices.yourRights',
+		text: 'Your rights',
+	},
+	'dialog.heading.choices': {
+		from: 'privacyChoices.yourChoices',
+		text: 'Your choices',
+	},
 	// Screen-reader announcements.
-	'announce.saved': { text: 'Choices saved.' },
-	'announce.rejected': { text: 'Optional uses turned off.' },
+	'announce.saved': {
+		from: 'privacyChoices.announceChoicesSaved',
+		text: 'Choices saved.',
+	},
+	'announce.rejected': {
+		from: 'privacyChoices.announceOptionalOff',
+		text: 'Optional uses turned off.',
+	},
 	'announce.expanded': {
 		from: 'privacyChoices.panelExpanded',
 		text: 'More options shown.',

@@ -218,6 +218,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'ਇਸ਼ਤਿਹਾਰ',
 		allow: 'ਇਜਾਜ਼ਤ ਦਿਓ',
 		alwaysOn: 'ਹਮੇਸ਼ਾ ਚਾਲੂ',
+		announceChoicesSaved: 'ਚੋਣਾਂ ਸੰਭਾਲੀਆਂ ਗਈਆਂ।',
+		announceOptionalOff: 'ਵਿਕਲਪਿਕ ਵਰਤੋਂ ਬੰਦ ਕੀਤੀ ਗਈ।',
 		announceSaved: '{message} ਸੰਭਾਲਿਆ ਗਿਆ।',
 		askAll:
 			'ਨਿਸ਼ਾਨਾਬੱਧ ਇਸ਼ਤਿਹਾਰਾਂ ਸਮੇਤ ਹੋਰ ਮਕਸਦਾਂ ਲਈ ਤੁਹਾਡੀ ਨਿੱਜੀ ਜਾਣਕਾਰੀ ਵੇਚ ਜਾਂ ਸਾਂਝੀ ਕਰ',
@@ -239,11 +241,13 @@ export const translations: CompleteTranslations = {
 		choose: 'ਚੁਣੋ',
 		chooseWhatToAllow: 'ਚੁਣੋ ਕਿ ਕਿਸ ਚੀਜ਼ ਦੀ ਇਜਾਜ਼ਤ ਦੇਣੀ ਹੈ',
 		close: 'ਬੰਦ ਕਰੋ',
+		confirm: 'ਪੁਸ਼ਟੀ ਕਰੋ',
 		confirmDescriptionOptIn:
 			'{business} {rights} ਸਕੇਗੀ। ਤੁਸੀਂ ਇਸਨੂੰ ਕਿਸੇ ਵੀ ਸਮੇਂ ਬਦਲ ਸਕਦੇ ਹੋ।',
 		confirmDescriptionOptOut:
 			'{business} {rights} ਸਕੇਗੀ। ਤੁਸੀਂ ਕਿਸੇ ਵੀ ਸਮੇਂ ਦੁਬਾਰਾ ਆਪਟ ਆਊਟ ਕਰ ਸਕਦੇ ਹੋ।',
 		confirmKeepOptedOut: 'ਆਪਟ-ਆਊਟ ਰਹੋ',
+		confirmOptBackIn: 'ਪੁਸ਼ਟੀ ਕਰੋ ਕਿ ਤੁਸੀਂ ਦੁਬਾਰਾ ਸਹਿਮਤੀ ਦੇਣਾ ਚਾਹੁੰਦੇ ਹੋ।',
 		confirmTitleOptIn: 'ਕੀ {rights} ਦੀ ਇਜਾਜ਼ਤ ਦੇਣੀ ਹੈ?',
 		confirmTitleOptOut: 'ਕੀ {rights} ਦੀ ਦੁਬਾਰਾ ਇਜਾਜ਼ਤ ਦੇਣੀ ਹੈ?',
 		copyFailed: 'ਕਾਪੀ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਆਪਣਾ ਹਵਾਲਾ ਚੁਣੋ ਅਤੇ ਕਾਪੀ ਕਰੋ:',
@@ -260,7 +264,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਰ ਨੇ Global Privacy Control ਸਿਗਨਲ ਭੇਜਿਆ ਹੈ, ਇਸ ਲਈ {business} {scope} {rights}। ਜਦੋਂ ਤੱਕ ਸਿਗਨਲ ਚਾਲੂ ਹੈ, ਇਜਾਜ਼ਤ ਦੇਣ ਦਾ ਵਿਕਲਪ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।',
 		justNow: 'ਹੁਣੇ-ਹੁਣੇ',
+		needsGuardian: 'ਮਾਪੇ ਜਾਂ ਸਰਪ੍ਰਸਤ ਦੀ ਲੋੜ ਹੈ',
 		nestedSheetNote: 'ਜਦੋਂ ਤੁਸੀਂ ਪਰਦੇਦਾਰੀ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਸੰਭਾਲਦੇ ਹੋ ਤਾਂ ਤਬਦੀਲੀਆਂ ਲਾਗੂ ਹੁੰਦੀਆਂ ਹਨ।',
+		notAvailableHere: "ਤੁਹਾਡੇ ਸਥਾਨ 'ਤੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
 		noticeBarDescription:
 			'ਅਸੀਂ ਇਹ ਸਾਈਟ ਚਲਾਉਣ, ਟ੍ਰੈਫ਼ਿਕ ਮਾਪਣ ਅਤੇ ਇਸ਼ਤਿਹਾਰਾਂ ਨੂੰ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਢਾਲਣ ਲਈ ਕੂਕੀਜ਼ ਵਰਤਦੇ ਹਾਂ। ਤੁਸੀਂ ਕਿਸੇ ਵੀ ਸਮੇਂ ਆਪਟ ਆਊਟ ਕਰ ਸਕਦੇ ਹੋ।',
 		noticeBarDescriptionGpc:
@@ -269,6 +275,7 @@ export const translations: CompleteTranslations = {
 			'ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਰ ਦੇ Global Privacy Control ਸਿਗਨਲ ਦੀ ਪਾਲਣਾ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ।',
 		noticeRightsAction: 'ਮੇਰਾ ਡਾਟਾ ਨਾ ਵੇਚੋ ਅਤੇ ਨਾ ਸਾਂਝਾ ਕਰੋ',
 		nudge: 'ਪਹਿਲਾਂ ਦੋਵਾਂ ਵਿੱਚੋਂ ਇੱਕ ਬਟਨ ਚੁਣੋ।',
+		offBecauseOptedOut: 'ਬੰਦ ਹੈ ਕਿਉਂਕਿ ਤੁਸੀਂ ਔਪਟ-ਆਊਟ ਕੀਤਾ ਹੈ।',
 		optInBarDescription:
 			'{business} ਵਿਕਲਪਿਕ ਕੂਕੀਜ਼ ਵਰਤਣ ਜਾਂ {rights} ਤੋਂ ਪਹਿਲਾਂ ਤੁਹਾਡੀ ਇਜਾਜ਼ਤ ਮੰਗਦੀ ਹੈ।',
 		optInDescription:
@@ -282,6 +289,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'ਤਬਦੀਲੀਆਂ ਤੁਰੰਤ ਲਾਗੂ ਹੁੰਦੀਆਂ ਹਨ।',
 		preferencesSummary: 'ਸਾਈਟ ਦੀਆਂ ਸਹੂਲਤਾਂ ਅਤੇ ਵਿਸ਼ਲੇਸ਼ਣ',
 		preferencesTitle: 'ਤਰਜੀਹਾਂ',
+		privacyLinks: 'ਪਰਦੇਦਾਰੀ ਲਿੰਕ',
 		purposeColumn: 'ਮਕਸਦ',
 		receiptAllowed: 'ਇਜਾਜ਼ਤ ਦਿੱਤੀ: {rights}',
 		receiptDetails: 'ਵੇਰਵੇ',
@@ -305,6 +313,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'ਤੁਹਾਡੀ ਨਿੱਜੀ ਜਾਣਕਾਰੀ ਨਾ ਵੇਚੇਗੀ ਅਤੇ ਨਾ ਇਸਨੂੰ ਨਿਸ਼ਾਨਾਬੱਧ ਇਸ਼ਤਿਹਾਰਾਂ ਲਈ ਵਰਤੇਗੀ',
 		rejectAll: 'ਸਭ ਰੱਦ ਕਰੋ',
+		requestHonored: 'ਬੇਨਤੀ ਸਵੀਕਾਰ ਕੀਤੀ ਗਈ',
 		rightsAllowed: '{rights}: ਇਜਾਜ਼ਤ ਦਿੱਤੀ ਗਈ।',
 		rightsNotAllowed: '{rights}: ਇਜਾਜ਼ਤ ਨਹੀਂ ਦਿੱਤੀ ਗਈ।',
 		rightsOptedOut: '{rights} ਤੋਂ ਆਪਟ ਆਊਟ ਕੀਤਾ ਗਿਆ।',
@@ -325,6 +334,7 @@ export const translations: CompleteTranslations = {
 		shortAll: 'ਇਸ਼ਤਿਹਾਰਾਂ ਲਈ ਤੁਹਾਡਾ ਡਾਟਾ ਵੇਚਣ ਜਾਂ ਸਾਂਝਾ ਕਰਨ',
 		shortSaleAndShare: 'ਤੁਹਾਡਾ ਡਾਟਾ ਵੇਚਣ ਜਾਂ ਸਾਂਝਾ ਕਰਨ',
 		shortSaleAndTargetedAds: 'ਤੁਹਾਡਾ ਡਾਟਾ ਵੇਚਣ ਜਾਂ ਇਸਨੂੰ ਇਸ਼ਤਿਹਾਰਾਂ ਲਈ ਵਰਤਣ',
+		staleView: 'ਇਸ ਨੂੰ ਖੋਲ੍ਹਣ ਤੋਂ ਬਾਅਦ ਇੱਕ ਚੋਣ ਬਦਲ ਗਈ ਹੈ। ਸਮੀਖਿਆ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਸੰਭਾਲੋ।',
 		stateOff: 'ਬੰਦ',
 		stateOn: 'ਚਾਲੂ',
 		switchColumn: 'ਚਾਲੂ',
@@ -343,6 +353,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} ਵਿਕਰੇਤਾ',
 		vendorsView: '{count} ਵਿਕਰੇਤਾ ਦੇਖੋ',
 		vendorsViewOne: '1 ਵਿਕਰੇਤਾ ਦੇਖੋ',
+		yourChoices: 'ਤੁਹਾਡੀਆਂ ਚੋਣਾਂ',
+		yourRights: 'ਤੁਹਾਡੇ ਅਧਿਕਾਰ',
 	},
 	rights: {
 		californiaPrivacyChoices: 'ਤੁਹਾਡੀਆਂ ਕੈਲੀਫੋਰਨੀਆ ਗੋਪਨੀਯਤਾ ਚੋਣਾਂ',

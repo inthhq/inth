@@ -218,6 +218,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Advertenties',
 		allow: 'Toestaan',
 		alwaysOn: 'Altijd aan',
+		announceChoicesSaved: 'Keuzes opgeslagen.',
+		announceOptionalOff: 'Optioneel gebruik uitgeschakeld.',
 		announceSaved: '{message} Opgeslagen.',
 		askAll:
 			'uw persoonsgegevens verkopen of delen, ook voor gerichte advertenties',
@@ -238,11 +240,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Kiezen',
 		chooseWhatToAllow: 'Kies wat u toestaat',
 		close: 'Sluiten',
+		confirm: 'Bevestigen',
 		confirmDescriptionOptIn:
 			'{business} mag {rights}. U kunt dit op elk moment wijzigen.',
 		confirmDescriptionOptOut:
 			'{business} mag {rights}. U kunt zich op elk moment weer afmelden.',
 		confirmKeepOptedOut: 'Afgemeld blijven',
+		confirmOptBackIn: 'Bevestig dat u zich weer wilt aanmelden.',
 		confirmTitleOptIn: 'Wilt u {rights} toestaan?',
 		confirmTitleOptOut: 'Wilt u {rights} weer toestaan?',
 		copyFailed: 'Kopiëren is mislukt. Selecteer en kopieer uw referentie:',
@@ -259,8 +263,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Uw browser heeft een Global Privacy Control-signaal verzonden. {business} {rights} {scope}. Toestaan is niet beschikbaar zolang het signaal aan staat.',
 		justNow: 'zojuist',
+		needsGuardian: 'Ouder of voogd vereist',
 		nestedSheetNote:
 			'Wijzigingen gaan in wanneer u opslaat in Privacy-instellingen.',
+		notAvailableHere: 'Niet beschikbaar op uw locatie.',
 		noticeBarDescription:
 			'Wij gebruiken cookies om deze site te laten werken, verkeer te meten en advertenties te personaliseren. U kunt zich op elk moment afmelden.',
 		noticeBarDescriptionGpc:
@@ -269,6 +275,7 @@ export const translations: CompleteTranslations = {
 			'Het Global Privacy Control-signaal van uw browser wordt gerespecteerd.',
 		noticeRightsAction: 'Mijn gegevens niet verkopen of delen',
 		nudge: 'Kies eerst een van de twee knoppen.',
+		offBecauseOptedOut: 'Uit omdat u zich heeft afgemeld.',
 		optInBarDescription:
 			'{business} vraagt uw toestemming voor optionele cookies en voor {rights}.',
 		optInDescription:
@@ -282,6 +289,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Wijzigingen gaan direct in.',
 		preferencesSummary: 'Sitefuncties en analyse',
 		preferencesTitle: 'Voorkeuren',
+		privacyLinks: 'Privacylinks',
 		purposeColumn: 'Doel',
 		receiptAllowed: 'Toegestaan: {rights}',
 		receiptDetails: 'Details',
@@ -306,6 +314,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'zal uw persoonsgegevens niet verkopen of gebruiken voor gerichte advertenties',
 		rejectAll: 'Alles weigeren',
+		requestHonored: 'Verzoek gehonoreerd',
 		rightsAllowed: '{rights} toegestaan.',
 		rightsNotAllowed: '{rights} niet toegestaan.',
 		rightsOptedOut: 'Afgemeld voor {rights}.',
@@ -327,6 +336,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'het verkopen of delen van uw gegevens',
 		shortSaleAndTargetedAds:
 			'het verkopen van uw gegevens of het gebruik ervan voor advertenties',
+		staleView:
+			'Er is een keuze gewijzigd sinds u dit opende. Controleer en sla opnieuw op.',
 		stateOff: 'Uit',
 		stateOn: 'Aan',
 		switchColumn: 'Aan',
@@ -345,6 +356,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Leveranciers voor {category}',
 		vendorsView: '{count} leveranciers bekijken',
 		vendorsViewOne: '1 leverancier bekijken',
+		yourChoices: 'Uw keuzes',
+		yourRights: 'Uw rechten',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Uw privacykeuzes voor Californië',

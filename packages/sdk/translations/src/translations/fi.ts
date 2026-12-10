@@ -217,6 +217,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Mainonta',
 		allow: 'Salli',
 		alwaysOn: 'Aina päällä',
+		announceChoicesSaved: 'Valinnat tallennettu.',
+		announceOptionalOff: 'Valinnaiset käyttötarkoitukset poistettu käytöstä.',
 		announceSaved: '{message} Tallennettu.',
 		askAll:
 			'myydä tai jakaa henkilötietojasi myös kohdennettua mainontaa varten',
@@ -238,11 +240,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Valitse',
 		chooseWhatToAllow: 'Valitse, mitä sallit',
 		close: 'Sulje',
+		confirm: 'Vahvista',
 		confirmDescriptionOptIn:
 			'{business} saa {rights}. Voit muuttaa tätä milloin tahansa.',
 		confirmDescriptionOptOut:
 			'{business} saa {rights}. Voit kieltäytyä uudelleen milloin tahansa.',
 		confirmKeepOptedOut: 'Pysy kieltäytyneenä',
+		confirmOptBackIn: 'Vahvista, että haluat ottaa tämän uudelleen käyttöön.',
 		confirmTitleOptIn: 'Sallitaanko {rights}?',
 		confirmTitleOptOut: 'Sallitaanko {rights} uudelleen?',
 		copyFailed: 'Kopiointi ei onnistunut. Valitse ja kopioi viitteesi:',
@@ -259,8 +263,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Selaimesi lähetti Global Privacy Control -signaalin, joten {business} {rights} {scope}. Salli-vaihtoehto ei ole käytettävissä, kun signaali on päällä.',
 		justNow: 'juuri nyt',
+		needsGuardian: 'Vaatii vanhemman tai huoltajan',
 		nestedSheetNote:
 			'Muutokset tulevat voimaan, kun tallennat Tietosuoja-asetuksissa.',
+		notAvailableHere: 'Ei saatavilla sijainnissasi.',
 		noticeBarDescription:
 			'Käytämme evästeitä sivuston toimintaan, liikenteen mittaamiseen ja mainosten yksilöimiseen. Voit kieltäytyä milloin tahansa.',
 		noticeBarDescriptionGpc:
@@ -269,6 +275,7 @@ export const translations: CompleteTranslations = {
 			'Selaimesi Global Privacy Control -signaalia noudatetaan.',
 		noticeRightsAction: 'Älä myy tai jaa tietojani',
 		nudge: 'Valitse ensin jompikumpi kahdesta painikkeesta.',
+		offBecauseOptedOut: 'Pois käytöstä, koska kielsit sen.',
 		optInBarDescription:
 			'{business} kysyy luvan ennen valinnaisten evästeiden käyttöä tai {rights}.',
 		optInDescription:
@@ -282,6 +289,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Muutokset tulevat voimaan heti.',
 		preferencesSummary: 'Sivuston toiminnot ja analytiikka',
 		preferencesTitle: 'Asetukset',
+		privacyLinks: 'Tietosuojalinkit',
 		purposeColumn: 'Tarkoitus',
 		receiptAllowed: 'Sallittu: {rights}',
 		receiptDetails: 'Tiedot',
@@ -306,6 +314,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'ei myy henkilötietojasi eikä käytä niitä kohdennettuun mainontaan',
 		rejectAll: 'Hylkää kaikki',
+		requestHonored: 'Pyyntö toteutettu',
 		rightsAllowed: '{rights}: sallittu.',
 		rightsNotAllowed: '{rights}: ei sallittu.',
 		rightsOptedOut: 'Kieltäydytty: {rights}.',
@@ -326,6 +335,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'tietojesi myyntiä tai jakamista mainontaa varten',
 		shortSaleAndShare: 'tietojesi myyntiä tai jakamista',
 		shortSaleAndTargetedAds: 'tietojesi myyntiä tai käyttöä mainontaan',
+		staleView:
+			'Valinta muuttui tämän avaamisen jälkeen. Tarkista ja tallenna uudelleen.',
 		stateOff: 'Pois päältä',
 		stateOn: 'Päällä',
 		switchColumn: 'Päällä',
@@ -344,6 +355,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Kumppanit: {category}',
 		vendorsView: 'Näytä {count} kumppania',
 		vendorsViewOne: 'Näytä 1 kumppani',
+		yourChoices: 'Valintasi',
+		yourRights: 'Oikeutesi',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Kalifornian tietosuojavalintasi',

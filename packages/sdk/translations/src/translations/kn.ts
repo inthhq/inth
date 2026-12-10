@@ -216,6 +216,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'ಜಾಹೀರಾತು',
 		allow: 'ಅನುಮತಿಸಿ',
 		alwaysOn: 'ಯಾವಾಗಲೂ ಆನ್',
+		announceChoicesSaved: 'ಆಯ್ಕೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ.',
+		announceOptionalOff: 'ಐಚ್ಛಿಕ ಬಳಕೆಗಳನ್ನು ಆಫ್ ಮಾಡಲಾಗಿದೆ.',
 		announceSaved: '{message} ಉಳಿಸಲಾಗಿದೆ.',
 		askAll:
 			'ಗುರಿಪಡಿಸಿದ ಜಾಹೀರಾತುಗಳೂ ಸೇರಿದಂತೆ ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ಮಾಹಿತಿಯನ್ನು ಮಾರಾಟ ಮಾಡಬಹುದು ಅಥವಾ ಹಂಚಿಕೊಳ್ಳಬಹುದು',
@@ -237,11 +239,13 @@ export const translations: CompleteTranslations = {
 		choose: 'ಆಯ್ಕೆಮಾಡಿ',
 		chooseWhatToAllow: 'ಯಾವುದನ್ನು ಅನುಮತಿಸಬೇಕು ಎಂಬುದನ್ನು ಆಯ್ಕೆಮಾಡಿ',
 		close: 'ಮುಚ್ಚಿ',
+		confirm: 'ದೃಢೀಕರಿಸಿ',
 		confirmDescriptionOptIn:
 			'{business} {rights}. ನೀವು ಇದನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಬದಲಾಯಿಸಬಹುದು.',
 		confirmDescriptionOptOut:
 			'{business} {rights}. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಹೊರಗುಳಿಯಬಹುದು.',
 		confirmKeepOptedOut: 'ಆಪ್ಟ್-ಔಟ್ ಆಗಿಯೇ ಇರಿ',
+		confirmOptBackIn: 'ನೀವು ಮತ್ತೆ ಸಮ್ಮತಿ ನೀಡಲು ಬಯಸುತ್ತೀರಿ ಎಂದು ದೃಢೀಕರಿಸಿ.',
 		confirmTitleOptIn: '{rights}: ಅನುಮತಿಸಬೇಕೆ?',
 		confirmTitleOptOut: '{rights}: ಮತ್ತೆ ಅನುಮತಿಸಬೇಕೆ?',
 		copyFailed: 'ನಕಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಉಲ್ಲೇಖವನ್ನು ಆಯ್ಕೆಮಾಡಿ ನಕಲಿಸಿ:',
@@ -258,7 +262,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'ನಿಮ್ಮ ಬ್ರೌಸರ್ Global Privacy Control ಸಂಕೇತವನ್ನು ಕಳುಹಿಸಿದೆ, ಆದ್ದರಿಂದ {business} {scope} {rights}. ಸಂಕೇತ ಆನ್ ಆಗಿರುವವರೆಗೆ “ಅನುಮತಿಸಿ” ಆಯ್ಕೆ ಲಭ್ಯವಿರುವುದಿಲ್ಲ.',
 		justNow: 'ಈಗ ತಾನೇ',
+		needsGuardian: 'ಪೋಷಕರು ಅಥವಾ ರಕ್ಷಕರ ಅಗತ್ಯವಿದೆ',
 		nestedSheetNote: 'ನೀವು ಗೌಪ್ಯತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಉಳಿಸಿದಾಗ ಬದಲಾವಣೆಗಳು ಅನ್ವಯವಾಗುತ್ತವೆ.',
+		notAvailableHere: 'ನಿಮ್ಮ ಸ್ಥಳದಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ.',
 		noticeBarDescription:
 			'ಈ ಸೈಟ್ ಅನ್ನು ನಡೆಸಲು, ಟ್ರಾಫಿಕ್ ಅನ್ನು ಅಳೆಯಲು ಮತ್ತು ಜಾಹೀರಾತುಗಳನ್ನು ವೈಯಕ್ತೀಕರಿಸಲು ನಾವು ಕುಕೀಗಳನ್ನು ಬಳಸುತ್ತೇವೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಹೊರಗುಳಿಯಬಹುದು.',
 		noticeBarDescriptionGpc:
@@ -266,6 +272,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನ Global Privacy Control ಸಂಕೇತವನ್ನು ಗೌರವಿಸಲಾಗುತ್ತಿದೆ.',
 		noticeRightsAction: 'ನನ್ನ ಡೇಟಾವನ್ನು ಮಾರಾಟ ಮಾಡಬೇಡಿ ಅಥವಾ ಹಂಚಿಕೊಳ್ಳಬೇಡಿ',
 		nudge: 'ಮೊದಲು ಎರಡು ಬಟನ್‌ಗಳಲ್ಲಿ ಒಂದನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
+		offBecauseOptedOut: 'ನೀವು ಹೊರಗುಳಿದಿರುವುದರಿಂದ ಆಫ್ ಆಗಿದೆ.',
 		optInBarDescription:
 			'{business} ಐಚ್ಛಿಕ ಕುಕೀಗಳನ್ನು ಬಳಸುವ ಅಥವಾ {rights} ಮೊದಲು ನಿಮ್ಮ ಅನುಮತಿ ಕೇಳುತ್ತದೆ.',
 		optInDescription:
@@ -279,6 +286,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'ಬದಲಾವಣೆಗಳು ತಕ್ಷಣ ಅನ್ವಯವಾಗುತ್ತವೆ.',
 		preferencesSummary: 'ಸೈಟ್ ವೈಶಿಷ್ಟ್ಯಗಳು ಮತ್ತು ವಿಶ್ಲೇಷಣೆ',
 		preferencesTitle: 'ಆದ್ಯತೆಗಳು',
+		privacyLinks: 'ಗೌಪ್ಯತೆ ಲಿಂಕ್‌ಗಳು',
 		purposeColumn: 'ಉದ್ದೇಶ',
 		receiptAllowed: 'ಅನುಮತಿಸಲಾಗಿದೆ: {rights}',
 		receiptDetails: 'ವಿವರಗಳು',
@@ -301,6 +309,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ಮಾಹಿತಿಯನ್ನು ಮಾರಾಟ ಮಾಡುವುದಿಲ್ಲ ಅಥವಾ ಗುರಿಪಡಿಸಿದ ಜಾಹೀರಾತುಗಳಿಗಾಗಿ ಬಳಸುವುದಿಲ್ಲ',
 		rejectAll: 'ಎಲ್ಲವನ್ನೂ ತಿರಸ್ಕರಿಸಿ',
+		requestHonored: 'ವಿನಂತಿಯನ್ನು ಗೌರವಿಸಲಾಗಿದೆ',
 		rightsAllowed: '{rights}: ಅನುಮತಿಸಲಾಗಿದೆ.',
 		rightsNotAllowed: '{rights}: ಅನುಮತಿಸಲಾಗಿಲ್ಲ.',
 		rightsOptedOut: '{rights} ನಿಂದ ಹೊರಗುಳಿದಿದ್ದೀರಿ.',
@@ -320,6 +329,7 @@ export const translations: CompleteTranslations = {
 		shortAll: 'ಜಾಹೀರಾತುಗಳಿಗಾಗಿ ನಿಮ್ಮ ಡೇಟಾವನ್ನು ಮಾರಾಟ ಮಾಡುವ ಅಥವಾ ಹಂಚಿಕೊಳ್ಳುವ',
 		shortSaleAndShare: 'ನಿಮ್ಮ ಡೇಟಾವನ್ನು ಮಾರಾಟ ಮಾಡುವ ಅಥವಾ ಹಂಚಿಕೊಳ್ಳುವ',
 		shortSaleAndTargetedAds: 'ನಿಮ್ಮ ಡೇಟಾವನ್ನು ಮಾರಾಟ ಮಾಡುವ ಅಥವಾ ಜಾಹೀರಾತುಗಳಿಗಾಗಿ ಬಳಸುವ',
+		staleView: 'ನೀವು ಇದನ್ನು ತೆರೆದ ನಂತರ ಒಂದು ಆಯ್ಕೆ ಬದಲಾಗಿದೆ. ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಮತ್ತೆ ಉಳಿಸಿ.',
 		stateOff: 'ಆಫ್',
 		stateOn: 'ಆನ್',
 		switchColumn: 'ಆನ್',
@@ -338,6 +348,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} ಮಾರಾಟಗಾರರು',
 		vendorsView: '{count} ಮಾರಾಟಗಾರರನ್ನು ವೀಕ್ಷಿಸಿ',
 		vendorsViewOne: '1 ಮಾರಾಟಗಾರರನ್ನು ವೀಕ್ಷಿಸಿ',
+		yourChoices: 'ನಿಮ್ಮ ಆಯ್ಕೆಗಳು',
+		yourRights: 'ನಿಮ್ಮ ಹಕ್ಕುಗಳು',
 	},
 	rights: {
 		californiaPrivacyChoices: 'ನಿಮ್ಮ ಕ್ಯಾಲಿಫೋರ್ನಿಯಾ ಗೌಪ್ಯತಾ ಆಯ್ಕೆಗಳು',

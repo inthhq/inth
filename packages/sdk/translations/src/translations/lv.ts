@@ -219,6 +219,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Reklāma',
 		allow: 'Atļaut',
 		alwaysOn: 'Vienmēr ieslēgts',
+		announceChoicesSaved: 'Izvēles saglabātas.',
+		announceOptionalOff: 'Neobligātie lietojumi izslēgti.',
 		announceSaved: '{message} Saglabāts.',
 		askAll: 'pārdot vai kopīgot jūsu personas datus, arī mērķētai reklāmai',
 		askSaleAndShare: 'pārdot vai kopīgot jūsu personas datus',
@@ -239,11 +241,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Izvēlēties',
 		chooseWhatToAllow: 'Izvēlieties, ko atļaut',
 		close: 'Aizvērt',
+		confirm: 'Apstiprināt',
 		confirmDescriptionOptIn:
 			'{business} varēs {rights}. To varat mainīt jebkurā laikā.',
 		confirmDescriptionOptOut:
 			'{business} varēs {rights}. Jebkurā laikā varat atkal atteikties.',
 		confirmKeepOptedOut: 'Palikt atteikušamies',
+		confirmOptBackIn: 'Apstipriniet, ka vēlaties atkal piekrist.',
 		confirmTitleOptIn: 'Vai atļaut: {rights}?',
 		confirmTitleOptOut: 'Vai atkal atļaut: {rights}?',
 		copyFailed: 'Neizdevās nokopēt. Atlasiet un nokopējiet savu atsauci:',
@@ -260,8 +264,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Jūsu pārlūkprogramma nosūtīja Global Privacy Control signālu, tāpēc {business} {rights} {scope}. Kamēr signāls ir ieslēgts, iespēja „Atļaut” nav pieejama.',
 		justNow: 'tikko',
+		needsGuardian: 'Nepieciešams vecāks vai aizbildnis',
 		nestedSheetNote:
 			'Izmaiņas stājas spēkā, kad saglabājat privātuma iestatījumos.',
+		notAvailableHere: 'Nav pieejams jūsu atrašanās vietā.',
 		noticeBarDescription:
 			'Mēs izmantojam sīkdatnes, lai nodrošinātu šīs vietnes darbību, mērītu datplūsmu un personalizētu reklāmas. Jūs jebkurā laikā varat atteikties.',
 		noticeBarDescriptionGpc:
@@ -270,6 +276,7 @@ export const translations: CompleteTranslations = {
 			'Jūsu pārlūkprogrammas Global Privacy Control signāls tiek ievērots.',
 		noticeRightsAction: 'Nepārdot un nekopīgot manus datus',
 		nudge: 'Vispirms izvēlieties vienu no abām pogām.',
+		offBecauseOptedOut: 'Izslēgts, jo jūs atteicāties.',
 		optInBarDescription:
 			'{business} lūdz jūsu piekrišanu neobligātajām sīkdatnēm un {rights}.',
 		optInDescription:
@@ -283,6 +290,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Izmaiņas stājas spēkā uzreiz.',
 		preferencesSummary: 'Vietnes funkcijas un analītika',
 		preferencesTitle: 'Preferences',
+		privacyLinks: 'Privātuma saites',
 		purposeColumn: 'Mērķis',
 		receiptAllowed: 'Atļauts: {rights}',
 		receiptDetails: 'Sīkāka informācija',
@@ -309,6 +317,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'nepārdos jūsu personas datus un neizmantos tos mērķētai reklāmai',
 		rejectAll: 'Noraidīt visu',
+		requestHonored: 'Pieprasījums izpildīts',
 		rightsAllowed: '{rights}: atļauts.',
 		rightsNotAllowed: '{rights}: nav atļauts.',
 		rightsOptedOut: 'Atteikšanās: {rights}.',
@@ -329,6 +338,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'jūsu datu pārdošanai vai kopīgošanai reklāmas vajadzībām',
 		shortSaleAndShare: 'jūsu datu pārdošanai vai kopīgošanai',
 		shortSaleAndTargetedAds: 'jūsu datu pārdošanai vai izmantošanai reklāmai',
+		staleView:
+			'Kopš šī loga atvēršanas kāda izvēle ir mainījusies. Pārskatiet un saglabājiet vēlreiz.',
 		stateOff: 'Izslēgts',
 		stateOn: 'Ieslēgts',
 		switchColumn: 'Ieslēgts',
@@ -347,6 +358,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Kategorijas „{category}” piegādātāji',
 		vendorsView: 'Skatīt piegādātājus ({count})',
 		vendorsViewOne: 'Skatīt 1 piegādātāju',
+		yourChoices: 'Jūsu izvēles',
+		yourRights: 'Jūsu tiesības',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Jūsu Kalifornijas privātuma izvēles',

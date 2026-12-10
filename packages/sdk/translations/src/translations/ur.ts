@@ -223,6 +223,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'اشتہارات',
 		allow: 'اجازت دیں',
 		alwaysOn: 'ہمیشہ آن',
+		announceChoicesSaved: 'انتخابات محفوظ ہو گئے۔',
+		announceOptionalOff: 'اختیاری استعمال بند کر دیے گئے۔',
 		announceSaved: '{message} محفوظ ہو گیا۔',
 		askAll:
 			'آپ کی ذاتی معلومات فروخت یا شیئر کر سکتی ہے، بشمول ہدف بند اشتہارات کے لیے',
@@ -244,11 +246,13 @@ export const translations: CompleteTranslations = {
 		choose: 'منتخب کریں',
 		chooseWhatToAllow: 'منتخب کریں کہ کس چیز کی اجازت دینی ہے',
 		close: 'بند کریں',
+		confirm: 'تصدیق کریں',
 		confirmDescriptionOptIn:
 			'{business} {rights}۔ آپ اسے کسی بھی وقت تبدیل کر سکتے ہیں۔',
 		confirmDescriptionOptOut:
 			'{business} {rights}۔ آپ کسی بھی وقت دوبارہ آپٹ آؤٹ کر سکتے ہیں۔',
 		confirmKeepOptedOut: 'آپٹ آؤٹ رہیں',
+		confirmOptBackIn: 'تصدیق کریں کہ آپ دوبارہ شامل ہونا چاہتے ہیں۔',
 		confirmTitleOptIn: '{rights} کی اجازت دیں؟',
 		confirmTitleOptOut: '{rights} کی دوبارہ اجازت دیں؟',
 		copyFailed: 'کاپی نہیں ہو سکا۔ اپنا حوالہ منتخب کر کے کاپی کریں:',
@@ -265,8 +269,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'آپ کے براؤزر نے Global Privacy Control سگنل بھیجا ہے، اس لیے {business} {scope} {rights}۔ جب تک سگنل آن ہے، ”اجازت دیں“ کا اختیار دستیاب نہیں۔',
 		justNow: 'ابھی ابھی',
+		needsGuardian: 'والدین یا سرپرست کی ضرورت ہے',
 		nestedSheetNote:
 			'تبدیلیاں تب لاگو ہوں گی جب آپ رازداری کی ترتیبات میں محفوظ کریں گے۔',
+		notAvailableHere: 'آپ کے مقام پر دستیاب نہیں ہے۔',
 		noticeBarDescription:
 			'ہم یہ سائٹ چلانے، ٹریفک کی پیمائش کرنے اور اشتہارات کو ذاتی نوعیت کا بنانے کے لیے کوکیز استعمال کرتے ہیں۔ آپ کسی بھی وقت آپٹ آؤٹ کر سکتے ہیں۔',
 		noticeBarDescriptionGpc:
@@ -275,6 +281,7 @@ export const translations: CompleteTranslations = {
 			'آپ کے براؤزر کے Global Privacy Control سگنل پر عمل کیا جا رہا ہے۔',
 		noticeRightsAction: 'میرا ڈیٹا فروخت یا شیئر نہ کریں',
 		nudge: 'پہلے دونوں بٹنوں میں سے ایک منتخب کریں۔',
+		offBecauseOptedOut: 'آپ کے آپٹ آؤٹ کرنے کی وجہ سے بند ہے۔',
 		optInBarDescription:
 			'{business} اختیاری کوکیز استعمال کرنے یا {rights} سے پہلے آپ سے پوچھتی ہے۔',
 		optInDescription:
@@ -288,6 +295,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'تبدیلیاں فوراً لاگو ہوتی ہیں۔',
 		preferencesSummary: 'سائٹ کی خصوصیات اور تجزیات',
 		preferencesTitle: 'ترجیحات',
+		privacyLinks: 'رازداری کے لنکس',
 		purposeColumn: 'مقصد',
 		receiptAllowed: '{rights} کی اجازت دی گئی',
 		receiptDetails: 'تفصیلات',
@@ -313,6 +321,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'آپ کی ذاتی معلومات فروخت نہیں کرے گی اور نہ انہیں ہدف بند اشتہارات کے لیے استعمال کرے گی',
 		rejectAll: 'سب مسترد کریں',
+		requestHonored: 'درخواست قبول کر لی گئی',
 		rightsAllowed: '{rights} کی اجازت دے دی گئی۔',
 		rightsNotAllowed: '{rights} کی اجازت نہیں دی گئی۔',
 		rightsOptedOut: '{rights} سے آپٹ آؤٹ کر دیا گیا۔',
@@ -334,6 +343,8 @@ export const translations: CompleteTranslations = {
 		shortSaleAndShare: 'آپ کا ڈیٹا فروخت یا شیئر کرنے',
 		shortSaleAndTargetedAds:
 			'آپ کا ڈیٹا فروخت کرنے یا اشتہارات کے لیے استعمال کرنے',
+		staleView:
+			'اسے کھولنے کے بعد ایک انتخاب تبدیل ہو گیا ہے۔ جائزہ لیں اور دوبارہ محفوظ کریں۔',
 		stateOff: 'بند',
 		stateOn: 'آن',
 		switchColumn: 'آن',
@@ -352,6 +363,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} کے وینڈرز',
 		vendorsView: '{count} وینڈرز دیکھیں',
 		vendorsViewOne: '1 وینڈر دیکھیں',
+		yourChoices: 'آپ کے انتخابات',
+		yourRights: 'آپ کے حقوق',
 	},
 	rights: {
 		californiaPrivacyChoices: 'کیلیفورنیا میں آپ کے رازداری کے انتخابات',

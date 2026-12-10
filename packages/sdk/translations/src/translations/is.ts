@@ -216,6 +216,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Auglýsingar',
 		allow: 'Leyfa',
 		alwaysOn: 'Alltaf virkt',
+		announceChoicesSaved: 'Val vistað.',
+		announceOptionalOff: 'Valfrjáls notkun slökkt.',
 		announceSaved: '{message} Vistað.',
 		askAll:
 			'selja eða deila persónuupplýsingum þínum, þar á meðal fyrir markvissar auglýsingar',
@@ -236,11 +238,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Velja',
 		chooseWhatToAllow: 'Veldu hvað á að leyfa',
 		close: 'Loka',
+		confirm: 'Staðfesta',
 		confirmDescriptionOptIn:
 			'{business} má þá {rights}. Þú getur breytt þessu hvenær sem er.',
 		confirmDescriptionOptOut:
 			'{business} má þá {rights}. Þú getur afþakkað aftur hvenær sem er.',
 		confirmKeepOptedOut: 'Afþakka áfram',
+		confirmOptBackIn: 'Staðfestu að þú viljir skrá þig aftur inn.',
 		confirmTitleOptIn: 'Leyfa eftirfarandi: {rights}?',
 		confirmTitleOptOut: 'Leyfa aftur eftirfarandi: {rights}?',
 		copyFailed: 'Ekki tókst að afrita. Veldu og afritaðu tilvísunina þína:',
@@ -257,8 +261,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Vafrinn þinn sendi Global Privacy Control-merki, þannig að {business} {rights} {scope}. Ekki er hægt að velja „Leyfa“ á meðan merkið er virkt.',
 		justNow: 'rétt í þessu',
+		needsGuardian: 'Krefst foreldris eða forráðamanns',
 		nestedSheetNote:
 			'Breytingar taka gildi þegar þú vistar í Persónuverndastillingum.',
+		notAvailableHere: 'Ekki í boði á þínu svæði.',
 		noticeBarDescription:
 			'Við notum vafrakökur til að reka þennan vef, mæla umferð og sérsníða auglýsingar. Þú getur afþakkað hvenær sem er.',
 		noticeBarDescriptionGpc:
@@ -266,6 +272,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'Global Privacy Control-merki vafrans þíns er virt.',
 		noticeRightsAction: 'Ekki selja eða deila gögnunum mínum',
 		nudge: 'Veldu fyrst annan hvorn hnappinn.',
+		offBecauseOptedOut: 'Slökkt vegna þess að þú hafnaðir því.',
 		optInBarDescription:
 			'{business} biður um leyfi þitt til að nota valfrjálsar vafrakökur og til að {rights}.',
 		optInDescription:
@@ -279,6 +286,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Breytingar taka gildi strax.',
 		preferencesSummary: 'Eiginleikar vefsins og greining',
 		preferencesTitle: 'Stillingar',
+		privacyLinks: 'Persónuverndartenglar',
 		purposeColumn: 'Tilgangur',
 		receiptAllowed: 'Leyft: {rights}',
 		receiptDetails: 'Nánar',
@@ -304,6 +312,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'mun ekki selja persónuupplýsingar þínar né nota þær í markvissar auglýsingar',
 		rejectAll: 'Hafna öllu',
+		requestHonored: 'Beiðni samþykkt',
 		rightsAllowed: '{rights}: leyft.',
 		rightsNotAllowed: '{rights}: ekki leyft.',
 		rightsOptedOut: 'Afþakkað: {rights}.',
@@ -324,6 +333,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'selja eða deila gögnunum þínum vegna auglýsinga',
 		shortSaleAndShare: 'selja eða deila gögnunum þínum',
 		shortSaleAndTargetedAds: 'selja gögnin þín eða nota þau í auglýsingar',
+		staleView:
+			'Val breyttist síðan þú opnaðir þetta. Farðu yfir og vistaðu aftur.',
 		stateOff: 'Slökkt',
 		stateOn: 'Kveikt',
 		switchColumn: 'Kveikt',
@@ -342,6 +353,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Söluaðilar: {category}',
 		vendorsView: 'Sýna söluaðila ({count})',
 		vendorsViewOne: 'Sýna 1 söluaðila',
+		yourChoices: 'Þitt val',
+		yourRights: 'Réttindi þín',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Persónuverndarval þitt í Kaliforníu',

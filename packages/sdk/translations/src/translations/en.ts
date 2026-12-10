@@ -220,6 +220,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Advertising',
 		allow: 'Allow',
 		alwaysOn: 'Always on',
+		announceChoicesSaved: 'Choices saved.',
+		announceOptionalOff: 'Optional uses turned off.',
 		announceSaved: '{message} Saved.',
 		askAll:
 			'sell or share your personal information, including for targeted ads',
@@ -240,11 +242,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Choose',
 		chooseWhatToAllow: 'Choose what to allow',
 		close: 'Close',
+		confirm: 'Confirm',
 		confirmDescriptionOptIn:
 			'{business} may {rights}. You can change this at any time.',
 		confirmDescriptionOptOut:
 			'{business} may {rights}. You can opt out again at any time.',
 		confirmKeepOptedOut: 'Keep opted out',
+		confirmOptBackIn: 'Confirm that you want to opt back in.',
 		confirmTitleOptIn: 'Allow {rights}?',
 		confirmTitleOptOut: 'Allow {rights} again?',
 		copyFailed: "Couldn't copy. Select and copy your reference:",
@@ -261,7 +265,9 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			"Your browser sent a Global Privacy Control signal, so {business} {rights} {scope}. Allow isn't available while the signal is on.",
 		justNow: 'just now',
+		needsGuardian: 'Needs a parent or guardian',
 		nestedSheetNote: 'Changes apply when you save in Privacy settings.',
+		notAvailableHere: 'Not available where you are.',
 		noticeBarDescription:
 			'We use cookies to run this site, measure traffic and personalize ads. You can opt out at any time.',
 		noticeBarDescriptionGpc:
@@ -270,6 +276,7 @@ export const translations: CompleteTranslations = {
 			"Your browser's Global Privacy Control signal is being honored.",
 		noticeRightsAction: 'Do not sell or share my data',
 		nudge: 'Choose one of the two buttons first.',
+		offBecauseOptedOut: 'Off because you opted out.',
 		optInBarDescription:
 			'{business} asks before using optional cookies or {rights}.',
 		optInDescription:
@@ -283,6 +290,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Changes apply right away.',
 		preferencesSummary: 'Site features and analytics',
 		preferencesTitle: 'Preferences',
+		privacyLinks: 'Privacy links',
 		purposeColumn: 'Purpose',
 		receiptAllowed: 'Allowed {rights}',
 		receiptDetails: 'Details',
@@ -306,6 +314,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			"won't sell your personal information or use it for targeted ads",
 		rejectAll: 'Reject all',
+		requestHonored: 'Request honored',
 		rightsAllowed: '{rights} allowed.',
 		rightsNotAllowed: '{rights} not allowed.',
 		rightsOptedOut: 'Opted out of {rights}.',
@@ -326,6 +335,7 @@ export const translations: CompleteTranslations = {
 		shortAll: 'selling or sharing your data for ads',
 		shortSaleAndShare: 'selling or sharing your data',
 		shortSaleAndTargetedAds: 'selling your data or using it for ads',
+		staleView: 'A choice changed since you opened this. Review and save again.',
 		stateOff: 'Off',
 		stateOn: 'On',
 		switchColumn: 'On',
@@ -344,6 +354,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: '{category} vendors',
 		vendorsView: 'View {count} vendors',
 		vendorsViewOne: 'View 1 vendor',
+		yourChoices: 'Your choices',
+		yourRights: 'Your rights',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Your California Privacy Choices',

@@ -220,6 +220,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Publicidade',
 		allow: 'Permitir',
 		alwaysOn: 'Sempre ativo',
+		announceChoicesSaved: 'Escolhas guardadas.',
+		announceOptionalOff: 'Utilizações opcionais desativadas.',
 		announceSaved: '{message} Salvo.',
 		askAll:
 			'vender ou compartilhar suas informações pessoais, inclusive para publicidade direcionada',
@@ -241,11 +243,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Escolher',
 		chooseWhatToAllow: 'Escolher o que permitir',
 		close: 'Fechar',
+		confirm: 'Confirmar',
 		confirmDescriptionOptIn:
 			'{business} poderá {rights}. Você pode alterar isso a qualquer momento.',
 		confirmDescriptionOptOut:
 			'{business} poderá {rights}. Você pode recusar novamente a qualquer momento.',
 		confirmKeepOptedOut: 'Manter a recusa',
+		confirmOptBackIn: 'Confirme que pretende voltar a aceitar.',
 		confirmTitleOptIn: 'Permitir {rights}?',
 		confirmTitleOptOut: 'Permitir {rights} novamente?',
 		copyFailed: 'Não foi possível copiar. Selecione e copie a sua referência:',
@@ -262,8 +266,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'O seu navegador enviou um sinal Global Privacy Control, por isso {business} {rights} {scope}. A opção Permitir não fica disponível enquanto o sinal estiver ativo.',
 		justNow: 'agora mesmo',
+		needsGuardian: 'Requer um progenitor ou tutor',
 		nestedSheetNote:
 			'As alterações valem quando você salvar em Configurações de privacidade.',
+		notAvailableHere: 'Não disponível na sua localização.',
 		noticeBarDescription:
 			'Usamos cookies para o funcionamento deste site, medir o tráfego e personalizar anúncios. Você pode recusar a qualquer momento.',
 		noticeBarDescriptionGpc:
@@ -272,6 +278,7 @@ export const translations: CompleteTranslations = {
 			'O sinal Global Privacy Control do seu navegador está sendo respeitado.',
 		noticeRightsAction: 'Não vender nem partilhar os meus dados',
 		nudge: 'Escolha primeiro um dos dois botões.',
+		offBecauseOptedOut: 'Desativado porque optou por recusar.',
 		optInBarDescription:
 			'{business} pede a sua permissão para usar cookies opcionais e para {rights}.',
 		optInDescription:
@@ -285,6 +292,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'As alterações valem imediatamente.',
 		preferencesSummary: 'Recursos do site e análise',
 		preferencesTitle: 'Preferências',
+		privacyLinks: 'Ligações de privacidade',
 		purposeColumn: 'Finalidade',
 		receiptAllowed: 'Permitido: {rights}',
 		receiptDetails: 'Detalhes',
@@ -310,6 +318,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'não venderá suas informações pessoais nem as usará para publicidade direcionada',
 		rejectAll: 'Rejeitar todos',
+		requestHonored: 'Pedido atendido',
 		rightsAllowed: '{rights}: permitido.',
 		rightsNotAllowed: '{rights}: não permitido.',
 		rightsOptedOut: 'Recusado: {rights}.',
@@ -330,6 +339,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'vender ou compartilhar seus dados para publicidade',
 		shortSaleAndShare: 'vender ou compartilhar seus dados',
 		shortSaleAndTargetedAds: 'vender seus dados ou usá-los para publicidade',
+		staleView:
+			'Uma escolha foi alterada desde que abriu isto. Reveja e guarde novamente.',
 		stateOff: 'Desativado',
 		stateOn: 'Ativado',
 		switchColumn: 'Ativado',
@@ -348,6 +359,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Fornecedores de {category}',
 		vendorsView: 'Ver {count} fornecedores',
 		vendorsViewOne: 'Ver 1 fornecedor',
+		yourChoices: 'As suas escolhas',
+		yourRights: 'Os seus direitos',
 	},
 	rights: {
 		californiaPrivacyChoices: 'As suas escolhas de privacidade na Califórnia',

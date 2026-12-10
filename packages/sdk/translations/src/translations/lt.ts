@@ -221,6 +221,8 @@ export const translations: CompleteTranslations = {
 		advertisingTitle: 'Reklama',
 		allow: 'Leisti',
 		alwaysOn: 'Visada įjungta',
+		announceChoicesSaved: 'Pasirinkimai išsaugoti.',
+		announceOptionalOff: 'Pasirinktiniai naudojimo būdai išjungti.',
 		announceSaved: '{message} Išsaugota.',
 		askAll:
 			'parduoti jūsų asmens duomenis arba jais dalytis, taip pat ir tikslinės reklamos tikslais',
@@ -242,11 +244,13 @@ export const translations: CompleteTranslations = {
 		choose: 'Pasirinkti',
 		chooseWhatToAllow: 'Pasirinkite, ką leisti',
 		close: 'Uždaryti',
+		confirm: 'Patvirtinti',
 		confirmDescriptionOptIn:
 			'{business} galės {rights}. Tai galite bet kada pakeisti.',
 		confirmDescriptionOptOut:
 			'{business} galės {rights}. Bet kada galėsite vėl atsisakyti.',
 		confirmKeepOptedOut: 'Likti atsisakius',
+		confirmOptBackIn: 'Patvirtinkite, kad norite vėl sutikti.',
 		confirmTitleOptIn: 'Leisti: {rights}?',
 		confirmTitleOptOut: 'Vėl leisti: {rights}?',
 		copyFailed:
@@ -264,8 +268,10 @@ export const translations: CompleteTranslations = {
 		gpcNote:
 			'Jūsų naršyklė atsiuntė Global Privacy Control signalą, todėl {business} {rights} {scope}. Kol signalas įjungtas, parinktis „Leisti“ negalima.',
 		justNow: 'ką tik',
+		needsGuardian: 'Reikia tėvų arba globėjo',
 		nestedSheetNote:
 			'Pakeitimai įsigalios, kai išsaugosite privatumo nustatymuose.',
+		notAvailableHere: 'Jūsų vietovėje nepasiekiama.',
 		noticeBarDescription:
 			'Naudojame slapukus šiai svetainei veikti, srautui matuoti ir reklamoms pritaikyti. Galite bet kada atsisakyti.',
 		noticeBarDescriptionGpc:
@@ -273,6 +279,7 @@ export const translations: CompleteTranslations = {
 		noticeGpcHonored: 'Jūsų naršyklės Global Privacy Control signalo paisoma.',
 		noticeRightsAction: 'Neparduoti ir nesidalyti mano duomenimis',
 		nudge: 'Pirmiausia pasirinkite vieną iš dviejų mygtukų.',
+		offBecauseOptedOut: 'Išjungta, nes atsisakėte.',
 		optInBarDescription:
 			'{business} prašo jūsų sutikimo dėl neprivalomų slapukų ir dėl {rights}.',
 		optInDescription:
@@ -286,6 +293,7 @@ export const translations: CompleteTranslations = {
 		preferencesSheetIntro: 'Pakeitimai įsigalioja iš karto.',
 		preferencesSummary: 'Svetainės funkcijos ir analizė',
 		preferencesTitle: 'Nuostatos',
+		privacyLinks: 'Privatumo nuorodos',
 		purposeColumn: 'Tikslas',
 		receiptAllowed: 'Leista: {rights}',
 		receiptDetails: 'Išsami informacija',
@@ -311,6 +319,7 @@ export const translations: CompleteTranslations = {
 		refuseSaleAndTargetedAds:
 			'neparduos jūsų asmens duomenų ir nenaudos jų tikslinei reklamai',
 		rejectAll: 'Atmesti visus',
+		requestHonored: 'Prašymas įvykdytas',
 		rightsAllowed: '{rights}: leista.',
 		rightsNotAllowed: '{rights}: neleista.',
 		rightsOptedOut: 'Atsisakyta: {rights}.',
@@ -331,6 +340,8 @@ export const translations: CompleteTranslations = {
 		shortAll: 'jūsų duomenų pardavimo ar dalijimosi jais reklamos tikslais',
 		shortSaleAndShare: 'jūsų duomenų pardavimo ar dalijimosi jais',
 		shortSaleAndTargetedAds: 'jūsų duomenų pardavimo ar naudojimo reklamai',
+		staleView:
+			'Nuo šio lango atidarymo pasirinkimas pasikeitė. Peržiūrėkite ir išsaugokite dar kartą.',
 		stateOff: 'Išjungta',
 		stateOn: 'Įjungta',
 		switchColumn: 'Įjungta',
@@ -349,6 +360,8 @@ export const translations: CompleteTranslations = {
 		vendorsTable: 'Kategorijos „{category}“ tiekėjai',
 		vendorsView: 'Rodyti tiekėjus ({count})',
 		vendorsViewOne: 'Rodyti 1 tiekėją',
+		yourChoices: 'Jūsų pasirinkimai',
+		yourRights: 'Jūsų teisės',
 	},
 	rights: {
 		californiaPrivacyChoices: 'Jūsų Kalifornijos privatumo pasirinkimai',
