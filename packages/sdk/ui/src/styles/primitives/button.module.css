@@ -72,11 +72,7 @@
 			--button-shadow-neutral-focus,
 			0 0 0 2px var(--_btn-focus-ring)
 		);
-		--_btn-shadow-primary: var(
-			--button-shadow-primary,
-			var(--_btn-shadow),
-			inset 0 0 0 1px var(--_btn-primary)
-		);
+		--_btn-shadow-primary: var(--button-shadow-primary, var(--_btn-shadow));
 		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover);
 		--_btn-shadow-neutral: var(
 			--button-shadow-neutral,
@@ -138,8 +134,7 @@
 		);
 		--_btn-shadow-primary: var(
 			--button-shadow-primary-dark,
-			var(--_btn-shadow),
-			inset 0 0 0 1px var(--_btn-primary)
+			var(--_btn-shadow)
 		);
 		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
 		--_btn-shadow-neutral: var(
@@ -177,8 +172,7 @@
 		);
 		--_btn-shadow-primary: var(
 			--button-shadow-primary-dark,
-			var(--_btn-shadow),
-			inset 0 0 0 1px var(--_btn-primary)
+			var(--_btn-shadow)
 		);
 		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
 		--_btn-shadow-neutral: var(
@@ -216,8 +210,7 @@
 		);
 		--_btn-shadow-primary: var(
 			--button-shadow-primary-dark,
-			var(--_btn-shadow),
-			inset 0 0 0 1px var(--_btn-primary)
+			var(--_btn-shadow)
 		);
 		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
 		--_btn-shadow-neutral: var(
@@ -255,8 +248,7 @@
 		);
 		--_btn-shadow-primary: var(
 			--button-shadow-primary-dark,
-			var(--_btn-shadow),
-			inset 0 0 0 1px var(--_btn-primary)
+			var(--_btn-shadow)
 		);
 		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
 		--_btn-shadow-neutral: var(
@@ -324,6 +316,7 @@
 
 	.button-primary-stroke {
 		background-color: var(--_btn-bg);
+		border-color: var(--_btn-primary);
 		color: var(--_btn-primary-text);
 		box-shadow: var(--_btn-shadow-primary);
 	}
