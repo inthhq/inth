@@ -1085,6 +1085,8 @@ private struct FirstLayerCard: View {
     @Environment(\.openURL) private var openURL
     @AccessibilityFocusState private var titleFocused: Bool
     @State private var contentHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
+    @State private var pillHeight: CGFloat = 0
     /// The partner count opens the vendor list, in the full-page settings the card unfolds into.
     private var partners: (() -> Void)? { presenter.iabSettings == nil ? nil : { presenter.openPartners() } }
 
@@ -1101,35 +1103,71 @@ private struct FirstLayerCard: View {
         let close = screen.firstLayerClose
         let shape = RoundedRectangle(cornerRadius: theme.radius.lg ?? 28, style: .continuous)
         GeometryReader { geometry in
+            let pillClearance: CGFloat = theme.showsBranding
+                ? (pillHeight > 0 ? pillHeight : ConsentTag.height) + ConsentTag.gap
+                : 0
+            let layout = FirstLayerCardLayout.resolve(
+                availableHeight: geometry.size.height,
+                contentHeight: contentHeight,
+                footerHeight: footerHeight,
+                pillClearance: pillClearance,
+                verticalMargins: theme.spacing.sm * 2
+            )
             ZStack(alignment: .bottom) {
                 // A blocking policy dims the app and takes its touches; otherwise nothing is drawn
                 // around the card, so the app stays usable.
                 if blocks { Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true) }
-                VStack(spacing: 0) {
-                    ScrollView { content(parts, close: close).background(GeometryReader { Color.clear.preference(key: CardContentHeight.self, value: $0.size.height) }) }
-                        .frame(height: min(contentHeight, geometry.size.height * 0.6))
-                        .inthScrollBounceBasedOnSize()
-                    footer(parts)
-                }
-                .background(theme.colors.surface.color, in: shape)
-                .clipShape(shape)
-                .overlay(shape.strokeBorder(theme.borderColor(dark: scheme == .dark, fallback: scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06))))
-                .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.16), radius: 24, y: 10)
-                .overlay(alignment: .topTrailing) {
-                    if close != .none { FirstLayerCloseButton(presenter: presenter, session: session).padding(theme.spacing.xs) }
-                }
-                .modifier(ConsentTagAboveFooter(id: screen.surface == .notice ? "inth.notice.branding" : "inth.first-layer.branding", inset: 0))
-                .background(NoticeBoundsReporter(onChange: onFrameChange))
-                .frame(maxWidth: contentWidth)
-                .padding(.horizontal, theme.spacing.sm).padding(.bottom, theme.spacing.sm)
-                .accessibilityElement(children: .contain)
-                .accessibilityAddTraits(blocks ? .isModal : [])
-                .accessibilityIdentifier("inth.first-layer.card")
+                cardBody(parts, close: close, layout: layout)
+                    .frame(maxHeight: layout.maxCardHeight)
+                    .background(theme.colors.surface.color, in: shape)
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(theme.borderColor(dark: scheme == .dark, fallback: scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06))))
+                    .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.16), radius: 24, y: 10)
+                    .overlay(alignment: .topTrailing) {
+                        if close != .none { FirstLayerCloseButton(presenter: presenter, session: session).padding(theme.spacing.xs) }
+                    }
+                    .modifier(ConsentTagAboveFooter(id: screen.surface == .notice ? "inth.notice.branding" : "inth.first-layer.branding", inset: 0))
+                    .background(NoticeBoundsReporter(onChange: onFrameChange))
+                    .frame(maxWidth: contentWidth)
+                    .padding(.horizontal, theme.spacing.sm).padding(.bottom, theme.spacing.sm)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(blocks ? .isModal : [])
+                    .accessibilityIdentifier("inth.first-layer.card")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .onPreferenceChange(CardContentHeight.self) { contentHeight = $0 }
+        .onPreferenceChange(CardFooterHeight.self) { footerHeight = $0 }
+        .onPreferenceChange(CardPillHeight.self) { pillHeight = $0 }
         .onAppear { titleFocused = true }
+    }
+
+    @ViewBuilder private func cardBody(
+        _ parts: EnvelopeParts,
+        close: ConsentEnvelopeScreen.FirstLayerClose,
+        layout: FirstLayerCardLayout
+    ) -> some View {
+        let measuredContent = content(parts, close: close)
+            .background(GeometryReader { Color.clear.preference(key: CardContentHeight.self, value: $0.size.height) })
+        let measuredFooter = footer(parts)
+            .background(GeometryReader { Color.clear.preference(key: CardFooterHeight.self, value: $0.size.height) })
+        if let pinnedHeight = layout.pinnedContentHeight {
+            VStack(spacing: 0) {
+                ScrollView { measuredContent }
+                    .frame(height: pinnedHeight)
+                    .inthScrollBounceBasedOnSize()
+                measuredFooter
+            }
+        } else {
+            ScrollView {
+                VStack(spacing: 0) {
+                    measuredContent
+                    measuredFooter
+                }
+            }
+            .frame(height: layout.combinedScrollHeight(contentHeight: contentHeight, footerHeight: footerHeight))
+            .inthScrollBounceBasedOnSize()
+        }
     }
 
     @ViewBuilder private func content(_ parts: EnvelopeParts, close: ConsentEnvelopeScreen.FirstLayerClose) -> some View {
@@ -1260,6 +1298,18 @@ private struct CardContentHeight: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
+/// Height the card's footer needs, so the card caps text + footer together inside the screen.
+private struct CardFooterHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Visible height of the branding pill above the card, so the card reserves room even as Dynamic Type grows.
+private struct CardPillHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// The IAB TCF disclosure, in the web prompt's order: what partners do with the partner count,
 /// the purposes and stacks they use, then legitimate interest, scope and withdrawal. Its own view,
 /// so a first layer outside IAB mode never builds these types.
@@ -1379,6 +1429,7 @@ struct ConsentTag: View {
             .lineLimit(ConsentTagLayout.lineLimit(isAccessibilitySize: typeSize.isAccessibilitySize))
             .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: Self.height)
             .background(theme.colors.surface.color, in: shape)
+            .background(GeometryReader { Color.clear.preference(key: CardPillHeight.self, value: $0.size.height) })
             .overlay(shape.strokeBorder(theme.borderColor(dark: scheme == .dark, fallback: theme.colors.text.color.opacity(scheme == .dark ? 0.24 : 0.16))))
             .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.1), radius: 1, y: 1)
             .padding(.bottom, Self.gap)
@@ -2475,3 +2526,43 @@ private extension View {
     }
 }
 #endif
+
+import CoreGraphics
+
+/// Vertical budget for `FirstLayerCard`: caps the whole card (plus the branding pill above it) to
+/// the available safe-area height, keeping the 60% text cap at normal sizes and folding the footer
+/// into the scroll view when the remaining text slot would drop below a usable minimum.
+struct FirstLayerCardLayout: Equatable {
+    /// Maximum height the card container itself may take without overflowing the screen top.
+    let maxCardHeight: CGFloat
+    /// Fixed height for the scrolling text slot when the footer stays pinned below it; `nil` when
+    /// the footer scrolls with the text inside a single scroll view.
+    let pinnedContentHeight: CGFloat?
+
+    var scrollsFooter: Bool { pinnedContentHeight == nil }
+
+    static let minimumPinnedTextHeight: CGFloat = 120
+    static let normalContentCapFraction: CGFloat = 0.6
+
+    static func resolve(
+        availableHeight: CGFloat,
+        contentHeight: CGFloat,
+        footerHeight: CGFloat,
+        pillClearance: CGFloat,
+        verticalMargins: CGFloat
+    ) -> FirstLayerCardLayout {
+        let maxCardHeight = max(0, availableHeight - pillClearance - verticalMargins)
+        let remainingForText = maxCardHeight - footerHeight
+        if remainingForText >= minimumPinnedTextHeight {
+            let textLimit = min(availableHeight * normalContentCapFraction, remainingForText)
+            let clamped = contentHeight > 0 ? min(contentHeight, textLimit) : 0
+            return FirstLayerCardLayout(maxCardHeight: maxCardHeight, pinnedContentHeight: max(0, clamped))
+        }
+        return FirstLayerCardLayout(maxCardHeight: maxCardHeight, pinnedContentHeight: nil)
+    }
+
+    func combinedScrollHeight(contentHeight: CGFloat, footerHeight: CGFloat) -> CGFloat {
+        let total = contentHeight + footerHeight
+        return total > 0 ? min(total, maxCardHeight) : maxCardHeight
+    }
+}
