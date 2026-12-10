@@ -156,7 +156,7 @@ export const createBannerLifecycle = function createBannerLifecycle(
 		const text = deps.textNow();
 		const links = surfaceLinks(env);
 		return {
-			body: text.slot(NOTICE_SLOTS.firstLayerBody),
+			body: text.uiOf(NOTICE_SLOTS.firstLayerBody),
 			carriers: carriersOf(
 				session,
 				env,
@@ -169,7 +169,7 @@ export const createBannerLifecycle = function createBannerLifecycle(
 			rights: links.rights.filter(
 				(c) => c.layer === 'first' && !placedPersistent(session, c)
 			),
-			title: text.slot(NOTICE_SLOTS.firstLayerTitle),
+			title: text.uiOf(NOTICE_SLOTS.firstLayerTitle),
 			view: deps.viewOf(env, text),
 		};
 	};

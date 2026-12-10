@@ -148,7 +148,14 @@ const collectActionLabels = (
 			labels[action as SurfaceAction] =
 				id === SAVE_CONTROL
 					? text.ui('control.save')
-					: (text.slot(`control.${id}`)?.text ?? '');
+					: text.label({
+							group: 'primary',
+							id,
+							kind: id,
+							layer: 'first',
+							locked: false,
+							required: true,
+						});
 		}
 	}
 	return labels;
@@ -170,7 +177,13 @@ const collectCopyErrors = (input: {
 				: []
 	),
 	...(input.env?.controls ?? [])
-		.filter((c) => c.locked && !input.text.labelOf(c))
+		.filter((c) => {
+			if (!c.locked) {
+				return false;
+			}
+			const label = input.text.labelOf(c);
+			return !label || label.code === true;
+		})
 		.map((c) => `${c.id}: no pack wording for this locked control`),
 	...[...input.missing].map((slot) => `${slot}: no pack wording for this slot`),
 ];
