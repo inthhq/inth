@@ -525,26 +525,28 @@ const verifyValidatedDeploymentPoms =
 	) {
 		const workspace = mkdtempSync(join(tmpdir(), 'inth-maven-pom-'));
 		try {
-			for (const [artifact, extension] of artifacts) {
-				const relativePath = `com/inth/${artifact}/${version}/${artifact}-${version}.pom`;
-				let response: Response;
-				try {
-					response = await centralRequest(
-						options,
-						`deployment/${encodeURIComponent(id)}/download/${relativePath}`,
-						undefined,
-						'GET'
-					);
-				} catch (error) {
-					throw new Error(
-						`Central deployment coordinates differ from the saved native release (could not verify uploaded POM for com.inth:${artifact}:${version}).`,
-						{ cause: error }
-					);
-				}
-				const pomFile = join(workspace, `${artifact}-${version}.pom`);
-				writeFileSync(pomFile, await response.text());
-				verifyPom(pomFile, artifact, extension, version);
-			}
+			await Promise.all(
+				artifacts.map(async ([artifact, extension]) => {
+					const relativePath = `com/inth/${artifact}/${version}/${artifact}-${version}.pom`;
+					let response: Response;
+					try {
+						response = await centralRequest(
+							options,
+							`deployment/${encodeURIComponent(id)}/download/${relativePath}`,
+							undefined,
+							'GET'
+						);
+					} catch (error) {
+						throw new Error(
+							`Central deployment coordinates differ from the saved native release (could not verify uploaded POM for com.inth:${artifact}:${version}).`,
+							{ cause: error }
+						);
+					}
+					const pomFile = join(workspace, `${artifact}-${version}.pom`);
+					writeFileSync(pomFile, await response.text());
+					verifyPom(pomFile, artifact, extension, version);
+				})
+			);
 		} finally {
 			rmSync(workspace, { force: true, recursive: true });
 		}
