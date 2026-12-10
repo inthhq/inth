@@ -10,8 +10,8 @@ The result of `resolveFirstPaint()` now has a `has(target)` method. Pass a purpo
 ```ts
 const paint = await resolveFirstPaint(options);
 
-if (paint.has('analytics')) {
-	// render the analytics tag on the server
+if (paint.has("analytics")) {
+  // render the analytics tag on the server
 }
 ```
 
