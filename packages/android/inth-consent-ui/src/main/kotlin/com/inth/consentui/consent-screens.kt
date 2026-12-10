@@ -1239,7 +1239,8 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
             list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
         }
     }
-    LazyColumn(Modifier.fillMaxSize().then(delivered).testTag(if (p.iab) "inth.iab" else "inth.prefs"), state = list, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+    val bottomPadding = 8.dp + if (brandingProvider(LocalBranding.current) != null) ConsentTagRoom else 0.dp
+    LazyColumn(Modifier.fillMaxSize().then(delivered).testTag(if (p.iab) "inth.iab" else "inth.prefs"), state = list, contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = bottomPadding)) {
         keptTitle?.let { item { KeptTitle(it) } }
         if (p.snapshot.policyPending) {
             item {
@@ -2277,8 +2278,9 @@ private fun draftDecision(p: ConsentPresenter, control: ConsentEnvelopeScreen.Co
     val necessaryDescription = if (showAlwaysOn) screen.string("necessary.description").ifEmpty { ConsentCopy.forLanguage(lang).necessaryDescription } else ""
     val alwaysOnStatus = if (showAlwaysOn) screen.string("status.always-on").ifEmpty { IabCopy.forLanguage(lang).appAlwaysOn } else ""
     val rowCount = rows.size + if (showAlwaysOn) 1 else 0
+    val bottomPadding = 8.dp + if (brandingProvider(LocalBranding.current) != null) ConsentTagRoom else 0.dp
     LazyColumn(Modifier.fillMaxSize().then(deliveredWhenVisible(session, ConsentEnvelopeSurface.SETTINGS)).testTag("inth.prefs"),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = bottomPadding)) {
         keptTitle?.let { item { KeptTitle(it) } }
         item { Body(screen.string("dialog.intro"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         group(rowCount, key = { index -> if (showAlwaysOn && index == 0) "necessary-always-on" else rows[index - if (showAlwaysOn) 1 else 0].control.id }) { index ->
