@@ -35,14 +35,19 @@
 		);
 		--_consent-scroll-height: var(--consent-card-panel-height, 360px);
 		--_consent-pad: var(--consent-banner-padding);
+		--_consent-offset: var(--consent-card-offset, var(--inth-space-lg));
 		bottom: 0;
 		inset-inline-start: 0;
 		max-width: 100%;
-		padding: var(--consent-card-offset, var(--inth-space-lg));
+		/* Clear of the notch and rounded corners on a landscape phone with
+		   `viewport-fit=cover`. The insets are physical, so left and right
+		   stay right in a right-to-left page too. */
+		padding: var(--_consent-offset);
+		padding-right: max(var(--_consent-offset), env(safe-area-inset-right, 0px));
 		padding-bottom: calc(
-			var(--consent-card-offset, var(--inth-space-lg)) +
-				env(safe-area-inset-bottom, 0px)
+			var(--_consent-offset) + env(safe-area-inset-bottom, 0px)
 		);
+		padding-left: max(var(--_consent-offset), env(safe-area-inset-left, 0px));
 	}
 
 	/* `.root` in the selector outweighs the surface's `.shell { width:
@@ -85,7 +90,7 @@
 		display: grid;
 		grid-template-rows: minmax(0, 1fr);
 		place-items: center;
-		padding: var(--consent-card-offset, var(--inth-space-lg));
+		padding-top: calc(var(--_consent-offset) + env(safe-area-inset-top, 0px));
 	}
 
 	.root[data-placement='card-center'] .shell {
@@ -110,20 +115,12 @@
 		.root {
 			--_consent-scroll-height: var(--consent-card-panel-height, 320px);
 			--_consent-pad: var(--consent-banner-padding-mobile);
+			--_consent-offset: var(--consent-card-offset, var(--inth-space-md));
 			inset-inline: 0;
-			padding: var(--consent-card-offset, var(--inth-space-md));
-			padding-bottom: calc(
-				var(--consent-card-offset, var(--inth-space-md)) +
-					env(safe-area-inset-bottom, 0px)
-			);
 		}
 
 		.root .shell {
 			width: 100%;
-		}
-
-		.root[data-placement='card-center'] {
-			padding: var(--consent-card-offset, var(--inth-space-md));
 		}
 
 		.root[data-placement='card-center'] .shell {

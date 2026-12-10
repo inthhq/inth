@@ -157,8 +157,18 @@
 			)
 		);
 		align-items: center;
+		/* Physical sides: the notch on a landscape phone does not follow the
+		   page's direction. */
 		padding: 0 calc(var(--inth-space-sm) * 1.5)
 			calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-bottom, 0px));
+		padding-right: max(
+			calc(var(--inth-space-sm) * 1.5),
+			env(safe-area-inset-right, 0px)
+		);
+		padding-left: max(
+			calc(var(--inth-space-sm) * 1.5),
+			env(safe-area-inset-left, 0px)
+		);
 	}
 
 	.root[data-edge-style='inset'] .shell {
@@ -170,8 +180,10 @@
 	}
 
 	.root[data-edge-style='inset'][data-placement='banner-top'] {
-		padding: calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px))
-			calc(var(--inth-space-sm) * 1.5) 0;
+		padding-top: calc(
+			var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px)
+		);
+		padding-bottom: 0;
 	}
 
 	/* Flush: square and edge to edge, with no border on the screen side. */
@@ -196,12 +208,23 @@
 		);
 	}
 
-	/* The card's own bottom padding keeps its surface under the home
-	   indicator. */
+	/* The card's own padding keeps its surface under the home indicator,
+	   the notch and the rounded corners, while the content clears them. */
 	.root[data-edge-style='flush'] .card {
 		border-inline-width: 0;
 		border-bottom-width: 0;
+		padding-right: env(safe-area-inset-right, 0px);
 		padding-bottom: env(safe-area-inset-bottom, 0px);
+		padding-left: env(safe-area-inset-left, 0px);
+	}
+
+	/* The tag sits at the inline end, which follows the banner's language:
+	   both physical sides clear the notch. */
+	.root[data-edge-style='flush'] .tag {
+		margin-right: calc(
+			var(--_consent-gutter) + env(safe-area-inset-right, 0px)
+		);
+		margin-left: calc(var(--_consent-gutter) + env(safe-area-inset-left, 0px));
 	}
 
 	.root[data-edge-style='flush'][data-placement='banner-top'] .card {

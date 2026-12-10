@@ -45,6 +45,10 @@
 		/* 1 left to right, -1 right to left: the sign of a slide toward the
 		   inline end, so the side drawers' motion mirrors with the page. */
 		--_consent-inline-sign: 1;
+		/* The safe area on the page's inline start and end. The notch is
+		   physical, so a right-to-left page swaps them. */
+		--_consent-safe-start: env(safe-area-inset-left, 0px);
+		--_consent-safe-end: env(safe-area-inset-right, 0px);
 		inset-inline: 0;
 		bottom: 0;
 	}
@@ -55,6 +59,8 @@
 	:root[dir='rtl'] .root,
 	[data-inth-page-dir='rtl'] .root {
 		--_consent-inline-sign: -1;
+		--_consent-safe-start: env(safe-area-inset-right, 0px);
+		--_consent-safe-end: env(safe-area-inset-left, 0px);
 	}
 
 	/* `.root` in the selector outweighs the surface's padding, whichever
@@ -151,8 +157,9 @@
 		pointer-events: auto;
 	}
 
-	/* Inset (the default): 12px from every edge it touches, all corners
-	   rounded, a layered shadow; the slide travels the extra 12px. */
+	/* Inset (the default): 12px from every edge it touches, plus the safe
+	   area at the top and bottom; all corners rounded, a layered shadow;
+	   the slide travels the extra 12px. */
 	.root[data-edge-style='inset'] {
 		--_consent-inset: 12px;
 		--_consent-radius: var(--consent-drawer-radius, var(--inth-radius-lg));
@@ -162,13 +169,23 @@
 			0 8px 24px -6px color-mix(in srgb, var(--inth-overlay) 28%, transparent),
 			0 24px 48px -16px color-mix(in srgb, var(--inth-overlay) 36%, transparent)
 		);
-		padding: calc(var(--inth-space-sm) * 1.5);
+		padding: calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px))
+			calc(var(--inth-space-sm) * 1.5)
+			calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-bottom, 0px));
 	}
 
 	.root[data-edge-style='inset'][data-placement='drawer-bottom'],
 	.root[data-edge-style='inset'][data-placement='drawer-top'] {
 		--_consent-gutter: var(--inth-space-lg);
 		align-items: center;
+		padding-right: max(
+			calc(var(--inth-space-sm) * 1.5),
+			env(safe-area-inset-right, 0px)
+		);
+		padding-left: max(
+			calc(var(--inth-space-sm) * 1.5),
+			env(safe-area-inset-left, 0px)
+		);
 	}
 
 	.root[data-edge-style='inset'][data-placement='drawer-bottom'] .shell,
@@ -182,13 +199,28 @@
 	}
 
 	.root[data-edge-style='inset'][data-placement='drawer-bottom'] {
-		padding: 0 calc(var(--inth-space-sm) * 1.5)
-			calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-bottom, 0px));
+		padding-top: 0;
 	}
 
 	.root[data-edge-style='inset'][data-placement='drawer-top'] {
-		padding: calc(var(--inth-space-sm) * 1.5 + env(safe-area-inset-top, 0px))
-			calc(var(--inth-space-sm) * 1.5) 0;
+		padding-bottom: 0;
+	}
+
+	/* Inset start and end also clear the safe area on the side they touch.
+	   The root runs in the page's direction, so its inline sides are the
+	   drawer's. */
+	.root[data-edge-style='inset'][data-placement='drawer-start'] {
+		padding-inline-start: max(
+			calc(var(--inth-space-sm) * 1.5),
+			var(--_consent-safe-start)
+		);
+	}
+
+	.root[data-edge-style='inset'][data-placement='drawer-end'] {
+		padding-inline-end: max(
+			calc(var(--inth-space-sm) * 1.5),
+			var(--_consent-safe-end)
+		);
 	}
 
 	/* Flush: square on every corner, edge to edge, a hairline only on the
@@ -232,6 +264,15 @@
 		border-width: 0;
 	}
 
+	/* The card's own padding keeps its surface under the notch, the
+	   rounded corners and the home indicator, while the content clears
+	   them. */
+	.root[data-edge-style='flush'][data-placement='drawer-bottom'] .card,
+	.root[data-edge-style='flush'][data-placement='drawer-top'] .card {
+		padding-right: env(safe-area-inset-right, 0px);
+		padding-left: env(safe-area-inset-left, 0px);
+	}
+
 	.root[data-edge-style='flush'][data-placement='drawer-bottom'] .card {
 		border-top-width: var(--consent-banner-border-width, 1px);
 		padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -242,17 +283,36 @@
 		padding-top: env(safe-area-inset-top, 0px);
 	}
 
+	/* The tag sits at the inline end, which follows the banner's language:
+	   both physical sides clear the notch. */
+	.root[data-edge-style='flush'][data-placement='drawer-bottom'] .tag,
+	.root[data-edge-style='flush'][data-placement='drawer-top'] .tag {
+		margin-right: calc(
+			var(--_consent-gutter) + env(safe-area-inset-right, 0px)
+		);
+		margin-left: calc(var(--_consent-gutter) + env(safe-area-inset-left, 0px));
+	}
+
+	.root[data-edge-style='flush'][data-placement='drawer-start'] .card,
+	.root[data-edge-style='flush'][data-placement='drawer-end'] .card {
+		padding-top: env(safe-area-inset-top, 0px);
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+	}
+
 	.root[data-edge-style='flush'][data-placement='drawer-start'] .card {
 		border-inline-end-width: var(--consent-banner-border-width, 1px);
+		padding-inline-start: var(--_consent-safe-start);
 	}
 
 	.root[data-edge-style='flush'][data-placement='drawer-end'] .card {
 		border-inline-start-width: var(--consent-banner-border-width, 1px);
+		padding-inline-end: var(--_consent-safe-end);
 	}
 
 	/* The card's sides follow the banner's language, the Drawer's edge the
-	   page's direction. When they differ, the border swaps sides so it still
-	   faces the page. */
+	   page's direction. When they differ, the border and the safe-area
+	   padding swap sides, so the border still faces the page and the
+	   padding the screen edge. */
 	:root:not([dir='rtl'])
 		.root[dir='rtl'][data-edge-style='flush'][data-placement='drawer-start']
 		.card,
@@ -267,6 +327,8 @@
 		.card {
 		border-inline-end-width: 0;
 		border-inline-start-width: var(--consent-banner-border-width, 1px);
+		padding-inline-start: 0;
+		padding-inline-end: var(--_consent-safe-start);
 	}
 
 	:root:not([dir='rtl'])
@@ -283,6 +345,8 @@
 		.card {
 		border-inline-start-width: 0;
 		border-inline-end-width: var(--consent-banner-border-width, 1px);
+		padding-inline-end: 0;
+		padding-inline-start: var(--_consent-safe-end);
 	}
 
 	/* Each edge slides in from its own side; inset travels the extra 12px
