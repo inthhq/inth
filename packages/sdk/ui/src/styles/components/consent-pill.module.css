@@ -215,8 +215,9 @@
 		}
 	}
 
-	/* Too narrow for three labels on one row: Reject and Accept share a
-	   row and Customize takes the next, as in the card's phone footer. */
+	/* Too narrow for three labels on one row (a narrow container, or
+	   400% zoom): Reject and Accept share a row and Customize takes the
+	   next, as in the card's phone footer. */
 	@container (max-width: 360px) {
 		.actions {
 			display: flex;
@@ -234,6 +235,29 @@
 		   Only beside a pair: a notice has none, so its right link, which
 		   also opens Customize's panel, keeps its place before OK. The link
 		   carries the surface sheet's class, which this sheet can't name. */
+		.actions:has(> .actionGroup) > [data-action='customize'] {
+			order: 1;
+		}
+	}
+
+	/* Every phone gets the same layout, as the card's footer does at this
+	   width. By the card's width alone, phones a few pixels apart split:
+	   the inset bar and the Pill lose their outer padding to the
+	   viewport, the flush bar does not. */
+	@media (max-width: 640px) {
+		.actions {
+			display: flex;
+			flex-direction: column;
+			align-items: stretch;
+		}
+
+		.root .actions > .actionGroup,
+		.root .actions > .actionGroup:has(> :nth-child(3)),
+		.root .actions > .actionGroup:has(> :nth-child(4)) {
+			grid-template-columns: none;
+		}
+
+		/* Customize below the pair, as above. */
 		.actions:has(> .actionGroup) > [data-action='customize'] {
 			order: 1;
 		}
