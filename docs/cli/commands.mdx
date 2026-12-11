@@ -59,7 +59,7 @@ An empty `consent.trustedOrigins` array allows requests from every origin. Use a
 
 ## How do I read consent records and runtime configuration?
 
-Every `consent` command takes an explicit `--project <id>`. Use `config-get` for the summary, then read full sections with `translations-get`, `iab-get` or `policies-get`.
+Every `consent` command takes an explicit `--project <id>`. Use `config-get` for the summary, including the project's legal links, then read full sections with `translations-get`, `iab-get` or `policies-get`. On projects that use Inth policies, which includes every new project, read the policy with `policies-list` and `policy-document-get`.
 
 ```sh
 inth consent config-get --project prj_123 --json
@@ -73,6 +73,18 @@ inth consent runtime-keys --project prj_123 --limit 50 --json
 `overview` and `analytics` accept `--range 24h|3d|7d|30d|90d|1y`, defaulting to `7d`. The returned date range reflects the organization's history entitlement. Records use a fixed page size of 50; use `--query` to search and continue with the returned `nextPage`. Runtime keys use `--cursor` and `--limit`, and return metadata without secret values.
 
 `config-update` and `iab-set` update the corresponding configuration. Use the command's help to inspect accepted fields. Choose individual fields, `--data` or `--data-file` as one body form. New public writes can be unavailable during rollout; the command returns the server's refusal.
+
+`config-update` also sets the legal links that the consent banner shows. Each option takes an `http` or `https` URL. An empty value clears the link, and an omitted option keeps it. In JSON, send a `legalLinks` object, where `null` clears a link.
+
+```sh
+inth consent config-update --project prj_123 \
+  --privacy-policy-url https://example.com/privacy \
+  --cookie-policy-url https://example.com/cookies \
+  --terms-url https://example.com/terms \
+  --notice-at-collection-url ''
+inth consent config-update --project prj_123 \
+  --data '{"legalLinks":{"cookiePolicy":null}}'
+```
 
 ## How do I inspect websites and audit evidence?
 
@@ -172,9 +184,36 @@ Downloads preserve the response bytes and accept at most 128 MiB. Existing files
 
 With `--json`, stdout contains the normal CLI envelope with download metadata at `data.path`, `data.bytes`, `data.contentType` and `data.requestId`. The bytes go to the file. Choose a filename extension that matches the attachment metadata or returned content type.
 
+## How do I set a project's consent policy?
+
+New projects use Inth policies. Edit them with these commands. They take the same inputs as the matching Inth MCP tools.
+
+| Command | What it does |
+| --- | --- |
+| `consent policies-list` | List the policies and the presets you can apply. `--target` takes `live` or `draft` |
+| `consent policy-document-get` | Read the policy document: languages, defaults and wording. `--target` takes `live` or `draft` |
+| `consent preset-apply` | Apply or swap a preset, such as `--preset europe_iab` for IAB TCF in Europe |
+| `consent policy-upsert <policyId>` | Create or change one policy or region override |
+| `consent policy-remove <policyId>` | Remove one policy or region override |
+| `consent policies-batch` | Apply several upserts, presets and removals at once |
+| `consent policy-document-update` | Change the document's languages, defaults or wording |
+| `consent policies-publish` | Publish the unpublished draft |
+
+Writes publish at once by default. Add `--publish false` to save a draft, then run `policies-publish`. A change that loosens protections is refused until you preview it with `--dry-run` and repeat it with the returned `--confirm-digest`. Use `--data` or `--data-file` for coverage, settings, wording and batch operations. Writes require confirmation or `--yes`.
+
+```sh
+inth consent policies-list --project prj_123 --json
+inth consent preset-apply --project prj_123 --preset europe_iab --dry-run --json
+inth consent preset-apply --project prj_123 --preset europe_iab --yes --json
+inth consent policy-upsert eu --project prj_123 --data-file policy.json --yes --json
+inth consent policies-publish --project prj_123 --yes --json
+```
+
 ## How do I change Consent configuration and runtimes?
 
 `consent translations-set --project <id> --data-file <path|->` replaces the full `i18n` document. `{"i18n":null}` clears it. Profiles contain `translations` keyed by language, with strings or nested string objects. `consent policies-set` replaces the full `policies` array. `{"policies":[]}` clears it. Unknown fields, invalid nested types and overlong documents fail before sign-in. Both replacements require confirmation or `--yes`.
+
+`policies-set` and `translations-set` work only on legacy c15t projects. On a project that uses Inth policies, the API refuses them with a conflict, and the CLI prints the reason and the Inth policy commands to use instead.
 
 | Command | Required input |
 | --- | --- |

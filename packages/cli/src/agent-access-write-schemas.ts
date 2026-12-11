@@ -1575,6 +1575,256 @@ export const WRITE_SCHEMAS: InputSchema[] = [
   {
     type: "object",
   },
+  // Inth policy writes. The CLI checks the top-level fields; the API checks
+  // nested policy, coverage and wording contents.
+  {
+    maxLength: 256,
+    minLength: 1,
+    type: "string",
+  },
+  {
+    additional: 1,
+    minProperties: 1,
+    properties: [
+      {
+        key: "languages",
+        schema: 178,
+      },
+      {
+        key: "defaults",
+        schema: 178,
+      },
+      {
+        key: "wording",
+        schema: 178,
+      },
+      {
+        key: "publish",
+        schema: 6,
+      },
+      {
+        key: "dryRun",
+        schema: 6,
+      },
+      {
+        key: "confirmDigest",
+        schema: 179,
+      },
+    ],
+    type: "object",
+  },
+  {
+    additional: 1,
+    properties: [
+      {
+        key: "preset",
+        schema: 182,
+      },
+      {
+        key: "id",
+        schema: 182,
+      },
+      {
+        key: "coverage",
+        schema: 178,
+      },
+      {
+        key: "effectiveFrom",
+        schema: 0,
+      },
+      {
+        key: "settings",
+        schema: 178,
+      },
+      {
+        key: "publish",
+        schema: 6,
+      },
+      {
+        key: "dryRun",
+        schema: 6,
+      },
+      {
+        key: "confirmDigest",
+        schema: 179,
+      },
+    ],
+    required: ["preset"],
+    type: "object",
+  },
+  {
+    maxLength: 128,
+    minLength: 1,
+    type: "string",
+  },
+  {
+    additional: 1,
+    properties: [
+      {
+        key: "appearance",
+        schema: 0,
+      },
+      {
+        key: "layout",
+        schema: 0,
+      },
+      {
+        key: "wording",
+        schema: 3,
+      },
+      {
+        key: "parentId",
+        schema: 182,
+      },
+      {
+        key: "coverage",
+        schema: 178,
+      },
+      {
+        key: "effectiveFrom",
+        schema: 0,
+      },
+      {
+        key: "model",
+        schema: 184,
+      },
+      {
+        key: "prompt",
+        schema: 0,
+      },
+      {
+        key: "categories",
+        schema: 0,
+      },
+      {
+        key: "scopeMode",
+        schema: 0,
+      },
+      {
+        key: "preselectedCategories",
+        schema: 0,
+      },
+      {
+        key: "actions",
+        schema: 0,
+      },
+      {
+        key: "rights",
+        schema: 0,
+      },
+      {
+        key: "optOutRights",
+        schema: 0,
+      },
+      {
+        key: "gpc",
+        schema: 178,
+      },
+      {
+        key: "validity",
+        schema: 178,
+      },
+      {
+        key: "reaskAfter",
+        schema: 0,
+      },
+      {
+        key: "proof",
+        schema: 178,
+      },
+      {
+        key: "language",
+        schema: 4,
+      },
+      {
+        key: "messageProfile",
+        schema: 4,
+      },
+      {
+        key: "copyRevision",
+        schema: 4,
+      },
+      {
+        key: "scrollLock",
+        schema: 6,
+      },
+      {
+        key: "equalProminence",
+        schema: 6,
+      },
+      {
+        key: "rejectOnFirstLayer",
+        schema: 6,
+      },
+      {
+        key: "rules",
+        schema: 0,
+      },
+      {
+        key: "publish",
+        schema: 6,
+      },
+      {
+        key: "dryRun",
+        schema: 6,
+      },
+      {
+        key: "confirmDigest",
+        schema: 179,
+      },
+    ],
+    type: "object",
+  },
+  {
+    enumJson: ['"opt-in"', '"opt-out"', '"none"', '"iab"'],
+  },
+  {
+    additional: 1,
+    properties: [
+      {
+        key: "operations",
+        schema: 186,
+      },
+      {
+        key: "document",
+        schema: 178,
+      },
+      {
+        key: "publish",
+        schema: 6,
+      },
+      {
+        key: "dryRun",
+        schema: 6,
+      },
+      {
+        key: "confirmDigest",
+        schema: 179,
+      },
+    ],
+    required: ["operations"],
+    type: "object",
+  },
+  {
+    items: 178,
+    maxItems: 256,
+    minItems: 1,
+    type: "array",
+  },
+  {
+    additional: 1,
+    properties: [
+      {
+        key: "dryRun",
+        schema: 6,
+      },
+      {
+        key: "confirmDigest",
+        schema: 179,
+      },
+    ],
+    type: "object",
+  },
 ];
 
 export const WRITE_SCHEMA_NAMES: { name: string; schema: number }[] = [
@@ -1593,6 +1843,26 @@ export const WRITE_SCHEMA_NAMES: { name: string; schema: number }[] = [
   {
     name: "ProjectConsentPoliciesUpdate",
     schema: 67,
+  },
+  {
+    name: "ProjectConsentPolicyDocumentUpdate",
+    schema: 180,
+  },
+  {
+    name: "ProjectConsentPresetApply",
+    schema: 181,
+  },
+  {
+    name: "ProjectConsentPolicyUpsert",
+    schema: 183,
+  },
+  {
+    name: "ProjectConsentPoliciesBatch",
+    schema: 185,
+  },
+  {
+    name: "ProjectConsentPoliciesPublish",
+    schema: 187,
   },
   {
     name: "ProjectConsentLifecycleMutation",

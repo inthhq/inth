@@ -1,4 +1,5 @@
 import {
+  legacyConsentWriteError,
   resolveWriteRequest,
   writeApprovalMessage,
   writeOutcomeError,
@@ -87,7 +88,7 @@ export const runV2Write = async (
     if (!dispatched) {
       throw error;
     }
-    throw writeOutcomeError(error);
+    throw legacyConsentWriteError(options, error) ?? writeOutcomeError(error);
   }
   saveBillingApproval(options, selected.request, output);
   const code = writeResultExitCode(options, output);

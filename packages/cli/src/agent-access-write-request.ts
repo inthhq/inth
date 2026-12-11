@@ -99,6 +99,37 @@ export const writeRetryDiagnostic = (
         `Mutation retry ID: ${inputString(identity, "Mutation identity")}. After an unknown outcome, reuse the exact organization, input and identity; check the current state before another action.`
       );
 };
+// Legacy configuration writes are refused once a project edits its policy as
+// an Inth policy. Show the API's reason and the commands that replace them.
+export const legacyConsentWriteError = (
+  options: CliArguments,
+  // eslint-disable-next-line anti-slop/no-unknown-parameters -- Inspect known errors at the mutation transport boundary without exposing their raw contents.
+  error: unknown
+): Error | undefined => {
+  if (
+    options.command !== "consent" ||
+    !["policies-set", "translations-set"].includes(options.argument) ||
+    !(error instanceof HttpError) ||
+    error.status !== 409 ||
+    error.code !== "CONFLICT" ||
+    !error.apiMessage ||
+    !/inth polic/iu.test(error.apiMessage)
+  ) {
+    return undefined;
+  }
+  const next =
+    options.argument === "policies-set"
+      ? "consent policies-list, preset-apply (for example --preset europe_iab), policy-upsert, policy-remove or policies-batch, then policies-publish"
+      : "consent policy-document-get and policy-document-update (wording), then policies-publish if you saved a draft";
+  return new CliError(
+    "inth_policy_project",
+    terminalText(
+      `${error.apiMessage} From the CLI, use inth ${next}. inth consent ${options.argument} only changes legacy c15t projects.`
+    ),
+    error.status,
+    error.requestId
+  );
+};
 // eslint-disable-next-line anti-slop/no-unknown-parameters -- Inspect known errors at the mutation transport boundary without exposing their raw contents.
 export const writeOutcomeError = (error: unknown): Error => {
   let status: number | null = null;
