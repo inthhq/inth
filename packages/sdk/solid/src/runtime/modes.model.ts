@@ -93,20 +93,17 @@ const missingProjectUrl = function missingProjectUrl(
  * manifest table.
  *
  * Without options it uses the backend URL (and schema-3 manifest snapshot,
- * when bundled) from `@inth/sdk/generated`. Pass `projectUrl` when the build
- * does not fill that in.
+ * when bundled) from `@inth/sdk/generated`. When the build does not fill
+ * that in, pass `projectUrl` here or in the `InthProvider` options; the
+ * provider throws when neither is set.
  *
  * @param options - Overrides for backend URL, territory, fetch and headers.
  * @returns A manifest mode descriptor for `mode`.
- * @throws {Error} When no backend URL is set or derivable.
  */
 export const manifest = function manifest(
 	options: ManifestModeOptions = {}
 ): SolidManifestMode {
 	const resolvedProjectUrl = options.projectUrl ?? builtProjectUrl;
-	if (resolvedProjectUrl === undefined) {
-		throw missingProjectUrl('manifest');
-	}
 	const snapshot =
 		options.source === 'runtime'
 			? undefined
@@ -117,11 +114,10 @@ export const manifest = function manifest(
 				(builtSnapshot as { schema?: unknown }).schema === 3
 					? (builtSnapshot as unknown as V3Manifest)
 					: undefined));
-	const result: SolidManifestMode = {
-		...options,
-		projectUrl: resolvedProjectUrl,
-		type: 'manifest',
-	};
+	const result: SolidManifestMode = { ...options, type: 'manifest' };
+	if (resolvedProjectUrl !== undefined) {
+		result.projectUrl = resolvedProjectUrl;
+	}
 	if (snapshot) {
 		result.snapshot = snapshot;
 	}

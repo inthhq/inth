@@ -93,9 +93,7 @@ export type InthProviderProps =
  * `legalLinks`) reach the components below it.
  *
  * In the browser the provider also adds the `tokens` and `theme` CSS
- * variables to `document.head`, in `<style id="inth-css-vars">`, and
- * renders the links the visitor's policy requires on every page at the end
- * of `document.body`.
+ * variables to `document.head`, in `<style id="inth-css-vars">`.
  *
  * @example
  * ```tsx

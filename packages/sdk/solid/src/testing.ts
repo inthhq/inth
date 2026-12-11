@@ -50,7 +50,7 @@ export interface TestingModeOptions extends SessionTestingTransportOptions {
 
 /** Dynamic runtime inputs handed to a testing contract factory. @internal */
 export interface TestingContractContext {
-	/** Reads the current territory override, when `testing()` did not pin one. */
+	/** Reads the current territory override, which wins over the territory `testing()` pinned. */
 	getTerritory?: () => string | null | undefined;
 	/** Whether the host enabled IAB when `testing()` did not set `iab`. */
 	iab?: boolean;
@@ -93,6 +93,7 @@ export const createTestingSessionContract =
 		const pinnedTerritory = options.territory;
 		const transportOptions: SessionTestingTransportOptions = {
 			iab: options.iab ?? context.iab,
+			languages: options.languages,
 			now: options.now,
 			presentation: options.presentation,
 			purposes: options.purposes,
@@ -113,7 +114,7 @@ export const createTestingSessionContract =
  * A `mode` for tests that resolves default policies locally in memory and
  * makes no network requests.
  *
- * @param options - Territory (`territory`, or `country`/`region`), `iab`, `purposes` and `now`.
+ * @param options - Territory (`territory`, or `country`/`region`), `iab`, `purposes`, `presentation`, `languages` and `now`.
  * @returns The value for `mode`.
  * @throws {Error} When the transport is built in a production build.
  */
@@ -127,6 +128,9 @@ export const testing = function testing(
 	const mode: ConsentTesting = { type: 'testing' };
 	if (options.iab !== undefined) {
 		mode.iab = options.iab;
+	}
+	if (options.languages !== undefined) {
+		mode.languages = options.languages;
 	}
 	if (options.presentation !== undefined) {
 		mode.presentation = options.presentation;
@@ -144,7 +148,9 @@ export const testing = function testing(
 			createTestingSessionContract(
 				{
 					iab: options.iab,
+					languages: options.languages,
 					now: options.now,
+					presentation: options.presentation,
 					purposes: options.purposes,
 					territory,
 				},

@@ -1,8 +1,4 @@
-import type {
-	Model,
-	PresentationAction,
-	ResolvedConsentPresentation,
-} from '@inth/sdk/engine';
+import type { Model, ResolvedConsentPresentation } from '@inth/sdk/engine';
 
 import type { InlineLegalLinksProps } from '../parts/inline-legal-links';
 import type { SurfaceStyleSheet } from './surface-styles';
@@ -25,12 +21,6 @@ export interface PromptSurfaceOptions {
 	uiSource?: string | undefined;
 	/** Show the first layer when a choice is owed. `false`: only when reopened. */
 	showPrompt?: boolean | undefined;
-	/**
-	 * The first-layer actions the policy allows, in the host's order and
-	 * groups. The envelope's footer decides what shows; this is kept for
-	 * parity with `@inth/react`, which passes it and does not read it.
-	 */
-	actionGroups?: readonly (readonly PresentationAction[])[] | undefined;
 	/** Called once the prompt's elements are in the page. */
 	onPlaced?: (() => void) | undefined;
 }
