@@ -58,9 +58,18 @@ If you set `--inth-primary` on `:root` without `--inth-primary-hover`, the hover
 
 Scoped rules like `[data-testid='consent-banner-root'] { --inth-primary: #2f6f4e; }` set the variable on the banner element directly and override `:root:root` inside it.
 
+Links and outlined button labels use `primary` as text. A theme object that sets only `colors.primary` gets a text color in the same hue, darker or lighter, that reads at 4.5:1 or more on `colors.surface`. CSS can't do that check, so if your stylesheet sets a light `--inth-primary`, such as a yellow or orange brand color, set `--inth-primary-text` too:
+
+```css
+:root:root {
+  --inth-primary: #f5c400;
+  --inth-primary-text: #8f7200;
+}
+```
+
 ## Policy appearance fallback
 
-A resolved policy can carry its own fallback appearance: light and dark palettes (`surface`, `text`, `textMuted`, `border`, and `button`), banner and button corner radii, a default button style (`filled`, `outlined`, or `ghost`), and button emphasis (`equal` or `accept`). You can set these once in the Dashboard and override them per region. A palette also sets `--inth-surface-hover`, the footer band and row hover color, to a 3% step from its `surface` toward its `text`.
+A resolved policy can carry its own fallback appearance: light and dark palettes (`surface`, `text`, `textMuted`, `border`, and `button`), banner and button corner radii, a default button style (`filled`, `outlined`, or `ghost`), and button emphasis (`equal` or `accept`). You can set these once in the Dashboard and override them per region. A palette also sets `--inth-surface-hover`, the footer band and row hover color, to a 3% step from its `surface` toward its `text`. When a palette's `button` reads below 4.5:1 as text on its `surface`, links and outlined labels use a darker or lighter shade of it; the filled buttons keep the `button` color.
 
 Under the policies session, Customize comes first and Reject and Accept follow the policy's button style across both `ConsentBanner` and `IABConsentBanner`. Customize stays the quiet button (outlined, or ghost beside ghost buttons), and with `accept` emphasis Reject is drawn quiet too. Host `layout` overrides are ignored.
 

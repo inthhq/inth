@@ -8,7 +8,7 @@ import {
 	defaultDarkColors,
 	defaultTheme,
 	defaultThemeReferences,
-	ensureReadableOnDark,
+	ensureReadableTextColor,
 	getContrastColor,
 } from './utils';
 
@@ -138,6 +138,9 @@ export const POLICY_APPEARANCE_MAPPING = Object.freeze({
 		fallbackVar: '--_p-primary',
 		hoverCssVar: '--inth-primary-hover',
 		hoverFallbackVar: '--_p-primary-hover',
+		// Set only when the button colour fails 4.5:1 as text on the surface
+		lightTextCssVar: '--inth-primary-text',
+		lightTextFallbackVar: '--_p-primary-text',
 		token: 'colors.primary',
 	},
 	'light.surface': {
@@ -178,6 +181,7 @@ export const POLICY_FALLBACK_VAR_BY_TOKEN_KEY: Readonly<
 	'inth-border-strong': '--_p-border-strong',
 	'inth-primary': '--_p-primary',
 	'inth-primary-hover': '--_p-primary-hover',
+	'inth-primary-text': '--_p-primary-text',
 	'inth-radius-lg': '--_p-radius-lg',
 	'inth-radius-md': '--_p-radius-md',
 	'inth-surface': '--_p-surface',
@@ -277,10 +281,12 @@ const serializePaletteFallbacks = function serializePaletteFallbacks(
 		`--_p-primary-hover:${policyPrimaryHover(palette.button)};`,
 		`--_p-text-on-primary:${getContrastColor(palette.button)};`,
 	];
-	if (isDark) {
-		parts.push(
-			`--_p-primary-text:${ensureReadableOnDark(palette.button, palette.surface)};`
-		);
+	const primaryText = ensureReadableTextColor(palette.button, palette.surface);
+	// Dark mode always sets it, since the stock dark text is not the primary.
+	// In light mode the text follows the primary unless the button colour is
+	// too light to read as text, so a passing palette writes nothing new.
+	if (isDark || primaryText !== palette.button) {
+		parts.push(`--_p-primary-text:${primaryText};`);
 	}
 	return parts.join('');
 };
@@ -399,6 +405,17 @@ const policyConsentActions = function policyConsentActions(
 };
 
 /**
+ * `primaryText` for a light palette whose button fails 4.5:1 as text on its
+ * surface, else nothing, so the text follows `primary` as before.
+ */
+const readablePrimaryText = function readablePrimaryText(
+	palette: PolicyPalette
+): { primaryText?: string } {
+	const primaryText = ensureReadableTextColor(palette.button, palette.surface);
+	return primaryText === palette.button ? {} : { primaryText };
+};
+
+/**
  * Converts a {@link PolicyAppearance} into the equivalent partial {@link Theme}
  * using {@link POLICY_APPEARANCE_MAPPING}.
  */
@@ -415,6 +432,7 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 			borderStrong: appearance.light.border,
 			primary: appearance.light.button,
 			primaryHover: policyPrimaryHover(appearance.light.button),
+			...readablePrimaryText(appearance.light),
 			surface: appearance.light.surface,
 			surfaceHover: policySurfaceHover(
 				appearance.light.text,
@@ -431,7 +449,7 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 			borderStrong: appearance.dark.border,
 			primary: appearance.dark.button,
 			primaryHover: policyPrimaryHover(appearance.dark.button),
-			primaryText: ensureReadableOnDark(
+			primaryText: ensureReadableTextColor(
 				appearance.dark.button,
 				appearance.dark.surface
 			),
