@@ -2,8 +2,6 @@
 	--button-border-width: 1px;
 	--button-border-style: solid;
 	--button-cursor: pointer;
-	--button-shadow-primary-hover: none;
-	--button-shadow-primary-hover-dark: none;
 	--button-shadow-neutral-hover: none;
 	--button-shadow-neutral-hover-dark: none;
 }
@@ -71,7 +69,10 @@
 			0 0 0 2px var(--_btn-focus-ring)
 		);
 		--_btn-shadow-primary: var(--button-shadow-primary, var(--_btn-shadow));
-		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover);
+		--_btn-shadow-primary-hover: var(
+			--button-shadow-primary-hover,
+			var(--_btn-shadow-primary)
+		);
 		--_btn-shadow-neutral: var(
 			--button-shadow-neutral,
 			var(--_btn-shadow),
@@ -137,7 +138,10 @@
 			--button-shadow-primary-dark,
 			var(--_btn-shadow)
 		);
-		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
+		--_btn-shadow-primary-hover: var(
+			--button-shadow-primary-hover-dark,
+			var(--_btn-shadow-primary)
+		);
 		--_btn-shadow-neutral: var(
 			--button-shadow-neutral-dark,
 			var(--_btn-shadow),
@@ -175,7 +179,10 @@
 			--button-shadow-primary-dark,
 			var(--_btn-shadow)
 		);
-		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
+		--_btn-shadow-primary-hover: var(
+			--button-shadow-primary-hover-dark,
+			var(--_btn-shadow-primary)
+		);
 		--_btn-shadow-neutral: var(
 			--button-shadow-neutral-dark,
 			var(--_btn-shadow),
@@ -213,7 +220,10 @@
 			--button-shadow-primary-dark,
 			var(--_btn-shadow)
 		);
-		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
+		--_btn-shadow-primary-hover: var(
+			--button-shadow-primary-hover-dark,
+			var(--_btn-shadow-primary)
+		);
 		--_btn-shadow-neutral: var(
 			--button-shadow-neutral-dark,
 			var(--_btn-shadow),
@@ -251,7 +261,10 @@
 			--button-shadow-primary-dark,
 			var(--_btn-shadow)
 		);
-		--_btn-shadow-primary-hover: var(--button-shadow-primary-hover-dark);
+		--_btn-shadow-primary-hover: var(
+			--button-shadow-primary-hover-dark,
+			var(--_btn-shadow-primary)
+		);
 		--_btn-shadow-neutral: var(
 			--button-shadow-neutral-dark,
 			var(--_btn-shadow),
@@ -399,7 +412,7 @@
 			:global(.headless)
 		)[data-variant='secondary'][data-mode='stroke']:hover:not(:disabled) {
 		background-color: var(--_btn-neutral-hover-tint);
-		box-shadow: none;
+		box-shadow: var(--_btn-shadow-neutral);
 		color: var(--_btn-text-hover);
 		transition: var(--_btn-hover-transition-full);
 	}
