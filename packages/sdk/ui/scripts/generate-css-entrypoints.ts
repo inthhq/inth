@@ -447,6 +447,9 @@ const DEFAULT_THEME_CSS = [
 			...defaultTheme.colors,
 			...policyDefaultFallbackTokens.colors,
 			...defaultThemeReferences.colors,
+			// Keep the policy fallback wrapper around the `var(--inth-primary)`
+			// hover reference so both policy palettes and CSS-only themes work.
+			primaryHover: policyDefaultFallbackTokens.colors.primaryHover,
 		},
 		dark: {
 			...defaultTheme.dark,
