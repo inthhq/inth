@@ -33,7 +33,9 @@ interface KeyValueStore {
 	 * Atomically replace one key and acknowledge durable storage. A false result must
 	 * preserve the previous durable value. Implementations must opt in and return the
 	 * storage operation's result. Reading a memory cache after [write] proves nothing.
-	 * The default refuses without mutating storage.
+	 * The default refuses without mutating storage. Interactive consent saves require
+	 * durable acknowledgement for the queue and its envelope bodies. An unsupported
+	 * store returns a queue-write-failed result even if ordinary writes can be read back.
 	 */
 	fun writeDurably(key: String, value: String?): Boolean = false
 
