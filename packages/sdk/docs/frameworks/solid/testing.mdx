@@ -1,0 +1,64 @@
+---
+title: Testing
+description: Test the Inth consent banner in a Solid 2 app with no backend, using the testing() mode from @inth/solid/testing.
+group: frameworks
+---
+
+Render the Inth banner in your Solid component tests with no backend, using `testing()` from `@inth/solid/testing`.
+
+## Write a test
+
+Pass `testing()` as the provider's `mode`. It needs no `projectUrl`. It resolves a default policy in memory and sends nothing.
+
+This Vitest test mounts the banner under a German opt-in policy, clicks Accept all, and checks that `analytics` is allowed:
+
+<include src="../../shared/examples/solid/testing-banner-test.mdx" />
+
+Run it in a browser-like environment such as jsdom, with Solid's Vite plugin in your Vitest config.
+
+Three details keep the test stable:
+
+- **Wait for the banner.** The provider resolves the policy after the first render, so the banner is not in the page yet when `render()` returns.
+- **Clear stored choices between tests.** Inth stores a choice in `localStorage` and a cookie. A choice left by one test answers the next test's banner.
+- **Assert on a hook as well as the page.** `useConsent('analytics')` turning `true` proves Inth recorded the choice.
+
+## Pick the policy
+
+`territory` picks the place the policy resolves for:
+
+| `territory` | What the visitor gets |
+| --- | --- |
+| `'DE'`, another EEA country, `'GB'`, or unset | An opt-in policy. The banner shows. |
+| `'US-CA'` | An opt-out policy. No banner shows by itself. |
+| `'JP'` | No banner. |
+
+`overrides.country` and `overrides.region` in the provider options win over `territory`.
+
+## Options
+
+| Option | Type | What it does |
+| --- | --- | --- |
+| `territory` | `string \| null` | The place the policy resolves for, such as `'DE'` or `'US-CA'`. |
+| `country`, `region` | `string` | Shorthand for `territory`. `{ country: 'US', region: 'CA' }` resolves `'US-CA'`. `territory` wins when you set both. |
+| `iab` | `boolean` | Resolves an IAB TCF policy in EU countries and Great Britain. Defaults to `true` when the provider options set `iab`. |
+| `purposes` | `Purpose[]` | Limits the offered services to these purposes. |
+| `now` | `() => number` | The clock for test responses. Defaults to `Date.now`. |
+
+## Keep testing() out of production builds
+
+In a production build, `InthProvider` throws as soon as it gets `mode: testing()`:
+
+```txt
+inth: testing() from @inth/solid/testing is for tests and does not run in production. Set `projectUrl` on the provider and remove `mode: testing()`.
+```
+
+Import `@inth/solid/testing` only from test files, and give the app's provider a `projectUrl`.
+
+## Turn consent off in other tests
+
+A test that is not about consent does not need a banner. Set `enabled: false` in the provider options instead of `mode`. Inth then grants every category, shows no consent UI, and sends nothing.
+
+## Next steps
+
+- [Hooks](/docs/frameworks/solid/hooks): read the consent state your test asserts on.
+- [Verify consent](/docs/guides/verify-consent): check the built app in a browser.

@@ -23,9 +23,9 @@ out beside your own links:
 
 ### How California works (30-second guide)
 
-1. **For most sites — mount `PrivacyChoicesLink` in your footer.** Under California opt-out (`california_opt_out`), it automatically renders both the opt-out link and **Notice at Collection** (plus **Opt-Out Request Honored** when GPC is active). Because the link is visibly rendered on the page (`11 CCR § 7012(c)(1)`), Notice at Collection is delivered on mount with **no popup banner** and without waiting for visitors to scroll to the footer.
+1. **For most sites, mount `PrivacyChoicesLink` in your footer.** Under California opt-out (`california_opt_out`), it automatically renders both the opt-out link and **Notice at Collection** (plus **Opt-Out Request Honored** when GPC is active). Because the link is visibly rendered on the page (`11 CCR § 7012(c)(1)`), Notice at Collection is delivered on mount with **no popup banner** and without waiting for visitors to scroll to the footer.
 2. **Automatic fail-closed safety net.** If `PrivacyChoicesLink` (or `NoticeAtCollectionLink`) is missing from the page or hidden with CSS (`display: none`, `visibility: hidden`, `opacity: 0`, `hidden`, or `0×0`), Inth automatically falls back to a one-time notice banner so collection does not run without notice (`11 CCR § 7012(d)`).
-3. **Deep-link directly to your Notice at Collection section (`11 CCR § 7012(f)`).** Configure **Notice at Collection URL** in Dashboard **Consent Settings** (or pass `href` / `legalLinks.privacyPolicy`) pointing directly to the section listing categories collected, purposes, retention, and sale/sharing — for example `https://example.com/privacy#notice-at-collection` — rather than the top of a general privacy policy.
+3. **Deep-link directly to your Notice at Collection section (`11 CCR § 7012(f)`).** Configure **Notice at Collection URL** in Dashboard **Consent Settings** (or pass `href` / `legalLinks.privacyPolicy`) pointing directly to the section listing categories collected, purposes, retention, and sale/sharing, for example `https://example.com/privacy#notice-at-collection`, rather than the top of a general privacy policy.
 4. **Opt-out vs opt-in in California.** Use `california_opt_out` for CCPA opt-out with no popup banner; choose `california_opt_in` if your legal team prefers an affirmative Accept / Reject choice banner before optional tags run.
 
 ### Standalone Notice at Collection link
@@ -35,7 +35,7 @@ already renders the **Notice at Collection** link and delivers the notice on
 mount. Use the standalone `NoticeAtCollectionLink` component
 (`<inth-notice-at-collection-link>` in Angular,
 `createNoticeAtCollectionLink` in `@inth/sdk`) only when you also want the
-Notice at Collection link somewhere separate from your footer — most commonly
+Notice at Collection link somewhere separate from your footer, most commonly
 right next to a signup, newsletter, or checkout webform (`11 CCR § 7012(c)(2)`).
 It renders the same `<a data-inth-carrier="noticeAtCollection">` anchor, accepts
 an optional `href` override (defaulting to the policy's Notice at Collection or

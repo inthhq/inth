@@ -104,7 +104,7 @@ policy decides which action is primary.
 
 ## Choose the banner's container
 
-The banner renders as a Card, a full-width Banner or a Drawer. Configure the
+The banner renders as a Card, a full-width Banner, a Pill or a Drawer. Configure the
 container, edge style, and blocking per region or as the site default in your
 policy in the Inth Dashboard. The policies session ignores `container`,
 `edgeStyle`, and `blockUntilChoice` under `presentation.prompt`.
@@ -113,6 +113,7 @@ policy in the Inth Dashboard. The policies session ignores `container`,
 | --- | --- |
 | `{ type: 'card', position }` | `start` (default), `end`, `center` |
 | `{ type: 'banner', edge }` | `bottom` (default), `top` |
+| `{ type: 'pill', edge }` | `bottom` (default), `top` |
 | `{ type: 'drawer', side }` | `bottom` (default), `top`, `start`, `end` |
 
 `start` and `end` follow the `dir` attribute on `<html>`, so the same setting puts the

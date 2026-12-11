@@ -7,15 +7,15 @@ group: frameworks
 Add a consent banner to an Angular app. The browser resolves each visitor's
 policy after bootstrap, and analytics wait until consent allows them.
 
-## Set up with the CLI
+## Set up with ng add
 
-Run `npx @inth/cli init` at the root of your Angular app:
+Run `ng add` at the root of your Angular workspace:
 
 ```sh
-npx @inth/cli init
+ng add @inth/angular --project-url=https://your-project.inth.app
 ```
 
-When signed out, the CLI provisions a temporary 72-hour sandbox, writes your project URL to `.env.local`, and hands off to your coding agent. When signed in, it selects or creates a project and passes its URL to your agent or prompt. Pass `copy` or `prompt` on the first run (`npx @inth/cli init copy` / `npx @inth/cli init prompt`) if you prefer to paste the prompt manually. If you started with a temporary sandbox, run `npx @inth/cli login` to claim it before production builds.
+`ng add` installs `@inth/angular`, adds `provideInth({ projectUrl })` to your application's root providers, and adds `ConsentBanner` and `<inth-consent-banner />` to the root component. Pass `--project=<name>` when the workspace has more than one application, and `--components=false` to leave the root component unchanged. Then install `@inth/integrations` and continue from [List the vendor scripts](#list-the-vendor-scripts).
 
 <Prompt title="Add Inth consent to this Angular app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this Angular app.
@@ -25,7 +25,7 @@ When signed out, the CLI provisions a temporary 72-hour sandbox, writes your pro
   3. Create `src/scripts.ts`. Move every analytics and marketing script into it with the matching helper from `@inth/integrations`, carrying over each vendor's settings. Remove the old script tags from `index.html`, `angular.json` and SDK imports. If a vendor has no helper, tell me.
   4. In `src/app/app.config.ts`, add `provideInth({ projectUrl, scripts })`. Ask me for my Inth project URL. Keep `provideInth()` in `app.config.ts` so server configs inherit it.
   5. In the root component (`src/app/app.ts`), render `<inth-consent-banner />` and a footer `<inth-privacy-choices-link />`.
-  6. Run `ng build` and serve `dist/<app>/browser`. In a private browser window, verify no vendor request fires before consent, rejecting survives a reload, `POST /v1/consent/commands` succeeds on save, and granting analytics from the footer link loads the vendor.
+  6. Run `ng build`, then `npx serve -s dist/<app>/browser -l 4200` with `<app>` replaced by the project name. In a private browser window, verify no vendor request fires before consent, rejecting survives a reload, `POST /v1/consent/commands` succeeds on save, and granting analytics from the footer link loads the vendor.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
 </Prompt>
@@ -44,9 +44,8 @@ When signed out, the CLI provisions a temporary 72-hour sandbox, writes your pro
 
 <CommandTabs command="@inth/angular @inth/integrations" mode="install" />
 
-You can also run `ng add @inth/angular --project-url=https://your-project.inth.app`
-and then install `@inth/integrations`. Components inject their own styles;
-for Tailwind CSS 3,
+If you ran `ng add`, `@inth/angular` is already installed, so install only
+`@inth/integrations`. Components inject their own styles. For Tailwind CSS 3,
 [import the stylesheet yourself](/docs/customization/stylesheets#import-the-stylesheet-yourself).
 
 ## List the vendor scripts
@@ -81,21 +80,30 @@ Add the components to `src/app/app.ts`:
 `<inth-consent-banner>` renders when the policy requires a prompt and reopens
 in settings when visitors return to their choices.
 [`<inth-privacy-choices-link>`](/docs/frameworks/angular/components/privacy-choices-link)
-is the footer link that reopens it. The policy sets its label and its icon:
+is the footer link that reopens it. When the link shows a right's title, such
+as "Do Not Sell or Share My Personal Information", a click opts the visitor
+out in one step. The policy sets its label and its icon:
 California's opt-out icon where a right asks for it, the
 [choicemark](https://choicemark.org) elsewhere.
 
 ## Check it works
 
-Run `ng build`, serve `dist/<app>/browser`, and open a private window with
-DevTools Network open:
+Build the app and serve the browser output on the origin you added to trusted
+origins. Replace `<app>` with the project name from `angular.json`:
+
+```sh
+ng build
+npx serve -s dist/<app>/browser -l 4200
+```
+
+Open `http://localhost:4200` in a private window with DevTools Network open:
 
 1. Under an opt-in policy, `/v1/consent/init` runs, the banner appears, and no PostHog
    request fires.
 2. Click **Reject All** and reload. The banner stays closed and PostHog does
    not load.
-3. Click **Privacy settings**, turn on **Analytics** (`analytics`) and
-   save. `POST /v1/consent/commands` succeeds and PostHog loads.
+3. Click **Your Privacy Choices** in the footer, turn on **Analytics**
+   (`analytics`) and save. `POST /v1/consent/commands` succeeds and PostHog loads.
 4. Turn **Analytics** off and save. The page reloads and PostHog stays
    absent.
 

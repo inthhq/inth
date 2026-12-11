@@ -16,15 +16,11 @@ group: frameworks
 
 **Fix.** Move the option to the default export of `src/inth.client.ts`. See [`clientEntrypoint`](/docs/frameworks/astro/integration#cliententrypoint).
 
-## The build says `ui` needs an Astro integration
+## The config fails with "unknown `ui`"
 
-**Check.** The preference dialog is an island rendered by the framework `ui` names. Confirm that framework's Astro integration is registered before `inth()` in `astro.config.mjs`.
+**Check.** The error reads ``@inth/astro: unknown `ui` "preact". Supported adapters: react, solid, svelte, vue.`` `ui` names the framework of your own islands that read consent. The banner and its settings render as plain `.astro` markup and need no UI framework.
 
-**Fix.** Install and register the integration before `inth()`: `@astrojs/svelte` and `svelte` for `'svelte'`, `@astrojs/react`, `react`, and `react-dom` for `'react'`, or `@astrojs/vue` and `vue` for `'vue'`. A notice-only site that never opens a dialog can set `requireUIIntegration: false` instead.
-
-**Check.** If your site registers more than one UI integration and the dialog still renders in Svelte, `ui` defaulted to `'svelte'`.
-
-**Fix.** Set `ui: 'react'` or `ui: 'vue'` to match the framework your site already ships.
+**Fix.** Set `ui` to `'svelte'`, `'react'`, `'vue'`, or `'solid'`, or remove it. Unset, the integration picks the one UI integration your site registers, and `'svelte'` when it registers none or several. See [`ui`](/docs/frameworks/astro/integration#ui).
 
 ## Consent requests go to the wrong backend
 

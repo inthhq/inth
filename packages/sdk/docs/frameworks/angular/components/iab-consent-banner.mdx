@@ -27,8 +27,15 @@ Configure the `iab` option on `provideInth()` first; see [IAB TCF](../iab).
 | `initialTab` | `'purposes'` or `'vendors'` | `'purposes'` | Initial active tab when the preference center expands. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes. |
 | `disableAnimation` | `boolean` | provider value | Disables enter and exit transitions. |
+| `container` | container object | the policy's container | A Card, Banner or Drawer and where it sits, such as `{ type: 'banner', edge: 'top' }`. A Pill renders as a Banner on the same edge. |
+| `edgeStyle` | `'inset'` or `'flush'` | the policy's edge style | `inset` floats a Banner or Drawer off the viewport edges. `flush` pins it to them. |
+| `blockUntilChoice` | `boolean` | the policy's blocking | Blocks the page until the visitor chooses. `false` does not unblock a centred Card. `presentation.prompt.blockUntilChoice` in `provideInth()` wins over this input. |
 | `scrollLock`, `trapFocus` | `boolean` | provider value | Lock page scroll or trap focus while open. Policy presentation can still enforce blocking. |
 | `rootClass` | `string` | none | Extra class on the root element. |
+
+Setting `container` or `edgeStyle` replaces the policy's layout for this
+banner. The one you leave out falls back to `presentation.prompt` in
+`provideInth()`, then to a Card in the `start` corner with an `inset` edge.
 
 Copy comes from IAB translations in the visitor's language. Use
 `resolveIABCopy(translations)` from `@inth/angular/iab` for custom IAB banners.

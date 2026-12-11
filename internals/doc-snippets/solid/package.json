@@ -12,6 +12,8 @@
 		"solid-js": "2.0.4"
 	},
 	"devDependencies": {
-		"tsrs": "catalog:"
+		"@inth/astro": "workspace:*",
+		"tsrs": "catalog:",
+		"vitest": "catalog:"
 	}
 }

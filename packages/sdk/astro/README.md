@@ -13,7 +13,7 @@ Astro cookie banner and preference center for Astro 5, 6, and 7, with consent-ga
 ## Key features
 
 - Visitors download no UI framework for the `ConsentBanner` or its preference center
-- Optional Svelte, React, or Vue island support when you want framework components
+- Optional Svelte, React, Vue, or Solid island support when you want framework components
 - Static output works on any static host with `hosted()`. Server output resolves each visitor's policy, so the banner is in the first HTML
 - Geo-aware middleware reads location and language headers from your host
 - Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog

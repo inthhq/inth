@@ -1,0 +1,66 @@
+{/* Generated from internals/doc-snippets/solid/src/testing-banner.test.tsx (docs:testing-banner-test) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="src/consent-banner.test.tsx"
+import { ConsentBanner, InthProvider, useConsent } from '@inth/solid';
+import { testing } from '@inth/solid/testing';
+import { render } from '@solidjs/web';
+import { afterEach, expect, test, vi } from 'vitest';
+
+const AnalyticsStatus = () => {
+	const allowed = useConsent('analytics');
+	return <output>{allowed() ? 'allowed' : 'blocked'}</output>;
+};
+
+let dispose: (() => void) | undefined;
+
+afterEach(() => {
+	dispose?.();
+	document.body.replaceChildren();
+	// A stored choice would answer the next test's banner.
+	localStorage.clear();
+	for (const cookie of document.cookie.split(';')) {
+		const name = cookie.split('=')[0]?.trim();
+		if (name) {
+			document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+		}
+	}
+});
+
+test('Accept all allows analytics and closes the banner', async () => {
+	dispose = render(
+		() => (
+			<InthProvider
+				options={{
+					// Nothing leaves the test: the policy resolves in memory.
+					mode: testing({ territory: 'DE' }),
+				}}
+			>
+				<AnalyticsStatus />
+				<ConsentBanner />
+			</InthProvider>
+		),
+		document.body
+	);
+	const status = document.querySelector('output');
+	expect(status?.textContent).toBe('blocked');
+
+	// The policy resolves after the first render.
+	const accept = await vi.waitFor(() => {
+		const button = document.querySelector<HTMLButtonElement>(
+			'[data-testid="consent-banner-accept-button"]'
+		);
+		if (!button) {
+			throw new Error('The banner has not rendered yet.');
+		}
+		return button;
+	});
+	accept.click();
+
+	await vi.waitFor(() => {
+		expect(status?.textContent).toBe('allowed');
+		expect(
+			document.querySelector('[data-testid="consent-banner-accept-button"]')
+		).toBeNull();
+	});
+});
+```

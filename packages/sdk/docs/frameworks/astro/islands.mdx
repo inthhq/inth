@@ -8,8 +8,8 @@ group: frameworks
 
 Both the standard banner (`ConsentBanner`) and the IAB TCF banner
 (`IABConsentBanner`) render as plain `.astro` markup and unfold their
-preference panels natively on demand — no React, Vue, Svelte, or Solid island
-is required for either banner or its reopened settings.
+preference panels natively on demand. Neither banner needs a React, Vue,
+Svelte, or Solid island, and neither do its reopened settings.
 
 If your site already ships React, Vue, Svelte, or Solid islands of its own,
 share the page's consent runtime with them so they stay in sync with the
@@ -46,7 +46,7 @@ Three details matter:
   `inth-dark` class itself and can undo the integration's `colorScheme`.
 - **Open dialogs through `@inth/astro/client`.** Call `openDialog()` to open
   preferences. An adapter's own dialog state, such as `useSetActiveUI()` in
-  React, does not mount the Astro dialog island.
+  React, does not open them.
 
 The island needs `@inth/react` and its Astro integration even when `ui` is
 `'svelte'`. `useConsent()` reads a permission. To show the visitor's recorded
@@ -62,7 +62,7 @@ The Vue, Svelte and Solid adapters take the page runtime the same way:
 | React | `InthProvider` from `@inth/react` | `runtime={runtime}` and `options={{ colorScheme: null }}` |
 | Vue | `app.use(inth, …)`, with `inth` from `@inth/vue/vue-plugin` | `{ runtime, colorScheme: null }` |
 | Svelte | `InthProvider` from `@inth/svelte` | `runtime={runtime}` and `options={{ colorScheme: null }}` |
-| Solid | `InthProvider` from `@inth/solid` | `runtime={runtime}` and `options={{ colorScheme: null }}` |
+| Solid | `InthProvider` from `@inth/solid` | `runtime={runtime}` |
 
 For Vue, an island's app is set up in the `appEntrypoint` module of
 `@astrojs/vue`. Install the plugin there, and only when `getConsentClient()`
@@ -72,18 +72,29 @@ load. The integration keeps `@inth/vue` out of pre-bundling with `ui: 'vue'`.
 With another `ui`, add `vite: { optimizeDeps: { exclude: ['@inth/vue'] } }`
 to `astro.config.mjs` yourself.
 
-For Svelte, import the components from `@inth/svelte`, which `@inth/astro`
-installs.
+For Svelte, install `@inth/svelte` and import the components from it.
+`@inth/astro` lists it as an optional peer and does not install it for you.
 
 For Solid, install `@inth/solid` and `@astrojs/solid-js` 8 or later, which
 needs Solid 2. Solid 1 is not supported. The hooks return accessors, so call
 them to read: `useConsent('analytics')()`. Hold the runtime in a signal and
 mount `InthProvider` inside `<Show when={runtime()}>`, so the island renders
-once `client.ready` resolves.
+once `client.ready` resolves. The Solid provider needs no `colorScheme`
+option. With `runtime`, it leaves the color scheme to the page.
+
+This Solid island does the same as the React one above:
+
+<include src="../../shared/examples/solid/astro-island.mdx" />
 
 Render Vue, Svelte and Solid islands that read consent with `client:only`,
 for the same reason as the React one. For Solid that is
-`client:only="solid-js"`.
+`client:only="solid-js"`:
+
+{/* example: fragment */}
+
+```astro title="src/pages/index.astro (partial)"
+<ConsentStatus client:only="solid-js" />
+```
 
 ### Without a framework
 
@@ -93,11 +104,14 @@ and `getConsent()` from `@inth/astro/client`, as the
 
 ## Check the islands
 
-1. Build the site and open a page in a private window with DevTools Network
-   open. Before you open the dialog, no chunk for the `ui` framework's dialog
-   loads.
-2. Hover **Privacy settings**. The dialog chunks download.
-3. Open the dialog, turn on **Analytics** (the `analytics` category) and save. Your own island updates to
-   match without a reload.
-4. Toggle your system's dark mode. The banner and the dialog follow the
+1. Build the site and open the page that holds your island in a private
+   window, under an opt-in policy. The island reads "Measurement is not
+   allowed."
+2. Click the banner's accept button. The island changes to "Measurement is
+   allowed." without a reload.
+3. Click **Change cookie settings** in the island. The banner opens its
+   settings, with a switch for each category.
+4. Open DevTools Network and reload. The only UI framework chunks that load
+   are your island's. The banner and its settings load none.
+5. Toggle your system's dark mode. The banner and its settings follow the
    integration's `colorScheme`, not your island.

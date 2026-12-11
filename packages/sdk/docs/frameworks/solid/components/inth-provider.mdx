@@ -31,7 +31,7 @@ Pass `options` as one object. Solid tracks reads of `props.options`, so return a
 | Option | Purpose |
 | --- | --- |
 | `projectUrl` | Your Inth project URL, including any path prefix. |
-| `mode` | Where the policy comes from. Omitted or `hosted()` calls `/v1/consent/init`. `testing()` from `@inth/solid/testing` resolves default policies in memory and throws in production builds. See [Consent modes](/docs/concepts/modes). |
+| `mode` | Where the policy comes from. Omitted or `hosted()` calls `/v1/consent/init`. `manifest({ projectUrl })` reads `/v1/consent/manifest` and `/v1/consent/wording` in the browser, and falls back to `/v1/consent/init`. `testing()` from `@inth/solid/testing` resolves default policies in memory and throws in production builds. See [Testing](/docs/frameworks/solid/testing) and [Consent modes](/docs/concepts/modes). |
 | `contract` | Policies session options from `policies({...})`, such as a custom `transport`. |
 | `scripts` | Consent-gated vendor scripts. See [Scripts](/docs/frameworks/solid/scripts). |
 | `vendors` | Vendors your code declares, each inside a category. See [Vendor consent](/docs/frameworks/solid/vendor-consent). |
@@ -55,11 +55,13 @@ Pass `options` as one object. Solid tracks reads of `props.options`, so return a
 | `colorScheme` | Light or dark for the consent UI, through the `inth-dark` class on `<html>`. |
 | `noStyle`, `disableAnimation` | Drops the stock classes, or turns animations off. A component's own prop wins. |
 | `scrollLock`, `trapFocus` | Page blocking for the IAB banner and the opt-out confirmations. The stock banner blocks when the policy says so. |
-| `nonce` | Content Security Policy nonce for the `<script>` and `<style>` elements Inth creates. |
+| `nonce` | Content Security Policy nonce for the `<script>` and `<style>` elements Inth creates. See [Content Security Policy](/docs/frameworks/solid/content-security-policy). |
 | `webMCP` | The consent tools for AI agents over WebMCP. On by default. |
 | `enabled` | Set `false` only to bypass consent on purpose. |
 
 `enabled: false` grants every category, shows no consent UI, and sends nothing. Never use it to hide a banner in production.
+
+`@inth/solid` has no build plugin, so nothing gives `manifest()` your project URL or a build-time snapshot. Pass `projectUrl` to `manifest()` itself. Without it, `manifest()` throws `inth: manifest() has no backend URL.`
 
 ## Options that update live
 
@@ -79,10 +81,12 @@ To switch language from your own control, call `useSetLanguage()` from [hooks](/
 
 ## What the provider adds to the page
 
-In the browser, the provider adds two things outside your component tree:
+In the browser, the provider adds two `<style>` elements to `document.head`:
 
-- `<style id="inth-css-vars">` in `document.head`, holding the `tokens` and `theme` CSS variables. Set token values in `options` instead of a `:root` rule. See [theme tokens](/docs/customization/tokens).
-- The links the visitor's policy requires on every page, in an element of their own at the end of `document.body`. No banner or trigger setting removes them.
+- `<style id="inth-css-vars">`, holding the `tokens` and `theme` CSS variables. Set token values in `options` instead of a `:root` rule. See [theme tokens](/docs/customization/tokens).
+- `<style id="inth-policy-appearance">`, holding the appearance the visitor's policy carries, when it carries one.
+
+The provider renders no links. The links a policy requires, such as the opt-out link and **Notice at Collection**, come from [`PrivacyChoicesLink`](/docs/frameworks/solid/components/privacy-choices-link) and `NoticeAtCollectionLink`.
 
 ## Render a runtime you own
 
