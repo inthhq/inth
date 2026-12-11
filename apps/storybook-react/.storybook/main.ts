@@ -19,6 +19,8 @@ const config: StorybookConfig = {
 	// oxlint-disable-next-line require-await -- Preserve sequential execution and callback compatibility.
 	viteFinal: async (configLocal) =>
 		mergeConfig(configLocal, {
+			// Keep the same alpha precision as the sheets rendered by the SDK.
+			build: { cssMinify: false },
 			esbuild: {
 				jsx: 'automatic',
 				jsxImportSource: 'react',

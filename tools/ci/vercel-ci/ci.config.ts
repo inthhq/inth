@@ -55,6 +55,7 @@ const STORYBOOK_BUILD_DEPENDS = [
   "@inth/storybook-angular#build",
   "@inth/storybook-astro#build",
   "@inth/storybook-react#build",
+  "@inth/storybook-solid#build",
   "@inth/storybook-svelte#build",
   "@inth/storybook-vue#build",
 ] as const;

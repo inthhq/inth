@@ -530,6 +530,61 @@ importers:
         specifier: 'catalog:'
         version: 1.8.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-istanbul@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(happy-dom@20.10.6)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(less@4.9.1(supports-color@10.2.2))(msw@2.15.0(@types/node@25.5.0)(typescript@6.0.3))(playwright@1.63.0)(sass-embedded@1.104.1)(sass@1.104.1)(svelte@5.57.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0)
 
+  apps/storybook-solid:
+    dependencies:
+      '@inth/conformance':
+        specifier: workspace:*
+        version: link:../../internals/conformance
+      '@inth/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk/sdk
+      '@inth/solid':
+        specifier: workspace:*
+        version: link:../../packages/sdk/solid
+      '@solidjs/web':
+        specifier: 2.0.4
+        version: 2.0.4(solid-js@2.0.4)
+      solid-js:
+        specifier: 2.0.4
+        version: 2.0.4
+    devDependencies:
+      '@inth/typescript-config':
+        specifier: workspace:*
+        version: link:../../internals/typescript-config
+      '@storybook/addon-a11y':
+        specifier: 10.4.6
+        version: 10.4.6(storybook@10.4.6(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@testing-library/dom@10.4.2)(@types/react@19.2.17)(prettier@3.9.6)(react@19.2.7)(vite-plus@1.8.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-istanbul@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(happy-dom@20.10.6)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(less@4.9.1(supports-color@10.2.2))(msw@2.15.0(@types/node@25.5.0)(typescript@6.0.3))(playwright@1.63.0)(sass-embedded@1.104.1)(sass@1.104.1)(svelte@5.57.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0))(vitest@5.1.1))
+      '@storybook/test-runner':
+        specifier: ^0.24.4
+        version: 0.24.4(@swc/helpers@0.5.24)(@types/node@25.5.0)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(storybook@10.4.6(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@testing-library/dom@10.4.2)(@types/react@19.2.17)(prettier@3.9.6)(react@19.2.7)(vite-plus@1.8.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-istanbul@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(happy-dom@20.10.6)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(less@4.9.1(supports-color@10.2.2))(msw@2.15.0(@types/node@25.5.0)(typescript@6.0.3))(playwright@1.63.0)(sass-embedded@1.104.1)(sass@1.104.1)(svelte@5.57.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0))(vitest@5.1.1))(supports-color@10.2.2)
+      '@types/node':
+        specifier: 25.5.0
+        version: 25.5.0
+      '@types/react':
+        specifier: 19.2.17
+        version: 19.2.17
+      react:
+        specifier: 19.2.7
+        version: 19.2.7
+      storybook:
+        specifier: 10.4.6
+        version: 10.4.6(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@testing-library/dom@10.4.2)(@types/react@19.2.17)(prettier@3.9.6)(react@19.2.7)(vite-plus@1.8.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-istanbul@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(happy-dom@20.10.6)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(less@4.9.1(supports-color@10.2.2))(msw@2.15.0(@types/node@25.5.0)(typescript@6.0.3))(playwright@1.63.0)(sass-embedded@1.104.1)(sass@1.104.1)(svelte@5.57.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0))(vitest@5.1.1)
+      storybook-solidjs-vite:
+        specifier: 10.6.0
+        version: 10.6.0(cee67f5ba6cf212f64b0904f706f577e)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0)'
+      vite-plugin-solid:
+        specifier: npm:@solidjs/vite-plugin@3.0.1
+        version: '@solidjs/vite-plugin@3.0.1(@babel/core@8.0.5)(@solidjs/web@2.0.4(solid-js@2.0.4))(@testing-library/jest-dom@6.9.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0))(solid-js@2.0.4)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-istanbul@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(happy-dom@20.10.6)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(less@4.9.1(supports-color@10.2.2))(msw@2.15.0(@types/node@25.5.0)(typescript@6.0.3))(playwright@1.63.0)(sass-embedded@1.104.1)(sass@1.104.1)(svelte@5.57.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0)
+
   apps/storybook-svelte:
     dependencies:
       '@inth/conformance':
@@ -25850,6 +25905,21 @@ packages:
   stdin-discarder@0.3.2:
     resolution: {integrity: sha512-eCPu1qRxPVkl5605OTWF8Wz40b4Mf45NY5LQmVPQ599knfs5QhASUm9GbJ5BDMDOXgrnh0wyEdvzmL//YMlw0A==}
     engines: {node: '>=18'}
+
+  storybook-solidjs-vite@10.6.0:
+    resolution: {integrity: sha512-/nNRk0D8Uwvqny/DKVNBsCzajjmC//cATifF66ebnpjpRBCwBrflg2ymsGEE0D9LmDsdcMBn1rsoe6Z4C2Jzbw==}
+    peerDependencies:
+      '@solidjs/web': ^2.0.0-0
+      solid-js: ^1.8.0-0 || ^2.0.0-0
+      storybook: ^0.0.0-0 || ^10.0.0
+      typescript: ^4.0.0 || ^5.0.0 || ^6.0.0
+      vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
+      vite-plugin-solid: ^2.0.0-0 || ^3.0.0-0
+    peerDependenciesMeta:
+      '@solidjs/web':
+        optional: true
+      typescript:
+        optional: true
 
   storybook@10.3.1:
     resolution: {integrity: sha512-i/CA1dUyVcF6cNL3tgPTQ/G6Evh6r3QdATuiiKObrA3QkEKmt3jrY+WeuQA7FCcmHk/vKabeliNrblaff8aY6Q==}
@@ -58132,6 +58202,25 @@ snapshots:
   stdin-discarder@0.2.2: {}
 
   stdin-discarder@0.3.2: {}
+
+  storybook-solidjs-vite@10.6.0(cee67f5ba6cf212f64b0904f706f577e):
+    dependencies:
+      '@storybook/builder-vite': 10.4.6(ce824aa9d61c60d4bd0f7a62059f2b76)
+      '@storybook/global': 5.0.0
+      '@volar/language-core': 2.4.28
+      '@volar/typescript': 2.4.28(typescript@6.0.3)
+      semver: 7.8.5
+      solid-js: 2.0.4
+      storybook: 10.4.6(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@testing-library/dom@10.4.2)(@types/react@19.2.17)(prettier@3.9.6)(react@19.2.7)(vite-plus@1.8.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-istanbul@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(happy-dom@20.10.6)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(less@4.9.1(supports-color@10.2.2))(msw@2.15.0(@types/node@25.5.0)(typescript@6.0.3))(playwright@1.63.0)(sass-embedded@1.104.1)(sass@1.104.1)(svelte@5.57.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0))(vitest@5.1.1)
+      vite: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0)'
+      vite-plugin-solid: '@solidjs/vite-plugin@3.0.1(@babel/core@8.0.5)(@solidjs/web@2.0.4(solid-js@2.0.4))(@testing-library/jest-dom@6.9.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0))(solid-js@2.0.4)'
+    optionalDependencies:
+      '@solidjs/web': 2.0.4(solid-js@2.0.4)
+      typescript: 6.0.3
+    transitivePeerDependencies:
+      - esbuild
+      - rollup
+      - webpack
 
   storybook@10.3.1(@testing-library/dom@10.4.1)(prettier@3.9.6)(react@19.2.7)(vitest@5.1.1):
     dependencies:

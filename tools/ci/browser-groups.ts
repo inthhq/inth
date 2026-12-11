@@ -38,7 +38,7 @@ const examples: [string, string][] = [
   ["sveltekit", "sveltekit-demo"],
 ];
 
-const allParity = ["react", "svelte", "vue", "astro", "angular"];
+const allParity = ["react", "svelte", "vue", "solid", "astro", "angular"];
 const allJourneys = ["nextjs", "nuxt", "sveltekit"];
 
 // Starters are the examples/ apps other than showcases, the benchmark-only
@@ -54,7 +54,7 @@ const parityTargets = (selected: SelectedWorkspace[]) => {
   const parity = selected
     .map(
       (workspace) =>
-        /^apps\/storybook-(?<target>react|vue|svelte|astro|angular)$/u.exec(
+        /^apps\/storybook-(?<target>react|vue|svelte|solid|astro|angular)$/u.exec(
           workspace.directory
         )?.groups?.target
     )
