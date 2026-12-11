@@ -58,7 +58,7 @@ export const privacyChoicesLinkOptOutIcon =
 /**
  * The link's words, or `null` when it does not show. The right that carries
  * the California privacy options icon names it with its own label; otherwise
- * the pack's `link.privacy-choices` does. Settings with no right, switch, or
+ * a link without rights uses `settingsLink.label`. Settings with no right, switch, or
  * decision hide it.
  *
  * @param envelope - The session's envelope.
@@ -85,7 +85,10 @@ export const privacyChoicesLinkLabel = function privacyChoicesLinkLabel(
 	const marked = rights.find(caMarked);
 	const label =
 		marked === undefined
-			? uiText(text, 'link.privacy-choices')
+			? uiText(
+					text,
+					rights.length ? 'link.privacy-choices' : 'settingsLink.label'
+				)
 			: controlLabel(text, marked);
 	return label === '' ? null : label;
 };

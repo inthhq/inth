@@ -41,7 +41,7 @@ import com.inth.core.Inth
  *
  * Under a policies session (contract 2), as on the web, the session decides the title and icon:
  * the right that carries the California privacy options icon names it and shows the CPPA icon,
- * otherwise the pack's `link.privacy-choices` titles it and the choicemark leads it. [variant] is
+ * a link without rights uses `settingsLink.label` and the choicemark leads it. [variant] is
  * ignored, and a tap opens privacy settings, where the rights are. It shows nothing when settings
  * would hold no right, switch or decision.
  *

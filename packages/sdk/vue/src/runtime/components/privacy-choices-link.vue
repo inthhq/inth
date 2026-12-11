@@ -60,7 +60,11 @@ const link = computed(() => {
 		: '';
 	return {
 		icon: marked !== undefined,
-		label: rightLabel || current.slots['link.privacy-choices'],
+		label:
+			rightLabel ||
+			current.slots[
+				rights.length ? 'link.privacy-choices' : 'settingsLink.label'
+			],
 		// The right the label names: the link exercises it, as the persistent
 		// link with the same title does.
 		right: rightLabel === '' ? undefined : primaryRight,

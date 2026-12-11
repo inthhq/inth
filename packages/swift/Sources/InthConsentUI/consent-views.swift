@@ -345,7 +345,7 @@ struct Choicemark: Shape {
 /// where it lives.
 ///
 /// The policies session decides it: the right carrying the California privacy options icon names
-/// it and shows the CPPA icon after it; otherwise the pack's `link.privacy-choices` titles it and
+/// it and shows the CPPA icon after it; a link without rights uses `settingsLink.label` and
 /// the choicemark leads it. A tap opens privacy settings, where the rights are. It shows nothing without
 /// a session, or when settings would hold no right, switch or decision.
 ///

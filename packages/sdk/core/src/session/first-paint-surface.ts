@@ -215,7 +215,9 @@ export const firstPaintPrivacyChoicesLink =
 			persistentRights,
 			entryRights
 		);
-		const fallbackLabel = fallbackPrivacyLabel(slots);
+		const fallbackLabel = rightLinks.length
+			? fallbackPrivacyLabel(slots)
+			: (slots.get('settingsLink.label') ?? '');
 		if (!primaryRight) {
 			return withLinkExtras(
 				{ icon, label: fallbackLabel },
