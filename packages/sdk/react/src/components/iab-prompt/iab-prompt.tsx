@@ -499,6 +499,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	blockUntilChoice,
 }) => {
 	const iabT = useIABTranslations();
+	const { common } = useTranslations();
 	const iabContext = useContext(IABContext);
 	const {
 		activeUI,
@@ -1076,7 +1077,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 
 								{showClose ? (
 									<button
-										aria-label="Close"
+										aria-label={common?.close ?? 'Close'}
 										className={cx(config.noStyle, surfaceStyles.close)}
 										data-testid="iab-consent-banner-close-button"
 										onClick={handleClose}
