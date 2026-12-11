@@ -533,6 +533,30 @@ export const generatePolicyAppearanceCSS = function generatePolicyAppearanceCSS(
 };
 
 /**
+ * {@link generatePolicyAppearanceCSS} for a build-time static banner, with
+ * its palette and radius selectors wrapped in `:where()`. The app's own
+ * `<style id="inth-policy-appearance">` sets the same properties once it
+ * mounts; at zero specificity the static copy always loses to it, so the
+ * app's `colorScheme` applies even while both are in the page.
+ *
+ * @internal
+ */
+export const generateStaticPolicyAppearanceCSS =
+	function generateStaticPolicyAppearanceCSS(
+		appearance: PolicyAppearance | undefined
+	): string {
+		return generatePolicyAppearanceCSS(appearance)
+			.replaceAll(
+				`${POLICY_ROOT_SELECTOR}{`,
+				`:where(${POLICY_ROOT_SELECTOR}){`
+			)
+			.replaceAll(
+				`${POLICY_DARK_SELECTOR}{`,
+				`:where(${POLICY_DARK_SELECTOR}){`
+			);
+	};
+
+/**
  * Syncs `<style id="inth-policy-appearance">` in `doc.head` for light-DOM
  * framework adapters. Reuses a server-rendered element when present, updates
  * it in place when the policy changes, and removes it when the policy has no
