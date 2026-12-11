@@ -107,6 +107,12 @@
 			"import": "./dist/privacy-choices-link.js",
 			"default": "./dist/privacy-choices-link.js"
 		},
+		"./devtools": {
+			"types": "./dist/source/devtools.d.ts",
+			"solid": "./dist/source/devtools.js",
+			"import": "./dist/devtools.js",
+			"default": "./dist/devtools.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"scripts": {
