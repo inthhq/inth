@@ -440,14 +440,10 @@
 			var(--inth-easing-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
 	}
 
-	.segmented[data-selected='1'] .segmentedThumb {
-		transform: translateX(100%);
-	}
-
 	/* The thumb starts at the inline start, the right edge in right-to-left
 	   copy, so the second option moves it the other way there. */
-	.segmented:dir(rtl)[data-selected='1'] .segmentedThumb {
-		transform: translateX(-100%);
+	.segmented[data-selected='1'] .segmentedThumb {
+		transform: translateX(calc(100% * var(--_inth-dir-sign, 1)));
 	}
 
 	.segmentedOption {
@@ -654,8 +650,8 @@
 
 	/* A chevron that points to where a sheet comes from follows the
 	   reading direction. */
-	.chevron[data-direction='end']:dir(rtl) {
-		transform: scaleX(-1);
+	.chevron[data-direction='end'] {
+		transform: scaleX(var(--_inth-dir-sign, 1));
 	}
 
 	/* A disclosure that keeps its node and animates its height through
@@ -813,12 +809,10 @@
 		background: var(--inth-switch-track-active, var(--inth-primary));
 	}
 
+	/* The thumb sits at the inline start, the right edge in right-to-left
+	   copy, so checked moves it the other way there. */
 	.switch[aria-checked='true']::after {
-		translate: 16px 0;
-	}
-
-	.switch:dir(rtl)[aria-checked='true']::after {
-		translate: -16px 0;
+		translate: calc(16px * var(--_inth-dir-sign, 1)) 0;
 	}
 
 	.switch[data-size='small'] {
@@ -832,11 +826,7 @@
 	}
 
 	.switch[data-size='small'][aria-checked='true']::after {
-		translate: 14px 0;
-	}
-
-	.switch[data-size='small']:dir(rtl)[aria-checked='true']::after {
-		translate: -14px 0;
+		translate: calc(14px * var(--_inth-dir-sign, 1)) 0;
 	}
 
 	.switch:focus-visible {

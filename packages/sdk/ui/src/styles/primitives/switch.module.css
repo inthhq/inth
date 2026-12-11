@@ -201,16 +201,14 @@
 		box-shadow: var(--switch-shadow-thumb-dark);
 	}
 
-	.root[data-state='checked'] .thumb {
-		transform: translateX(var(--switch-thumb-translate));
-	}
-
 	/* The track lays the thumb out from its inline start, the right edge in
-	   right-to-left copy, so checked moves it the other way there. `:dir()`
-	   matches the direction the switch inherits: adapters put `dir` on the
-	   dialog or widget, not on the switch. */
-	.root:dir(rtl)[data-state='checked'] .thumb {
-		transform: translateX(calc(-1 * var(--switch-thumb-translate)));
+	   right-to-left copy, so checked moves it the other way there. The sign
+	   comes from the nearest `dir`: adapters put it on the dialog or widget,
+	   not on the switch. */
+	.root[data-state='checked'] .thumb {
+		transform: translateX(
+			calc(var(--switch-thumb-translate) * var(--_inth-dir-sign, 1))
+		);
 	}
 
 	.track:active .thumb {
@@ -222,11 +220,9 @@
 	}
 
 	.root[data-state='checked'] .thumb-disabled {
-		transform: translateX(var(--switch-thumb-translate));
-	}
-
-	.root:dir(rtl)[data-state='checked'] .thumb-disabled {
-		transform: translateX(calc(-1 * var(--switch-thumb-translate)));
+		transform: translateX(
+			calc(var(--switch-thumb-translate) * var(--_inth-dir-sign, 1))
+		);
 	}
 
 	.root:focus-visible {

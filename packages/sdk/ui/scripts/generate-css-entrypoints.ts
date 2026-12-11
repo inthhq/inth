@@ -396,6 +396,23 @@ const collectCssParts = function collectCssParts(
 };
 
 /**
+ * The inline direction's sign, 1 or -1, inherited from the nearest `dir`
+ * attribute. A part that moves along the inline axis (a switch thumb, the
+ * segmented control's thumb, a chevron that points to the inline end)
+ * multiplies its offset by it, so it moves the right way in right-to-left
+ * copy and an English dialog on an Arabic page still moves right. The
+ * attribute, not `:dir()`, which browsers before Chrome 120 and Safari 16.4
+ * skip, dropping the whole rule. Every adapter puts `dir` on the dialog,
+ * widget or prompt root, so inside a shadow root the sign does not need
+ * `<html dir>`. Readers fall back to 1 with `var(--_inth-dir-sign, 1)`.
+ *
+ * It rides with the default tokens, which every surface renders first, so
+ * the rule reaches a page once whichever component sheets follow.
+ */
+const DIRECTION_SIGN_CSS =
+	':where([dir=rtl]){--_inth-dir-sign:-1}:where([dir=ltr]){--_inth-dir-sign:1}';
+
+/**
  * The `defaultTheme` base tokens, serialized by the same code as the
  * `generateThemeCSS` a host calls for its own theme. Every component stylesheet resolves its
  * colours, radii, fonts and motion through these, mostly without `var()`
@@ -443,6 +460,7 @@ const DEFAULT_THEME_CSS = [
 		},
 	}),
 	generatePrimaryTintSupportsCSS(),
+	DIRECTION_SIGN_CSS,
 ].join('\n');
 
 /**

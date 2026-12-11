@@ -337,14 +337,11 @@
 		margin-top: calc(var(--inth-space-xs) * 0.5);
 		color: var(--inth-text-muted);
 		transition: transform var(--inth-duration-normal) var(--inth-easing-out);
+		/* Points to the inline end: mirrored in right-to-left copy. */
+		transform: scaleX(var(--_inth-dir-sign, 1));
 	}
 
-	.root:dir(rtl) .chevron {
-		transform: scaleX(-1);
-	}
-
-	.chevron[data-open='true'],
-	.root:dir(rtl) .chevron[data-open='true'] {
+	.chevron[data-open='true'] {
 		transform: rotate(90deg);
 	}
 
