@@ -10,7 +10,7 @@ Style `ConsentBanner` (including its reopened settings view), `IABConsentBanner`
 
 ## Define a theme with `defineTheme()`
 
-Every `@inth/*` web framework package exports `defineTheme()`. Pair primary colors with hover and foreground colors so buttons stay readable in every state:
+Every `@inth/*` web framework package exports `defineTheme()`. When you set only `primary`, the hover color is `primary` with 10% black mixed in, and the button label is black or white, whichever reads better. Set `primaryHover` and `textOnPrimary` to choose them yourself:
 
 {/* example: fragment */}
 
@@ -53,6 +53,8 @@ React, Svelte, and Angular providers read only `consentActions` and slot styles 
   --inth-primary: #2f6f4e;
 }
 ```
+
+If you set `--inth-primary` on `:root` without `--inth-primary-hover`, the hover follows the new primary.
 
 Scoped rules like `[data-testid='consent-banner-root'] { --inth-primary: #2f6f4e; }` set the variable on the banner element directly and override `:root:root` inside it.
 

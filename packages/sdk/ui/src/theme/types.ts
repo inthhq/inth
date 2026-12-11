@@ -62,7 +62,11 @@ export interface CSSVariables {
 export interface ColorTokens {
 	/** Primary brand/accent color for interactive elements. */
 	primary?: string;
-	/** Hover/active state for primary elements. */
+	/**
+	 * Hover/active state for primary elements. When omitted and `primary` is
+	 * set, `primary` darkened with 10% black. Set per mode: a `dark.primary`
+	 * without a `dark.primaryHover` derives its own hover.
+	 */
 	primaryHover?: string;
 	/**
 	 * Primary-coloured text and links on a surface. Follows `primary` when
@@ -286,7 +290,7 @@ export interface ConsentActionStyle {
 export interface ThemeCSSVariables {
 	/** `colors.primary` (default: `#2563eb`) */
 	'--inth-primary'?: string;
-	/** `colors.primaryHover` (default: `#1d4ed8`) */
+	/** `colors.primaryHover` (default: `colors.primary` mixed with 10% black) */
 	'--inth-primary-hover'?: string;
 	/** `colors.primaryText` (default: `colors.primary`; `#8ab4ff` in dark mode) */
 	'--inth-primary-text'?: string;
