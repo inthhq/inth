@@ -6,6 +6,7 @@ import { DestroyRef, inject } from '@angular/core';
 import type { FactoryProvider } from '@angular/core';
 import type { InthOptions } from '@inth/angular';
 import { IAB_CONSENT_FOLDING_BODY, IABConsentBanner } from '@inth/angular/iab';
+import { customizeFlow } from '@inth/conformance/play/iab-consent-banner';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
@@ -87,6 +88,10 @@ export default meta;
 type Story = StoryObj;
 
 export const Default: Story = {};
+
+export const CustomizeFlow: Story = {
+	play: customizeFlow,
+};
 
 export const PanelLoadError: Story = {
 	play: panelLoadError,
