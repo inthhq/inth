@@ -2314,15 +2314,24 @@ export const planBatch = function planBatch(
 	if (head === null || first === undefined) {
 		let retryAt = Number.POSITIVE_INFINITY;
 		for (const act of queue) {
-			if (!sendable(act)) break;
-			if (act.nextAt > now) retryAt = Math.min(retryAt, act.nextAt);
-			if (isRestrictive(act)) break;
+			if (!sendable(act)) {
+				break;
+			}
+			if (act.nextAt > now) {
+				retryAt = Math.min(retryAt, act.nextAt);
+			}
+			if (isRestrictive(act)) {
+				break;
+			}
 		}
-		return {
+		const empty: PlannedBatch = {
 			acts: [],
 			passUntil: Number.POSITIVE_INFINITY,
-			...(Number.isFinite(retryAt) ? { retryAt } : {}),
 		};
+		if (Number.isFinite(retryAt)) {
+			empty.retryAt = retryAt;
+		}
+		return empty;
 	}
 	const size =
 		options.requestBytes ??
