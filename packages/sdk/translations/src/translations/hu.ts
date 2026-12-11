@@ -146,6 +146,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google hirdetéstechnológiai szolgáltatók',
 				adTechProvidersNotice:
 					'A Google ezekkel a hirdetéstechnológiai szolgáltatókkal az IAB keretrendszerén kívül dolgozik együtt. Az Ön hozzájárulása csak akkor jut el egy szolgáltatóhoz, ha bekapcsolja, és emellett engedélyezi az információk tárolását az eszközén, valamint a személyre szabott hirdetéseket.',
+				consentCount: '{count} hozzájárulás alapján',
 				consentFor: 'Hozzájárulás: {name}',
 				customVendorsHeading: 'Egyedi partnerek',
 				customVendorsNotice:
@@ -157,6 +158,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Ezek a partnerek regisztrálva vannak az IAB Transparency & Consent Framework (TCF) rendszerében, amely a hozzájárulások kezelésének iparági szabványa',
 				legitimateInterest: 'Jogos érdek',
+				legitimateInterestCount: '{count} jogos érdek alapján',
 				maxAge: 'Max. élettartam: {days} nap',
 				noVendorsFound:
 					'Nincs a(z) „{searchTerm}” keresésnek megfelelő szolgáltató',
@@ -171,6 +173,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Megőrzés: {days} nap',
 				retention: 'Megőrzés: {days} nap',
 				search: 'Szolgáltatók keresése...',
+				showMorePartners: 'További partnerek megjelenítése',
 				showingCount: '{total} szolgáltatóból {filtered} megjelenítése',
 				specialFeatures: 'Különleges funkciók',
 				specialPurposes: 'Különleges célok',

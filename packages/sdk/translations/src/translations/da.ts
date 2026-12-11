@@ -143,6 +143,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googles udbydere af annonceteknologi',
 				adTechProvidersNotice:
 					'Google samarbejder med disse udbydere af annonceteknologi uden for IAB-rammeværket. Dit samtykke når kun frem til en udbyder, hvis du slår den til og også tillader lagring af oplysninger på din enhed og personligt tilpassede annoncer.',
+				consentCount: '{count} med samtykke',
 				consentFor: 'Samtykke for {name}',
 				customVendorsHeading: 'Brugerdefinerede partnere',
 				customVendorsNotice:
@@ -154,6 +155,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Disse partnere er registreret hos IAB Transparency & Consent Framework (TCF), en branchestandard for håndtering af samtykke',
 				legitimateInterest: 'Legitim interesse',
+				legitimateInterestCount: '{count} med legitim interesse',
 				maxAge: 'Maks. alder: {days}d',
 				noVendorsFound: 'Ingen leverandører matcher "{searchTerm}"',
 				nonCookieAccess: 'Adgang uden cookies',
@@ -168,6 +170,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Opbevaring: {days}d',
 				retention: 'Opbevaring: {days}d',
 				search: 'Søg leverandører...',
+				showMorePartners: 'Vis flere partnere',
 				showingCount: 'Viser {filtered} af {total} leverandører',
 				specialFeatures: 'Særlige funktioner',
 				specialPurposes: 'Særlige formål',

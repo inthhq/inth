@@ -140,6 +140,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google જાહેરાત ટેક પ્રદાતાઓ',
 				adTechProvidersNotice:
 					'Google આ જાહેરાત ટેક પ્રદાતાઓ સાથે IAB ફ્રેમવર્કની બહાર કામ કરે છે. તમારી સંમતિ કોઈ પ્રદાતા સુધી ત્યારે જ પહોંચે છે જ્યારે તમે તેને ચાલુ કરો અને સાથે જ તમારા ડિવાઇસ પર માહિતી સંગ્રહિત કરવાની અને વ્યક્તિગત જાહેરાતોની મંજૂરી આપો.',
+				consentCount: '{count} સંમતિના આધારે',
 				consentFor: '{name} માટે સંમતિ',
 				customVendorsHeading: 'કસ્ટમ ભાગીદારો',
 				customVendorsNotice:
@@ -151,6 +152,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'આ ભાગીદારો IAB પારદર્શિતા અને સંમતિ ફ્રેમવર્ક (TCF) સાથે નોંધાયેલા છે, જે સંમતિ વ્યવસ્થાપન માટેનું ઉદ્યોગ ધોરણ છે.',
 				legitimateInterest: 'કાયદેસર હિત',
+				legitimateInterestCount: '{count} કાયદેસર હિત પર',
 				maxAge: 'મહત્તમ ઉંમર: {days} દિવસ',
 				noVendorsFound: '"{searchTerm}" સાથે મેળ ખાતા કોઈ વિક્રેતા મળ્યા નથી',
 				nonCookieAccess: 'નોન-કૂકી ઍક્સેસ',
@@ -164,6 +166,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'જાળવણી: {days} દિવસ',
 				retention: 'જાળવણી: {days} દિવસ',
 				search: 'વિક્રેતાઓ શોધો...',
+				showMorePartners: 'વધુ ભાગીદારો બતાવો',
 				showingCount: '{total} માંથી {filtered} વિક્રેતાઓ',
 				specialFeatures: 'ખાસ સુવિધાઓ',
 				specialPurposes: 'ખાસ હેતુઓ',

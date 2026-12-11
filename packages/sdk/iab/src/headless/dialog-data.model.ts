@@ -169,6 +169,43 @@ export const formatVendorMaxAge = function formatVendorMaxAge(
 };
 
 /**
+ * The vendor list copy {@link formatVendorSubtitle} reads. Resolved IAB copy
+ * sets every key.
+ */
+export interface VendorSubtitleCopy {
+	/** Uses the `{count}` placeholder. */
+	consentCount: string;
+	/** Uses the `{count}` placeholder. */
+	legitimateInterestCount: string;
+}
+
+/**
+ * A vendor row's subtitle: how many purposes the vendor asks consent for,
+ * then, when it claims any, how many rely on legitimate interest, such as
+ * "3 with consent · 2 based on legitimate interest".
+ *
+ * @param consent - The vendor's consent purposes, after publisher restrictions.
+ * @param legitimateInterest - Its legitimate interest purposes.
+ * @param copy - `iab.preferenceCenter.vendorList`.
+ * @returns The subtitle text.
+ */
+export const formatVendorSubtitle = function formatVendorSubtitle(
+	consent: number,
+	legitimateInterest: number,
+	copy: VendorSubtitleCopy
+): string {
+	const purposes = copy.consentCount.replace('{count}', String(consent));
+	if (legitimateInterest === 0) {
+		return purposes;
+	}
+	const interest = copy.legitimateInterestCount.replace(
+		'{count}',
+		String(legitimateInterest)
+	);
+	return `${purposes} · ${interest}`;
+};
+
+/**
  * Purposes some vendor declares. Listed ad tech providers declare the
  * purposes Google needs before it counts their consent, so Accept All can
  * grant only what this list shows.

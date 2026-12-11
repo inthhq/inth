@@ -145,6 +145,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google 광고 기술 제공업체',
 				adTechProvidersNotice:
 					'Google은 IAB 프레임워크와 별도로 이러한 광고 기술 제공업체와 협력합니다. 귀하가 해당 제공업체를 켜고 기기 저장소 사용과 맞춤형 광고도 허용한 경우에만 귀하의 동의가 해당 제공업체에 전달됩니다.',
+				consentCount: '동의 {count}개',
 				consentFor: '{name}에 대한 동의',
 				customVendorsHeading: '사용자 지정 파트너',
 				customVendorsNotice:
@@ -156,6 +157,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'이 파트너는 동의 관리를 위한 업계 표준인 IAB 투명성 및 동의 프레임워크(TCF)에 등록되어 있습니다',
 				legitimateInterest: '정당한 이익',
+				legitimateInterestCount: '정당한 이익 {count}개',
 				maxAge: '최대 유효 기간: {days}일',
 				maxAgeRefreshes: '(갱신됨)',
 				noVendorsFound: '"{searchTerm}"에 해당하는 공급업체가 없습니다',
@@ -171,6 +173,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: '{days}일 보관',
 				retention: '보존 기간: {days}일',
 				search: '공급업체 검색...',
+				showMorePartners: '파트너 더 보기',
 				showingCount: '공급업체 {total}개 중 {filtered}개',
 				specialFeatures: '특별 기능',
 				specialPurposes: '특별 목적',

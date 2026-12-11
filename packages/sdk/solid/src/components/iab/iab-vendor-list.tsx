@@ -1,6 +1,7 @@
 import type { AdTechProvider, GlobalVendorList } from '@inth/sdk/engine';
 import {
 	formatVendorMaxAge,
+	formatVendorSubtitle,
 	isLegitimateInterestAllowed,
 } from '@inth/sdk/iab/headless';
 import type {
@@ -120,11 +121,11 @@ const VendorItem: Component<{
 							</Show>
 						</span>
 						<span class={panel.cls(iabStyles.rowSub)}>
-							{`${props.vendor.purposes.length} consent${
-								hasLegitimateInterest()
-									? ` · ${props.vendor.legIntPurposes.length} LI`
-									: ''
-							}`}
+							{formatVendorSubtitle(
+								props.vendor.purposes.length,
+								props.vendor.legIntPurposes.length,
+								vendorList()
+							)}
 						</span>
 					</span>
 				</button>

@@ -143,6 +143,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Auglýsingatækniveitur Google',
 				adTechProvidersNotice:
 					'Google vinnur með þessum auglýsingatækniveitum utan IAB-rammans. Samþykki þitt berst aðeins til veitu ef þú kveikir á henni og leyfir einnig geymslu upplýsinga á tækinu þínu og sérsniðnar auglýsingar.',
+				consentCount: 'samþykki: {count}',
 				consentFor: 'Samþykki fyrir {name}',
 				customVendorsHeading: 'Sérsniðnir samstarfsaðilar',
 				customVendorsNotice:
@@ -154,6 +155,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Þessir samstarfsaðilar eru skráðir hjá IAB Transparency & Consent Framework (TCF), iðnaðarstaðli til að stjórna samþykki',
 				legitimateInterest: 'Lögm. hagsmunir',
+				legitimateInterestCount: 'lögmætir hagsmunir: {count}',
 				maxAge: 'Hámarksaldur: {days}d',
 				noVendorsFound: 'Engir söluaðilar fundust sem passa við „{searchTerm}“',
 				nonCookieAccess: 'Aðgangur án vafrakaka',
@@ -168,6 +170,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Varðveisla: {days}d',
 				retention: 'Varðveisla: {days}d',
 				search: 'Leita að söluaðilum...',
+				showMorePartners: 'Sýna fleiri samstarfsaðila',
 				showingCount: '{filtered} af {total} söluaðilum',
 				specialFeatures: 'Sérstakir eiginleikar',
 				specialPurposes: 'Sérstakur tilgangur',

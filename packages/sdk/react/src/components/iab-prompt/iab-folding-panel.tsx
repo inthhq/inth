@@ -1,15 +1,12 @@
 'use client';
 
-import type {
-	AdTechProvider,
-	GlobalVendorList,
-	IABTranslations,
-} from '@inth/sdk/engine';
+import type { AdTechProvider, GlobalVendorList } from '@inth/sdk/engine';
 import {
 	applyPublisherRestrictionsToGVL,
 	countIABPartners,
 	formatIABConsentStorage,
 	formatVendorMaxAge,
+	formatVendorSubtitle,
 	isLegitimateInterestAllowed,
 	mapCustomVendor,
 	mapGvlVendor,
@@ -24,6 +21,7 @@ import type {
 	HeadlessIABProcessedVendor,
 	HeadlessIABVendorId,
 } from '@inth/sdk/iab/headless';
+import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
 import {
 	getRovingTabKeyResult,
 	resolveTabDirection,
@@ -62,7 +60,7 @@ const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
  * ` (Retained: 32d)` after a purpose a vendor keeps data for, in the
  * active language. Empty when the vendor declares no retention.
  */
-const formatRetained = (iabT: IABTranslations, days: number | undefined) => {
+const formatRetained = (iabT: ResolvedIABCopy, days: number | undefined) => {
 	if (!days) {
 		return '';
 	}
@@ -214,7 +212,7 @@ const PurposeVendorToggle = ({
 }: {
 	consented: boolean;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	isLI: boolean;
 	liAllowed: boolean;
 	noStyle?: boolean;
@@ -249,7 +247,7 @@ const PurposePartnerList = ({
 }: {
 	row: HeadlessIABDisplayRow;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	onSelectVendor?: (vendorId: HeadlessIABVendorId) => void;
 }) => {
@@ -418,7 +416,7 @@ const PurposeRow = ({
 	onToggleLI?: (next: boolean) => void;
 	onSelectVendor?: (vendorId: HeadlessIABVendorId) => void;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 }) => {
 	const [open, setOpen] = useState(false);
 	const partnerCount = countIABPartners([row]);
@@ -539,7 +537,7 @@ const StackRow = ({
 }: {
 	stack: HeadlessIABDisplayStackRow;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	onSelectVendor: (vendorId: HeadlessIABVendorId) => void;
 }) => {
@@ -663,7 +661,7 @@ const ConsentRowItem = ({
 }: {
 	row: HeadlessIABDisplayConsentRow;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	onSelectVendor: (vendorId: HeadlessIABVendorId) => void;
 }) => {
@@ -728,7 +726,7 @@ const PurposesTabPanel = ({
 }: {
 	displayModel: HeadlessIABDialogDisplayModel;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	id: string;
 	labelledBy: string;
 	noStyle?: boolean;
@@ -861,7 +859,7 @@ const VendorItemRow = ({
 	gvl: GlobalVendorList | null;
 	featuresStandardText: string | undefined;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	purposeNames: Record<number, string>;
 	defaultOpen?: boolean;
@@ -955,8 +953,11 @@ const VendorItemRow = ({
 							) : null}
 						</span>
 						<span className={cx(noStyle, iabStyles.rowSub)}>
-							{vendor.purposes.length} consent
-							{hasLI ? ` · ${vendor.legIntPurposes.length} LI` : ''}
+							{formatVendorSubtitle(
+								vendor.purposes.length,
+								vendor.legIntPurposes.length,
+								iabT.preferenceCenter.vendorList
+							)}
 						</span>
 					</span>
 				</button>
@@ -1215,7 +1216,7 @@ const AdTechProviderRow = ({
 }: {
 	provider: AdTechProvider;
 	consented: boolean;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	onToggle: (next: boolean) => void;
 }) => (
@@ -1266,7 +1267,7 @@ const VendorsTabPanel = ({
 	gvl: GlobalVendorList | null;
 	featuresStandardText: string | undefined;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	id: string;
 	labelledBy: string;
 	noStyle?: boolean;
@@ -1462,7 +1463,7 @@ export interface IABFoldingTabsBodyProps {
 	activeTab: HeadlessIABPreferenceTab;
 	gutterClassName?: string;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	language?: string;
 	noStyle?: boolean;
 	onReady?: () => void;

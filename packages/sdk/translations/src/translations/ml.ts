@@ -142,6 +142,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google പരസ്യ സാങ്കേതിക ദാതാക്കൾ',
 				adTechProvidersNotice:
 					'IAB ചട്ടക്കൂടിന് പുറത്ത് Google ഈ പരസ്യ സാങ്കേതിക ദാതാക്കളുമായി പ്രവർത്തിക്കുന്നു. നിങ്ങൾ ഒരു ദാതാവിനെ ഓണാക്കുകയും ഉപകരണത്തിലെ സംഭരണവും വ്യക്തിഗതമാക്കിയ പരസ്യങ്ങളും അനുവദിക്കുകയും ചെയ്താൽ മാത്രമേ നിങ്ങളുടെ സമ്മതം ആ ദാതാവിൽ എത്തുകയുള്ളൂ.',
+				consentCount: 'സമ്മതം: {count}',
 				consentFor: '{name} എന്നതിനുള്ള സമ്മതം',
 				customVendorsHeading: 'ഇഷ്ടാനുസൃത പങ്കാളികൾ',
 				customVendorsNotice:
@@ -153,6 +154,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'സമ്മതം കൈകാര്യം ചെയ്യുന്നതിനുള്ള വ്യവസായ മാനദണ്ഡമായ IAB സുതാര്യത, സമ്മത ചട്ടക്കൂടിൽ (TCF) ഈ പങ്കാളികൾ രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്',
 				legitimateInterest: 'നിയമാനുസൃത താൽപ്പര്യം',
+				legitimateInterestCount: 'നിയമാനുസൃത താൽപ്പര്യം: {count}',
 				maxAge: 'പരമാവധി കാലാവധി: {days} ദിവസം',
 				maxAgeRefreshes: '(പുതുക്കുന്നു)',
 				noVendorsFound:
@@ -169,6 +171,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'സൂക്ഷിക്കുന്നത്: {days} ദിവസം',
 				retention: 'സൂക്ഷിക്കൽ കാലാവധി: {days} ദിവസം',
 				search: 'വെണ്ടർമാരെ തിരയുക...',
+				showMorePartners: 'കൂടുതൽ പങ്കാളികളെ കാണിക്കുക',
 				showingCount: 'വെണ്ടർമാർ: {filtered}/{total}',
 				specialFeatures: 'പ്രത്യേക സവിശേഷതകൾ',
 				specialPurposes: 'പ്രത്യേക ഉദ്ദേശ്യങ്ങൾ',

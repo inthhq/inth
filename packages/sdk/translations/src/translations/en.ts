@@ -143,6 +143,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google Ad Tech Providers',
 				adTechProvidersNotice:
 					'Google works with these ad tech providers outside the IAB framework. Your consent reaches a provider only if you switch it on and also allow device storage and personalised advertising.',
+				consentCount: '{count} with consent',
 				consentFor: 'Consent for {name}',
 				customVendorsHeading: 'Custom Partners',
 				customVendorsNotice:
@@ -154,6 +155,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'These partners are registered with the IAB Transparency & Consent Framework (TCF), an industry standard for managing consent',
 				legitimateInterest: 'Leg. Interest',
+				legitimateInterestCount: '{count} based on legitimate interest',
 				maxAge: 'Max Age: {days}d',
 				maxAgeRefreshes: '(refreshes)',
 				noVendorsFound: 'No vendors found matching "{searchTerm}"',
@@ -169,6 +171,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Retained: {days}d',
 				retention: 'Retention: {days}d',
 				search: 'Search vendors...',
+				showMorePartners: 'Show more partners',
 				showingCount: '{filtered} of {total} vendors',
 				specialFeatures: 'Special Features',
 				specialPurposes: 'Special Purposes',

@@ -141,6 +141,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google जाहिरात तंत्रज्ञान प्रदाते',
 				adTechProvidersNotice:
 					'Google या जाहिरात तंत्रज्ञान प्रदात्यांसोबत IAB फ्रेमवर्कच्या बाहेर काम करते. आपण एखादा प्रदाता सुरू केला आणि डिव्हाइसवर माहिती साठवण्यास व वैयक्तिकृत जाहिरातींना परवानगी दिली, तरच आपली संमती त्या प्रदात्यापर्यंत पोहोचते.',
+				consentCount: '{count} संमतीच्या आधारे',
 				consentFor: '{name} साठी संमती',
 				customVendorsHeading: 'सानुकूल भागीदार',
 				customVendorsNotice:
@@ -152,6 +153,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'हे भागीदार IAB पारदर्शकता आणि संमती फ्रेमवर्क (TCF) कडे नोंदणीकृत आहेत. संमती व्यवस्थापनासाठी हे एक उद्योग मानक आहे',
 				legitimateInterest: 'कायदेशीर हित',
+				legitimateInterestCount: '{count} कायदेशीर हितावर',
 				maxAge: 'कमाल कालावधी: {days} दिवस',
 				maxAgeRefreshes: '(नूतनीकरण होते)',
 				noVendorsFound: '"{searchTerm}" शी जुळणारे कोणतेही विक्रेते सापडले नाहीत',
@@ -167,6 +169,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'साठवले जाते: {days} दिवस',
 				retention: 'साठवण कालावधी: {days} दिवस',
 				search: 'विक्रेते शोधा...',
+				showMorePartners: 'आणखी भागीदार दाखवा',
 				showingCount: 'विक्रेते: {total} पैकी {filtered}',
 				specialFeatures: 'विशेष वैशिष्ट्ये',
 				specialPurposes: 'विशेष उद्देश',

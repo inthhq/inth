@@ -138,6 +138,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'ספקי טכנולוגיית פרסום של Google',
 				adTechProvidersNotice:
 					'Google עובדת עם ספקי טכנולוגיית הפרסום האלה מחוץ למסגרת של IAB. ההסכמה שלך מגיעה לספק רק אם תפעיל אותו ותאפשר גם אחסון מידע במכשיר שלך ופרסום מותאם אישית.',
+				consentCount: '{count} בהסכמה',
 				consentFor: 'הסכמה עבור {name}',
 				customVendorsHeading: 'שותפים מותאמים אישית',
 				customVendorsNotice:
@@ -149,6 +150,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'שותפים אלו רשומים במסגרת השקיפות וההסכמה של IAB (TCF), תקן תעשייתי לניהול הסכמה',
 				legitimateInterest: 'אינטרס לגיטימי',
+				legitimateInterestCount: '{count} על בסיס אינטרס לגיטימי',
 				maxAge: 'תוקף מקסימלי: {days} ימים',
 				noVendorsFound: 'לא נמצאו ספקים התואמים ל"{searchTerm}"',
 				nonCookieAccess: 'גישה ללא עוגיות',
@@ -162,6 +164,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'שמירה: {days} ימים',
 				retention: 'שמירה: {days} ימים',
 				search: 'חפש ספקים...',
+				showMorePartners: 'הצגת שותפים נוספים',
 				showingCount: '{filtered} מתוך {total} ספקים',
 				specialFeatures: 'תכונות מיוחדות',
 				specialPurposes: 'מטרות מיוחדות',
