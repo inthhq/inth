@@ -177,12 +177,13 @@ export class ConsentGate {
 		) {
 			return true;
 		}
-		if (this.#session.envelope() === null) {
-			return false;
-		}
-		return vendor === undefined
-			? this.#session.has(category)
-			: this.#session.has({ service: vendor });
+		// Keep the two checks on the same snapshot. A supplied session
+		// can disagree with the kernel about both grants.
+		return (
+			this.#session.envelope() !== null &&
+			this.#session.has(category) &&
+			(vendor === undefined || this.#session.has({ service: vendor }))
+		);
 	});
 
 	readonly #translations = this.#consent.copy;

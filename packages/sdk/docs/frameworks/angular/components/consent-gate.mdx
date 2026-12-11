@@ -15,10 +15,13 @@ Import `ConsentGate` and the template directives you use:
 
 <include src="../../../shared/examples/angular/youtube-embed.mdx" />
 
-The gate reads `ConsentManager.effectivePermissions()[category]` (same as
-`has(category)`). Under an opt-out policy that can be `true` before any
-choice, and Global Privacy Control can override a grant. Withdrawing the
-category destroys the gated content without a page reload.
+The gate opens when `has(category)` is true. If you set `vendor`, the same
+consent state must also allow `has({ service: vendor })`. For example, a
+grant for an analytics vendor cannot open a marketing gate while the
+visitor has marketing turned off.
+Under an opt-out policy the category can be allowed before any choice, and
+Global Privacy Control can override a grant. Withdrawing the category or the
+vendor destroys the gated content without a page reload.
 
 ## Inputs and templates
 
@@ -73,8 +76,10 @@ refused. It also opens it after a grant that leaves the content blocked, such
 as when an earlier refusal of one of the category's services still stands.
 When a policy blocks the category completely, the button is omitted.
 
-`<inth-consent-gate>` does not add its category to the preference dialog; keep
-the category in your policy scope and `consentCategories`.
+When it mounts, `<inth-consent-gate>` adds its category to the provider's
+categories, so the preference dialog lists it even when `consentCategories`
+leaves it out. Your policy must also cover the category for the dialog to
+offer it.
 
 ## Accessibility
 
