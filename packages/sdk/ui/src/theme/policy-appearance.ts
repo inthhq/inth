@@ -350,7 +350,9 @@ const policyLayoutRules = function policyLayoutRules(
  * Reject and a notice's dismissal are the strong buttons and wear the policy's
  * `buttonStyle`. Customize is the quiet one: outlined, or ghost beside ghost
  * buttons. `emphasis: 'accept'` makes Reject quiet too. A policy that sets
- * only `emphasis` is drawn filled.
+ * only `emphasis` is drawn filled. A primary action with no look of its own,
+ * such as Save in preferences, is strong too, so it never looks weaker than
+ * Reject all and Accept all beside it.
  */
 const policyConsentActions = function policyConsentActions(
 	appearance: PolicyAppearance
@@ -374,6 +376,7 @@ const policyConsentActions = function policyConsentActions(
 		accept: strong,
 		customize: quiet,
 		dismiss: strong,
+		primary: strong,
 		reject: appearance.emphasis === 'accept' ? quiet : strong,
 	};
 };
