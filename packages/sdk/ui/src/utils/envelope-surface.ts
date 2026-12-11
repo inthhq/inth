@@ -422,20 +422,22 @@ const groupsOf = function groupsOf(
 		controls.accept ??= ACCEPT_ALL_CONTROL;
 		controls.reject ??= REJECT_ALL_CONTROL;
 	}
-	// Customize leads on its own, then reject and accept together, then the
-	// rest. A policy never sets the order.
+	// Customize (first layer) or Save (settings) leads on its own, then
+	// reject and accept together, then dismiss. Both layers keep the pair at
+	// the end, so it does not swap sides when Customize opens. A policy never
+	// sets the order.
 	const pair = (['reject', 'accept'] as const).filter((a) => controls[a]);
 	const groups: SurfaceAction[][] = [];
-	if (controls.customize) {
-		groups.push(['customize']);
+	for (const a of ['customize', 'save'] as const) {
+		if (controls[a]) {
+			groups.push([a]);
+		}
 	}
 	if (pair.length > 0) {
 		groups.push([...pair]);
 	}
-	for (const a of ['dismiss', 'save'] as const) {
-		if (controls[a]) {
-			groups.push([a]);
-		}
+	if (controls.dismiss) {
+		groups.push(['dismiss']);
 	}
 	return { controls, groups };
 };

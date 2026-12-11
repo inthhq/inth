@@ -345,9 +345,11 @@
 	/* Reject and Accept: one track each, so they are always the same size
 	   (EU-01). The pair keeps its own width, so the room left on the row
 	   opens between it and the action beside it: Customize at one end, the
-	   pair at the other. Flex wrapping keeps all three on one row when
-	   their labels fit, and moves the pair onto its own row on narrow cards
-	   or long translations instead of splitting a label mid-word. */
+	   pair at the other. In settings, Save takes Customize's place, so the
+	   pair stays put when Customize opens. Flex wrapping keeps all three on
+	   one row when their labels fit, and moves the pair onto its own row on
+	   narrow cards or long translations instead of splitting a label
+	   mid-word. */
 	.actionGroup {
 		display: grid;
 		flex: 0 1 auto;
@@ -611,11 +613,12 @@
 			margin-inline-start: 0;
 		}
 
-		/* Customize comes first in the markup and on a wide card, but on a
-		   phone it moves to the bottom row, so Reject and Accept come first.
-		   A notice's right link also opens Customize's panel; it keeps its
-		   place above OK. */
-		.footer > [data-action='customize']:not(.rightLink) {
+		/* Customize, or Save in settings, comes first in the markup and on a
+		   wide card, but on a phone it moves to the bottom row, so Reject and
+		   Accept come first. A notice's right link also opens Customize's
+		   panel; it keeps its place above OK. */
+		.footer > [data-action='customize']:not(.rightLink),
+		.footer > [data-action='save'] {
 			order: 1;
 		}
 

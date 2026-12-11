@@ -302,11 +302,24 @@
 		.root.root .actions > .actionGroup > * {
 			min-height: 40px;
 		}
+
+		/* Customize beside the pair: Reject and Accept share the first row,
+		   half each, and Customize takes the full row below (the grid's
+		   second row here, the last item in the column below 360px), as in
+		   the card's phone footer. Customize comes first in the markup, so
+		   it moves below the pair. Only beside a pair: a notice has none, so
+		   its right link, which also opens Customize's panel, keeps its
+		   place before OK. The link carries the surface sheet's class,
+		   which this sheet can't name. */
+		.actions:has(> .actionGroup) > [data-action='customize'] {
+			order: 1;
+			grid-area: 2 / span 2;
+		}
 	}
 
 	/* Too narrow for three labels on one row (a narrow container, or
-	   400% zoom): Reject and Accept share a row and Customize takes the
-	   next, as in the card's phone footer. */
+	   400% zoom): each action takes its own row, and a pair splits its
+	   row in half. */
 	@container (max-width: 360px) {
 		.actions {
 			display: flex;
@@ -318,14 +331,6 @@
 		.root .actions > .actionGroup:has(> :nth-child(3)),
 		.root .actions > .actionGroup:has(> :nth-child(4)) {
 			grid-template-columns: none;
-		}
-
-		/* Customize comes first in the markup, so it moves below the pair.
-		   Only beside a pair: a notice has none, so its right link, which
-		   also opens Customize's panel, keeps its place before OK. The link
-		   carries the surface sheet's class, which this sheet can't name. */
-		.actions:has(> .actionGroup) > [data-action='customize'] {
-			order: 1;
 		}
 	}
 
@@ -344,11 +349,6 @@
 		.root .actions > .actionGroup:has(> :nth-child(3)),
 		.root .actions > .actionGroup:has(> :nth-child(4)) {
 			grid-template-columns: none;
-		}
-
-		/* Customize below the pair, as above. */
-		.actions:has(> .actionGroup) > [data-action='customize'] {
-			order: 1;
 		}
 	}
 
