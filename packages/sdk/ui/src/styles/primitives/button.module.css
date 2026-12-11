@@ -95,6 +95,8 @@
 			transform var(--inth-duration-fast) var(--inth-easing)
 		);
 		cursor: var(--button-cursor);
+		/* Filled and ghost buttons clear this colour but keep the width, so
+		   every mode has the same height. */
 		border: var(--button-border-width) var(--button-border-style)
 			var(--button-border-color, var(--inth-border));
 		font-size: var(--_btn-font-size);
@@ -302,6 +304,7 @@
 
 	.button-primary-filled {
 		background-color: var(--_btn-primary);
+		border-color: var(--button-border-color, transparent);
 		color: var(--_btn-on-primary);
 	}
 
@@ -339,6 +342,7 @@
 
 	.button-primary-ghost {
 		background-color: transparent;
+		border-color: var(--button-border-color, transparent);
 		color: var(--_btn-primary-text);
 	}
 
@@ -350,6 +354,7 @@
 	/* Neutral and secondary (semantic alias) variants. */
 	.button-neutral-filled {
 		background-color: var(--_btn-neutral);
+		border-color: var(--button-border-color, transparent);
 		color: var(--_btn-bg);
 	}
 
@@ -387,6 +392,7 @@
 
 	.button-neutral-ghost {
 		background-color: transparent;
+		border-color: var(--button-border-color, transparent);
 		color: var(--_btn-neutral);
 	}
 
