@@ -593,31 +593,34 @@ const lookup = function lookup(
 			#consentSwitch
 			let-vendor
 		>
-			<button
-				inthSwitch
-				[attr.aria-label]="
-					iabT().preferenceCenter.vendorList.consentFor.replace(
-						'{name}',
-						vendor.name
-					)
-				"
-				[checked]="vendorConsents()['' + vendor.id] ?? false"
-				(checkedChange)="
-					vendorToggle.emit({ vendorId: vendor.id, value: $event })
-				"
-				[class]="cls(switchStyles.root)"
-				data-size="small"
-			>
-				<span
-					inthSwitchControl
-					[class]="cls(switchStyles.track)"
+			<!-- A vendor that publisher restrictions leave no consent purpose has no consent to give. -->
+			@if (vendor.purposes.length > 0) {
+				<button
+					inthSwitch
+					[attr.aria-label]="
+						iabT().preferenceCenter.vendorList.consentFor.replace(
+							'{name}',
+							vendor.name
+						)
+					"
+					[checked]="vendorConsents()['' + vendor.id] ?? false"
+					(checkedChange)="
+						vendorToggle.emit({ vendorId: vendor.id, value: $event })
+					"
+					[class]="cls(switchStyles.root)"
+					data-size="small"
 				>
 					<span
-						inthSwitchThumb
-						[class]="cls(switchStyles.thumb)"
-					></span>
-				</span>
-			</button>
+						inthSwitchControl
+						[class]="cls(switchStyles.track)"
+					>
+						<span
+							inthSwitchThumb
+							[class]="cls(switchStyles.thumb)"
+						></span>
+					</span>
+				</button>
+			}
 		</ng-template>
 
 		<ng-template
@@ -869,13 +872,16 @@ export class IABVendorList {
 		});
 	});
 
+	/** The search term as every group of rows matches it. */
+	readonly #term = computed(() => this.searchTerm().trim().toLowerCase());
+
 	readonly #filteredRows = computed(() => {
 		const selected = this.selectedVendorId();
 		const rows = this.#rows();
 		if (selected !== null) {
 			return rows.filter((row) => row.id === String(selected));
 		}
-		const term = this.searchTerm().toLowerCase();
+		const term = this.#term();
 		return term
 			? rows.filter((row) => row.vendor.name.toLowerCase().includes(term))
 			: rows;
@@ -899,10 +905,12 @@ export class IABVendorList {
 		if (this.selectedVendorId() !== null) {
 			return [];
 		}
-		const term = this.searchTerm().toLowerCase();
-		return this.adTechProviders().filter((provider) =>
-			provider.name.toLowerCase().includes(term)
-		);
+		const term = this.#term();
+		return term
+			? this.adTechProviders().filter((provider) =>
+					provider.name.toLowerCase().includes(term)
+				)
+			: this.adTechProviders();
 	});
 	/** @internal */
 	protected readonly totalCount = computed(

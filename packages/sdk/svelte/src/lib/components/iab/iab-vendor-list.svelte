@@ -366,24 +366,27 @@
 								</span>
 							</PreferenceItem.Trigger>
 
-							<Switch.Root
-								aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
-									'{name}',
-									vendor.name
-								)}
-								checked={vendorConsents[vendorKey] ?? false}
-								onclick={() =>
-									onVendorToggle(
-										vendor.id,
-										!(vendorConsents[vendorKey] ?? false)
+							<!-- A vendor that publisher restrictions leave no consent purpose has no consent to give. -->
+							{#if vendor.purposes.length > 0}
+								<Switch.Root
+									aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
+										'{name}',
+										vendor.name
 									)}
-								class={cx(noStyle, sw.root)}
-								data-size="small"
-							>
-								<Switch.Control class={cx(noStyle, sw.track)}>
-									<Switch.Thumb class={cx(noStyle, sw.thumb)} />
-								</Switch.Control>
-							</Switch.Root>
+									checked={vendorConsents[vendorKey] ?? false}
+									onclick={() =>
+										onVendorToggle(
+											vendor.id,
+											!(vendorConsents[vendorKey] ?? false)
+										)}
+									class={cx(noStyle, sw.root)}
+									data-size="small"
+								>
+									<Switch.Control class={cx(noStyle, sw.track)}>
+										<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+									</Switch.Control>
+								</Switch.Root>
+							{/if}
 						</div>
 
 						<PreferenceItem.Content
@@ -672,24 +675,27 @@
 								</span>
 							</PreferenceItem.Trigger>
 
-							<Switch.Root
-								aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
-									'{name}',
-									vendor.name
-								)}
-								checked={vendorConsents[vendorKey] ?? false}
-								onclick={() =>
-									onVendorToggle(
-										vendor.id,
-										!(vendorConsents[vendorKey] ?? false)
+							<!-- A vendor that publisher restrictions leave no consent purpose has no consent to give. -->
+							{#if vendor.purposes.length > 0}
+								<Switch.Root
+									aria-label={iabT.preferenceCenter.vendorList.consentFor.replace(
+										'{name}',
+										vendor.name
 									)}
-								class={cx(noStyle, sw.root)}
-								data-size="small"
-							>
-								<Switch.Control class={cx(noStyle, sw.track)}>
-									<Switch.Thumb class={cx(noStyle, sw.thumb)} />
-								</Switch.Control>
-							</Switch.Root>
+									checked={vendorConsents[vendorKey] ?? false}
+									onclick={() =>
+										onVendorToggle(
+											vendor.id,
+											!(vendorConsents[vendorKey] ?? false)
+										)}
+									class={cx(noStyle, sw.root)}
+									data-size="small"
+								>
+									<Switch.Control class={cx(noStyle, sw.track)}>
+										<Switch.Thumb class={cx(noStyle, sw.thumb)} />
+									</Switch.Control>
+								</Switch.Root>
+							{/if}
 						</div>
 
 						<PreferenceItem.Content
