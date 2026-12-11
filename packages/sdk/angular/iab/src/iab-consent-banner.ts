@@ -3,14 +3,18 @@ import type { ComponentRef, ElementRef, Signal, Type } from '@angular/core';
 import {
 	afterNextRender,
 	afterRenderEffect,
+	ApplicationRef,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	createComponent,
 	DestroyRef,
 	DOCUMENT,
 	effect,
 	inject,
+	EnvironmentInjector,
 	InjectionToken,
+	Injector,
 	input,
 	inputBinding,
 	outputBinding,
@@ -831,6 +835,9 @@ export class IABConsentBanner {
 	protected readonly loadFailed = signal(false);
 	#loading = false;
 	#created: ComponentRef<IABFoldingBody> | undefined;
+	readonly #injector = inject(Injector);
+	readonly #environmentInjector = inject(EnvironmentInjector);
+	readonly #appRef = inject(ApplicationRef);
 	#attachedOutlet: ViewContainerRef | undefined;
 	#settingsOpener: Element | null = null;
 	#wasReopened = false;
@@ -862,6 +869,8 @@ export class IABConsentBanner {
 		if (!this.#browser) {
 			return;
 		}
+
+		inject(DestroyRef).onDestroy(() => this.#detach());
 
 		// Track activeUI transitions directly on the kernel so we record the
 		// opener element before Angular unmounts it.
@@ -926,9 +935,7 @@ export class IABConsentBanner {
 			const type = this.#bodyType();
 			const expanded = this.expanded();
 			if (!outlet) {
-				this.#created = undefined;
-				this.#attachedOutlet = undefined;
-				this.#bodyReady.set(false);
+				untracked(() => this.#detach());
 				return;
 			}
 			if (type && expanded && this.#attachedOutlet !== outlet) {
@@ -992,13 +999,22 @@ export class IABConsentBanner {
 		}
 	}
 
+	/**
+	 * Create the folding body and stamp its markup into the panel.
+	 *
+	 * The body is created on its own, outside the page, and its `content`
+	 * template is rendered at the outlet. The panel then holds the tab bar
+	 * and scroll area directly, as React's does, instead of under an
+	 * `<inth-iab-folding-body>` element.
+	 */
 	#attach(outlet: ViewContainerRef, type: Type<IABFoldingBody>): void {
 		if (this.#attachedOutlet === outlet && this.#created) {
 			return;
 		}
+		this.#detach();
 		outlet.clear();
 		this.#attachedOutlet = outlet;
-		this.#created = outlet.createComponent(type, {
+		const body = createComponent(type, {
 			bindings: [
 				inputBinding('activeTab', this.activeTab),
 				outputBinding<IABPreferenceTab>('activeTabChange', (tab) =>
@@ -1007,8 +1023,25 @@ export class IABConsentBanner {
 				inputBinding('noStyle', this.resolvedNoStyle),
 				inputBinding('gutterClass', this.gutterClass),
 			],
+			elementInjector: this.#injector,
+			environmentInjector: this.#environmentInjector,
 		});
+		this.#created = body;
+		this.#appRef.attachView(body.hostView);
+		body.changeDetectorRef.detectChanges();
+		outlet.createEmbeddedView(body.instance.content());
 		this.#bodyReady.set(true);
+	}
+
+	/**
+	 * Destroy the folding body. Its markup in the outlet goes with it; an
+	 * outlet that left the page has already dropped it.
+	 */
+	#detach(): void {
+		this.#created?.destroy();
+		this.#created = undefined;
+		this.#attachedOutlet = undefined;
+		this.#bodyReady.set(false);
 	}
 
 	#followBlocking(): void {
