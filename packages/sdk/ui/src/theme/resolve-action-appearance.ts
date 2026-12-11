@@ -16,8 +16,10 @@ export type ConsentActionKey =
  * `theme.consentActions` key (`save` has none), then `primary` when the
  * policy marks the action primary, then `default`, then the policy's
  * `buttonStyle` and `emphasis` when the theme came from
- * `mergePolicyAppearanceTheme`. Without any, the button is `stroke`, with
- * the `primary` variant when the action is primary and `neutral` otherwise.
+ * `mergePolicyAppearanceTheme` (Save, which has no policy look of its own,
+ * takes the policy's primary look when it is primary). Without any, the
+ * button is `stroke`, with the `primary` variant when the action is primary
+ * and `neutral` otherwise.
  */
 export const resolveActionAppearance = function resolveActionAppearance(
 	theme: Pick<Theme, 'consentActions'> | undefined,
@@ -28,11 +30,12 @@ export const resolveActionAppearance = function resolveActionAppearance(
 	const policyLooks = (theme as ThemeWithPolicyActionLooks | undefined)?.[
 		POLICY_ACTION_LOOKS
 	];
+	const ownPolicyLook = action === 'save' ? undefined : policyLooks?.[action];
 	const layers: (ConsentActionStyle | undefined)[] = [
 		action === 'save' ? undefined : actions?.[action],
 		isPrimary ? actions?.primary : undefined,
 		actions?.default,
-		action === 'save' ? undefined : policyLooks?.[action],
+		ownPolicyLook ?? (isPrimary ? policyLooks?.primary : undefined),
 	];
 	return {
 		mode: layers.find((layer) => layer?.mode)?.mode ?? 'stroke',

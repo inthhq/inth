@@ -19,9 +19,12 @@ export const POLICY_ACTION_LOOKS: unique symbol = Symbol.for(
 /** The actions a policy's `buttonStyle` and `emphasis` give a look to. */
 export type PolicyActionKey = 'accept' | 'reject' | 'customize' | 'dismiss';
 
-/** The policy's look for each action it styles. */
+/**
+ * The policy's look for each action it styles, plus `primary` for a primary
+ * action that has no look of its own, such as Save in preferences.
+ */
 export type PolicyActionLooks = Readonly<
-	Record<PolicyActionKey, ConsentActionStyle>
+	Record<PolicyActionKey | 'primary', ConsentActionStyle>
 >;
 
 /** A theme that may carry a policy's action looks. @internal */
