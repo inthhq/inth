@@ -26,9 +26,12 @@ import type { SessionGateResult } from './session';
 const OPT_OUT_ICON_KIND = 'ca-privacy-options';
 
 const fallbackPrivacyLabel = function fallbackPrivacyLabel(
-	slots: ReadonlyMap<string, string>
+	slots: ReadonlyMap<string, string>,
+	hasRights: boolean
 ): string {
-	return slots.get('link.privacy-choices') ?? '';
+	return (
+		slots.get(hasRights ? 'link.privacy-choices' : 'settingsLink.label') ?? ''
+	);
 };
 
 const localizedRightTitle = function localizedRightTitle(
@@ -215,9 +218,7 @@ export const firstPaintPrivacyChoicesLink =
 			persistentRights,
 			entryRights
 		);
-		const fallbackLabel = rightLinks.length
-			? fallbackPrivacyLabel(slots)
-			: (slots.get('settingsLink.label') ?? '');
+		const fallbackLabel = fallbackPrivacyLabel(slots, rightLinks.length > 0);
 		if (!primaryRight) {
 			return withLinkExtras(
 				{ icon, label: fallbackLabel },
