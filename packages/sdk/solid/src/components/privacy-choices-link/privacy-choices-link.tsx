@@ -19,6 +19,21 @@ import {
 	sessionPrivacyChoicesRight,
 } from './privacy-choices-link.model';
 
+/**
+ * How each icon sits beside the label. The legal-links sheet has the same
+ * rules, but only the banner, the widget and the dialog load it: a footer
+ * link on a page with none of them has no stylesheet, and its icon would
+ * rest on the text's baseline, touching the label.
+ */
+const CHOICEMARK_STYLE: JSX.CSSProperties = {
+	'margin-inline-end': '0.25em',
+	'vertical-align': 'middle',
+};
+const OPT_OUT_ICON_STYLE: JSX.CSSProperties = {
+	'margin-inline-start': '0.25em',
+	'vertical-align': 'middle',
+};
+
 /** Props for {@link PrivacyChoicesLink}. */
 export type PrivacyChoicesLinkProps = Omit<
 	ChoiceButtonProps,
@@ -108,6 +123,7 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 									}
 									data-testid="privacy-choices-icon"
 									height={theme().noStyle ? undefined : 18}
+									style={theme().noStyle ? undefined : CHOICEMARK_STYLE}
 									width={theme().noStyle ? undefined : 18}
 								/>
 							</Show>
@@ -118,6 +134,7 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 										theme().noStyle ? undefined : legalLinkStyles.optOutIcon
 									}
 									sized={!theme().noStyle}
+									style={theme().noStyle ? undefined : OPT_OUT_ICON_STYLE}
 								/>
 							</Show>
 						</ChoiceButton>

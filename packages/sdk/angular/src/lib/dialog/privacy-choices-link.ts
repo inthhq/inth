@@ -54,9 +54,9 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
 	template:
 		'@if (link(); as link) {' +
 		'<button type="button" [attr.class]="rootClass() ?? null" data-testid="privacy-choices-link" (click)="open($event)" (focus)="warm()" (pointerenter)="warm()">' +
-		'@if (!link.icon) {<svg inth-privacy-choices-icon data-testid="privacy-choices-icon" [attr.class]="choicesIconClass()" [attr.width]="choicesIconSize()" [attr.height]="choicesIconSize()"></svg>}' +
+		'@if (!link.icon) {<svg inth-privacy-choices-icon data-testid="privacy-choices-icon" [attr.class]="choicesIconClass()" [attr.width]="choicesIconSize()" [attr.height]="choicesIconSize()" [style.vertical-align]="iconAlign()" [style.margin-inline-end]="iconGap()"></svg>}' +
 		'{{ link.label }}' +
-		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null"></svg>}' +
+		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null" [style.vertical-align]="iconAlign()" [style.margin-inline-start]="iconGap()"></svg>}' +
 		'</button>' +
 		'@if (status(); as status) {<output data-testid="privacy-choices-link-status">{{ status }}</output>}' +
 		'}' +
@@ -199,6 +199,23 @@ export class PrivacyChoicesLink {
 	/** @internal */
 	protected readonly choicesIconClass = computed(() =>
 		this.#theme.noStyle() ? null : (legalLinkStyles.privacyChoicesIcon ?? null)
+	);
+
+	/**
+	 * How each icon sits beside the label. The legal-links sheet has the
+	 * same rules, but only the banner, the widget and the dialog load it: a
+	 * footer link on a page with none of them has no stylesheet, and its
+	 * icon would rest on the text's baseline, touching the label.
+	 *
+	 * @internal
+	 */
+	protected readonly iconAlign = computed(() =>
+		this.#theme.noStyle() ? null : 'middle'
+	);
+
+	/** @internal */
+	protected readonly iconGap = computed(() =>
+		this.#theme.noStyle() ? null : '0.25em'
 	);
 
 	constructor() {
