@@ -2,8 +2,6 @@ import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import bundleAnalyzer from '@next/bundle-analyzer';
-
 const projectDir = dirname(fileURLToPath(import.meta.url));
 // Turbopack reads node_modules at the repository root.
 const repositoryRoot = resolve(projectDir, '../..');
@@ -37,11 +35,6 @@ const selectConsentApi = function selectConsentApi(): void {
 
 selectConsentApi();
 
-const withBundleAnalyzer = bundleAnalyzer({
-	enabled: process.env.ANALYZE === 'true',
-	openAnalyzer: true,
-});
-
 const transpilePackages = [
 	'@inth/benchmarking',
 	'@inth/react',
@@ -56,4 +49,4 @@ const config = {
 	},
 };
 
-export default withBundleAnalyzer(config);
+export default config;
