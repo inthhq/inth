@@ -1630,6 +1630,26 @@ extension ConsentCore {
 
         let privacySignals = sessionPrivacySignalsLocked(session)
 
+        // A detected signal is only a restriction where the resolved policy
+        // binds it. Once it turns off, a saved opt-out remains reversible.
+        var restrictions: [OptionalConsentCategory: [RestrictionReason]] = [:]
+        for category in OptionalConsentCategory.allCases {
+            guard let gate = session.currentGates["purpose:\(category.rawValue)"] else { continue }
+            var reasons: [RestrictionReason] = []
+            for reason in gate.reasons {
+                let restriction: RestrictionReason
+                switch reason {
+                case .engine(.signalActive):
+                    restriction = privacySignals.gpc.active ? .gpc : .explicitDenial
+                case .engine(.rightExercised), .engine(.objected), .engine(.migratedDenial):
+                    restriction = .explicitDenial
+                default: continue
+                }
+                if !reasons.contains(restriction) { reasons.append(restriction) }
+            }
+            if !reasons.isEmpty { restrictions[category] = reasons }
+        }
+
         let nextDeadline: Int64? = (session.currentGates.values
             .compactMap { $0.nextChangeAt.flatMap(SessionClock.parseISO) }
             + [sessionIABListDeadlineLocked(session)].compactMap { $0 })
@@ -1655,7 +1675,7 @@ extension ConsentCore {
             effectivePermissions: permissions,
             explicitChoice: explicitChoice,
             consentCategories: consentCategories,
-            restrictions: [:],
+            restrictions: restrictions,
             resolution: resolution,
             policySnapshotToken: nil,
             subject: SubjectSnapshot(id: session.currentSubjectId, externalId: user?.externalId),
