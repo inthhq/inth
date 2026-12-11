@@ -176,9 +176,11 @@ export const OptOutConfirmationRoot: Component<OptOutConfirmationRootProps> = (
 	};
 
 	let content: HTMLDivElement | undefined;
+	// The dialog renders once the component has mounted, so a confirmation
+	// that is open from the start traps focus from then, not from `isOpen`.
 	createFocusTrap(
 		() => content,
-		() => isOpen() && options().trapFocus,
+		() => mounted() && isOpen() && options().trapFocus,
 		{ initialFocus: 'first-tabbable' }
 	);
 	createEffect(isOpen, (open) =>
