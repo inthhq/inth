@@ -52,6 +52,7 @@ env:
 jobs:
   plan:
     name: Select checks
+    if: github.event_name == 'workflow_call' || github.event_name == 'workflow_dispatch' || github.repository != 'inthhq/inth'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -852,7 +853,7 @@ jobs:
   # Vercel CI reports its tasks separately.
   result:
     name: CI result
-    if: always()
+    if: always() && (github.event_name == 'workflow_call' || github.event_name == 'workflow_dispatch' || github.repository != 'inthhq/inth')
     needs:
       - plan
       - docs
