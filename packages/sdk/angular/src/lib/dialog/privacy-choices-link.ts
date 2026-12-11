@@ -7,6 +7,7 @@ import {
 	DestroyRef,
 	inject,
 	input,
+	output,
 	PLATFORM_ID,
 } from '@angular/core';
 import type { PrivacyChoicesLinkState } from '@inth/sdk/surface-state';
@@ -69,6 +70,12 @@ export class PrivacyChoicesLink {
 
 	/** A class for the button. */
 	readonly rootClass = input<string | undefined>(undefined);
+
+	/**
+	 * Fires on a click of the button, before the link acts. Call
+	 * `$event.preventDefault()` to stop it.
+	 */
+	readonly linkClick = output<MouseEvent>();
 
 	/** @internal */
 	protected readonly link = computed((): PrivacyChoicesLinkState | null => {
@@ -205,7 +212,8 @@ export class PrivacyChoicesLink {
 	}
 
 	/** @internal */
-	protected open(event: Event): void {
+	protected open(event: MouseEvent): void {
+		this.linkClick.emit(event);
 		if (event.defaultPrevented) {
 			return;
 		}

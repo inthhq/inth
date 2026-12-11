@@ -48,7 +48,8 @@ Copy comes from IAB translations in the visitor's language. Use
   missing GVL).
 - Customize unfolds the preference center in place on the purposes tab; the
   partners link unfolds it on the vendors tab. The expanded body chunk
-  lazy-loads on first open (prefetched during idle time).
+  lazy-loads on first open (prefetched during idle time). If the chunk fails
+  to load, the panel shows a message and a Retry button.
 - Reopening preferences via `<inth-privacy-choices-link>`,
   `<inth-consent-banner-trigger>`, or `ConsentManager.setActiveUI('dialog')`
   opens `<inth-iab-consent-banner>` already expanded with a close button.

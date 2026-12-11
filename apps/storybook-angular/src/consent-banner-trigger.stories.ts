@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@analogjs/storybook-angular';
 import { ConsentBanner } from '@inth/angular';
 import { ConsentBannerTrigger } from '@inth/angular/consent-banner-trigger';
 import type {
+	ConsentBannerTriggerIcon,
 	ConsentBannerTriggerPosition,
 	ConsentBannerTriggerSize,
 	ConsentBannerTriggerVisibility,
@@ -16,6 +17,7 @@ import {
 
 interface TriggerStoryArgs {
 	defaultPosition?: ConsentBannerTriggerPosition;
+	icon?: ConsentBannerTriggerIcon;
 	size?: ConsentBannerTriggerSize;
 	showWhen?: ConsentBannerTriggerVisibility;
 }
@@ -45,8 +47,15 @@ const settingsFocusManagement: Story['play'] = async () => {
 };
 
 const meta = {
+	argTypes: {
+		icon: {
+			control: 'select',
+			options: ['privacy-choices', 'branding', 'fingerprint', 'settings'],
+		},
+	},
 	args: {
 		defaultPosition: 'bottom-right',
+		icon: 'privacy-choices',
 		showWhen: 'always',
 		size: 'md',
 	},
@@ -66,6 +75,7 @@ const meta = {
 			<inth-consent-banner />
 			<inth-consent-banner-trigger
 				[defaultPosition]="defaultPosition"
+				[icon]="icon"
 				[showWhen]="showWhen"
 				[size]="size"
 			/>
