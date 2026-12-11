@@ -764,7 +764,7 @@ export default defineDocsConfig({
 							title: 'Verify and troubleshoot',
 						},
 					],
-					pages: ['quickstart'],
+					pages: ['quickstart', 'vite-plugin'],
 					slug: 'solid',
 					title: 'Solid',
 				},
