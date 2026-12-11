@@ -1,6 +1,6 @@
 {
 	"name": "@inth/nextjs",
-	"version": "1.0.6",
+	"version": "1.0.7",
 	"description": "Next.js cookie consent banner and preference center for Inth. Server-rendered for the App Router and Pages Router, with a folding banner and consent-gated scripts.",
 	"keywords": [
 		"app-router",

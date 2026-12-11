@@ -1,6 +1,6 @@
 {
 	"name": "@inth/nuxt",
-	"version": "1.0.6",
+	"version": "1.0.7",
 	"description": "Nuxt 3 and 4 module for Inth cookie consent: folding banner, preference center, SSR policy resolution, consent route, and build-time manifest.",
 	"keywords": [
 		"banner",

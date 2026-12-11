@@ -1,6 +1,6 @@
 {
 	"name": "@inth/svelte",
-	"version": "1.0.6",
+	"version": "1.0.7",
 	"description": "Svelte 5 and SvelteKit cookie consent banner and preference center for Inth, with server request loading and headless primitives.",
 	"keywords": [
 		"banner",
