@@ -29,8 +29,12 @@ const CLASS_NAME = /\.(?<name>-?[_a-zA-Z][\w-]*)/gu;
 
 const VAR_REFERENCE = /var\(\s*(?<name>--[\w-]+)/gu;
 
-/** Theme tokens: public, so never dropped. */
-const THEME_TOKEN = /^--inth-/u;
+/**
+ * Public theme tokens (`--inth-*`) and shared runtime direction sign
+ * (`--_inth-dir-sign`, read by lazily loaded `@inth/sdk-ui/styles/sheets/*`
+ * such as `dialog` and `iab`) always stay.
+ */
+const KEPT_TOKEN = /^--(?:inth-|_inth-dir-sign$)/u;
 
 /**
  * Every class name a set of class maps can put on an element.
@@ -154,7 +158,7 @@ export const pruneStylesheet = function pruneStylesheet(
 	const readAfter = readCustomProperties(root);
 	root.walkDecls(/^--/u, (decl) => {
 		if (
-			!THEME_TOKEN.test(decl.prop) &&
+			!KEPT_TOKEN.test(decl.prop) &&
 			readBefore.has(decl.prop) &&
 			!readAfter.has(decl.prop)
 		) {
