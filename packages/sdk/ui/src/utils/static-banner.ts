@@ -17,7 +17,12 @@ import type { FirstPaintPayload } from '@inth/sdk-core/session';
 import { EARLY_CONSENT_TAP_SCRIPT } from '@inth/sdk-core/surface-actions';
 import { baseTranslations } from '@inth/sdk-translations/all';
 
-import { resolveActionAppearance } from '../theme';
+import {
+	generateStaticPolicyAppearanceCSS,
+	mergePolicyAppearanceTheme,
+	resolveActionAppearance,
+} from '../theme';
+import type { PolicyAppearance, Theme } from '../theme';
 import {
 	BRAND_MARKS,
 	brandingTagHiddenText,
@@ -215,7 +220,8 @@ const renderFooterGroupsHtml = (
 	classNames: StaticBannerClassNames,
 	presentation: Readonly<Record<string, string>>,
 	panelId: string,
-	inBar: boolean
+	inBar: boolean,
+	theme: Theme | undefined
 ): string => {
 	const shown = state.banner;
 	if (!shown) {
@@ -223,7 +229,7 @@ const renderFooterGroupsHtml = (
 	}
 	const { footer } = shown;
 	const { button, surface } = classNames;
-	const equal = equalWeight(footer, undefined);
+	const equal = equalWeight(footer, theme);
 	const surfaceLang = state.text.language;
 
 	const renderButton = (action: SurfaceAction): string | null => {
@@ -238,7 +244,7 @@ const renderFooterGroupsHtml = (
 		const text = label?.text ?? state.labels[action] ?? '';
 		const look = {
 			...resolveActionAppearance(
-				undefined,
+				theme,
 				action,
 				footer.primaryActions.includes(action)
 			),
@@ -310,6 +316,7 @@ const renderCardBodyHtml = (input: {
 	panelId: string;
 	presentation: Readonly<Record<string, string>>;
 	state: SurfaceState;
+	theme: Theme | undefined;
 	titleId: string;
 }): string => {
 	const {
@@ -321,6 +328,7 @@ const renderCardBodyHtml = (input: {
 		panelId,
 		presentation,
 		state,
+		theme,
 		titleId,
 	} = input;
 	const shown = state.banner;
@@ -342,7 +350,8 @@ const renderCardBodyHtml = (input: {
 		classNames,
 		presentation,
 		panelId,
-		barCollapsed
+		barCollapsed,
+		theme
 	);
 
 	if (barCollapsed) {
@@ -398,6 +407,33 @@ const renderCardBodyHtml = (input: {
 };
 
 /**
+ * The policy's button looks and its colours, radius and footer rules, as
+ * the app's banner draws them.
+ *
+ * A site's own `theme`, such as `theme.consentActions`, lives only in its
+ * app code, which the build does not run. It applies once the app mounts,
+ * as it does over any server-rendered banner.
+ *
+ * The style goes inside the static banner, so it leaves with it whenever
+ * the banner is removed: no matching policy, a stored choice, or the app's
+ * banner taking over. It has no `id`: the app syncs its own
+ * `inth-policy-appearance` element in `<head>`, which outweighs this one
+ * while both are in the page.
+ */
+const staticPolicyAppearance = (
+	surface: NonNullable<FirstPaintPayload['surface']>
+): { styleHtml: string; theme: Theme | undefined } => {
+	const appearance = surface.view?.policy?.appearance as
+		| PolicyAppearance
+		| undefined;
+	const css = generateStaticPolicyAppearanceCSS(appearance);
+	return {
+		styleHtml: css ? `<style>${css}</style>` : '',
+		theme: mergePolicyAppearanceTheme(undefined, appearance),
+	};
+};
+
+/**
  * Renders the stock choice banner HTML (including `EARLY_CONSENT_TAP_SCRIPT`)
  * from a schema-3 `FirstPaintPayload`, or `undefined` when the payload shows
  * no choice banner or uses `all-in-one` flow.
@@ -426,6 +462,7 @@ export const renderStaticBannerHtmlFromFirstPaint =
 		}
 
 		const presentation = classNames[desktop.type] ?? classNames.card;
+		const { styleHtml, theme } = staticPolicyAppearance(paint.surface);
 		const { surface } = classNames;
 		const barCollapsed = desktop.type === 'banner' || desktop.type === 'pill';
 		const close = panelClose(state);
@@ -459,6 +496,7 @@ export const renderStaticBannerHtmlFromFirstPaint =
 			panelId,
 			presentation,
 			state,
+			theme,
 			titleId,
 		});
 		const overlayHtml = desktop.blocking
@@ -509,7 +547,7 @@ export const renderStaticBannerHtmlFromFirstPaint =
 			tabindex: '-1',
 		})}>${cardBodyHtml}</section></div></div>`;
 
-		return `<script>${EARLY_CONSENT_TAP_SCRIPT}</script>${rootHtml}`;
+		return `<script>${EARLY_CONSENT_TAP_SCRIPT}</script>${styleHtml}${rootHtml}`;
 	};
 
 const uniqueSheets = (
