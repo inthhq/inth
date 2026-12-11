@@ -92,7 +92,12 @@ export class PrivacyChoicesLink {
 		if (this.#consent.isIABActive() && this.#consent.hasConsentUI()) {
 			return {
 				icon: null,
-				label: state.slots['link.privacy-choices'],
+				label:
+					state.slots[
+						this.#session.rightControls().length
+							? 'link.privacy-choices'
+							: 'settingsLink.label'
+					],
 				variant: 'choices',
 			};
 		}
@@ -108,7 +113,11 @@ export class PrivacyChoicesLink {
 		const marked = rights.find((control) => control.icon === OPT_OUT_ICON_KIND);
 		const label = this.#right()
 			? state.text.persistentLinkLabel(this.#right() as SurfaceControl)
-			: state.slots['link.privacy-choices'];
+			: state.slots[
+					this.#session.rightControls().length
+						? 'link.privacy-choices'
+						: 'settingsLink.label'
+				];
 		if (marked) {
 			return { icon: 'cppa-opt-out', label, variant: 'privacy-choices' };
 		}

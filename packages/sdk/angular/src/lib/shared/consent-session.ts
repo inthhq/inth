@@ -584,7 +584,11 @@ export class ConsentSession {
 				return title;
 			}
 		}
-		return state.slots['link.privacy-choices'];
+		return state.slots[
+			this.rightControls().length
+				? 'link.privacy-choices'
+				: 'settingsLink.label'
+		];
 	}
 
 	/**

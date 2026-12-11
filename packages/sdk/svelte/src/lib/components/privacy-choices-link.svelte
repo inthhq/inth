@@ -67,7 +67,13 @@
 			: '';
 		return {
 			icon: iconRight !== undefined,
-			label: rightLabel || state.slots['link.privacy-choices'],
+			label:
+				rightLabel ||
+				state.slots[
+					persistentRights.length || entryRights.length
+						? 'link.privacy-choices'
+						: 'settingsLink.label'
+				],
 			// The right the label names: the link exercises it, as the
 			// persistent link with the same title does.
 			right: rightLabel === '' ? undefined : primaryRight,

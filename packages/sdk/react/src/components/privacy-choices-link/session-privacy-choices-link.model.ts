@@ -162,7 +162,11 @@ export const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 		icon: marked !== undefined,
 		label:
 			(right ? session.text.persistentLinkLabel(right) : '') ||
-			session.text.ui('link.privacy-choices'),
+			session.text.ui(
+				session.persistent.rights.length || session.rightEntries.length
+					? 'link.privacy-choices'
+					: 'settingsLink.label'
+			),
 	};
 	if (right) {
 		projection.right = right.id;
