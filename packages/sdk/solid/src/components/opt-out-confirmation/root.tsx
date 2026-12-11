@@ -37,6 +37,7 @@ import { createFocusTrap } from '../../primitives/create-focus-trap';
 import { applyRef } from '../../primitives/dom-props';
 import { SurfaceStyles } from '../prompt/surface-styles';
 import { WIDGET_SHEETS } from '../widget-sheets';
+import { OptOutConfirmationCloseContext } from './close-context';
 import { OptOutConfirmationOverlay } from './overlay';
 
 /** Props for {@link OptOutConfirmationRoot}. */
@@ -44,7 +45,10 @@ export interface OptOutConfirmationRootProps extends JSX.HTMLAttributes<HTMLDivE
 	children?: JSX.Element;
 	/** Whether it shows. Defaults to the opt-out confirmation state. */
 	open?: boolean;
-	/** Called when the confirmation asks to close: Done or Escape. */
+	/**
+	 * Called once when the confirmation asks to close: Done, Escape or the
+	 * preferences link.
+	 */
 	onClose?: () => void;
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	noStyle?: boolean;
@@ -276,7 +280,9 @@ export const OptOutConfirmationRoot: Component<OptOutConfirmationRootProps> = (
 								role="dialog"
 								tabindex={-1}
 							>
-								{props.children}
+								<OptOutConfirmationCloseContext value={handleClose}>
+									{props.children}
+								</OptOutConfirmationCloseContext>
 							</div>
 						</div>
 					</Show>

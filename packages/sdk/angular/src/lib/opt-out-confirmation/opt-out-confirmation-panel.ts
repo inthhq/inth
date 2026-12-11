@@ -485,7 +485,10 @@ export class OptOutConfirmationPanel {
 	/** @internal */
 	protected openPreferences(event: MouseEvent): void {
 		event.preventDefault();
+		// Open the settings first, so the confirmation does not hand focus
+		// back to its opener on the way out.
 		this.#consent.setActiveUI('dialog');
+		this.close();
 	}
 
 	/** @internal */
