@@ -7,6 +7,7 @@ import type { ConsentActionStyle, Theme } from './types';
 import {
 	defaultDarkColors,
 	defaultTheme,
+	defaultThemeReferences,
 	ensureReadableOnDark,
 	getContrastColor,
 } from './utils';
@@ -93,6 +94,8 @@ export const POLICY_APPEARANCE_MAPPING = Object.freeze({
 		derivedCssVar: '--inth-text-on-primary',
 		derivedFallbackVar: '--_p-text-on-primary',
 		fallbackVar: '--_p-primary',
+		hoverCssVar: '--inth-primary-hover',
+		hoverFallbackVar: '--_p-primary-hover',
 		token: 'dark.primary',
 	},
 	'dark.surface': {
@@ -133,6 +136,8 @@ export const POLICY_APPEARANCE_MAPPING = Object.freeze({
 		derivedCssVar: '--inth-text-on-primary',
 		derivedFallbackVar: '--_p-text-on-primary',
 		fallbackVar: '--_p-primary',
+		hoverCssVar: '--inth-primary-hover',
+		hoverFallbackVar: '--_p-primary-hover',
 		token: 'colors.primary',
 	},
 	'light.surface': {
@@ -172,6 +177,7 @@ export const POLICY_FALLBACK_VAR_BY_TOKEN_KEY: Readonly<
 	'inth-border': '--_p-border',
 	'inth-border-strong': '--_p-border-strong',
 	'inth-primary': '--_p-primary',
+	'inth-primary-hover': '--_p-primary-hover',
 	'inth-radius-lg': '--_p-radius-lg',
 	'inth-radius-md': '--_p-radius-md',
 	'inth-surface': '--_p-surface',
@@ -193,6 +199,7 @@ export const policyDefaultFallbackTokens = {
 		border: `var(--_p-border,${defaultTheme.colors.border})`,
 		borderStrong: `var(--_p-border-strong,${defaultTheme.colors.borderStrong})`,
 		primary: `var(--_p-primary,${defaultTheme.colors.primary})`,
+		primaryHover: `var(--_p-primary-hover,${defaultThemeReferences.colors.primaryHover})`,
 		surface: `var(--_p-surface,${defaultTheme.colors.surface})`,
 		surfaceHover: `var(--_p-surface-hover,${defaultTheme.colors.surfaceHover})`,
 		text: `var(--_p-text,${defaultTheme.colors.text})`,
@@ -203,6 +210,7 @@ export const policyDefaultFallbackTokens = {
 		border: `var(--_p-border,${defaultDarkColors.border})`,
 		borderStrong: `var(--_p-border-strong,${defaultDarkColors.borderStrong})`,
 		primary: `var(--_p-primary,${defaultDarkColors.primary})`,
+		primaryHover: `var(--_p-primary-hover,${defaultThemeReferences.dark.primaryHover})`,
 		primaryText: `var(--_p-primary-text,${defaultDarkColors.primaryText})`,
 		surface: `var(--_p-surface,${defaultDarkColors.surface})`,
 		surfaceHover: `var(--_p-surface-hover,${defaultDarkColors.surfaceHover})`,
@@ -228,6 +236,7 @@ const PALETTE_RESET_CSS = [
 	'--_p-border:initial;',
 	'--_p-border-strong:initial;',
 	'--_p-primary:initial;',
+	'--_p-primary-hover:initial;',
 	'--_p-primary-text:initial;',
 	'--_p-text-on-primary:initial;',
 ].join('');
@@ -238,6 +247,13 @@ const PALETTE_RESET_CSS = [
  */
 const policySurfaceHover = (text: string, surface: string): string =>
 	`color-mix(in srgb, ${text} 3%, ${surface})`;
+
+/**
+ * A filled button's hover: the policy's button colour 10% toward black, so
+ * hover stays on brand instead of falling back to the stock blue.
+ */
+const policyPrimaryHover = (button: string): string =>
+	`color-mix(in srgb, ${button}, black 10%)`;
 
 const serializePaletteFallbacks = function serializePaletteFallbacks(
 	palette: PolicyPalette,
@@ -258,6 +274,7 @@ const serializePaletteFallbacks = function serializePaletteFallbacks(
 		// falling back to `palette.border` inside isolated shadow roots.
 		`--_p-border-strong:var(--inth-border,${palette.border});`,
 		`--_p-primary:${palette.button};`,
+		`--_p-primary-hover:${policyPrimaryHover(palette.button)};`,
 		`--_p-text-on-primary:${getContrastColor(palette.button)};`,
 	];
 	if (isDark) {
@@ -397,6 +414,7 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 			border: appearance.light.border,
 			borderStrong: appearance.light.border,
 			primary: appearance.light.button,
+			primaryHover: policyPrimaryHover(appearance.light.button),
 			surface: appearance.light.surface,
 			surfaceHover: policySurfaceHover(
 				appearance.light.text,
@@ -412,6 +430,7 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 			border: appearance.dark.border,
 			borderStrong: appearance.dark.border,
 			primary: appearance.dark.button,
+			primaryHover: policyPrimaryHover(appearance.dark.button),
 			primaryText: ensureReadableOnDark(
 				appearance.dark.button,
 				appearance.dark.surface
