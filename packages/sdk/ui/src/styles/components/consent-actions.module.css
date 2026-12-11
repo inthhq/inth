@@ -38,7 +38,21 @@
 		gap: 0.5rem;
 	}
 
+	/* Save comes first in the markup: at the start of a row, where
+	   Customize sits on the first layer. Stacked, Reject and Accept take
+	   the first row and Save the full row below them. */
+	.actionRoot:not(:global(.headless))
+		> .actionGroup:has(> [data-action='save']) {
+		order: 1;
+	}
+
 	@media (min-width: 640px) {
+		.actionRoot:not(:global(.headless))[data-split] > .actionGroup,
+		.actionRoot:not(:global(.headless))[data-direction='row']:not([data-fill])
+			> .actionGroup {
+			order: 0;
+		}
+
 		.actionRoot:not(:global(.headless))[data-split] {
 			flex-direction: row;
 			align-items: center;
@@ -110,6 +124,13 @@
 			button[data-action] {
 			width: 100%;
 			flex: 1;
+		}
+
+		.actionRoot:not(:global(.headless))[data-split]
+			> .actionGroup:has(> [data-action='save']),
+		.actionRoot:not(:global(.headless))[data-direction='row']:not([data-fill])
+			> .actionGroup:has(> [data-action='save']) {
+			order: 1;
 		}
 	}
 }

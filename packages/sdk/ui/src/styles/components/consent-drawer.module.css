@@ -137,6 +137,17 @@
 		align-items: stretch;
 	}
 
+	/* Save comes first in the markup, as on a wide footer, but the column
+	   puts Reject and Accept on top and Save full width below them. The
+	   pair fills the column instead of keeping to the far end. */
+	.root[data-flow='all-in-one'] .footer > [data-action='save'] {
+		order: 1;
+	}
+
+	.root[data-flow='all-in-one'] .footer > * + * {
+		margin-inline-start: 0;
+	}
+
 	/* The choices scroll down to the footer divider, and shrink first when
 	   the drawer meets the viewport cap. */
 	.body {
