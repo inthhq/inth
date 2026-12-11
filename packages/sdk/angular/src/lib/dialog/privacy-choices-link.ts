@@ -5,6 +5,7 @@ import {
 	Component,
 	computed,
 	DestroyRef,
+	effect,
 	inject,
 	input,
 	output,
@@ -20,6 +21,11 @@ import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { ConsentManager } from '../core/consent-manager';
+import {
+	ConsentStyles,
+	PRIVACY_CHOICES_LINK_SHEETS,
+	SURFACE_SCOPES,
+} from '../core/consent-styles';
 import { ConsentTheme } from '../core/consent-theme';
 import { holdIdleDialogWarming, warmDialog } from '../core/warm-dialog';
 import { ConsentSession } from '../shared/consent-session';
@@ -54,9 +60,9 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
 	template:
 		'@if (link(); as link) {' +
 		'<button type="button" [attr.class]="rootClass() ?? null" data-testid="privacy-choices-link" (click)="open($event)" (focus)="warm()" (pointerenter)="warm()">' +
-		'@if (!link.icon) {<svg inth-privacy-choices-icon data-testid="privacy-choices-icon" [attr.class]="choicesIconClass()" [attr.width]="choicesIconSize()" [attr.height]="choicesIconSize()" [style.vertical-align]="iconAlign()" [style.margin-inline-end]="iconGap()"></svg>}' +
+		'@if (!link.icon) {<svg inth-privacy-choices-icon data-testid="privacy-choices-icon" [attr.class]="choicesIconClass()" [attr.width]="choicesIconSize()" [attr.height]="choicesIconSize()"></svg>}' +
 		'{{ link.label }}' +
-		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null" [style.vertical-align]="iconAlign()" [style.margin-inline-start]="iconGap()"></svg>}' +
+		'@if (link.icon) {<svg inth-opt-out-icon [attr.class]="iconClass()" [attr.width]="iconSize()?.width ?? null" [attr.height]="iconSize()?.height ?? null"></svg>}' +
 		'</button>' +
 		'@if (status(); as status) {<output data-testid="privacy-choices-link-status">{{ status }}</output>}' +
 		'}' +
@@ -66,6 +72,7 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
 export class PrivacyChoicesLink {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
+	readonly #styles = inject(ConsentStyles);
 	readonly #session = inject(ConsentSession);
 
 	/** A class for the button. */
@@ -201,24 +208,20 @@ export class PrivacyChoicesLink {
 		this.#theme.noStyle() ? null : (legalLinkStyles.privacyChoicesIcon ?? null)
 	);
 
-	/**
-	 * How each icon sits beside the label. The legal-links sheet has the
-	 * same rules, but only the banner, the widget and the dialog load it: a
-	 * footer link on a page with none of them has no stylesheet, and its
-	 * icon would rest on the text's baseline, touching the label.
-	 *
-	 * @internal
-	 */
-	protected readonly iconAlign = computed(() =>
-		this.#theme.noStyle() ? null : 'middle'
-	);
-
-	/** @internal */
-	protected readonly iconGap = computed(() =>
-		this.#theme.noStyle() ? null : '0.25em'
-	);
-
 	constructor() {
+		// The legal-link rules line each icon up with the label. Only the
+		// widget, the dialog and the IAB banner load them, so a footer link on
+		// a page with none of those adds them itself, into <head>, under the
+		// provider's CSP nonce.
+		effect(() => {
+			if (this.link()) {
+				this.#styles.ensure(
+					PRIVACY_CHOICES_LINK_SHEETS,
+					this.#theme.noStyle(),
+					SURFACE_SCOPES.privacyChoicesLink
+				);
+			}
+		});
 		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
 			return;
 		}
