@@ -176,7 +176,7 @@ internal fun CoreLifecycle.next(event: CoreLifecycleEvent): CoreLifecycle = when
  */
 class ConsentCore private constructor(
 	val config: NativeConfig,
-	private val store: InthStore,
+	sourceStore: InthStore,
 	private val clock: Clock,
 	policyTransport: PolicyTransport?,
 	private val legacyTransport: InthTransport?,
@@ -185,6 +185,8 @@ class ConsentCore private constructor(
 	private val subjectIdGenerator: () -> String = { SubjectIdGenerator.generate() },
 	private val scheduler: Scheduler = Scheduler.default,
 ) {
+	private val store = if (config.dryRun) sourceStore.forDryRun() else sourceStore
+
 	/**
 	 * Primary constructor backed by schema-3 [PolicyTransport].
 	 */
@@ -200,7 +202,7 @@ class ConsentCore private constructor(
 		scheduler: Scheduler = Scheduler.default,
 	) : this(
 		config = config,
-		store = store,
+		sourceStore = store,
 		clock = clock,
 		policyTransport = policyTransport,
 		legacyTransport = null,
@@ -227,7 +229,7 @@ class ConsentCore private constructor(
 		logger: (KernelError) -> Unit = {},
 	) : this(
 		config = config,
-		store = store,
+		sourceStore = store,
 		clock = clock,
 		policyTransport = null,
 		legacyTransport = transport,
@@ -1858,7 +1860,7 @@ class ConsentCore private constructor(
 
 	/** Replay all due batches in the session's durable outbox. */
 	fun flushPending(): FlushResult {
-		if (disposed) return FlushResult(delivered = 0, remaining = 0)
+		if (disposed || config.dryRun) return FlushResult(delivered = 0, remaining = 0)
 		val before = session.outbox.open().size
 		session.flush()
 		val after = session.outbox.open().size

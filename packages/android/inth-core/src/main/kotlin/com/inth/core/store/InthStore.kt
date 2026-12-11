@@ -40,6 +40,19 @@ class InthStore(
 	internal val keyValueStore: KeyValueStore
 		get() = backend
 
+	/** A debug session may read and clear its own data only. It never publishes onto the real storage bus. */
+	internal fun forDryRun(): InthStore {
+		val prefix = "com.inth.dry-run."
+		val isolated = object : KeyValueStore {
+			override fun read(key: String): String? = backend.read(prefix + key)
+			override fun write(key: String, value: String?) = backend.write(prefix + key, value)
+			override fun writeDurably(key: String, value: String?): Boolean = backend.writeDurably(prefix + key, value)
+			override fun keys(): Set<String> = backend.keys().filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.toSet()
+			override fun flush() = backend.flush()
+		}
+		return InthStore(isolated, json, onReadFailure)
+	}
+
 	private var busConfiguration: com.inth.core.iab.IabConfiguration? = null
 
 	/** Signal the explicitly configured CMP before reading records or starting network work. */

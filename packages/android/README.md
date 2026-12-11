@@ -52,9 +52,10 @@ application ID of `com.Example.App` reaches the backend as `com.example.app`.
 records. Pass an `identityToken` as well to link the device to that person on the
 backend. The token is sent once and never stored.
 
-`NativeConfig.dryRun` (or `com.inth.DRY_RUN`) is for development and CI. Prompts,
-storage, gating and consent signals work as normal, and consent records and
-identity calls are dropped. An app that is not debuggable refuses it.
+`NativeConfig.dryRun` (or `com.inth.DRY_RUN`) is for development and CI. The SDK fetches
+the hosted policy and keeps test decisions in separate local storage. It sends
+no consent commands or identity calls. Going back to normal mode resumes any
+pending real decisions. Resetting a dry run clears only its own data. An app that is not debuggable refuses it.
 
 An app that is not debuggable also refuses a temporary sandbox project URL
 (`sandbox-…-inth-sandbox.inth.app`, from `npx inth init` without an account):

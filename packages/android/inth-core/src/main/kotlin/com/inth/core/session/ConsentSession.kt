@@ -3165,9 +3165,12 @@ public class ConsentSession(
 			requestedLang = language
 			requestedTerritory = country to region
 		}
-		val init: V3InitOutput = if (transport != null) {
+		// Dry runs still need the hosted rules. Only init has access to this
+		// transport, leaving state, identity and command delivery disabled.
+		val initTransport = config.transport
+		val init: V3InitOutput = if (initTransport != null) {
 			try {
-				transport.init(query)
+				initTransport.init(query)
 			} catch (error: Exception) {
 				if (synchronized(stateLock) { seq != initSeq || disposed }) return false
 				throw error
@@ -3178,8 +3181,8 @@ public class ConsentSession(
 		}
 		synchronized(stateLock) {
 			// A later request owns the view; after dispose() nothing does.
-			if (disposed || (transport != null && seq != initSeq)) return false
-			val anchor = transport != null || viewValue == null
+			if (disposed || (initTransport != null && seq != initSeq)) return false
+			val anchor = initTransport != null || viewValue == null
 			if (anchor) {
 				clock.anchor(init.serverTime)
 			}
