@@ -34,9 +34,9 @@ export const defaultConsentConfig = {
 		'inth-overlay-block': 'rgba(15, 23, 42, 0.62)',
 		'inth-overlay-block-solid': 'rgba(15, 23, 42, 0.78)',
 		'inth-primary': '#2563eb',
-		'inth-primary-hover': '#1d4ed8',
 		// References, as in `@inth/sdk/ui/styles.css`, so a `tokens` value for
 		// the primary colour, the surface or the radius scale moves these too.
+		'inth-primary-hover': 'color-mix(in srgb, var(--inth-primary), black 10%)',
 		'inth-primary-text': 'var(--inth-primary)',
 		'inth-primary-tint':
 			'color-mix(in srgb, var(--inth-primary) 10%, var(--inth-surface))',

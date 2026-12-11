@@ -57,6 +57,23 @@ export const PRIMARY_TINT_REFERENCE = {
 	),
 } as const;
 
+/**
+ * The hover fill derived from a primary colour: the primary with 10% black
+ * mixed in. A theme that sets `primary` without `primaryHover` gets it, so
+ * a hovered button stays on brand and keeps its label readable instead of
+ * falling back to the stock blue.
+ */
+const primaryHoverMix = function primaryHoverMix(primary: string): string {
+	return `color-mix(in srgb, ${primary}, black 10%)`;
+};
+
+/**
+ * {@link primaryHoverMix} on `var(--inth-primary)`, the way the package
+ * stylesheet writes it, so a CSS-only theme that sets `--inth-primary`
+ * moves the hover too.
+ */
+const PRIMARY_HOVER_REFERENCE = primaryHoverMix('var(--inth-primary)');
+
 /** A unitless zero, which `min()` reads as a number and not a length. */
 const UNITLESS_ZERO = /^[+-]?(?:0+\.?0*|\.0+)$/u;
 
@@ -720,7 +737,19 @@ const themeCSSVariableResolvers: Record<
 	'overlay-block': (_theme, colors) => colors?.overlayBlock,
 	'overlay-block-solid': (_theme, colors) => colors?.overlayBlockSolid,
 	primary: (_theme, colors) => colors?.primary,
-	'primary-hover': (_theme, colors) => colors?.primaryHover,
+	// A mode that sets `primary` without `primaryHover` derives the hover
+	// from that primary. Dark mode checks `theme.dark` on its own, so a dark
+	// primary is not paired with the light `primaryHover`.
+	'primary-hover': (theme, colors, isDark) => {
+		const ownHover =
+			isDark && theme.dark?.primary && !theme.dark.primaryHover
+				? undefined
+				: colors?.primaryHover;
+		return (
+			ownHover ??
+			(colors?.primary ? primaryHoverMix(colors.primary) : undefined)
+		);
+	},
 	// The tokens below fall back to the ones they derive from, so a theme
 	// written before they existed still reads as one palette.
 	'primary-text': (_theme, colors) => colors?.primaryText ?? colors?.primary,
@@ -954,11 +983,13 @@ export const generateDefaultThemeCSS = function generateDefaultThemeCSS(
  */
 export const defaultThemeReferences = {
 	colors: {
+		primaryHover: PRIMARY_HOVER_REFERENCE,
 		primaryText: 'var(--inth-primary)',
 		primaryTint: PRIMARY_TINT_REFERENCE.light,
 		switchTrackActive: 'var(--inth-primary)',
 	},
 	dark: {
+		primaryHover: PRIMARY_HOVER_REFERENCE,
 		// Not the primary: blue text needs more contrast on a dark card (VIS-02).
 		primaryText: '#8ab4ff',
 		primaryTint: PRIMARY_TINT_REFERENCE.dark,
