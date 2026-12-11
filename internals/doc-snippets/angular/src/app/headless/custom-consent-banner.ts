@@ -65,10 +65,10 @@ export class CustomConsentBanner {
 	readonly #session = inject(ConsentSession);
 
 	protected readonly title = computed(
-		() => this.#session.text('banner.title')?.text ?? ''
+		() => this.#session.text('firstLayer.title')?.text ?? ''
 	);
 	protected readonly description = computed(
-		() => this.#session.text('banner.body')?.text ?? ''
+		() => this.#session.text('firstLayer.body')?.text ?? ''
 	);
 	protected readonly labels = computed(() =>
 		resolveActionLabels(this.#consent.translations()?.translations)

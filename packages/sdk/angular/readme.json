@@ -4,7 +4,7 @@
 	"features": [
 		"Works with Angular 20, 21 and 22, zoneless or with zone.js",
 		"`provideInth()` sets up consent once; `inject(ConsentManager)` reads it as signals anywhere",
-		"A `ConsentBanner` (Card, Banner, or Drawer) that shows the first prompt and unfolds in place into the preference center, paired with `<inth-privacy-choices-link />` in your footer",
+		"A `ConsentBanner` (Card, Banner, Pill, or Drawer) that shows the first prompt and unfolds in place into the preference center, paired with `<inth-privacy-choices-link />` in your footer",
 		"Server rendering with `@angular/platform-server`: the banner is in the first HTML",
 		"Headless directives for switches (with Angular forms), accordions, tabs, dialogs and preference items",
 		"`*inthIfConsent` keeps content out of the DOM until the visitor agrees",
@@ -15,7 +15,15 @@
 		"Node.js 20.19 or later",
 		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
-	"manualInstallation": ["", "```bash\npnpm add @inth/angular\n```"],
+	"manualInstallation": [
+		"Run `ng add` at the root of your Angular workspace. It installs the package, adds `provideInth()` to your root providers, and adds `<inth-consent-banner />` to your root component:",
+		"",
+		"```bash\nng add @inth/angular --project-url=https://your-project.inth.app\n```",
+		"",
+		"To install the package without those changes:",
+		"",
+		"```bash\npnpm add @inth/angular\n```"
+	],
 	"usage": [
 		"Add `provideInth()` to your application providers with your `projectUrl`",
 		"Read consent anywhere with `inject(ConsentManager)`",
@@ -25,6 +33,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/angular/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/angular/quickstart",
-	"showCLIGeneration": true,
+	"showCLIGeneration": false,
 	"showHosting": true
 }

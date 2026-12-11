@@ -35,19 +35,11 @@ Each rule names a `domain` and the consent `category` a request needs. The domai
 {/* example: fragment */}
 
 ```ts
-{
-	category: 'analytics';
-}
-{
-	category: {
-		and: ['analytics', 'marketing'];
-	}
-}
-{
-	category: {
-		or: ['analytics', 'marketing'];
-	}
-}
+const rules = [
+	{ category: 'analytics', domain: 'google-analytics.com' },
+	{ category: { and: ['analytics', 'marketing'] }, domain: 'doubleclick.net' },
+	{ category: { or: ['analytics', 'marketing'] }, domain: 'facebook.com' },
+];
 ```
 
 Add `vendor` to also block the request while the visitor has turned that vendor off. IAB TCF rules use `vendorId` and the `iab*` purpose fields instead.

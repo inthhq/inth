@@ -234,7 +234,15 @@ export interface InthAstroOptions {
 	/** Legal link URLs fallback when the policy does not supply them. */
 	legalLinks?: LegalLinks;
 	/**
-	 * Framework used to render the on-demand dialog islands.
+	 * The framework of the site's own islands that read consent. It only
+	 * sets the Vite handling that framework's Inth package needs. `'vue'`
+	 * keeps `@inth/vue` out of dependency pre-bundling, and the other values
+	 * change nothing. The banners and their settings render with no
+	 * framework.
+	 *
+	 * Unset, the integration picks the one of `@astrojs/svelte`,
+	 * `@astrojs/react`, `@astrojs/vue` and `@astrojs/solid-js` the site
+	 * registers, else `'svelte'`.
 	 */
 	ui?: InthUIAdapterName;
 	/**
@@ -259,10 +267,10 @@ export interface InthAstroOptions {
 	 */
 	middleware?: boolean | InthMiddlewareOptions;
 	/**
-	 * Fail the build when the Astro integration for {@link InthAstroOptions.ui}
-	 * is missing. Set to `false` for banner-only sites.
-	 *
-	 * @default true
+	 * Has no effect. The integration reads this option and discards it. The
+	 * banners render with no framework, so a missing Astro integration for
+	 * {@link InthAstroOptions.ui} no longer fails the build. The option stays
+	 * so configs that set it still load.
 	 */
 	requireUIIntegration?: boolean;
 }

@@ -1,12 +1,15 @@
 ---
 title: Headless
-description: Build a custom JavaScript consent UI or connect frameworks like Solid using createConsentRuntime from @inth/sdk/runtime.
+description: Build a custom JavaScript consent UI, or connect a framework that has no Inth adapter, with createConsentRuntime from @inth/sdk/runtime.
 group: frameworks
 ---
 
 Render your own consent banner and preference dialog in plain JavaScript, or
-connect a framework without a dedicated adapter such as Solid, using
+connect a framework without a dedicated adapter, using
 `createConsentRuntime`.
+
+On Solid 2, use `@inth/solid` instead. It has its own provider, components,
+and hooks. Open its quickstart from the [framework list](/docs/frameworks).
 
 <SdkDemo name="headless-bar" />
 
@@ -14,7 +17,7 @@ connect a framework without a dedicated adapter such as Solid, using
 
 | API | Use it when |
 | --- | --- |
-| `createConsentRuntime` from `@inth/sdk/runtime` | You render your own UI, connect a framework like Solid, or share consent state across modules. Covered on this page. |
+| `createConsentRuntime` from `@inth/sdk/runtime` | You render your own UI, connect a framework without an adapter, or share consent state across modules. Covered on this page. |
 | `init` from `@inth/sdk/headless` | You want the `@inth/sdk` client API (`data-inth-action`, `on('ui', ...)`, `acceptAll()`) without stock UI or CSS. |
 | `createConsentKernel` from `@inth/sdk/engine` | You wire every module manually; see [create a kernel yourself](/docs/frameworks/javascript/api/kernel#create-a-kernel-yourself). |
 
@@ -169,9 +172,10 @@ alive). The complete example lives in
 Review [how consent works](/docs/concepts/how-consent-works) and run the
 [verification checklist](/docs/guides/verify-consent).
 
-## Use Inth with Solid
+## Use Inth with Solid 1
 
-Create one shared runtime and expose its snapshot as a Solid signal:
+`@inth/solid` needs Solid 2. On Solid 1, create one shared runtime and expose
+its snapshot as a signal:
 
 {/* example: fragment */}
 

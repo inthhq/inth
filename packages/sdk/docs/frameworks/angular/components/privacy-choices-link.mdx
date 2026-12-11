@@ -6,7 +6,8 @@ group: frameworks
 
 Give visitors a lasting way back to their consent choices with
 `<inth-privacy-choices-link>`, a footer link that reopens
-`<inth-consent-banner>` in settings.
+`<inth-consent-banner>` in settings. When the link shows the title of an
+opt-out right, a click opts the visitor out in one step.
 
 <SdkDemo name="us-opt-out" />
 
@@ -86,8 +87,7 @@ consent source owns consent.
 
 ## Behavior
 
-- The button carries `data-testid="privacy-choices-link"` and
-  `data-inth-rights` with the rights the policy grants.
+- The button carries `data-testid="privacy-choices-link"`.
 - It warms the deferred dialog chunk during idle time and on hover or focus,
   so the dialog opens without a wait.
 - After a choice in the banner, focus moves to this link. When the dialog

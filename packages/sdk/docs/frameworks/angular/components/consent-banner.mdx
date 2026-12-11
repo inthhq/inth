@@ -51,7 +51,7 @@ project's wording. For site-wide languages, see
 
 The policy decides which actions appear and where the prompt sits. Configure
 the container, edge style, and blocking per region or as the site default in
-the Inth Dashboard. All three containers show the same copy and the same
+the Inth Dashboard. Every container shows the same copy and the same
 choices, so you can change the container without changing what a visitor
 agrees to.
 
@@ -59,6 +59,7 @@ agrees to.
 | --- | --- | --- | --- |
 | `{ type: 'card', position }` | `start`, `end`, `center` | `start` | A floating card in a bottom corner, or centred over a backdrop. |
 | `{ type: 'banner', edge }` | `bottom`, `top` | `bottom` | A full-width banner along one edge. |
+| `{ type: 'pill', edge }` | `bottom`, `top` | `bottom` | A compact rounded bar on one edge. |
 | `{ type: 'drawer', side }` | `bottom`, `top`, `start`, `end` | `bottom` | A panel that slides in from one side and shows every choice at once on desktop. |
 
 `start` and `end` follow the `dir` attribute on `<html>`.
@@ -69,7 +70,7 @@ Drawer has no room beside the page on a phone, so at 640px and narrower it
 becomes a bottom Drawer.
 
 `inset` floats a Banner or Drawer off the viewport edges with rounded corners;
-`flush` runs it edge to edge. A Card is always inset.
+`flush` runs it edge to edge. A Card and a Pill are always inset.
 
 ## Block the page until a choice
 
@@ -125,6 +126,24 @@ inside the banner, where the visitor can opt out. The link never records an
 opt-out on its own and does not open the dialog.
 `ConsentManager.requestOptOut()` still opts out in one step.
 
+### Confirm a one-step opt-out
+
+After `requestOptOut()` records the opt-out, the banner reopens in settings to
+confirm it. To show a confirmation dialog in its place, render
+`<inth-opt-out-confirmation>` once beside the banner. Import
+`OptOutConfirmation` from `@inth/angular`:
+
+{/* example: fragment */}
+
+```html
+<inth-consent-banner />
+<inth-opt-out-confirmation />
+```
+
+The dialog shows the opt-out status and receipt, with a Done button and a link
+that reopens the banner in settings. The footer link's own opt-out does not
+open it. That click shows "Request honored" beside the link.
+
 <include src="../../../shared/privacy-choices-link.mdx" />
 
 After the banner closes, visitors need a way back to their choices. Keep a
@@ -157,12 +176,13 @@ The root carries `data-testid="consent-banner-root"` and these attributes:
 
 | Attribute | Values |
 | --- | --- |
-| `data-placement` | `card-start`, `card-end`, `card-center`, `banner-bottom`, `banner-top`, `drawer-bottom`, `drawer-top`, `drawer-start`, `drawer-end` |
+| `data-placement` | `card-start`, `card-end`, `card-center`, `banner-bottom`, `banner-top`, `pill-bottom`, `pill-top`, `drawer-bottom`, `drawer-top`, `drawer-start`, `drawer-end` |
 | `data-flow` | `expand-in-place`, `all-in-one` |
-| `data-variant` | `choice`, `us-consent`, `notice` |
+| `data-variant` | `choice`, `notice` |
 | `data-edge-style` | `inset`, `flush` |
 | `data-blocking` | `true`, present only while blocking |
 | `data-expanded` | `true`, present while Customize shows the choices |
+| `data-reopened` | `true`, present while the banner shows reopened settings |
 | `data-state` | `open`, always: the banner has no exit animation |
 
 Each action button carries `data-action`.

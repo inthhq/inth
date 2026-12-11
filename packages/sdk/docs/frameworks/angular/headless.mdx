@@ -13,8 +13,8 @@ scripts.
 ## Choose how much to replace
 
 Try [customization](/docs/frameworks/angular/customize) first: tokens, slots,
-the banner's container inputs, `presentation` and translations cover most
-visual changes without custom markup. Go headless when you need markup the stock
+the container you set in your policy, `presentation` and translations cover
+most visual changes without custom markup. Go headless when you need markup the stock
 components cannot produce.
 
 | Goal | Approach |
@@ -45,10 +45,10 @@ handle Customize and preferences links:
 
 | Member | Purpose |
 | --- | --- |
-| `banner()`, `dialog()` | Signals with the resolved presentation (`ResolvedConsentPresentation`) for each surface, plus `isVisible`. |
+| `banner()`, `dialog()` | Signals with the resolved presentation (`HeadlessConsentSurfaceState`) for each surface, plus `isVisible`. |
 | `banner().actionGroups`, `banner().orderedActions` | Allowed actions, grouped or flat, in policy order. |
-| `banner().requiredActions`, `banner().primaryActions` | Actions you must show, and actions to emphasize. |
-| `banner().container` | The resolved layout for `desktop` and `phone`: `type`, `placement`, `flow`, `edgeStyle` and `blocking`. `null` on `dialog()`. |
+| `banner().primaryActions` | Actions to emphasize. |
+| `banner().container` | The resolved layout for `desktop` and `phone`: `type`, `placement`, `flow`, `edgeStyle` and `blocking`. Unset on `dialog()`. |
 | `banner().blocking` | Whether the prompt blocks the page. Match it with a focus trap and scroll lock. |
 | `activeUI()` | `'banner'`, `'dialog'` or `'none'`. |
 | `performAction(action)` | `accept`, `reject`, `dismiss`, `save` or `customize`. `customize` opens the dialog, since a custom banner has no choices of its own to unfold. |
@@ -67,11 +67,13 @@ scroll while it blocks. To do the same, put `[inthFocusTrap]` and
 `[inthScrollLock]` from `@inth/angular` on your banner, bound to
 `banner().isVisible && banner().blocking`.
 
-`resolvePromptCopy` and `resolveActionLabels` from `@inth/angular` return the
-banner title, description and button labels in the active language with
-English fallbacks. Under a notice, `resolvePromptCopy` reads notice copy and
-`banner().primaryActions` contains `dismiss`. `resolvePreferenceControlLabels`
-labels an opt-out or preferences button.
+Read the banner title and description from `ConsentSession`.
+`text('firstLayer.title')` and `text('firstLayer.body')` return the policy's
+wording in the active language, or `null` when the policy sends none.
+`resolveActionLabels` from `@inth/angular` returns the button labels for the
+translations you pass it, with English fallbacks. Under a notice, the same two
+slots hold the notice copy and `banner().primaryActions` contains `dismiss`.
+`resolvePreferenceControlLabels` labels an opt-out or preferences button.
 
 ## Build your own preferences
 
@@ -84,7 +86,7 @@ draft from `ConsentManager`. This form binds the headless switch with
 `setConsent` updates the draft only. `saveConsents('custom')` records it. If
 the policy changes while the draft is open, `draft.isStale()` turns `true`
 and saving throws, so disable Save and display a message. Translated category
-titles and descriptions live in `translationConfig()`.
+titles and descriptions live in `copy().consentTypes` on `ConsentManager`.
 [ConsentManager](./services#work-with-the-draft) covers the draft API.
 
 ## Build your own dialog

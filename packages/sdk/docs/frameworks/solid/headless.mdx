@@ -1,0 +1,68 @@
+---
+title: Headless
+description: Build your own consent banner in a Solid 2 app from @inth/solid hooks, and keep the stock settings for the second layer.
+group: frameworks
+---
+
+Build your own consent banner in a Solid app from the hooks `@inth/solid` exports. Inth still resolves the policy, stores the choice, and gates your scripts.
+
+## When to go headless
+
+Try [Customize](/docs/frameworks/solid/customize) first. Theme tokens and part attributes change colors, fonts, and classes without new markup. Go headless when the banner must be your own elements, such as a design system component.
+
+Your markup then decides what the visitor sees, so render every control the policy sends. Never hardcode an Accept and a Reject button. A notice sends an acknowledge control instead, and some policies owe no banner at all.
+
+## Build the banner
+
+This banner renders the policy's title, its body, and one button per first-layer control:
+
+<include src="../../shared/examples/solid/headless-banner.mdx" />
+
+| Hook | What the banner uses it for |
+| --- | --- |
+| `usePromptKind()` | `'choice'` or `'notice'` while the policy owes a first layer, and `'none'` once the visitor answers or when the policy owes nothing. |
+| `useConsentView()` | The current view. Its `controls` list every control the policy offers, each with an `id`, a `kind`, and a `layer` of `'first'` or `'settings'`. |
+| `useText(slot)` | One wording slot from the policy. `firstLayer.title` and `firstLayer.body` hold the banner's title and body. |
+| `useControl(id)` | One control with its `label`, `checked`, `press()`, and `ref`. |
+| `useActiveUI()` | `'dialog'` while the settings are open. |
+| `useModel()` | `'iab'` under an IAB TCF policy, which needs [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) instead. |
+
+Pass `ref` to the element you render for a control. Inth then knows the control is on the page, and marks the element with `data-inth-control`.
+
+`press()` does what the control is for. An accept or reject control records the choice, an acknowledge control dismisses a notice, and the settings link opens the settings. A category switch stages its value until the visitor saves.
+
+Every label comes from the policy, so the banner follows the policy's wording and language. `useBannerCopy()` from `@inth/solid/consent-banner` returns an accessor of the same title and body.
+
+## Mount it with the stock settings
+
+Render your banner inside `InthProvider`, next to a `ConsentBanner` with `showPrompt={false}`:
+
+<include src="../../shared/examples/solid/headless-consent.mdx" />
+
+`showPrompt={false}` leaves the first layer to your banner. `ConsentBanner` still draws the settings when the settings link, `PrivacyChoicesLink`, or `useSetActiveUI()('dialog')` opens them. Without it, the settings link in your banner opens nothing.
+
+## Build the settings too
+
+To replace the settings as well, stage the switches with `useConsentDraft()` and record them with `save()`. See [build a preference form](/docs/frameworks/solid/hooks#build-a-preference-form).
+
+## Reuse the stock parts
+
+These exports give your markup the stock look and keyboard behavior:
+
+| Export | From | What it is |
+| --- | --- | --- |
+| `Control` | `@inth/solid/primitives` | An element bound to one control. It sets the role and `aria-checked`, presses the control on click, and renders the policy's text for a locked control. |
+| `ConsentButton`, `ConsentSwitch`, `ConsentActions` | `@inth/solid` | The stock button, switch, and button footer. They record nothing. Handle `onClick`, `onCheckedChange`, or `onAction`. |
+| `OptOutConfirmation` | `@inth/solid` | The confirmation a one-step opt-out shows. |
+| `Accordion`, `Button`, `Collapsible`, `Dialog`, `PreferenceItem`, `Switch`, `Tabs` | `@inth/solid/primitives` | The parts the stock components are built from, such as `Switch.Root` and `Dialog.Content`. |
+| `FocusScope` | `@inth/solid/primitives` | A `div` that keeps Tab focus inside it while `trapped` is true. |
+| `useHeadlessIABConsentUI()` | `@inth/solid/iab` | State and actions for a custom IAB TCF banner. See [IAB TCF hooks](/docs/frameworks/solid/hooks#iab-tcf). |
+
+## Verify
+
+Open the app in a private window. Set `overrides: { country: 'DE' }` in the provider options to get an opt-in policy, and remove it afterwards.
+
+1. Your banner shows the policy's title and body with its buttons, such as **Accept all**, **Reject all**, and **Customize**. The stock banner does not show.
+2. Click **Customize**. Your banner hides and the stock settings open.
+3. Close the settings. Your banner comes back.
+4. Click **Reject all**. Your banner closes. Reload, and it stays closed.

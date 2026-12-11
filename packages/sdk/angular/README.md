@@ -13,7 +13,7 @@ Angular cookie banner and preference center for Angular 20, 21, and 22, with con
 
 - Works with Angular 20, 21 and 22, zoneless or with zone.js
 - `provideInth()` sets up consent once; `inject(ConsentManager)` reads it as signals anywhere
-- A `ConsentBanner` (Card, Banner, or Drawer) that shows the first prompt and unfolds in place into the preference center, paired with `<inth-privacy-choices-link />` in your footer
+- A `ConsentBanner` (Card, Banner, Pill, or Drawer) that shows the first prompt and unfolds in place into the preference center, paired with `<inth-privacy-choices-link />` in your footer
 - Server rendering with `@angular/platform-server`: the banner is in the first HTML
 - Headless directives for switches (with Angular forms), accordions, tabs, dialogs and preference items
 - `*inthIfConsent` keeps content out of the DOM until the visitor agrees
@@ -25,17 +25,15 @@ Angular cookie banner and preference center for Angular 20, 21, and 22, with con
 - Node.js 20.19 or later
 - An [Inth project](https://inth.com), or `testing()` for development and tests
 
-## Quick start
+## Installation
 
-Run the Inth CLI in your app directory:
+Run `ng add` at the root of your Angular workspace. It installs the package, adds `provideInth()` to your root providers, and adds `<inth-consent-banner />` to your root component:
 
 ```bash
-npx @inth/cli init
+ng add @inth/angular --project-url=https://your-project.inth.app
 ```
 
-It selects or creates an Inth project, or starts a temporary 72-hour sandbox if you are not signed in. Then it starts an installed coding agent, such as Claude Code or Codex, with a prompt that sets up Inth in your app. With no agent installed, it prints the prompt for you to paste. Before production builds, claim a sandbox with `npx @inth/cli login`.
-
-## Manual installation
+To install the package without those changes:
 
 ```bash
 pnpm add @inth/angular
@@ -71,7 +69,7 @@ export const appConfig: ApplicationConfig = {
 
 ## Store consent records on Inth
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fangular) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fangular) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 

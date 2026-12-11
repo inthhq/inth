@@ -724,6 +724,7 @@ export default defineDocsConfig({
 								'/customization/tokens',
 								'/customization/dark-mode',
 								'translations',
+								'headless',
 							],
 							slug: 'customization',
 							title: 'Customization',
@@ -748,12 +749,12 @@ export default defineDocsConfig({
 							title: 'Consent API',
 						},
 						{
-							pages: ['iab', 'gpp'],
+							pages: ['iab', 'gpp', 'content-security-policy'],
 							slug: 'advanced',
 							title: 'Advanced',
 						},
 						{
-							pages: ['troubleshooting', '/guides/verify-consent'],
+							pages: ['testing', 'troubleshooting', '/guides/verify-consent'],
 							slug: 'verify-and-troubleshoot',
 							title: 'Verify and troubleshoot',
 						},
@@ -1250,6 +1251,6 @@ export default defineDocsConfig({
 		name: 'Inth',
 		repository: 'https://github.com/inthhq/inth',
 		tagline:
-			'Consent management for React, Next.js, Vue, Nuxt, Svelte, SvelteKit, Astro, TanStack Start, Angular, HTML, JavaScript, React Native, Swift and Android, with a server client for Node.js.',
+			'Consent management for React, Next.js, Vue, Nuxt, Svelte, SvelteKit, Solid, Astro, TanStack Start, Angular, HTML, JavaScript, React Native, Swift and Android, with a server client for Node.js.',
 	},
 });

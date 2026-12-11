@@ -27,8 +27,9 @@ Three setup details matter:
 
 - **A territory.** `testing({ territory: 'DE' })` compiles policies in memory
   for the requested territory (`'DE'` by default, which requires opt-in so the
-  banner always renders). Pass `territory: 'US-CA'` for a California notice or
-  `territory: 'JP'` for an exempt policy with no banner.
+  banner always renders). Pass `territory: 'US-CA'` for California's opt-out
+  policy, which shows the footer link and no banner, or `territory: 'JP'` for
+  an exempt policy with no banner.
 - **`await fixture.whenStable()` before querying.** The runtime starts after
   the first render; waiting once lets the banner mount.
 - **`disableAnimation: true`.** Removes entrance transitions so assertions
@@ -69,7 +70,7 @@ throw if the active policy does not expose that action.
 
 | Harness | Methods |
 | --- | --- |
-| `ConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPrompt()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `getActions()`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `isCategoryEnabled(category)`, `setCategory(category, enabled)`, `save()`, `dismiss()` |
+| `ConsentBannerHarness` | `getTitle()`, `getDescription()`, `getPrompt()`, `isBlocking()`, `getPlacement()`, `isExpanded()`, `isReopened()`, `getActions()`, `acceptAll()`, `rejectAll()`, `openPreferences()`, `isCategoryEnabled(category)`, `setCategory(category, enabled)`, `save()`, `dismiss()`, `close()`, `done()` |
 | `ConsentWidgetHarness` | `getCategories()`, `getCategoryTitle(category)`, `getCategorySwitch(category)`, `isCategoryChecked(category)`, `isCategoryDisabled(category)`, `toggleCategory(category)`, `setCategory(category, allowed)`, `getActions()`, `acceptAll()`, `rejectAll()`, `save()` |
 | `ConsentBannerTriggerHarness` | `getLabel()`, `openPreferences()` |
 | `ConsentGateHarness` | `isPlaceholderShown()`, `getPlaceholderText()`, `canEnable()`, `enable()`, `getText()`, plus container loader methods |
@@ -86,6 +87,10 @@ The banner harness follows the UI, so it differs by region:
 - `getPlacement()` returns the banner's `data-placement`, such as
   `card-start` or `banner-bottom`. `getPrompt()` returns `'notice'` or
   `'choice'`.
+- `isReopened()` reports whether the banner shows reopened settings. There,
+  `close()` clicks the close button without recording a choice, and `done()`
+  clicks Done under a policy where each choice applies when pressed. Both
+  throw when the banner has no such button.
 
 `ConsentWidgetHarness.setCategory()` and `toggleCategory()` edit the widget's
 draft only until `save()` runs. `isCategoryChecked()` reads the draft, which

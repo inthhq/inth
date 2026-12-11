@@ -146,7 +146,7 @@ outside Angular's reactivity.
 | `HeadlessConsent` | Banner and dialog state with the presentation resolved. See [headless](./headless). |
 | `ConsentTheme` | Provider `theme`, `noStyle`, `disableAnimation`, `scrollLock`, `trapFocus`, `colorScheme`, `legalLinks`, `preloadDialog`, `styles` and `nonce` as signals. |
 | `injectEventDispatcher()` | Send analytics events to the provider's scripts. See [scripts](./scripts#send-your-own-analytics-events). |
-| `resolvePromptCopy`, `resolveActionLabels`, `resolvePreferenceControlLabels` | Banner copy and button labels in the active language. |
+| `resolveActionLabels`, `resolvePreferenceControlLabels`, `resolveOptOutLink` | Button, preference control and opt-out link labels for the translations you pass, with English fallbacks. |
 | `resolveIABCopy` | IAB copy with English fallbacks, for a custom IAB banner. Import it from `@inth/angular/iab`. |
 | `createConsentRuntime` | A runtime you own, for [sharing one](./provide-inth#share-one-runtime). |
 

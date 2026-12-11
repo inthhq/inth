@@ -36,9 +36,7 @@ Pick the row that matches your framework and rendering mode, then follow its gui
 | Angular with `@angular/ssr` | `provideInthServer()` resolves consent on the server for each request | [Angular rendering](/docs/frameworks/angular/rendering) |
 | Plain HTML, CMS, page builder, or static site generator | One script tag, stock `ConsentBanner` included | [HTML](/docs/frameworks/html/quickstart) |
 | JavaScript with a bundler and no UI framework | `@inth/sdk` module, stock `ConsentBanner` included | [JavaScript](/docs/frameworks/javascript/quickstart) |
-| Custom UI, or a framework without an adapter such as Solid | Headless runtime | [JavaScript headless](/docs/frameworks/javascript/headless) |
-
-Solid has no dedicated adapter. Use the [headless runtime](/docs/frameworks/javascript/headless#use-inth-with-solid) and subscribe to it from your components.
+| Custom UI, or a framework without an adapter such as Solid 1 | Headless runtime | [JavaScript headless](/docs/frameworks/javascript/headless) |
 
 ## Native mobile apps
 
@@ -71,7 +69,7 @@ Guides use `https://your-project.inth.app` as a placeholder. Replace it with you
 
 Where consent resolves controls what arrives in the first HTML response:
 
-- **Server-resolved SSR** (Next.js, TanStack Start, Nuxt, SvelteKit, Astro server, Angular SSR) defaults to `manifest()`. The build integration downloads your public policy snapshot once at build time so the server resolves each request locally from cookies and location headers without calling `/v1/consent/init`.
-- **Browser-resolved SPAs and static sites** (React, Vue, Svelte, HTML, JavaScript, static exports, and cached/ISR routes) default to `hosted()`. Every visitor gets the same HTML, and the browser resolves the policy after load. Never cache a response that carries one visitor's consent state.
+- **Server-resolved SSR** (Next.js, TanStack Start, Nuxt, SvelteKit, Astro server) defaults to `manifest()`. The build integration downloads your public policy snapshot once at build time so the server resolves each request locally from cookies and location headers without calling `/v1/consent/init`. Angular SSR also resolves on the server and defaults to `hosted()`, so the server calls `/v1/consent/init` for each request.
+- **Browser-resolved SPAs and static sites** (React, Vue, Svelte, Solid, Angular without server rendering, HTML, JavaScript, static exports, and cached/ISR routes) default to `hosted()`. Every visitor gets the same HTML, and the browser resolves the policy after load. Never cache a response that carries one visitor's consent state.
 
 Read [consent modes](/docs/concepts/modes) for build integrations, `manifest({ source: 'runtime' })`, and environment variables; [data fetching](/docs/concepts/data-fetching) for manifests, transports, and same-origin proxies; and [performance](/docs/performance) for latency and bundle tradeoffs.

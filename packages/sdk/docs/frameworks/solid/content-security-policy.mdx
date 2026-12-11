@@ -1,0 +1,65 @@
+---
+title: Content Security Policy
+description: Set Content Security Policy directives and a nonce for the Inth banner, its style elements, and vendor scripts in a Solid 2 app.
+group: frameworks
+---
+
+Run Inth in a Solid app under a strict Content Security Policy by allowing your Inth project origin and vendor hosts, and by passing a nonce for the elements Inth creates.
+
+## What Inth adds to the page
+
+Each row needs a matching directive:
+
+| What | Directive |
+| --- | --- |
+| `<style>` elements that `InthProvider`, the banner, and the other stock components render in the page | `style-src` with a nonce |
+| `<style id="inth-css-vars">` and `<style id="inth-policy-appearance">`, which `InthProvider` adds to `<head>` | `style-src` with a nonce |
+| `<style id="inth-theme">`, when you render `ConsentTheme` | `style-src` with a nonce |
+| `<script>` elements the script loader creates for `scripts` entries | `script-src` with each vendor host, or a nonce |
+| Browser requests to your Inth project, such as `/v1/consent/init` and `/v1/consent/commands` | `connect-src` with your Inth project origin |
+| Iframes inside `ConsentGate`, and the frames, images, and requests your vendors load | `frame-src`, `img-src`, and `connect-src` per vendor |
+
+## Allow your Inth project
+
+The browser resolves each visitor's policy from your Inth project and saves choices there. Add the project origin to `connect-src`:
+
+```txt title="Content-Security-Policy (partial)"
+connect-src 'self' https://<your-project-host>;
+```
+
+When you proxy the project through a same-origin path such as `/api/inth`, `'self'` covers it.
+
+## Allow vendor scripts
+
+Inth inserts a `<script>` element for each `scripts` entry once the visitor allows its category. Add each vendor's script host to `script-src`, and its API and beacon hosts to `connect-src` and `img-src`. Each [integration guide](/docs/integrations/overview) lists its hosts.
+
+A tag manager that injects more scripts needs those hosts too, or `'strict-dynamic'` with a nonce. A `scripts` entry with inline `textContent` needs a nonce or a hash.
+
+## Pass a nonce
+
+A nonce protects a page only when your server makes a new one for each response. Pass it as `nonce` in the `InthProvider` options. With Vite, set `html.cspNonce` to a placeholder in `vite.config.ts` and have your server replace the placeholder on each response. Read the nonce in `src/consent.tsx`:
+
+<include src="../../shared/examples/solid/csp-nonce.mdx" />
+
+Inth puts the nonce on every `<script>` the script loader creates and on every `<style>` element in the table above. A `nonce` on one `scripts` entry wins over the provider's for that script.
+
+`ConsentTheme` does not read the provider's nonce. Pass it the same value: `<ConsentTheme theme={theme} nonce={nonce} />`.
+
+Set `nonce` before the provider mounts. The script loader and the `<head>` styles read it once.
+
+## Serve from a static host
+
+A static host sends the same HTML to every visitor, so it cannot carry a nonce. `@inth/solid` has no stylesheet file to import, so its `<style>` elements then need `'unsafe-inline'` in `style-src`. Allow vendor scripts by host in `script-src`.
+
+## Allow embeds
+
+Add each gated iframe's host to `frame-src`, such as `https://www.youtube-nocookie.com` for a YouTube embed inside [`ConsentGate`](/docs/frameworks/solid/components/consent-gate).
+
+## Verify
+
+Run `vite build`, serve the build with the policy enforced, not report-only, and open the app in a private window under an opt-in policy.
+
+1. The banner renders with your theme colors, and the console shows no `Refused to` error that names Inth, your project URL, or a vendor.
+2. Click **Accept all**. Vendor scripts load. In the console, read a script element's `.nonce` property to confirm the nonce, because browsers blank `getAttribute('nonce')`.
+3. `POST /v1/consent/commands` succeeds. A `connect-src` error here means your Inth project origin is missing.
+4. Reload. The banner stays closed and the allowed vendors load without errors.

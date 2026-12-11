@@ -19,7 +19,7 @@ npx @inth/cli init
 <Prompt title="Add Inth consent to this JavaScript app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this JavaScript app.
 
-  1. Check that the app uses Vite or another JS bundler without a UI framework adapter (React, Vue, Svelte, Astro, Angular). If it uses a UI framework, stop and tell me.
+  1. Check that the app uses Vite or another JS bundler without a UI framework adapter (React, Vue, Svelte, Solid 2, Astro, Angular). If it uses a UI framework, stop and tell me.
   2. Install `@inth/sdk` and `@inth/integrations`. Read `node_modules/@inth/sdk/AGENTS.md`, then follow the JavaScript quickstart it links to, in order. Do not guess the API from memory.
   3. Set `VITE_INTH_PROJECT_URL` in `.env`. Ask me for my Inth project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/sdk/build` to `plugins` in `vite.config.ts`. Add nothing to `.gitignore`.
@@ -117,7 +117,7 @@ and [verify consent](/docs/guides/verify-consent).
 ## Next steps
 
 - [Headless runtime](/docs/frameworks/javascript/headless): build custom UI
-  or connect Solid and other frameworks.
+  or connect a framework without an adapter.
 - [@inth/sdk API](/docs/frameworks/javascript/api/browser) and
   [options](/docs/frameworks/javascript/api/browser-options): full method and
   option reference.

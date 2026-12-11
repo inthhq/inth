@@ -72,12 +72,14 @@ is read at runtime on the server only.
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `routePrefix` | `'/api/inth'` | Where the route is mounted. Must be a path other than `/`. |
+| `mode` | none | The `mode` you gave `provideInth()`. The route reads `projectUrl` or `manifestUrl` from it when you leave those options out. |
 | `projectUrl` | none | Your Inth project URL. The manifest loads from `${projectUrl}/v1/consent/manifest`; session reports and proxied writes go here. Must not name this route. |
 | `manifestUrl` | `${projectUrl}/v1/consent/manifest` | A full manifest URL, such as a CDN copy. |
 | `snapshot` | none | A manifest to resolve with. Nothing is fetched. |
+| `wording` | none | Wording to serve without fetching it from `projectUrl`. Pass one wording object, or a record keyed by language tag. |
 | `proxy` | `false` | Forward consent writes to `projectUrl`. |
 | `trustForwardedHeaders` | `false` | Trust `Forwarded` and `X-Forwarded-*` headers. Only behind a proxy that sets them and strips incoming ones. |
-| `fetch`, `fetchGvl` | `globalThis.fetch` | Fetch for the manifest and for the Global Vendor List under an IAB policy. |
+| `fetch` | `globalThis.fetch` | Fetch for upstream requests: the manifest, the wording and proxied writes. |
 | `waitUntil` | none | Keeps manifest refreshes and session reports alive past the response on edge runtimes. |
 
 ## Point the browser at the route
@@ -105,6 +107,7 @@ Render consent routes on the server, not as prerendered pages:
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `route` | none | The route from `createConsentRoute()`. A relative URL below its prefix resolves in-process. |
+| `firstPaint` | `resolveFirstPaint` | A function that resolves the `FirstPaint` for the request. See [check consent on the server](#check-consent-on-the-server). |
 | `firstPaintInput` | none | Visitor age, build registration, or `VerifiedState` from `readVerifiedState()`, or a function reading them from the request. |
 | `country`, `region`, `language` | from the request | Replace what the request's geo headers and `Accept-Language` say. |
 | `forwardHeaders` | none | Extra request headers to forward upstream in hosted mode. `cookie` and forwarding headers cannot be named. |
@@ -136,6 +139,33 @@ const response =
 
 `consentRoute.fetch` returns `null` for a request outside its prefix.
 
+## Check consent on the server
+
+`provideInthServer()` resolves a `FirstPaint` for each request. To read it,
+pass a `firstPaint` function that wraps `resolveFirstPaint()` from
+`@inth/angular`:
+
+{/* example: fragment */}
+
+```ts title="src/app/app.config.server.ts"
+provideInthServer({
+	route: consentRoute,
+	firstPaint: async (options) => {
+		const paint = await resolveFirstPaint(options);
+		if (paint.has('analytics')) {
+			// This visitor already allows analytics.
+		}
+		return paint;
+	},
+});
+```
+
+`paint.has()` takes a purpose such as `'analytics'`, or `{ service }` or
+`{ service, operation }` for a service the policy declares.
+`firstPaintHas(paint, 'analytics')` from `@inth/angular` runs the same check
+on a `FirstPaint` or a `FirstPaintPayload`. Services declared only in code and
+IAB TCF vendor checks stay closed until the browser session runs.
+
 ## Prerendered and cached pages
 
 A page built with `RenderMode.Prerender`, or served from a shared cache,
@@ -156,7 +186,7 @@ and open a private window:
 2. The Network panel has no `/v1/consent/init` request from the browser, and no request
    to your Inth project's origin.
 3. Click **Accept All** and reload. The page source has no banner.
-4. Click **Privacy settings** and save. `POST /api/inth/v1/consent/commands`
+4. Click **Your Privacy Choices** in the footer and save. `POST /api/inth/v1/consent/commands`
    succeeds on your origin.
 
 The console shows no Angular hydration errors. If it does, see

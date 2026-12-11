@@ -15,7 +15,7 @@ Astro islands never share a component tree, so Inth on Astro has no provider com
 
 <include src="../../shared/examples/astro/server-config.mdx" />
 
-`inth()` works with no options: the project URL comes from `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset) and the mode defaults to `manifest()`. List the Astro integration of your `ui` framework before `inth()`. Import `inth` and the mode helpers from `@inth/astro`.
+`inth()` works with no options: the project URL comes from `PUBLIC_INTH_PROJECT_URL` (falling back to `PUBLIC_C15T_BACKEND_URL` if unset) and the mode defaults to `manifest()`. Import `inth` and the mode helpers from `@inth/astro`.
 
 ## Options must survive JSON
 
@@ -154,7 +154,6 @@ The middleware imports it too and reads the categories of its `scripts` and `net
 | ``@inth/astro: `routePrefix` can't be '/': a consent route at the site root would catch every page. Use a path such as '/api/inth'.`` | `routePrefix` is `'/'`. A catch-all route at the site root would match every page |
 | `clientEntrypoint ... does not exist` | The `clientEntrypoint` path does not resolve to a file |
 | `unknown ui` | `ui` is not `'svelte'`, `'react'`, `'vue'`, or `'solid'` |
-| `ui: "svelte" needs @astrojs/svelte` | The `ui` framework's Astro integration is missing |
 | `injects an on-demand route` | `astro build` runs in `manifest()` mode with no server adapter |
 | `build-time manifests require an absolute upstream URL` | `onBuildError: 'fail'` with a relative or empty project URL or `manifestUrl` |
 | `could not fetch the consent manifest` | The integration could not download a manifest. Logs as a warning by default (`onBuildError: 'runtime'`); stops the build when `onBuildError: 'fail'` or `INTH_ON_BUILD_ERROR=fail` is set |
