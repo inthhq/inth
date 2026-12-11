@@ -40,9 +40,12 @@ Test at least three visitor contexts:
 
 Use a VPN, your host's geolocation preview, or the `country` option on your server helper while testing, and remove test overrides before deploying.
 
-To verify Global Privacy Control, enable GPC in your browser (on by default in Brave and DuckDuckGo, or under Privacy settings in Firefox). Reload and confirm categories restricted for GPC are denied without clicking. Open `ConsentBanner` settings and confirm the status line reads "Opt-out preference signal honored" and the restricted switches are off and disabled with the GPC notice below each row.
+To verify Global Privacy Control (GPC), start with a fresh visitor in a region where your policy binds the signal. Deliver the required notices before comparing permissions.
 
-Turn GPC off and reload. Under US presets, GPC maps to `marketing` only, so the recorded opt-out keeps `marketing` denied while leaving `analytics` unaffected unless your policy also maps GPC to `analytics`. If your policy restricts both, turning `analytics` on and saving while `marketing` stays off permits `analytics` and keeps the opt-out in place; turning `marketing` back on and saving lifts the opt-out once GPC is off. Under an opt-out policy, clicking the opt-out link (or a `data-inth-action="opt-out"` link) records an opt-out through `POST /v1/consent/commands` in one click and opens the confirmation view reading "Opt-out request honored".
+1. Enable GPC and reload. Check the targets of the sale and sharing right in your published policy. If the California rule targets `marketing` and `analytics`, both should be denied without a click. Check `experience` and `functionality` too if the rule includes them.
+2. Turn GPC off and reload with the same visitor. The saved opt-out should still apply. For the California preset, request the opt-in and check that the restriction remains until the visitor confirms the second step. Other consent requirements still apply after confirmation.
+3. Test the opt-out link separately with GPC off. A single click records the opt-out through `POST /v1/consent/commands`. Check that the affected scripts stop.
+4. Repeat with a fresh visitor under a policy without a GPC binding. GPC alone should leave permissions unchanged. Other rules can still block a category.
 
 ## Check the production manifest and failure behavior
 
