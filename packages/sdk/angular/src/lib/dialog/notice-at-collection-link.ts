@@ -4,6 +4,7 @@ import {
 	computed,
 	inject,
 	input,
+	output,
 } from '@angular/core';
 import { resolveSafeNoticeHref } from '@inth/sdk/ui/utils/envelope-surface';
 
@@ -41,6 +42,12 @@ export class NoticeAtCollectionLink {
 	/** Optional URL override; defaults to the session's resolved notice URL. */
 	readonly href = input<string | undefined>(undefined);
 
+	/**
+	 * Fires on a click, before the link records the press. Call
+	 * `$event.preventDefault()` to stop it.
+	 */
+	readonly linkClick = output<MouseEvent>();
+
 	/** @internal */
 	protected readonly notice = computed(
 		() => this.#session.state().persistent.noticeAtCollection ?? null
@@ -75,7 +82,8 @@ export class NoticeAtCollectionLink {
 	});
 
 	/** @internal */
-	protected press(event: Event): void {
+	protected press(event: MouseEvent): void {
+		this.linkClick.emit(event);
 		const notice = this.notice();
 		if (event.defaultPrevented || !notice) {
 			return;

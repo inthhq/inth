@@ -376,6 +376,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 								[attr.id]="ids.panel"
 							>
 								<ng-container #foldingBody />
+								<ng-container [ngTemplateOutlet]="loadErrorTemplate" />
 							</div>
 						} @else {
 							<div
@@ -389,6 +390,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 							>
 								<div [attr.class]="cx(expandStyles.inner)">
 									<ng-container #foldingBody />
+									<ng-container [ngTemplateOutlet]="loadErrorTemplate" />
 								</div>
 							</div>
 						}
@@ -473,6 +475,29 @@ const resolveBannerLayout = function resolveBannerLayout(
 				></span>
 			</div>
 		}
+
+		<ng-template #loadErrorTemplate>
+			@if (loadFailed()) {
+				<div
+					[attr.class]="cx(iabStyles.loadingState)"
+					data-testid="iab-folding-panel-error"
+					role="alert"
+				>
+					<span>{{ translations().common.loadError }}</span>
+					<button
+						type="button"
+						[attr.class]="cx(buttonStyles.button)"
+						data-mode="stroke"
+						data-size="small"
+						data-variant="neutral"
+						data-testid="iab-folding-panel-retry"
+						(click)="retryLoad()"
+					>
+						{{ translations().common.retry }}
+					</button>
+				</div>
+			}
+		</ng-template>
 
 		<ng-template #tagTemplate>
 			@if (tag(); as tag) {
@@ -802,10 +827,11 @@ export class IABConsentBanner {
 
 	readonly #bodyType = signal<Type<IABFoldingBody> | null>(null);
 	readonly #bodyReady = signal(false);
+	/** @internal */
+	protected readonly loadFailed = signal(false);
 	#loading = false;
 	#created: ComponentRef<IABFoldingBody> | undefined;
 	#attachedOutlet: ViewContainerRef | undefined;
-	#surfaceBeforeDialog: ActiveUI = 'none';
 	#settingsOpener: Element | null = null;
 	#wasReopened = false;
 	#pendingPanelFocus: FocusModality | null = null;
@@ -837,8 +863,8 @@ export class IABConsentBanner {
 			return;
 		}
 
-		// Track activeUI transitions directly on the kernel so we record both the
-		// opener element and the replaced surface before Angular unmounts it.
+		// Track activeUI transitions directly on the kernel so we record the
+		// opener element before Angular unmounts it.
 		let lastUI: ActiveUI = untracked(this.#consent.activeUI);
 		effect((onCleanup) => {
 			const kernel = this.#consent.kernel();
@@ -848,10 +874,8 @@ export class IABConsentBanner {
 					if (ui === lastUI) {
 						return;
 					}
-					const previous = lastUI;
 					lastUI = ui;
 					if (ui === 'dialog') {
-						this.#surfaceBeforeDialog = previous;
 						this.#selectedTab.set(null);
 						const active = deepActiveElement(this.#document);
 						if (
@@ -877,6 +901,13 @@ export class IABConsentBanner {
 					this.#expandedInBanner.set(false);
 					this.#selectedTab.set(null);
 				});
+			}
+		});
+
+		// A fold or a close clears a failed load; the next open loads again.
+		effect(() => {
+			if (!(this.shouldShow() && this.expanded())) {
+				this.loadFailed.set(false);
 			}
 		});
 
@@ -940,6 +971,7 @@ export class IABConsentBanner {
 			return;
 		}
 		this.#loading = true;
+		this.loadFailed.set(false);
 		const done = this.#pendingTasks.add();
 		try {
 			const type = await this.#loadBody();
@@ -949,15 +981,10 @@ export class IABConsentBanner {
 				this.#attach(outlet, type);
 			}
 		} catch {
-			if (
-				untracked(this.isReopened) &&
-				untracked(this.#consent.activeUI) === 'dialog'
-			) {
-				this.#consent.setActiveUI(this.#surfaceBeforeDialog);
-			}
-			if (untracked(this.#expandedInBanner)) {
-				this.#expandedInBanner.set(false);
-				this.#selectedTab.set(null);
+			// A failed prefetch says nothing: the visitor has not asked for the
+			// panel yet, and opening it loads again.
+			if (untracked(this.shouldShow) && untracked(this.expanded)) {
+				this.loadFailed.set(true);
 			}
 		} finally {
 			this.#loading = false;
@@ -1143,6 +1170,22 @@ export class IABConsentBanner {
 			);
 		});
 
+		// Customize unmounts when the banner unfolds, which drops focus to
+		// `<body>`. A failed load keeps it in the banner, where Tab reaches Retry.
+		afterRenderEffect(() => {
+			if (!this.loadFailed()) {
+				return;
+			}
+			const active = deepActiveElement(this.#document);
+			if (
+				active === null ||
+				active === this.#document.body ||
+				active === this.#document.documentElement
+			) {
+				this.card()?.nativeElement.focus({ preventScroll: true });
+			}
+		});
+
 		afterRenderEffect(() => {
 			if (!this.expanded() && this.#pendingExpandFocus) {
 				this.#pendingExpandFocus = false;
@@ -1207,6 +1250,11 @@ export class IABConsentBanner {
 		if (untracked(this.#applies)) {
 			void this.#load();
 		}
+	}
+
+	/** @internal */
+	protected retryLoad(): void {
+		void this.#load();
 	}
 
 	/** @internal */

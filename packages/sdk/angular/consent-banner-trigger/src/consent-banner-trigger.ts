@@ -73,6 +73,57 @@ import { DevToolsIcon } from './dev-tools-icon';
 /** The corner the trigger sits in. */
 export type ConsentBannerTriggerPosition = CornerPosition;
 
+// The two icons live in this file: a new file under this folder would be
+// named the way content blockers filter.
+/** The trigger's fingerprint icon. Decorative. @internal */
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: {
+		'aria-hidden': 'true',
+		fill: 'none',
+		focusable: 'false',
+		stroke: 'currentColor',
+		'stroke-linecap': 'round',
+		'stroke-linejoin': 'round',
+		'stroke-width': '2',
+		viewBox: '0 0 24 24',
+	},
+	selector: 'svg[inth-fingerprint-icon]',
+	template: `<svg:path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
+		<svg:path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+		<svg:path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
+		<svg:path d="M2 12a10 10 0 0 1 18-6" />
+		<svg:path d="M2 16h.01" />
+		<svg:path d="M21.8 16c.2-2 .131-5.354 0-6" />
+		<svg:path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
+		<svg:path d="M8.65 22c.21-.66.45-1.32.57-2" />
+		<svg:path d="M9 6.8a6 6 0 0 1 9 5.2v2" />`,
+})
+class FingerprintIcon {}
+
+/** The trigger's gear icon. Decorative. @internal */
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: {
+		'aria-hidden': 'true',
+		fill: 'none',
+		focusable: 'false',
+		stroke: 'currentColor',
+		'stroke-width': '2',
+		viewBox: '0 0 24 24',
+	},
+	selector: 'svg[inth-settings-icon]',
+	template: `<svg:circle
+			cx="12"
+			cy="12"
+			r="3"
+		/>
+		<svg:path
+			d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+		/>`,
+})
+class SettingsIcon {}
+
 export type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
 
 export type ConsentBannerTriggerSize = 'sm' | 'md' | 'lg';
@@ -81,11 +132,10 @@ export type ConsentBannerTriggerSize = 'sm' | 'md' | 'lg';
  * Icon inside the trigger.
  * - `'privacy-choices'` - The choicemark (https://choicemark.org), the default
  * - `'branding'` - The c15t or INTH mark, following the branding setting
+ * - `'fingerprint'` - A fingerprint
+ * - `'settings'` - A gear
  */
-export type ConsentBannerTriggerIcon = Extract<
-	SchemaTriggerIcon,
-	'privacy-choices' | 'branding'
->;
+export type ConsentBannerTriggerIcon = SchemaTriggerIcon;
 
 /**
  * The trigger `<inth-provider>` renders when `showTrigger` is an object:
@@ -121,21 +171,29 @@ const joinStyles = function joinStyles(
 	imports: [
 		BrandMarkIcon,
 		DevToolsIcon,
+		FingerprintIcon,
 		NgTemplateOutlet,
 		Portal,
 		PrivacyChoicesIcon,
+		SettingsIcon,
 	],
 	providers: [NoStyleScope],
 	selector: 'inth-consent-banner-trigger',
 	template: `<ng-template #triggerIcon>
-			@if (icon() === 'branding') {
-				<svg
-					inth-brand-mark-icon
-					[mark]="brandMark()"
-				></svg>
-			} @else {
-				<svg inth-privacy-choices-icon></svg>
-			}
+			<ng-content>
+				@if (icon() === 'branding') {
+					<svg
+						inth-brand-mark-icon
+						[mark]="brandMark()"
+					></svg>
+				} @else if (icon() === 'fingerprint') {
+					<svg inth-fingerprint-icon></svg>
+				} @else if (icon() === 'settings') {
+					<svg inth-settings-icon></svg>
+				} @else {
+					<svg inth-privacy-choices-icon></svg>
+				}
+			</ng-content>
 		</ng-template>
 		@if (visible()) {
 			<div inthPortal>
@@ -265,7 +323,7 @@ export class ConsentBannerTrigger {
 	readonly persistPosition = input(true);
 	readonly showWhen = input<ConsentBannerTriggerVisibility>('always');
 	readonly size = input<ConsentBannerTriggerSize>('md');
-	/** Icon inside the trigger. */
+	/** Icon inside the trigger. Content between the tags replaces it. */
 	readonly icon = input<ConsentBannerTriggerIcon>('privacy-choices');
 	readonly noStyle = input<boolean | undefined>(undefined);
 	readonly rootClass = input<string | undefined>(undefined);
