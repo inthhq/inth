@@ -754,7 +754,12 @@ export default defineDocsConfig({
 							title: 'Advanced',
 						},
 						{
-							pages: ['testing', 'troubleshooting', '/guides/verify-consent'],
+							pages: [
+								'components/dev-tools',
+								'testing',
+								'troubleshooting',
+								'/guides/verify-consent',
+							],
 							slug: 'verify-and-troubleshoot',
 							title: 'Verify and troubleshoot',
 						},

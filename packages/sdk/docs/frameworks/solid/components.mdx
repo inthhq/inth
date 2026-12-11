@@ -18,8 +18,9 @@ Every `@inth/solid` component reads the consent runtime from the nearest [`InthP
 | [`ConsentBannerTrigger`](/docs/frameworks/solid/components/consent-banner-trigger) | Floating, draggable button that reopens the banner in settings. |
 | [`ConsentGate`](/docs/frameworks/solid/components/consent-gate) | Its children while a category is allowed, otherwise a placeholder. |
 | [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) | Folding IAB TCF banner and preference center, from `@inth/solid/iab`. |
+| [`ConsentDevTools`](/docs/frameworks/solid/components/dev-tools) | Development panel that shows consent state, the matched policy, scripts, and events, from `@inth/solid/devtools`. |
 
-Import every component except `IABConsentBanner` by name from `@inth/solid`:
+Import every component except `IABConsentBanner` and `ConsentDevTools` by name from `@inth/solid`:
 
 {/* example: fragment */}
 
@@ -37,6 +38,7 @@ Each component also has an entry of its own:
 | `@inth/solid/panel-trigger` | `ConsentBannerTrigger`, `ConsentBannerTriggerToolbar`, and the trigger parts |
 | `@inth/solid/consent-gate` | `ConsentGate` and its parts |
 | `@inth/solid/iab` | `IABConsentBanner`, `useHeadlessIABConsentUI` |
+| `@inth/solid/devtools` | `ConsentDevTools`, also as `DevTools`, `InthDevTools`, and the default export |
 
 ## Mount the surfaces yourself
 

@@ -12,6 +12,7 @@ export default defineConfig({
 		lib: {
 			entry: {
 				'consent-gate': 'src/consent-gate.ts',
+				devtools: 'src/devtools.ts',
 				iab: 'src/iab.ts',
 				index: 'src/index.ts',
 				'panel-trigger': 'src/panel-trigger.ts',
