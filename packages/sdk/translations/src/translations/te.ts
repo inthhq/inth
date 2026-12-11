@@ -159,6 +159,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'భాగస్వాములు',
 				partnerSingular: 'భాగస్వామి',
 				privacyPolicy: 'గోప్యతా విధానం',
+				purposeCount: 'ఉద్దేశ్యాలు: {count}',
 				purposeFallback: 'ఉద్దేశ్యం {id}',
 				purposes: 'ఉద్దేశ్యాలు',
 				requiredNotice: 'సైట్ పనిచేయడానికి అవసరం, నిలిపివేయడం సాధ్యం కాదు',

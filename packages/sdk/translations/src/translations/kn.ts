@@ -160,6 +160,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'ಪಾಲುದಾರರು',
 				partnerSingular: 'ಪಾಲುದಾರ',
 				privacyPolicy: 'ಗೌಪ್ಯತಾ ನೀತಿ',
+				purposeCount: 'ಉದ್ದೇಶಗಳು: {count}',
 				purposeFallback: 'ಉದ್ದೇಶ {id}',
 				purposes: 'ಉದ್ದೇಶಗಳು',
 				requiredNotice: 'ಸೈಟ್ ಕಾರ್ಯನಿರ್ವಹಣೆಗೆ ಅಗತ್ಯ, ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ',

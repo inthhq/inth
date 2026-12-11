@@ -161,11 +161,15 @@ export const translations: CompleteTranslations = {
 				noVendorsFound:
 					'Níor aimsíodh aon soláthróir a mheaitseálann "{searchTerm}"',
 				nonCookieAccess: 'Rochtain neamh-fhianán',
+				partnerPlural: 'comhpháirtí',
+				partnerSingular: 'comhpháirtí',
 				privacyPolicy: 'Beartas príobháideachta',
+				purposeCount: '{count} cuspóir',
 				purposeFallback: 'Cuspóir {id}',
 				purposes: 'Cuspóirí',
 				requiredNotice:
 					"Riachtanach d'fheidhmiúlacht an tsuímh, ní féidir é a dhíchumasú",
+				retainedDays: 'Coinneáil: {days}l',
 				retention: 'Coinneáil: {days}l',
 				search: 'Cuardaigh soláthróirí...',
 				showingCount: '{filtered} as {total} soláthróir',

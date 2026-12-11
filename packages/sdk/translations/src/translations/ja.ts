@@ -165,6 +165,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: '社のパートナー',
 				partnerSingular: '社のパートナー',
 				privacyPolicy: 'プライバシーポリシー',
+				purposeCount: '目的 {count}件',
 				purposeFallback: '目的 {id}',
 				purposes: '目的',
 				requiredNotice: 'サイトの機能に必要なため、無効にできません',

@@ -164,6 +164,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'שותּפֿים',
 				partnerSingular: 'שותּף',
 				privacyPolicy: 'פּריװאַטקײט־כּללים',
+				purposeCount: 'צװעקן: {count}',
 				purposeFallback: 'צװעק {id}',
 				purposes: 'צװעקן',
 				requiredNotice:

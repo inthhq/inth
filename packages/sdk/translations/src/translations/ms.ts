@@ -163,6 +163,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'rakan kongsi',
 				partnerSingular: 'rakan kongsi',
 				privacyPolicy: 'Dasar Privasi',
+				purposeCount: '{count} tujuan',
 				purposeFallback: 'Tujuan {id}',
 				purposes: 'Tujuan',
 				requiredNotice:

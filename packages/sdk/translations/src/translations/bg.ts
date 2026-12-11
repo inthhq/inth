@@ -158,11 +158,15 @@ export const translations: CompleteTranslations = {
 				maxAge: 'Максимална давност: {days} д',
 				noVendorsFound: 'Няма доставчици, които отговарят на „{searchTerm}“',
 				nonCookieAccess: 'Достъп без бисквитки',
+				partnerPlural: 'партньора',
+				partnerSingular: 'партньор',
 				privacyPolicy: 'Политика за поверителност',
+				purposeCount: '{count} цели',
 				purposeFallback: 'Цел {id}',
 				purposes: 'Цели',
 				requiredNotice:
 					'Необходимо за функционалността на сайта, не може да бъде деактивирано',
+				retainedDays: 'Съхранение: {days} д',
 				retention: 'Съхранение: {days} д',
 				search: 'Търсене на доставчици...',
 				showingCount:

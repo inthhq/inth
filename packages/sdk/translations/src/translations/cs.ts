@@ -162,10 +162,14 @@ export const translations: CompleteTranslations = {
 				noVendorsFound:
 					'Nebyli nalezeni žádní partneři odpovídající „{searchTerm}“',
 				nonCookieAccess: 'Přístup bez cookies',
+				partnerPlural: 'partnerů',
+				partnerSingular: 'partner',
 				privacyPolicy: 'Zásady ochrany osobních údajů',
+				purposeCount: 'Účely: {count}',
 				purposeFallback: 'Účel {id}',
 				purposes: 'Účely',
 				requiredNotice: 'Vyžadováno pro funkčnost webu, nelze zakázat',
+				retainedDays: 'Uchovávání: {days} d',
 				retention: 'Uchovávání: {days} d',
 				search: 'Hledat partnery...',
 				showingCount:

@@ -159,6 +159,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'অংশীদার',
 				partnerSingular: 'অংশীদার',
 				privacyPolicy: 'গোপনীয়তা নীতি',
+				purposeCount: '{count}টি উদ্দেশ্য',
 				purposeFallback: 'উদ্দেশ্য {id}',
 				purposes: 'উদ্দেশ্য',
 				requiredNotice: 'সাইটের কার্যকারিতার জন্য প্রয়োজনীয়, বন্ধ করা যায় না',

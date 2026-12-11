@@ -162,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'iş ortağı',
 				partnerSingular: 'iş ortağı',
 				privacyPolicy: 'Gizlilik Politikası',
+				purposeCount: '{count} amaç',
 				purposeFallback: 'Amaç {id}',
 				purposes: 'Amaçlar',
 				requiredNotice:

@@ -164,6 +164,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: '파트너',
 				partnerSingular: '파트너',
 				privacyPolicy: '개인정보 처리방침',
+				purposeCount: '목적 {count}개',
 				purposeFallback: '목적 {id}',
 				purposes: '목적',
 				requiredNotice: '사이트 기능에 필수적이므로 비활성화할 수 없습니다',

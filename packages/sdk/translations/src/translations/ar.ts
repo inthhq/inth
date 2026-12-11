@@ -162,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'شركاء',
 				partnerSingular: 'شريك',
 				privacyPolicy: 'سياسة الخصوصية',
+				purposeCount: '{count} من الأغراض',
 				purposeFallback: 'الغرض {id}',
 				purposes: 'الأغراض',
 				requiredNotice: 'مطلوب لتشغيل الموقع، ولا يمكن تعطيله',

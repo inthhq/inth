@@ -572,6 +572,8 @@ export interface IABPreferenceCenterTranslations {
 		dataCategoryFallback: string;
 		/** Use {count} placeholder for partner count. */
 		partnerCount?: string;
+		/** How many purposes a stack covers. Use {count} placeholder. */
+		purposeCount?: string;
 		partnerSingular?: string;
 		partnerPlural?: string;
 	};

@@ -159,11 +159,15 @@ export const translations: CompleteTranslations = {
 				noVendorsFound:
 					'Keine Anbieter gefunden, die „{searchTerm}“ entsprechen',
 				nonCookieAccess: 'Zugriff ohne Cookies',
+				partnerPlural: 'Partner',
+				partnerSingular: 'Partner',
 				privacyPolicy: 'Datenschutzerklärung',
+				purposeCount: '{count} Zwecke',
 				purposeFallback: 'Zweck {id}',
 				purposes: 'Zwecke',
 				requiredNotice:
 					'Erforderlich für die Funktionalität der Website, kann nicht deaktiviert werden',
+				retainedDays: 'Aufbewahrung: {days} Tage',
 				retention: 'Aufbewahrung: {days} Tage',
 				search: 'Anbieter suchen...',
 				showingCount: '{filtered} von {total} Anbietern',

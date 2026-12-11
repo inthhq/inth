@@ -159,11 +159,15 @@ export const translations: CompleteTranslations = {
 				noVendorsFound:
 					'Fant ingen leverandører som samsvarer med «{searchTerm}»',
 				nonCookieAccess: 'Ikke-informasjonskapsel-tilgang',
+				partnerPlural: 'partnere',
+				partnerSingular: 'partner',
 				privacyPolicy: 'Personvernerklæring',
+				purposeCount: '{count} formål',
 				purposeFallback: 'Formål {id}',
 				purposes: 'Formål',
 				requiredNotice:
 					'Påkrevd for nettstedets funksjonalitet, kan ikke deaktiveres',
+				retainedDays: 'Oppbevaring: {days}d',
 				retention: 'Oppbevaring: {days}d',
 				search: 'Søk etter leverandører...',
 				showingCount: '{filtered} av {total} leverandører',

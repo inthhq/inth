@@ -163,6 +163,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'கூட்டாளர்கள்',
 				partnerSingular: 'கூட்டாளர்',
 				privacyPolicy: 'தனியுரிமைக் கொள்கை',
+				purposeCount: 'நோக்கங்கள்: {count}',
 				purposeFallback: 'நோக்கம் {id}',
 				purposes: 'நோக்கங்கள்',
 				requiredNotice: 'தளம் செயல்படத் தேவையானது, முடக்க முடியாது',

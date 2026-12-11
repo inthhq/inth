@@ -158,11 +158,15 @@ export const translations: CompleteTranslations = {
 				noVendorsFound:
 					'Keng Ubidder fonnt, déi mat „{searchTerm}“ iwwereneestëmmen',
 				nonCookieAccess: 'Net-Cookie-Zougang',
+				partnerPlural: 'Partner',
+				partnerSingular: 'Partner',
 				privacyPolicy: 'Dateschutzrichtlinn',
+				purposeCount: '{count} Zwecker',
 				purposeFallback: 'Zweck {id}',
 				purposes: 'Zwecker',
 				requiredNotice:
 					'Erfuerderlech fir d’Funktionalitéit vum Site, kann net desaktivéiert ginn',
+				retainedDays: 'Bewaaren: {days}d',
 				retention: 'Bewaaren: {days}d',
 				search: 'Ubidder sichen...',
 				showingCount: '{filtered} vun {total} Ubidder',

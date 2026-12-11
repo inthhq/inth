@@ -163,6 +163,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'партнёров',
 				partnerSingular: 'партнёр',
 				privacyPolicy: 'Политика конфиденциальности',
+				purposeCount: 'Цели: {count}',
 				purposeFallback: 'Цель {id}',
 				purposes: 'Цели',
 				requiredNotice: 'Необходимо для работы сайта, нельзя отключить',
