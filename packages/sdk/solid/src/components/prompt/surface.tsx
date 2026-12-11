@@ -29,6 +29,7 @@ import type {
 	SurfaceController,
 	SurfaceHost,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import {
 	panelClose,
 	panelNoticeAction,
@@ -69,10 +70,14 @@ import type { InlineLegalLinksProps } from '../parts/inline-legal-links';
 import { usePhoneLayout } from '../parts/use-phone-layout';
 import { useSurfaceSession } from '../parts/use-surface-session';
 import { ConsentTag } from '../tag';
-import { matchesSessionModels } from './models-match.model';
+import {
+	DEFAULT_BANNER_MODELS,
+	matchesSessionModels,
+} from './models-match.model';
 import { PromptPanel } from './panel';
 import { PromptCloseButton } from './prompt-close-button';
 import type { PromptSurfaceProps } from './prompt.model';
+import { removeStaticBanner } from './static-banner-handoff';
 import { PromptActionRow, PromptNoticeButton } from './surface-actions';
 import { SurfaceStyles } from './surface-styles';
 import { useLateEntry } from './use-late-entry';
@@ -84,8 +89,6 @@ import { useLateEntry } from './use-late-entry';
  * `@inth/react` and `@inth/vue`.
  */
 const CHOICE_LIMIT_MS = 5000;
-
-const DEFAULT_MODELS = ['opt-in', 'opt-out'];
 
 /** Where focus goes after a choice, as in `@inth/react`. */
 const RETURN_TARGETS = [
@@ -198,7 +201,11 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 			(live()?.settings ?? null) !== null && snapshot().activeUI === 'dialog'
 	);
 	const modelMatches = createMemo(() =>
-		matchesSessionModels(props.models ?? DEFAULT_MODELS, snapshot(), model())
+		matchesSessionModels(
+			props.models ?? DEFAULT_BANNER_MODELS,
+			snapshot(),
+			model()
+		)
 	);
 	// The banner shows from the first time a first layer is due until it is
 	// answered, and again whenever settings are asked for.
@@ -285,6 +292,18 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 	// The prompt takes no input while its choice is in flight.
 	const frozen = createMemo(() => choice() !== null);
 	const lateEntry = useLateEntry(wantsShow);
+	// This banner takes the place of the static one a build put in
+	// `index.html`. The static banner and its stylesheets leave once this
+	// one is in the page, before the browser paints again, so a visitor
+	// sees one banner throughout.
+	createEffect(
+		() => wantsShow(),
+		(shows) => {
+			if (shows) {
+				removeStaticBanner();
+			}
+		}
+	);
 
 	const allInOne = createMemo(() => layout().flow === 'all-in-one');
 	const bar = createMemo(
@@ -822,6 +841,30 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 		},
 	};
 
+	// A tap on the static banner made before the app started: the early-tap
+	// script held it, and hid the banner on a choice. The live session
+	// records it once this banner shows, at the time of the tap, so the
+	// banner never shows again; a Customize tap opens the options in place.
+	// A tap the session cannot take (another policy's banner) is dropped and
+	// the banner shows. The replay claims the script's queue, so it runs
+	// once, and never on the first paint's inert session.
+	const replayController = createMemo<SurfaceController | null>(() => {
+		const current = live();
+		return wantsShow() && current && current.session === context.session()
+			? current.controller
+			: null;
+	});
+	let stopReplay: (() => void) | undefined;
+	createEffect(
+		() => replayController(),
+		(controller) => {
+			if (controller && !stopReplay) {
+				stopReplay = replayEarlyTaps(controller, inPlaceHost);
+			}
+		}
+	);
+	onSettled(() => () => stopReplay?.());
+
 	/** A choice was pressed: hold the prompt as it stands, and open nothing after it. */
 	const hold = (): Choice => {
 		pendingOpen = false;
@@ -1195,8 +1238,10 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 							bindSurface(node);
 						}}
 						{...rootSlot()}
-						// The early-tap script records the envelope, so a tap replays
-						// only on the envelope it was made on.
+						// The early-tap script records this with each tap, so a tap
+						// replays only on the envelope it was made on. The static
+						// banner carries its policy's hash here instead, which the
+						// replay also accepts.
 						data-prompt={shownBanner()?.view.envelope.hash}
 						// The container the project config chose, as placed on a desktop.
 						data-container={current().layout?.desktop.placement}

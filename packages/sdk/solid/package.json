@@ -113,6 +113,11 @@
 			"import": "./dist/devtools.js",
 			"default": "./dist/devtools.js"
 		},
+		"./vite": {
+			"types": "./dist/source/vite.d.ts",
+			"import": "./dist/vite.js",
+			"default": "./dist/vite.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"scripts": {

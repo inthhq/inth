@@ -12,10 +12,12 @@ Add a consent banner to a Solid 2 Vite app. The browser resolves each visitor's 
   1. Check that the app uses `solid-js` 2 and `@solidjs/web` with Vite. If it uses Solid 1 or SolidStart, stop and tell me.
   2. Install `@inth/solid` and `@inth/integrations`. Read `node_modules/@inth/solid/AGENTS.md`, then follow the Solid quickstart it links to, in order. Do not guess the API from memory.
   3. Set `VITE_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL.
-  4. Create `src/consent.tsx` with `InthProvider`, `ConsentBanner`, and a footer `PrivacyChoicesLink`. Move every analytics and marketing script into `options.scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
-  5. Wrap `<App />` in `<Consent>` in `src/main.tsx` and wrap third-party iframes in `ConsentGate`.
-  6. Hooks return accessors. Call them to read, as in `useConsent('analytics')()`, and never destructure component props.
-  7. Run `vite build` and `vite preview`. In a browser, check that no vendor request fires before consent, that rejecting survives a reload, and that granting analytics from the footer link loads PostHog.
+  4. Add `consentManifest()` from `@inth/solid/vite` next to `solid()` in `vite.config.ts`. Add nothing to `.gitignore`: the plugin writes no files to the project.
+  5. Create `src/consent.tsx` with `InthProvider`, `ConsentBanner`, and a footer `PrivacyChoicesLink`. Pass no `projectUrl`: the provider reads it from the plugin. Move every analytics and marketing script into `options.scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
+  6. Wrap `<App />` in `<Consent>` in `src/main.tsx` and wrap third-party iframes in `ConsentGate`.
+  7. Hooks return accessors. Call them to read, as in `useConsent('analytics')()`, and never destructure component props.
+  8. If the app themes the banner, adds `legalLinks`, or renders its own banner, pass `consentManifest({ staticBanner: false })`.
+  9. Run `vite build` and `vite preview`. In a browser, check that no vendor request fires before consent, that rejecting survives a reload, and that granting analytics from the footer link loads PostHog.
 
   Then list the files you changed, any script still outside consent, and how you checked the requests.
 </Prompt>
@@ -40,6 +42,14 @@ VITE_INTH_PROJECT_URL=https://your-project.inth.app
 ```
 
 This URL is public. Rebuild after changing it.
+
+## Add the Vite plugin
+
+Add `consentManifest()` from `@inth/solid/vite` next to `solid()` in `vite.config.ts`:
+
+<include src="../../shared/examples/solid/vite-config.mdx" />
+
+`consentManifest()` passes your project URL to `InthProvider` and sends `/v1/consent/init` while the bundle downloads. A production build also puts the banner in `index.html`, so it shows before the app has loaded. Pass `consentManifest({ staticBanner: false })` if you theme the banner, add legal links, or render your own. See [Vite plugin](/docs/frameworks/solid/vite-plugin).
 
 ## Mount the provider
 
@@ -88,6 +98,7 @@ Test an EU policy locally with `overrides: { country: 'DE' }`, then remove it. S
 
 ## Next steps
 
+- [Vite plugin](/docs/frameworks/solid/vite-plugin): the early `/v1/consent/init` request, the banner in `index.html`, and `manifest()` builds.
 - [Scripts](/docs/frameworks/solid/scripts): more vendors, revocation cleanup, and analytics events.
 - [Customize](/docs/frameworks/solid/customize): theme tokens, layout, and copy.
 - [Components](/docs/frameworks/solid/components): every Solid component and its props.

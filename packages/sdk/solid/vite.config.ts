@@ -21,6 +21,9 @@ export default defineConfig({
 				'privacy-choices-link': 'src/privacy-choices-link.ts',
 				prompt: 'src/prompt.ts',
 				testing: 'src/testing.ts',
+				// Runs in Node while an app's Vite builds: no `solid` condition
+				// in its export, and nothing from `solid-js` in its imports.
+				vite: 'src/vite.ts',
 			},
 			formats: ['es'],
 		},

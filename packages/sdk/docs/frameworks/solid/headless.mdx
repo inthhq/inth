@@ -41,6 +41,8 @@ Render your banner inside `InthProvider`, next to a `ConsentBanner` with `showPr
 
 `showPrompt={false}` leaves the first layer to your banner. `ConsentBanner` still draws the settings when the settings link, `PrivacyChoicesLink`, or `useSetActiveUI()('dialog')` opens them. Without it, the settings link in your banner opens nothing.
 
+Pass `consentManifest({ staticBanner: false })` in `vite.config.ts` too. Otherwise a production build shows the stock banner from `index.html` until your app loads and your banner replaces it.
+
 ## Build the settings too
 
 To replace the settings as well, stage the switches with `useConsentDraft()` and record them with `save()`. See [build a preference form](/docs/frameworks/solid/hooks#build-a-preference-form).

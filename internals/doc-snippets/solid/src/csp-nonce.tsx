@@ -9,12 +9,7 @@ const nonce =
 		?.nonce || undefined;
 
 export const Consent = (props: { children: JSX.Element }) => (
-	<InthProvider
-		options={{
-			nonce,
-			projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,
-		}}
-	>
+	<InthProvider options={{ nonce }}>
 		{props.children}
 		<ConsentBanner />
 		<footer>
