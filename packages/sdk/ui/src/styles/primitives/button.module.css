@@ -330,9 +330,11 @@
 		transition: var(--_btn-hover-transition-color);
 	}
 
+	/* The outline takes the label colour, so it stays one blue in dark mode,
+	   where the primary fill is too dark to read on the surface. */
 	.button-primary-stroke {
 		background-color: var(--_btn-bg);
-		border-color: var(--_btn-primary);
+		border-color: var(--_btn-primary-text);
 		color: var(--_btn-primary-text);
 		box-shadow: var(--_btn-shadow-primary);
 	}
