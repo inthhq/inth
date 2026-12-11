@@ -353,6 +353,7 @@ export const buildSessionBanner = function buildSessionBanner(
 		renderLegalLinks({
 			...sessionLegalLinks(state, env.session, params.legalLinks, keys),
 			noStyle,
+			opensInNewTab: OPENS_IN_NEW_TAB,
 			testIdPrefix: 'consent-banner-legal-link',
 		});
 	const barKeys =

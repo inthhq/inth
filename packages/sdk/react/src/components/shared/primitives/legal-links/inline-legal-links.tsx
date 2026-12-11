@@ -1,7 +1,13 @@
 import type { LegalLinks as LegalLinksType } from '@inth/sdk/engine';
 import type { LegalLinksTranslations } from '@inth/sdk/translations';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import styles from '@inth/sdk/ui/styles/components/legal-links';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import {
+	legalLinkNewTabCue,
+	OPENS_IN_NEW_TAB,
+	resolveLegalLinkEntries,
+} from '@inth/sdk/ui/utils';
+import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 import { useContext, useSyncExternalStore } from 'react';
 
 import { KernelContext } from '~/context';
@@ -20,19 +26,51 @@ export const useLegalLinksConfig = function useLegalLinksConfig():
 	return v3Config.legalLinks;
 };
 
-export const useLegalLinkTranslations = function useLegalLinkTranslations():
-	| Partial<LegalLinksTranslations>
-	| undefined {
+const useKernelTranslations = function useKernelTranslations() {
 	const kernel = useContext(KernelContext);
 	const serverSnapshot = useServerSnapshot(kernel);
-	const kernelTranslations = useSyncExternalStore(
+	return useSyncExternalStore(
 		kernel ? (listener) => kernel.subscribe(listener) : noopSubscribe,
 		() => kernel?.getSnapshot().translations ?? null,
 		() => serverSnapshot()?.translations ?? null
 	);
-
-	return kernelTranslations?.translations?.legalLinks;
 };
+
+export const useLegalLinkTranslations = function useLegalLinkTranslations():
+	| Partial<LegalLinksTranslations>
+	| undefined {
+	return useKernelTranslations()?.translations?.legalLinks;
+};
+
+/**
+ * `common.opensInNewTab` in the active language, which a legal link that
+ * opens in a new tab reads to screen readers after its label.
+ */
+export const useOpensInNewTab = function useOpensInNewTab(): string {
+	const common = (
+		useKernelTranslations()?.translations as
+			| { common?: { opensInNewTab?: string } }
+			| undefined
+	)?.common;
+	return common?.opensInNewTab ?? OPENS_IN_NEW_TAB;
+};
+
+/**
+ * The visually hidden " (opens in a new tab)" after a legal link's label,
+ * or nothing for a link that opens in the same tab.
+ */
+export const LegalLinkNewTabCue = ({
+	link,
+	opensInNewTab,
+	className = surfaceStyles.visuallyHidden,
+}: {
+	link: LegalLinkEntry;
+	opensInNewTab: string;
+	className?: string;
+}) =>
+	link.opensInNewTab ? (
+		<span className={className}>{legalLinkNewTabCue(link, opensInNewTab)}</span>
+	) : null;
 
 export interface InlineLegalLinksProps {
 	/**
@@ -73,6 +111,7 @@ export const InlineLegalLinks = ({
 }: InlineLegalLinksProps) => {
 	const config = useLegalLinksConfig();
 	const translations = useLegalLinkTranslations();
+	const opensInNewTab = useOpensInNewTab();
 	// Contract 2: the labels are the pack's (`link.*`).
 	const session = useSessionSurface();
 	const entries = session
@@ -103,7 +142,12 @@ export const InlineLegalLinks = ({
 						}
 					>
 						{link.label}
-						{link.separated && ','}
+						{link.separated &&
+							(link.opensInNewTab ? <span aria-hidden="true">,</span> : ',')}
+						<LegalLinkNewTabCue
+							link={link}
+							opensInNewTab={opensInNewTab}
+						/>
 					</a>
 					{link.separated && ' '}
 				</span>

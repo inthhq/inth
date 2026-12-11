@@ -7,7 +7,13 @@ import {
 } from '@angular/core';
 import type { LegalLinks } from '@inth/sdk/engine';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+// The tag sheet's class map carries `visuallyHidden` without the prompt's
+// `consent-surface` map, which loads on demand.
+import { classes as hiddenClasses } from '@inth/sdk/ui/styles/sheets/branding';
+import {
+	legalLinkNewTabCue,
+	resolveLegalLinkEntries,
+} from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
 
@@ -80,7 +86,8 @@ export const legalLinkEntries = function legalLinkEntries(
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	selector: 'span[inth-inline-legal-links]',
 	// A space before the links and after each comma, as in React's
-	// `InlineLegalLinks`.
+	// `InlineLegalLinks`. Each link's text sits in an `ng-container`: a line
+	// break beside an interpolation would render as a space inside the link.
 	template: `<ng-container>{{ ' ' }}</ng-container>
 		@for (link of entries(); track link.key) {
 			<span
@@ -92,7 +99,20 @@ export const legalLinkEntries = function legalLinkEntries(
 					[attr.data-testid]="
 						testIdPrefix() ? testIdPrefix() + '-' + link.key : null
 					"
-					>{{ link.label }}{{ link.separated ? ',' : '' }}</a
+				>
+					@if (link.opensInNewTab) {
+						<ng-container>{{ link.label }}</ng-container>
+						@if (link.separated) {
+							<span aria-hidden="true">,</span>
+						}
+						<span [attr.class]="hiddenClasses.visuallyHidden">{{
+							newTabCue(link, translations().common.opensInNewTab)
+						}}</span>
+					} @else {
+						<ng-container
+							>{{ link.label }}{{ link.separated ? ',' : '' }}</ng-container
+						>
+					}</a
 				>{{ link.separated ? ' ' : '' }}</span
 			>
 		}`,
@@ -115,6 +135,12 @@ export class InlineLegalLinks {
 	readonly #noStyle = resolveNoStyle(this.noStyle);
 
 	readonly #translations = this.#consent.copy;
+	/** @internal */
+	protected readonly translations = this.#translations;
+	/** @internal */
+	protected readonly hiddenClasses = hiddenClasses;
+	/** @internal */
+	protected readonly newTabCue = legalLinkNewTabCue;
 
 	/** @internal */
 	protected readonly entries = computed(() =>

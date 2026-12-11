@@ -9,7 +9,11 @@
 
 import type { ResolvedConsentLayout } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import { brandingTagHiddenText, getTextDirection } from '@inth/sdk/ui/utils';
+import {
+	brandingTagHiddenText,
+	getTextDirection,
+	legalLinkNewTabCue,
+} from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 
 import { SESSION_BANNER_ATTRIBUTE } from '../banner/prompt-slot.model';
@@ -112,6 +116,20 @@ const consentTag = function consentTag(model: PromptView): VElement | null {
 	);
 };
 
+/**
+ * The comma inside every legal link but the last. Before a new-tab cue it is
+ * hidden from screen readers, so the link reads "Privacy Policy (opens in a
+ * new tab)".
+ */
+const legalLinkComma = function legalLinkComma(
+	link: LegalLinkEntry
+): VElement | string | null {
+	if (!link.separated) {
+		return null;
+	}
+	return link.opensInNewTab ? h('span', { 'aria-hidden': 'true' }, ',') : ',';
+};
+
 /** The inline legal links after a description, as React's `InlineLegalLinks`. */
 const legalLinks = function legalLinks(
 	model: PromptView,
@@ -137,7 +155,15 @@ const legalLinks = function legalLinks(
 						rel: link.rel,
 						target: link.target,
 					},
-					link.separated ? `${link.label},` : link.label
+					link.label,
+					legalLinkComma(link),
+					link.opensInNewTab
+						? h(
+								'span',
+								{ class: model.classNames.surface.visuallyHidden },
+								legalLinkNewTabCue(link, model.opensInNewTab)
+							)
+						: null
 				),
 				link.separated ? ' ' : null
 			)

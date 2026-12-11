@@ -1,8 +1,12 @@
 import type { LegalLinks } from '@inth/sdk-core';
 import type { LegalLinksTranslations } from '@inth/sdk-translations';
-import { resolveLegalLinkEntries } from '@inth/sdk-ui/utils/legal-links';
+import {
+	legalLinkNewTabCue,
+	resolveLegalLinkEntries,
+} from '@inth/sdk-ui/utils/legal-links';
 
 import { classes } from '../generated/styles';
+import { classes as surfaceStyles } from '../generated/ui/surface';
 import { h } from './h';
 
 /** What {@link renderLegalLinks} needs. */
@@ -17,13 +21,20 @@ export interface LegalLinksParams {
 	testIdPrefix: string;
 	/** Ship the DOM without class names. */
 	noStyle: boolean;
+	/**
+	 * `common.opensInNewTab`, already translated, which a link that opens in a
+	 * new tab reads to screen readers after its label. English when left out.
+	 */
+	opensInNewTab?: string;
 }
 
 /**
  * Render the inline legal links a surface shows after its description.
  *
  * Matches the React banner's `InlineLegalLinks`: a space first, then each
- * link, with a comma inside every link but the last and a space after it.
+ * link, with a comma inside every link but the last and a space after it. A
+ * link that opens in a new tab hides its comma from screen readers and ends
+ * with a visually hidden span that says it opens a new tab.
  *
  * @returns A wrapper holding the links, or nothing when there are none.
  */
@@ -56,7 +67,19 @@ export const renderLegalLinks = function renderLegalLinks(
 							rel: link.rel,
 							target: link.target,
 						},
-						link.separated ? `${link.label},` : link.label
+						link.label,
+						...(link.opensInNewTab
+							? [
+									link.separated
+										? h('span', { 'aria-hidden': 'true' }, ',')
+										: null,
+									h(
+										'span',
+										{ class: surfaceStyles.visuallyHidden },
+										legalLinkNewTabCue(link, params.opensInNewTab)
+									),
+								]
+							: [link.separated ? ',' : null])
 					),
 					link.separated ? ' ' : null
 				)

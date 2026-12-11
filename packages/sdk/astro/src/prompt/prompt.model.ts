@@ -87,6 +87,11 @@ export interface PromptView {
 	};
 	links: LegalLinkEntry[];
 	barLinks: LegalLinkEntry[];
+	/**
+	 * `common.opensInNewTab`, which a legal link that opens in a new tab
+	 * reads to screen readers after its label. English when left out.
+	 */
+	opensInNewTab?: string;
 	bundle: RightsBundle;
 	gpc: boolean;
 	noStyle: boolean;

@@ -10,6 +10,7 @@ import { useTranslations } from '../../component-hooks/use-translations';
 import { useSessionSurface } from '../../hooks';
 import { useSlotProps } from '../../hooks/use-slot-props';
 import { useUIConfig } from '../../use-ui-config';
+import { LegalLinkTail } from '../link';
 
 /** Props for {@link InlineLegalLinks}. */
 export interface InlineLegalLinksProps {
@@ -94,7 +95,11 @@ export const InlineLegalLinks: Component<InlineLegalLinksProps> = (props) => {
 								}
 							>
 								{entry().label}
-								{entry().separated ? ',' : ''}
+								<LegalLinkTail
+									entry={entry()}
+									separated={entry().separated}
+									opensInNewTab={translations().common.opensInNewTab}
+								/>
 							</a>
 							{entry().separated ? ' ' : ''}
 						</span>

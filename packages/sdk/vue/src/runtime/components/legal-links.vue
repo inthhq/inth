@@ -46,7 +46,8 @@ const entries = computed(() =>
 			><ConsentLink
 				:context="context"
 				:link="entry.key"
-				>{{ entry.label }}{{ entry.separated ? ',' : '' }}</ConsentLink
+				:separated="entry.separated"
+				>{{ entry.label }}</ConsentLink
 			>{{ entry.separated ? ' ' : '' }}</span
 		></span
 	>

@@ -70,6 +70,7 @@
 	} from '@inth/sdk/ui/primitives/surface';
 	import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
+	import { legalLinkNewTabCue } from '@inth/sdk/ui/utils';
 	import { untrack } from 'svelte';
 
 	import {
@@ -535,7 +536,12 @@
 				? 'consent-dialog-legal-link-cookiePolicy'
 				: 'consent-dialog-legal-link-privacyPolicy'}
 		>
-			{legal.label}
+			{legal.label}{#if legal.opensInNewTab}<span class={styles.visuallyHidden}
+					>{legalLinkNewTabCue(
+						legal,
+						consent.state.copy.common.opensInNewTab
+					)}</span
+				>{/if}
 		</a>
 	{:else}
 		<span></span>
