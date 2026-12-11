@@ -8,6 +8,7 @@
  */
 
 import { appendPartScript } from '../init/part-file';
+import { partIntegrity } from '../init/part-integrity';
 import { partSrc, retrySrc } from '../init/part-src';
 import { version as packageVersion } from '../version';
 import type { SessionUILoader } from './mount-client-session-ui';
@@ -57,7 +58,8 @@ export const loadSessionFile = function loadSessionFile(params: {
 	const load = async (): Promise<SessionUIFile> => {
 		const element = await appendPartScript(
 			retrySrc(params.src, failures),
-			params.nonce
+			params.nonce,
+			partIntegrity('session')
 		);
 		element?.remove();
 		pending = undefined;

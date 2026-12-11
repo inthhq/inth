@@ -130,11 +130,14 @@ These files are classic scripts, so every retry is a new request in every
 browser. Inth never reloads the page to recover, because a reload would
 discard what the visitor typed into your page.
 
-**Fix.** If every request fails, serve `inth.session.js` next to
-`inth.js`, or set `data-session-src`; see
+**Fix.** If every request fails, serve the unmodified release copy of
+`inth.session.js` next to `inth.js`, or set `data-session-src`; see
 [load the files from your own server](/docs/frameworks/html/attributes-and-api#how-inthjs-loads-the-stock-ui).
-Allow the files in `script-src` under CSP. A server or CDN that rejects
-unknown query parameters must accept `v` and `inth-retry`.
+Companion files are checked with SHA-384 Subresource Integrity (`crossorigin="anonymous"`),
+so cross-origin hosts must return `Access-Control-Allow-Origin` headers and must
+not rewrite or re-minify the file bytes. Allow the files in `script-src` under
+CSP. A server or CDN that rejects unknown query parameters must accept `v` and
+`inth-retry`.
 
 ## More help
 
