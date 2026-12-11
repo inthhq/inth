@@ -59,7 +59,7 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
 		'</button>' +
 		'@if (status(); as status) {<output data-testid="privacy-choices-link-status">{{ status }}</output>}' +
 		'}' +
-		'@if (notice(); as notice) {<a [attr.class]="rootClass() ?? null" [attr.href]="noticeHref()" data-inth-carrier="noticeAtCollection" [attr.data-inth-control]="notice.id" [attr.data-testid]="noticeTestId()" [inthSessionBind]="notice.id" [inthSessionCarrier]="\'noticeAtCollection\'" [inthSessionLabel]="notice" (click)="pressNotice($event)"></a>}' +
+		'@if (notice(); as notice) {<a [attr.class]="rootClass() ?? null" [attr.href]="noticeHref()" data-inth-carrier="noticeAtCollection" [attr.data-inth-control]="notice.id" [attr.data-testid]="noticeTestId()" [inthSessionBind]="notice.id" [inthSessionCarrier]="\'noticeAtCollection\'" [inthSessionLabel]="notice" [inthSessionLabelText]="noticeLabel()" (click)="pressNotice($event)"></a>}' +
 		'@if (signal(); as signal) {<output [inthSessionBind]="signal.id" [inthSessionLabel]="signal" [attr.data-inth-control]="signal.id" data-testid="consent-control-signal-status"></output>}',
 })
 export class PrivacyChoicesLink {
@@ -141,6 +141,19 @@ export class PrivacyChoicesLink {
 	protected readonly notice = computed(
 		() => this.#session.state().persistent.noticeAtCollection ?? null
 	);
+
+	/**
+	 * The notice link's label: a slot the pack sent empty reads as the
+	 * notice's title, as the first paint reads it.
+	 *
+	 * @internal
+	 */
+	protected readonly noticeLabel = computed(() => {
+		const notice = this.notice();
+		return notice
+			? this.#session.state().text.persistentLinkLabelOf(notice)
+			: null;
+	});
 
 	/** @internal */
 	protected readonly noticeHref = computed(() =>

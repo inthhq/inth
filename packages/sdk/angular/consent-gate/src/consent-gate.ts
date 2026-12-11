@@ -167,15 +167,22 @@ export class ConsentGate {
 	protected readonly allowed = computed(() => {
 		const category = this.category();
 		const vendor = this.vendor();
-		if (this.#session.envelope() !== null) {
-			return vendor === undefined
-				? this.#session.has(category)
-				: this.#session.has({ service: vendor });
-		}
-		return (
+		// The kernel's grant stands while the session catches up: a banner tap
+		// the page applied before the engine is in the kernel's snapshot before
+		// the session records it. Reading only the session then would close the
+		// gate for a moment and load its content again.
+		if (
 			this.#consent.has(category) &&
 			(vendor === undefined || this.#consent.isVendorAllowed(vendor))
-		);
+		) {
+			return true;
+		}
+		if (this.#session.envelope() === null) {
+			return false;
+		}
+		return vendor === undefined
+			? this.#session.has(category)
+			: this.#session.has({ service: vendor });
 	});
 
 	readonly #translations = this.#consent.copy;
@@ -315,6 +322,13 @@ export class ConsentGate {
 	constructor() {
 		const destroyRef = inject(DestroyRef);
 		const view = inject(DOCUMENT).defaultView;
+		// Tells the kernel the page uses this category, as a script or an
+		// iframe that names one does.
+		effect(() => {
+			const kernel = this.#consent.kernel();
+			const category = this.category();
+			untracked(() => kernel.set.registerConsentCategories([category]));
+		});
 		effect(() => {
 			if (this.ready() && !this.allowed() && !this.placeholderTemplate()) {
 				this.#styles.ensure(

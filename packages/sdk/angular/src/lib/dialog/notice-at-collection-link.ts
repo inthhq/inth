@@ -28,7 +28,7 @@ import { SessionBinding } from '../shared/session-binding';
 	selector: 'inth-notice-at-collection-link',
 	template:
 		'@if (notice(); as notice) {' +
-		'<a [attr.class]="rootClass() ?? null" [attr.href]="resolvedHref()" data-inth-carrier="noticeAtCollection" [attr.data-inth-control]="notice.id" [attr.data-testid]="testId()" [inthSessionBind]="notice.id" [inthSessionCarrier]="\'noticeAtCollection\'" [inthSessionLabel]="notice" (click)="press($event)"></a>' +
+		'<a [attr.class]="rootClass() ?? null" [attr.href]="resolvedHref()" data-inth-carrier="noticeAtCollection" [attr.data-inth-control]="notice.id" [attr.data-testid]="testId()" [inthSessionBind]="notice.id" [inthSessionCarrier]="\'noticeAtCollection\'" [inthSessionLabel]="notice" [inthSessionLabelText]="label()" (click)="press($event)"></a>' +
 		'}',
 })
 export class NoticeAtCollectionLink {
@@ -45,6 +45,19 @@ export class NoticeAtCollectionLink {
 	protected readonly notice = computed(
 		() => this.#session.state().persistent.noticeAtCollection ?? null
 	);
+
+	/**
+	 * The link's label: a slot the pack sent empty reads as the notice's
+	 * title, as the first paint reads it.
+	 *
+	 * @internal
+	 */
+	protected readonly label = computed(() => {
+		const notice = this.notice();
+		return notice
+			? this.#session.state().text.persistentLinkLabelOf(notice)
+			: null;
+	});
 
 	/** @internal */
 	protected readonly resolvedHref = computed(() =>
