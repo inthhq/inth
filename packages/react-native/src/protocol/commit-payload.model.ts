@@ -402,6 +402,7 @@ export const PRESS_FAILURE_REASONS = [
 	'needs-self',
 	'policy-pending',
 	'step-expired',
+	'queue-write-failed',
 ] as const;
 
 /** One of {@link PRESS_FAILURE_REASONS}. */
@@ -411,9 +412,12 @@ export type PressFailureReason = (typeof PRESS_FAILURE_REASONS)[number];
  * Every reason the JavaScript session refuses a press with. `signal-active`
  * is its own: lifting an opt-out while the browser sends a signal that holds
  * it. The native cores read no browser signal, so it is not one of
- * {@link PRESS_FAILURE_REASONS}.
+ * {@link PRESS_FAILURE_REASONS}. Only the Android session can return
+ * `queue-write-failed` while confirming a durable native write.
  */
-export type SessionPressFailureReason = PressFailureReason | 'signal-active';
+export type SessionPressFailureReason =
+	| Exclude<PressFailureReason, 'queue-write-failed'>
+	| 'signal-active';
 
 /** The outcome of a contract-2 press, save, dismissal or acknowledgement. */
 export type PressResult =
