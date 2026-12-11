@@ -190,7 +190,13 @@ const collectLegalEntries = (
 	slots: Map<string, string>,
 	configured: LegalLinks | undefined,
 	barCollapsed: boolean
-): { key: string; href: string; label: string }[] => {
+): {
+	key: string;
+	href: string;
+	label: string;
+	target: string;
+	rel: string | undefined;
+}[] => {
 	const remote = init.envelopeInputs?.legalLinks;
 	const candidates = [
 		{
@@ -199,6 +205,7 @@ const collectLegalEntries = (
 			key: 'privacyPolicy',
 			label:
 				configured?.privacyPolicy?.label ?? slots.get('link.privacy-policy'),
+			link: configured?.privacyPolicy,
 		},
 		...(barCollapsed
 			? []
@@ -210,6 +217,7 @@ const collectLegalEntries = (
 						label:
 							configured?.cookiePolicy?.label ??
 							slots.get('link.cookie-policy'),
+						link: configured?.cookiePolicy,
 					},
 				]),
 	];
@@ -217,11 +225,20 @@ const collectLegalEntries = (
 		.filter((entry): entry is typeof entry & { href: string } =>
 			Boolean(entry.href)
 		)
-		.map((entry) => ({
-			href: entry.href,
-			key: entry.key,
-			label: entry.label ?? entry.fallback,
-		}));
+		.map((entry) => {
+			// As `resolveLegalLinkEntries` in `@inth/sdk-ui`: a new tab unless
+			// the link sets `_self`, and `noopener noreferrer` only for a new tab.
+			const target = entry.link?.target || '_blank';
+			return {
+				href: entry.href,
+				key: entry.key,
+				label: entry.label ?? entry.fallback,
+				rel:
+					entry.link?.rel ||
+					(target === '_blank' ? 'noopener noreferrer' : undefined),
+				target,
+			};
+		});
 };
 
 const buildLegalLinks = function buildLegalLinks(
@@ -250,8 +267,8 @@ const buildLegalLinks = function buildLegalLinks(
 							class: classes.legalLinks.legalLink,
 							'data-testid': `consent-banner-legal-link-${entry.key}`,
 							href: entry.href,
-							rel: 'noopener noreferrer',
-							target: '_blank',
+							rel: entry.rel,
+							target: entry.target,
 						},
 						separated ? `${entry.label},` : entry.label
 					),
