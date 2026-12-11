@@ -15,6 +15,8 @@ export interface ConsentOptOutIconProps {
 	 * @defaultValue true
 	 */
 	sized?: boolean;
+	/** Inline styles for the `svg`. */
+	style?: JSX.CSSProperties;
 }
 
 const ICON_HEIGHT = 14;
@@ -33,6 +35,7 @@ export const ConsentOptOutIcon: Component<ConsentOptOutIconProps> = (props) => {
 		<svg
 			aria-hidden="true"
 			class={props.class}
+			style={props.style}
 			// Solid's types leave out `focusable`, which keeps old Edge from
 			// putting the icon in the Tab order.
 			ref={(node) => node.setAttribute('focusable', 'false')}
