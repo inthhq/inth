@@ -35,6 +35,7 @@ import {
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
+import { legalLinkNewTabCue } from '@inth/sdk/ui/utils';
 import {
 	envelopePanel,
 	panelVendorSheet,
@@ -262,8 +263,13 @@ interface ShownSheet {
 					[attr.target]="legal.target"
 					[attr.rel]="legal.rel ?? null"
 					data-testid="consent-dialog-legal-link-privacyPolicy"
-					>{{ legal.label }}</a
-				>
+					><ng-container>{{ legal.label }}</ng-container>
+					@if (legal.opensInNewTab) {
+						<span [attr.class]="styles.visuallyHidden">{{
+							newTabCue(legal, translations().common.opensInNewTab)
+						}}</span>
+					}
+				</a>
 			} @else {
 				<span></span>
 			}
@@ -286,8 +292,13 @@ interface ShownSheet {
 					[attr.target]="legal.target"
 					[attr.rel]="legal.rel ?? null"
 					data-testid="consent-dialog-legal-link-cookiePolicy"
-					>{{ legal.label }}</a
-				>
+					><ng-container>{{ legal.label }}</ng-container>
+					@if (legal.opensInNewTab) {
+						<span [attr.class]="styles.visuallyHidden">{{
+							newTabCue(legal, translations().common.opensInNewTab)
+						}}</span>
+					}
+				</a>
 			} @else {
 				<span></span>
 			}
@@ -421,6 +432,10 @@ export class ConsentDialogBody {
 
 	/** @internal */
 	protected readonly styles = styles;
+	/** @internal */
+	protected readonly newTabCue = legalLinkNewTabCue;
+	/** @internal */
+	protected readonly translations = this.#consent.copy;
 	/** @internal */
 	protected readonly prefix = uniqueId('inth-dialog');
 

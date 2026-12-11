@@ -57,9 +57,9 @@ export const ConsentLegalLinks: Component<ConsentLegalLinksProps> = (props) => {
 							<ConsentLink
 								context={props.context}
 								link={entry().key}
+								separated={entry().separated}
 							>
 								{entry().label}
-								{entry().separated ? ',' : ''}
 							</ConsentLink>
 							{entry().separated ? ' ' : ''}
 						</span>

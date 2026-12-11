@@ -40,7 +40,11 @@ import { usePhoneLayout } from '~/components/parts/use-phone-layout';
 import { useSurfaceSession } from '~/components/parts/use-surface-session';
 import { useComposedRefs } from '~/components/shared/libs/compose-refs';
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
-import { useLegalLinksConfig } from '~/components/shared/primitives/legal-links/inline-legal-links';
+import {
+	LegalLinkNewTabCue,
+	useLegalLinksConfig,
+	useOpensInNewTab,
+} from '~/components/shared/primitives/legal-links/inline-legal-links';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { CloseIcon } from '~/components/shared/ui/close-icon';
 import { useSessionSurface } from '~/context/session-surface-context';
@@ -556,6 +560,7 @@ const DialogContent = ({
 	const reducedMotion = useReducedMotion() || disableAnimation === true;
 	const sheetsReady = useSurfaceSheetsReady(DIALOG_SHEETS, noStyle);
 	const legalLinks = useLegalLinksConfig();
+	const opensInNewTab = useOpensInNewTab();
 	const [cue, showCue] = useSavedCue();
 	const id = useId().replace(/:/gu, '');
 	const prefix = `inth-dialog-${id}`;
@@ -853,6 +858,11 @@ const DialogContent = ({
 			}
 		>
 			{legal.label}
+			<LegalLinkNewTabCue
+				link={legal}
+				opensInNewTab={opensInNewTab}
+				className={styles.visuallyHidden}
+			/>
 		</a>
 	) : (
 		<span />

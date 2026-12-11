@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import type { ConsentLegalLinkKey } from '@inth/sdk/schema/config';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import legalStyles from '@inth/sdk/ui/styles/components/legal-links';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import {
+	legalLinkNewTabCue,
+	resolveLegalLinkEntries,
+} from '@inth/sdk/ui/utils';
 
+import '@inth/sdk/ui/styles/components/consent-surface.css';
 import '@inth/sdk/ui/styles/components/legal-links.css';
 import { computed } from 'vue';
 
@@ -15,6 +20,11 @@ const props = defineProps<{
 	/** Overrides the config's URL for this link. */
 	href?: string;
 	link: ConsentLegalLinkKey;
+	/**
+	 * Draw a comma after the label, inside the link, as in a list of links.
+	 * Before a new-tab cue it is hidden from screen readers, which hear the cue.
+	 */
+	separated?: boolean;
 }>();
 
 const config = useConsentConfig();
@@ -51,6 +61,15 @@ const testId = computed(() => {
 		:data-testid="testId"
 		:class="legalStyles.legalLink"
 	>
-		<slot>{{ entry.label }}</slot>
+		<slot>{{ entry.label }}</slot
+		><template v-if="entry.opensInNewTab"
+			><span
+				v-if="separated"
+				aria-hidden="true"
+				>,</span
+			><span :class="surfaceStyles.visuallyHidden">{{
+				legalLinkNewTabCue(entry, translations.common.opensInNewTab)
+			}}</span></template
+		><template v-else-if="separated">,</template>
 	</a>
 </template>

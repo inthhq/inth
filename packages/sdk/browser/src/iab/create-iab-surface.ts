@@ -623,6 +623,7 @@ export const createIABSurface = (
 				labels: all.legalLinks,
 				legalLinks: ctx.legalLinks,
 				noStyle,
+				opensInNewTab: all.common.opensInNewTab,
 				testIdPrefix: 'iab-consent-banner-legal-link',
 			})
 		);

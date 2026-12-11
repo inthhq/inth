@@ -515,6 +515,9 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 		},
 		links: links.card,
 		noStyle,
+		opensInNewTab:
+			(defaultTranslationConfig.translations.en as TranslationBundle).common
+				?.opensInNewTab ?? OPENS_IN_NEW_TAB,
 		parts,
 		presentation,
 		// No contract-1 model: the early-tap script records the envelope's

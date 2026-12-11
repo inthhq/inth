@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { LegalLinks as LegalLinksType } from '@inth/sdk/engine';
+	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+	import { legalLinkNewTabCue } from '@inth/sdk/ui/utils';
 
 	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
@@ -17,6 +19,7 @@
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
+	const opensInNewTab = $derived(consent.state.copy.common.opensInNewTab);
 
 	const linkClassName = $derived(
 		theme.noStyle ? undefined : legalLinkStyles.legalLink || undefined
@@ -48,7 +51,11 @@
 					class={linkClassName}
 					data-testid={testIdPrefix ? `${testIdPrefix}-${link.key}` : undefined}
 				>
-					{link.label}{link.separated ? ',' : ''}
+					{link.label}{#if link.opensInNewTab}{#if link.separated}<span
+								aria-hidden="true">,</span
+							>{/if}<span class={surfaceStyles.visuallyHidden}
+							>{legalLinkNewTabCue(link, opensInNewTab)}</span
+						>{:else}{link.separated ? ',' : ''}{/if}
 				</a>
 				{#if link.separated}
 					{' '}

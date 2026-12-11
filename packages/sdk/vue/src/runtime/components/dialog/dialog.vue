@@ -22,7 +22,10 @@ import {
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 
 import '@inth/sdk/ui/styles/components/consent-dialog.css';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import {
+	legalLinkNewTabCue,
+	resolveLegalLinkEntries,
+} from '@inth/sdk/ui/utils';
 import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
 import { prefersReducedMotion } from '@inth/sdk/ui/utils/reduced-motion';
 import {
@@ -42,6 +45,7 @@ import {
 	useConsentSnapshot,
 } from '../../composables/use-consent-kernel';
 import { useMounted } from '../../composables/use-mounted';
+import { useSurfaceTranslations } from '../../composables/use-surface-translations';
 import { useSessionRefs } from '../../session-adapter';
 import { useSessionSurface } from '../../session-surface';
 import { slotAttrs } from '../../utils/slot-attrs';
@@ -78,6 +82,7 @@ const props = withDefaults(
 const kernel = useConsentKernel();
 const snapshot = useConsentSnapshot();
 const config = useConsentConfig();
+const translations = useSurfaceTranslations();
 const sessionSurface = useSessionSurface();
 const refs = useSessionRefs();
 const textDirection = computed(() => sessionSurface.value?.text.dir ?? 'ltr');
@@ -622,7 +627,14 @@ const SessionFooter = () => {
 								? 'consent-dialog-legal-link-cookiePolicy'
 								: 'consent-dialog-legal-link-privacyPolicy'
 						"
-						>{{ legal.label }}</a
+						>{{ legal.label
+						}}<span
+							v-if="legal.opensInNewTab"
+							:class="styles.visuallyHidden"
+							>{{
+								legalLinkNewTabCue(legal, translations.common.opensInNewTab)
+							}}</span
+						></a
 					>
 					<span v-else />
 					<div

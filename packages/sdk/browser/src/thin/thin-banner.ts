@@ -270,7 +270,15 @@ const buildLegalLinks = function buildLegalLinks(
 							rel: entry.rel,
 							target: entry.target,
 						},
-						separated ? `${entry.label},` : entry.label
+						entry.label,
+						// Every thin-banner link opens a new tab: say so to
+						// screen readers, and keep the comma out of the name.
+						separated ? el('span', { 'aria-hidden': 'true' }, ',') : null,
+						el(
+							'span',
+							{ class: classes.surface.visuallyHidden },
+							' (opens in a new tab)'
+						)
 					),
 					separated ? ' ' : null
 				);

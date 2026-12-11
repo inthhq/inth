@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import type { ConsentLegalLinkKey } from '@inth/sdk/schema/config';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import legalStyles from '@inth/sdk/ui/styles/components/legal-links';
 
+import '@inth/sdk/ui/styles/components/consent-surface.css';
 import '@inth/sdk/ui/styles/components/legal-links.css';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import {
+	legalLinkNewTabCue,
+	resolveLegalLinkEntries,
+} from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 import { computed } from 'vue';
 
@@ -57,7 +62,16 @@ const entries = computed(
 					slotAttrs(config.components?.link?.banner, legalStyles.legalLink)
 				"
 				:data-testid="`consent-banner-legal-link-${entry.key}`"
-				>{{ entry.label }}{{ entry.separated ? ',' : '' }}</a
+				>{{ entry.label
+				}}<template v-if="entry.opensInNewTab"
+					><span
+						v-if="entry.separated"
+						aria-hidden="true"
+						>,</span
+					><span :class="surfaceStyles.visuallyHidden">{{
+						legalLinkNewTabCue(entry, translations.common.opensInNewTab)
+					}}</span></template
+				><template v-else>{{ entry.separated ? ',' : '' }}</template></a
 			>{{ entry.separated ? ' ' : '' }}</span
 		></span
 	>

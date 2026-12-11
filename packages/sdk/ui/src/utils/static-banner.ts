@@ -33,6 +33,7 @@ import { projectFirstPaint } from './envelope-controller';
 import type { FirstPaintInput, SurfaceState } from './envelope-controller';
 import { panelClose } from './envelope-primitives';
 import type { SurfaceAction } from './envelope-surface';
+import { legalLinkNewTabCue } from './legal-links';
 import { equalWeight, sessionLegalLinkEntries } from './surface-parts';
 import { getTextDirection } from './text-direction';
 
@@ -200,17 +201,29 @@ const renderLegalLinksHtml = (
 	if (entries.length === 0) {
 		return '';
 	}
+	const { opensInNewTab } = securedByFor(state.text.language);
 	const links = entries
-		.map(
-			(entry) =>
-				`<span><a${attrs({
-					class: classNames.legalLinks.legalLink,
-					'data-testid': `consent-banner-legal-link-${entry.key}`,
-					href: entry.href,
-					rel: entry.rel,
-					target: entry.target,
-				})}>${escapeHtml(entry.label)}${entry.separated ? ',' : ''}</a>${entry.separated ? ' ' : ''}</span>`
-		)
+		.map((entry) => {
+			// A new-tab link keeps its comma out of its name and says it
+			// opens a new tab to screen readers.
+			let comma = '';
+			if (entry.separated) {
+				comma = entry.opensInNewTab ? '<span aria-hidden="true">,</span>' : ',';
+			}
+			const cue = entry.opensInNewTab
+				? `<span${attrs({ class: classNames.surface.visuallyHidden })}>${escapeHtml(
+						legalLinkNewTabCue(entry, opensInNewTab)
+					)}</span>`
+				: '';
+			const tail = `${comma}${cue}`;
+			return `<span><a${attrs({
+				class: classNames.legalLinks.legalLink,
+				'data-testid': `consent-banner-legal-link-${entry.key}`,
+				href: entry.href,
+				rel: entry.rel,
+				target: entry.target,
+			})}>${escapeHtml(entry.label)}${tail}</a>${entry.separated ? ' ' : ''}</span>`;
+		})
 		.join('');
 	return `<span> ${links}</span>`;
 };
