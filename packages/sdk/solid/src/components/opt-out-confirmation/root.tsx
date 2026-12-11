@@ -35,6 +35,8 @@ import { useTheme } from '../../hooks/use-theme';
 import { useTranslationLanguage } from '../../hooks/use-translation-language';
 import { createFocusTrap } from '../../primitives/create-focus-trap';
 import { applyRef } from '../../primitives/dom-props';
+import { SurfaceStyles } from '../prompt/surface-styles';
+import { WIDGET_SHEETS } from '../widget-sheets';
 import { OptOutConfirmationOverlay } from './overlay';
 
 /** Props for {@link OptOutConfirmationRoot}. */
@@ -228,6 +230,10 @@ export const OptOutConfirmationRoot: Component<OptOutConfirmationRootProps> = (
 			<Portal mount={document.body}>
 				<LocalThemeContext value={localTheme}>
 					<Show when={isOpen()}>
+						<SurfaceStyles
+							sheets={WIDGET_SHEETS}
+							noStyle={options().noStyle}
+						/>
 						<Show when={props.overlay !== false}>
 							{ownOverlay() ?? <OptOutConfirmationOverlay open={isOpen()} />}
 						</Show>
