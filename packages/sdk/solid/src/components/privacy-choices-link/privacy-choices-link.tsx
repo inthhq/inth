@@ -1,4 +1,6 @@
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+import * as partsSheet from '@inth/sdk/ui/styles/sheets/parts';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import type { JSX } from '@solidjs/web';
@@ -13,6 +15,8 @@ import { ConsentOptOutIcon } from '../opt-out-icon';
 import { ChoiceButton } from '../parts/choice-button';
 import type { ChoiceButtonProps } from '../parts/choice-button';
 import { ConsentPrivacyChoicesIcon } from '../privacy-choices-icon';
+import { SurfaceStyles } from '../prompt/surface-styles';
+import type { SurfaceStyleSheet } from '../prompt/surface-styles';
 import { NoticeAtCollectionLink } from './notice-at-collection-link';
 import {
 	sessionPrivacyChoicesLink,
@@ -20,19 +24,12 @@ import {
 } from './privacy-choices-link.model';
 
 /**
- * How each icon sits beside the label. The legal-links sheet has the same
- * rules, but only the banner, the widget and the dialog load it: a footer
- * link on a page with none of them has no stylesheet, and its icon would
- * rest on the text's baseline, touching the label.
+ * The theme tokens and the legal-link rules that size each icon, centre it
+ * on the label and space it from the label. Only the widget, the
+ * confirmations and the IAB banner render them, so a footer link on a page
+ * with none of those renders them itself.
  */
-const CHOICEMARK_STYLE: JSX.CSSProperties = {
-	'margin-inline-end': '0.25em',
-	'vertical-align': 'middle',
-};
-const OPT_OUT_ICON_STYLE: JSX.CSSProperties = {
-	'margin-inline-start': '0.25em',
-	'vertical-align': 'middle',
-};
+const LINK_SHEETS: readonly SurfaceStyleSheet[] = [tokensSheet, partsSheet];
 
 /** Props for {@link PrivacyChoicesLink}. */
 export type PrivacyChoicesLinkProps = Omit<
@@ -105,6 +102,10 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 			<Show when={link()}>
 				{(shown) => (
 					<>
+						<SurfaceStyles
+							noStyle={theme().noStyle}
+							sheets={LINK_SHEETS}
+						/>
 						<ChoiceButton
 							action="open-consent-dialog"
 							noStyle={props.noStyle ?? true}
@@ -123,7 +124,6 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 									}
 									data-testid="privacy-choices-icon"
 									height={theme().noStyle ? undefined : 18}
-									style={theme().noStyle ? undefined : CHOICEMARK_STYLE}
 									width={theme().noStyle ? undefined : 18}
 								/>
 							</Show>
@@ -134,7 +134,6 @@ export const PrivacyChoicesLink: Component<PrivacyChoicesLinkProps> = (
 										theme().noStyle ? undefined : legalLinkStyles.optOutIcon
 									}
 									sized={!theme().noStyle}
-									style={theme().noStyle ? undefined : OPT_OUT_ICON_STYLE}
 								/>
 							</Show>
 						</ChoiceButton>
