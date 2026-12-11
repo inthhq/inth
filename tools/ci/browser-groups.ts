@@ -92,6 +92,7 @@ export const browserGroups = (
         )
         .map(([id]) => id);
   const starters = (everything ? all : selected)
+    .filter((workspace) => workspace.scripts.includes("start"))
     .map(
       (workspace) => starterDirectory.exec(workspace.directory)?.groups?.target
     )

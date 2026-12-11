@@ -1,0 +1,18 @@
+{
+	"$schema": "https://turborepo.dev/schema.v2.json",
+	"extends": ["//"],
+	"tasks": {
+		"check-types": {
+			"dependsOn": ["^build"],
+			"env": ["PUBLIC_INTH_PROJECT_URL"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/examples/sveltekit/**",
+				"!$TURBO_ROOT$/examples/sveltekit/node_modules/**",
+				"!$TURBO_ROOT$/examples/sveltekit/.svelte-kit/**",
+				"!$TURBO_ROOT$/examples/sveltekit/build/**"
+			],
+			"outputs": []
+		}
+	}
+}
