@@ -12,16 +12,18 @@ Because the browser contacts Google before a choice in `'always'` mode, set `loa
 
 ## How categories map to Google consent types
 
-| Inth category | Google consent types |
-| --- | --- |
-| `necessary` | `security_storage` |
-| `functionality` | `functionality_storage` |
-| `analytics` | `analytics_storage` |
-| `marketing` | `ad_storage`, `ad_user_data`, `ad_personalization` |
-| `experience` | `personalization_storage` |
+<section id="mapping">
+  | Inth category | Google consent types |
+  | --- | --- |
+  | `necessary` | `security_storage` |
+  | `functionality` | `functionality_storage` |
+  | `analytics` | `analytics_storage` |
+  | `marketing` | `ad_storage`, `ad_user_data`, `ad_personalization` |
+  | `experience` | `personalization_storage` |
 
-Each Google type is `granted` when its category is allowed and `denied` otherwise. If a visitor switches the helper's vendor off, every optional type is sent as `denied`. The `consentMapping` option replaces the full table, so include every category you want signaled.
+  Each Google type is `granted` when its category is allowed and `denied` otherwise. If a visitor switches the helper's vendor off, every optional type is sent as `denied`. The `consentMapping` option replaces the full table, so include every category you want signaled.
 
-Under an `opt-out` policy, the `default` command can grant types before the visitor chooses. That reflects an effective permission, not a recorded choice.
+  Under an `opt-out` policy, the `default` command can grant types before the visitor chooses. That reflects an effective permission, not a recorded choice.
 
-Swift, Android, and React Native use the same table with no custom override. Pending policies deny every optional type. [Firebase Analytics](/docs/integrations/firebase-analytics) sends four of these types: `analytics_storage`, `ad_storage`, `ad_user_data`, and `ad_personalization`. Swift exposes the mapping as `GoogleConsentMode` and `GoogleConsentType` in `InthApple`, Android in `com.inth.android.integrations`, and React Native as `resolveGoogleConsentMode` in `@inth/react-native/integrations`.
+  Swift, Android, and React Native use the same table with no custom override. Pending policies deny every optional type. [Firebase Analytics](/docs/integrations/firebase-analytics) sends four of these types: `analytics_storage`, `ad_storage`, `ad_user_data`, and `ad_personalization`. Swift exposes the mapping as `GoogleConsentMode` and `GoogleConsentType` in `InthApple`, Android in `com.inth.android.integrations`, and React Native as `resolveGoogleConsentMode` in `@inth/react-native/integrations`.
+</section>
