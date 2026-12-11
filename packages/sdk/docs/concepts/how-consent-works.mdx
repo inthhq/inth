@@ -72,7 +72,7 @@ When a visitor clicks Accept, Reject, Save, or an opt-out link, Inth runs five s
 1. Updates `effectivePermissions` and closes `ConsentBanner` in the same click so gated scripts, embeds, and network rules react right away.
 2. Writes the record to `inth` in `localStorage` and a compact SSR cookie (max 1,024 bytes).
 3. Appends the command to `inth-outbox-v2` and posts batches to `POST /v1/consent/commands` with `keepalive: true` (up to 20 commands, 32 KiB). Grants, refusals, withdrawals, notices, opt-outs, signals, and lifts all use `/v1/consent/commands`.
-4. Applies confirmed `state` and receipts from the response; failed or interrupted sends replay on the next page load or reconnect.
+4. Applies confirmed `state` and receipts from the response; the SDK checks for pending sends on page load and reconnect. A failed send waits until its retry delay expires, even across a reload.
 5. Reloads the page if a previously allowed category or vendor was revoked (waiting up to 1 second for in-flight commands). Set `reloadOnConsentRevoked: false` to handle cleanup yourself.
 
 When a visitor signs in with `user: { externalId, identityToken }`, Inth loads verified known-person state from `POST /v1/consent/state`. Account-held opt-outs apply across devices and lift only via an explicit opt-in while signed in.

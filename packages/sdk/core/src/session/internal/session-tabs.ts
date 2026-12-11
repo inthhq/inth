@@ -771,9 +771,12 @@ const listenForOtherTabs = function listenForOtherTabs(
 	const onPageHide = () => core.outbox.retire();
 	target.addEventListener('storage', onStorage);
 	target.addEventListener('pagehide', onPageHide);
+	const onOnline = () => core.hooks.autoFlush(core);
+	target.addEventListener('online', onOnline);
 	core.unlisten = () => {
 		target.removeEventListener?.('storage', onStorage);
 		target.removeEventListener?.('pagehide', onPageHide);
+		target.removeEventListener?.('online', onOnline);
 	};
 };
 
