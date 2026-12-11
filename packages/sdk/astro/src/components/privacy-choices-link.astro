@@ -53,8 +53,10 @@ if (primaryRight === undefined) {
 }
 const rightLabel =
 	state && primaryRight ? state.text.persistentLinkLabel(primaryRight) : '';
-const label =
-	rightLabel || (state ? (state.text.uiOf('link.privacy-choices')?.text ?? '') : '');
+const fallbackSlot = rights.length || state?.rightEntries.length
+	? 'link.privacy-choices'
+	: 'settingsLink.label';
+const label = rightLabel || state?.text.uiOf(fallbackSlot)?.text || '';
 // Named after a right: a click presses it, even before the engine attaches.
 const rightControl = shows && rightLabel && primaryRight ? primaryRight.id : undefined;
 // The choicemark leads the label outside California; California's opt-out
