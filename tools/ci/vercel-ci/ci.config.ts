@@ -179,6 +179,7 @@ const STARTERS_INPUTS = [
   "!examples/native/**",
   "internals/fixtures/acceptance/**",
   "internals/svelte-compat/**",
+  "!internals/svelte-compat/kit-3-5-tsrs/**",
   "internals/angular-compat/**",
   ...COMMON_BROWSER_SCRIPTS,
   "!**/node_modules/**",
