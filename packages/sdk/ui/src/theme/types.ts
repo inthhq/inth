@@ -69,9 +69,9 @@ export interface ColorTokens {
 	 */
 	primaryHover?: string;
 	/**
-	 * Primary-coloured text and links on a surface. Follows `primary` when
-	 * omitted. Set it separately when `primary` is too dark or too light to
-	 * read as text on `surface`, as a dark theme's button colour often is.
+	 * Primary-coloured text and links on a surface. When omitted, it follows
+	 * `primary`, made darker or lighter in the same hue where `primary` would
+	 * read below 4.5:1 on `surface`. Set it to choose that colour yourself.
 	 */
 	primaryText?: string;
 	/**
@@ -292,7 +292,7 @@ export interface ThemeCSSVariables {
 	'--inth-primary'?: string;
 	/** `colors.primaryHover` (default: `colors.primary` mixed with 10% black) */
 	'--inth-primary-hover'?: string;
-	/** `colors.primaryText` (default: `colors.primary`; `#8ab4ff` in dark mode) */
+	/** `colors.primaryText` (default: `colors.primary`, adjusted to 4.5:1 on `colors.surface`; `#8ab4ff` in dark mode) */
 	'--inth-primary-text'?: string;
 	/** `colors.primaryTint` (default: `colors.primary` mixed into `colors.surface`, 10% light and 18% dark, always opaque) */
 	'--inth-primary-tint'?: string;

@@ -603,14 +603,15 @@ const rgbToHex = (color: RGBColor): string =>
 	`#${toHexByte(color.r)}${toHexByte(color.g)}${toHexByte(color.b)}`;
 
 /**
- * Keeps `color`'s hue and raises its HSL lightness in 1% steps until its
+ * Keeps `color`'s hue and moves its HSL lightness away from `background` in
+ * 1% steps, darker on a light surface and lighter on a dark one, until its
  * contrast against `background` reaches `minRatio` (default 4.5:1 for AA
  * normal text). Returns `color` unchanged when it already passes or when
- * either color cannot be parsed.
+ * either color cannot be parsed, such as a `var()` or `color-mix()`.
  *
  * @internal
  */
-export const ensureReadableOnDark = function ensureReadableOnDark(
+export const ensureReadableTextColor = function ensureReadableTextColor(
 	color: string,
 	background: string,
 	minRatio = 4.5
@@ -624,14 +625,17 @@ export const ensureReadableOnDark = function ensureReadableOnDark(
 	if (getContrastRatio(rgbLuminance(fg), bgLum) >= minRatio) {
 		return color;
 	}
+	// Black reads better than white on a light surface, so go darker there.
+	const direction =
+		getContrastRatio(0, bgLum) >= getContrastRatio(1, bgLum) ? -1 : 1;
 	const [h, s, l] = rgbToHsl(fg);
 	for (let step = 1; step <= 100; step += 1) {
-		const nextL = Math.min(1, l + step / 100);
+		const nextL = clamp(l + (direction * step) / 100);
 		const candidate = hslToRgb(h, s, nextL);
 		if (getContrastRatio(rgbLuminance(candidate), bgLum) >= minRatio) {
 			return rgbToHex(candidate);
 		}
-		if (nextL >= 1) {
+		if (nextL <= 0 || nextL >= 1) {
 			break;
 		}
 	}
@@ -684,6 +688,12 @@ export const getContrastColor = function getContrastColor(
 		? dark
 		: light;
 };
+
+/** The stock surfaces, for measuring a theme's text when it sets none. */
+const STOCK_SURFACE = {
+	dark: defaultDarkColors.surface,
+	light: defaultTheme.colors.surface ?? 'hsl(0, 0%, 100%)',
+} as const;
 
 type ThemeCSSVariableResolver = (
 	theme: Theme,
@@ -752,7 +762,17 @@ const themeCSSVariableResolvers: Record<
 	},
 	// The tokens below fall back to the ones they derive from, so a theme
 	// written before they existed still reads as one palette.
-	'primary-text': (_theme, colors) => colors?.primaryText ?? colors?.primary,
+	// A brand `primary` can be too light (or, in dark mode, too dark) to read
+	// as text on the surface, so the derived text keeps its hue and moves
+	// its lightness until it reaches 4.5:1. The fill keeps the brand colour.
+	'primary-text': (_theme, colors, isDark) =>
+		colors?.primaryText ??
+		(colors?.primary
+			? ensureReadableTextColor(
+					colors.primary,
+					colors.surface ?? STOCK_SURFACE[isDark ? 'dark' : 'light']
+				)
+			: undefined),
 	'primary-tint': (_theme, colors, isDark) => {
 		if (colors?.primaryTint) {
 			return colors.primaryTint;
@@ -984,7 +1004,9 @@ export const generateDefaultThemeCSS = function generateDefaultThemeCSS(
 export const defaultThemeReferences = {
 	colors: {
 		primaryHover: PRIMARY_HOVER_REFERENCE,
-		primaryText: 'var(--inth-primary)',
+		// A light policy palette whose button fails 4.5:1 as text sets
+		// `--_p-primary-text`; otherwise the text follows the primary.
+		primaryText: 'var(--_p-primary-text, var(--inth-primary))',
 		primaryTint: PRIMARY_TINT_REFERENCE.light,
 		switchTrackActive: 'var(--inth-primary)',
 	},
