@@ -26,6 +26,8 @@ const config: StorybookConfig = {
 		const { default: vue } = await import(pathToFileURL(vuePluginPath).href);
 
 		return mergeConfig(configLocal, {
+			// Keep the same alpha precision as the sheets rendered by the SDK.
+			build: { cssMinify: false },
 			plugins: [vue()],
 			resolve: {
 				alias: [

@@ -1,9 +1,10 @@
 # Policy conformance driver
 
-`runConformanceSuite(driver, api)` registers the same 150 checks for React,
-Next.js, Vue and Svelte. These include 48 runtime policy scenarios and 61 public
-producer/codec vectors. Solid registers one explicitly named primitives-only
-exclusion. Missing capabilities on a supported adapter fail the test.
+`runConformanceSuite(driver, api)` registers the same checks for every adapter,
+including Solid. Missing capabilities fail the test. Each framework can also
+run individual suites. For example, the Solid client tests mount the stock
+components for the accessibility and IAB UI suites. Those tests do not exercise
+the server rendering or policy scenarios below.
 
 Implement `TestDriver.createPolicySession` and `TestDriver.probePolicyContract`.
 Their framework-neutral types are exported from `@inth/conformance/driver` and
