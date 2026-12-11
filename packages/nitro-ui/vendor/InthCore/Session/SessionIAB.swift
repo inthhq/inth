@@ -395,6 +395,12 @@ enum SessionIAB {
         return (next, narrowed)
     }
 
+    struct Objections: Codable {
+        let scope: String
+        let purposes: [Int]
+        let vendors: [Int]
+    }
+
     /// Restores a stored `iab-tcf` adapter record from `state.adapters`, narrows it
     /// against the session's current gates, and re-encodes the TC string if narrowed.
     static func restoreAndNarrow(
@@ -409,7 +415,8 @@ enum SessionIAB {
         additionalConsentList: AdditionalConsentList?,
         listedAdTechProviders: Set<Int>,
         customVendors: [IABCustomVendor],
-        previous: IABCommittedConsent?
+        previous: IABCommittedConsent?,
+        savedObjections: Objections? = nil
     ) -> IABCommittedConsent? {
         guard case let .decoded(tc) = TcStringWireReader.read(record.output) else {
             return nil
@@ -424,6 +431,7 @@ enum SessionIAB {
         let storedAc = AdditionalConsent.prune(record.nativeInput, listed: listedAdTechProviders)
         let decodedAc = storedAc.flatMap(AdditionalConsent.decode)
         let sameAsPrevious = previous?.tcString == record.output
+            && previous?.subjectId == subjectId && previous?.externalId == externalId
 
         var rawChoices = IABChoices()
         rawChoices.purposeConsents = tc.purposeConsents.ids.sorted()
@@ -446,6 +454,9 @@ enum SessionIAB {
             rawChoices.customVendorConsents = previous.choices.customVendorConsents
             rawChoices.customVendorLegitimateInterests = previous.choices.customVendorLegitimateInterests
             rawChoices = rawChoices.keepingCustomVendors(customVendors)
+        } else if let savedObjections {
+            rawChoices.purposeObjections = savedObjections.purposes
+            rawChoices.vendorObjections = savedObjections.vendors
         }
 
         let narrowedResult = narrowChoices(rawChoices, gates: gates, policy: policy)
@@ -518,7 +529,7 @@ enum SessionIAB {
     }
 
     /// Whether `record` was saved under publisher restrictions other than `configuration`'s, so
-    /// ``restoreAndNarrow(record:configuration:gvl:gates:policy:subjectId:externalId:fingerprint:additionalConsentList:listedAdTechProviders:customVendors:previous:)``
+    /// ``restoreAndNarrow(record:configuration:gvl:gates:policy:subjectId:externalId:fingerprint:additionalConsentList:listedAdTechProviders:customVendors:previous:savedObjections:)``
     /// drops it and the person is asked again: the web's `restrictionsChanged`.
     static func restrictionsChanged(
         _ record: Policy.StoredAdapterRecord,
