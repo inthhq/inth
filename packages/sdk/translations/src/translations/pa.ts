@@ -142,6 +142,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google ਇਸ਼ਤਿਹਾਰ ਤਕਨੀਕ ਪ੍ਰਦਾਤਾ',
 				adTechProvidersNotice:
 					'Google ਇਹਨਾਂ ਇਸ਼ਤਿਹਾਰ ਤਕਨੀਕ ਪ੍ਰਦਾਤਿਆਂ ਨਾਲ IAB ਫ਼ਰੇਮਵਰਕ ਤੋਂ ਬਾਹਰ ਕੰਮ ਕਰਦਾ ਹੈ। ਤੁਹਾਡੀ ਸਹਿਮਤੀ ਕਿਸੇ ਪ੍ਰਦਾਤਾ ਤੱਕ ਤਾਂ ਹੀ ਪਹੁੰਚਦੀ ਹੈ ਜੇ ਤੁਸੀਂ ਉਸ ਨੂੰ ਚਾਲੂ ਕਰਦੇ ਹੋ ਅਤੇ ਨਾਲ ਹੀ ਡਿਵਾਈਸ ਉੱਤੇ ਸਟੋਰੇਜ ਅਤੇ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਇਸ਼ਤਿਹਾਰਾਂ ਦੀ ਇਜਾਜ਼ਤ ਦਿੰਦੇ ਹੋ।',
+				consentCount: '{count} ਸਹਿਮਤੀ ਨਾਲ',
 				consentFor: '{name} ਲਈ ਸਹਿਮਤੀ',
 				customVendorsHeading: 'ਕਸਟਮ ਭਾਈਵਾਲ',
 				customVendorsNotice:
@@ -153,6 +154,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'ਇਹ ਭਾਈਵਾਲ IAB ਪਾਰਦਰਸ਼ਤਾ ਅਤੇ ਸਹਿਮਤੀ ਫ਼ਰੇਮਵਰਕ (TCF) ਨਾਲ ਰਜਿਸਟਰਡ ਹਨ, ਜੋ ਸਹਿਮਤੀ ਦੇ ਪ੍ਰਬੰਧ ਲਈ ਇੱਕ ਉਦਯੋਗਿਕ ਮਿਆਰ ਹੈ',
 				legitimateInterest: 'ਜਾਇਜ਼ ਹਿੱਤ',
+				legitimateInterestCount: '{count} ਜਾਇਜ਼ ਹਿੱਤ ਉੱਤੇ',
 				maxAge: 'ਵੱਧ ਤੋਂ ਵੱਧ ਮਿਆਦ: {days} ਦਿਨ',
 				maxAgeRefreshes: '(ਨਵਿਆਈ ਜਾਂਦੀ ਹੈ)',
 				noVendorsFound: '"{searchTerm}" ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਕੋਈ ਵਿਕਰੇਤਾ ਨਹੀਂ ਮਿਲਿਆ',
@@ -168,6 +170,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'ਸੰਭਾਲਿਆ ਜਾਂਦਾ ਹੈ: {days} ਦਿਨ',
 				retention: 'ਸੰਭਾਲ ਦੀ ਮਿਆਦ: {days} ਦਿਨ',
 				search: 'ਵਿਕਰੇਤਾ ਖੋਜੋ...',
+				showMorePartners: 'ਹੋਰ ਭਾਈਵਾਲ ਦਿਖਾਓ',
 				showingCount: '{total} ਵਿੱਚੋਂ {filtered} ਵਿਕਰੇਤਾ',
 				specialFeatures: 'ਖ਼ਾਸ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ',
 				specialPurposes: 'ਖ਼ਾਸ ਮਕਸਦ',

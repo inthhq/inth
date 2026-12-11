@@ -23,6 +23,7 @@ import type {
 } from '@inth/sdk/engine';
 import {
 	formatVendorMaxAge,
+	formatVendorSubtitle,
 	isLegitimateInterestAllowed,
 	mapCustomVendor,
 	mapGvlVendor,
@@ -79,9 +80,9 @@ interface VendorRow {
 	specialPurposes: SimpleEntry[];
 	specialFeatures: SimpleEntry[];
 	features: SimpleEntry[];
-	legIntCount: number;
 	hasLegitimateInterest: boolean;
 	maxAgeText: string | null;
+	/** Consent and legitimate interest purpose counts, as React shows them. */
 	metaText: string;
 }
 
@@ -194,10 +195,6 @@ const lookup = function lookup(
 											</span>
 											<span [class]="cls(iabStyles.rowSub)">
 												{{ row.metaText }}
-												@if (row.legIntCount > 0) {
-													· {{ row.legIntCount }}
-													{{ t.vendorList.legitimateInterest }}
-												}
 											</span>
 										</span>
 									</button>
@@ -849,21 +846,18 @@ export class IABVendorList {
 				vendor.cookieRefresh,
 				t
 			);
-			const special =
-				specialPurposes.length > 0 ? `, ${specialPurposes.length} special` : '';
-			const featureCount =
-				specialFeatures.length > 0
-					? `, ${specialFeatures.length} feature${specialFeatures.length === 1 ? '' : 's'}`
-					: '';
 			return {
 				domKey: `${kind}-vendor-${String(vendor.id)}`,
 				features,
 				hasLegitimateInterest: vendor.legIntPurposes.length > 0,
 				id: String(vendor.id),
 				key,
-				legIntCount: purposes.filter((p) => p.usesLegitimateInterest).length,
 				maxAgeText,
-				metaText: `${purposes.length} purpose${purposes.length === 1 ? '' : 's'}${special}${featureCount}`,
+				metaText: formatVendorSubtitle(
+					vendor.purposes.length,
+					vendor.legIntPurposes.length,
+					t
+				),
 				purposes,
 				specialFeatures,
 				specialPurposes,

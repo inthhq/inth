@@ -138,6 +138,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'ผู้ให้บริการเทคโนโลยีโฆษณาของ Google',
 				adTechProvidersNotice:
 					'Google ทำงานร่วมกับผู้ให้บริการเทคโนโลยีโฆษณาเหล่านี้นอกกรอบของ IAB ความยินยอมของคุณจะส่งถึงผู้ให้บริการรายใดก็ต่อเมื่อคุณเปิดใช้ผู้ให้บริการรายนั้น และอนุญาตการจัดเก็บข้อมูลบนอุปกรณ์และการโฆษณาที่ปรับให้เหมาะกับคุณด้วย',
+				consentCount: 'ความยินยอม {count} รายการ',
 				consentFor: 'ความยินยอมสำหรับ {name}',
 				customVendorsHeading: 'พันธมิตรที่กำหนดเอง',
 				customVendorsNotice:
@@ -149,6 +150,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'พันธมิตรเหล่านี้ลงทะเบียนกับกรอบความโปร่งใสและความยินยอมของ IAB (TCF) ซึ่งเป็นมาตรฐานของอุตสาหกรรมสำหรับการจัดการความยินยอม',
 				legitimateInterest: 'ประโยชน์โดยชอบฯ',
+				legitimateInterestCount: 'ประโยชน์โดยชอบด้วยกฎหมาย {count} รายการ',
 				maxAge: 'อายุสูงสุด: {days} วัน',
 				maxAgeRefreshes: '(ต่ออายุได้)',
 				noVendorsFound: 'ไม่พบผู้ให้บริการที่ตรงกับ "{searchTerm}"',
@@ -164,6 +166,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'เก็บรักษา: {days} วัน',
 				retention: 'ระยะเวลาเก็บรักษา: {days} วัน',
 				search: 'ค้นหาผู้ให้บริการ...',
+				showMorePartners: 'แสดงพันธมิตรเพิ่มเติม',
 				showingCount: 'ผู้ให้บริการ {filtered} จาก {total} ราย',
 				specialFeatures: 'คุณลักษณะพิเศษ',
 				specialPurposes: 'วัตถุประสงค์พิเศษ',

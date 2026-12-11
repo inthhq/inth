@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Penyedia Teknologi Iklan Google',
 				adTechProvidersNotice:
 					'Google bekerjasama dengan penyedia teknologi iklan ini di luar rangka kerja IAB. Persetujuan anda hanya sampai kepada penyedia jika anda menghidupkannya dan juga membenarkan storan peranti serta pengiklanan yang diperibadikan.',
+				consentCount: '{count} dengan persetujuan',
 				consentFor: 'Persetujuan untuk {name}',
 				customVendorsHeading: 'Rakan Kongsi Tersuai',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Rakan kongsi ini berdaftar dengan Rangka Kerja Ketelusan & Persetujuan (TCF) IAB, iaitu piawaian industri untuk mengurus persetujuan',
 				legitimateInterest: 'Kep. Sah',
+				legitimateInterestCount: '{count} atas kepentingan sah',
 				maxAge: 'Umur Maksimum: {days} hari',
 				maxAgeRefreshes: '(diperbaharui)',
 				noVendorsFound: 'Tiada vendor yang sepadan dengan "{searchTerm}"',
@@ -171,6 +173,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Disimpan: {days} hari',
 				retention: 'Tempoh penyimpanan: {days} hari',
 				search: 'Cari vendor...',
+				showMorePartners: 'Tunjukkan lebih banyak rakan kongsi',
 				showingCount: '{filtered} daripada {total} vendor',
 				specialFeatures: 'Ciri Khas',
 				specialPurposes: 'Tujuan Khas',

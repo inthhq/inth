@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googleovi pružatelji oglasne tehnologije',
 				adTechProvidersNotice:
 					'Google surađuje s ovim pružateljima oglasne tehnologije izvan okvira IAB-a. Vaša privola dolazi do pružatelja samo ako ga uključite te ujedno dopustite pohranu informacija na vašem uređaju i personalizirane oglase.',
+				consentCount: 'privola: {count}',
 				consentFor: 'Privola za {name}',
 				customVendorsHeading: 'Prilagođeni partneri',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Ovi partneri su registrirani u IAB Transparency & Consent Framework (TCF), industrijskom standardu za upravljanje privolama',
 				legitimateInterest: 'Leg. interes',
+				legitimateInterestCount: 'legitimni interes: {count}',
 				maxAge: 'Maks. starost: {days}d',
 				noVendorsFound: 'Nema prodavača koji odgovaraju upitu „{searchTerm}”',
 				nonCookieAccess: 'Pristup bez kolačića',
@@ -169,6 +171,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Zadržavanje: {days}d',
 				retention: 'Zadržavanje: {days}d',
 				search: 'Pretraži prodavače...',
+				showMorePartners: 'Prikaži više partnera',
 				showingCount: '{filtered} od {total} prodavača',
 				specialFeatures: 'Posebne značajke',
 				specialPurposes: 'Posebne svrhe',

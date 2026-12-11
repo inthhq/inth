@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Доставчици на рекламни технологии на Google',
 				adTechProvidersNotice:
 					'Google работи с тези доставчици на рекламни технологии извън рамката на IAB. Вашето съгласие достига до даден доставчик само ако го включите и разрешите също съхраняването на информация на вашето устройство и персонализираната реклама.',
+				consentCount: '{count} със съгласие',
 				consentFor: 'Съгласие за {name}',
 				customVendorsHeading: 'Персонализирани партньори',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Тези партньори са регистрирани в IAB Transparency & Consent Framework (TCF), индустриален стандарт за управление на съгласието',
 				legitimateInterest: 'Законен интерес',
+				legitimateInterestCount: '{count} на основание законен интерес',
 				maxAge: 'Максимална давност: {days} д',
 				noVendorsFound: 'Няма доставчици, които отговарят на „{searchTerm}“',
 				nonCookieAccess: 'Достъп без бисквитки',
@@ -169,6 +171,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Съхранение: {days} д',
 				retention: 'Съхранение: {days} д',
 				search: 'Търсене на доставчици...',
+				showMorePartners: 'Показване на още партньори',
 				showingCount:
 					'{filtered} от {total, plural, one {# доставчик} other {# доставчика}}',
 				specialFeatures: 'Специални функции',

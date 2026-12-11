@@ -146,6 +146,7 @@ export const translations: CompleteTranslations = {
 					'Soláthróirí teicneolaíochta fógraíochta Google',
 				adTechProvidersNotice:
 					'Oibríonn Google leis na soláthróirí teicneolaíochta fógraíochta seo lasmuigh de chreat IAB. Ní shroicheann do thoiliú soláthraí ach amháin má chasann tú air é agus má cheadaíonn tú freisin stóráil faisnéise ar do ghléas agus fógraíocht phearsantaithe.',
+				consentCount: '{count} le toiliú',
 				consentFor: 'Toiliú do {name}',
 				customVendorsHeading: 'Comhpháirtithe saincheaptha',
 				customVendorsNotice:
@@ -157,6 +158,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Tá na comhpháirtithe seo cláraithe le Creat Trédhearcachta agus Toilithe IAB (TCF), caighdeán tionscail chun toiliú a bhainistiú',
 				legitimateInterest: 'Leas dlisteanach',
+				legitimateInterestCount: '{count} ar bhonn leasa dhlisteanaigh',
 				maxAge: 'Uasaois: {days}l',
 				noVendorsFound:
 					'Níor aimsíodh aon soláthróir a mheaitseálann "{searchTerm}"',
@@ -172,6 +174,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Coinneáil: {days}l',
 				retention: 'Coinneáil: {days}l',
 				search: 'Cuardaigh soláthróirí...',
+				showMorePartners: 'Taispeáin tuilleadh comhpháirtithe',
 				showingCount: '{filtered} as {total} soláthróir',
 				specialFeatures: 'Gnéithe speisialta',
 				specialPurposes: 'Cuspóirí speisialta',

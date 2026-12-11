@@ -145,6 +145,7 @@ export const translations: CompleteTranslations = {
 					'Google-leveranciers van advertentietechnologie',
 				adTechProvidersNotice:
 					'Google werkt buiten het IAB-framework samen met deze leveranciers van advertentietechnologie. Uw toestemming bereikt een leverancier alleen als u deze inschakelt en ook het opslaan van informatie op uw apparaat en gepersonaliseerde advertenties toestaat.',
+				consentCount: '{count} met toestemming',
 				consentFor: 'Toestemming voor {name}',
 				customVendorsHeading: 'Aangepaste partners',
 				customVendorsNotice:
@@ -156,6 +157,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Deze partners zijn geregistreerd bij het IAB Transparency & Consent Framework (TCF), een industriestandaard voor het beheren van toestemming',
 				legitimateInterest: 'Gerechtv. belang',
+				legitimateInterestCount: '{count} op basis van gerechtvaardigd belang',
 				maxAge: 'Max. leeftijd: {days}d',
 				noVendorsFound: 'Geen leveranciers gevonden voor "{searchTerm}"',
 				nonCookieAccess: 'Toegang zonder cookies',
@@ -170,6 +172,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Bewaartermijn: {days}d',
 				retention: 'Bewaartermijn: {days}d',
 				search: 'Zoek leveranciers...',
+				showMorePartners: 'Meer partners tonen',
 				showingCount: '{filtered} van {total} leveranciers',
 				specialFeatures: 'Speciale functies',
 				specialPurposes: 'Speciale doeleinden',

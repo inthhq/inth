@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google விளம்பரத் தொழில்நுட்ப வழங்குநர்கள்',
 				adTechProvidersNotice:
 					'IAB கட்டமைப்புக்கு வெளியே Google இந்த விளம்பரத் தொழில்நுட்ப வழங்குநர்களுடன் இணைந்து செயல்படுகிறது. நீங்கள் ஒரு வழங்குநரை இயக்கி, சாதனச் சேமிப்பையும் தனிப்பயனாக்கப்பட்ட விளம்பரங்களையும் அனுமதித்தால் மட்டுமே உங்கள் ஒப்புதல் அந்த வழங்குநரைச் சென்றடையும்.',
+				consentCount: 'ஒப்புதல்: {count}',
 				consentFor: '{name} க்கான ஒப்புதல்',
 				customVendorsHeading: 'தனிப்பயன் கூட்டாளர்கள்',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'இந்தக் கூட்டாளர்கள், ஒப்புதலை நிர்வகிப்பதற்கான தொழில்துறைத் தரநிலையான IAB வெளிப்படைத்தன்மை மற்றும் ஒப்புதல் கட்டமைப்பில் (TCF) பதிவு செய்யப்பட்டுள்ளனர்',
 				legitimateInterest: 'நியாயமான நலன்',
+				legitimateInterestCount: 'நியாயமான நலன்: {count}',
 				maxAge: 'அதிகபட்சக் காலம் (நாட்கள்): {days}',
 				maxAgeRefreshes: '(புதுப்பிக்கப்படும்)',
 				noVendorsFound: '"{searchTerm}" உடன் பொருந்தும் விற்பனையாளர்கள் எவரும் இல்லை',
@@ -170,6 +172,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'தக்கவைக்கப்படும் காலம் (நாட்கள்): {days}',
 				retention: 'தக்கவைப்புக் காலம் (நாட்கள்): {days}',
 				search: 'விற்பனையாளர்களைத் தேடுங்கள்...',
+				showMorePartners: 'மேலும் கூட்டாளர்களைக் காட்டு',
 				showingCount: 'விற்பனையாளர்கள்: {filtered}/{total}',
 				specialFeatures: 'சிறப்பு அம்சங்கள்',
 				specialPurposes: 'சிறப்பு நோக்கங்கள்',

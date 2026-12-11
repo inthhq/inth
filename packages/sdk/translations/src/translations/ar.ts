@@ -143,6 +143,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'مزوّدو تقنيات الإعلان لدى Google',
 				adTechProvidersNotice:
 					'تتعامل Google مع مزوّدي تقنيات الإعلان هؤلاء خارج إطار IAB. ولا تصل موافقتك إلى أي مزوّد إلا إذا فعّلته وسمحت أيضًا بالتخزين على الجهاز والإعلانات المخصّصة.',
+				consentCount: '{count} بناءً على الموافقة',
 				consentFor: 'الموافقة على {name}',
 				customVendorsHeading: 'الشركاء المخصّصون',
 				customVendorsNotice:
@@ -154,6 +155,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'هؤلاء الشركاء مسجّلون في إطار الشفافية والموافقة (TCF) التابع لـ IAB، وهو معيار معتمد في القطاع لإدارة الموافقة',
 				legitimateInterest: 'مصلحة مشروعة',
+				legitimateInterestCount: '{count} على أساس المصلحة المشروعة',
 				maxAge: 'المدة القصوى (بالأيام): {days}',
 				maxAgeRefreshes: '(تتجدد)',
 				noVendorsFound: 'لا يوجد مورّدون يطابقون "{searchTerm}"',
@@ -169,6 +171,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'مدة الاحتفاظ (بالأيام): {days}',
 				retention: 'مدة الاحتفاظ (بالأيام): {days}',
 				search: 'البحث عن المورّدين...',
+				showMorePartners: 'عرض المزيد من الشركاء',
 				showingCount: 'المورّدون المعروضون: {filtered} من {total}',
 				specialFeatures: 'الميزات الخاصة',
 				specialPurposes: 'الأغراض الخاصة',

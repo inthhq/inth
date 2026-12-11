@@ -2,6 +2,7 @@
 import type { AdTechProvider } from '@inth/sdk/engine';
 import {
 	formatVendorMaxAge,
+	formatVendorSubtitle,
 	isLegitimateInterestAllowed,
 	mapCustomVendor,
 	mapGvlVendor,
@@ -206,6 +207,16 @@ const vendorMaxAge = function vendorMaxAge(vendor: HeadlessIABProcessedVendor) {
 	);
 };
 
+const vendorSubtitle = function vendorSubtitle(
+	vendor: HeadlessIABProcessedVendor
+) {
+	return formatVendorSubtitle(
+		vendor.purposes.length,
+		vendor.legIntPurposes.length,
+		iabT.value.preferenceCenter.vendorList
+	);
+};
+
 // After the render that filters the list to the selected vendor's row.
 watch(
 	() => props.selectedVendorId,
@@ -332,11 +343,7 @@ watch(
 							<span :class="iabStyles.rowMeta">
 								<span :class="iabStyles.rowTitle">{{ vendor.name }}</span>
 								<span :class="iabStyles.rowSub">
-									{{ vendor.purposes.length }} consent{{
-										vendor.usesLegitimateInterest
-											? ` · ${vendor.legIntPurposes.length} LI`
-											: ''
-									}}
+									{{ vendorSubtitle(vendor) }}
 								</span>
 							</span>
 						</button>
@@ -565,11 +572,7 @@ watch(
 									</span>
 								</span>
 								<span :class="iabStyles.rowSub">
-									{{ vendor.purposes.length }} consent{{
-										vendor.usesLegitimateInterest
-											? ` · ${vendor.legIntPurposes.length} LI`
-											: ''
-									}}
+									{{ vendorSubtitle(vendor) }}
 								</span>
 							</span>
 						</button>

@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google کے اشتہاری ٹیکنالوجی فراہم کنندگان',
 				adTechProvidersNotice:
 					'Google ان اشتہاری ٹیکنالوجی فراہم کنندگان کے ساتھ IAB فریم ورک سے باہر کام کرتا ہے۔ آپ کی رضامندی کسی فراہم کنندہ تک صرف اسی صورت میں پہنچتی ہے جب آپ اسے آن کریں اور ساتھ ہی آلے پر ذخیرہ کاری اور ذاتی نوعیت کے اشتہارات کی اجازت بھی دیں۔',
+				consentCount: '{count} رضامندی کی بنیاد پر',
 				consentFor: '{name} کے لیے رضامندی',
 				customVendorsHeading: 'حسبِ ضرورت شراکت دار',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'یہ شراکت دار IAB شفافیت و رضامندی فریم ورک (TCF) کے ساتھ رجسٹرڈ ہیں، جو رضامندی کے انتظام کا صنعتی معیار ہے',
 				legitimateInterest: 'جائز مفاد',
+				legitimateInterestCount: '{count} جائز مفاد پر',
 				maxAge: 'زیادہ سے زیادہ مدت: {days} دن',
 				maxAgeRefreshes: '(تجدید ہوتی ہے)',
 				noVendorsFound: '"{searchTerm}" سے مماثل کوئی وینڈر نہیں ملا',
@@ -171,6 +173,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'محفوظ رکھا جاتا ہے: {days} دن',
 				retention: 'محفوظ رکھنے کی مدت: {days} دن',
 				search: 'وینڈرز تلاش کریں...',
+				showMorePartners: 'مزید شراکت دار دکھائیں',
 				showingCount: 'وینڈرز: کل {total}، دکھائے گئے {filtered}',
 				specialFeatures: 'خاص خصوصیات',
 				specialPurposes: 'خصوصی مقاصد',

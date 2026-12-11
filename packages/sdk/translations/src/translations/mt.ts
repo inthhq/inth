@@ -145,6 +145,7 @@ export const translations: CompleteTranslations = {
 					'Fornituri tat-Teknoloġija tar-Reklamar ta’ Google',
 				adTechProvidersNotice:
 					'Google jaħdem ma’ dawn il-fornituri tat-teknoloġija tar-reklamar barra mill-qafas tal-IAB. Il-kunsens tiegħek jasal għand fornitur biss jekk tixgħelu u tippermetti wkoll il-ħżin ta’ informazzjoni fuq l-apparat tiegħek u r-reklamar personalizzat.',
+				consentCount: 'kunsens: {count}',
 				consentFor: 'Kunsens għal {name}',
 				customVendorsHeading: 'Sħab Personalizzati',
 				customVendorsNotice:
@@ -156,6 +157,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Dawn is-sħab huma reġistrati mal-IAB Transparency & Consent Framework (TCF), standard tal-industrija għall-immaniġġjar tal-kunsens',
 				legitimateInterest: 'Int. Leġittimu',
+				legitimateInterestCount: 'interess leġittimu: {count}',
 				maxAge: 'Età Massima: {days}j',
 				noVendorsFound: 'Ma nstab l-ebda bejjiegħ li jaqbel ma’ "{searchTerm}"',
 				nonCookieAccess: 'Aċċess Mhux tal-Cookie',
@@ -170,6 +172,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Żamma: {days}j',
 				retention: 'Żamma: {days}j',
 				search: 'Fittex bejjiegħa...',
+				showMorePartners: 'Uri aktar sħab',
 				showingCount: 'Qed jintwerew {filtered} minn {total} bejjiegħ',
 				specialFeatures: 'Karatteristiċi Speċjali',
 				specialPurposes: 'Għanijiet Speċjali',

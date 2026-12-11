@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google reklāmas tehnoloģiju nodrošinātāji',
 				adTechProvidersNotice:
 					'Google sadarbojas ar šiem reklāmas tehnoloģiju nodrošinātājiem ārpus IAB ietvara. Jūsu piekrišana sasniedz nodrošinātāju tikai tad, ja jūs to ieslēdzat un arī atļaujat informācijas uzglabāšanu jūsu ierīcē un personalizētu reklāmu.',
+				consentCount: 'piekrišana: {count}',
 				consentFor: 'Piekrišana: {name}',
 				customVendorsHeading: 'Pielāgoti partneri',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Šie partneri ir reģistrēti IAB Transparency & Consent Framework (TCF) — nozares standartā piekrišanas pārvaldībai',
 				legitimateInterest: 'Leģ. intereses',
+				legitimateInterestCount: 'leģitīmās intereses: {count}',
 				maxAge: 'Maks. vecums: {days}d',
 				noVendorsFound:
 					'Netika atrasts neviens piegādātājs, kas atbilst “{searchTerm}”',
@@ -169,6 +171,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Saglabāšana: {days}d',
 				retention: 'Saglabāšana: {days}d',
 				search: 'Meklēt piegādātājus...',
+				showMorePartners: 'Rādīt vairāk partneru',
 				showingCount: 'Rāda {filtered} no {total} piegādātājiem',
 				specialFeatures: 'Īpašās funkcijas',
 				specialPurposes: 'Īpašie mērķi',
