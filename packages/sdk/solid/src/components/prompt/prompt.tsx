@@ -4,7 +4,7 @@
  * layer is owed or settings are asked for, and keeps it mounted after, so
  * the page announcement and the focus return outlive the prompt.
  */
-import type { Model, PresentationAction } from '@inth/sdk/engine';
+import type { Model } from '@inth/sdk/engine';
 import {
 	hasOptOutConfirmationHost,
 	isOptOutConfirmationOpen,
@@ -32,27 +32,6 @@ import { DrawerSurface } from './drawer';
 import { PillSurface } from './pill';
 import type { PromptContainer, PromptSurfaceOptions } from './prompt.model';
 import { BannerSurface } from './strip';
-
-/**
- * Identifiers for the available buttons in the consent banner.
- * @public
- */
-export type ConsentBannerButton =
-	| 'reject'
-	| 'accept'
-	| 'customize'
-	| 'dismiss'
-	| 'save';
-
-/**
- * Structure for defining the layout of buttons in the consent banner.
- * Supports nesting for grouping buttons.
- * @public
- */
-export type ConsentBannerLayout = (
-	| ConsentBannerButton
-	| ConsentBannerButton[]
-)[];
 
 /**
  * Props for configuring and customizing the ConsentBanner component.
@@ -87,14 +66,6 @@ export interface ConsentBannerProps {
 	legalLinks?: InlineLegalLinksProps['links'];
 
 	/**
-	 * Defines the order and grouping of the buttons. Actions the policy
-	 * does not allow are dropped, and required ones restored.
-	 *
-	 * @defaultValue ['customize', ['reject', 'accept']]
-	 */
-	layout?: ConsentBannerLayout;
-
-	/**
 	 * Which consent models this banner responds to.
 	 * @default ['opt-in', 'opt-out']
 	 */
@@ -126,8 +97,6 @@ const CONTAINERS: Record<
 	drawer: DrawerSurface,
 	pill: PillSurface,
 };
-
-const EMPTY_GROUPS: readonly (readonly PresentationAction[])[] = [];
 
 const ConsentBannerContent: Component<ConsentBannerProps> = (props) => {
 	const context = useConsentContext();
@@ -188,7 +157,6 @@ const ConsentBannerContent: Component<ConsentBannerProps> = (props) => {
 					<Dynamic
 						component={CONTAINERS[resolved().desktop.type]}
 						container={resolved()}
-						actionGroups={surface()?.first?.actionGroups ?? EMPTY_GROUPS}
 						noStyle={config().noStyle}
 						disableAnimation={config().disableAnimation}
 						legalLinks={props.legalLinks}

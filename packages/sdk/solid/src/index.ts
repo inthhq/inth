@@ -108,8 +108,6 @@ export {
 } from './components/privacy-choices-link';
 export {
 	ConsentBanner,
-	type ConsentBannerButton,
-	type ConsentBannerLayout,
 	type ConsentBannerProps,
 } from './components/prompt/prompt';
 export { ConsentActions, type ConsentActionsProps } from './components/actions';

@@ -7,8 +7,6 @@
 // oxlint-disable oxc/no-barrel-file -- The public component entry.
 export {
 	ConsentBanner,
-	type ConsentBannerButton,
-	type ConsentBannerLayout,
 	type ConsentBannerProps,
 } from './components/prompt/prompt';
 export {

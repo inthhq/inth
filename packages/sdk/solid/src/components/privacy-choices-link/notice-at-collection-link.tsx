@@ -7,6 +7,7 @@ import type { Component } from 'solid-js';
 import { useSessionSurface } from '../../hooks';
 import { callHandler } from '../../primitives/dom-props';
 import { useSessionRefs } from '../../session/element-refs';
+import { useLockedControl } from '../../session/parts';
 import { useUIConfig } from '../../use-ui-config';
 
 /** Props for {@link NoticeAtCollectionLink}. */
@@ -37,7 +38,8 @@ export const NoticeAtCollectionLink: Component<NoticeAtCollectionLinkProps> = (
 		)
 	);
 	const noticeRef = refs.carrier('noticeAtCollection', () => notice()?.id);
-	const rest = omit(props, 'href', 'onClick');
+	const name = useLockedControl(surface, () => notice() ?? undefined, props);
+	const rest = omit(props, 'aria-label', 'aria-labelledby', 'href', 'onClick');
 
 	const label = createMemo(() => {
 		const current = surface();
@@ -63,6 +65,8 @@ export const NoticeAtCollectionLink: Component<NoticeAtCollectionLinkProps> = (
 			{(control) => (
 				<a
 					{...rest}
+					aria-label={name.label()}
+					aria-labelledby={name.labelledBy()}
 					ref={noticeRef}
 					data-inth-carrier="noticeAtCollection"
 					data-inth-control={control().id}

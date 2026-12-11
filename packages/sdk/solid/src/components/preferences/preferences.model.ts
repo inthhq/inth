@@ -1,7 +1,5 @@
 import type { JSX } from '@solidjs/web';
 
-import type { InlineLegalLinksProps } from '../parts/inline-legal-links';
-
 /** Props for `ConsentWidget.Root`. */
 export interface ConsentWidgetRootProps {
 	children?: JSX.Element;
@@ -28,13 +26,4 @@ export interface ConsentWidgetRootProps {
 }
 
 /** Props for `ConsentWidget`. */
-export interface ConsentWidgetProps extends Omit<
-	ConsentWidgetRootProps,
-	'children'
-> {
-	/**
-	 * Which legal links the widget shows: `undefined` for every link the
-	 * provider configures, `null` for none, or the keys to show.
-	 */
-	legalLinks?: InlineLegalLinksProps['links'];
-}
+export type ConsentWidgetProps = Omit<ConsentWidgetRootProps, 'children'>;
