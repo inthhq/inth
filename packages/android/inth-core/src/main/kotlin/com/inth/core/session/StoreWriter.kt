@@ -17,7 +17,7 @@ internal class StoreWriter(private val store: KeyValueStore?) {
 	private val confirmed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
 	/** True when [key] now holds [value] as far as the store can tell. */
-	fun write(key: String, value: String?): Boolean {
+	fun write(key: String, value: String?, requireDurable: Boolean = false): Boolean {
 		val s = store ?: return true
 		return try {
 			when {
@@ -25,7 +25,7 @@ internal class StoreWriter(private val store: KeyValueStore?) {
 					confirmed.add(key)
 					true
 				}
-				key in confirmed -> false
+				requireDurable || key in confirmed -> false
 				else -> {
 					s.write(key, value)
 					s.read(key) == value

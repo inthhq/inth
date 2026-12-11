@@ -1572,6 +1572,7 @@ class ConsentCore private constructor(
 
 	private fun commitRefusalCode(failure: PressFailure): String =
 		when (failure) {
+			PressFailure.QUEUE_WRITE_FAILED -> "queue-write-failed"
 			PressFailure.POLICY_PENDING -> "policy-pending"
 			PressFailure.STALE_VIEW, PressFailure.STEP_EXPIRED -> "concurrent-change"
 			PressFailure.LOCKED,

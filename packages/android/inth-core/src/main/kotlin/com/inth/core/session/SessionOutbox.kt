@@ -336,6 +336,35 @@ public class SessionOutbox(
 		}
 	}
 
+	/**
+	 * Build a whole choice under the queue lock so later drafts can refer to
+	 * earlier request ids. Persist bodies first. The queue is the commit point:
+	 * a failed choice may leave an unused body, never a replayable grant.
+	 */
+	internal fun commitChoice(block: (OutboxTx) -> Unit): Boolean = synchronized(lock) {
+		val previous = acts.toMutableList()
+		val oldBodies = LinkedHashMap(bodies)
+		val tx = OutboxTx()
+		block(tx)
+		val added = acts.drop(previous.size)
+		val dropped = ArrayList<QueuedAct>()
+		enforceBoundsLocked(dropped)
+		val saved = added.none { it in dropped } &&
+			(!tx.bodiesChanged || persistBodiesLocked(requireDurable = true)) &&
+			persistOutboxLocked(requireDurable = true)
+		if (saved) {
+			for (act in dropped) onDrop?.invoke(act, "outbox-overflow")
+		} else {
+			// A withdrawal must take effect locally even if the disk is full.
+			acts = previous
+			acts.addAll(added.filter(::isRestrictive))
+			val retained = acts.mapNotNull { it.envelopeHash }.toSet()
+			bodies.keys.retainAll(oldBodies.keys + retained)
+			bodies.putAll(oldBodies)
+		}
+		saved
+	}
+
 	/** Applies all mutations under the outbox lock and commits them in a single outbox write. */
 	public fun <T> transact(block: (OutboxTx) -> T): T =
 		synchronized(lock) {
@@ -462,18 +491,18 @@ public class SessionOutbox(
 		}
 	}
 
-	private fun enforceBoundsLocked() {
+	private fun enforceBoundsLocked(deferredDrops: MutableList<QueuedAct>? = null) {
 		fun tooBig(): Boolean =
 			acts.size > OUTBOX_MAX_ACTS || jsonBytes(JsonArray(acts.map(::encodeQueuedAct))) > OUTBOX_MAX_BYTES
 		while (tooBig()) {
 			val idx = acts.indexOfFirst { !isRestrictive(it) }
 			if (idx < 0) break
 			val dropped = acts.removeAt(idx)
-			onDrop?.invoke(dropped, "outbox-overflow")
+			if (deferredDrops == null) onDrop?.invoke(dropped, "outbox-overflow") else deferredDrops.add(dropped)
 		}
 	}
 
-	private fun persistOutboxLocked(): Boolean {
+	private fun persistOutboxLocked(requireDurable: Boolean = false): Boolean {
 		if (store == null) return true
 		val encoded = canonicalize(
 			buildJsonObject {
@@ -481,10 +510,10 @@ public class SessionOutbox(
 				put("acts", JsonArray(acts.map(::encodeQueuedAct)))
 			},
 		)
-		return writeStore(outboxKey, encoded)
+		return writer.write(outboxKey, encoded, requireDurable)
 	}
 
-	private fun persistBodiesLocked(): Boolean {
+	private fun persistBodiesLocked(requireDurable: Boolean = false): Boolean {
 		if (store == null) return true
 		if (bodies.isEmpty()) return writeStore(bodiesKey, null)
 		val encoded = canonicalize(
@@ -492,7 +521,7 @@ public class SessionOutbox(
 				for ((hash, env) in bodies) put(hash, encodeEnvelope(env))
 			},
 		)
-		return writeStore(bodiesKey, encoded)
+		return writer.write(bodiesKey, encoded, requireDurable)
 	}
 
 	private fun readStore(key: String): String? =
