@@ -323,6 +323,55 @@ export const OPTION_METADATA: OptionMetadata[] = [
     "json-array",
     "Google ATP IDs as a JSON positive-integer array; [] clears the list"
   ),
+  option(
+    "target",
+    "string",
+    "Read the live publication or the unpublished draft",
+    ["live", "draft"],
+    "live"
+  ),
+  option(
+    "publish",
+    "string",
+    "true publishes the change (the default); false saves it as an unpublished draft",
+    ["true", "false"]
+  ),
+  option(
+    "confirm-digest",
+    "string",
+    "confirmDigest from a dry run; required when a change loosens protections"
+  ),
+  option(
+    "preset",
+    "string",
+    "Preset ID from consent policies-list, such as europe_iab"
+  ),
+  option("model", "string", "Consent model", [
+    "opt-in",
+    "opt-out",
+    "none",
+    "iab",
+  ]),
+  option(
+    "privacy-policy-url",
+    "string",
+    "Privacy policy URL (http or https); an empty value clears it"
+  ),
+  option(
+    "cookie-policy-url",
+    "string",
+    "Cookie policy URL (http or https); an empty value clears it"
+  ),
+  option(
+    "terms-url",
+    "string",
+    "Terms of service URL (http or https); an empty value clears it"
+  ),
+  option(
+    "notice-at-collection-url",
+    "string",
+    "Notice at Collection URL (http or https); an empty value clears it"
+  ),
   option("website", "string", "Website Audit target ID"),
   option("finding", "string", "Evidence ID from the Website Audit report"),
   option("decision", "string", "Evidence review action", [
@@ -528,6 +577,20 @@ const writeEffects = (spec: ResourceCommand): string[] => {
       "Only this prepared quote approval has a maxCredits cap. Preserve quoteId, candidatePlanChecksum and UUIDv4 requestId. pending, expired, requires_dashboard, insufficient_credits and error return exit code 2, with the full response. Report unlock and chat replies have no cap."
     );
   }
+  if (spec.command === "consent" && spec.path.includes("/consent/policies")) {
+    effects.push(
+      "Edits the project's Inth policy. Changes publish immediately unless --publish false saves a draft; publish a draft with consent policies-publish.",
+      "A change that loosens protections is refused until you run it with --dry-run, review the result, and repeat it with --confirm-digest."
+    );
+  }
+  if (
+    spec.command === "consent" &&
+    ["policies-set", "translations-set"].includes(spec.action)
+  ) {
+    effects.push(
+      "For legacy c15t projects only. The API refuses this write with a 409 conflict when the project edits its policy as an Inth policy, which every new project does. Use the Inth policy commands instead: policies-list, preset-apply, policy-upsert, policy-remove, policies-batch, policy-document-update and policies-publish."
+    );
+  }
   if (spec.command === "account" && spec.action === "sessions-revoke") {
     effects.push(
       "OAuth has no current browser session. mode others may require the Dashboard. mode all requires the exact revoke-all-browser-sessions confirmation even with --yes."
@@ -683,7 +746,43 @@ const discoveryExamples = (spec: ResourceCommand): string[] => {
   )?.[1];
   return example ? [example] : [];
 };
+const CONSENT_POLICY_EXAMPLES = [
+  [
+    "consent preset-apply",
+    "inth consent preset-apply --project prj_123 --preset europe_iab --dry-run --json",
+    "inth consent preset-apply --project prj_123 --preset europe_iab --yes --json",
+  ],
+  [
+    "consent policy-upsert",
+    "inth consent policy-upsert eu --project prj_123 --data-file policy.json --yes --json",
+    "inth consent policy-upsert eu --project prj_123 --model iab --publish false --yes --json",
+  ],
+  [
+    "consent policy-remove",
+    "inth consent policy-remove eu --project prj_123 --dry-run --json",
+    "inth consent policy-remove eu --project prj_123 --yes --json",
+  ],
+  [
+    "consent policies-batch",
+    "inth consent policies-batch --project prj_123 --data-file batch.json --yes --json",
+  ],
+  [
+    "consent policies-publish",
+    "inth consent policies-publish --project prj_123 --dry-run --json",
+    "inth consent policies-publish --project prj_123 --yes --json",
+  ],
+  [
+    "consent policy-document-update",
+    "inth consent policy-document-update --project prj_123 --data-file document.json --yes --json",
+  ],
+];
 const writeExamples = (spec: ResourceCommand): string[] => {
+  const policyExamples = CONSENT_POLICY_EXAMPLES.find(
+    (entry) => entry[0] === `${spec.command} ${spec.action}`
+  );
+  if (policyExamples) {
+    return policyExamples.slice(1);
+  }
   let target = "";
   if (spec.path.includes(":id")) {
     target = spec.command === "support" ? " spc_1" : " resource_123";

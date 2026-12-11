@@ -1,5 +1,92 @@
 import { commandInputs } from "./command-definition.ts";
-import type { ResourceCommand } from "./resource-commands.ts";
+import type {
+  ResourceCommand,
+  ResourceInputRule,
+} from "./resource-commands.ts";
+
+const policyRule = (
+  name: string,
+  key: string,
+  type: string,
+  description: string,
+  location = "body",
+  values: string[] = []
+): ResourceInputRule => ({
+  description,
+  key,
+  location,
+  name,
+  required: false,
+  type,
+  values,
+});
+// Controls shared by every Inth policy write: publish defaults to true on the
+// server, dry runs return a preview and a digest, and a change that loosens
+// protections needs that digest back in --confirm-digest.
+const publishRule = (location = "body"): ResourceInputRule =>
+  policyRule(
+    "publish",
+    "publish",
+    "boolean",
+    "true publishes the change (the default); false saves it as an unpublished draft",
+    location
+  );
+const dryRunRule = (location = "body"): ResourceInputRule =>
+  policyRule(
+    "dry-run",
+    "dryRun",
+    "boolean",
+    "Preview the change and its confirmDigest without saving it",
+    location
+  );
+const confirmDigestRule = (location = "body"): ResourceInputRule =>
+  policyRule(
+    "confirm-digest",
+    "confirmDigest",
+    "string",
+    "confirmDigest from a dry run; required when a change loosens protections",
+    location
+  );
+const policyWrite = (
+  action: string,
+  method: string,
+  suffix: string,
+  description: string,
+  approval: string,
+  writeSchema: string,
+  rules: ResourceInputRule[]
+): ResourceCommand => ({
+  action,
+  approval,
+  command: "consent",
+  description,
+  method,
+  paginated: false,
+  path: `/v1/projects/:project/consent/policies${suffix}`,
+  personOnly: true,
+  ...commandInputs([
+    {
+      key: "projectId",
+      location: "path",
+      name: "project",
+      required: true,
+      type: "id",
+      values: [],
+    },
+    ...rules,
+    {
+      key: "yes",
+      location: "control",
+      name: "yes",
+      required: false,
+      type: "boolean",
+      values: [],
+    },
+  ]),
+  scoped: false,
+  scopes: ["consent.write", "projects.read", "projects.write"],
+  writeSchema,
+});
 
 export const V2_WRITE_COMMANDS: ResourceCommand[] = [
   {
@@ -99,7 +186,8 @@ export const V2_WRITE_COMMANDS: ResourceCommand[] = [
     action: "policies-set",
     approval: "Replace Consent policies",
     command: "consent",
-    description: "Replace all Consent policies; an empty array clears them",
+    description:
+      "Legacy c15t projects only: replace all Consent policies; an empty array clears them",
     method: "PUT",
     paginated: false,
     path: "/v1/projects/:project/consent/configuration/policies",
@@ -126,6 +214,80 @@ export const V2_WRITE_COMMANDS: ResourceCommand[] = [
     scopes: ["consent.write", "projects.read", "projects.write"],
     writeSchema: "ProjectConsentPoliciesUpdate",
   },
+  policyWrite(
+    "policy-document-update",
+    "PATCH",
+    "/document",
+    "Update the Inth policy document's languages, defaults and wording",
+    "Update Inth policy document",
+    "ProjectConsentPolicyDocumentUpdate",
+    [publishRule(), dryRunRule(), confirmDigestRule()]
+  ),
+  policyWrite(
+    "preset-apply",
+    "POST",
+    "/presets",
+    "Apply or swap an Inth policy preset, such as europe_iab",
+    "Apply Inth policy preset",
+    "ProjectConsentPresetApply",
+    [
+      policyRule(
+        "preset",
+        "preset",
+        "string",
+        "Preset ID from consent policies-list, such as europe_iab"
+      ),
+      publishRule(),
+      dryRunRule(),
+      confirmDigestRule(),
+    ]
+  ),
+  policyWrite(
+    "policy-upsert",
+    "PUT",
+    "/:id",
+    "Create or patch one Inth policy or region override",
+    "Create or update Inth policy",
+    "ProjectConsentPolicyUpsert",
+    [
+      policyRule("model", "model", "enum", "Consent model", "body", [
+        "opt-in",
+        "opt-out",
+        "none",
+        "iab",
+      ]),
+      publishRule(),
+      dryRunRule(),
+      confirmDigestRule(),
+    ]
+  ),
+  policyWrite(
+    "policy-remove",
+    "DELETE",
+    "/:id",
+    "Remove one Inth policy or region override",
+    "Remove Inth policy",
+    "none",
+    [publishRule("query"), dryRunRule("query"), confirmDigestRule("query")]
+  ),
+  policyWrite(
+    "policies-batch",
+    "POST",
+    "/batch",
+    "Apply several Inth policy edits in one batch",
+    "Apply Inth policy batch",
+    "ProjectConsentPoliciesBatch",
+    []
+  ),
+  policyWrite(
+    "policies-publish",
+    "POST",
+    "/publish",
+    "Publish the current unpublished Inth policy draft",
+    "Publish Inth policy draft",
+    "ProjectConsentPoliciesPublish",
+    [dryRunRule(), confirmDigestRule()]
+  ),
   {
     action: "lifecycle-update",
     approval: "Update Consent runtime",

@@ -17,7 +17,14 @@ interface AccessRow {
   mediaType?: string;
   sizeBytes?: number;
 }
+interface LegalLinks {
+  privacyPolicy?: string | null;
+  cookiePolicy?: string | null;
+  termsOfService?: string | null;
+  noticeAtCollection?: string | null;
+}
 interface AccessData extends AccessRow {
+  legalLinks?: LegalLinks | null;
   organizationId?: string;
   projectId?: string;
   dataCompleteness?: string;
@@ -79,6 +86,17 @@ const summarizeData = (data: AccessData, lines: string[]): AccessPage => {
     ["Completeness", data.dataCompleteness],
   ]) {
     if (field[1] !== undefined) {
+      lines.push(terminalText(`${field[0]}: ${field[1]}`));
+    }
+  }
+  if (data.legalLinks) {
+    const links = data.legalLinks;
+    for (const field of [
+      ["Privacy policy", links.privacyPolicy ?? "Not set"],
+      ["Cookie policy", links.cookiePolicy ?? "Not set"],
+      ["Terms of service", links.termsOfService ?? "Not set"],
+      ["Notice at Collection", links.noticeAtCollection ?? "Not set"],
+    ]) {
       lines.push(terminalText(`${field[0]}: ${field[1]}`));
     }
   }

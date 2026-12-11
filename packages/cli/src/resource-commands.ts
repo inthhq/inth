@@ -503,7 +503,10 @@ const resourceQuery = (
       query.set("cursor", cursor);
     }
   }
-  if (spec.method === "GET") {
+  if (
+    spec.method === "GET" ||
+    spec.rules?.some((rule) => rule.location === "query")
+  ) {
     addQueryFields(options, spec, query);
   }
   if (spec.numberedPageMax && !query.has("page")) {

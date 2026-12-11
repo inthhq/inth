@@ -137,18 +137,22 @@ export const responseError = async (
   response: OAuthResponse
 ): Promise<HttpError> => {
   let code = "";
+  let message: string | null = null;
   try {
     // SAFETY: Scriptc checks the supported OAuth and public API error shapes.
     const body = JSON.parse(response.body) as {
-      error: string | { code: string };
+      error: string | { code: string; message?: string };
     };
     if (typeof body.error === "string") {
       code = body.error;
     } else if (body.error && typeof body.error.code === "string") {
       ({ code } = body.error);
+      if (typeof body.error.message === "string") {
+        ({ message } = body.error);
+      }
     }
   } catch {
     code = "";
   }
-  return new HttpError(response.status, code, response.requestId);
+  return new HttpError(response.status, code, response.requestId, message);
 };

@@ -28,6 +28,10 @@ const oauthErrorSchema = z.union([
     .transform((value) => value.error.code),
 ]);
 
+const apiErrorMessageSchema = z
+  .object({ error: z.object({ message: z.string() }) })
+  .transform((value) => value.error.message);
+
 export const retryDelay = (value: string | null, now: number): number => {
   if (value === null) {
     return 1000;
@@ -128,13 +132,14 @@ export class HttpClient {
   }
   async error(response: Response): Promise<HttpError> {
     this.signal.throwIfAborted();
-    const parsed = oauthErrorSchema.safeParse(
-      await response.json().catch(() => null)
-    );
+    const body: unknown = await response.json().catch(() => null);
+    const parsed = oauthErrorSchema.safeParse(body);
+    const message = apiErrorMessageSchema.safeParse(body);
     return new HttpError(
       response.status,
       parsed.success ? parsed.data : "",
-      response.headers.get("X-Request-Id")
+      response.headers.get("X-Request-Id"),
+      message.success ? message.data : null
     );
   }
   async json<T>(response: Response, schema: z.ZodType<T>): Promise<T> {

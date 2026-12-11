@@ -468,7 +468,16 @@ const consumeOption = (
   if (
     value === undefined ||
     (value.startsWith("--") && !(option === "message" && equals !== -1)) ||
-    (!value && !["description", "query", "message"].includes(option))
+    (!value &&
+      ![
+        "description",
+        "query",
+        "message",
+        "privacy-policy-url",
+        "cookie-policy-url",
+        "terms-url",
+        "notice-at-collection-url",
+      ].includes(option))
   ) {
     throw new CliError("usage_error", `Provide a value for --${option}.`);
   }
