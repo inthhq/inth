@@ -12,6 +12,8 @@ import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 
+import { useOptOutConfirmationClose } from './close-context';
+
 const PREFERENCES_HASH = '#inth-preferences';
 
 export interface OptOutConfirmationPreferencesLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
@@ -31,6 +33,7 @@ const OptOutConfirmationPreferencesLink = createForwardRef<
 		const translations = useTranslations();
 		const controls = resolvePreferenceControlLabels(translations);
 		const setActiveUI = useSetActiveUI();
+		const rootClose = useOptOutConfirmationClose();
 		const { components } = useUIConfig();
 		const { noStyle: contextNoStyle } = useTheme();
 		const mergedProps = mergeSlotProps(
@@ -46,7 +49,10 @@ const OptOutConfirmationPreferencesLink = createForwardRef<
 			onClick?.(event);
 			if (!event.defaultPrevented) {
 				event.preventDefault();
+				// Open the settings first, so the confirmation does not hand
+				// focus back to its opener on the way out.
 				setActiveUI('dialog');
+				rootClose?.();
 			}
 		};
 		const Comp = asChild ? Slot : 'a';
