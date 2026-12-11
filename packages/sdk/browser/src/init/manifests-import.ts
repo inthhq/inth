@@ -12,6 +12,7 @@ import { readNonce } from '../script-tag-options.model';
 import { MANIFESTS_KEY } from './manifests-file';
 import type { ManifestsFile } from './manifests-file';
 import { loadPartFile } from './part-file';
+import { partIntegrity } from './part-integrity';
 import { partSrc } from './part-src';
 
 // Read while this file runs: `currentScript` is the runtime's own tag.
@@ -37,7 +38,12 @@ export const loadManifestsFile = async function loadManifestsFile(
 		throw new Error('inth.manifests.js has no URL');
 	}
 	const nonce = configuredNonce ?? (own ? readNonce(own) : undefined);
-	const file = await loadPartFile<ManifestsFile>(MANIFESTS_KEY, src, nonce);
+	const file = await loadPartFile<ManifestsFile>(
+		MANIFESTS_KEY,
+		src,
+		nonce,
+		partIntegrity('manifests')
+	);
 	if (!file) {
 		throw new Error(
 			`inth.manifests.js did not load from ${src}, or is from another release`

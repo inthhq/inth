@@ -13,6 +13,7 @@
 
 import type { createHostedGlobal } from '../create-hosted-global';
 import { appendPartScript } from '../init/part-file';
+import { partIntegrity } from '../init/part-integrity';
 import { partSrc, retrySrc } from '../init/part-src';
 import type { InitFile } from '../init/part-src';
 import { version as packageVersion } from '../version';
@@ -100,7 +101,11 @@ export const loadEngineFile = function loadEngineFile(
 		);
 	}
 	const load = async (): Promise<HostedEngineFile> => {
-		const element = await appendPartScript(retrySrc(src, failures), nonce);
+		const element = await appendPartScript(
+			retrySrc(src, failures),
+			nonce,
+			partIntegrity('engine')
+		);
 		element?.remove();
 		pending = undefined;
 		const file = published(packageVersion);
@@ -136,7 +141,8 @@ export const loadContainerFile = function loadContainerFile(
 	if (ready) {
 		return Promise.resolve(ready);
 	}
-	const src = partSrc(CONTAINER_PART_FILE[type], own, own?.src);
+	const partFile = CONTAINER_PART_FILE[type];
+	const src = partSrc(partFile, own, own?.src);
 	if (!src) {
 		return Promise.resolve(undefined);
 	}
@@ -145,7 +151,7 @@ export const loadContainerFile = function loadContainerFile(
 		return inflight;
 	}
 	const load = async (): Promise<ThinContainerAsset | undefined> => {
-		const element = await appendPartScript(src, nonce);
+		const element = await appendPartScript(src, nonce, partIntegrity(partFile));
 		element?.remove();
 		pendingContainers.delete(type);
 		return readPublishedContainer(type);
@@ -178,5 +184,10 @@ export const preloadSessionFile = function preloadSessionFile(
 	link.rel = 'preload';
 	link.as = 'script';
 	link.href = src;
+	const integrity = partIntegrity('session');
+	if (integrity) {
+		link.integrity = integrity;
+		link.crossOrigin = 'anonymous';
+	}
 	document.head.append(link);
 };

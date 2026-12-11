@@ -131,7 +131,7 @@
 		}
 	},
 	"scripts": {
-		"build": "pnpm run prebuild && rslib build && bun scripts/copy-styles.ts && node ../../../scripts/normalize-dist-types.mjs && vpx scripts/verify-dist-chunks.ts dist",
+		"build": "pnpm run prebuild && rslib build && vpx scripts/stamp-part-integrity.ts dist && bun scripts/copy-styles.ts && node ../../../scripts/normalize-dist-types.mjs && vpx scripts/verify-dist-chunks.ts dist",
 		"check-types": "pnpm run prebuild && tsrs --noEmit",
 		"dev": "sh -c 'pnpm run prebuild && rslib build --no-dts --no-clean && rslib build --watch --no-dts --no-clean'",
 		"fmt": "vp fmt -c ../../../oxfmt.sdk.config.ts .",

@@ -54,10 +54,8 @@ returning visitors who do not see a banner download only one script:
    loads `inth.session.js` on demand to render the stock UI. A returning
    visitor who sees no banner never loads `inth.session.js`.
 
-`inth.js` resolves `inth.session.js` and `inth.manifests.js` beside its own URL with `?v=<version>`.
-If copying files to your own server, copy `inth.js` (or `inth.hosted.js`),
-`inth.session.js` and `inth.manifests.js` together, or point to custom URLs with
-`data-session-src` and `data-manifests-src`. Allow all of them in `script-src` under CSP.
+`inth.js` resolves `inth.engine.js`, `inth.session.js`, `inth.manifests.js`, `inth.agent.js`, and container packs beside its own URL with `?v=<version>`, and checks each file with SHA-384 Subresource Integrity (`crossorigin="anonymous"`).
+If copying files to your own server, copy the unmodified release files together, or point to custom URLs with `data-session-src` and `data-manifests-src`. Cross-origin mirrors must return `Access-Control-Allow-Origin` headers, and all script origins must be allowed in `script-src` under CSP.
 
 A file that fails to load is tried again at a URL of its own, with
 `inth-retry=<n>` added to its query, so a failure the browser cached does

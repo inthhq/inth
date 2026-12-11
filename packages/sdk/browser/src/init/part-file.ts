@@ -37,12 +37,17 @@ export const PART_LOAD_TIMEOUT_MS = 10_000;
  */
 export const appendPartScript = function appendPartScript(
 	src: string,
-	nonce?: string
+	nonce?: string,
+	integrity?: string
 ): Promise<HTMLScriptElement | null> {
 	// oxlint-disable-next-line promise/avoid-new -- Settled by the script element.
 	return new Promise((resolve) => {
 		const element = document.createElement('script');
 		element.src = src;
+		if (integrity) {
+			element.integrity = integrity;
+			element.crossOrigin = 'anonymous';
+		}
 		if (nonce) {
 			element.nonce = nonce;
 		}
@@ -80,7 +85,8 @@ const loads = new Map<string, Promise<PartFile | undefined>>();
 export const loadPartFile = function loadPartFile<File extends PartFile>(
 	key: string,
 	src: string,
-	nonce?: string
+	nonce?: string,
+	integrity?: string
 ): Promise<File | undefined> {
 	const ready = published<File>(key);
 	if (ready) {
@@ -89,7 +95,7 @@ export const loadPartFile = function loadPartFile<File extends PartFile>(
 	let pending = loads.get(src);
 	if (!pending) {
 		const load = async (): Promise<PartFile | undefined> => {
-			await appendPartScript(src, nonce);
+			await appendPartScript(src, nonce, integrity);
 			const file = published(key);
 			if (!file) {
 				loads.delete(src);

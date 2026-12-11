@@ -23,6 +23,7 @@ import type { CreateConsentClientContext } from './create-consent-client-with';
 import { createDeferred } from './create-deferred';
 import { GLOBAL_NAME } from './global-name';
 import { appendPartScript } from './init/part-file';
+import { partIntegrity } from './init/part-integrity';
 import { partSrc } from './init/part-src';
 import {
 	mergeClientOptions,
@@ -391,7 +392,8 @@ export const createGlobalWith = function createGlobalWith(
 				src,
 				script.getAttribute('data-nonce') ||
 					(script as Partial<HTMLOrSVGElement>).nonce ||
-					undefined
+					undefined,
+				partIntegrity('agent')
 			);
 		}
 	};
