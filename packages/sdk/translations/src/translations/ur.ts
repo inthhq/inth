@@ -163,6 +163,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'شراکت دار',
 				partnerSingular: 'شراکت دار',
 				privacyPolicy: 'رازداری کی پالیسی',
+				purposeCount: '{count} مقاصد',
 				purposeFallback: 'مقصد {id}',
 				purposes: 'مقاصد',
 				requiredNotice:

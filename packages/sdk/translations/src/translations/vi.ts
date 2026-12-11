@@ -164,6 +164,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'đối tác',
 				partnerSingular: 'đối tác',
 				privacyPolicy: 'Chính sách quyền riêng tư',
+				purposeCount: '{count} mục đích',
 				purposeFallback: 'Mục đích {id}',
 				purposes: 'Mục đích',
 				requiredNotice: 'Cần thiết cho chức năng của trang web, không thể tắt',

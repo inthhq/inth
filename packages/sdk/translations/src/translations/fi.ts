@@ -158,11 +158,15 @@ export const translations: CompleteTranslations = {
 				noVendorsFound:
 					'Hakua ”{searchTerm}” vastaavia kumppaneita ei löytynyt',
 				nonCookieAccess: 'Muu kuin evästepohjainen käyttö',
+				partnerPlural: 'kumppania',
+				partnerSingular: 'kumppani',
 				privacyPolicy: 'Tietosuojakäytäntö',
+				purposeCount: '{count} käyttötarkoitusta',
 				purposeFallback: 'Tarkoitus {id}',
 				purposes: 'Tarkoitukset',
 				requiredNotice:
 					'Vaaditaan sivuston toiminnallisuuden vuoksi, ei voi poistaa käytöstä',
+				retainedDays: 'Säilytys: {days} pv',
 				retention: 'Säilytys: {days} pv',
 				search: 'Hae kumppaneita...',
 				showingCount: '{filtered}/{total} kumppania',

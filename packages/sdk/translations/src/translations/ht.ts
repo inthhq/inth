@@ -163,6 +163,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'patnè',
 				partnerSingular: 'patnè',
 				privacyPolicy: 'Politik konfidansyalite',
+				purposeCount: '{count} objektif',
 				purposeFallback: 'Objektif {id}',
 				purposes: 'Objektif',
 				requiredNotice: 'Obligatwa pou sit la mache, ou pa ka dezaktive li',

@@ -58,6 +58,18 @@ const EMPTY_CONSENTS: Readonly<Record<string, boolean>> = {};
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
 
+/**
+ * ` (Retained: 32d)` after a purpose a vendor keeps data for, in the
+ * active language. Empty when the vendor declares no retention.
+ */
+const formatRetained = (iabT: IABTranslations, days: number | undefined) => {
+	if (!days) {
+		return '';
+	}
+	const { retainedDays, retention } = iabT.preferenceCenter.vendorList;
+	return ` (${(retainedDays ?? retention).replace('{days}', String(days))})`;
+};
+
 const ChevronIcon = ({
 	className,
 	open,
@@ -570,7 +582,10 @@ const StackRow = ({
 							{stack.name}
 						</span>
 						<span className={cx(noStyle, iabStyles.rowSub)}>
-							{stack.purposes.length} purposes · {partnerCount}{' '}
+							{(
+								iabT.preferenceCenter.vendorList.purposeCount ?? '{count}'
+							).replace('{count}', String(stack.purposes.length))}{' '}
+							· {partnerCount}{' '}
 							{partnerCount === 1
 								? iabT.preferenceCenter.vendorList.partnerSingular
 								: iabT.preferenceCenter.vendorList.partnerPlural}
@@ -1056,7 +1071,7 @@ const VendorItemRow = ({
 														'{id}',
 														String(pid)
 													)}
-												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+												{formatRetained(iabT, retentionDays)}
 											</li>
 										);
 									})}
@@ -1082,7 +1097,7 @@ const VendorItemRow = ({
 														'{id}',
 														String(pid)
 													)}
-												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+												{formatRetained(iabT, retentionDays)}
 											</li>
 										);
 									})}
@@ -1130,7 +1145,7 @@ const VendorItemRow = ({
 										return (
 											<li key={sp.id}>
 												{sp.name}
-												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+												{formatRetained(iabT, retentionDays)}
 											</li>
 										);
 									})}

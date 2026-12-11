@@ -161,6 +161,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'ਭਾਈਵਾਲ',
 				partnerSingular: 'ਭਾਈਵਾਲ',
 				privacyPolicy: 'ਪਰਦੇਦਾਰੀ ਨੀਤੀ',
+				purposeCount: '{count} ਮਕਸਦ',
 				purposeFallback: 'ਮਕਸਦ {id}',
 				purposes: 'ਮਕਸਦ',
 				requiredNotice: 'ਸਾਈਟ ਚੱਲਣ ਲਈ ਲੋੜੀਂਦਾ, ਬੰਦ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਦਾ',

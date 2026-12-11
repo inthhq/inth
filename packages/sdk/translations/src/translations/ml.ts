@@ -162,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'പങ്കാളികൾ',
 				partnerSingular: 'പങ്കാളി',
 				privacyPolicy: 'സ്വകാര്യതാ നയം',
+				purposeCount: 'ഉദ്ദേശ്യങ്ങൾ: {count}',
 				purposeFallback: 'ഉദ്ദേശ്യം {id}',
 				purposes: 'ഉദ്ദേശ്യങ്ങൾ',
 				requiredNotice: 'സൈറ്റ് പ്രവർത്തിക്കാൻ ആവശ്യമാണ്, ഓഫാക്കാൻ കഴിയില്ല',

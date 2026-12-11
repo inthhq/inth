@@ -162,11 +162,15 @@ export const translations: CompleteTranslations = {
 				noVendorsFound:
 					'Δεν βρέθηκαν συνεργάτες που να ταιριάζουν με «{searchTerm}»',
 				nonCookieAccess: 'Πρόσβαση χωρίς cookies',
+				partnerPlural: 'συνεργάτες',
+				partnerSingular: 'συνεργάτης',
 				privacyPolicy: 'Πολιτική απορρήτου',
+				purposeCount: '{count} σκοποί',
 				purposeFallback: 'Σκοπός {id}',
 				purposes: 'Σκοποί',
 				requiredNotice:
 					'Απαιτείται για τη λειτουργικότητα του ιστότοπου, δεν μπορεί να απενεργοποιηθεί',
+				retainedDays: 'Διατήρηση: {days} ημ.',
 				retention: 'Διατήρηση: {days} ημ.',
 				search: 'Αναζήτηση συνεργατών...',
 				showingCount: '{filtered} από {total} συνεργάτες',

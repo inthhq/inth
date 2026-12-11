@@ -77,7 +77,9 @@ const VendorItem: Component<{
 		);
 	const standardRetention = () => props.vendor.dataRetention?.stdRetention;
 	const retained = (days: number | undefined): string =>
-		days ? ` (Retained: ${days}d)` : '';
+		days
+			? ` (${vendorList().retainedDays.replace('{days}', String(days))})`
+			: '';
 	const purposeLabel = (purposeId: number): string =>
 		(props.purposeNames[purposeId] ??
 			vendorList().purposeFallback.replace('{id}', String(purposeId))) +

@@ -157,6 +157,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'พันธมิตร',
 				partnerSingular: 'พันธมิตร',
 				privacyPolicy: 'นโยบายความเป็นส่วนตัว',
+				purposeCount: 'วัตถุประสงค์ {count} รายการ',
 				purposeFallback: 'วัตถุประสงค์ {id}',
 				purposes: 'วัตถุประสงค์',
 				requiredNotice: 'จำเป็นต่อการทำงานของเว็บไซต์ ไม่สามารถปิดใช้งานได้',

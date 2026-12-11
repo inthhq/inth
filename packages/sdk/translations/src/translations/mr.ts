@@ -160,6 +160,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'भागीदार',
 				partnerSingular: 'भागीदार',
 				privacyPolicy: 'गोपनीयता धोरण',
+				purposeCount: '{count} उद्देश',
 				purposeFallback: 'उद्देश {id}',
 				purposes: 'उद्देश',
 				requiredNotice: 'साइट चालण्यासाठी आवश्यक, बंद करता येत नाही',

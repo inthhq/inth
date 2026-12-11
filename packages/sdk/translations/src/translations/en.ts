@@ -162,6 +162,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'partners',
 				partnerSingular: 'partner',
 				privacyPolicy: 'Privacy Policy',
+				purposeCount: '{count} purposes',
 				purposeFallback: 'Purpose {id}',
 				purposes: 'Purposes',
 				requiredNotice: 'Required for site functionality, cannot be disabled',
