@@ -714,11 +714,11 @@ export type StorageEventListener = (event: { key: string | null }) => void;
 
 export interface StorageEventTarget {
 	addEventListener: (
-		type: 'storage' | 'pagehide',
+		type: 'storage' | 'pagehide' | 'online',
 		listener: StorageEventListener
 	) => void;
 	removeEventListener?: (
-		type: 'storage' | 'pagehide',
+		type: 'storage' | 'pagehide' | 'online',
 		listener: StorageEventListener
 	) => void;
 }
@@ -1198,6 +1198,7 @@ export interface Core {
 	timer: unknown;
 	/** A look at open acts another tab may have left is scheduled. */
 	watching: boolean;
+	retryWakeAt?: number;
 	/** The last dismissal core accepted on this page load since the last clear (`ConsentSession.dismissed`). */
 	dismissed: SessionDismissal | null;
 	/** Per scope, the envelope its first layer was first due on, with that policy's hash (`ConsentSession.firstDueEnvelope`). */

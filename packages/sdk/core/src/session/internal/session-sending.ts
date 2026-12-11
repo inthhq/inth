@@ -766,7 +766,11 @@ const takeBatch = function takeBatch(
 	shared: boolean
 ): InFlight | null {
 	for (;;) {
-		const { acts: batch, passUntil } = planBatch(
+		const {
+			acts: batch,
+			passUntil,
+			retryAt,
+		} = planBatch(
 			withUnrecorded(core, tx.acts()),
 			core.clock.nowMs(),
 			(hash) => needsBody(core, hash),
@@ -790,6 +794,26 @@ const takeBatch = function takeBatch(
 		);
 		const [first] = batch;
 		if (first === undefined) {
+			// A reload loses the original sender's timer. The normal flush
+			// rechecks ownership, ordering and the deadline on every wake.
+			const timer = timerOf(core);
+			if (
+				timer &&
+				core.options.autoFlush !== false &&
+				retryAt !== undefined &&
+				(core.retryWakeAt === undefined || retryAt < core.retryWakeAt)
+			) {
+				core.retryWakeAt = retryAt;
+				timer(
+					() => {
+						if (core.retryWakeAt === retryAt) {
+							core.retryWakeAt = undefined;
+							autoFlush(core);
+						}
+					},
+					Math.max(1, retryAt - core.clock.nowMs())
+				);
+			}
 			return null;
 		}
 		if (
