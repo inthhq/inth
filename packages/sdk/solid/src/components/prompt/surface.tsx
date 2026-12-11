@@ -74,7 +74,7 @@ import {
 	DEFAULT_BANNER_MODELS,
 	matchesSessionModels,
 } from './models-match.model';
-import { PromptPanel } from './panel';
+import { PANEL_SHEETS, PromptPanel } from './panel';
 import { PromptCloseButton } from './prompt-close-button';
 import type { PromptSurfaceProps } from './prompt.model';
 import { removeStaticBanner } from './static-banner-handoff';
@@ -1230,6 +1230,15 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 				sheets={props.sheets}
 				noStyle={props.noStyle}
 			/>
+			{/* The options' sheets, once they show. Here rather than in the
+			    scroll area, where a <style> would take the first row's
+			    :first-child. */}
+			<Show when={wantsShow() && envelope() && wantPanel()}>
+				<SurfaceStyles
+					sheets={PANEL_SHEETS}
+					noStyle={props.noStyle}
+				/>
+			</Show>
 			<Show when={wantsShow() ? envelope() : null}>
 				{(current) => (
 					<div

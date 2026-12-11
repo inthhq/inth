@@ -8,14 +8,16 @@ import {
 	SessionCategoryGroup,
 	SessionRightsRows,
 } from '../../session/privacy-choices-parts';
-import { SurfaceStyles } from './surface-styles';
 import type { SurfaceStyleSheet } from './surface-styles';
 
 /**
  * The stylesheets the options need: the in-place panel, then the dialog's
- * rows over it, which carry their own switch and category rows.
+ * rows over it, which carry their own switch and category rows. The prompt
+ * renders them beside its own sheets while the options show, never inside
+ * the scroll area: a `<style>` there would stop the first rights row
+ * matching `:first-child`.
  */
-const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [expand, dialog];
+export const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [expand, dialog];
 
 /** Props for {@link PromptPanel}. */
 export interface PromptPanelProps {
@@ -36,7 +38,8 @@ export interface PromptPanelProps {
 /**
  * The options the consent prompt shows in place, drawn from the policies
  * session's envelope: rights rows first, then the category group with its
- * vendor tables, staged in the session's draft until Save.
+ * vendor tables, staged in the session's draft until Save. Its stylesheets
+ * are {@link PANEL_SHEETS}, which the prompt renders.
  *
  * @internal
  */
@@ -45,10 +48,6 @@ export const PromptPanel: Component<PromptPanelProps> = (props) => {
 
 	return (
 		<>
-			<SurfaceStyles
-				sheets={PANEL_SHEETS}
-				noStyle={props.noStyle}
-			/>
 			<SessionRightsRows
 				surface="consent-banner"
 				idPrefix={props.idPrefix}
