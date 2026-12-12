@@ -61,9 +61,11 @@ Never copy a permission into a saved choice. `onChoiceRecorded` fires only on vi
 
 Dismissing a notice records an acknowledgement only. It grants no optional categories and leaves earlier refusals intact.
 
-Global Privacy Control (GPC) asks sites not to sell or share personal data. When a policy honors GPC, Inth applies a durable restriction immediately and queues the signal act through `POST /v1/consent/commands`. US presets map GPC to `marketing` only; rejecting all or clicking an opt-out link under an opt-out policy also records a durable opt-out.
+Global Privacy Control (GPC) asks sites not to sell or share personal data. If the policy binds GPC to an opt-out right, Inth applies the restriction immediately and queues the signal through `POST /v1/consent/commands`. The right's targets determine which operations stop. The default California opt-out preset blocks both marketing and analytics because its sale and sharing rule covers both categories. If the rule also covers experience and functionality, those stop too. A policy with no matching binding receives no new restriction from GPC.
 
-A recorded opt-out survives reloads and policy changes, even after GPC turns off. Lifting a device-held opt-out requires the visitor to opt back in once GPC is off. See [Consent state reference](/docs/concepts/consent-state) for multi-category opt-outs and two-step lifts.
+Turning off GPC does not withdraw a saved opt-out. The visitor must opt back in to the right once the signal is off. California requires a separate confirmation step in the preset. A category switch alone cannot confirm the reversal.
+
+When a visitor changes regions, the saved GPC decision stays on record. The new policy determines which operations its sale and sharing rule covers. If the record has no saved operation list, GPC restricts only operations that the new policy ties to the same right and activity. Other consent rules can still block those operations. Check both the saved decision and `effectivePermissions` after a move.
 
 ## What happens when a visitor saves
 
