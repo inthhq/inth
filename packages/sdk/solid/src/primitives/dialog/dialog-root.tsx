@@ -1,4 +1,3 @@
-import { isServer } from '@solidjs/web';
 import { createEffect, createUniqueId } from 'solid-js';
 import type { ParentComponent } from 'solid-js';
 
@@ -43,18 +42,18 @@ export const DialogRoot: ParentComponent<DialogRootProps> = (props) => {
 		value: () => props.open,
 	});
 	let restoreFocus: HTMLElement | null = null;
-	if (!isServer) {
-		createEffect(
-			() => open(),
-			(isOpen) => {
-				if (isOpen) {
-					restoreFocus = document.activeElement as HTMLElement | null;
-				} else {
-					restoreFocus?.focus();
-				}
+	// Created on the server too, where its callback never runs, so the
+	// owners after it get the same hydration ids on both sides.
+	createEffect(
+		() => open(),
+		(isOpen) => {
+			if (isOpen) {
+				restoreFocus = document.activeElement as HTMLElement | null;
+			} else {
+				restoreFocus?.focus();
 			}
-		);
-	}
+		}
+	);
 	const context: DialogContextValue = {
 		contentId: `inth-dialog-content-${id}`,
 		descriptionId: `inth-dialog-description-${id}`,

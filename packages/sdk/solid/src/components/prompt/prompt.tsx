@@ -11,7 +11,7 @@ import {
 	showConsentSurface,
 	subscribeOptOutConfirmation,
 } from '@inth/sdk/surface-actions';
-import { Dynamic } from '@solidjs/web';
+import { Dynamic, isServer } from '@solidjs/web';
 import {
 	createEffect,
 	createMemo,
@@ -177,14 +177,25 @@ const ConsentBannerContent: Component<ConsentBannerProps> = (props) => {
 	const shown = createMemo(() => (owed() ? container() : null));
 
 	// The links required on every page wait for a prompt the banner owes
-	// and has not put in the page yet.
+	// and has not put in the page yet. Those links show only once mounted,
+	// so a server render has nothing to hold back, and Solid forbids
+	// writing a signal during one. The effect is still created there, where
+	// it takes the same hydration id as in the browser.
 	const [placed, setPlaced] = createSignal(false);
 	const pending = createMemo(() => shown() !== null && !placed());
 	createRenderEffect(
 		() => pending(),
-		(isPending) => context.setPromptPending(isPending)
+		(isPending) => {
+			if (!isServer) {
+				context.setPromptPending(isPending);
+			}
+		}
 	);
-	onCleanup(() => context.setPromptPending(false));
+	onCleanup(() => {
+		if (!isServer) {
+			context.setPromptPending(false);
+		}
+	});
 
 	return (
 		<Show when={shown()}>

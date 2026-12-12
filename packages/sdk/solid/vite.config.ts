@@ -20,6 +20,7 @@ export default defineConfig({
 				primitives: 'src/primitives.ts',
 				'privacy-choices-link': 'src/privacy-choices-link.ts',
 				prompt: 'src/prompt.ts',
+				server: 'src/server.ts',
 				testing: 'src/testing.ts',
 				// Runs in Node while an app's Vite builds: no `solid` condition
 				// in its export, and nothing from `solid-js` in its imports.
