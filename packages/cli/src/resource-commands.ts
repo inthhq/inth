@@ -43,6 +43,7 @@ export interface ResourceCommand {
 }
 
 export interface ResourceInputRule {
+  allowWithData?: boolean;
   name: string;
   key: string;
   type: string;
@@ -441,7 +442,9 @@ const validateResourceOptions = (
       !(
         spec.writeSchema &&
         spec.rules?.some(
-          (rule) => rule.name === entry.name && rule.location === "control"
+          (rule) =>
+            rule.name === entry.name &&
+            (rule.location === "control" || rule.allowWithData === true)
         )
       )
     ) {
@@ -503,7 +506,10 @@ const resourceQuery = (
       query.set("cursor", cursor);
     }
   }
-  if (spec.method === "GET") {
+  if (
+    spec.method === "GET" ||
+    spec.rules?.some((rule) => rule.location === "query")
+  ) {
     addQueryFields(options, spec, query);
   }
   if (spec.numberedPageMax && !query.has("page")) {

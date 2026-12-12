@@ -48,6 +48,13 @@ const range = (): ResourceInputRule => ({
   ]),
   defaultValue: "7d",
 });
+const policyTarget = (): ResourceInputRule => ({
+  ...input("target", "target", "enum", "query", false, ["live", "draft"]),
+  description: "Read the live publication or the unpublished draft",
+});
+// Legal links take an http(s) URL; an empty value clears the link.
+const legalLink = (name: string, key: string): ResourceInputRule =>
+  input(name, `legalLinks.${key}`, "url-or-clear", "body");
 const access = (
   group: string,
   action: string,
@@ -147,6 +154,18 @@ export const AGENT_ACCESS_COMMANDS: ResourceCommand[] = [
     "/configuration/policies",
     "Read complete consent policies"
   ),
+  consentRead(
+    "policies-list",
+    "/policies",
+    "List Inth policies and available presets",
+    [policyTarget()]
+  ),
+  consentRead(
+    "policy-document-get",
+    "/policies/document",
+    "Read the Inth policy document",
+    [policyTarget()]
+  ),
   consentRead("overview", "/overview", "Read the consent analytics summary", [
     range(),
   ]),
@@ -220,6 +239,10 @@ export const AGENT_ACCESS_COMMANDS: ResourceCommand[] = [
         maximum: 2048,
         minimum: 1,
       },
+      legalLink("privacy-policy-url", "privacyPolicy"),
+      legalLink("cookie-policy-url", "cookiePolicy"),
+      legalLink("terms-url", "termsOfService"),
+      legalLink("notice-at-collection-url", "noticeAtCollection"),
     ]
   ),
   access(
@@ -691,7 +714,32 @@ const stringField = (rule: ResourceInputRule, source: string): string => {
   }
   return JSON.stringify(value);
 };
+const urlOrClear = (rule: ResourceInputRule, source: string): string => {
+  if (source === "null") {
+    return "null";
+  }
+  const value = parsedString(source).trim();
+  if (!value) {
+    return "null";
+  }
+  let valid = false;
+  try {
+    const url = new URL(value);
+    valid = url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    valid = false;
+  }
+  if (!valid || value.length > 2048) {
+    usage(
+      `--${rule.name} must be an http or https URL, or an empty value to clear it.`
+    );
+  }
+  return JSON.stringify(value);
+};
 const fieldJson = (rule: ResourceInputRule, source: string): string => {
+  if (rule.type === "url-or-clear") {
+    return urlOrClear(rule, source);
+  }
   if (rule.type === "string-array") {
     return stringArray(rule, source);
   }
@@ -710,7 +758,68 @@ const fieldJson = (rule: ResourceInputRule, source: string): string => {
   return stringField(rule, source);
 };
 
-type BodyValue = string | number | boolean | null | string[] | number[];
+type BodyValue =
+  | string
+  | number
+  | boolean
+  | null
+  | string[]
+  | number[]
+  | Record<string, string | null>;
+// Rules keyed "parent.child" are sent as one nested object, such as legalLinks.
+const nestedJson = (entries: { key: string; json: string }[]): string[] => {
+  const fields: string[] = [];
+  const parents: string[] = [];
+  for (const entry of entries) {
+    const parent = entry.key.split(".")[0] ?? "";
+    if (entry.key.includes(".") && !parents.includes(parent)) {
+      parents.push(parent);
+    }
+    if (!entry.key.includes(".")) {
+      fields.push(`${JSON.stringify(entry.key)}:${entry.json}`);
+    }
+  }
+  for (const parent of parents) {
+    const children = entries
+      .filter((entry) => entry.key.startsWith(`${parent}.`))
+      .map(
+        (entry) =>
+          `${JSON.stringify(entry.key.slice(parent.length + 1))}:${entry.json}`
+      );
+    fields.push(`${JSON.stringify(parent)}:{${children.join(",")}}`);
+  }
+  return fields;
+};
+const nestedEntries = (
+  spec: ResourceCommand,
+  parent: string,
+  value: BodyValue
+): { key: string; json: string }[] | undefined => {
+  const rules = (spec.rules ?? []).filter(
+    (entry) => entry.location === "body" && entry.key.startsWith(`${parent}.`)
+  );
+  if (!rules.length) {
+    return undefined;
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return usage(`${terminalText(parent)} must be a JSON object.`);
+  }
+  const entries: { key: string; json: string }[] = [];
+  for (const child of Object.keys(value)) {
+    const rule = rules.find((entry) => entry.key === `${parent}.${child}`);
+    const childValue = value[child];
+    if (!rule || childValue === undefined) {
+      return usage(
+        `Unknown JSON field ${terminalText(parent)}.${terminalText(child)} for ${spec.command} ${spec.action}.`
+      );
+    }
+    entries.push({
+      json: fieldJson(rule, JSON.stringify(childValue)),
+      key: rule.key,
+    });
+  }
+  return entries;
+};
 const checkedBody = (spec: ResourceCommand, source: string): string => {
   try {
     // SAFETY: Scriptc validates the JSON union; both runtimes validate every field against its declared rule.
@@ -718,8 +827,20 @@ const checkedBody = (spec: ResourceCommand, source: string): string => {
     if (!source.trim().startsWith("{")) {
       usage("--data must be a JSON object.");
     }
-    const fields: string[] = [];
+    const entries: { key: string; json: string }[] = [];
     for (const key of Object.keys(body)) {
+      const value = body[key];
+      if (value === undefined) {
+        return usage(`Missing value for ${terminalText(key)}.`);
+      }
+      const nested = nestedEntries(spec, key, value);
+      if (nested) {
+        if (!nested.length) {
+          usage(`Provide at least one field in ${terminalText(key)}.`);
+        }
+        entries.push(...nested);
+        continue;
+      }
       const rule = spec.rules?.find(
         (entry) => entry.key === key && entry.location === "body"
       );
@@ -728,14 +849,9 @@ const checkedBody = (spec: ResourceCommand, source: string): string => {
           `Unknown JSON field ${terminalText(key)} for ${spec.command} ${spec.action}.`
         );
       }
-      const value = body[key];
-      if (value === undefined) {
-        return usage(`Missing value for ${terminalText(key)}.`);
-      }
-      fields.push(
-        `${JSON.stringify(key)}:${fieldJson(rule, JSON.stringify(value))}`
-      );
+      entries.push({ json: fieldJson(rule, JSON.stringify(value)), key });
     }
+    const fields = nestedJson(entries);
     for (const rule of spec.rules ?? []) {
       if (
         rule.location === "body" &&
@@ -773,7 +889,7 @@ export const accessBody = (
   if (option(options, "data-file") !== undefined) {
     return undefined;
   }
-  const fields: string[] = [];
+  const entries: { key: string; json: string }[] = [];
   for (const rule of spec.rules ?? []) {
     const value = option(options, rule.name);
     if (value === undefined && rule.required && rule.location === "path") {
@@ -794,7 +910,7 @@ export const accessBody = (
       ? value
       : JSON.stringify(value);
     try {
-      fields.push(`${JSON.stringify(rule.key)}:${fieldJson(rule, raw)}`);
+      entries.push({ json: fieldJson(rule, raw), key: rule.key });
     } catch (error) {
       if (error instanceof CliError) {
         throw error;
@@ -802,6 +918,7 @@ export const accessBody = (
       usage(`Invalid --${rule.name}.`);
     }
   }
+  const fields = nestedJson(entries);
   if (!fields.length && spec.method === "PATCH") {
     usage("Provide at least one field to update.");
   }

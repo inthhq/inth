@@ -38,7 +38,15 @@ export class HttpError extends Error {
   readonly code: string;
   readonly apiCode: string | null;
   readonly requestId: string | null;
-  constructor(status: number, code: string, requestId: string | null) {
+  // The API's error message. It is not shown by default; callers show it only
+  // for refusals whose wording they recognize, through terminalText.
+  readonly apiMessage: string | null;
+  constructor(
+    status: number,
+    code: string,
+    requestId: string | null,
+    apiMessage: string | null = null
+  ) {
     const known = KNOWN_CODES.has(code);
     const reason = known ? ` (${code})` : "";
     let guidance = "";
@@ -63,5 +71,6 @@ export class HttpError extends Error {
     this.code = code;
     this.apiCode = known ? code : null;
     this.requestId = id;
+    this.apiMessage = apiMessage?.slice(0, 500) || null;
   }
 }
