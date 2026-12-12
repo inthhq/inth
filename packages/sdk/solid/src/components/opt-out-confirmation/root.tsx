@@ -35,6 +35,9 @@ import { useTheme } from '../../hooks/use-theme';
 import { useTranslationLanguage } from '../../hooks/use-translation-language';
 import { createFocusTrap } from '../../primitives/create-focus-trap';
 import { applyRef } from '../../primitives/dom-props';
+import { SurfaceStyles } from '../prompt/surface-styles';
+import { WIDGET_SHEETS } from '../widget-sheets';
+import { OptOutConfirmationCloseContext } from './close-context';
 import { OptOutConfirmationOverlay } from './overlay';
 
 /** Props for {@link OptOutConfirmationRoot}. */
@@ -42,7 +45,10 @@ export interface OptOutConfirmationRootProps extends JSX.HTMLAttributes<HTMLDivE
 	children?: JSX.Element;
 	/** Whether it shows. Defaults to the opt-out confirmation state. */
 	open?: boolean;
-	/** Called when the confirmation asks to close: Done or Escape. */
+	/**
+	 * Called once when the confirmation asks to close: Done, Escape or the
+	 * preferences link.
+	 */
 	onClose?: () => void;
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	noStyle?: boolean;
@@ -174,9 +180,11 @@ export const OptOutConfirmationRoot: Component<OptOutConfirmationRootProps> = (
 	};
 
 	let content: HTMLDivElement | undefined;
+	// The dialog renders once the component has mounted, so a confirmation
+	// that is open from the start traps focus from then, not from `isOpen`.
 	createFocusTrap(
 		() => content,
-		() => isOpen() && options().trapFocus,
+		() => mounted() && isOpen() && options().trapFocus,
 		{ initialFocus: 'first-tabbable' }
 	);
 	createEffect(isOpen, (open) =>
@@ -228,6 +236,10 @@ export const OptOutConfirmationRoot: Component<OptOutConfirmationRootProps> = (
 			<Portal mount={document.body}>
 				<LocalThemeContext value={localTheme}>
 					<Show when={isOpen()}>
+						<SurfaceStyles
+							sheets={WIDGET_SHEETS}
+							noStyle={options().noStyle}
+						/>
 						<Show when={props.overlay !== false}>
 							{ownOverlay() ?? <OptOutConfirmationOverlay open={isOpen()} />}
 						</Show>
@@ -268,7 +280,9 @@ export const OptOutConfirmationRoot: Component<OptOutConfirmationRootProps> = (
 								role="dialog"
 								tabindex={-1}
 							>
-								{props.children}
+								<OptOutConfirmationCloseContext value={handleClose}>
+									{props.children}
+								</OptOutConfirmationCloseContext>
 							</div>
 						</div>
 					</Show>

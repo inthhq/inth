@@ -41,6 +41,8 @@ Render your banner inside `InthProvider`, next to a `ConsentBanner` with `showPr
 
 `showPrompt={false}` leaves the first layer to your banner. `ConsentBanner` still draws the settings when the settings link, `PrivacyChoicesLink`, or `useSetActiveUI()('dialog')` opens them. Without it, the settings link in your banner opens nothing.
 
+Pass `consentManifest({ staticBanner: false })` in `vite.config.ts` too. Otherwise a production build shows the stock banner from `index.html` until your app loads and your banner replaces it.
+
 ## Build the settings too
 
 To replace the settings as well, stage the switches with `useConsentDraft()` and record them with `save()`. See [build a preference form](/docs/frameworks/solid/hooks#build-a-preference-form).
@@ -60,7 +62,7 @@ These exports give your markup the stock look and keyboard behavior:
 
 ## Verify
 
-Open the app in a private window. Set `overrides: { country: 'DE' }` in the provider options to get an opt-in policy, and remove it afterwards.
+Open the app in a private window. For a deterministic opt-in policy, use [`testing({ territory: 'DE' })` in a component test](/docs/frameworks/solid/testing#pick-the-policy).
 
 1. Your banner shows the policy's title and body with its buttons, such as **Accept all**, **Reject all**, and **Customize**. The stock banner does not show.
 2. Click **Customize**. Your banner hides and the stock settings open.

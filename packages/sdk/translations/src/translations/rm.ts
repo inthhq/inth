@@ -145,6 +145,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Proveders da tecnologia da reclama da Google',
 				adTechProvidersNotice:
 					'Google lavura cun quests proveders da tecnologia da reclama ordaifer il framework da l’IAB. Voss consentiment cuntanscha in proveder mo sche vus l’activais e lubis er la memorisaziun d’infurmaziuns sin voss apparat e la reclama persunalisada.',
+				consentCount: '{count} cun consentiment',
 				consentFor: 'Consentiment per {name}',
 				customVendorsHeading: 'Partunaris persunalisads',
 				customVendorsNotice:
@@ -156,16 +157,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Quests partunaris èn registrads tar l’IAB Transparency & Consent Framework (TCF), in standard industrial per la gestiun dal consentiment',
 				legitimateInterest: 'Int. legitim',
+				legitimateInterestCount: '{count} sin basa da l’interess legitim',
 				maxAge: 'Gradi maximal: {days}d',
 				noVendorsFound: 'Nagins proveders na correspundan a «{searchTerm}»',
 				nonCookieAccess: 'Access betg tras cookies',
+				partnerPlural: 'partunaris',
+				partnerSingular: 'partunari',
 				privacyPolicy: 'Directivas da protecziun da datas',
+				purposeCount: '{count} finamiras',
 				purposeFallback: 'Finamira {id}',
 				purposes: 'Finamiras',
 				requiredNotice:
 					'Necessari per la funcziunalitad da la pagina, na po betg vegnir deactivà',
+				retainedDays: 'Retegnida: {days}d',
 				retention: 'Retegnida: {days}d',
 				search: 'Tscherchar proveders...',
+				showMorePartners: 'Mussar ulteriurs partunaris',
 				showingCount: 'Mussa {filtered} da {total} proveders',
 				specialFeatures: 'Funcziuns spezialas',
 				specialPurposes: 'Finamiras spezialas',

@@ -5,8 +5,10 @@ import {
 	Component,
 	computed,
 	DestroyRef,
+	effect,
 	inject,
 	input,
+	output,
 	PLATFORM_ID,
 } from '@angular/core';
 import type { PrivacyChoicesLinkState } from '@inth/sdk/surface-state';
@@ -19,6 +21,11 @@ import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { ConsentManager } from '../core/consent-manager';
+import {
+	ConsentStyles,
+	PRIVACY_CHOICES_LINK_SHEETS,
+	SURFACE_SCOPES,
+} from '../core/consent-styles';
 import { ConsentTheme } from '../core/consent-theme';
 import { holdIdleDialogWarming, warmDialog } from '../core/warm-dialog';
 import { ConsentSession } from '../shared/consent-session';
@@ -43,7 +50,7 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [OptOutIcon, PrivacyChoicesIcon, SessionBinding],
 	selector: 'inth-privacy-choices-link',
 	// Single-quoted template concatenation keeps icon and label adjacent without
@@ -59,16 +66,23 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
 		'</button>' +
 		'@if (status(); as status) {<output data-testid="privacy-choices-link-status">{{ status }}</output>}' +
 		'}' +
-		'@if (notice(); as notice) {<a [attr.class]="rootClass() ?? null" [attr.href]="noticeHref()" data-inth-carrier="noticeAtCollection" [attr.data-inth-control]="notice.id" [attr.data-testid]="noticeTestId()" [inthSessionBind]="notice.id" [inthSessionCarrier]="\'noticeAtCollection\'" [inthSessionLabel]="notice" (click)="pressNotice($event)"></a>}' +
+		'@if (notice(); as notice) {<a [attr.class]="rootClass() ?? null" [attr.href]="noticeHref()" data-inth-carrier="noticeAtCollection" [attr.data-inth-control]="notice.id" [attr.data-testid]="noticeTestId()" [inthSessionBind]="notice.id" [inthSessionCarrier]="\'noticeAtCollection\'" [inthSessionLabel]="notice" [inthSessionLabelText]="noticeLabel()" (click)="pressNotice($event)"></a>}' +
 		'@if (signal(); as signal) {<output [inthSessionBind]="signal.id" [inthSessionLabel]="signal" [attr.data-inth-control]="signal.id" data-testid="consent-control-signal-status"></output>}',
 })
 export class PrivacyChoicesLink {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
+	readonly #styles = inject(ConsentStyles);
 	readonly #session = inject(ConsentSession);
 
 	/** A class for the button. */
 	readonly rootClass = input<string | undefined>(undefined);
+
+	/**
+	 * Fires on a click of the button, before the link acts. Call
+	 * `$event.preventDefault()` to stop it.
+	 */
+	readonly linkClick = output<MouseEvent>();
 
 	/** @internal */
 	protected readonly link = computed((): PrivacyChoicesLinkState | null => {
@@ -142,6 +156,19 @@ export class PrivacyChoicesLink {
 		() => this.#session.state().persistent.noticeAtCollection ?? null
 	);
 
+	/**
+	 * The notice link's label: a slot the pack sent empty reads as the
+	 * notice's title, as the first paint reads it.
+	 *
+	 * @internal
+	 */
+	protected readonly noticeLabel = computed(() => {
+		const notice = this.notice();
+		return notice
+			? this.#session.state().text.persistentLinkLabelOf(notice)
+			: null;
+	});
+
 	/** @internal */
 	protected readonly noticeHref = computed(() =>
 		resolveSafeNoticeHref(
@@ -182,6 +209,19 @@ export class PrivacyChoicesLink {
 	);
 
 	constructor() {
+		// The legal-link rules line each icon up with the label. Only the
+		// widget, the dialog and the IAB banner load them, so a footer link on
+		// a page with none of those adds them itself, into <head>, under the
+		// provider's CSP nonce.
+		effect(() => {
+			if (this.link()) {
+				this.#styles.ensure(
+					PRIVACY_CHOICES_LINK_SHEETS,
+					this.#theme.noStyle(),
+					SURFACE_SCOPES.privacyChoicesLink
+				);
+			}
+		});
 		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
 			return;
 		}
@@ -192,7 +232,8 @@ export class PrivacyChoicesLink {
 	}
 
 	/** @internal */
-	protected open(event: Event): void {
+	protected open(event: MouseEvent): void {
+		this.linkClick.emit(event);
 		if (event.defaultPrevented) {
 			return;
 		}

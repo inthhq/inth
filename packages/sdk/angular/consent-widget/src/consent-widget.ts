@@ -24,6 +24,7 @@ import {
 	ɵresolveNoStyle as resolveNoStyle,
 	ɵSessionBinding as SessionBinding,
 	ɵuniqueId as uniqueId,
+	ɵoptionalBooleanAttribute as optionalBooleanAttribute,
 } from '@inth/angular';
 import {
 	PreferenceItem,
@@ -68,8 +69,8 @@ import { WIDGET_SHEETS } from './widget-sheets';
 	host: {
 		'[attr.dir]': 'sessionState().text.dir',
 		'[attr.lang]': 'sessionState().text.language ?? null',
-		'[attr.style]': 'styleOf(rootStyle())',
 		'[class]': "rootStyle().className || ''",
+		'[style]': 'styleOf(rootStyle())',
 	},
 	imports: [
 		Branding,
@@ -91,7 +92,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 			<section
 				[attr.aria-labelledby]="optOutHeadingId"
 				[class]="optOutBlockStyle().className || ''"
-				[attr.style]="styleOf(optOutBlockStyle())"
+				[style]="styleOf(optOutBlockStyle())"
 				data-testid="consent-widget-opt-out"
 			>
 				<h3
@@ -210,7 +211,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 							[attr.data-size]="resolvedNoStyle() ? null : 'small'"
 							[attr.data-variant]="resolvedNoStyle() ? null : 'primary'"
 							[class]="optOutButtonStyle().className || ''"
-							[attr.style]="styleOf(optOutButtonStyle())"
+							[style]="styleOf(optOutButtonStyle())"
 							data-testid="consent-widget-opt-out-button"
 							(click)="optOut()"
 						>
@@ -226,7 +227,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 			@if (optOutState().honored) {
 				<p
 					[class]="optOutStatusStyle().className || ''"
-					[attr.style]="styleOf(optOutStatusStyle())"
+					[style]="styleOf(optOutStatusStyle())"
 					data-testid="consent-widget-opt-out-status"
 					role="status"
 				>
@@ -236,7 +237,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 		</ng-template>
 		<div
 			[class]="accordionStyle().className || ''"
-			[attr.style]="styleOf(accordionStyle())"
+			[style]="styleOf(accordionStyle())"
 			data-testid="consent-widget-accordion"
 		>
 			@for (row of sessionRows(); track row.id) {
@@ -395,7 +396,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 							(checkedChange)="session.toggle(row.id, $event)"
 							[disabled]="row.disabled"
 							[class]="toggleStyle().className || ''"
-							[attr.style]="styleOf(toggleStyle())"
+							[style]="styleOf(toggleStyle())"
 							[attr.data-size]="resolvedNoStyle() ? null : 'small'"
 							[attr.data-inth-control]="row.id"
 							[attr.data-testid]="'consent-widget-switch-' + row.id"
@@ -504,7 +505,9 @@ export class ConsentWidgetRoot {
 	/** @internal */
 	protected readonly session = inject(ConsentSession);
 
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	readonly rootClass = input<string | undefined>(undefined);
 	readonly uiSource = input<SaveUISource>('widget');
 
@@ -786,7 +789,7 @@ export class ConsentWidgetRoot {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [ConsentWidgetRoot],
 	selector: 'inth-consent-widget',
 	template: `@if (hasSettings()) {
@@ -805,7 +808,9 @@ export class ConsentWidget {
 	);
 
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Extra class for the widget's root element. */
 	readonly rootClass = input<string | undefined>(undefined);
 }

@@ -145,6 +145,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googleの広告技術プロバイダ',
 				adTechProvidersNotice:
 					'Googleは、IABのフレームワーク外でこれらの広告技術プロバイダと連携しています。お客様の同意がプロバイダに伝わるのは、そのプロバイダを有効にし、かつ端末への保存とパーソナライズ広告の両方を許可した場合のみです。',
+				consentCount: '同意 {count}件',
 				consentFor: '{name} への同意',
 				customVendorsHeading: 'カスタムパートナー',
 				customVendorsNotice:
@@ -156,6 +157,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'これらのパートナーは、同意管理の業界標準であるIABの透明性と同意に関する枠組み（TCF）に登録されています',
 				legitimateInterest: '正当な利益',
+				legitimateInterestCount: '正当な利益 {count}件',
 				maxAge: '最大保存期間：{days}日',
 				maxAgeRefreshes: '（更新あり）',
 				noVendorsFound:
@@ -165,12 +167,14 @@ export const translations: CompleteTranslations = {
 				partnerPlural: '社のパートナー',
 				partnerSingular: '社のパートナー',
 				privacyPolicy: 'プライバシーポリシー',
+				purposeCount: '目的 {count}件',
 				purposeFallback: '目的 {id}',
 				purposes: '目的',
 				requiredNotice: 'サイトの機能に必要なため、無効にできません',
 				retainedDays: '保存期間：{days}日',
 				retention: '保持期間：{days}日',
 				search: 'ベンダーを検索...',
+				showMorePartners: 'さらにパートナーを表示',
 				showingCount: '{total}社中{filtered}社のベンダー',
 				specialFeatures: '特別な特徴',
 				specialPurposes: '特別な目的',

@@ -46,6 +46,7 @@ export const ALL_SDK_BUILD_DEPENDS = [
   "@inth/sdk-schema#build",
   "@inth/sdk-translations#build",
   "@inth/sdk-ui#build",
+  "@inth/solid#build",
   "@inth/svelte#build",
   "@inth/tanstack-start#build",
   "@inth/vue#build",
@@ -55,6 +56,7 @@ const STORYBOOK_BUILD_DEPENDS = [
   "@inth/storybook-angular#build",
   "@inth/storybook-astro#build",
   "@inth/storybook-react#build",
+  "@inth/storybook-solid#build",
   "@inth/storybook-svelte#build",
   "@inth/storybook-vue#build",
 ] as const;
@@ -396,6 +398,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/vue#build",
       ],

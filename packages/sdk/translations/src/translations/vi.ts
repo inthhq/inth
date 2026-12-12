@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Nhà cung cấp công nghệ quảng cáo của Google',
 				adTechProvidersNotice:
 					'Google hợp tác với các nhà cung cấp công nghệ quảng cáo này ngoài khuôn khổ của IAB. Sự đồng ý của bạn chỉ được chuyển đến một nhà cung cấp khi bạn bật nhà cung cấp đó, đồng thời cho phép lưu trữ trên thiết bị và quảng cáo được cá nhân hóa.',
+				consentCount: '{count} dựa trên sự đồng ý',
 				consentFor: 'Đồng ý cho {name}',
 				customVendorsHeading: 'Đối tác tùy chỉnh',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Các đối tác này đã đăng ký với Khung Minh bạch & Đồng ý của IAB (TCF), một tiêu chuẩn ngành về quản lý sự đồng ý',
 				legitimateInterest: 'Lợi ích hợp pháp',
+				legitimateInterestCount: '{count} dựa trên lợi ích hợp pháp',
 				maxAge: 'Thời hạn tối đa: {days} ngày',
 				maxAgeRefreshes: '(được gia hạn)',
 				noVendorsFound:
@@ -164,12 +166,14 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'đối tác',
 				partnerSingular: 'đối tác',
 				privacyPolicy: 'Chính sách quyền riêng tư',
+				purposeCount: '{count} mục đích',
 				purposeFallback: 'Mục đích {id}',
 				purposes: 'Mục đích',
 				requiredNotice: 'Cần thiết cho chức năng của trang web, không thể tắt',
 				retainedDays: 'Lưu giữ: {days} ngày',
 				retention: 'Thời gian lưu giữ: {days} ngày',
 				search: 'Tìm kiếm nhà cung cấp...',
+				showMorePartners: 'Hiển thị thêm đối tác',
 				showingCount: '{filtered} trên {total} nhà cung cấp',
 				specialFeatures: 'Tính năng đặc biệt',
 				specialPurposes: 'Mục đích đặc biệt',

@@ -9,7 +9,6 @@ export const Consent = (props: { children: JSX.Element }) => (
 			components: {
 				banner: { card: { class: 'brand-consent-card' } },
 			},
-			projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,
 			// CSS variable names without the leading `--`.
 			tokens: {
 				'inth-primary': '#6943a3',

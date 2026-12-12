@@ -6,7 +6,7 @@ import { omit } from 'solid-js';
 import type { Component } from 'solid-js';
 
 import { ariaBoolean, callHandler } from '../dom-props';
-import { useTabsContext } from './tabs-context';
+import { useTabsContext, useTabsOrientation } from './tabs-context';
 
 /** Props for {@link TabsTrigger}. */
 export interface TabsTriggerProps extends Omit<
@@ -20,12 +20,13 @@ export interface TabsTriggerProps extends Omit<
 }
 
 /**
- * A `tab` button. A click selects its tab. Arrow keys, Home and End move
- * focus and selection to another trigger of the same root; only the
- * selected trigger is in the Tab order.
+ * A `tab` button. A click selects its tab. Arrow keys along its list's
+ * orientation, Home and End move focus and selection to another trigger of
+ * the same root; only the selected trigger is in the Tab order.
  */
 export const TabsTrigger: Component<TabsTriggerProps> = (props) => {
 	const root = useTabsContext();
+	const orientation = useTabsOrientation(root);
 	const selected = () => root.value() === props.value;
 	const triggerPrefix = `${root.baseId}-trigger-`;
 	const rest = omit(
@@ -48,7 +49,7 @@ export const TabsTrigger: Component<TabsTriggerProps> = (props) => {
 			currentValue: props.value,
 			key: event.key,
 			loop: root.loop(),
-			orientation: root.orientation(),
+			orientation: orientation(),
 			triggerValues: [...triggers].map((button) =>
 				button.id.replace(triggerPrefix, '')
 			),

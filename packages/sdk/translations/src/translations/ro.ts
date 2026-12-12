@@ -146,6 +146,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Furnizori de tehnologie publicitară Google',
 				adTechProvidersNotice:
 					'Google colaborează cu acești furnizori de tehnologie publicitară în afara cadrului IAB. Consimțământul tău ajunge la un furnizor doar dacă îl activezi și permiți, de asemenea, stocarea informațiilor pe dispozitivul tău și publicitatea personalizată.',
+				consentCount: '{count} cu consimțământ',
 				consentFor: 'Consimțământ pentru {name}',
 				customVendorsHeading: 'Parteneri personalizați',
 				customVendorsNotice:
@@ -157,16 +158,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Acești parteneri sunt înregistrați în cadrul IAB Transparency & Consent Framework (TCF), un standard industrial pentru gestionarea consimțământului',
 				legitimateInterest: 'Int. legitim',
+				legitimateInterestCount: '{count} pe bază de interes legitim',
 				maxAge: 'Vârstă max.: {days}z',
 				noVendorsFound: 'Niciun furnizor nu corespunde cu „{searchTerm}”',
 				nonCookieAccess: 'Acces non-cookie',
+				partnerPlural: 'parteneri',
+				partnerSingular: 'partener',
 				privacyPolicy: 'Politică de confidențialitate',
+				purposeCount: '{count} scopuri',
 				purposeFallback: 'Scop {id}',
 				purposes: 'Scopuri',
 				requiredNotice:
 					'Necesar pentru funcționalitatea site-ului, nu poate fi dezactivat',
+				retainedDays: 'Retenție: {days}z',
 				retention: 'Retenție: {days}z',
 				search: 'Caută furnizori...',
+				showMorePartners: 'Afișează mai mulți parteneri',
 				showingCount: 'Se afișează {filtered} din {total} furnizori',
 				specialFeatures: 'Funcționalități speciale',
 				specialPurposes: 'Scopuri speciale',

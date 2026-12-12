@@ -1,5 +1,4 @@
 import type { IframeBlockerHandle } from '@inth/sdk/modules/iframe-blocker';
-import { isServer } from '@solidjs/web';
 import { createEffect, createMemo } from 'solid-js';
 
 import { useKernel } from '../context';
@@ -52,9 +51,9 @@ export const useIframeBlocker = function useIframeBlocker(
 			live.blocker?.processAllIframes();
 		},
 	};
-	if (isServer) {
-		return handle;
-	}
+	// The memos and effects below are created on the server too, where the
+	// effects never run, so the owners after them get the same hydration ids
+	// on both sides.
 
 	const disableAutomaticBlocking = createMemo(
 		() => read(options).disableAutomaticBlocking

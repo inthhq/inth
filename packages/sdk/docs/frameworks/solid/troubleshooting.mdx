@@ -8,11 +8,11 @@ Find the cause of an `@inth/solid` error or a missing banner in a Solid 2 app, a
 
 ## ``@inth/solid: `projectUrl` is required.``
 
-**Check.** `InthProvider` throws this while it renders when `options.projectUrl` is `undefined`. With the quickstart's `projectUrl: import.meta.env.VITE_INTH_PROJECT_URL`, that means Vite did not find the variable.
+**Check.** `InthProvider` throws this while it renders when it has no project URL. Either `consentManifest()` is missing from `plugins` in `vite.config.ts`, or the plugin found no `VITE_INTH_PROJECT_URL`. In the second case `vite build` also warns `@inth/solid/vite: no backend URL is set.`
 
-**Fix.** Set `VITE_INTH_PROJECT_URL` in `.env.local`, then restart `vite`, which reads env files only at startup. For `vite build`, check that a mode file such as `.env.production` does not leave it out, and set it in your host's build settings.
+**Fix.** Add `consentManifest()` from `@inth/solid/vite` next to `solid()`. Set `VITE_INTH_PROJECT_URL` in `.env.local`, then restart `vite`, which reads env files only at startup. For `vite build`, check that a mode file such as `.env.production` does not leave it out, and set it in your host's build settings.
 
-In development the message goes on to say where to pass it.
+In development the message goes on to name both steps.
 
 **Confirm.** Reload. The error is gone and the Network panel shows a `/v1/consent/init` request to your project URL.
 
@@ -35,7 +35,29 @@ In development the message goes on to say where to pass it.
 5. **A choice is already stored.** Clear site data, or test in a private window.
 6. **Consent is turned off.** `enabled: false` in the provider options grants every category and shows no UI.
 
-To test a region locally, set `overrides: { country: 'DE' }` in the provider options, then remove it.
+## Changing `overrides.country` leaves the hosted banner unchanged
+
+The hosted service resolves the policy for the visitor. To reproduce Germany’s opt-in policy without a server, use `mode: testing({ territory: 'DE' })` from `@inth/solid/testing` in a [component test](/docs/frameworks/solid/testing#pick-the-policy). Start with empty storage and check that the banner asks for a choice. Keep the testing import out of production builds.
+
+## The banner changes a moment after the page loads
+
+**Check.** In a production build, a stock banner shows first, then your themed banner, your own banner, or none takes its place. `consentManifest()` put the stock banner in `index.html`, and the build cannot read the options your app passes at runtime.
+
+**Fix.** Pass `consentManifest({ staticBanner: false })` in `vite.config.ts`. See [when to turn it off](/docs/frameworks/solid/vite-plugin#when-to-turn-it-off).
+
+**Confirm.** Rebuild, then search `dist/index.html` for `data-inth-static-banner`. Nothing matches.
+
+## `@inth/solid/vite: staticBanner: could not fetch the consent manifest`
+
+**Check.** `vite build` logs this warning and finishes. The build could not download `${projectUrl}/v1/consent/manifest`, so `index.html` has no static banner. The text in parentheses names the cause, such as `fetch failed` or `/v1/consent/manifest responded 404`.
+
+**Fix.** Build where your Inth project URL is reachable, and check that `VITE_INTH_PROJECT_URL` is the URL Inth shows for your project. The app works either way: it renders its banner once it has loaded.
+
+## `@inth/solid/vite: could not fetch the consent manifest`
+
+**Check.** A build of an app that uses `manifest()` could not download the policy to bundle. By default the build warns and continues, and the browser fetches `/v1/consent/manifest` when the app starts. With `onBuildError: 'fail'` or `INTH_ON_BUILD_ERROR=fail`, the build stops.
+
+**Fix.** Build where the project URL is reachable. To deploy while Inth is unreachable under `'fail'`, set `INTH_ON_BUILD_ERROR=runtime`. When the app passes `manifest({ source: 'runtime' })`, set `consentManifest({ source: 'runtime' })` too, and the build downloads nothing.
 
 ## The console shows IABUnavailableError
 
@@ -98,7 +120,7 @@ const Gate = (props: { category: 'analytics' | 'marketing' }) => {
 
 **Check.** A production build still passes `mode: testing()`.
 
-**Fix.** Remove `mode: testing()` and set `projectUrl`. Keep `testing()` in test files only.
+**Fix.** Remove `mode: testing()` and set `VITE_INTH_PROJECT_URL` for the build. Keep `testing()` in test files only.
 
 ## Tokens in my CSS do not apply
 

@@ -143,6 +143,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google-Ubidder fir Reklammtechnologie',
 				adTechProvidersNotice:
 					'Google schafft ausserhalb vum IAB-Framework mat dësen Ubidder fir Reklammtechnologie zesummen. Är Zoustëmmung erreecht en Ubidder nëmmen, wann Dir en aktivéiert an och d’Späichere vun Informatiounen op Ärem Apparat a personaliséiert Reklammen erlaabt.',
+				consentCount: '{count} mat Zoustëmmung',
 				consentFor: 'Zoustëmmung fir {name}',
 				customVendorsHeading: 'Benotzerdefinéiert Partner',
 				customVendorsNotice:
@@ -154,17 +155,23 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Dës Partner sinn am IAB Transparency & Consent Framework (TCF) registréiert, en Industriestandard fir d’Gestioun vun der Zoustëmmung',
 				legitimateInterest: 'Ber. Interessi',
+				legitimateInterestCount: '{count} op Basis vu berechtegtem Interessi',
 				maxAge: 'Max Alter: {days}d',
 				noVendorsFound:
 					'Keng Ubidder fonnt, déi mat „{searchTerm}“ iwwereneestëmmen',
 				nonCookieAccess: 'Net-Cookie-Zougang',
+				partnerPlural: 'Partner',
+				partnerSingular: 'Partner',
 				privacyPolicy: 'Dateschutzrichtlinn',
+				purposeCount: '{count} Zwecker',
 				purposeFallback: 'Zweck {id}',
 				purposes: 'Zwecker',
 				requiredNotice:
 					'Erfuerderlech fir d’Funktionalitéit vum Site, kann net desaktivéiert ginn',
+				retainedDays: 'Bewaaren: {days}d',
 				retention: 'Bewaaren: {days}d',
 				search: 'Ubidder sichen...',
+				showMorePartners: 'Méi Partner weisen',
 				showingCount: '{filtered} vun {total} Ubidder',
 				specialFeatures: 'Speziell Fonctiounen',
 				specialPurposes: 'Speziell Zwecker',

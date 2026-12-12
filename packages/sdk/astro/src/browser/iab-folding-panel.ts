@@ -226,7 +226,8 @@ const resolveGutterClass = function resolveGutterClass(
 
 const createMorePartnersButton = function createMorePartnersButton(
 	cls: ClassHelper,
-	noStyle: boolean
+	noStyle: boolean,
+	label: string
 ): HTMLElement {
 	const attrs: Record<string, string | undefined> = {
 		class: cls(buttonStyles.button),
@@ -237,7 +238,7 @@ const createMorePartnersButton = function createMorePartnersButton(
 		attrs['data-size'] = 'small';
 		attrs['data-variant'] = 'neutral';
 	}
-	return createElement('button', attrs, ['Show more partners']);
+	return createElement('button', attrs, [label]);
 };
 
 /**
@@ -753,7 +754,11 @@ export const mountIABFoldingPanel = function mountIABFoldingPanel(
 	});
 	let limit = 50;
 	let vendorUpdatesStart = updates.length;
-	const more = createMorePartnersButton(cls, noStyle);
+	const more = createMorePartnersButton(
+		cls,
+		noStyle,
+		t.preferenceCenter.vendorList.showMorePartners
+	);
 
 	const renderVendors = (): void => {
 		updates.splice(vendorUpdatesStart);

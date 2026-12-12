@@ -11,6 +11,7 @@ import {
 	output,
 	PLATFORM_ID,
 	signal,
+	TemplateRef,
 	viewChild,
 } from '@angular/core';
 import {
@@ -19,13 +20,8 @@ import {
 	SURFACE_SCOPES,
 	ɵNoStyleScope as NoStyleScope,
 	ɵresolveNoStyle as resolveNoStyle,
+	ɵuniqueId as uniqueId,
 } from '@inth/angular';
-import {
-	Tabs,
-	TabsContent,
-	TabsList,
-	TabsTrigger,
-} from '@inth/angular/primitives';
 import {
 	applyPublisherRestrictionsToGVL,
 	formatIABConsentStorage,
@@ -34,12 +30,15 @@ import {
 import type { HeadlessIABVendorId } from '@inth/sdk/iab/headless';
 import { resolveIABCopy } from '@inth/sdk/surface-state';
 import { attachScrollFades } from '@inth/sdk/ui/primitives/surface';
+import {
+	getRovingTabKeyResult,
+	resolveTabDirection,
+} from '@inth/sdk/ui/primitives/tabs';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget-deferred';
 
 import { ChevronRightIcon } from './chevron-right-icon';
-import { IABFeatureItem } from './iab-feature-item';
 import { IABPurposeItem } from './iab-purpose-item';
 import type { IABPurposeChoice, IABVendorChoice } from './iab-purpose-item';
 import { IABStackItem } from './iab-stack-item';
@@ -56,64 +55,69 @@ const FOLDING_SHEETS = [widgetSheet] as const;
  * `<inth-iab-consent-banner>` so its code and switch/vendor-list rules stay
  * out of the initial load.
  *
+ * Its markup is the `content` template, which the banner stamps into its
+ * own panel. The panel then holds the tab bar and the scroll area directly,
+ * as React's does, with no host element between them.
+ *
  * @internal
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
-	imports: [
-		ChevronRightIcon,
-		IABFeatureItem,
-		IABPurposeItem,
-		IABStackItem,
-		IABVendorList,
-		Tabs,
-		TabsContent,
-		TabsList,
-		TabsTrigger,
-	],
+	imports: [ChevronRightIcon, IABPurposeItem, IABStackItem, IABVendorList],
 	providers: [NoStyleScope],
 	selector: 'inth-iab-folding-body',
 	template: `
-		@let iabT = translations();
-		@let pc = iabT.preferenceCenter;
-		@let state = iab();
-		<div
-			inthTabs
-			[value]="activeTab()"
-			(valueChange)="selectTab($event)"
-			style="display: contents"
-		>
+		<ng-template #content>
+			@let iabT = translations();
+			@let pc = iabT.preferenceCenter;
+			@let state = iab();
+			@let tab = activeTab();
 			<div [attr.class]="cx(gutterClass(), iabStyles.tabBarWrap)">
 				<div
-					inthTabsList
 					[attr.aria-label]="pc.title"
 					[attr.class]="cx(iabStyles.tabBar)"
+					role="tablist"
 				>
 					<button
-						inthTabsTrigger
-						value="purposes"
+						#purposesTab
+						type="button"
+						role="tab"
+						[attr.aria-controls]="ids.purposesPanel"
+						[attr.aria-selected]="tab === 'purposes' ? 'true' : 'false'"
 						[attr.class]="cx(iabStyles.tab)"
+						[attr.data-state]="tab === 'purposes' ? 'active' : 'inactive'"
 						data-testid="iab-folding-tab-purposes"
+						[attr.id]="ids.purposesTab"
+						[attr.tabindex]="tab === 'purposes' ? 0 : -1"
+						(click)="selectTab('purposes')"
+						(keydown)="onTabKeyDown($event, 'purposes')"
 					>
 						<span>{{ pc.tabs.purposes }}</span>
 						@if (!isLoading()) {
-							<span [attr.class]="cx(iabStyles.tabCount)">
-								({{ display().purposeTabCount }})
-							</span>
+							<span [attr.class]="cx(iabStyles.tabCount)"
+								>({{ display().purposeTabCount }})</span
+							>
 						}
 					</button>
 					<button
-						inthTabsTrigger
-						value="vendors"
+						#vendorsTab
+						type="button"
+						role="tab"
+						[attr.aria-controls]="ids.vendorsPanel"
+						[attr.aria-selected]="tab === 'vendors' ? 'true' : 'false'"
 						[attr.class]="cx(iabStyles.tab)"
+						[attr.data-state]="tab === 'vendors' ? 'active' : 'inactive'"
 						data-testid="iab-folding-tab-vendors"
+						[attr.id]="ids.vendorsTab"
+						[attr.tabindex]="tab === 'vendors' ? 0 : -1"
+						(click)="selectTab('vendors')"
+						(keydown)="onTabKeyDown($event, 'vendors')"
 					>
 						<span>{{ pc.tabs.vendors }}</span>
 						@if (!isLoading()) {
-							<span [attr.class]="cx(iabStyles.tabCount)">
-								({{ display().vendorTabCount }})
-							</span>
+							<span [attr.class]="cx(iabStyles.tabCount)"
+								>({{ display().vendorTabCount }})</span
+							>
 						}
 					</button>
 				</div>
@@ -124,200 +128,202 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 				[attr.class]="cx(expandStyles.scroll)"
 				tabindex="-1"
 			>
-				<div
-					inthTabsContent
-					value="purposes"
-				>
-					@if (isLoading()) {
-						<div [attr.class]="cx(iabStyles.loadingState)">
-							<p>{{ iabT.common.loading }}</p>
-						</div>
-					} @else if (display().isReady && state) {
-						<div [attr.class]="cx(iabStyles.sectionStack)">
-							<div [attr.class]="cx(expandStyles.group, iabStyles.groupReset)">
-								@for (row of display().consentRows; track row.testId) {
-									@if (row.kind === 'stack') {
-										<inth-iab-stack-item
-											[stack]="row"
-											[consents]="state.purposeConsents"
-											[vendorConsents]="state.vendorConsents"
-											[adTechProviderConsents]="
-												state.adTechProviderConsents ?? {}
-											"
-											[legitimateInterests]="state"
-											[purposeObjection]="true"
-											[vendorObjection]="true"
-											[noStyle]="resolvedNoStyle()"
-											[iabT]="iabT"
-											(purposeToggle)="setPurposeConsent($event)"
-											(vendorToggle)="setVendorConsent($event)"
-											(vendorClick)="showVendor($event)"
-											(vendorLegitimateInterestToggle)="
-												setVendorLegitimateInterest($event)
-											"
-											(purposeLegitimateInterestToggle)="
-												setPurposeObjection($event)
-											"
-											(adTechProviderToggle)="setAdTechProviderConsent($event)"
-										/>
-									} @else if (row.toggle === 'special-feature') {
-										<inth-iab-purpose-item
-											[purpose]="row"
-											[testId]="row.testId"
-											[isEnabled]="state.specialFeatureOptIns[row.id] ?? false"
-											[vendorConsents]="state.vendorConsents"
-											[adTechProviderConsents]="
-												state.adTechProviderConsents ?? {}
-											"
-											[legitimateInterests]="state"
-											[vendorObjection]="true"
-											[noStyle]="resolvedNoStyle()"
-											[iabT]="iabT"
-											(purposeToggle)="setSpecialFeatureOptIn(row.id, $event)"
-											(vendorToggle)="setVendorConsent($event)"
-											(vendorClick)="showVendor($event)"
-											(vendorLegitimateInterestToggle)="
-												setVendorLegitimateInterest($event)
-											"
-											(adTechProviderToggle)="setAdTechProviderConsent($event)"
-										/>
-									} @else {
-										<inth-iab-purpose-item
-											[purpose]="row"
-											[testId]="row.testId"
-											[isEnabled]="state.purposeConsents[row.id] ?? false"
-											[vendorConsents]="state.vendorConsents"
-											[adTechProviderConsents]="
-												state.adTechProviderConsents ?? {}
-											"
-											[legitimateInterests]="state"
-											[purposeObjection]="true"
-											[vendorObjection]="true"
-											[noStyle]="resolvedNoStyle()"
-											[iabT]="iabT"
-											(purposeToggle)="
-												setPurposeConsent({
-													purposeId: row.id,
-													value: $event,
-												})
-											"
-											(vendorToggle)="setVendorConsent($event)"
-											(vendorClick)="showVendor($event)"
-											(vendorLegitimateInterestToggle)="
-												setVendorLegitimateInterest($event)
-											"
-											(purposeLegitimateInterestToggle)="
-												setPurposeObjection($event)
-											"
-											(adTechProviderToggle)="setAdTechProviderConsent($event)"
-										/>
-									}
+				@if (isLoading() || !state) {
+					<div
+						role="tabpanel"
+						[attr.aria-labelledby]="
+							tab === 'purposes' ? ids.purposesTab : ids.vendorsTab
+						"
+						[attr.id]="
+							tab === 'purposes' ? ids.purposesPanel : ids.vendorsPanel
+						"
+					>
+						<output [attr.class]="cx(iabStyles.loadingState)">
+							<span>{{ iabT.common.loading }}</span>
+						</output>
+					</div>
+				} @else if (tab === 'purposes') {
+					<div
+						role="tabpanel"
+						[attr.aria-labelledby]="ids.purposesTab"
+						[attr.class]="cx(iabStyles.sectionStack)"
+						[attr.id]="ids.purposesPanel"
+					>
+						<div [attr.class]="cx(expandStyles.group, iabStyles.groupReset)">
+							@for (row of display().consentRows; track row.testId) {
+								@if (row.kind === 'stack') {
+									<div
+										inth-iab-stack-item
+										[stack]="row"
+										[consents]="state.purposeConsents"
+										[vendorConsents]="state.vendorConsents"
+										[adTechProviderConsents]="
+											state.adTechProviderConsents ?? {}
+										"
+										[legitimateInterests]="state"
+										[noStyle]="resolvedNoStyle()"
+										[iabT]="iabT"
+										(purposeToggle)="setPurposeConsent($event)"
+										(vendorToggle)="setVendorConsent($event)"
+										(vendorClick)="showVendor($event)"
+										(vendorLegitimateInterestToggle)="
+											setVendorLegitimateInterest($event)
+										"
+										(purposeLegitimateInterestToggle)="
+											setPurposeObjection($event)
+										"
+										(adTechProviderToggle)="setAdTechProviderConsent($event)"
+									></div>
+								} @else if (row.kind === 'special-feature') {
+									<div
+										inth-iab-purpose-item
+										[row]="row"
+										[checked]="state.specialFeatureOptIns[row.id] ?? false"
+										[vendorConsents]="state.vendorConsents"
+										[adTechProviderConsents]="
+											state.adTechProviderConsents ?? {}
+										"
+										[legitimateInterests]="state"
+										[noStyle]="resolvedNoStyle()"
+										[iabT]="iabT"
+										(purposeToggle)="setSpecialFeatureOptIn(row.id, $event)"
+										(vendorToggle)="setVendorConsent($event)"
+										(vendorClick)="showVendor($event)"
+										(vendorLegitimateInterestToggle)="
+											setVendorLegitimateInterest($event)
+										"
+										(adTechProviderToggle)="setAdTechProviderConsent($event)"
+									></div>
+								} @else {
+									<div
+										inth-iab-purpose-item
+										[row]="row"
+										[checked]="state.purposeConsents[row.id] ?? false"
+										[legitimateInterest]="true"
+										[vendorConsents]="state.vendorConsents"
+										[adTechProviderConsents]="
+											state.adTechProviderConsents ?? {}
+										"
+										[legitimateInterests]="state"
+										[noStyle]="resolvedNoStyle()"
+										[iabT]="iabT"
+										(purposeToggle)="
+											setPurposeConsent({ purposeId: row.id, value: $event })
+										"
+										(vendorToggle)="setVendorConsent($event)"
+										(vendorClick)="showVendor($event)"
+										(vendorLegitimateInterestToggle)="
+											setVendorLegitimateInterest($event)
+										"
+										(purposeLegitimateInterestToggle)="
+											setPurposeObjection($event)
+										"
+										(adTechProviderToggle)="setAdTechProviderConsent($event)"
+									></div>
 								}
-							</div>
-
-							@if (display().essentialRows.length > 0) {
-								<div [attr.class]="cx(iabStyles.secondarySection)">
-									<button
-										type="button"
-										[attr.aria-expanded]="specialPurposesExpanded()"
-										[attr.class]="cx(iabStyles.secondaryTrigger)"
-										(click)="toggleSpecialPurposes()"
-									>
-										<span>
-											{{ pc.specialPurposes.title }}
-											({{ display().essentialRows.length }}) ·
-											{{ iabT.common.alwaysOn }}
-										</span>
-										<svg
-											inth-chevron-right-icon
-											[attr.class]="cx(iabStyles.chevron)"
-											[expanded]="specialPurposesExpanded()"
-										></svg>
-									</button>
-
-									@if (specialPurposesExpanded()) {
-										<div [attr.class]="cx(iabStyles.secondaryBody)">
-											@for (row of display().essentialRows; track row.testId) {
-												<inth-iab-purpose-item
-													[purpose]="row"
-													[testId]="row.testId"
-													[isEnabled]="true"
-													[isLocked]="true"
-													[vendorConsents]="state.vendorConsents"
-													[noStyle]="resolvedNoStyle()"
-													[iabT]="iabT"
-													(vendorToggle)="setVendorConsent($event)"
-													(vendorClick)="showVendor($event)"
-												/>
-											}
-										</div>
-									}
-								</div>
 							}
+						</div>
 
-							<!-- Features: informational, no controls (TCF Policies v5.0.b) -->
-							@if (display().featureRows.length > 0) {
-								<section
-									[attr.aria-label]="pc.features.title"
-									[attr.class]="cx(iabStyles.secondarySection)"
-									data-testid="iab-consent-dialog-features"
+						@if (display().essentialRows.length > 0) {
+							<div [attr.class]="cx(iabStyles.secondarySection)">
+								<button
+									type="button"
+									[attr.aria-expanded]="
+										specialPurposesExpanded() ? 'true' : 'false'
+									"
+									[attr.class]="cx(iabStyles.secondaryTrigger)"
+									(click)="toggleSpecialPurposes()"
 								>
-									<p [attr.class]="cx(iabStyles.featuresCopy)">
-										{{
-											display().featuresStandardText ?? pc.features.description
-										}}
-									</p>
+									<span
+										>{{ pc.specialPurposes.title }} ({{
+											display().essentialRows.length
+										}}) · {{ iabT.common.alwaysOn }}</span
+									>
+									<svg
+										inth-chevron-right-icon
+										[attr.class]="cx(iabStyles.chevron)"
+										[expanded]="specialPurposesExpanded()"
+									></svg>
+								</button>
+								@if (specialPurposesExpanded()) {
 									<div [attr.class]="cx(iabStyles.secondaryBody)">
-										@for (row of display().featureRows; track row.testId) {
-											<inth-iab-feature-item
-												[feature]="row"
-												[testId]="row.testId"
+										@for (row of display().essentialRows; track row.testId) {
+											<div
+												inth-iab-purpose-item
+												[row]="row"
+												[checked]="true"
+												[vendorConsents]="state.vendorConsents"
 												[noStyle]="resolvedNoStyle()"
 												[iabT]="iabT"
-											/>
+												(vendorClick)="showVendor($event)"
+											></div>
 										}
 									</div>
-								</section>
-							}
+								}
+							</div>
+						}
 
-							@if (consentStorage(); as storage) {
-								<p [attr.class]="cx(iabStyles.consentNotice)">
-									{{ storage }}
-								</p>
-							}
-						</div>
-					}
-				</div>
+						<!-- Features: informational, no controls (TCF Policies v5.0.b) -->
+						@if (display().featureRows.length > 0) {
+							<section
+								[attr.aria-label]="pc.features.title"
+								[attr.class]="cx(iabStyles.secondarySection)"
+								data-testid="iab-consent-dialog-features"
+							>
+								<div [attr.class]="cx(iabStyles.secondaryTrigger)">
+									<span
+										>{{ pc.features.title }} ({{
+											display().featureRows.length
+										}})</span
+									>
+								</div>
+								<div [attr.class]="cx(iabStyles.secondaryBody)">
+									@if (featuresText(); as text) {
+										<p [attr.class]="cx(iabStyles.featuresCopy)">{{ text }}</p>
+									}
+									@for (row of display().featureRows; track row.testId) {
+										<div
+											inth-iab-purpose-item
+											[row]="row"
+											[noStyle]="resolvedNoStyle()"
+											[iabT]="iabT"
+										></div>
+									}
+								</div>
+							</section>
+						}
 
-				<div
-					inthTabsContent
-					value="vendors"
-				>
-					@if (state && vendorsVisited()) {
-						<inth-iab-vendor-list
-							[vendorData]="vendorData()"
-							[purposes]="display().data.purposes"
-							[vendorConsents]="state.vendorConsents"
-							[selectedVendorId]="selectedVendorId()"
-							[customVendors]="state.nonIABVendors"
-							[legitimateInterests]="state"
-							[vendorObjection]="true"
-							[adTechProviders]="state.adTechProviders ?? []"
-							[adTechProviderConsents]="state.adTechProviderConsents ?? {}"
-							[noStyle]="resolvedNoStyle()"
-							[iabT]="iabT"
-							[language]="language()"
-							(vendorToggle)="setVendorConsent($event)"
-							(vendorLegitimateInterestToggle)="
-								setVendorLegitimateInterest($event)
-							"
-							(adTechProviderToggle)="setAdTechProviderConsent($event)"
-							(clearSelection)="selectedVendorId.set(null)"
-						/>
-					}
-				</div>
+						@if (consentStorage(); as storage) {
+							<p [attr.class]="cx(iabStyles.consentNotice)">{{ storage }}</p>
+						}
+					</div>
+				} @else {
+					<div
+						inth-iab-vendor-list
+						role="tabpanel"
+						[attr.aria-labelledby]="ids.vendorsTab"
+						[attr.id]="ids.vendorsPanel"
+						[vendorData]="vendorData()"
+						[vendorConsents]="state.vendorConsents"
+						[selectedVendorId]="selectedVendorId()"
+						[customVendors]="state.nonIABVendors ?? []"
+						[legitimateInterests]="state"
+						[adTechProviders]="state.adTechProviders ?? []"
+						[adTechProviderConsents]="state.adTechProviderConsents ?? {}"
+						[featuresStandardText]="featuresText()"
+						[noStyle]="resolvedNoStyle()"
+						[iabT]="iabT"
+						[language]="language()"
+						(vendorToggle)="setVendorConsent($event)"
+						(vendorLegitimateInterestToggle)="
+							setVendorLegitimateInterest($event)
+						"
+						(adTechProviderToggle)="setAdTechProviderConsent($event)"
+						(clearSelection)="selectedVendorId.set(null)"
+					></div>
+				}
 			</div>
-		</div>
+		</ng-template>
 	`,
 })
 export class IABFoldingBody {
@@ -365,20 +371,6 @@ export class IABFoldingBody {
 	/** @internal */
 	protected readonly specialPurposesExpanded = signal(false);
 
-	/**
-	 * The vendor list renders from the first time its tab shows, so opening
-	 * preferences does not build a row per vendor of a full GVL up front.
-	 *
-	 * @internal
-	 */
-	protected readonly vendorsVisited = computed(() => {
-		if (this.activeTab() === 'vendors') {
-			this.#vendorsVisited = true;
-		}
-		return this.#vendorsVisited;
-	});
-	#vendorsVisited = false;
-
 	/** The rows this surface renders, from the shared display model. @internal */
 	protected readonly display = computed(() => {
 		const state = this.iab();
@@ -422,7 +414,32 @@ export class IABFoldingBody {
 		return Boolean(state?.isLoadingGVL || !state?.gvl);
 	});
 
+	/** The panel's markup, which the banner renders in place. @internal */
+	readonly content = viewChild.required('content', { read: TemplateRef });
+
+	/** @internal */
+	protected readonly ids = (() => {
+		const prefix = uniqueId('inth-iab');
+		return {
+			purposesPanel: `${prefix}-panel-purposes`,
+			purposesTab: `${prefix}-tab-purposes`,
+			vendorsPanel: `${prefix}-panel-vendors`,
+			vendorsTab: `${prefix}-tab-vendors`,
+		};
+	})();
+
+	/** The standard Features text, or the copy's own. @internal */
+	protected readonly featuresText = computed(
+		() =>
+			this.display().featuresStandardText ??
+			this.translations().preferenceCenter.features?.description
+	);
+
 	private readonly scroll = viewChild<ElementRef<HTMLElement>>('scroll');
+	private readonly purposesTab =
+		viewChild<ElementRef<HTMLButtonElement>>('purposesTab');
+	private readonly vendorsTab =
+		viewChild<ElementRef<HTMLButtonElement>>('vendorsTab');
 
 	constructor() {
 		effect(() => {
@@ -456,11 +473,29 @@ export class IABFoldingBody {
 	}
 
 	/** @internal */
-	protected selectTab(tab: string | null): void {
-		if (tab === 'purposes' || tab === 'vendors') {
-			this.selectedVendorId.set(null);
-			this.activeTabChange.emit(tab);
+	protected selectTab(tab: IABPreferenceTab): void {
+		this.selectedVendorId.set(null);
+		this.activeTabChange.emit(tab);
+	}
+
+	/** Arrow keys, Home and End move between the tabs and select them. @internal */
+	protected onTabKeyDown(
+		event: KeyboardEvent,
+		current: IABPreferenceTab
+	): void {
+		const next = getRovingTabKeyResult({
+			currentValue: current,
+			dir: resolveTabDirection(event.currentTarget as Element | null),
+			key: event.key,
+			triggerValues: ['purposes', 'vendors'] as const,
+		});
+		if (!next) {
+			return;
 		}
+		event.preventDefault();
+		this.selectTab(next);
+		const target = next === 'purposes' ? this.purposesTab() : this.vendorsTab();
+		target?.nativeElement.focus();
 	}
 
 	/** @internal */

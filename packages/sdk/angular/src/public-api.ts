@@ -58,22 +58,23 @@ export {
 } from './lib/shared';
 export type { AngularConsentSession, SessionControl } from './lib/shared';
 export { ConsentTheme } from './lib/core/consent-theme';
-export {
-	PARTS_SHEETS,
-	CONSENT_GATE_SHEETS,
-	ConsentStyles,
-	SURFACE_SCOPES,
-	TRIGGER_SHEETS,
-} from './lib/core/consent-styles';
+export { ConsentStyles, SURFACE_SCOPES } from './lib/core/consent-styles';
 export type { SurfaceStyleSheet } from './lib/core/consent-styles';
-export { whenIABReady } from './lib/core/lazy-create-iab';
+// Private (`ɵ`): the stock surfaces' stylesheets, for `@inth/angular/*`.
 export {
-	holdIdleDialogWarming,
-	registerDialogWarmer,
-	warmDialog,
+	CONSENT_GATE_SHEETS as ɵCONSENT_GATE_SHEETS,
+	PARTS_SHEETS as ɵPARTS_SHEETS,
+	TRIGGER_SHEETS as ɵTRIGGER_SHEETS,
+} from './lib/core/consent-styles';
+export { whenIABReady } from './lib/core/lazy-create-iab';
+// Private (`ɵ`): dialog prefetch shared by the banner, trigger, links and
+// the IAB dialog, and the idle boundary it waits for.
+export {
+	holdIdleDialogWarming as ɵholdIdleDialogWarming,
+	registerDialogWarmer as ɵregisterDialogWarmer,
+	warmDialog as ɵwarmDialog,
+	whenPageIdle as ɵwhenPageIdle,
 } from './lib/core/warm-dialog';
-// Private (`ɵ`): the idle boundary the IAB dialog's prefetch waits for.
-export { whenPageIdle as ɵwhenPageIdle } from './lib/core/warm-dialog';
 export type { DialogPreload } from './lib/core/warm-dialog';
 export { manifest } from './lib/core/provide-mode-transports';
 export { createConsentRuntime } from './lib/core/create-owned-runtime';
@@ -200,6 +201,7 @@ export {
 export { SURFACE_CLOSED as ɵSURFACE_CLOSED } from './lib/core/surface-closed';
 export { focusBlocking as ɵfocusBlocking } from './lib/core/focus-blocking';
 export { uniqueId as ɵuniqueId } from './lib/core/unique-id';
+export { optionalBooleanAttribute as ɵoptionalBooleanAttribute } from './lib/core/optional-boolean';
 export {
 	NoStyleScope as ɵNoStyleScope,
 	resolveNoStyle as ɵresolveNoStyle,
