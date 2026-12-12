@@ -119,6 +119,7 @@ public enum class PressFailure(public val wire: String) {
 	NEEDS_SELF("needs-self"),
 	POLICY_PENDING("policy-pending"),
 	STEP_EXPIRED("step-expired"),
+	QUEUE_WRITE_FAILED("queue-write-failed"),
 }
 
 /** One act queued by a press or save. */
@@ -409,6 +410,8 @@ private data class BuildContext(
 	val gpc: Boolean = false,
 	/** Set for a press, save or dismiss, whose committed choice the session reports. */
 	val choice: ChoiceCommitMeta? = null,
+	/** Capture a restriction kept in memory so submit can notify listeners outside the lock. */
+	val onRetainedRestriction: ((SessionView?) -> Unit)? = null,
 )
 
 /** Operation switches and separate switches a save names explicitly, as TypeScript's `ExplicitVendorDecisions`. */
@@ -2002,7 +2005,9 @@ public class ConsentSession(
 	// Submit & enqueue
 
 	private fun submit(drafts: List<SubmittedDraft>, ctx: BuildContext): PressResult {
-		val result = submitActs(drafts, ctx)
+		var retainedView: SessionView? = null
+		val result = submitActs(drafts, ctx.copy(onRetainedRestriction = { retainedView = it }))
+		notifyListeners(retainedView)
 		// Paths that tell listeners nothing report the choice here.
 		if (result is PressResult.Ok) reportChoice(ctx)
 		return result
@@ -2082,7 +2087,7 @@ public class ConsentSession(
 			if (ctx.scope == Scope.KNOWN_PERSON && identityToken == null) {
 				val deviceCtx = ctx.copy(scope = Scope.DEVICE, observed = observed)
 				if (notExpanding.size == drafts.size) {
-					return PressResult.Ok(enqueueLocked(notExpanding, deviceCtx))
+					return PressResult.Ok(enqueueLocked(notExpanding, deviceCtx) ?: return PressResult.Failed(PressFailure.QUEUE_WRITE_FAILED))
 				}
 				enqueueLocked(ctx.explicitNotExpanding ?: notExpanding, deviceCtx)
 				return PressResult.Failed(
@@ -2123,7 +2128,7 @@ public class ConsentSession(
 				val refused = ctx.explicitNotExpanding ?: notExpanding
 				val shouldFlush = synchronized(stateLock) {
 					if (draftsFitBatchLocked(refused, ctx, observed)) {
-						enqueueLocked(refused, ctx.copy(observed = observed)).isNotEmpty()
+						!enqueueLocked(refused, ctx.copy(observed = observed)).isNullOrEmpty()
 					} else {
 						false
 					}
@@ -2138,6 +2143,7 @@ public class ConsentSession(
 			}
 			val viewAfter = synchronized(stateLock) {
 				val acts = enqueueLocked(drafts, ctx.copy(observed = observed))
+					?: return PressResult.Failed(PressFailure.QUEUE_WRITE_FAILED)
 				acts to currentSessionViewLocked()
 			}
 			reportChoice(ctx)
@@ -2158,6 +2164,7 @@ public class ConsentSession(
 		}
 		val earlyPair = synchronized(stateLock) {
 			val acts = enqueueLocked(earlyDrafts, ctx.copy(observed = observed))
+				?: return PressResult.Failed(PressFailure.QUEUE_WRITE_FAILED)
 			acts to currentSessionViewLocked()
 		}
 		val early = earlyPair.first
@@ -2187,6 +2194,7 @@ public class ConsentSession(
 
 		val latePair = synchronized(stateLock) {
 			val acts = enqueueLocked(deferredDrafts, nextCtx)
+				?: return PressResult.Failed(PressFailure.QUEUE_WRITE_FAILED)
 			acts to currentSessionViewLocked()
 		}
 		reportChoice(ctx)
@@ -2201,20 +2209,17 @@ public class ConsentSession(
 			scope = if (ctx.scope == Scope.KNOWN_PERSON && identityToken == null) Scope.DEVICE else ctx.scope,
 		)
 		if (restrictive.size == drafts.size) {
-			return PressResult.Ok(enqueueLocked(restrictive, scoped))
+			return PressResult.Ok(enqueueLocked(restrictive, scoped) ?: return PressResult.Failed(PressFailure.QUEUE_WRITE_FAILED))
 		}
 		val explicit = (ctx.explicitNotExpanding ?: restrictive).filter { isRestrictiveAction(it.draft.action) }
 		enqueueLocked(explicit, scoped)
 		return PressResult.Failed(PressFailure.POLICY_PENDING)
 	}
 
-	private fun enqueueLocked(drafts: List<SubmittedDraft>, ctx: BuildContext): List<PressedAct> {
+	private fun enqueueLocked(drafts: List<SubmittedDraft>, ctx: BuildContext): List<PressedAct>? {
 		if (drafts.isEmpty()) return emptyList()
 		queueSignalsLocked()
 		val gpc = readGpcSafe()
-		if (ctx.env != null && !ageHeldLocked()) {
-			noteDeliveredLocked(ctx.env, ctx.pressed, ctx.surface ?: ctx.pressed?.layer ?: ControlLayer.FIRST)
-		}
 		// Held records are read under the lock that queues the act: a save committed since
 		// the press can hold a newer record than the one read then.
 		val heldCtx = if (ctx.adaptersHeld) {
@@ -2223,12 +2228,24 @@ public class ConsentSession(
 			ctx
 		}
 		val built = ArrayList<QueuedAct>(drafts.size)
-		for ((index, item) in drafts.withIndex()) {
-			val itemCtx = if (index == drafts.lastIndex) heldCtx.copy(gpc = gpc) else heldCtx.copy(gpc = gpc, adapters = null)
-			val act = buildActLocked(item, itemCtx, preview = false)
-			val envBody = item.view?.env ?: ctx.env
-			outbox.append(act, if (act.envelopeHash != null) envBody else null)
-			built.add(act)
+		val saved = outbox.commitChoice { tx ->
+			for ((index, item) in drafts.withIndex()) {
+				val itemCtx = if (index == drafts.lastIndex) heldCtx.copy(gpc = gpc) else heldCtx.copy(gpc = gpc, adapters = null)
+				val act = buildActLocked(item, itemCtx, preview = false)
+				val envBody = item.view?.env ?: ctx.env
+				tx.append(act, if (act.envelopeHash != null) envBody else null)
+				built.add(act)
+			}
+		}
+		if (!saved) {
+			if (built.any(::isRestrictive)) {
+				val view = recomputeLocked(persist = false)
+				ctx.onRetainedRestriction?.invoke(view)
+			}
+			return null
+		}
+		if (ctx.env != null && !ageHeldLocked()) {
+			noteDeliveredLocked(ctx.env, ctx.pressed, ctx.surface ?: ctx.pressed?.layer ?: ControlLayer.FIRST)
 		}
 		recomputeLocked(persist = true)
 		val hosted = transport != null
@@ -2275,9 +2292,6 @@ public class ConsentSession(
 			null
 		}
 		val wording = if (isInteractive) wordingForLocked(draft.control, env!!) else null
-		if (isInteractive && !preview) {
-			outbox.putBody(env!!.hash, env)
-		}
 
 		val command = V3WireCommand(
 			kind = commandKind(draft.action, draft.target, draft.control),
