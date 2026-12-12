@@ -31,8 +31,6 @@ import type { SurfaceEnvelope } from '@inth/sdk/ui/utils/envelope-surface';
 
 /**
  * JSON-serializable server first paint passed from SSR to browser hydration.
- *
- * @internal
  */
 export interface SolidFirstPaint {
 	readonly contract: 2;
@@ -45,8 +43,6 @@ export interface SolidFirstPaint {
 
 /**
  * Packs a server {@link FirstPaint} into plain JSON for the page payload.
- *
- * @internal
  */
 export const toSolidFirstPaint = function toSolidFirstPaint(
 	paint: FirstPaint,

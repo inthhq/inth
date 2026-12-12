@@ -225,29 +225,28 @@ const SurfaceContent: Component<PromptSurfaceProps> = (props) => {
 	// before the banner is answered, and the prompt must not redraw itself
 	// on its way out. A hold belongs to the banner its choice was made on:
 	// one that left, another policy's banner, a replaced session, or
-	// settings opened over a first-layer hold start clean.
-	const choice = createMemo(() => {
-		const made = pressed();
-		if (!(made && wantsShow())) {
-			return null;
-		}
-		const current = live();
-		const banner = liveBanner();
-		const replaced =
-			made.envelope !== null &&
-			(made.envelope.controller !== current?.controller ||
-				(banner !== null && made.envelope.banner?.policy !== banner.policy));
-		return (reopened() && !made.reopened) || replaced ? null : made;
-	});
-	// A hold that ended stays ended, whatever shows next.
-	createEffect(
-		() => pressed() !== null && choice() === null,
-		(ended) => {
-			if (ended) {
-				setPressed(null);
+	// settings opened over a first-layer hold start clean. A hold that ended
+	// stays ended, whatever shows next: the memo keeps the press it ended,
+	// rather than an effect clearing `pressed`, which would re-run what
+	// reads it a flush later.
+	const pressHold = createMemo<{ ended: Choice | null; made: Choice | null }>(
+		(previous) => {
+			const ended = previous?.ended ?? null;
+			const made = pressed();
+			if (made === null || made === ended) {
+				return { ended, made: null };
 			}
+			const current = live();
+			const banner = liveBanner();
+			const replaced =
+				made.envelope !== null &&
+				(made.envelope.controller !== current?.controller ||
+					(banner !== null && made.envelope.banner?.policy !== banner.policy));
+			const holds = wantsShow() && !(reopened() && !made.reopened) && !replaced;
+			return holds ? { ended: null, made } : { ended: made, made: null };
 		}
 	);
+	const choice = createMemo(() => pressHold().made);
 	// A hold has a limit, so a banner never stays out of reach: an answer
 	// that takes this long has hung.
 	createEffect(
