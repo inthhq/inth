@@ -1,6 +1,7 @@
 # @inth/solid: Solid cookie banner and cookie consent components
 
 <p>
+<a href="https://www.npmjs.com/package/@inth/solid"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/%40inth%2Fsolid.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/npm/%40inth%2Fsolid.svg?variant=outline&mode=light" alt="Latest NPM Version"></picture></a>
 <a href="https://github.com/inthhq/inth"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=light" alt="Stars"></picture></a>
 <a href="https://github.com/inthhq/inth/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&mode=light" alt="License"></picture></a>
 <a href="https://inth.com/discord"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&mode=light" alt="Discord"></picture></a>
@@ -21,7 +22,7 @@ Solid 2 cookie banner and preference center for Vite apps, with consent-gated sc
 ## Prerequisites
 
 - Solid 2 (`solid-js` 2 and `@solidjs/web` 2) built with Vite
-- Node.js 20.19 or later
+- Node.js 22.12 or later
 - An [Inth project](https://inth.com), or `testing()` for development and tests
 
 ## Quick start

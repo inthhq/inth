@@ -11,7 +11,7 @@
 	],
 	"prerequisites": [
 		"Solid 2 (`solid-js` 2 and `@solidjs/web` 2) built with Vite",
-		"Node.js 20.19 or later",
+		"Node.js 22.12 or later",
 		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
