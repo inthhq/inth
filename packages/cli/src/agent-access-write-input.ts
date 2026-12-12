@@ -148,11 +148,11 @@ const optionJson = (value: string, type: string, label: string): InputValue => {
   }
   return type === "json" ? parseInput(value) : value;
 };
-const flatBody = (
+const applyBodyOptions = (
   options: CliArguments,
-  spec: ResourceCommand
-): InputObject => {
-  const body: Record<string, InputValue> = {};
+  spec: ResourceCommand,
+  body: InputObject
+): void => {
   for (const rule of spec.rules ?? []) {
     const value = option(options, rule.name);
     if (
@@ -172,9 +172,13 @@ const flatBody = (
       }
       target = inputObject(body[parent] ?? null);
     }
+    if (target[leaf] !== undefined) {
+      writeUsage(
+        `Provide ${rule.key} in JSON or with --${rule.name}, not both.`
+      );
+    }
     target[leaf] = optionJson(value, rule.type, rule.name);
   }
-  return body;
 };
 export const v2WriteBody = (
   options: CliArguments,
@@ -207,10 +211,9 @@ export const v2WriteBody = (
     return undefined;
   }
   const data = option(options, "data");
-  const body =
-    data === undefined
-      ? flatBody(options, spec)
-      : inputObject(parseInput(data));
+  const body: InputObject =
+    data === undefined ? {} : inputObject(parseInput(data));
+  applyBodyOptions(options, spec, body);
   if (
     body.organizationId !== undefined &&
     options.organization !== undefined &&
