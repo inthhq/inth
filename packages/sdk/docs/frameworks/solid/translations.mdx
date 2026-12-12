@@ -30,6 +30,8 @@ If your app already tracks a locale, pass it as `overrides.language` in the prov
 
 When `props.locale` changes, the provider applies the new override and resolves the policy again in that language.
 
+A production build renders the banner in `index.html` in the language of `<html lang>`, and the build cannot read your override. Pass `consentManifest({ staticBanner: false })` in `vite.config.ts`, so the banner never shows in one language and then another.
+
 ## Switch the language from a component
 
 `useSetLanguage()` returns a function that stores the language and fetches the copy for it. Call it from any component inside `InthProvider`:

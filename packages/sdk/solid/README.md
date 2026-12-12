@@ -1,6 +1,7 @@
 # @inth/solid: Solid cookie banner and cookie consent components
 
 <p>
+<a href="https://www.npmjs.com/package/@inth/solid"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/%40inth%2Fsolid.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/npm/%40inth%2Fsolid.svg?variant=outline&mode=light" alt="Latest NPM Version"></picture></a>
 <a href="https://github.com/inthhq/inth"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=light" alt="Stars"></picture></a>
 <a href="https://github.com/inthhq/inth/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&mode=light" alt="License"></picture></a>
 <a href="https://inth.com/discord"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&mode=light" alt="Discord"></picture></a>
@@ -21,7 +22,7 @@ Solid 2 cookie banner and preference center for Vite apps, with consent-gated sc
 ## Prerequisites
 
 - Solid 2 (`solid-js` 2 and `@solidjs/web` 2) built with Vite
-- Node.js 20.19 or later
+- Node.js 22.12 or later
 - An [Inth project](https://inth.com), or `testing()` for development and tests
 
 ## Quick start
@@ -45,7 +46,8 @@ Components inject their own styles automatically, so no stylesheet import is nee
 ## Usage
 
 1. Set `VITE_INTH_PROJECT_URL` to your Inth project URL in `.env.local`
-2. Wrap your app in `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink`
+2. Add `consentManifest()` from `@inth/solid/vite` next to `solid()` in `vite.config.ts`
+3. Wrap your app in `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink`
 
 ```tsx
 // src/consent.tsx
@@ -53,7 +55,7 @@ import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/solid';
 import type { JSX } from '@solidjs/web';
 
 export const Consent = (props: { children: JSX.Element }) => (
-  <InthProvider options={{ projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string }}>
+  <InthProvider options={{}}>
     {props.children}
     <ConsentBanner />
     <footer>
@@ -63,7 +65,7 @@ export const Consent = (props: { children: JSX.Element }) => (
 );
 ```
 
-3. For the full setup, see the [Solid quickstart](https://inth.com/docs/sdk/solid/quickstart)
+4. For the full setup, see the [Solid quickstart](https://inth.com/docs/sdk/solid/quickstart)
 
 ## Store consent records on Inth
 

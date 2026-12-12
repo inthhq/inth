@@ -53,6 +53,17 @@ export const PARTS_SHEETS: readonly SurfaceStyleSheet[] = [
 	parts,
 ];
 
+/**
+ * What the "Your Privacy Choices" footer link renders: the theme tokens
+ * and the legal-link rules that size its icon, centre it on the label and
+ * space it from the label. A footer on a page with no banner, widget or
+ * dialog gets them from nothing else.
+ */
+export const PRIVACY_CHOICES_LINK_SHEETS: readonly SurfaceStyleSheet[] = [
+	tokens,
+	parts,
+];
+
 /** What the dialog trigger renders. */
 export const TRIGGER_SHEETS: readonly SurfaceStyleSheet[] = [tokens, trigger];
 
@@ -74,6 +85,7 @@ export const SURFACE_SCOPES = {
 	gate: '[data-testid^="consent-gate"]',
 	iabBanner: '[data-testid^="iab-consent-banner"]',
 	iabDialog: '[data-testid^="iab-consent-dialog"]',
+	privacyChoicesLink: '[data-testid="privacy-choices-link"]',
 	trigger: '[data-testid^="consent-dialog-trigger"]',
 } as const;
 

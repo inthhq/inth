@@ -8,7 +8,6 @@ export const Consent = (props: { children: JSX.Element; locale: string }) => (
 			// Read `props.locale` here, not in a destructured variable, so a
 			// change reaches the provider.
 			overrides: { language: props.locale },
-			projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,
 		}}
 	>
 		{props.children}

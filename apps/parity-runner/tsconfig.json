@@ -5,7 +5,7 @@
 		"moduleResolution": "Bundler",
 		"target": "ES2022",
 		"lib": ["ES2022", "DOM", "DOM.Iterable"],
-		"types": ["@playwright/test", "node"],
+		"types": ["@playwright/test", "bun", "node"],
 		"allowImportingTsExtensions": false,
 		"noEmit": true,
 		"strict": true,

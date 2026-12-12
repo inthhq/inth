@@ -23,6 +23,7 @@ import type { SurfaceAdapter } from '@inth/sdk/ui/utils/envelope-binding';
 import type {
 	CarrierId,
 	SurfaceControl,
+	SurfaceLabel,
 	SurfaceText,
 } from '@inth/sdk/ui/utils/envelope-surface';
 
@@ -138,6 +139,10 @@ export class SessionBinding {
 	readonly label = input<SurfaceControl | undefined>(undefined, {
 		alias: 'inthSessionLabel',
 	});
+	/** The label to show in place of the control's own, such as a persistent link's. */
+	readonly labelText = input<SurfaceLabel | null | undefined>(undefined, {
+		alias: 'inthSessionLabelText',
+	});
 
 	constructor() {
 		const session = this.#session;
@@ -166,7 +171,13 @@ export class SessionBinding {
 			for (const child of [...element.childNodes]) {
 				renderer.removeChild(element, child);
 			}
-			appendControlLabel(renderer, element, session.surfaceText(), control);
+			appendControlLabel(
+				renderer,
+				element,
+				session.surfaceText(),
+				control,
+				this.labelText()
+			);
 		});
 	}
 }

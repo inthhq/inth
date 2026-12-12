@@ -146,6 +146,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google reklamos technologijų teikėjai',
 				adTechProvidersNotice:
 					'Google bendradarbiauja su šiais reklamos technologijų teikėjais už IAB sistemos ribų. Jūsų sutikimas pasiekia teikėją tik tada, jei jį įjungiate ir taip pat leidžiate saugoti informaciją jūsų įrenginyje bei rodyti jums pritaikytas reklamas.',
+				consentCount: 'sutikimas: {count}',
 				consentFor: 'Sutikimas: {name}',
 				customVendorsHeading: 'Pasirinktiniai partneriai',
 				customVendorsNotice:
@@ -157,16 +158,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Šie partneriai yra užregistruoti IAB Transparency & Consent Framework (TCF) – pramonės standarte, skirtame sutikimų valdymui',
 				legitimateInterest: 'Teisėtas int.',
+				legitimateInterestCount: 'teisėtas interesas: {count}',
 				maxAge: 'Maks. amžius: {days}d',
 				noVendorsFound: 'Nerasta tiekėjų, atitinkančių „{searchTerm}“',
 				nonCookieAccess: 'Prieiga be slapukų',
+				partnerPlural: 'partneriai',
+				partnerSingular: 'partneris',
 				privacyPolicy: 'Privatumo politika',
+				purposeCount: 'Tikslai: {count}',
 				purposeFallback: 'Tikslas {id}',
 				purposes: 'Tikslai',
 				requiredNotice:
 					'Reikalinga svetainės funkcionalumui, negalima išjungti',
+				retainedDays: 'Saugojimas: {days}d',
 				retention: 'Saugojimas: {days}d',
 				search: 'Ieškoti tiekėjų...',
+				showMorePartners: 'Rodyti daugiau partnerių',
 				showingCount: 'Rodoma {filtered} iš {total} tiekėjų',
 				specialFeatures: 'Specialios funkcijos',
 				specialPurposes: 'Specialūs tikslai',

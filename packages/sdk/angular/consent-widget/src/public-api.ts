@@ -5,5 +5,7 @@
  * @packageDocumentation
  */
 
-export { ConsentWidget, ConsentWidgetRoot } from './consent-widget';
-export { WIDGET_SHEETS } from './widget-sheets';
+export { ConsentWidget } from './consent-widget';
+// Private (`ɵ`): the widget body the consent dialog embeds, and its stylesheets.
+export { ConsentWidgetRoot as ɵConsentWidgetRoot } from './consent-widget';
+export { WIDGET_SHEETS as ɵWIDGET_SHEETS } from './widget-sheets';

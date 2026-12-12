@@ -99,7 +99,10 @@ import {
 import { readSpot } from './browser/read-spot';
 import type * as IABPromptRenderer from './browser/render-iab-prompt-into-slot';
 import { reportUnhashedScripts } from './browser/report-unhashed-scripts';
-import { unhideEarlyTap } from './browser/schedule-deferred-engine';
+import {
+	armEarlyTapRetry,
+	unhideEarlyTap,
+} from './browser/schedule-deferred-engine';
 import type * as SessionSurfacesModule from './browser/session-surfaces';
 import type { SessionSurfaces } from './browser/session-surfaces';
 import { loadIABFoldingPanel, resetDialogWarming } from './browser/warm-dialog';
@@ -773,6 +776,10 @@ const createClient = function createClient(
 		if (disarmSurfaceTapRetry || disposed) {
 			return;
 		}
+		const stopEarlyRetry = armEarlyTapRetry(() => {
+			disarmSurfaceTapRetry?.();
+			retry();
+		});
 		const onClick = (event: Event): void => {
 			const button = (event.target as Element | null)?.closest?.(
 				`${EARLY_TAP_ROOT} [data-action]`
@@ -791,6 +798,7 @@ const createClient = function createClient(
 		};
 		document.addEventListener('click', onClick, true);
 		disarmSurfaceTapRetry = (): void => {
+			stopEarlyRetry();
 			document.removeEventListener('click', onClick, true);
 			disarmSurfaceTapRetry = null;
 		};

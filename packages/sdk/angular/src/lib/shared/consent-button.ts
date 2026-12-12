@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
 	afterNextRender,
+	booleanAttribute,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -17,6 +18,7 @@ import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
 
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style-scope';
+import { optionalBooleanAttribute } from '../core/optional-boolean';
 import { SURFACE_CLOSED } from '../core/surface-closed';
 import { holdIdleDialogWarming, warmDialog } from '../core/warm-dialog';
 import { ConsentSession, SESSION_LAYER } from './consent-session';
@@ -80,7 +82,9 @@ export class ConsentButton {
 	readonly mode = input<ConsentButtonMode>('stroke');
 	readonly size = input<ConsentButtonSize>('small');
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/**
 	 * Run `action` on a click. `false` leaves the click to the caller's own
 	 * `(click)` handler and binds no envelope control, as the consent gate's
@@ -88,7 +92,7 @@ export class ConsentButton {
 	 *
 	 * @defaultValue true
 	 */
-	readonly performDefaultAction = input(true);
+	readonly performDefaultAction = input(true, { transform: booleanAttribute });
 
 	/** @internal */
 	protected readonly resolvedNoStyle = resolveNoStyle(this.noStyle);

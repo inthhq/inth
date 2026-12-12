@@ -30,7 +30,6 @@ import {
   dependencyNames,
   detectFramework,
   detectPackageManager,
-  isMobileFramework,
   CODING_AGENTS,
   hostedProject,
   LOCKFILE_NAMES,
@@ -118,7 +117,7 @@ const choice = (id: string, name: string): Organization => ({
 const asBoilerplateFramework = (
   framework: InitFramework | undefined
 ): BoilerplateFramework | undefined =>
-  framework && !isMobileFramework(framework) ? framework : undefined;
+  boilerplateFrameworks.find((target) => target === framework);
 
 const readManifest = (directory: string): PackageManifest | undefined => {
   const file = join(directory, "package.json");
@@ -819,8 +818,20 @@ const scaffoldFramework = (
 const detectInitFramework = (
   manifest: PackageManifest | undefined,
   cwd: string
-): InitFramework | undefined =>
-  detectMobileFramework(cwd) ?? scaffoldFramework(manifest, cwd);
+): InitFramework | undefined => {
+  const mobile = detectMobileFramework(cwd);
+  if (mobile) {
+    return mobile;
+  }
+  const dependencies = manifest ? dependencyNames(manifest) : [];
+  if (
+    dependencies.includes("@angular/core") &&
+    !dependencies.includes("astro")
+  ) {
+    return "angular";
+  }
+  return scaffoldFramework(manifest, cwd);
+};
 
 const canScaffold = (
   manifest: PackageManifest | undefined,

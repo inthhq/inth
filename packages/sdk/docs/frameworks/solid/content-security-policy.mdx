@@ -16,6 +16,7 @@ Each row needs a matching directive:
 | `<style id="inth-css-vars">` and `<style id="inth-policy-appearance">`, which `InthProvider` adds to `<head>` | `style-src` with a nonce |
 | `<style id="inth-theme">`, when you render `ConsentTheme` | `style-src` with a nonce |
 | `<script>` elements the script loader creates for `scripts` entries | `script-src` with each vendor host, or a nonce |
+| Inline `<script>` and `<style>` elements [`consentManifest()`](/docs/frameworks/solid/vite-plugin) writes into `index.html` | `script-src` and `style-src` with a nonce or hashes |
 | Browser requests to your Inth project, such as `/v1/consent/init` and `/v1/consent/commands` | `connect-src` with your Inth project origin |
 | Iframes inside `ConsentGate`, and the frames, images, and requests your vendors load | `frame-src`, `img-src`, and `connect-src` per vendor |
 
@@ -47,9 +48,17 @@ Inth puts the nonce on every `<script>` the script loader creates and on every `
 
 Set `nonce` before the provider mounts. The script loader and the `<head>` styles read it once.
 
+## Allow the build plugin's inline elements
+
+`consentManifest()` adds an inline script to `index.html` that sends `/v1/consent/init` early. A production build also adds the static banner, with two more inline scripts and its stylesheets in `<style>` elements.
+
+With `html.cspNonce` set, Vite puts the nonce on all of them. Without a nonce, copy each `sha256-...` hash from the browser's `Refused to execute inline script` and `Refused to apply inline style` errors into `script-src` and `style-src`. The hashes change when a build picks up a policy edit or an SDK update.
+
+A policy that blocks the scripts breaks nothing. The static banner stays hidden, `InthProvider` sends `/v1/consent/init` itself, and the banner shows once the app has loaded. Never allow the scripts without the styles, or the static banner shows unstyled. To leave every one of these elements out, pass `consentManifest({ initPrefetch: false })`.
+
 ## Serve from a static host
 
-A static host sends the same HTML to every visitor, so it cannot carry a nonce. `@inth/solid` has no stylesheet file to import, so its `<style>` elements then need `'unsafe-inline'` in `style-src`. Allow vendor scripts by host in `script-src`.
+A static host sends the same HTML to every visitor, so it cannot carry a nonce. `@inth/solid` has no stylesheet file to import, so its `<style>` elements then need `'unsafe-inline'` in `style-src`. Allow vendor scripts by host in `script-src`, and the build plugin's inline scripts by hash.
 
 ## Allow embeds
 

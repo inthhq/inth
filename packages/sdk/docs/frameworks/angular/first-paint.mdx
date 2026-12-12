@@ -1,0 +1,110 @@
+---
+title: Show the banner before the app loads
+description: Add the Inth consent banner to a client-rendered Angular CLI app's index.html so it shows before the bundle has loaded.
+group: frameworks
+---
+
+Run `addFirstPaint()` from `@inth/angular/first-paint` after `ng build`. The built `index.html` then asks `/v1/consent/init` while the bundle downloads, and shows the stock banner before Angular has started.
+
+This page is for apps served as static files. An app on `@angular/ssr` already has the banner in its server HTML; see [Rendering and deployment](/docs/frameworks/angular/rendering).
+
+You need:
+
+- An app set up as in the [quickstart](/docs/frameworks/angular/quickstart), with `provideInth({ projectUrl })` and `<inth-consent-banner />` in a component that loads with the first page.
+- Node 22.18 or later, which runs a `.ts` script directly.
+
+## Add the build step
+
+Create `scripts/first-paint.ts`. Set `outputPath` to the `browser` folder `ng build` writes, under `outputPath` in `angular.json`:
+
+<include src="../../shared/examples/angular/first-paint.mdx" />
+
+Run it after every production build:
+
+```json title="package.json (partial)"
+{
+	"scripts": {
+		"build": "ng build && node scripts/first-paint.ts"
+	}
+}
+```
+
+The step runs in Node and never reaches the browser bundle.
+
+## Set the project URL
+
+Set `INTH_PROJECT_URL` to the absolute project URL you pass `provideInth()`, in the build environment or in a `.env` file at the app root:
+
+```sh title=".env"
+INTH_PROJECT_URL=https://your-project.inth.app
+```
+
+Or pass `projectUrl` to `addFirstPaint()`. Without a URL, the step logs a warning and leaves the page unchanged.
+
+## What the page gets
+
+| What | Where | Turn it off |
+| --- | --- | --- |
+| A script that starts `/v1/consent/init` while the bundle downloads | `<head>` | `initPrefetch: false`, which also drops the banner |
+| The stock banner for the choice policy that covers the most territories, hidden | Start of `<body>` | `staticBanner: false` |
+| The banner's stylesheets, as `<style data-inth-styles>` | End of `<head>` | `staticBanner: false` |
+
+The banner is rendered in the language of `<html lang>`, or English. For a Card banner it adds about 10 KB to the page after gzip.
+
+An inline script shows the banner when the early `/v1/consent/init` names the same policy, language, wording, and branding, and the visitor has no stored choice. Any other answer removes it, so a returning visitor or a visitor under another policy never sees it.
+
+When Angular starts, `<inth-consent-banner>` replaces the static banner in the same frame, with no entrance animation, and keeps its stylesheets instead of loading them again. Clicks on the static banner are kept:
+
+- **Accept all** or **Reject all** hides the banner at once. The app records the choice when it starts, with the time of the click.
+- **Customize** opens the options once the app has loaded.
+
+When the session owes no choice banner, or `showPrompt` is `false`, the static banner leaves without a replacement.
+
+## Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `outputPath` | required | The folder with the built `index.html`, relative to `root`. |
+| `index` | `'index.html'` | The page to change, relative to `outputPath`. |
+| `projectUrl` | `INTH_PROJECT_URL` | Your absolute Inth project URL. |
+| `initPrefetch` | `true` | `false` leaves out the early request and the banner. An object sets `credentials`, `journey`, `overrides`, `storageKey`, or `experiment` on the early request; match what you pass `provideInth()`. |
+| `staticBanner` | `true` | `false` keeps only the early request. |
+| `root` | `process.cwd()` | Where `.env` files are read from. |
+| `logger` | `console` | Receives `info` and `warn` messages. |
+
+`addFirstPaint()` returns `{ file, initPrefetch, staticBanner }`, saying what the page holds. Running it twice on the same page changes nothing the second time. To transform HTML you hold yourself, such as in a custom builder's `indexHtmlTransformer`, call `transformFirstPaintHtml(html, options)`.
+
+## When to turn the banner off
+
+The build cannot read your provider options or `<inth-consent-banner>` inputs. Pass `staticBanner: false` when the first banner your app shows differs from the stock one:
+
+- `theme`, `noStyle`, or `styles: false` change how it looks.
+- `legalLinks` on the banner adds or removes links.
+- `overrides.language` sets a language the page's `<html lang>` does not name.
+- A [headless banner](/docs/frameworks/angular/headless) replaces the first layer.
+- `iab` is on, and visitors under an IAB TCF policy get `<inth-iab-consent-banner>`.
+
+Without it, visitors see the stock banner until your app loads, and then yours.
+
+## Limits
+
+- **Only a banner that loads with the first page counts.** The step looks for `<inth-consent-banner>` in the scripts `index.html` loads and the chunks they import. A banner only on a lazily loaded route gets no static banner; the page keeps the early request.
+- **The policy is read at build time.** After you edit the policy in Inth, the static banner stops matching and visitors get the app's banner as before, until you rebuild.
+- **A manifest the build cannot fetch** logs a warning and leaves the banner out. The build itself does not fail.
+- **The consent engine loads with your app bundle.** The step changes when the banner shows, not how much JavaScript the page loads.
+- **The step writes inline `<script>` and `<style>` elements** after the Angular CLI has run, so `autoCsp` hashes do not cover them. Allow them by hash in your policy. See [Content Security Policy](/docs/frameworks/angular/content-security-policy).
+
+## Verify
+
+Run `npm run build`, then serve the `browser` folder.
+
+1. Open the built `index.html`. `<head>` holds `<script id="inth-initial-data-prefetch">`, and `<body>` starts with `<div data-inth-static-banner hidden>`.
+2. Open the site in a private window, under an opt-in policy, with DevTools Network set to **Slow 4G**. The banner shows while `main-*.js` is still downloading, and the Network panel lists one `/v1/consent/init` request.
+3. Once the page has loaded, search the Elements panel for `data-inth-static-banner`. Nothing matches, and one element has `data-testid="consent-banner-root"`.
+4. Click **Reject all**, then reload. No banner shows at any point during the load.
+
+## Next steps
+
+- [provideInth](/docs/frameworks/angular/provide-inth): the provider options, and when the runtime starts.
+- [Rendering and deployment](/docs/frameworks/angular/rendering): server rendering with `@angular/ssr` instead.
+- [Troubleshooting](/docs/frameworks/angular/troubleshooting): a banner that changes as the page loads.

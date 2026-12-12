@@ -28,12 +28,11 @@ import {
 	isLegitimateInterestAllowed,
 } from '@inth/sdk/iab/headless';
 import type {
+	HeadlessIABDisplayRow,
 	HeadlessIABVendorId,
 	IABLegitimateInterestState,
-	ProcessedPurpose,
 } from '@inth/sdk/iab/headless';
 import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
-import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
@@ -52,10 +51,7 @@ export interface IABPurposeChoice {
 	readonly value: boolean;
 }
 
-/** A purpose, or a display-model row carrying `hasConsentBasis`. */
-export type IABPurposeRow = ProcessedPurpose & { hasConsentBasis?: boolean };
-
-/** The preference-item parts the IAB rows use. @internal */
+/** The preference-item parts the IAB vendor list uses. @internal */
 export const PREFERENCE_ITEM = [
 	PreferenceItemAuxiliary,
 	PreferenceItemBody,
@@ -69,504 +65,277 @@ export const PREFERENCE_ITEM = [
 	PreferenceItemTrigger,
 ];
 
+/** Which choice a switch in a purpose row writes. */
+type IABRowSwitch =
+	| 'consent'
+	| 'purpose-li'
+	| 'vendor'
+	| 'vendor-li'
+	| 'ad-tech-provider';
+
 /** The switch parts the IAB rows use. @internal */
 export const SWITCH = [SwitchControl, Switch, SwitchThumb];
 
 /**
- * One purpose (or special purpose, or special feature) row of the IAB
- * preference centre: a consent switch, the description, the legitimate
- * interest objection, examples and the partners using it.
+ * One purpose, special purpose, special feature or feature row of the IAB
+ * preference centre, as React's `PurposeRow` draws it: the consent switch,
+ * then the description, the legitimate interest switch, the examples and
+ * the partners using it.
  *
- * Everything under the row's header is created when the row first opens,
- * so a closed row costs only its header.
+ * The component sits on the row's own `<div>`, so the page has no wrapper
+ * element React lacks. A closed row keeps its details in the page, inert,
+ * so they fold open with the stock transition.
  *
  * @internal
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
-	imports: [...PREFERENCE_ITEM, ...SWITCH, NgTemplateOutlet, ChevronRightIcon],
-	selector: 'inth-iab-purpose-item',
+	host: {
+		'[attr.class]': 'cx(iabStyles.row)',
+		'[attr.data-testid]': 'row().testId',
+	},
+	imports: [...SWITCH, ChevronRightIcon, NgTemplateOutlet],
+	selector: 'div[inth-iab-purpose-item]',
 	template: `
 		@let t = iabT().preferenceCenter;
-		<div
-			inthPreferenceItem
-			[(open)]="isExpanded"
-			[noStyle]="true"
-			[class]="cls(iabStyles.row)"
-			[attr.data-testid]="testId() ?? 'purpose-item-' + purpose().id"
-		>
-			<div [class]="cls(iabStyles.rowMain)">
-				<button
-					inthPreferenceItemTrigger
-					[class]="cls(iabStyles.rowTrigger)"
-				>
-					<span inthPreferenceItemLeading>
-						<svg
-							inth-chevron-right-icon
-							[class]="cls(iabStyles.chevron)"
-							[expanded]="isExpanded()"
-						></svg>
-					</span>
-					<span
-						inthPreferenceItemHeader
-						[class]="cls(iabStyles.rowMeta)"
-					>
-						<span
-							inthPreferenceItemTitle
-							[class]="cls(iabStyles.rowTitle)"
-						>
-							{{ purpose().name }}
-						</span>
-						<span
-							inthPreferenceItemMeta
-							[class]="cls(iabStyles.rowSub)"
-						>
-							{{
-								t.purposeItem.partners.replace('{count}', '' + partnerCount())
-							}}
-							@if (legIntVendors().length > 0) {
-								· {{ liCountText() }}
-							}
-						</span>
-					</span>
-				</button>
-				@if (isLocked()) {
-					<span [class]="cls(iabStyles.alwaysOn)">{{
-						iabT().common.alwaysOn
-					}}</span>
-				} @else if (showConsentSwitch()) {
-					<div inthPreferenceItemControl>
-						<button
-							inthSwitch
-							[attr.aria-label]="purpose().name"
-							[checked]="isEnabled()"
-							(checkedChange)="setPurposeConsent($event)"
-							[class]="cls(switchStyles.root)"
-							data-size="small"
-						>
-							<span
-								inthSwitchControl
-								[class]="cls(switchStyles.track)"
-							>
-								<span
-									inthSwitchThumb
-									[class]="cls(switchStyles.thumb)"
-								></span>
-							</span>
-						</button>
-					</div>
-				}
-			</div>
-
-			<div
-				inth-preference-item-content
-				[innerClassName]="cls(iabStyles.detailsBody)"
-				[noStyle]="resolvedNoStyle()"
+		@let item = row();
+		<div [attr.class]="cx(iabStyles.rowMain)">
+			<button
+				type="button"
+				[attr.aria-expanded]="open() ? 'true' : 'false'"
+				[attr.class]="cx(iabStyles.rowTrigger)"
+				(click)="open.set(!open())"
 			>
-				<ng-template inthPreferenceItemBody>
-					<p [class]="cls(iabStyles.detailsCopy)">
-						{{ purpose().description }}
-					</p>
+				<svg
+					inth-chevron-right-icon
+					[attr.class]="cx(iabStyles.chevron)"
+					[expanded]="open()"
+				></svg>
+				<span [attr.class]="cx(iabStyles.rowMeta)">
+					<span [attr.class]="cx(iabStyles.rowTitle)">{{ item.name }}</span>
+					@if (partnerCount() > 0) {
+						<span [attr.class]="cx(iabStyles.rowSub)">{{ subtitle() }}</span>
+					}
+				</span>
+			</button>
+			@if (item.locked) {
+				<span [attr.class]="cx(iabStyles.alwaysOn)">{{
+					iabT().common.alwaysOn
+				}}</span>
+			} @else if (item.toggle !== 'none' && item.hasConsentBasis) {
+				<ng-container
+					[ngTemplateOutlet]="switchTemplate"
+					[ngTemplateOutletContext]="{
+						label: item.name,
+						checked: checked(),
+						kind: 'consent',
+						id: item.id,
+					}"
+				/>
+			}
+		</div>
 
-					@if (legIntVendors().length > 0 && purposeObjection()) {
-						<div [class]="cls(iabStyles.liRow)">
-							<span [class]="cls(iabStyles.liLabel)">
-								<span>{{ liCountText() }}</span>
-								<span [class]="cls(iabStyles.liHint)">
-									{{ t.purposeItem.rightToObject }}
+		<div
+			[attr.class]="cx(iabStyles.details)"
+			[attr.data-open]="open() ? 'true' : 'false'"
+			[attr.inert]="open() ? null : ''"
+		>
+			<div [attr.class]="cx(iabStyles.detailsInner)">
+				<div [attr.class]="cx(iabStyles.detailsBody)">
+					@if (item.description) {
+						<p [attr.class]="cx(iabStyles.detailsCopy)">
+							{{ item.description }}
+						</p>
+					}
+					@if (hasLegitimateInterest()) {
+						<div [attr.class]="cx(iabStyles.liRow)">
+							<span [attr.class]="cx(iabStyles.liLabel)">
+								<span>{{ t.purposeItem.legitimateInterest }}</span>
+								<span [attr.class]="cx(iabStyles.liHint)">
+									{{
+										purposeLegitimateInterest()
+											? t.purposeItem.rightToObject
+											: t.purposeItem.objected
+									}}
 								</span>
 							</span>
+							<ng-container
+								[ngTemplateOutlet]="switchTemplate"
+								[ngTemplateOutletContext]="{
+									label: item.name + ' — ' + t.purposeItem.legitimateInterest,
+									checked: purposeLegitimateInterest(),
+									kind: 'purpose-li',
+									id: item.id,
+								}"
+							/>
+						</div>
+					}
+					@if (item.illustrations && item.illustrations.length > 0) {
+						<ul [attr.class]="cx(iabStyles.purposeSubList)">
+							@for (illustration of item.illustrations; track $index) {
+								<li>{{ illustration }}</li>
+							}
+						</ul>
+					}
+					@if (partnerCount() > 0) {
+						<div>
 							<button
 								type="button"
-								(click)="toggleObjection()"
-								[class]="cls(buttonStyles.button)"
-								data-size="xxsmall"
-								[attr.data-mode]="isPurposeLIAllowed() ? 'stroke' : 'filled'"
-								[attr.data-variant]="
-									isPurposeLIAllowed() ? 'neutral' : 'primary'
-								"
-								[attr.aria-pressed]="!isPurposeLIAllowed()"
-							>
-								{{
-									isPurposeLIAllowed()
-										? t.purposeItem.objectButton
-										: t.purposeItem.objected
-								}}
-							</button>
-						</div>
-					}
-
-					@if (legIntVendors().length > 0 && !purposeObjection()) {
-						<div [class]="cls(iabStyles.rowSub)">
-							{{ liCountText() }}
-						</div>
-					}
-
-					@if (purpose().illustrations.length > 0) {
-						<div>
-							<div
-								inthPreferenceItem
-								[(open)]="showExamples"
-								[noStyle]="true"
-							>
-								<button
-									inthPreferenceItemTrigger
-									[class]="cls(iabStyles.rowTrigger)"
-								>
-									<svg
-										inth-chevron-right-icon
-										[class]="cls(iabStyles.chevron)"
-										[expanded]="showExamples()"
-									></svg>
-									<span [class]="cls(iabStyles.rowTitle)">
-										{{ t.purposeItem.examples }}
-										({{ purpose().illustrations.length }})
-									</span>
-								</button>
-								<div
-									inth-preference-item-content
-									[noStyle]="resolvedNoStyle()"
-								>
-									<ng-template inthPreferenceItemBody>
-										<ul [class]="cls(iabStyles.purposeSubList)">
-											@for (
-												illustration of purpose().illustrations;
-												track illustration
-											) {
-												<li>{{ illustration }}</li>
-											}
-										</ul>
-									</ng-template>
-								</div>
-							</div>
-						</div>
-					}
-
-					<div>
-						<div
-							inthPreferenceItem
-							[(open)]="showVendors"
-							[noStyle]="true"
-						>
-							<button
-								inthPreferenceItemTrigger
-								[class]="cls(iabStyles.rowTrigger)"
+								[attr.aria-expanded]="partnersOpen() ? 'true' : 'false'"
+								[attr.class]="cx(iabStyles.rowTrigger)"
+								(click)="partnersOpen.set(!partnersOpen())"
 							>
 								<svg
 									inth-chevron-right-icon
-									[class]="cls(iabStyles.chevron)"
-									[expanded]="showVendors()"
+									[attr.class]="cx(iabStyles.chevron)"
+									[expanded]="partnersOpen()"
 								></svg>
-								<span [class]="cls(iabStyles.rowTitle)">
-									{{ t.purposeItem.partnersUsingPurpose }}
-									({{ partnerCount() }})
+								<span [attr.class]="cx(iabStyles.rowSub)">
+									@if (item.kind === 'feature') {
+										{{ t.vendorList.iabVendorsHeading }}
+										({{ item.vendors.length }})
+									} @else {
+										{{ t.purposeItem.partnersUsingPurpose }}
+										({{ partnerCount() }})
+									}
 								</span>
 							</button>
-							<div
-								inth-preference-item-content
-								[noStyle]="resolvedNoStyle()"
-							>
-								<ng-template inthPreferenceItemBody>
-									@if (iabConsentVendors().length > 0) {
-										<h3 [class]="cls(iabStyles.sectionHeading)">
-											{{ t.purposeItem.withYourPermission }}
-											({{ iabConsentVendors().length }})
-										</h3>
-										<div [class]="cls(iabStyles.purposeVendorsList)">
-											@for (vendor of iabConsentVendors(); track vendor.id) {
-												<div [class]="cls(iabStyles.purposeVendorRow)">
-													<div [class]="cls(iabStyles.rowMeta)">
-														<button
-															type="button"
-															(click)="vendorClick.emit(vendor.id)"
-															[class]="cls(iabStyles.purposeVendorLink)"
-														>
-															<span>{{ vendor.name }}</span>
-														</button>
-														@if (
-															vendor.usesCookies || vendor.usesNonCookieAccess
-														) {
-															<div [class]="cls(iabStyles.pills)">
-																@if (vendor.usesCookies) {
-																	<span [class]="cls(iabStyles.pill)">
-																		{{ t.vendorList.usesCookies }}
-																	</span>
-																}
-																@if (vendor.usesNonCookieAccess) {
-																	<span [class]="cls(iabStyles.pill)">
-																		{{ t.vendorList.nonCookieAccess }}
-																	</span>
-																}
-															</div>
-														}
-													</div>
-													@if (!isLocked()) {
+							@if (partnersOpen()) {
+								@if (item.kind === 'feature') {
+									<ul [attr.class]="cx(iabStyles.purposeSubList)">
+										@for (vendor of item.vendors; track vendor.id) {
+											<li>{{ vendor.name }}</li>
+										}
+									</ul>
+								} @else {
+									<div [attr.class]="cx(iabStyles.purposeVendorsList)">
+										@for (vendor of item.vendors; track vendor.id) {
+											<div [attr.class]="cx(iabStyles.purposeVendorRow)">
+												<button
+													type="button"
+													[attr.class]="cx(iabStyles.purposeVendorLink)"
+													(click)="vendorClick.emit(vendor.id)"
+												>
+													<span>{{ vendor.name }}</span>
+													@if (vendor.isCustom) {
+														<span [attr.class]="cx(iabStyles.customBadge)">{{
+															iabT().common.customPartner
+														}}</span>
+													}
+													@if (vendor.usesLegitimateInterest) {
+														<span [attr.class]="cx(iabStyles.customBadge)">{{
+															t.purposeItem.legitimateInterest
+														}}</span>
+													}
+												</button>
+												@if (!item.locked) {
+													@if (vendor.usesLegitimateInterest) {
 														<ng-container
-															*ngTemplateOutlet="
-																vendorSwitch;
-																context: { $implicit: vendor }
-															"
+															[ngTemplateOutlet]="switchTemplate"
+															[ngTemplateOutletContext]="{
+																label:
+																	vendor.name +
+																	' — ' +
+																	t.purposeItem.legitimateInterest,
+																checked: vendorLegitimateInterest(vendor.id),
+																kind: 'vendor-li',
+																id: vendor.id,
+															}"
+														/>
+													} @else {
+														<ng-container
+															[ngTemplateOutlet]="switchTemplate"
+															[ngTemplateOutletContext]="{
+																label: vendor.name,
+																checked: vendorConsent(vendor.id),
+																kind: 'vendor',
+																id: vendor.id,
+															}"
 														/>
 													}
-												</div>
-											}
-										</div>
-									}
-
-									@if (iabLegIntVendors().length > 0) {
-										<h3 [class]="cls(iabStyles.sectionHeading)">
-											{{ t.purposeItem.legitimateInterest }}
-											({{ iabLegIntVendors().length }})
-										</h3>
-										<p [class]="cls(iabStyles.detailsCopy)">
-											{{ t.purposeItem.rightToObject }}
-										</p>
-										<div [class]="cls(iabStyles.purposeVendorsList)">
-											@for (vendor of iabLegIntVendors(); track vendor.id) {
-												<div [class]="cls(iabStyles.purposeVendorRow)">
-													<div [class]="cls(iabStyles.rowMeta)">
-														<button
-															type="button"
-															(click)="vendorClick.emit(vendor.id)"
-															[class]="cls(iabStyles.purposeVendorLink)"
-														>
-															<span>{{ vendor.name }}</span>
-														</button>
-														<div [class]="cls(iabStyles.pills)">
-															<span [class]="cls(iabStyles.pill)">
-																{{ t.purposeItem.legitimateInterest }}
-															</span>
-															@if (vendor.usesCookies) {
-																<span [class]="cls(iabStyles.pill)">
-																	{{ t.vendorList.usesCookies }}
-																</span>
-															}
-														</div>
-													</div>
-													@if (!isLocked()) {
-														<ng-container
-															*ngTemplateOutlet="
-																liControl;
-																context: { $implicit: vendor }
-															"
-														/>
-													}
-												</div>
-											}
-										</div>
-									}
-
-									@if (
-										customConsentVendors().length > 0 ||
-										customLegIntVendors().length > 0
-									) {
-										<h3 [class]="cls(iabStyles.sectionHeading)">
-											{{ t.vendorList.customVendorsHeading }}
-											({{
-												customConsentVendors().length +
-													customLegIntVendors().length
-											}})
-										</h3>
-										<div [class]="cls(iabStyles.purposeVendorsList)">
-											@for (vendor of customConsentVendors(); track vendor.id) {
-												<div [class]="cls(iabStyles.purposeVendorRow)">
+												}
+											</div>
+										}
+										@for (provider of adTechProviders(); track provider.id) {
+											<div [attr.class]="cx(iabStyles.purposeVendorRow)">
+												<a
+													[attr.class]="cx(iabStyles.purposeVendorLink)"
+													[attr.href]="provider.policyUrl"
+													rel="noopener noreferrer"
+													target="_blank"
+													>{{ provider.name }}</a
+												>
+												@if (!item.locked) {
 													<ng-container
-														*ngTemplateOutlet="
-															customName;
-															context: { $implicit: vendor }
-														"
+														[ngTemplateOutlet]="switchTemplate"
+														[ngTemplateOutletContext]="{
+															label: t.vendorList.consentFor.replace(
+																'{name}',
+																provider.name
+															),
+															checked: adTechProviderConsent(provider.id),
+															kind: 'ad-tech-provider',
+															id: provider.id,
+														}"
 													/>
-													@if (!isLocked()) {
-														<ng-container
-															*ngTemplateOutlet="
-																vendorSwitch;
-																context: { $implicit: vendor }
-															"
-														/>
-													}
-												</div>
-											}
-											@for (vendor of customLegIntVendors(); track vendor.id) {
-												<div [class]="cls(iabStyles.purposeVendorRow)">
-													<ng-container
-														*ngTemplateOutlet="
-															customName;
-															context: { $implicit: vendor }
-														"
-													/>
-													@if (!isLocked()) {
-														<ng-container
-															*ngTemplateOutlet="
-																liControl;
-																context: { $implicit: vendor }
-															"
-														/>
-													}
-												</div>
-											}
-										</div>
-									}
-
-									@if (adTechProviders().length > 0) {
-										<h3 [class]="cls(iabStyles.sectionHeading)">
-											{{ t.vendorList.adTechProvidersHeading }}
-											({{ adTechProviders().length }})
-										</h3>
-										<div [class]="cls(iabStyles.purposeVendorsList)">
-											@for (provider of adTechProviders(); track provider.id) {
-												<div [class]="cls(iabStyles.purposeVendorRow)">
-													<a
-														[href]="provider.policyUrl"
-														target="_blank"
-														rel="noopener noreferrer"
-														[class]="cls(iabStyles.vendorLink)"
-													>
-														{{ provider.name }}
-													</a>
-													@if (!isLocked()) {
-														<button
-															inthSwitch
-															[attr.aria-label]="provider.name"
-															[checked]="adTechProviderConsent(provider.id)"
-															(checkedChange)="
-																adTechProviderToggle.emit({
-																	providerId: provider.id,
-																	value: $event,
-																})
-															"
-															[class]="cls(switchStyles.root)"
-															data-size="small"
-														>
-															<span
-																inthSwitchControl
-																[class]="cls(switchStyles.track)"
-															>
-																<span
-																	inthSwitchThumb
-																	[class]="cls(switchStyles.thumb)"
-																></span>
-															</span>
-														</button>
-													}
-												</div>
-											}
-										</div>
-									}
-								</ng-template>
-							</div>
+												}
+											</div>
+										}
+									</div>
+								}
+							}
 						</div>
-					</div>
-				</ng-template>
+					}
+				</div>
 			</div>
 		</div>
 
 		<ng-template
-			#vendorSwitch
-			let-vendor
+			#switchTemplate
+			let-label="label"
+			let-checked="checked"
+			let-kind="kind"
+			let-id="id"
 		>
 			<button
 				inthSwitch
-				[attr.aria-label]="vendor.name"
-				[checked]="vendorConsent(vendor.id)"
-				(checkedChange)="
-					vendorToggle.emit({ vendorId: vendor.id, value: $event })
-				"
-				[class]="cls(switchStyles.root)"
+				[attr.aria-label]="label"
+				[checked]="checked"
+				(checkedChange)="onSwitch(kind, id, $event)"
+				[attr.class]="cx(switchStyles.root)"
 				data-size="small"
 			>
 				<span
 					inthSwitchControl
-					[class]="cls(switchStyles.track)"
+					[attr.class]="cx(switchStyles.track)"
 				>
 					<span
 						inthSwitchThumb
-						[class]="cls(switchStyles.thumb)"
+						[attr.class]="cx(switchStyles.thumb)"
 					></span>
 				</span>
 			</button>
 		</ng-template>
-
-		<ng-template
-			#liControl
-			let-vendor
-		>
-			@if (vendorObjection()) {
-				@let allowed = vendorLegitimateInterest(vendor.id);
-				<button
-					type="button"
-					(click)="
-						vendorLegitimateInterestToggle.emit({
-							vendorId: vendor.id,
-							value: !allowed,
-						})
-					"
-					[class]="cls(buttonStyles.button)"
-					data-size="xxsmall"
-					[attr.data-mode]="allowed ? 'stroke' : 'filled'"
-					[attr.data-variant]="allowed ? 'neutral' : 'primary'"
-					[attr.aria-pressed]="!allowed"
-				>
-					{{
-						allowed
-							? iabT().preferenceCenter.purposeItem.objectButton
-							: iabT().preferenceCenter.purposeItem.objected
-					}}
-				</button>
-			} @else {
-				<ng-container
-					*ngTemplateOutlet="vendorSwitch; context: { $implicit: vendor }"
-				/>
-			}
-		</ng-template>
-
-		<ng-template
-			#customName
-			let-vendor
-		>
-			<div [class]="cls(iabStyles.rowMeta)">
-				<button
-					type="button"
-					(click)="vendorClick.emit(vendor.id)"
-					[class]="cls(iabStyles.purposeVendorLink)"
-				>
-					<span>{{ vendor.name }}</span>
-					<span [class]="cls(iabStyles.customBadge)">
-						{{ iabT().common.customPartner }}
-					</span>
-				</button>
-			</div>
-		</ng-template>
 	`,
 })
 export class IABPurposeItem {
-	/** The purpose, or a display-model row. */
-	readonly purpose = input.required<IABPurposeRow>();
+	/** The row, from the shared display model. */
+	readonly row = input.required<HeadlessIABDisplayRow>();
+	/** Whether the row's consent switch is on. */
+	readonly checked = input(false);
 	/**
-	 * The row's `data-testid`, from the shared display model. A purpose, a
-	 * special purpose and a special feature can all be numbered `1`, so the
-	 * id alone does not identify the row.
+	 * Offer the purpose's legitimate interest switch when a vendor uses it.
+	 * Special features, special purposes and features have none.
 	 */
-	readonly testId = input<string | undefined>(undefined);
-	/** Whether the purpose's consent switch is on. */
-	readonly isEnabled = input(false);
+	readonly legitimateInterest = input(false);
 	/** Consent per vendor, keyed by vendor id. */
 	readonly vendorConsents = input<Readonly<Record<string, boolean>>>({});
 	/** Consent per Google Ad Tech Provider, keyed by provider id. */
 	readonly adTechProviderConsents = input<Readonly<Record<number, boolean>>>(
 		{}
 	);
-	/** Shows a locked row: always on, no consent control. */
-	readonly isLocked = input(false);
-	/** Draft and vendor list the legitimate interest controls read. */
+	/** Draft and vendor list the legitimate interest switches read. */
 	readonly legitimateInterests = input<IABLegitimateInterestState | null>(null);
-	/**
-	 * Offer the purpose-level objection. Without it, a purpose whose vendors
-	 * all use legitimate interest keeps its consent switch.
-	 */
-	readonly purposeObjection = input(false);
-	/** Offer each legitimate-interest vendor's own objection button. */
-	readonly vendorObjection = input(false);
 	/** Drop the stock classes. */
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** @internal */
@@ -574,15 +343,15 @@ export class IABPurposeItem {
 	/** The IAB copy. */
 	readonly iabT = input.required<ResolvedIABCopy>();
 
-	/** The consent switch changed. */
+	/** The row's consent switch changed. */
 	readonly purposeToggle = output<boolean>();
 	/** A vendor's consent switch changed. */
 	readonly vendorToggle = output<IABVendorChoice>();
 	/** A vendor name was clicked: show it on the vendors tab. */
 	readonly vendorClick = output<HeadlessIABVendorId>();
-	/** A vendor's objection changed. `value` is whether LI is allowed. */
+	/** A vendor's legitimate interest switch changed. `value` is whether it is allowed. */
 	readonly vendorLegitimateInterestToggle = output<IABVendorChoice>();
-	/** The purpose's objection changed. `value` is whether LI is allowed. */
+	/** The purpose's legitimate interest switch changed. `value` is whether it is allowed. */
 	readonly purposeLegitimateInterestToggle = output<IABPurposeChoice>();
 	/** A Google Ad Tech Provider's consent switch changed. */
 	readonly adTechProviderToggle = output<IABAdTechProviderChoice>();
@@ -590,82 +359,58 @@ export class IABPurposeItem {
 	/** @internal */
 	protected readonly iabStyles = iabStyles;
 	/** @internal */
-	protected readonly buttonStyles = buttonStyles;
-	/** @internal */
 	protected readonly switchStyles = switchStyles as Record<
 		string,
 		string | undefined
 	>;
 
 	/** @internal */
-	protected readonly isExpanded = signal(false);
+	protected readonly open = signal(false);
 	/** @internal */
-	protected readonly showExamples = signal(false);
-	/** @internal */
-	protected readonly showVendors = signal(false);
+	protected readonly partnersOpen = signal(false);
 
 	/** @internal */
 	protected readonly adTechProviders = computed(
-		() => this.purpose().adTechProviders ?? []
+		() => this.row().adTechProviders ?? []
 	);
 	/** @internal */
 	protected readonly partnerCount = computed(() =>
-		countIABPartners([this.purpose()])
+		countIABPartners([this.row()])
 	);
 	/** @internal */
-	protected readonly legIntVendors = computed(() =>
-		this.purpose().vendors.filter((v) => v.usesLegitimateInterest)
-	);
-	readonly #consentVendors = computed(() =>
-		this.purpose().vendors.filter((v) => !v.usesLegitimateInterest)
-	);
-	/** @internal */
-	protected readonly iabConsentVendors = computed(() =>
-		this.#consentVendors().filter((v) => !v.isCustom)
+	protected readonly hasLegitimateInterest = computed(
+		() =>
+			this.legitimateInterest() &&
+			this.row().vendors.some((vendor) => vendor.usesLegitimateInterest)
 	);
 	/** @internal */
-	protected readonly customConsentVendors = computed(() =>
-		this.#consentVendors().filter((v) => v.isCustom)
-	);
-	/** @internal */
-	protected readonly iabLegIntVendors = computed(() =>
-		this.legIntVendors().filter((v) => !v.isCustom)
-	);
-	/** @internal */
-	protected readonly customLegIntVendors = computed(() =>
-		this.legIntVendors().filter((v) => v.isCustom)
-	);
-	/** @internal */
-	protected readonly isPurposeLIAllowed = computed(() =>
+	protected readonly purposeLegitimateInterest = computed(() =>
 		isLegitimateInterestAllowed(
 			this.legitimateInterests(),
 			'purpose',
-			this.purpose().id
+			this.row().id
 		)
 	);
-	/**
-	 * With no vendor on consent, a consent switch would look like an opt-out
-	 * while every vendor kept processing; the objection control is the one
-	 * that counts.
-	 *
-	 * @internal
-	 */
-	protected readonly showConsentSwitch = computed(
-		() => this.purpose().hasConsentBasis !== false || !this.purposeObjection()
-	);
-	/** @internal */
-	protected readonly liCountText = computed(() =>
-		this.iabT().preferenceCenter.purposeItem.vendorsUseLegitimateInterest.replace(
-			'{count}',
-			String(this.legIntVendors().length)
-		)
-	);
+	/** `4 partners`, and `· Legitimate Interest` when a vendor uses it. @internal */
+	protected readonly subtitle = computed(() => {
+		const { vendorList, purposeItem } = this.iabT().preferenceCenter;
+		const count = this.partnerCount();
+		const noun =
+			count === 1 ? vendorList.partnerSingular : vendorList.partnerPlural;
+		const suffix = this.hasLegitimateInterest()
+			? ` · ${purposeItem.legitimateInterest}`
+			: '';
+		return `${count} ${noun}${suffix}`;
+	});
 
 	/** @internal */
-	protected cls(...names: (string | undefined)[]): string {
-		return this.resolvedNoStyle()
-			? ''
-			: names.filter((name): name is string => Boolean(name)).join(' ');
+	protected cx(...names: (string | undefined)[]): string | null {
+		if (this.resolvedNoStyle()) {
+			return null;
+		}
+		return (
+			names.filter((name): name is string => Boolean(name)).join(' ') || null
+		);
 	}
 
 	/** @internal */
@@ -687,19 +432,46 @@ export class IABPurposeItem {
 		);
 	}
 
-	/** The purpose switch also sets every consent-based vendor. @internal */
-	protected setPurposeConsent(value: boolean): void {
-		this.purposeToggle.emit(value);
-		for (const vendor of this.#consentVendors()) {
-			this.vendorToggle.emit({ value, vendorId: vendor.id });
+	/**
+	 * A switch in the row changed. The row's own switch on a purpose also
+	 * sets each vendor that asks for consent for it, as React's does; on a
+	 * special feature it sets only the opt-in.
+	 *
+	 * @internal
+	 */
+	protected onSwitch(
+		kind: IABRowSwitch,
+		id: HeadlessIABVendorId,
+		value: boolean
+	): void {
+		switch (kind) {
+			case 'consent': {
+				this.purposeToggle.emit(value);
+				const row = this.row();
+				if (row.toggle !== 'purpose') {
+					return;
+				}
+				for (const vendor of row.vendors) {
+					if (!vendor.usesLegitimateInterest) {
+						this.vendorToggle.emit({ value, vendorId: vendor.id });
+					}
+				}
+				return;
+			}
+			case 'purpose-li':
+				this.purposeLegitimateInterestToggle.emit({
+					purposeId: this.row().id,
+					value,
+				});
+				return;
+			case 'vendor':
+				this.vendorToggle.emit({ value, vendorId: id });
+				return;
+			case 'vendor-li':
+				this.vendorLegitimateInterestToggle.emit({ value, vendorId: id });
+				return;
+			default:
+				this.adTechProviderToggle.emit({ providerId: Number(id), value });
 		}
-	}
-
-	/** @internal */
-	protected toggleObjection(): void {
-		this.purposeLegitimateInterestToggle.emit({
-			purposeId: this.purpose().id,
-			value: !this.isPurposeLIAllowed(),
-		});
 	}
 }

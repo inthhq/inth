@@ -39,7 +39,7 @@ const EARLY_TAP_ACTIONS = new Set(['accept', 'customize', 'dismiss', 'reject']);
 		'[attr.data-mode]': 'resolvedNoStyle() ? null : appearance().mode',
 		'[attr.data-size]': 'resolvedNoStyle() ? null : "small"',
 		'[attr.data-variant]': 'resolvedNoStyle() ? null : appearance().variant',
-		'[attr.style]': 'part().style',
+		'[style]': 'part().style',
 		type: 'button',
 	},
 	selector: 'button[inth-choice-button]',
