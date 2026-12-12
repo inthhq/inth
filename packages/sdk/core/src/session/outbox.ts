@@ -2276,6 +2276,8 @@ const headOf = function headOf(
 };
 
 export interface PlannedBatch {
+	/** Earliest sendable act still waiting on backoff when no batch is ready. */
+	retryAt?: number;
 	acts: QueuedAct[];
 	/**
 	 * When an expanding act the batch passed on backoff falls due: the batch
@@ -2310,7 +2312,26 @@ export const planBatch = function planBatch(
 	const head = headOf(queue, now, sendable);
 	const first = head === null ? undefined : queue[head.index];
 	if (head === null || first === undefined) {
-		return { acts: [], passUntil: Number.POSITIVE_INFINITY };
+		let retryAt = Number.POSITIVE_INFINITY;
+		for (const act of queue) {
+			if (!sendable(act)) {
+				break;
+			}
+			if (act.nextAt > now) {
+				retryAt = Math.min(retryAt, act.nextAt);
+			}
+			if (isRestrictive(act)) {
+				break;
+			}
+		}
+		const empty: PlannedBatch = {
+			acts: [],
+			passUntil: Number.POSITIVE_INFINITY,
+		};
+		if (Number.isFinite(retryAt)) {
+			empty.retryAt = retryAt;
+		}
+		return empty;
 	}
 	const size =
 		options.requestBytes ??
