@@ -42,7 +42,7 @@ Use a VPN, your host's geolocation preview, or the `country` option on your serv
 
 To verify Global Privacy Control (GPC), start with a fresh visitor in a region where your policy binds the signal. Deliver the required notices before comparing permissions.
 
-1. Enable GPC and reload. Check the targets of the sale and sharing right in your published policy. If the California rule targets `marketing` and `analytics`, both should be denied without a click. Check `experience` and `functionality` too if the rule includes them.
+1. Enable GPC and reload. Check the targets of the sale and sharing right in your published policy. With the default California opt-out preset, both `marketing` and `analytics` should be denied without a click. Check `experience` and `functionality` too if the rule includes them.
 2. Turn GPC off and reload with the same visitor. The saved opt-out should still apply. For the California preset, request the opt-in and check that the restriction remains until the visitor confirms the second step. Other consent requirements still apply after confirmation.
 3. Test the opt-out link separately with GPC off. A single click records the opt-out through `POST /v1/consent/commands`. Check that the affected scripts stop.
 4. Repeat with a fresh visitor under a policy without a GPC binding. GPC alone should leave permissions unchanged. Other rules can still block a category.
