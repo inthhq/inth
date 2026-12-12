@@ -669,31 +669,44 @@ extension ConsentCore {
     private struct StoredListIdentity: Codable {
         let tcString: String
         let identity: String
+        let objections: SessionIAB.Objections?
     }
 
-    /// The vendor-list identity each recently saved TC string was decided against. A string
-    /// with none, such as one saved before this was recorded, counts as decided against other
-    /// disclosures. Caller holds `lock`.
-    func storedListIdentitiesLocked(session: ConsentSession) -> [String: String] {
+    /// A TC string can be identical for different people. Only restore the local objection
+    /// details for the device and account that saved them, without copying their identifiers.
+    private func objectionScope(_ session: ConsentSession, subjectId: String, externalId: String?) -> String? {
+        try? Policy.digest(type: "iab-objections", value: [session.options.property, subjectId, externalId])
+    }
+
+    private func storedListIdentityLocked(for tcString: String, session: ConsentSession) -> StoredListIdentity? {
         guard let store = config?.store ?? session.options.store,
               let raw = store.data(for: sessionListIdentitiesKeyLocked(session: session)),
               let entries = try? InthJSON.decode([StoredListIdentity].self, from: raw)
-        else { return [:] }
-        return Dictionary(entries.map { ($0.tcString, $0.identity) }) { _, newer in newer }
+        else { return nil }
+        return entries.last { $0.tcString == tcString }
     }
 
-    /// Remembers `identity` under `tcString`, beside the last few saved, so a restored
-    /// decision keeps the identity of the list it was made against. Caller holds `lock`.
-    func rememberListIdentityLocked(_ identity: String, for tcString: String, session: ConsentSession) {
+    /// The TC string records which interests are on, but an off bit alone cannot tell us
+    /// whether the person explicitly objected. Keep just those IDs with the matching decision.
+    private func rememberListIdentityLocked(_ identity: String, for decision: IABCommittedConsent, session: ConsentSession) {
         guard let store = config?.store ?? session.options.store else { return }
-        Self.rememberListIdentity(identity, for: tcString, in: store, key: sessionListIdentitiesKeyLocked(session: session))
+        let choices = decision.choices
+        var objections: SessionIAB.Objections?
+        if !choices.purposeObjections.isEmpty || !choices.vendorObjections.isEmpty,
+           let scope = objectionScope(session, subjectId: decision.subjectId, externalId: decision.externalId) {
+            objections = SessionIAB.Objections(scope: scope, purposes: choices.purposeObjections, vendors: choices.vendorObjections)
+        }
+        Self.rememberListIdentity(identity, for: decision.tcString, in: store,
+                                  key: sessionListIdentitiesKeyLocked(session: session), objections: objections)
     }
 
-    /// Writes `identity` for `tcString` under `key` in `store`, keeping the newest few.
-    static func rememberListIdentity(_ identity: String, for tcString: String, in store: any ConsentStore, key: String) {
+    static func rememberListIdentity(
+        _ identity: String, for tcString: String, in store: any ConsentStore, key: String,
+        objections: SessionIAB.Objections? = nil
+    ) {
         var entries = store.data(for: key).flatMap { try? InthJSON.decode([StoredListIdentity].self, from: $0) } ?? []
         entries.removeAll { $0.tcString == tcString }
-        entries.append(StoredListIdentity(tcString: tcString, identity: identity))
+        entries.append(StoredListIdentity(tcString: tcString, identity: identity, objections: objections))
         guard let data = try? InthJSON.encode(Array(entries.suffix(maxListIdentities))) else { return }
         _ = store.set(data, for: key)
     }
@@ -835,9 +848,14 @@ extension ConsentCore {
             let settingsSig = "\(effectiveConfig.cmpId)|\(effectiveConfig.cmpVersion)|\(effectiveConfig.publisherCountryCode)|\(effectiveConfig.consentScreen)|\(effectiveConfig.consentLanguage)|\(restrictionsSig)"
             // The disclosures the saved decision was made against, and the ones held now.
             let listIdentity = sessionGvlIdentity?.identity
-            let savedIdentity = storedListIdentitiesLocked(session: session)[stored.output]
+            let saved = storedListIdentityLocked(for: stored.output, session: session)
+            let savedIdentity = saved?.identity
                 ?? (sessionPendingCommittedIAB?.tcString == stored.output ? sessionPendingListIdentity : nil)
-            let restoreKey = "\(stored.output)|\(stored.nativeInput ?? "")|\(gatesSig)|\(settingsSig)|\(listed.sorted().map(String.init).joined(separator: ","))|\(gvl.vendorListVersion)|\(listIdentity ?? "")|\(savedIdentity ?? "")"
+            let subjectId = session.currentSubjectId
+            let objections = saved?.objections.flatMap {
+                $0.scope == objectionScope(session, subjectId: subjectId, externalId: user?.externalId) ? $0 : nil
+            }
+            let restoreKey = "\(objections?.scope ?? "")|\(stored.output)|\(stored.nativeInput ?? "")|\(gatesSig)|\(settingsSig)|\(listed.sorted().map(String.init).joined(separator: ","))|\(gvl.vendorListVersion)|\(listIdentity ?? "")|\(savedIdentity ?? "")"
             if !forceRestore && restoreKey == sessionIabLastRestoreKey {
                 // Nothing the restore reads has changed.
             } else if listIdentity == nil || savedIdentity != listIdentity {
@@ -857,13 +875,14 @@ extension ConsentCore {
                     gvl: gvl,
                     gates: session.currentGates,
                     policy: view.policy,
-                    subjectId: session.currentSubjectId,
+                    subjectId: subjectId,
                     externalId: user?.externalId,
                     fingerprint: view.hashes.policy,
                     additionalConsentList: sessionAdTechProvidersList,
                     listedAdTechProviders: listed,
                     customVendors: sessionCustomVendors,
-                    previous: previous
+                    previous: previous,
+                    savedObjections: objections
                 )
                 sessionIabLastRestoreKey = restoreKey
                 let asksAgain = sessionCommittedIAB == nil
@@ -1257,7 +1276,7 @@ extension ConsentCore {
                 sessionPendingListIdentity = nil
                 // The list this decision was made against, so a restore can tell it from another.
                 if pressResult.isOK, let listIdentity {
-                    rememberListIdentityLocked(listIdentity, for: built.tcString, session: session)
+                    rememberListIdentityLocked(listIdentity, for: built, session: session)
                 }
             }
             if pressResult.isOK {
@@ -1514,6 +1533,7 @@ extension ConsentCore {
         let bus: (any TcStorageBusWriting)? = lock.withLock {
             persistedRevision = 0
             restoredFromStore = false
+            _ = (config?.store ?? session.options.store)?.set(nil, for: sessionListIdentitiesKeyLocked(session: session))
             sessionCommittedIAB = nil
             sessionPendingCommittedIAB = nil
             sessionPendingListIdentity = nil

@@ -32,8 +32,7 @@ import Foundation
     /// Test-namespace cached Google Additional Consent provider list.
     public static let testIabAtp = "com.inth.v4.test.iab.atp"
     /// The vendor-list identity (``IABAuthority/listIdentity(_:)``) each recently saved TC
-    /// string was decided against, oldest first. The Kotlin core stores the same pairs under
-    /// the same key.
+    /// string was decided against, oldest first, with any explicit objections for that subject.
     public static let iabLists = "com.inth.v4.iab.lists"
     /// Test-namespace vendor-list identities.
     public static let testIabLists = "com.inth.v4.test.iab.lists"
