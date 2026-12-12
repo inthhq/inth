@@ -634,6 +634,7 @@ export interface ConsentSessionOptions {
 	/** Signed test context: sent on `/init` and `/state`, and selects the test namespace. */
 	testContext?: string | null;
 	storage?: KeyValueStore | null;
+	/** The default browser reader treats blocked cookies as unavailable. Pass null to disable cookies. */
 	cookie?: CookieWriter | null;
 	/** Shared cookie domain (e.g. `.example.com`); omitted or empty writes host-only. */
 	cookieDomain?: string;
