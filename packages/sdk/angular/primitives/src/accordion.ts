@@ -1,4 +1,5 @@
 import {
+	booleanAttribute,
 	computed,
 	Directive,
 	effect,
@@ -41,7 +42,7 @@ export class Accordion {
 	/** One open item, or any number. */
 	readonly type = input.required<AccordionType>();
 	/** Whether a `single` accordion can close its open item. */
-	readonly collapsible = input(false);
+	readonly collapsible = input(false, { transform: booleanAttribute });
 	/** The open item value (`single`) or values (`multiple`). */
 	readonly value = model<string | string[] | undefined>(undefined);
 
@@ -95,7 +96,7 @@ export class AccordionItem {
 	/** The item's value. */
 	readonly value = input.required<string>();
 	/** Whether the item ignores its trigger. */
-	readonly disabled = input(false);
+	readonly disabled = input(false, { transform: booleanAttribute });
 
 	/** @internal */
 	readonly triggerId = uniqueId('inth-accordion-trigger');

@@ -22,6 +22,7 @@ import {
 	mergeSlotProps,
 	mergeSlotStyle,
 } from '../../utils/merge-slot-props';
+import { useOptOutConfirmationClose } from './close-context';
 
 /** Props for {@link OptOutConfirmationDoneButton}. */
 export interface OptOutConfirmationDoneButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -40,6 +41,8 @@ export const OptOutConfirmationDoneButton: Component<
 	OptOutConfirmationDoneButtonProps
 > = (props) => {
 	const kernel = useKernel();
+	const rootClose = useOptOutConfirmationClose();
+	const close = rootClose ?? (() => closeOptOutConfirmation(kernel));
 	const translations = useTranslations();
 	const config = useUIConfig();
 	const theme = useTheme();
@@ -82,7 +85,7 @@ export const OptOutConfirmationDoneButton: Component<
 			onClick={(event) => {
 				callHandler(props.onClick, event);
 				if (!event.defaultPrevented) {
-					closeOptOutConfirmation(kernel);
+					close();
 				}
 			}}
 			{...rest}
@@ -112,6 +115,7 @@ export const OptOutConfirmationPreferencesLink: Component<
 > = (props) => {
 	const translations = useTranslations();
 	const setActiveUI = useSetActiveUI();
+	const rootClose = useOptOutConfirmationClose();
 	const theme = useTheme();
 	const slot = useSlotProps(
 		() => 'opt-out-confirmation.preferencesLink',
@@ -134,7 +138,10 @@ export const OptOutConfirmationPreferencesLink: Component<
 				callHandler(props.onClick, event);
 				if (!event.defaultPrevented) {
 					event.preventDefault();
+					// Open the settings first, so the confirmation does not
+					// hand focus back to its opener on the way out.
 					setActiveUI('dialog');
+					rootClose?.();
 				}
 			}}
 			{...rest}

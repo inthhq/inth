@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
 	afterRenderEffect,
+	booleanAttribute,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -23,8 +24,13 @@ import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { NoStyleScope, resolveNoStyle } from '../core/no-style-scope';
+import { optionalBooleanAttribute } from '../core/optional-boolean';
 import { ConsentSession, SESSION_LAYER } from '../shared/consent-session';
 import type { LegalLinkSelection } from '../shared/inline-legal-links';
+import {
+	dropStaticBanner,
+	owesNoChoiceBanner,
+} from '../shared/static-banner-handoff';
 import { PROMPT_LOADERS } from './prompt-loaders';
 import type { PromptSurfaceOptions, PromptSurfaceType } from './prompt-loaders';
 
@@ -84,9 +90,13 @@ export class ConsentBanner {
 	readonly #session = inject(ConsentSession);
 
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Skip enter and exit motion. Defaults to the provider's setting. */
-	readonly disableAnimation = input<boolean | undefined>(undefined);
+	readonly disableAnimation = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Which legal links follow the description. Unset shows privacy and cookie policies; `null` shows none. */
 	readonly legalLinks = input<LegalLinkSelection | undefined>(undefined);
 	/**
@@ -95,7 +105,7 @@ export class ConsentBanner {
 	 * link, the trigger, a ConsentGate or `setActiveUI('dialog')` reopens it.
 	 * @default true
 	 */
-	readonly showPrompt = input(true);
+	readonly showPrompt = input(true, { transform: booleanAttribute });
 
 	/** @internal */
 	protected readonly resolvedNoStyle = resolveNoStyle(this.noStyle);
@@ -164,6 +174,23 @@ export class ConsentBanner {
 				this.#owed.set(true);
 			}
 		});
+		// The static banner `@inth/angular/first-paint` put in `index.html`
+		// stands in for this banner's first layer. The surface replaces it as
+		// it shows (`prompt-surface.ts`); when this banner will show no choice
+		// (the session settled owing none, an IAB TCF policy hands the first
+		// layer to the IAB banner, or `showPrompt` is `false`) the static one
+		// goes, with any tap made on it, so it is never left in the page with
+		// nothing behind it.
+		effect(() => {
+			if (
+				this.#browser &&
+				(!this.showPrompt() ||
+					this.#consent.isIABActive() ||
+					owesNoChoiceBanner(this.#consent.snapshot()))
+			) {
+				untracked(dropStaticBanner);
+			}
+		});
 		effect(() => {
 			const outlet = this.outlet();
 			const type = this.#type();
@@ -214,6 +241,8 @@ export class ConsentBanner {
 				this.#loading = null;
 				if (this.#browser) {
 					document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
+					// Nothing will replace the static banner.
+					dropStaticBanner();
 				}
 			}
 		} finally {

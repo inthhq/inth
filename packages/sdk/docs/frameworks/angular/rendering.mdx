@@ -11,7 +11,7 @@ choose the right setup for prerendered and browser-only Angular deployments.
 
 | Your app | Setup |
 | --- | --- |
-| Browser-only Angular app served as static files | `provideInth()` with `hosted()`, as in the [quickstart](/docs/frameworks/angular/quickstart). The banner mounts after the app bootstraps. |
+| Browser-only Angular app served as static files | `provideInth()` with `hosted()`, as in the [quickstart](/docs/frameworks/angular/quickstart). To show a banner before Angular starts, [add the first paint after the build](/docs/frameworks/angular/first-paint). |
 | Angular with `@angular/ssr` and a Node server | `provideInthServer()` and `createConsentRoute()` from `@inth/angular/ssr`. The banner is in the first HTML, and the browser only talks to your origin. This page. |
 | Prerendered routes (`RenderMode.Prerender`) | Every visitor gets the same HTML, so it carries no visitor's consent. The browser resolves consent after hydration. See [prerendered and cached pages](#prerendered-and-cached-pages). |
 | Tests with no backend | `testing()` from `@inth/angular/testing`, which the server resolves from its own rules. Throws in production builds. |

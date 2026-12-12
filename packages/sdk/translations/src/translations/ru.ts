@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Поставщики рекламных технологий Google',
 				adTechProvidersNotice:
 					'Google сотрудничает с этими поставщиками рекламных технологий вне рамок IAB. Ваше согласие передаётся поставщику, только если вы включите его, а также разрешите хранение данных на устройстве и персонализированную рекламу.',
+				consentCount: 'согласие: {count}',
 				consentFor: 'Согласие для {name}',
 				customVendorsHeading: 'Другие партнёры',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Эти партнёры зарегистрированы в системе обеспечения прозрачности и управления согласием IAB (TCF) — отраслевом стандарте управления согласием',
 				legitimateInterest: 'Законный интерес',
+				legitimateInterestCount: 'законный интерес: {count}',
 				maxAge: 'Макс. срок: {days} дн.',
 				maxAgeRefreshes: '(продлевается)',
 				noVendorsFound: 'По запросу «{searchTerm}» поставщики не найдены',
@@ -163,12 +165,14 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'партнёров',
 				partnerSingular: 'партнёр',
 				privacyPolicy: 'Политика конфиденциальности',
+				purposeCount: 'Цели: {count}',
 				purposeFallback: 'Цель {id}',
 				purposes: 'Цели',
 				requiredNotice: 'Необходимо для работы сайта, нельзя отключить',
 				retainedDays: 'Хранится: {days} дн.',
 				retention: 'Срок хранения: {days} дн.',
 				search: 'Поиск поставщиков...',
+				showMorePartners: 'Показать больше партнёров',
 				showingCount: 'Показано: {filtered} из {total}',
 				specialFeatures: 'Особые функции',
 				specialPurposes: 'Особые цели',

@@ -148,9 +148,6 @@ const policyAppearanceCSS =
 		? buildPolicyAppearanceCSS(policyAppearance, inth.options.colorScheme)
 		: '';
 const themeCSS = emitConfig ? buildThemeCSS(baseTheme) : '';
-const earlyTaps =
-	(shouldRender && !hidden && !inth.prerendered) ||
-	(shouldRender && isStaticBanner);
 ---
 
 {
@@ -222,7 +219,7 @@ const earlyTaps =
 }
 
 {
-	earlyTaps && (
+	shouldRender && (
 		<script
 			is:inline
 			data-inth-inline

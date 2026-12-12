@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Darparwyr Technoleg Hysbysebu Google',
 				adTechProvidersNotice:
 					'Mae Google yn gweithio gyda’r darparwyr technoleg hysbysebu hyn y tu allan i fframwaith yr IAB. Dim ond os byddwch yn ei droi ymlaen a hefyd yn caniatáu storio gwybodaeth ar eich dyfais a hysbysebu wedi’i bersonoli y bydd eich cydsyniad yn cyrraedd darparwr.',
+				consentCount: '{count} gyda chaniatâd',
 				consentFor: 'Caniatâd ar gyfer {name}',
 				customVendorsHeading: 'Partneriaid Personol',
 				customVendorsNotice:
@@ -155,16 +156,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Mae’r partneriaid hyn wedi’u cofrestru gyda Fframwaith Tryloywder a Chydsyniad (TCF) yr IAB, safon diwydiant ar gyfer rheoli cydsyniad',
 				legitimateInterest: 'Buddiant Cyf.',
+				legitimateInterestCount: '{count} ar sail buddiant cyfreithlon',
 				maxAge: 'Oed Uchaf: {days}d',
 				noVendorsFound: 'Dim gwerthwyr yn cyfateb i "{searchTerm}"',
 				nonCookieAccess: 'Mynediad Heb Gwcis',
+				partnerPlural: 'partner',
+				partnerSingular: 'partner',
 				privacyPolicy: 'Polisi Preifatrwydd',
+				purposeCount: '{count} diben',
 				purposeFallback: 'Diben {id}',
 				purposes: 'Dibenion',
 				requiredNotice:
 					'Angenrheidiol ar gyfer swyddogaeth y wefan, ni ellir ei analluogi',
+				retainedDays: 'Cadw: {days}d',
 				retention: 'Cadw: {days}d',
 				search: 'Chwilio gwerthwyr...',
+				showMorePartners: 'Dangos mwy o bartneriaid',
 				showingCount: '{filtered} o {total} gwerthwr',
 				specialFeatures: 'Nodweddion Arbennig',
 				specialPurposes: 'Dibenion Arbennig',

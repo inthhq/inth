@@ -1,0 +1,21 @@
+`consentManifest()` from `@inth/solid/vite` downloads your public policy during `vite build` when the app uses `manifest()`, and in `vite dev` when the app first loads it. Pass `mode: manifest()` in the provider options:
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx (partial)"
+import { InthProvider, manifest } from '@inth/solid';
+
+<InthProvider options={{ mode: manifest(), scripts }}>
+```
+
+`manifest()` with no options reads the downloaded policy and the project URL the plugin read, so `src/consent.tsx` imports no snapshot.
+
+The browser resolves the visitor's policy from the bundled snapshot with no `/v1/consent/manifest` request. A browser does not know where the visitor is, so when the policy depends on country or region it asks `/v1/consent/init` instead. When your page already knows the place, pass it as `manifest({ territory: 'DE' })` or `manifest({ inputs: { country, region } })`. The browser then sends no policy request.
+
+A `manifest()` build gets no early `/v1/consent/init` script and no static banner.
+
+When the build has no snapshot, such as after a failed download, `manifest()` fetches `${projectUrl}/v1/consent/manifest` when the app starts.
+
+<include src="../build-time-manifest-notes.mdx" />
+
+The plugin can't see the options your app passes to `manifest()`. When the app passes `source: 'runtime'`, set `consentManifest({ source: 'runtime' })` too. The build then downloads no manifest, so it doesn't warn or fail when `/v1/consent/manifest` is down.

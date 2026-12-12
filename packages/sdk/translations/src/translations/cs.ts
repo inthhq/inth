@@ -147,6 +147,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Poskytovatelé reklamních technologií Google',
 				adTechProvidersNotice:
 					'Google spolupracuje s těmito poskytovateli reklamních technologií mimo rámec IAB. Váš souhlas se k poskytovateli dostane, jen pokud ho zapnete a zároveň povolíte ukládání informací na vašem zařízení a personalizovanou reklamu.',
+				consentCount: 'souhlas: {count}',
 				consentFor: 'Souhlas pro {name}',
 				customVendorsHeading: 'Vlastní partneři',
 				customVendorsNotice:
@@ -158,16 +159,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Tito partneři jsou registrováni v rámci IAB Transparency & Consent Framework (TCF), což je průmyslový standard pro správu souhlasu',
 				legitimateInterest: 'Oprávněný zájem',
+				legitimateInterestCount: 'oprávněný zájem: {count}',
 				maxAge: 'Maximální doba: {days} d',
 				noVendorsFound:
 					'Nebyli nalezeni žádní partneři odpovídající „{searchTerm}“',
 				nonCookieAccess: 'Přístup bez cookies',
+				partnerPlural: 'partnerů',
+				partnerSingular: 'partner',
 				privacyPolicy: 'Zásady ochrany osobních údajů',
+				purposeCount: 'Účely: {count}',
 				purposeFallback: 'Účel {id}',
 				purposes: 'Účely',
 				requiredNotice: 'Vyžadováno pro funkčnost webu, nelze zakázat',
+				retainedDays: 'Uchovávání: {days} d',
 				retention: 'Uchovávání: {days} d',
 				search: 'Hledat partnery...',
+				showMorePartners: 'Zobrazit další partnery',
 				showingCount:
 					'{filtered} z {total, plural, one {# partnera} few {# partnerů} other {# partnerů}}',
 				specialFeatures: 'Zvláštní funkce',

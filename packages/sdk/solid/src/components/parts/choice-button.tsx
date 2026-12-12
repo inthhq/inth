@@ -54,10 +54,10 @@ export interface ChoiceButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonEl
 	 */
 	performDefaultAction?: boolean;
 	/**
-	 * The surface replays a tap the pre-hydration script held through this
-	 * button's own click handler, so the script keeps taps on it even
-	 * though the click does more than the stock action. Off, such a button
-	 * opts out of the script.
+	 * The banner replays a tap the early-tap script held on this button's
+	 * `data-action` as that action of its session, so the script keeps taps
+	 * on it even though the click does more than the stock action. Off, such
+	 * a button opts out of the script.
 	 */
 	earlyTap?: boolean;
 	/**
@@ -220,10 +220,10 @@ export const ChoiceButton: Component<ChoiceButtonProps> = (props) => {
 	);
 
 	/**
-	 * Whether the pre-hydration script must leave this button's taps alone.
-	 * It replays from `data-action` alone, so a button whose action does
-	 * not match its `data-action`, that skips the default action, or whose
-	 * click does more than the stock action opts out.
+	 * Whether the early-tap script must leave this button's taps alone. The
+	 * banner replays a held tap from `data-action` alone, so a button whose
+	 * action does not match its `data-action`, that skips the default
+	 * action, or whose click does more than the stock action opts out.
 	 */
 	const skipsEarlyTap = () => {
 		const layers = [{ 'data-action': props.consentAction }, slot(), rest];

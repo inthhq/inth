@@ -5,7 +5,7 @@ import type { JSX } from '@solidjs/web';
 import { omit } from 'solid-js';
 import type { Component } from 'solid-js';
 
-import { useTabsContext } from './tabs-context';
+import { TabsListOrientationContext, useTabsContext } from './tabs-context';
 
 /** Props for {@link TabsList}. */
 export interface TabsListProps extends JSX.HTMLAttributes<HTMLDivElement> {
@@ -22,14 +22,16 @@ export const TabsList: Component<TabsListProps> = (props) => {
 	const rest = omit(props, 'class', 'noStyle', 'orientation');
 
 	return (
-		<div
-			aria-orientation={orientation()}
-			class={[!(root.noStyle() || props.noStyle) && styles.list, props.class]}
-			data-disabled={getDataDisabled(root.disabled())}
-			data-orientation={orientation()}
-			data-slot="tabs-list"
-			role="tablist"
-			{...rest}
-		/>
+		<TabsListOrientationContext value={orientation}>
+			<div
+				aria-orientation={orientation()}
+				class={[!(root.noStyle() || props.noStyle) && styles.list, props.class]}
+				data-disabled={getDataDisabled(root.disabled())}
+				data-orientation={orientation()}
+				data-slot="tabs-list"
+				role="tablist"
+				{...rest}
+			/>
+		</TabsListOrientationContext>
 	);
 };

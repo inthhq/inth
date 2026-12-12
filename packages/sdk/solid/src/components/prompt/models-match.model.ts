@@ -1,5 +1,8 @@
 import type { ConsentSnapshot, KernelModel } from '@inth/sdk/engine';
 
+/** The models the stock banner answers when its `models` prop is not set. */
+export const DEFAULT_BANNER_MODELS: readonly string[] = ['opt-in', 'opt-out'];
+
 const policyRequirements = function policyRequirements(
 	snapshot: ConsentSnapshot
 ): { hasOptIn: boolean; hasOptOut: boolean } | null {

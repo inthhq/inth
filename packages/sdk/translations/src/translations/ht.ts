@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Founisè teknoloji piblisite Google yo',
 				adTechProvidersNotice:
 					'Google travay ak founisè teknoloji piblisite sa yo andeyò kad IAB la. Konsantman ou rive jwenn yon founisè sèlman si ou aktive li, epi si ou pèmèt tou estokaj sou aparèy ou ak piblisite pèsonalize.',
+				consentCount: '{count} avèk konsantman',
 				consentFor: 'Konsantman pou {name}',
 				customVendorsHeading: 'Patnè pèsonalize',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Patnè sa yo anrejistre nan Kad Transparans ak Konsantman IAB la (TCF), yon estanda endistri a itilize pou jere konsantman',
 				legitimateInterest: 'Enterè lejitim',
+				legitimateInterestCount: '{count} sou enterè lejitim',
 				maxAge: 'Dire maksimòm: {days} jou',
 				maxAgeRefreshes: '(li renouvle)',
 				noVendorsFound: 'Pa gen founisè ki koresponn ak "{searchTerm}"',
@@ -163,12 +165,14 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'patnè',
 				partnerSingular: 'patnè',
 				privacyPolicy: 'Politik konfidansyalite',
+				purposeCount: '{count} objektif',
 				purposeFallback: 'Objektif {id}',
 				purposes: 'Objektif',
 				requiredNotice: 'Obligatwa pou sit la mache, ou pa ka dezaktive li',
 				retainedDays: 'Konsève: {days} jou',
 				retention: 'Dire konsèvasyon: {days} jou',
 				search: 'Chèche founisè...',
+				showMorePartners: 'Montre plis patnè',
 				showingCount: '{filtered} sou {total} founisè',
 				specialFeatures: 'Karakteristik espesyal',
 				specialPurposes: 'Objektif espesyal',

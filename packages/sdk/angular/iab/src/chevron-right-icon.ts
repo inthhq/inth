@@ -7,7 +7,7 @@ import { STROKE_HOST } from './stroke-host';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
 		...STROKE_HOST,
-		'[attr.data-open]': 'expanded() ? "true" : null',
+		'[attr.data-open]': 'expanded() ? "true" : "false"',
 		'aria-hidden': 'true',
 		height: '14',
 		'stroke-linecap': 'round',

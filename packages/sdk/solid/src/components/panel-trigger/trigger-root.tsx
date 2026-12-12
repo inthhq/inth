@@ -1,4 +1,6 @@
 import type { ConsentBannerTriggerVisibility } from '@inth/sdk/schema/config';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
+import * as triggerSheet from '@inth/sdk/ui/styles/sheets/trigger';
 import type { CornerPosition } from '@inth/sdk/ui/utils/trigger-utils';
 import { Portal } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
@@ -8,9 +10,14 @@ import type { Component } from 'solid-js';
 import { useConsentBannerTrigger } from '../../component-hooks/use-panel-trigger';
 import { useConsentContext } from '../../context';
 import { useBranding } from '../../hooks';
+import { SurfaceStyles } from '../prompt/surface-styles';
+import type { SurfaceStyleSheet } from '../prompt/surface-styles';
 import { TriggerContext } from './trigger-context';
 import type { TriggerContextValue } from './trigger-context';
 import { useDraggable } from './use-draggable';
+
+/** The tokens, then the trigger's rules. */
+const SHEETS: readonly SurfaceStyleSheet[] = [tokensSheet, triggerSheet];
 
 /** Props for {@link TriggerRoot}. */
 export interface TriggerRootProps {
@@ -47,8 +54,8 @@ export interface TriggerRootProps {
 
 /**
  * Holds the trigger's corner, drag and visibility, and renders its
- * children at the end of `document.body` while the trigger shows. It
- * renders in the browser only.
+ * children at the end of `document.body` while the trigger shows, after
+ * the stylesheets they need. It renders in the browser only.
  *
  * It needs an `InthProvider` above it.
  *
@@ -96,7 +103,10 @@ export const TriggerRoot: Component<TriggerRootProps> = (props) => {
 		// trigger.
 		<Show when={mounted() && isVisible() && !consent.promptPending()}>
 			<Portal mount={document.body}>
-				<TriggerContext value={context}>{props.children}</TriggerContext>
+				<TriggerContext value={context}>
+					<SurfaceStyles sheets={SHEETS} />
+					{props.children}
+				</TriggerContext>
 			</Portal>
 		</Show>
 	);

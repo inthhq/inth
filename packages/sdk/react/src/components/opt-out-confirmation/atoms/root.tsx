@@ -36,6 +36,7 @@ import {
 	useSurfaceSheetsReady,
 } from '../../shared/surface-styles';
 import { WIDGET_SHEETS } from '../../shared/widget-sheets';
+import { OptOutConfirmationCloseContext } from './close-context';
 import { OptOutConfirmationOverlay } from './overlay';
 
 /**
@@ -47,7 +48,10 @@ export interface OptOutConfirmationRootProps extends HTMLAttributes<HTMLDivEleme
 	children: ReactNode;
 	/** Explicitly control visibility. Defaults to the opt-out confirmation state. */
 	open?: boolean;
-	/** Called when the confirmation view requests to close (Done or Escape). */
+	/**
+	 * Called once when the confirmation view requests to close: Done,
+	 * Escape or the preferences link.
+	 */
 	onClose?: () => void;
 	/** When true, removes default internal styles. */
 	noStyle?: boolean;
@@ -350,7 +354,9 @@ export const OptOutConfirmationRoot: FC<OptOutConfirmationRootProps> = ({
 							role="dialog"
 							tabIndex={-1}
 						>
-							{children}
+							<OptOutConfirmationCloseContext.Provider value={handleClose}>
+								{children}
+							</OptOutConfirmationCloseContext.Provider>
 						</div>
 					</div>
 				</>
