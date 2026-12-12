@@ -1,6 +1,6 @@
 ---
 packages:
-  "group:inth": minor
+  "group:inth": patch
 ---
 
 ### Set a project's Inth policy and legal links from the CLI
