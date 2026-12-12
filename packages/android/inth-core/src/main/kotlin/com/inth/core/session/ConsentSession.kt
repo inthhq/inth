@@ -61,6 +61,7 @@ import com.inth.core.spi.TaskExecutor
 import com.inth.core.store.InthStoreKeys
 import com.inth.core.transport.InthProtocol
 import kotlinx.serialization.json.JsonObject
+import java.io.IOException
 import java.text.Normalizer
 import java.util.IdentityHashMap
 import java.util.concurrent.CountDownLatch
@@ -3179,12 +3180,19 @@ public class ConsentSession(
 			requestedLang = language
 			requestedTerritory = country to region
 		}
-		val init: V3InitOutput = if (transport != null) {
+		// Dry runs still need the hosted rules. Only init has access to this
+		// transport, leaving state, identity and command delivery disabled.
+		val initTransport = config.transport
+		val init: V3InitOutput = if (initTransport != null) {
 			try {
-				transport.init(query)
+				initTransport.init(query)
 			} catch (error: Exception) {
-				if (synchronized(stateLock) { seq != initSeq || disposed }) return false
-				throw error
+				synchronized(stateLock) {
+					if (seq != initSeq || disposed) return false
+					// Keep a cached hosted policy ahead of a dry-run fallback.
+					if (!config.dryRun || viewValue != null || error !is IOException) throw error
+				}
+				config.offlinePolicy?.invoke(query) ?: throw error
 			}
 		} else {
 			val offline = config.offlinePolicy ?: throw IllegalStateException("An offline session needs offlinePolicy")
@@ -3192,8 +3200,8 @@ public class ConsentSession(
 		}
 		synchronized(stateLock) {
 			// A later request owns the view; after dispose() nothing does.
-			if (disposed || (transport != null && seq != initSeq)) return false
-			val anchor = transport != null || viewValue == null
+			if (disposed || (initTransport != null && seq != initSeq)) return false
+			val anchor = initTransport != null || viewValue == null
 			if (anchor) {
 				clock.anchor(init.serverTime)
 			}
