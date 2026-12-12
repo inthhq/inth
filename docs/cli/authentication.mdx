@@ -125,6 +125,10 @@ Preferences and locks live in these directories. They do not contain tokens.
 | Windows  | `%APPDATA%\com.inth.cli`                         |
 | Linux    | `$XDG_STATE_HOME/inth`, or `~/.local/state/inth` |
 
+If you cancel a macOS Keychain prompt, the CLI exits with code 130. Run the command again to allow access.
+
+If Linux reports a credential store write failure (`-6`), check that your desktop keyring is unlocked and writable before you retry. For supported commands on a headless machine, supply `INTH_TOKEN` through your secret manager.
+
 Local rebuilds on macOS can trigger another Keychain prompt because ad hoc signing changes the executable's identity. Reuse the current build between edits, or configure a stable signing identity using the repository's [credential storage guide](https://github.com/inthhq/inth/blob/main/packages/cli/docs/authentication.md#repeated-macos-keychain-prompts).
 
 MCP clients sign in separately. [MCP setup](./mcp) never copies CLI credentials into a client config.
