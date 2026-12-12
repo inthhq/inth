@@ -77,6 +77,13 @@ export const reportError = (
       code = "rate_limited";
     }
   }
+  if (
+    process.platform === "linux" &&
+    message === "System credential store write failed (-6)."
+  ) {
+    message +=
+      " Check that your desktop keyring is unlocked and writable, then try again. For supported headless commands, set INTH_TOKEN.";
+  }
   if (cancelled) {
     code = "cancelled";
     message = "Cancelled.";
