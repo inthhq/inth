@@ -35,7 +35,9 @@ In development the message goes on to name both steps.
 5. **A choice is already stored.** Clear site data, or test in a private window.
 6. **Consent is turned off.** `enabled: false` in the provider options grants every category and shows no UI.
 
-To test a region locally, set `overrides: { country: 'DE' }` in the provider options, then remove it.
+## Changing `overrides.country` leaves the hosted banner unchanged
+
+The hosted service resolves the policy for the visitor. To reproduce Germany’s opt-in policy without a server, use `mode: testing({ territory: 'DE' })` from `@inth/solid/testing` in a [component test](/docs/frameworks/solid/testing#pick-the-policy). Start with empty storage and check that the banner asks for a choice. Keep the testing import out of production builds.
 
 ## The banner changes a moment after the page loads
 
