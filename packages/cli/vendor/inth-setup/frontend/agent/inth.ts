@@ -48,11 +48,10 @@ export const mobileFrameworks: readonly MobileFramework[] = [
 export const isMobileFramework = (value: string): value is MobileFramework =>
 	mobileFrameworks.includes(value as MobileFramework);
 
-/**
- * The docs folder for each generator target. The docs have one Next.js and
- * one Astro guide, and Solid has no package, so it follows plain JavaScript.
- */
-const DOCS_FRAMEWORKS: Record<BoilerplateFramework, string> = {
+type WebFramework = BoilerplateFramework | 'angular';
+
+const DOCS_FRAMEWORKS: Record<WebFramework, string> = {
+	angular: 'angular',
 	astro: 'astro',
 	'astro-static': 'astro',
 	html: 'html',
@@ -61,7 +60,7 @@ const DOCS_FRAMEWORKS: Record<BoilerplateFramework, string> = {
 	'next-pages': 'next',
 	nuxt: 'nuxt',
 	react: 'react',
-	solid: 'javascript',
+	solid: 'solid',
 	svelte: 'svelte',
 	sveltekit: 'sveltekit',
 	'tanstack-start': 'tanstack-start',
@@ -101,13 +100,20 @@ const instructions = (
 	origin: string,
 	distTag: string,
 	sandbox?: InthAgentSandboxInfo,
-	includeMobileFallback = false
+	framework?: string
 ): string => {
+	const angular = framework === 'angular';
+	const appSetup = angular
+		? 'For Angular 20–22 standalone apps, install `@inth/angular`. Register `provideInth({ projectUrl, scripts })` once in the root app config, import ConsentBanner and PrivacyChoicesLink, and render `<inth-consent-banner />` and `<inth-privacy-choices-link />` in the app shell. For NgModules or another Angular version, stop and tell the user.'
+		: 'Mount one `InthProvider` at the app root, outside route components. Mount `ConsentBanner` and a persistent `PrivacyChoicesLink` or `ConsentBannerTrigger` to reopen settings. The banner folds open for settings. There is no separate `ConsentDialog` or `IABConsentDialog`.';
+	const solidVersion = framework === 'solid'
+		? `Check the installed solid-js version before installing anything. For Solid 2 with Vite and @solidjs/web 2, use @inth/solid and @inth/solid/vite. Read hooks as accessors. For Solid 1, use @inth/sdk and follow ${origin}/docs/sdk/javascript/quickstart.md instead of the Solid component instructions. For SolidStart or an unknown version, stop and tell the user.\n\n`
+		: '';
 	const hasSandbox = Boolean(sandbox);
 	const sandboxProjectNote = hasSandbox
 		? "\n\nThis project is a temporary 72-hour sandbox provisioned without an account. `inth init` already wrote the framework's `*_INTH_PROJECT_URL`, `INTH_PROJECT_URL`, and `INTH_SECRET_KEY` to `sandbox.envFile`, and saved claim state in `.inth/claim.json`. Do not read `.inth/claim.json` (it contains a private claim token), do not expose `INTH_SECRET_KEY` in browser code, mobile binaries, public env vars, or chat, and keep `sandbox.envFile` and `.inth/` gitignored."
 		: '';
-	const mobileFallbackNote = includeMobileFallback
+	const mobileFallbackNote = !framework
 		? `\n\n### Mobile apps (Expo, React Native, NitroUI, Swift, Android)
 
 If the target app is a mobile app (or a monorepo where the user picks a mobile workspace such as \`apps/mobile\`, \`ios/\`, or \`android/\`), do not install \`@inth/sdk\` or use browser cookies/DevTools. Instead, read \`${origin}/docs/llms.txt\` and follow the matching mobile quickstart and bundled \`SKILL.md\` / \`AGENTS.md\`:
@@ -135,7 +141,7 @@ Then report:`
 
 ## 1. Inventory the application
 
-Do this before installing anything; the result decides which path you take when installing.
+${solidVersion}Do this before installing anything; the result decides which path you take when installing.
 
 1. Find the target app, platform (web or mobile — Expo, bare React Native, NitroUI, Swift/iOS, Android/Kotlin), framework, router, rendering mode (server, static, cached or single-page), package manager, styling and languages. In a monorepo with more than one candidate app, ask which one.
 2. Classify the existing consent setup. Walk this tree:
@@ -175,11 +181,11 @@ After installing, read \`SKILL.md\` and \`AGENTS.md\` in the framework package's
 
 ### Project URL and mode
 
-Use the project URL from the setup inputs, exactly as given. Never construct or invent a project URL. Put it in the app's existing environment conventions as a public variable under the name the quickstart uses (\`NEXT_PUBLIC_INTH_PROJECT_URL\`, \`VITE_INTH_PROJECT_URL\`, \`NUXT_PUBLIC_INTH_PROJECT_URL\`, or \`PUBLIC_INTH_PROJECT_URL\`). Omit \`mode\` unless overriding the framework default (\`manifest()\` on SSR frameworks, \`hosted()\` on SPAs). Never ship \`testing()\` to production; it is for tests only and throws in production builds.${sandboxProjectNote}
+Use the project URL from the setup inputs, exactly as given. Never construct or invent a project URL. ${angular ? 'Pass the public URL through your Angular environment configuration. Angular CLI does not load Vite env files.' : `Put it in the app's existing environment conventions as a public variable under the name the quickstart uses (\`NEXT_PUBLIC_INTH_PROJECT_URL\`, \`VITE_INTH_PROJECT_URL\`, \`NUXT_PUBLIC_INTH_PROJECT_URL\`, or \`PUBLIC_INTH_PROJECT_URL\`).`} Omit \`mode\` unless overriding the framework default (\`manifest()\` on SSR frameworks, \`hosted()\` on SPAs). Never ship \`testing()\` to production; it is for tests only and throws in production builds.${sandboxProjectNote}
 
 ### Migrate path
 
-Migrate before any other change. Read the bundled \`migrate-from-c15t.md\` (or \`${origin}/docs/sdk/migrate-from-c15t.md\`) and follow it in order. Run its codemod command before removing \`c15t\` or \`@c15t/*\` from \`package.json\`, with every listed transform, first with \`--dry-run --json\`, then for real, before editing consent code by hand. The transforms depend on each other, so a subset leaves broken imports, and they cover files you have not read. Then replace each c15t package with the \`@inth\` package the guide names, rename the APIs it lists (\`InthProvider\`, \`inth.config.ts\`, folding \`ConsentBanner\` with no \`ConsentDialog\`/\`IABConsentDialog\`, \`PrivacyChoicesLink\`, focused hooks like \`useConsent\`, \`analytics\` in place of \`measurement\`, and \`--inth-*\` CSS tokens), move the app's backend URL to \`projectUrl\`, remove manual c15t stylesheet imports unless Tailwind CSS 3 requires \`styles: false\`, and resolve every \`TODO(c15t v3)\` comment. Do not wipe or copy stored \`c15t\` cookies yourself; \`@inth/*\` reads v2 records as a fallback. If the app runs its own \`@c15t/backend\`, stop and tell the user: moving its consent records to an Inth project is their decision.
+Migrate before any other change. Read the bundled \`migrate-from-c15t.md\` (or \`${origin}/docs/sdk/migrate-from-c15t.md\`) and follow it in order. Run its codemod command before removing \`c15t\` or \`@c15t/*\` from \`package.json\`, with every listed transform, first with \`--dry-run --json\`, then for real, before editing consent code by hand. The transforms depend on each other, so a subset leaves broken imports, and they cover files you have not read. Then replace each c15t package with the \`@inth\` package the guide names, rename the APIs it lists (${angular ? '`provideInth()`' : '`InthProvider`, `inth.config.ts`'}, folding \`ConsentBanner\` with no \`ConsentDialog\`/\`IABConsentDialog\`, \`PrivacyChoicesLink\`, ${angular ? '`ConsentManager` signals' : 'focused hooks like `useConsent`'}, \`analytics\` in place of \`measurement\`, and \`--inth-*\` CSS tokens), move the app's backend URL to \`projectUrl\`, remove manual c15t stylesheet imports unless Tailwind CSS 3 requires \`styles: false\`, and resolve every \`TODO(c15t v3)\` comment. Do not wipe or copy stored \`c15t\` cookies yourself; \`@inth/*\` reads v2 records as a fallback. If the app runs its own \`@c15t/backend\`, stop and tell the user: moving its consent records to an Inth project is their decision.
 
 ### Replace path
 
@@ -187,7 +193,7 @@ Record the old consent manager's categories, storage key, callbacks and every ca
 
 ### Install path
 
-Configure the project URL (Project URL and mode above). Mount one \`InthProvider\` at the app root, outside route components; two providers keep two separate choices. Mount \`ConsentBanner\` (it folds open to handle both the initial prompt and reopened settings; there is no separate \`ConsentDialog\` or \`IABConsentDialog\` component). Add a persistent control that reopens settings using \`PrivacyChoicesLink\` (the active policy sets its label and it ignores \`children\`) or \`ConsentBannerTrigger\`. If the app already has a footer preferences link (from the old banner), rewire it instead of adding a second. Match the app's design, languages, keyboard access, narrow screens, color schemes and reduced motion.
+Configure the project URL (Project URL and mode above). ${appSetup} If the app already has a footer preferences link (from the old banner), rewire it instead of adding a second. Match the app's design, languages, keyboard access, narrow screens, color schemes and reduced motion.
 
 ## 3. Move every tool behind consent
 
@@ -198,7 +204,7 @@ Work one tool at a time from the inventory.
    - An \`@inth/integrations\` helper exists and its loading behavior meets the site's requirement recorded in the inventory → use it through the provider's documented scripts option.
    - The helper loads before a choice (for example \`gtag\`, \`googleTagManager\`, or \`posthog\` by default) and the site forbids requests before opt-in → do not use it silently. Use the guide's gated option (such as \`loadMode: 'after-consent'\`) if supported; otherwise register a custom script waiting on the consent category, and tell the user which vendor features that loses (such as consent-mode modeling).
    - An embed or iframe → use \`ConsentGate\` (or \`data-src\` with \`data-category\` in plain HTML; never leave \`src\` on a gated iframe).
-   - No helper → register a custom script or gate on \`useConsent()\`, with a category chosen by purpose.
+   - No helper → register a custom script or gate on ${angular ? '`ConsentManager` signals' : '`useConsent()`'}, with a category chosen by purpose.
 3. **Make Inth own the loader.** Remove the old script tag, SDK bootstrap, framework component (such as \`@next/third-parties\`), noscript pixel, plugin and old consent callback for that tool. Wrapping an old loader in a consent check is not a migration: it misses withdrawal and leaves two loading paths. Consent checks can still guard event calls.
    **Framework vendor packages** (\`@next/third-parties\`, \`@nuxt/scripts\`, \`nuxt-gtag\`, \`vue-gtag\`, \`react-ga4\`, Gatsby and Astro analytics plugins) load the vendor outside Inth. Replace every vendor export the app uses, then remove the package or module once nothing else uses it:
 
@@ -378,13 +384,13 @@ export const createInthAgentSetupPlan = (
 	// the URL the agent will configure.
 	const projectUrl = readBackendURL(options.projectUrl);
 	const mobile = options.framework && isMobileFramework(options.framework);
-	if (options.framework && !mobile && !isBoilerplateFramework(options.framework)) {
+	if (options.framework && !mobile && options.framework !== 'angular' && !isBoilerplateFramework(options.framework)) {
 		throw new Error(`Unknown framework: ${options.framework}`);
 	}
 	const quickstart = mobile
 		? `${INTH_DOCS_ORIGIN}${MOBILE_DOCS_QUICKSTARTS[options.framework as MobileFramework]}`
 		: options.framework
-			? `${INTH_DOCS_ORIGIN}/docs/sdk/${DOCS_FRAMEWORKS[options.framework as BoilerplateFramework]}/quickstart.md`
+			? `${INTH_DOCS_ORIGIN}/docs/sdk/${DOCS_FRAMEWORKS[options.framework as WebFramework]}/quickstart.md`
 			: undefined;
 	const sandbox = options.sandbox
 		? {
@@ -411,7 +417,7 @@ export const createInthAgentSetupPlan = (
 				'latest',
 				sandbox
 			)
-		: instructions(INTH_DOCS_ORIGIN, 'latest', sandbox, unknownFramework);
+		: instructions(INTH_DOCS_ORIGIN, 'latest', sandbox, options.framework);
 	const lead = mobile
 		? 'Set up Inth consent management in this mobile application through a simulator/emulator-verified integration. Follow the steps in order and finish the work.'
 		: unknownFramework

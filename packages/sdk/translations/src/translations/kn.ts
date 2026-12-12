@@ -141,6 +141,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google ಜಾಹೀರಾತು ತಂತ್ರಜ್ಞಾನ ಪೂರೈಕೆದಾರರು',
 				adTechProvidersNotice:
 					'Google ಈ ಜಾಹೀರಾತು ತಂತ್ರಜ್ಞಾನ ಪೂರೈಕೆದಾರರೊಂದಿಗೆ IAB ಚೌಕಟ್ಟಿನ ಹೊರಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ನೀವು ಒಬ್ಬ ಪೂರೈಕೆದಾರರನ್ನು ಆನ್ ಮಾಡಿ, ಸಾಧನ ಸಂಗ್ರಹಣೆ ಮತ್ತು ವೈಯಕ್ತೀಕರಿಸಿದ ಜಾಹೀರಾತುಗಳನ್ನು ಸಹ ಅನುಮತಿಸಿದರೆ ಮಾತ್ರ ನಿಮ್ಮ ಸಮ್ಮತಿ ಆ ಪೂರೈಕೆದಾರರನ್ನು ತಲುಪುತ್ತದೆ.',
+				consentCount: 'ಸಮ್ಮತಿ: {count}',
 				consentFor: '{name} ಗಾಗಿ ಸಮ್ಮತಿ',
 				customVendorsHeading: 'ಕಸ್ಟಮ್ ಪಾಲುದಾರರು',
 				customVendorsNotice:
@@ -152,6 +153,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'ಈ ಪಾಲುದಾರರು ಸಮ್ಮತಿ ನಿರ್ವಹಣೆಯ ಉದ್ಯಮ ಮಾನದಂಡವಾದ IAB ಪಾರದರ್ಶಕತೆ ಮತ್ತು ಸಮ್ಮತಿ ಚೌಕಟ್ಟಿನಲ್ಲಿ (TCF) ನೋಂದಾಯಿಸಿಕೊಂಡಿದ್ದಾರೆ',
 				legitimateInterest: 'ನ್ಯಾಯಸಮ್ಮತ ಹಿತಾಸಕ್ತಿ',
+				legitimateInterestCount: 'ನ್ಯಾಯಸಮ್ಮತ ಹಿತಾಸಕ್ತಿ: {count}',
 				maxAge: 'ಗರಿಷ್ಠ ಅವಧಿ (ದಿನಗಳು): {days}',
 				maxAgeRefreshes: '(ನವೀಕರಿಸಲಾಗುತ್ತದೆ)',
 				noVendorsFound: '"{searchTerm}" ಗೆ ಹೊಂದುವ ಯಾವುದೇ ಮಾರಾಟಗಾರರು ಕಂಡುಬಂದಿಲ್ಲ',
@@ -160,12 +162,14 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'ಪಾಲುದಾರರು',
 				partnerSingular: 'ಪಾಲುದಾರ',
 				privacyPolicy: 'ಗೌಪ್ಯತಾ ನೀತಿ',
+				purposeCount: 'ಉದ್ದೇಶಗಳು: {count}',
 				purposeFallback: 'ಉದ್ದೇಶ {id}',
 				purposes: 'ಉದ್ದೇಶಗಳು',
 				requiredNotice: 'ಸೈಟ್ ಕಾರ್ಯನಿರ್ವಹಣೆಗೆ ಅಗತ್ಯ, ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ',
 				retainedDays: 'ಉಳಿಸಿಕೊಳ್ಳುವ ಅವಧಿ (ದಿನಗಳು): {days}',
 				retention: 'ಧಾರಣ ಅವಧಿ (ದಿನಗಳು): {days}',
 				search: 'ಮಾರಾಟಗಾರರನ್ನು ಹುಡುಕಿ...',
+				showMorePartners: 'ಇನ್ನಷ್ಟು ಪಾಲುದಾರರನ್ನು ತೋರಿಸಿ',
 				showingCount: 'ಮಾರಾಟಗಾರರು: {filtered}/{total}',
 				specialFeatures: 'ವಿಶೇಷ ವೈಶಿಷ್ಟ್ಯಗಳು',
 				specialPurposes: 'ವಿಶೇಷ ಉದ್ದೇಶಗಳು',

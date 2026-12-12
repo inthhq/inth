@@ -33,6 +33,6 @@
 	],
 	"docsLink": "https://inth.com/docs/sdk/angular/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/angular/quickstart",
-	"showCLIGeneration": false,
+	"showCLIGeneration": true,
 	"showHosting": true
 }

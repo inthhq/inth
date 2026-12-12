@@ -59,6 +59,8 @@ const config: StorybookConfig = {
 	stories: ['../src/**/*.stories.ts'],
 	viteFinal: (configLocal) =>
 		mergeConfig(configLocal, {
+			// Keep the same alpha precision as the sheets rendered by the SDK.
+			build: { cssMinify: false },
 			plugins: [scriptConditionsOnly()],
 			resolve: {
 				alias: [

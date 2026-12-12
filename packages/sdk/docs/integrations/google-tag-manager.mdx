@@ -1,19 +1,29 @@
 ---
 title: Google Tag Manager
-description: Load Google Tag Manager before or after consent with Inth Consent Mode v2 signals.
+description: Connect Google Tag Manager to Inth with Consent Mode v2, configure tags and triggers inside GTM, and verify signals in Tag Assistant.
 seoTitle: Google Tag Manager Consent Mode v2 with Inth
-seoDescription: Send Google Consent Mode v2 defaults before GTM starts, or hold gtm.js until consent, with the Inth googleTagManager helper.
+seoDescription: Set up Google Tag Manager with Inth or the Inth CMP template, configure tag consent checks in GTM, and verify Consent Mode v2 in Tag Assistant.
 icon: google-tag-manager
 group: integrations
 integrationAliases:
   - GTM
 ---
 
-Load your Google Tag Manager container, `gtm.js`, with Google Consent Mode v2 signals driven by Inth. With the default `loadMode: 'always'`, `gtm.js` loads on every page under `necessary` and sends `gtag('consent', 'default', ...)` before the container starts. Set `loadMode: 'after-consent'` to send nothing to Google until `analytics` or `marketing` is allowed.
+Connect Google Tag Manager to Inth so Google tags receive Consent Mode v2 signals before they fire and third-party tags inside your container wait for consent.
 
-## Configure Google Tag Manager
+## Pick a setup method
 
-Copy your `GTM-` container ID from GTM. Remove any existing GTM snippet, `<noscript>` iframe, or framework plugin loading the same container, then install `@inth/integrations`:
+| Method | Use it when | Go to |
+| --- | --- | --- |
+| **`googleTagManager` helper** | You control site code in a supported web framework or bundled JavaScript app. Recommended. | [Load GTM from your code](#load-gtm-from-your-code) |
+| **Inth CMP GTM template** | Your site loads the standard GTM container snippet and you manage consent and tags inside GTM. | [Use the GTM template instead](#use-the-gtm-template-instead) |
+| **Dashboard Script Registry** | You want Inth to load GTM on your site without a code change. | [Script Registry](/docs/guides/script-registry) |
+
+Pick one setup per site. Leaving a hard-coded GTM `<script>` snippet next to the SDK helper loads the container twice; running the SDK helper alongside the GTM template sends duplicate consent signals and can load Inth twice.
+
+## Load GTM from your code
+
+Copy your `GTM-XXXXXXX` container ID from Google Tag Manager and remove any existing GTM `<script>` snippet, `<noscript>` iframe, or framework plugin (`@next/third-parties`, `@nuxt/scripts`) loading the same container. Then install `@inth/integrations` and add `googleTagManager` to your scripts array:
 
 <CommandTabs command="@inth/integrations" mode="install" />
 
@@ -25,28 +35,20 @@ import { googleTagManager } from '@inth/integrations/google-tag-manager';
 export const scripts = [googleTagManager({ id: 'GTM-XXXXXXX' })];
 ```
 
-<include src="../shared/integrations/register-scripts.mdx" />
+<include src="../shared/integrations/register-scripts.mdx#registration" />
 
-## Options
-
-| Option | Default | Behavior |
-| --- | --- | --- |
-| `id` | Required | Container ID such as `GTM-1234XXX`. Trimmed automatically; blank values log an error and skip loading. |
-| `dataLayer` | `'dataLayer'` | Custom queue name. Appends `&l=<name>` to the container URL and renames the queue helper to `<name>Gtag`. |
-| `updateEventName` | `'consent-update'` | `dataLayer` event pushed after every consent update for use as a GTM trigger. |
-| `consentMapping` | Standard mapping below | Replaces the category-to-Google consent type table. |
-| `consentSignalDefaults` | None | Overrides Google consent types in the initial `gtag('consent', 'default', ...)` command regardless of current permissions. Later `update` commands and vendor opt-outs ignore these defaults. |
-| `loadMode` | `'always'` | `'always'` or `'after-consent'`. See [choose when the container loads](#choose-when-the-container-loads). |
-| `category` | `'necessary'`, or `{ or: ['analytics', 'marketing'] }` with `'after-consent'` | Consent condition for loading in `'after-consent'` mode, or callback permission in `'always'` mode. |
+After you register the helper, complete [configure consent inside the container](#configure-consent-inside-the-container) so non-Google tags in GTM respect Inth consent.
 
 ## Choose when the container loads
 
-| `loadMode` | Before the category is allowed | After the category is allowed |
-| --- | --- | --- |
-| `'always'` | Loads `gtm.js` and sends `consent` `default` with current permissions before `gtm.js` starts. | Sends `consent` `update`, then pushes `consent-update`. |
-| `'after-consent'` | Sends nothing to Google and creates no `dataLayer` or `gtag`. | Loads `gtm.js` once with `consent` `default` carrying current permissions. Later changes send `update` and `consent-update`. |
+`loadMode` controls whether the browser contacts Google before the visitor grants consent.
 
-Use `'after-consent'` when your policy forbids any request to Google before opt-in:
+| `loadMode` | Before consent is allowed | After consent is allowed |
+| --- | --- | --- |
+| `'always'` (default) | Loads `gtm.js` under `necessary` and sends `gtag('consent', 'default', ...)` with current permissions before the container starts. | Sends `gtag('consent', 'update', ...)`, then pushes a `consent-update` event to `dataLayer`. |
+| `'after-consent'` | Sends no requests to Google and creates no `dataLayer` or `gtag`. | Loads `gtm.js` once with `consent` `default` carrying current permissions. Later changes send `update` and `consent-update`. |
+
+Pass `loadMode: 'after-consent'` when your policy forbids any request to Google before opt-in:
 
 {/* example: fragment */}
 
@@ -54,50 +56,111 @@ Use `'after-consent'` when your policy forbids any request to Google before opt-
 googleTagManager({ id: 'GTM-XXXXXXX', loadMode: 'after-consent' }),
 ```
 
-Key differences in `'after-consent'` mode:
+Four differences matter when you switch to `'after-consent'`:
 
 - **Policy behavior.** Under `opt-out` or `none`, optional categories start allowed, so `gtm.js` loads on the first page unless restricted by a saved refusal or privacy signal. See [policies](/docs/concepts/policies).
-- **Category default.** Because `necessary` is always allowed, `'after-consent'` defaults to `{ or: ['analytics', 'marketing'] }`. Pass `category: 'analytics'` if your container holds only Analytics tags.
+- **Category default.** Because `necessary` is always allowed, `'after-consent'` defaults to `{ or: ['analytics', 'marketing'] }`. Pass `category: 'analytics'` if your container holds only analytics tags.
 - **No cookieless modeling.** Denied visitors send zero requests to Google, so Google cannot model conversions for them.
-- **First-page triggers.** On the page where the visitor accepts, `gtm.js` starts with `default` already granted and does not push `consent-update`. Use built-in tag consent checks rather than waiting only on `consent-update`.
-- **Revocation.** Withdrawing the category triggers Inth's default page reload so `gtm.js` does not load on the next page. With `reloadOnConsentRevoked: false`, the running container stays mounted and receives a denied `update`.
-
-<include src="../shared/integrations/google-consent-mode.mdx" />
+- **First-page firing and revocation.** On the page where a visitor accepts, `gtm.js` starts with `default` already granted and does not push `consent-update`, so keep your normal page trigger on every tag alongside `consent-update`. Withdrawing consent reloads the page by default so `gtm.js` does not load on the next page. With `reloadOnConsentRevoked: false`, the container stays mounted and receives a denied `update` followed by `consent-update` (which is why tags triggered on **Consent Update** must also carry Consent Settings).
 
 ## Configure consent inside the container
 
-Google tags with built-in Consent Mode respect `default` and `update` automatically. Non-Google tags, such as Custom HTML pixels, ignore Consent Mode signals and fire on their triggers.
+Complete these steps in Google Tag Manager whether you use the `googleTagManager` helper or the `Inth CMP` template. Google tags with built-in Consent Mode obey `default` and `update` signals automatically, while non-Google tags and Custom HTML scripts ignore them unless you add consent checks in GTM.
 
-For every non-Google tag, add a consent requirement in its GTM consent settings, or trigger it from a Custom Event on `consent-update`. If a vendor must make zero requests before consent, move it out of GTM into its own Inth helper.
+### 1. Enable consent overview
+
+In Google Tag Manager, open **Admin > Container Settings**. Under **Additional settings**, check **Enable consent overview**, then click **Save**. This adds the container-wide **Consent Overview** view so you can audit every tag's consent status and edit consent checks in bulk.
+
+![Google Tag Manager Container Settings with Enable consent overview checked](../assets/google-tag-manager/container-settings.png)
+
+### 2. Create a consent-update trigger
+
+When a visitor grants consent on the page, Inth updates Google Consent Mode and pushes a `consent-update` event to `dataLayer`. A non-Google tag that GTM blocked at page load does not fire again on its own when consent changes, so it needs this trigger.
+
+1. Open **Triggers** and click **New**.
+2. Name the trigger **Consent Update** and choose **Custom Event** as the trigger type.
+3. Set **Event name** to `consent-update` (or the value you passed to `updateEventName`).
+4. Leave **This trigger fires on** set to **All Custom Events** and click **Save**.
+
+![Google Tag Manager Custom Event trigger configured for the consent-update event](../assets/google-tag-manager/custom-event.png)
+
+### 3. Configure Google tags and third-party tags
+
+| Tag type | Examples | Consent Settings | Triggers and firing |
+| --- | --- | --- | --- |
+| **Google tags (built-in consent)** | Google Tag (GA4), Google Ads, Floodlight, Conversion Linker | Leave as **No additional consent required**. These tags read `analytics_storage` and `ad_*` automatically. | Keep your normal page or event triggers (`Initialization - All Pages`, `All Pages`, or custom events). |
+| **Non-Google page-load and vendor init tags** | Hotjar, Meta Pixel base code, LinkedIn Insight Tag, Custom HTML loaders | Select **Require additional consent for tag to fire** and pick the matching Google consent type. | Attach both your page trigger (such as **All Pages**) and **Consent Update**, and set **Tag firing options** to **Once per page**. |
+| **Non-Google conversion and interaction tags** | Custom HTML purchase, signup, or click event tags | Select **Require additional consent for tag to fire** and pick the matching Google consent type. | Keep only their existing event triggers and firing options. Do not attach **Consent Update**, or accepting consent will fire false events. |
+
+For each non-Google page-load or vendor initialization tag in your container:
+
+1. Open the tag and expand **Advanced Settings**.
+2. Set **Tag firing options** to **Once per page** so the tag cannot fire twice if a returning visitor already has consent and another update runs.
+3. Expand **Consent Settings**, select **Require additional consent for tag to fire**, and add the consent type for the tag's purpose (for example `analytics_storage` for analytics or `ad_storage` for marketing; see [how categories map to Google consent types](#how-categories-map-to-google-consent-types)).
+4. Under **Triggering**, keep your page trigger (such as **All Pages**) and add **Consent Update** as a second trigger. Do not put third-party tags on **Consent Initialization - All Pages**; reserve that trigger for CMP tags.
+5. Save the tag and publish your container.
+
+![Non-Google tag in Google Tag Manager with Once per page firing, analytics_storage consent requirement, and All Pages plus Consent Update triggers](../assets/google-tag-manager/tag-consent-settings.png)
+
+For non-Google conversion and interaction tags, add the matching consent type under **Consent Settings** and keep their original event triggers and firing options without adding **Consent Update** or **Once per page**.
+
+If a third-party vendor must make zero requests before consent and you cannot gate it reliably inside GTM, remove it from GTM and register its own [Inth integration helper](/docs/integrations/overview) instead.
 
 ## Use the GTM template instead
 
-Prefer the `googleTagManager` helper whenever you control site code. Use the GTM Community Template only on sites managed entirely inside GTM, and never run both on the same page.
+Use the **Inth CMP** Community Template when your site already loads the standard GTM container snippet and you manage consent and tags inside GTM rather than through the SDK helper. Never run the template and the `googleTagManager` helper on the same page.
 
-1. In GTM, open **Templates**, search for **Inth CMP**, and add it. If unlisted, download [`template.tpl`](https://github.com/inthhq/inth-gtm-template/blob/main/template.tpl) and import it under **Tag Templates > New**.
-2. Create a tag with GTM's **Consent Initialization** trigger for all pages.
-3. Set **Inth script URL** to `https://your-project.inth.app/inth.js` for your Inth project, or pin an exact jsDelivr version `https://cdn.jsdelivr.net/npm/@inth/sdk@<version>/lib/browser/dist/inth.js` with **Project URL** set to your Inth project URL. Do not use `latest` or version ranges.
-4. Select your required **Consent categories** and configure **Default consent state** rows. Include a blank **Region** fallback row if you add region-specific rows.
-5. If your page already loads the Inth script tag directly, clear **Load Inth from this tag** so the template subscribes to the existing instance.
+1. **Add the template.** In GTM, open **Templates**, click **Search Gallery** under **Tag Templates**, search for **Inth CMP**, and add it to your workspace. If the gallery does not list it yet, download [`template.tpl`](https://github.com/inthhq/inth-gtm-template/blob/main/template.tpl) and import it under **Tag Templates > New > ⋮ > Import**.
+2. **Configure the script URL.** Open **Tags > New**, choose **Inth CMP**, and set **Inth script URL** to `https://your-project.inth.app/inth.js` for your Inth project. To load from jsDelivr instead, pin an exact version (`https://cdn.jsdelivr.net/npm/@inth/sdk@1.0.1/lib/browser/dist/inth.js`) and set **Project URL** to your Inth project URL. Tags such as `latest` and version ranges are rejected.
+3. **Select categories and defaults.** Check every purpose your container's tags serve under **Consent categories**. Leave **Default consent state** empty to deny every type except `security_storage`, or add region rows with one extra row whose **Region** cell is blank as a fallback for all other regions.
+4. **Set the trigger and publish.** Under **Triggering**, select **Consent Initialization - All Pages** so consent defaults run before any other tag fires. Save and publish your container.
 
-When Inth starts, the template sends `update` and pushes `consent-update`. Give every non-Google tag a consent check, a `consent-update` Custom Event trigger, and **Once per page** firing if needed.
+![Inth CMP tag in Google Tag Manager showing Inth script URL, consent categories, default consent state, and Consent Initialization - All Pages trigger](../assets/google-tag-manager/inth-cmp-template.png)
 
-For banner experiment tracking in GTM, forward `onSurfaceShown` and `onChoiceRecorded` as shown in [banner experiments](/docs/guides/banner-experiments#send-the-events-to-your-own-analytics-too).
+If your HTML already loads the Inth script tag directly, uncheck **Load Inth from this tag** so the template subscribes to the existing `window.inth` instance instead of loading a second copy.
+
+When Inth starts, the template sends a Consent Mode `update` and pushes `consent-update`. Complete [configure consent inside the container](#configure-consent-inside-the-container) for every non-Google tag in your workspace.
+
+## How categories map to Google consent types
+
+<include src="../shared/integrations/google-consent-mode.mdx#mapping" />
+
+## Options
+
+Options for the `googleTagManager()` helper in `@inth/integrations/google-tag-manager`:
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| `id` | Required | Container ID such as `GTM-1234XXX`. Trimmed automatically; blank values log an error and skip loading. |
+| `loadMode` | `'always'` | `'always'` or `'after-consent'`. See [choose when the container loads](#choose-when-the-container-loads). |
+| `category` | `'necessary'`, or `{ or: ['analytics', 'marketing'] }` with `'after-consent'` | Consent condition for loading in `'after-consent'` mode, or callback permission in `'always'` mode. |
+| `updateEventName` | `'consent-update'` | `dataLayer` event pushed after every consent update for use as a GTM trigger. |
+| `dataLayer` | `'dataLayer'` | Custom queue name. Appends `&l=<name>` to the container URL and renames the queue helper to `<name>Gtag`. |
+| `consentMapping` | Standard mapping above | Replaces the full category-to-Google consent type table. |
+| `consentSignalDefaults` | None | Overrides Google consent types in the initial `gtag('consent', 'default', ...)` command regardless of current permissions. Later `update` commands and vendor opt-outs ignore these defaults. |
+
+To send banner experiment arms to GTM, forward `onSurfaceShown` and `onChoiceRecorded` as shown in [banner experiments](/docs/guides/banner-experiments#send-the-events-to-your-own-analytics-too).
 
 ## Verify Google Tag Manager
 
-Test in a private window with an opt-in policy:
+Test in a private browser window with an opt-in policy using **Preview** in GTM ([Google Tag Assistant](https://tagassistant.google.com/)):
 
-**With `loadMode: 'always'`**
-1. Load the page. `gtm.js` loads, and Google Tag Assistant shows `consent` `default` first with `analytics_storage` and `ad_storage` set to `denied`.
-2. Click Reject and reload. Optional types remain `denied`, and no non-Google tag fires in DevTools Network.
-3. Allow `analytics` in Privacy settings. Tag Assistant shows `update` granting `analytics_storage`, followed by `consent-update`.
-4. Withdraw `analytics` and save. Inth reloads the page with `analytics_storage` denied.
+<Tabs items={["loadMode: 'always' (and GTM template)", "loadMode: 'after-consent'"]}>
+  <Tab value="loadMode: 'always' (and GTM template)">
+    1. Load your site through GTM **Preview** or [Google Tag Assistant](https://tagassistant.google.com/). Select **Consent Default** in the left summary, open the **Consent** tab, and confirm **On-page default** lists `Denied` for `analytics_storage`, `ad_storage`, `ad_user_data`, and `ad_personalization`, and `Granted` for `security_storage`.
+    2. Click **Reject all** and reload. Confirm optional types remain `Denied` and no non-Google tag fires in Tag Assistant's **Tags** tab or DevTools **Network**.
+    3. Reopen Privacy settings and allow `analytics`. Confirm **Consent Update** followed by **consent-update** appear in the left summary. Select **consent-update** (Tag Assistant shows the updated state on the event after **Consent Update**), open the **Consent** tab, and confirm `analytics_storage` shows `Granted` under **On-page update** and **Current state**, and that your analytics tags fire once.
+    4. Withdraw `analytics` and save. Confirm Inth reloads the page and `analytics_storage` starts `Denied` again.
 
-**With `loadMode: 'after-consent'`**
-1. Filter DevTools Network by `google` and load the page. Zero requests appear, and `window.dataLayer` is `undefined`.
-2. Allow `analytics`. `gtm.js` loads once with `consent` `default` granting `analytics_storage` before container start.
-3. Allow `marketing`. Tag Assistant shows an `update` granting ad types and `consent-update`, with no second `gtm.js` load.
-4. Turn both off and save. Inth reloads the page with zero requests to Google.
+    ![Google Tag Assistant Consent tab on the consent-update event showing On-page default Denied and On-page update and Current state Granted for analytics_storage](../assets/google-tag-manager/tag-assistant-consent.png)
+  </Tab>
 
-See [consent verification](/docs/guides/verify-consent) for navigation checks.
+  <Tab value="loadMode: 'after-consent'">
+    1. Open DevTools **Network**, filter by `google`, and load the page. Confirm zero requests go to Google and `window.dataLayer` is `undefined` in the Console.
+    2. Allow `analytics`. Confirm `gtm.js` loads once and Tag Assistant shows **Consent Default** with `analytics_storage` set to `Granted` before **Container loaded**.
+    3. Allow `marketing`. Confirm Tag Assistant shows **Consent Update** followed by **consent-update**, with `ad_storage`, `ad_user_data`, and `ad_personalization` set to `Granted` under **On-page update** on **consent-update**, and no second `gtm.js` load.
+    4. Turn both categories off and save. Confirm Inth reloads the page and sends zero requests to Google.
+  </Tab>
+</Tabs>
+
+See [consent verification](/docs/guides/verify-consent) for navigation checks and [Google requirements](/docs/integrations/google-requirements) for Google Ads and IAB TCF rules.

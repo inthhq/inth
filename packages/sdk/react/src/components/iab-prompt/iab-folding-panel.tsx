@@ -1,15 +1,12 @@
 'use client';
 
-import type {
-	AdTechProvider,
-	GlobalVendorList,
-	IABTranslations,
-} from '@inth/sdk/engine';
+import type { AdTechProvider, GlobalVendorList } from '@inth/sdk/engine';
 import {
 	applyPublisherRestrictionsToGVL,
 	countIABPartners,
 	formatIABConsentStorage,
 	formatVendorMaxAge,
+	formatVendorSubtitle,
 	isLegitimateInterestAllowed,
 	mapCustomVendor,
 	mapGvlVendor,
@@ -24,6 +21,7 @@ import type {
 	HeadlessIABProcessedVendor,
 	HeadlessIABVendorId,
 } from '@inth/sdk/iab/headless';
+import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
 import {
 	getRovingTabKeyResult,
 	resolveTabDirection,
@@ -57,6 +55,18 @@ const EMPTY_CONSENTS: Readonly<Record<string, boolean>> = {};
 
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
+
+/**
+ * ` (Retained: 32d)` after a purpose a vendor keeps data for, in the
+ * active language. Empty when the vendor declares no retention.
+ */
+const formatRetained = (iabT: ResolvedIABCopy, days: number | undefined) => {
+	if (!days) {
+		return '';
+	}
+	const { retainedDays, retention } = iabT.preferenceCenter.vendorList;
+	return ` (${(retainedDays ?? retention).replace('{days}', String(days))})`;
+};
 
 const ChevronIcon = ({
 	className,
@@ -202,7 +212,7 @@ const PurposeVendorToggle = ({
 }: {
 	consented: boolean;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	isLI: boolean;
 	liAllowed: boolean;
 	noStyle?: boolean;
@@ -237,7 +247,7 @@ const PurposePartnerList = ({
 }: {
 	row: HeadlessIABDisplayRow;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	onSelectVendor?: (vendorId: HeadlessIABVendorId) => void;
 }) => {
@@ -406,7 +416,7 @@ const PurposeRow = ({
 	onToggleLI?: (next: boolean) => void;
 	onSelectVendor?: (vendorId: HeadlessIABVendorId) => void;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 }) => {
 	const [open, setOpen] = useState(false);
 	const partnerCount = countIABPartners([row]);
@@ -527,7 +537,7 @@ const StackRow = ({
 }: {
 	stack: HeadlessIABDisplayStackRow;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	onSelectVendor: (vendorId: HeadlessIABVendorId) => void;
 }) => {
@@ -570,7 +580,10 @@ const StackRow = ({
 							{stack.name}
 						</span>
 						<span className={cx(noStyle, iabStyles.rowSub)}>
-							{stack.purposes.length} purposes · {partnerCount}{' '}
+							{(
+								iabT.preferenceCenter.vendorList.purposeCount ?? '{count}'
+							).replace('{count}', String(stack.purposes.length))}{' '}
+							· {partnerCount}{' '}
 							{partnerCount === 1
 								? iabT.preferenceCenter.vendorList.partnerSingular
 								: iabT.preferenceCenter.vendorList.partnerPlural}
@@ -648,7 +661,7 @@ const ConsentRowItem = ({
 }: {
 	row: HeadlessIABDisplayConsentRow;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	onSelectVendor: (vendorId: HeadlessIABVendorId) => void;
 }) => {
@@ -713,7 +726,7 @@ const PurposesTabPanel = ({
 }: {
 	displayModel: HeadlessIABDialogDisplayModel;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	id: string;
 	labelledBy: string;
 	noStyle?: boolean;
@@ -846,7 +859,7 @@ const VendorItemRow = ({
 	gvl: GlobalVendorList | null;
 	featuresStandardText: string | undefined;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	purposeNames: Record<number, string>;
 	defaultOpen?: boolean;
@@ -940,8 +953,11 @@ const VendorItemRow = ({
 							) : null}
 						</span>
 						<span className={cx(noStyle, iabStyles.rowSub)}>
-							{vendor.purposes.length} consent
-							{hasLI ? ` · ${vendor.legIntPurposes.length} LI` : ''}
+							{formatVendorSubtitle(
+								vendor.purposes.length,
+								vendor.legIntPurposes.length,
+								iabT.preferenceCenter.vendorList
+							)}
 						</span>
 					</span>
 				</button>
@@ -1056,7 +1072,7 @@ const VendorItemRow = ({
 														'{id}',
 														String(pid)
 													)}
-												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+												{formatRetained(iabT, retentionDays)}
 											</li>
 										);
 									})}
@@ -1082,7 +1098,7 @@ const VendorItemRow = ({
 														'{id}',
 														String(pid)
 													)}
-												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+												{formatRetained(iabT, retentionDays)}
 											</li>
 										);
 									})}
@@ -1130,7 +1146,7 @@ const VendorItemRow = ({
 										return (
 											<li key={sp.id}>
 												{sp.name}
-												{retentionDays ? ` (Retained: ${retentionDays}d)` : ''}
+												{formatRetained(iabT, retentionDays)}
 											</li>
 										);
 									})}
@@ -1200,7 +1216,7 @@ const AdTechProviderRow = ({
 }: {
 	provider: AdTechProvider;
 	consented: boolean;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	noStyle?: boolean;
 	onToggle: (next: boolean) => void;
 }) => (
@@ -1251,7 +1267,7 @@ const VendorsTabPanel = ({
 	gvl: GlobalVendorList | null;
 	featuresStandardText: string | undefined;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	id: string;
 	labelledBy: string;
 	noStyle?: boolean;
@@ -1347,6 +1363,11 @@ const VendorsTabPanel = ({
 								{iabT.preferenceCenter.vendorList.iabVendorsHeading} (
 								{filteredIABVendors.length})
 							</p>
+							{iabT.preferenceCenter.vendorList.iabVendorsNotice ? (
+								<p className={cx(noStyle, iabStyles.legalNote)}>
+									{iabT.preferenceCenter.vendorList.iabVendorsNotice}
+								</p>
+							) : null}
 							<div
 								className={cx(
 									noStyle,
@@ -1380,6 +1401,11 @@ const VendorsTabPanel = ({
 								{iabT.preferenceCenter.vendorList.customVendorsHeading} (
 								{filteredCustomVendors.length})
 							</p>
+							{iabT.preferenceCenter.vendorList.customVendorsNotice ? (
+								<p className={cx(noStyle, iabStyles.legalNote)}>
+									{iabT.preferenceCenter.vendorList.customVendorsNotice}
+								</p>
+							) : null}
 							<div
 								className={cx(
 									noStyle,
@@ -1413,6 +1439,11 @@ const VendorsTabPanel = ({
 								{iabT.preferenceCenter.vendorList.adTechProvidersHeading} (
 								{filteredAdTechProviders.length})
 							</p>
+							{iabT.preferenceCenter.vendorList.adTechProvidersNotice ? (
+								<p className={cx(noStyle, iabStyles.legalNote)}>
+									{iabT.preferenceCenter.vendorList.adTechProvidersNotice}
+								</p>
+							) : null}
 							<div
 								className={cx(
 									noStyle,
@@ -1447,7 +1478,7 @@ export interface IABFoldingTabsBodyProps {
 	activeTab: HeadlessIABPreferenceTab;
 	gutterClassName?: string;
 	iabState: IABState;
-	iabT: IABTranslations;
+	iabT: ResolvedIABCopy;
 	language?: string;
 	noStyle?: boolean;
 	onReady?: () => void;

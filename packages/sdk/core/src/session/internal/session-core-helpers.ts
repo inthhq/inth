@@ -79,7 +79,14 @@ export const defaultCookie = (cookieDomain?: string): CookieWriter | null => {
 	let warned = false;
 	return {
 		read(name) {
-			return readCookieValueFromHeader(doc.cookie, name) ?? null;
+			// A sandboxed document can expose the cookie property but deny reads.
+			let header: string;
+			try {
+				header = doc.cookie;
+			} catch {
+				return null;
+			}
+			return readCookieValueFromHeader(header, name) ?? null;
 		},
 		remove(name) {
 			doc.cookie = `${name}=; path=/; max-age=0; samesite=lax${domain}`;

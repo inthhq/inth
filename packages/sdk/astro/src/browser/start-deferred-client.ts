@@ -55,6 +55,7 @@ import { GLOBAL_KEY } from './page-state.model';
 import { readConsentBoot } from './read-consent-boot';
 import { registerDeferredClient } from './register-deferred-client';
 import {
+	armEarlyTapRetry,
 	scheduleDeferredEngine,
 	unhideEarlyTap,
 } from './schedule-deferred-engine';
@@ -402,6 +403,10 @@ export const startDeferredClient = function startDeferredClient(
 		if (disarmTapRetry) {
 			return;
 		}
+		const stopEarlyRetry = armEarlyTapRetry(() => {
+			disarmTapRetry?.();
+			retry();
+		});
 		const onClick = (event: Event): void => {
 			const button = (event.target as Element | null)?.closest?.(
 				`${EARLY_TAP_ROOT} [data-action]`
@@ -420,6 +425,7 @@ export const startDeferredClient = function startDeferredClient(
 		};
 		document.addEventListener('click', onClick, true);
 		disarmTapRetry = (): void => {
+			stopEarlyRetry();
 			document.removeEventListener('click', onClick, true);
 			disarmTapRetry = null;
 		};

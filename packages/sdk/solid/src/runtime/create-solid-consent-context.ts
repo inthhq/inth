@@ -332,13 +332,15 @@ export const createSolidConsentContext =
 				handle?.subscribe?.(() => {
 					setIabState(() => handle.getState?.() ?? null);
 				}) ?? null;
-			setIabState(() => handle?.getState?.() ?? null);
 		};
+		// The signal already holds this handle's state. Writing it again here
+		// would write a signal during a server render, which Solid forbids.
 		followIabStore();
 		const unsubscribeIab = runtime.subscribe(() => {
 			iabHandle = runtime.iab ?? undefined;
 			setIab(() => iabHandle);
 			followIabStore();
+			setIabState(() => iabHandle?.getState?.() ?? null);
 		});
 
 		const displayData = createMemo<SolidConsentDisplayData | undefined>(

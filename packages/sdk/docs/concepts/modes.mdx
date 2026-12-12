@@ -108,7 +108,7 @@ Store your public Inth project URL in `.env.local` or your host's build settings
 | Nuxt | `NUXT_PUBLIC_INTH_PROJECT_URL` | `NUXT_PUBLIC_C15T_BACKEND_URL` |
 | Astro | `PUBLIC_INTH_PROJECT_URL` | `PUBLIC_C15T_BACKEND_URL` |
 | SvelteKit and Svelte | `PUBLIC_INTH_PROJECT_URL`, then `VITE_INTH_PROJECT_URL` | `PUBLIC_C15T_BACKEND_URL`, then `VITE_C15T_BACKEND_URL` |
-| TanStack Start, React, Vue, and Vite JS | `VITE_INTH_PROJECT_URL` | `VITE_C15T_BACKEND_URL` |
+| TanStack Start, React, Vue, Solid, and Vite JS | `VITE_INTH_PROJECT_URL` | `VITE_C15T_BACKEND_URL` |
 | Script tag | `data-project-url` attribute | None |
 
 Use `*_INTH_PROJECT_URL` for new projects so other Inth SDKs read the same value. Resolution checks `projectUrl` in code first, then `*_INTH_PROJECT_URL`, then legacy `*_C15T_BACKEND_URL` as a fallback, checking process env, `.env.[mode].local`, `.env.[mode]`, `.env.local`, and `.env` for each variable. Next.js inlines `NEXT_PUBLIC_` variables at build time, so updates require a rebuild.
@@ -125,6 +125,7 @@ Use `*_INTH_PROJECT_URL` for new projects so other Inth SDKs read the same value
 | JavaScript | `consentManifest()` from `@inth/sdk/build` | `@inth/sdk/build` |
 | Vue | `consentManifest()` from `@inth/vue/vite` | `@inth/vue/vite` |
 | Svelte and SvelteKit | `consentManifest()` from `@inth/svelte/vite` | `@inth/svelte/vite` |
+| Solid | `consentManifest()` from `@inth/solid/vite` | `@inth/solid/vite` |
 | Nuxt | `@inth/nuxt` module | `@inth/nuxt` |
 | Astro | `inth()` integration | `@inth/astro` |
 
@@ -164,6 +165,6 @@ Downloads skip without error when no snapshot applies:
 - Relative project URLs like `/api/inth`, unless `onBuildError: 'fail'` is set.
 - Next.js `output: 'export'`.
 - Next.js, Nuxt, or Astro configured with `hosted()`, `testing()`, `manifest({ snapshot })`, or `manifest({ source: 'runtime' })` (the unclaimed sandbox guard still runs on production builds, except in `testing()`).
-- Vite SPAs in React, Vue, Svelte, or JavaScript that do not import `manifest()`. SvelteKit and TanStack Start select mode at runtime, so their builds always fetch.
+- Vite SPAs in React, Vue, Svelte, Solid, or JavaScript that do not import `manifest()`. SvelteKit and TanStack Start select mode at runtime, so their builds always fetch.
 
 Failed downloads never reuse an older snapshot. See [troubleshooting manifest downloads](/docs/guides/troubleshooting#manifest-download-fails-during-build).

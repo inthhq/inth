@@ -83,6 +83,7 @@ export interface ConsentUIOptions {
 	iab?: {
 		loadErrorText?: string;
 		saveErrorText?: string;
+		/** Replaces the translated "Show more partners" label in every language. */
 		moreVendorsText?: string;
 	};
 	/** Element (or selector) to append the UI host to. Defaults to `document.body`. */

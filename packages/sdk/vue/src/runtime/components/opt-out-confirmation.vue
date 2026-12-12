@@ -71,6 +71,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
+	/** Once on Done, Escape or the preferences link. */
 	close: [];
 }>();
 
@@ -159,7 +160,10 @@ const close = function close() {
 
 const openPreferences = function openPreferences(event: MouseEvent) {
 	event.preventDefault();
+	// Open the settings first, so the confirmation does not hand focus back
+	// to its opener on the way out.
 	showConsentSurface(kernel, 'dialog');
+	close();
 };
 
 const doneButtonAttrs = computed(() =>

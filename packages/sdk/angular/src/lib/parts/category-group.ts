@@ -170,7 +170,7 @@ export interface CategoryGroupCopy {
 		'[attr.aria-label]': 'copy().table',
 		'[attr.class]': 'part().className',
 		'[attr.data-testid]': 'testIds().vendorTablePrefix + category()',
-		'[attr.style]': 'part().style',
+		'[style]': 'part().style',
 		role: 'table',
 	},
 	imports: [ChoiceSwitch, ExternalIcon, SessionBinding],
@@ -474,7 +474,7 @@ const CATEGORY_GROUP_TEMPLATE = `@for (row of viewRows(); track row.key) {
 const CATEGORY_GROUP_HOST = {
 	'[attr.class]': 'groupPart().className',
 	'[attr.data-testid]': 'testIds().group',
-	'[attr.style]': 'groupPart().style',
+	'[style]': 'groupPart().style',
 };
 
 const CATEGORY_GROUP_IMPORTS = [

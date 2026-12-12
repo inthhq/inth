@@ -140,6 +140,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google বিজ্ঞাপন প্রযুক্তি প্রদানকারী',
 				adTechProvidersNotice:
 					'Google এই বিজ্ঞাপন প্রযুক্তি প্রদানকারীদের সঙ্গে IAB ফ্রেমওয়ার্কের বাইরে কাজ করে। আপনার সম্মতি কোনো প্রদানকারীর কাছে তখনই পৌঁছায়, যখন আপনি সেটি চালু করেন এবং সেই সঙ্গে ডিভাইসে তথ্য সংরক্ষণ ও ব্যক্তিগতকৃত বিজ্ঞাপনেরও অনুমতি দেন।',
+				consentCount: '{count}টি সম্মতির ভিত্তিতে',
 				consentFor: '{name}-এর জন্য সম্মতি',
 				customVendorsHeading: 'কাস্টম অংশীদার',
 				customVendorsNotice:
@@ -151,6 +152,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'এই অংশীদাররা IAB স্বচ্ছতা ও সম্মতি ফ্রেমওয়ার্কে (TCF) নিবন্ধিত, যা সম্মতি ব্যবস্থাপনার একটি শিল্প মানদণ্ড।',
 				legitimateInterest: 'বৈধ স্বার্থ',
+				legitimateInterestCount: '{count}টি বৈধ স্বার্থের ভিত্তিতে',
 				maxAge: 'সর্বোচ্চ মেয়াদ: {days} দিন',
 				maxAgeRefreshes: '(নবায়ন হয়)',
 				noVendorsFound: '"{searchTerm}"-এর সঙ্গে মেলে এমন কোনো ভেন্ডর পাওয়া যায়নি',
@@ -159,12 +161,14 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'অংশীদার',
 				partnerSingular: 'অংশীদার',
 				privacyPolicy: 'গোপনীয়তা নীতি',
+				purposeCount: '{count}টি উদ্দেশ্য',
 				purposeFallback: 'উদ্দেশ্য {id}',
 				purposes: 'উদ্দেশ্য',
 				requiredNotice: 'সাইটের কার্যকারিতার জন্য প্রয়োজনীয়, বন্ধ করা যায় না',
 				retainedDays: 'সংরক্ষিত থাকে: {days} দিন',
 				retention: 'সংরক্ষণের মেয়াদ: {days} দিন',
 				search: 'ভেন্ডর খুঁজুন...',
+				showMorePartners: 'আরও অংশীদার দেখান',
 				showingCount: '{total}টির মধ্যে {filtered}টি ভেন্ডর',
 				specialFeatures: 'বিশেষ বৈশিষ্ট্য',
 				specialPurposes: 'বিশেষ উদ্দেশ্য',

@@ -72,6 +72,13 @@ const partnerLabel = computed(() =>
 		: iabT.value.preferenceCenter.vendorList.partnerPlural
 );
 
+const purposeCountLabel = computed(() =>
+	iabT.value.preferenceCenter.vendorList.purposeCount.replace(
+		'{count}',
+		String(props.stack.purposes.length)
+	)
+);
+
 const stackChecked = computed({
 	get: () => allEnabled.value,
 	set: (value: boolean) => {
@@ -131,7 +138,7 @@ const stackChecked = computed({
 				<span :class="iabStyles.rowMeta">
 					<span :class="iabStyles.rowTitle">{{ stack.name }}</span>
 					<span :class="iabStyles.rowSub">
-						{{ stack.purposes.length }} purposes · {{ totalVendors }}
+						{{ purposeCountLabel }} · {{ totalVendors }}
 						{{ partnerLabel }}
 					</span>
 				</span>
