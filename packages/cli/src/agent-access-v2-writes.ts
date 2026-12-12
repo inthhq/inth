@@ -12,6 +12,7 @@ const policyRule = (
   location = "body",
   values: string[] = []
 ): ResourceInputRule => ({
+  allowWithData: ["publish", "dry-run", "confirm-digest"].includes(name),
   description,
   key,
   location,
@@ -277,7 +278,7 @@ export const V2_WRITE_COMMANDS: ResourceCommand[] = [
     "Apply several Inth policy edits in one batch",
     "Apply Inth policy batch",
     "ProjectConsentPoliciesBatch",
-    []
+    [publishRule(), dryRunRule(), confirmDigestRule()]
   ),
   policyWrite(
     "policies-publish",

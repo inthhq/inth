@@ -43,6 +43,7 @@ export interface ResourceCommand {
 }
 
 export interface ResourceInputRule {
+  allowWithData?: boolean;
   name: string;
   key: string;
   type: string;
@@ -441,7 +442,9 @@ const validateResourceOptions = (
       !(
         spec.writeSchema &&
         spec.rules?.some(
-          (rule) => rule.name === entry.name && rule.location === "control"
+          (rule) =>
+            rule.name === entry.name &&
+            (rule.location === "control" || rule.allowWithData === true)
         )
       )
     ) {
