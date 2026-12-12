@@ -143,6 +143,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googlovi ponudniki oglaševalske tehnologije',
 				adTechProvidersNotice:
 					'Google s temi ponudniki oglaševalske tehnologije sodeluje zunaj okvira IAB. Vaše soglasje doseže ponudnika le, če ga vklopite in hkrati dovolite shranjevanje informacij na vaši napravi ter prilagojene oglase.',
+				consentCount: 'privolitev: {count}',
 				consentFor: 'Privolitev za {name}',
 				customVendorsHeading: 'Partnerji po meri',
 				customVendorsNotice:
@@ -154,16 +155,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Ti partnerji so registrirani v okviru IAB Transparency & Consent Framework (TCF), industrijskega standarda za upravljanje soglasij',
 				legitimateInterest: 'Zakoniti int.',
+				legitimateInterestCount: 'zakoniti interes: {count}',
 				maxAge: 'Najv. starost: {days}d',
 				noVendorsFound: 'Ni ponudnikov, ki bi ustrezali »{searchTerm}«',
 				nonCookieAccess: 'Dostop brez piškotkov',
+				partnerPlural: 'partnerjev',
+				partnerSingular: 'partner',
 				privacyPolicy: 'Pravilnik o zasebnosti',
+				purposeCount: 'Nameni: {count}',
 				purposeFallback: 'Namen {id}',
 				purposes: 'Nameni',
 				requiredNotice:
 					'Zahtevano za delovanje spletnega mesta, ni mogoče onemogočiti',
+				retainedDays: 'Hramba: {days}d',
 				retention: 'Hramba: {days}d',
 				search: 'Išči ponudnike...',
+				showMorePartners: 'Prikaži več partnerjev',
 				showingCount: 'Prikazano {filtered} od {total} ponudnikov',
 				specialFeatures: 'Posebne funkcije',
 				specialPurposes: 'Posebni nameni',

@@ -147,6 +147,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Πάροχοι τεχνολογίας διαφημίσεων της Google',
 				adTechProvidersNotice:
 					'Η Google συνεργάζεται με αυτούς τους παρόχους τεχνολογίας διαφημίσεων εκτός του πλαισίου του IAB. Η συγκατάθεσή σας φτάνει σε έναν πάροχο μόνο αν τον ενεργοποιήσετε και επιτρέψετε επίσης την αποθήκευση πληροφοριών στη συσκευή σας και τις εξατομικευμένες διαφημίσεις.',
+				consentCount: '{count} με συγκατάθεση',
 				consentFor: 'Συγκατάθεση για {name}',
 				customVendorsHeading: 'Προσαρμοσμένοι συνεργάτες',
 				customVendorsNotice:
@@ -158,17 +159,23 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Αυτοί οι συνεργάτες είναι εγγεγραμμένοι στο IAB Transparency & Consent Framework (TCF), ένα βιομηχανικό πρότυπο για τη διαχείριση της συγκατάθεσης',
 				legitimateInterest: 'Έννομο συμφέρον',
+				legitimateInterestCount: '{count} με έννομο συμφέρον',
 				maxAge: 'Μέγιστη διάρκεια: {days} ημ.',
 				noVendorsFound:
 					'Δεν βρέθηκαν συνεργάτες που να ταιριάζουν με «{searchTerm}»',
 				nonCookieAccess: 'Πρόσβαση χωρίς cookies',
+				partnerPlural: 'συνεργάτες',
+				partnerSingular: 'συνεργάτης',
 				privacyPolicy: 'Πολιτική απορρήτου',
+				purposeCount: '{count} σκοποί',
 				purposeFallback: 'Σκοπός {id}',
 				purposes: 'Σκοποί',
 				requiredNotice:
 					'Απαιτείται για τη λειτουργικότητα του ιστότοπου, δεν μπορεί να απενεργοποιηθεί',
+				retainedDays: 'Διατήρηση: {days} ημ.',
 				retention: 'Διατήρηση: {days} ημ.',
 				search: 'Αναζήτηση συνεργατών...',
+				showMorePartners: 'Εμφάνιση περισσότερων συνεργατών',
 				showingCount: '{filtered} από {total} συνεργάτες',
 				specialFeatures: 'Ειδικά χαρακτηριστικά',
 				specialPurposes: 'Ειδικοί σκοποί',

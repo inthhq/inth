@@ -35,7 +35,7 @@ export const createIABPreferences = (
 	ctx: SurfaceContext,
 	initialTab: 'purposes' | 'vendors',
 	gutterClassName?: string,
-	moreVendorsText = 'Show more partners'
+	moreVendorsText?: string
 ): IABPreferences => {
 	const { client, noStyle } = ctx;
 	const iabOf = (value: ConsentSnapshot) => readIabState(client, value);
@@ -574,7 +574,7 @@ export const createIABPreferences = (
 			'data-variant': noStyle ? undefined : 'neutral',
 			type: 'button',
 		},
-		moreVendorsText
+		moreVendorsText ?? t.preferenceCenter.vendorList.showMorePartners
 	);
 
 	const renderVendors = (): void => {

@@ -205,7 +205,7 @@ const RIGHTS_ROW_HOST = {
 	'[attr.aria-labelledby]': 'ids().title',
 	'[attr.class]': 'rowPart().className',
 	'[attr.data-testid]': 'model().testIds.row',
-	'[attr.style]': 'rowPart().style',
+	'[style]': 'rowPart().style',
 };
 
 const RIGHTS_ROW_IMPORTS = [CheckIcon, ChoiceButton];

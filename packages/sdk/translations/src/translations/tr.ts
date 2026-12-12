@@ -143,6 +143,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google Reklam Teknolojisi Sağlayıcıları',
 				adTechProvidersNotice:
 					'Google, bu reklam teknolojisi sağlayıcılarıyla IAB çerçevesinin dışında çalışır. Rızanız bir sağlayıcıya yalnızca o sağlayıcıyı açtığınızda ve ayrıca cihazda depolamaya ve kişiselleştirilmiş reklamlara izin verdiğinizde ulaşır.',
+				consentCount: '{count} rızaya dayalı',
 				consentFor: '{name} için onay',
 				customVendorsHeading: 'Özel İş Ortakları',
 				customVendorsNotice:
@@ -154,6 +155,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					"Bu iş ortakları, rıza yönetimi için bir sektör standardı olan IAB Şeffaflık ve Rıza Çerçevesi'ne (TCF) kayıtlıdır",
 				legitimateInterest: 'Meşru Menf.',
+				legitimateInterestCount: '{count} meşru menfaate dayalı',
 				maxAge: 'Maks. süre: {days} gün',
 				maxAgeRefreshes: '(yenilenir)',
 				noVendorsFound: '"{searchTerm}" ile eşleşen satıcı bulunamadı',
@@ -162,6 +164,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'iş ortağı',
 				partnerSingular: 'iş ortağı',
 				privacyPolicy: 'Gizlilik Politikası',
+				purposeCount: '{count} amaç',
 				purposeFallback: 'Amaç {id}',
 				purposes: 'Amaçlar',
 				requiredNotice:
@@ -169,6 +172,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'Saklanan: {days} gün',
 				retention: 'Saklama süresi: {days} gün',
 				search: 'Satıcı ara...',
+				showMorePartners: 'Daha fazla iş ortağı göster',
 				showingCount: 'Satıcılar: {filtered}/{total}',
 				specialFeatures: 'Özel Özellikler',
 				specialPurposes: 'Özel Amaçlar',

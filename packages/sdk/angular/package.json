@@ -1,7 +1,6 @@
 {
 	"name": "@inth/angular",
-	"version": "1.0.0",
-	"private": true,
+	"version": "1.0.7",
 	"description": "Angular cookie consent banner and preference center for Inth. Standalone components, signals, zoneless change detection, and SSR for Angular 20, 21, and 22.",
 	"keywords": [
 		"angular",
@@ -62,6 +61,10 @@
 	"module": "./dist/fesm2022/inth-angular.mjs",
 	"types": "./dist/types/inth-angular.d.ts",
 	"exports": {
+		"./first-paint": {
+			"types": "./dist/types/inth-angular-first-paint.d.ts",
+			"default": "./dist/fesm2022/inth-angular-first-paint.mjs"
+		},
 		"./gpp": {
 			"types": "./dist/types/inth-angular-gpp.d.ts",
 			"default": "./dist/fesm2022/inth-angular-gpp.mjs"

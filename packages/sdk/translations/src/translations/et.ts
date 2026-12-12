@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google’i reklaamitehnoloogia teenusepakkujad',
 				adTechProvidersNotice:
 					'Google teeb nende reklaamitehnoloogia teenusepakkujatega koostööd väljaspool IAB raamistikku. Teie nõusolek jõuab teenusepakkujani ainult siis, kui lülitate selle sisse ning lubate ka teabe salvestamise teie seadmesse ja isikupärastatud reklaami.',
+				consentCount: 'nõusoleku alusel: {count}',
 				consentFor: 'Nõusolek: {name}',
 				customVendorsHeading: 'Kohandatud partnerid',
 				customVendorsNotice:
@@ -155,16 +156,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Need partnerid on registreeritud IAB läbipaistvuse ja nõusoleku raamistikus (TCF), mis on tööstusstandard nõusoleku haldamiseks',
 				legitimateInterest: 'Õigustatud huvi',
+				legitimateInterestCount: 'õigustatud huvi alusel: {count}',
 				maxAge: 'Maksimaalne vanus: {days}p',
 				noVendorsFound:
 					'Päringule „{searchTerm}“ vastavaid teenusepakkujaid ei leitud',
 				nonCookieAccess: 'Küpsisteta juurdepääs',
+				partnerPlural: 'partnerit',
+				partnerSingular: 'partner',
 				privacyPolicy: 'Privaatsuspoliitika',
+				purposeCount: 'Eesmärgid: {count}',
 				purposeFallback: 'Eesmärk {id}',
 				purposes: 'Eesmärgid',
 				requiredNotice: 'Vajalik saidi toimimiseks, ei saa keelata',
+				retainedDays: 'Säilitamine: {days}p',
 				retention: 'Säilitamine: {days}p',
 				search: 'Otsi teenusepakkujaid...',
+				showMorePartners: 'Näita rohkem partnereid',
 				showingCount: 'Kuvatakse {filtered} / {total} teenusepakkujat',
 				specialFeatures: 'Eriomadused',
 				specialPurposes: 'Eriotstarbed',

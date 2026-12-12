@@ -33,7 +33,7 @@ Allow each resource Inth or your vendors add:
 | Lets vendor scripts load secondary scripts, pixels and API calls | `script-src`, `img-src`, `connect-src` | The hosts each vendor documents. |
 | Sets `src` on gated iframes or renders `<inth-consent-gate>` content | `frame-src` | Each embed host, such as `https://www.youtube-nocookie.com`. |
 | Injects `<style>` elements into `<head>` | `style-src` | The nonce. With `styles: false` and the imported stylesheet, `'self'`. |
-| Writes theme slot `style` objects and dragged trigger positions as `style` attributes | `style-src-attr` | `'unsafe-inline'` if you use slot `style` objects or a draggable trigger. Slot class names and stock styling do not need it. |
+| Sets theme slot `style` objects, dragged trigger positions and `display: contents` on its wrapper tags through `element.style` | `style-src-attr` | Nothing in the browser: CSP does not block `element.style` writes. With SSR, the server writes the same values as `style` attributes in the HTML, which a strict policy blocks. Allow `'unsafe-inline'` only if `Refused to apply inline style` errors point at that markup. |
 | With SSR, injects scripts that start allowed `scripts` and capture early banner clicks | `script-src` | The nonce. |
 | Fetches the Global Vendor List under an IAB policy | `connect-src` | The GVL host the policy names when not same-origin. |
 

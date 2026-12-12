@@ -7,7 +7,7 @@ import type { JSX } from '@solidjs/web';
 import { HeadlessBanner } from './headless-banner';
 
 export const Consent = (props: { children: JSX.Element }) => (
-	<InthProvider options={{ projectUrl: import.meta.env.VITE_INTH_PROJECT_URL }}>
+	<InthProvider options={{}}>
 		{props.children}
 		<HeadlessBanner />
 		{/* Your banner asks first. This one only draws the settings. */}
