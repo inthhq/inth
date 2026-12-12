@@ -1,6 +1,8 @@
 'use client';
 
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+import * as partsSheet from '@inth/sdk/ui/styles/sheets/parts';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	createElement,
@@ -13,6 +15,10 @@ import type { MouseEvent, ReactElement, ReactNode, Ref } from 'react';
 
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
 import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
+import {
+	SurfaceStyles,
+	useSurfaceSheetsReady,
+} from '~/components/shared/surface-styles';
 import { OptOutIcon } from '~/components/shared/ui/opt-out-icon';
 import { PrivacyChoicesIcon } from '~/components/shared/ui/privacy-choices-icon';
 import {
@@ -32,6 +38,9 @@ import {
 	sessionPrivacyChoicesRight,
 } from './session-privacy-choices-link.model';
 import type { PrivacyChoicesLinkProjection } from './session-privacy-choices-link.model';
+
+// Standalone links need the icon rules even when no consent panel mounts.
+const LINK_SHEETS = [tokensSheet, partsSheet] as const;
 
 /**
  * Footer link for privacy choices and US state opt-out regions, driven by
@@ -135,6 +144,8 @@ export const PrivacyChoicesLink = createForwardRef<
 >(({ children, noStyle = true, asChild, onClick, ...props }, ref) => {
 	const { noStyle: themeNoStyle } = useTheme();
 	const { fallbackLink, keep, link: sessionLink, session } = useLinkSource();
+	const noIconStyles = themeNoStyle || !sessionLink || sessionLink.hidden;
+	useSurfaceSheetsReady(LINK_SHEETS, noIconStyles);
 	if (!sessionLink) {
 		return null;
 	}
@@ -184,6 +195,10 @@ export const PrivacyChoicesLink = createForwardRef<
 		<>
 			{sessionLink.hidden ? null : (
 				<>
+					<SurfaceStyles
+						sheets={LINK_SHEETS}
+						noStyle={themeNoStyle}
+					/>
 					<ConsentButton
 						ref={ref as Ref<HTMLButtonElement>}
 						action="open-consent-dialog"
