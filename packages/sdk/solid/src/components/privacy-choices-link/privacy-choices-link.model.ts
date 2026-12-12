@@ -67,7 +67,7 @@ export const sessionPrivacyChoicesRight = function sessionPrivacyChoicesRight(
  *
  * The label is the one right the policy names the link after, the right
  * that carries the opt-out icon first, else the policy's
- * `link.privacy-choices` text.
+ * generic rights text. With settings alone, use the settings label.
  *
  * @internal
  */
@@ -82,6 +82,10 @@ export const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 		icon: marked !== undefined,
 		label:
 			(primary ? session.text.persistentLinkLabel(primary) : '') ||
-			session.text.ui('link.privacy-choices'),
+			session.text.ui(
+				session.persistent.rights.length || session.rightEntries.length
+					? 'link.privacy-choices'
+					: 'settingsLink.label'
+			),
 	};
 };

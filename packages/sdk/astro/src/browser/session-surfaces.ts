@@ -778,10 +778,12 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 			: undefined;
 	// Read for a shown link only: a slot the pack did not send is reported
 	// when it is looked up, and a page with no link needs no label.
+	const fallbackSlot =
+		rights.length || state.rightEntries.length
+			? 'link.privacy-choices'
+			: 'settingsLink.label';
 	const linkLabel = () =>
-		pressedRight && primaryLabel
-			? primaryLabel
-			: state.text.uiOf('link.privacy-choices');
+		pressedRight && primaryLabel ? primaryLabel : state.text.uiOf(fallbackSlot);
 	for (const link of document.querySelectorAll<HTMLElement>(
 		`[${PRIVACY_CHOICES_LINK_ATTRIBUTE}]`
 	)) {

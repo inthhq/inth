@@ -275,8 +275,7 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 		pressedRight = rightLabel && primaryRight ? primaryRight.id : null;
 		const label =
 			rightLabel ||
-			text.slot('link.privacy-choices')?.text ||
-			'Your Privacy Choices';
+			text.ui(hasOptOut ? 'link.privacy-choices' : 'settingsLink.label');
 		showStatus = Boolean(
 			primaryRight && pressedRight && rightExercised(primaryRight)
 		);

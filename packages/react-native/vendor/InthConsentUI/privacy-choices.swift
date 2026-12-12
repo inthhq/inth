@@ -25,18 +25,18 @@ public extension ConsentEnvelopeScreen {
 
     /// The Privacy Choices link this screen offers, as web's `sessionPrivacyChoicesLink` derives
     /// it: none when settings would hold no right, switch or decision; otherwise the own label of
-    /// the first right link carrying the California privacy options icon, or the pack's
-    /// `link.privacy-choices`. As on the web, the link carries California's opt-out icon when a
+    /// the first right link carrying the California privacy options icon, or the settings label when there is no right. As on the web, the link carries California's opt-out icon when a
     /// right asks for it and the choicemark otherwise. None when the title is empty. The link
     /// opens settings.
     var privacyChoices: PrivacyChoices? {
         let rightLinks = settingsLinks.filter { $0.kind == "right-link" }
         if rightLinks.isEmpty, settingsRows.isEmpty, decisions.isEmpty { return nil }
-        let marked = (persistentLinks.filter { $0.kind == "right-link" } + rightLinks).first { control in
+        let links = persistentLinks.filter { $0.kind == "right-link" } + rightLinks
+        let marked = links.first { control in
             (control.rights?.first.flatMap { rights[$0]?.icon } ?? control.icon) == "ca-privacy-options"
         }
         // The marked right's own label (web `persistentLinkLabelOf` is `labelOf`); the pack's words only without one.
-        let link = PrivacyChoices(label: marked.map(label) ?? string("link.privacy-choices"), icon: marked != nil)
+        let link = PrivacyChoices(label: marked.map(label) ?? string(links.isEmpty ? "settingsLink.label" : "link.privacy-choices"), icon: marked != nil)
         // A pack without the words would leave a button with no name to see or hear; draw none.
         return link.label.isEmpty ? nil : link
     }
