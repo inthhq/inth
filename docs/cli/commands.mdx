@@ -199,14 +199,14 @@ New projects use Inth policies. Edit them with these commands. They take the sam
 | `consent policy-document-update` | Change the document's languages, defaults or wording |
 | `consent policies-publish` | Publish the unpublished draft |
 
-Writes publish at once by default. Add `--publish false` to save a draft, then run `policies-publish`. A change that loosens protections is refused until you preview it with `--dry-run` and repeat it with the returned `--confirm-digest`. Use `--data` or `--data-file` for coverage, settings, wording and batch operations. You can pass `--publish`, `--dry-run` and `--confirm-digest` alongside JSON. Specify each control only once. Writes require confirmation or `--yes`.
+Writes publish at once by default. Add `--publish false` to save a draft, then run `policies-publish`. A change that loosens protections is refused until you preview it with `--dry-run` and repeat it with the returned `--confirm-digest`. Use `--data` or `--data-file` for coverage, settings, wording and batch operations. You can pass `--publish`, `--dry-run` and `--confirm-digest` alongside JSON. Specify each control only once. Confirm the request at the prompt or pass `--yes`. JSON mode requires `--yes` even for a dry run because the CLI cannot prompt.
 
 ```sh
 inth consent policies-list --project prj_123 --json
-inth consent preset-apply --project prj_123 --preset europe_iab --dry-run --json
+inth consent preset-apply --project prj_123 --preset europe_iab --dry-run --yes --json
 inth consent preset-apply --project prj_123 --preset europe_iab --yes --json
 inth consent policy-upsert eu --project prj_123 --data-file policy.json --yes --json
-inth consent policies-batch --project prj_123 --data-file batch.json --dry-run --json
+inth consent policies-batch --project prj_123 --data-file batch.json --dry-run --yes --json
 inth consent policies-publish --project prj_123 --yes --json
 ```
 

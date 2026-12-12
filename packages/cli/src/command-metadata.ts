@@ -749,7 +749,7 @@ const discoveryExamples = (spec: ResourceCommand): string[] => {
 const CONSENT_POLICY_EXAMPLES = [
   [
     "consent preset-apply",
-    "inth consent preset-apply --project prj_123 --preset europe_iab --dry-run --json",
+    "inth consent preset-apply --project prj_123 --preset europe_iab --dry-run --yes --json",
     "inth consent preset-apply --project prj_123 --preset europe_iab --yes --json",
   ],
   [
@@ -759,7 +759,7 @@ const CONSENT_POLICY_EXAMPLES = [
   ],
   [
     "consent policy-remove",
-    "inth consent policy-remove eu --project prj_123 --dry-run --json",
+    "inth consent policy-remove eu --project prj_123 --dry-run --yes --json",
     "inth consent policy-remove eu --project prj_123 --yes --json",
   ],
   [
@@ -768,7 +768,7 @@ const CONSENT_POLICY_EXAMPLES = [
   ],
   [
     "consent policies-publish",
-    "inth consent policies-publish --project prj_123 --dry-run --json",
+    "inth consent policies-publish --project prj_123 --dry-run --yes --json",
     "inth consent policies-publish --project prj_123 --yes --json",
   ],
   [
