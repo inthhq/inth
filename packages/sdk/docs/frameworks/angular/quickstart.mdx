@@ -7,15 +7,15 @@ group: frameworks
 Add a consent banner to an Angular app. The browser resolves each visitor's
 policy after bootstrap, and analytics wait until consent allows them.
 
-## Set up with ng add
+## Set up with a coding agent
 
-Run `ng add` at the root of your Angular workspace:
+Run this command at the root of your Angular app.
 
 ```sh
-ng add @inth/angular --project-url=https://your-project.inth.app
+npx @inth/cli init
 ```
 
-`ng add` installs `@inth/angular`, adds `provideInth({ projectUrl })` to your application's root providers, and adds `ConsentBanner` and `<inth-consent-banner />` to the root component. Pass `--project=<name>` when the workspace has more than one application, and `--components=false` to leave the root component unchanged. Then install `@inth/integrations` and continue from [List the vendor scripts](#list-the-vendor-scripts).
+Choose an installed agent, or use `npx @inth/cli init prompt` to print the instructions. When signed out, the CLI creates a 72-hour sandbox. Claim it with `npx @inth/cli login` before deploying.
 
 <Prompt title="Add Inth consent to this Angular app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
   Add Inth consent management to this Angular app.
@@ -39,6 +39,16 @@ ng add @inth/angular --project-url=https://your-project.inth.app
 - An [Inth project](https://inth.com/dashboard/sign-up?framework=angular)
   with your app's origin (such as `http://localhost:4200`) in trusted
   origins, or a temporary 72-hour sandbox created by `npx @inth/cli init`.
+
+## Install with ng add
+
+Run `ng add` at the root of your Angular workspace:
+
+```sh
+ng add @inth/angular --project-url=https://your-project.inth.app
+```
+
+`ng add` installs `@inth/angular`, adds `provideInth({ projectUrl })` to your application's root providers, and adds `ConsentBanner` and `<inth-consent-banner />` to the root component. Pass `--project=<name>` when the workspace has more than one application, and `--components=false` to leave the root component unchanged. Then install `@inth/integrations` and continue from [List the vendor scripts](#list-the-vendor-scripts).
 
 ## Install the SDK
 
