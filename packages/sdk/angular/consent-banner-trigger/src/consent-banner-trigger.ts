@@ -2,6 +2,7 @@ import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
 	afterRenderEffect,
+	booleanAttribute,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -22,15 +23,16 @@ import {
 	ConsentSession,
 	ConsentStyles,
 	ConsentTheme,
-	holdIdleDialogWarming,
+	ɵholdIdleDialogWarming as holdIdleDialogWarming,
 	Portal,
 	SURFACE_SCOPES,
-	TRIGGER_SHEETS,
-	warmDialog,
+	ɵTRIGGER_SHEETS as TRIGGER_SHEETS,
+	ɵwarmDialog as warmDialog,
 	ɵBrandMarkIcon as BrandMarkIcon,
 	ɵNoStyleScope as NoStyleScope,
 	ɵPrivacyChoicesIcon as PrivacyChoicesIcon,
 	ɵresolveNoStyle as resolveNoStyle,
+	ɵoptionalBooleanAttribute as optionalBooleanAttribute,
 } from '@inth/angular';
 import type {
 	ConsentBannerTriggerIcon as SchemaTriggerIcon,
@@ -201,7 +203,7 @@ const joinStyles = function joinStyles(
 					<div
 						#toolbar
 						[class]="toolbarStyle().className || ''"
-						[attr.style]="toolbarAttributeStyle()"
+						[style]="toolbarAttributeStyle()"
 						role="toolbar"
 						tabindex="-1"
 						dir="ltr"
@@ -224,7 +226,7 @@ const joinStyles = function joinStyles(
 								<button
 									type="button"
 									[class]="devToolsItemStyle().className || ''"
-									[attr.style]="styleOf(devToolsItemStyle())"
+									[style]="styleOf(devToolsItemStyle())"
 									[attr.tabindex]="tabStopItem() === item ? 0 : -1"
 									[attr.aria-label]="labels().devToolsLabel"
 									[attr.aria-expanded]="launcher().isOpen"
@@ -235,12 +237,12 @@ const joinStyles = function joinStyles(
 								>
 									<span
 										[class]="toolbarIconStyle().className || ''"
-										[attr.style]="styleOf(toolbarIconStyle())"
+										[style]="styleOf(toolbarIconStyle())"
 										aria-hidden="true"
 									>
 										<span
 											[class]="iconStyle().className || ''"
-											[attr.style]="styleOf(iconStyle())"
+											[style]="styleOf(iconStyle())"
 										>
 											<svg inth-dev-tools-icon></svg>
 										</span>
@@ -250,7 +252,7 @@ const joinStyles = function joinStyles(
 								<button
 									type="button"
 									[class]="preferencesItemStyle().className || ''"
-									[attr.style]="styleOf(preferencesItemStyle())"
+									[style]="styleOf(preferencesItemStyle())"
 									[attr.tabindex]="tabStopItem() === item ? 0 : -1"
 									[attr.aria-label]="resolvedLabel()"
 									data-inth-trigger-action="preferences"
@@ -262,12 +264,12 @@ const joinStyles = function joinStyles(
 								>
 									<span
 										[class]="toolbarIconStyle().className || ''"
-										[attr.style]="styleOf(toolbarIconStyle())"
+										[style]="styleOf(toolbarIconStyle())"
 										aria-hidden="true"
 									>
 										<span
 											[class]="iconStyle().className || ''"
-											[attr.style]="styleOf(iconStyle())"
+											[style]="styleOf(iconStyle())"
 										>
 											<ng-container [ngTemplateOutlet]="triggerIcon" />
 										</span>
@@ -281,7 +283,7 @@ const joinStyles = function joinStyles(
 						#button
 						type="button"
 						[class]="triggerStyle().className || ''"
-						[attr.style]="buttonStyle()"
+						[style]="buttonStyle()"
 						data-inth-trigger="true"
 						[attr.data-disable-animation]="theme.disableAnimation() ? '' : null"
 						[attr.aria-label]="resolvedLabel()"
@@ -296,7 +298,7 @@ const joinStyles = function joinStyles(
 					>
 						<span
 							[class]="iconStyle().className || ''"
-							[attr.style]="styleOf(iconStyle())"
+							[style]="styleOf(iconStyle())"
 							aria-hidden="true"
 						>
 							<ng-container [ngTemplateOutlet]="triggerIcon" />
@@ -320,12 +322,14 @@ export class ConsentBannerTrigger {
 
 	readonly defaultPosition =
 		input<ConsentBannerTriggerPosition>('bottom-right');
-	readonly persistPosition = input(true);
+	readonly persistPosition = input(true, { transform: booleanAttribute });
 	readonly showWhen = input<ConsentBannerTriggerVisibility>('always');
 	readonly size = input<ConsentBannerTriggerSize>('md');
 	/** Icon inside the trigger. Content between the tags replaces it. */
 	readonly icon = input<ConsentBannerTriggerIcon>('privacy-choices');
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	readonly rootClass = input<string | undefined>(undefined);
 	readonly #resolvedNoStyle = resolveNoStyle(this.noStyle);
 

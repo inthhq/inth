@@ -28,6 +28,7 @@
 		"iab/src",
 		"primitives/src",
 		"ssr/src",
+		"first-paint/src",
 		"testing/src"
 	],
 	"exclude": [

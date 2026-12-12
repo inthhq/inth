@@ -50,7 +50,7 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [OptOutIcon, PrivacyChoicesIcon, SessionBinding],
 	selector: 'inth-privacy-choices-link',
 	// Single-quoted template concatenation keeps icon and label adjacent without

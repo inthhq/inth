@@ -1,4 +1,5 @@
 import {
+	booleanAttribute,
 	computed,
 	Directive,
 	forwardRef,
@@ -58,7 +59,7 @@ import {
 export class Switch implements ControlValueAccessor {
 	readonly checked = model(false);
 	/** Whether the switch ignores input. */
-	readonly disabled = input(false);
+	readonly disabled = input(false, { transform: booleanAttribute });
 	readonly type = input<'button' | 'submit' | 'reset'>('button');
 
 	readonly #formDisabled = signal(false);
