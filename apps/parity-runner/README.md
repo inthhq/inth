@@ -1,12 +1,13 @@
 # Cross-framework parity
 
-The runner requires every core story in each configured React, Svelte, Vue, and Angular Storybook, and the subset Astro ships in the Astro Storybook (`ASTRO_CORE_STORIES` in `tests/parity.spec.ts`: Astro has no Consent Widget or Consent Gate component, and its dialog trigger and link differ from React's by design). Coverage is read from every indexed story, so a run of React against Astro alone still finds the React stories Astro lacks. A missing story or unavailable index fails discovery. Solid is excluded because it supplies primitives, not the core adapter contract.
+The runner requires every core story in each configured React, Svelte, Vue, Angular, and Solid Storybook, and the subset Astro ships in the Astro Storybook (`ASTRO_CORE_STORIES` in `tests/parity.spec.ts`: Astro has no Consent Widget or Consent Gate component, and its dialog trigger and link differ from React's by design). Coverage is read from every indexed story, so a run of React against Astro alone still finds the React stories Astro lacks. A missing story or unavailable index fails discovery.
 
 Capture starts after story rendering and interaction play finish. It includes tagged UI roots portaled into the document body, their complete descendant trees, the accessibility tree, computed styles, dialog evidence, and per-framework screenshots. JSON attachments retain each framework's capture for review.
 
 The DOM comparison recognizes these specific implementation equivalents:
 
 - Generated IDs resolve to the referenced element's canonical test ID. A reference to the wrong control or content remains different.
+- React can hoist SDK stylesheets into the document head. Solid renders them beside each component. The runner skips a `style` tag only when its `data-inth-styles` value starts with `inth-` and its only other attribute, if any, is a nonce. Computed styles and geometry still include the effects of the sheet and its position in the DOM.
 - Native headings match explicit heading roles at the same level.
 - Native dialogs and a framework's separate Content/Positioner arrangement share a canonical dialog root. Only the known container wrapper is flattened; extra classes, attributes, roles, or text remain visible. Actual role, name, description, modal state, focus, visibility, positioned shell bounds, and card bounds are compared separately. A card with `tabindex="-1"` remains outside sequential keyboard navigation; the actual focused node is still checked.
 - Known visible-state classes and overlay transition metadata do not determine equality. Computed opacity and visibility still do, including the product of every ancestor opacity on the actual card. Focus evidence includes the actual control role, name, relationships, and child path beneath its nearest test ID, so two untagged controls cannot collapse into one identity.
@@ -26,7 +27,7 @@ Cross-framework conformance for the Inth consent surfaces. It loads the
 same story from every framework's Storybook and asserts they are the same
 component, not just components with the same name.
 
-React is the baseline. Everything else is measured against it.
+React is the baseline. All six Storybooks preserve the original CSS color values during the build. Minifying the imported stylesheet rounds shadow opacity to 8-bit values, while the stylesheets that components insert at runtime keep the original precision. The order of those sheets would then affect the comparison.
 
 ## The checks
 
@@ -91,16 +92,17 @@ Every Storybook has to be built and served first:
 
 ```sh
 bun turbo run build --filter=@inth/storybook-react --filter=@inth/storybook-svelte \
-  --filter=@inth/storybook-vue --filter=@inth/storybook-astro \
-  --filter=@inth/storybook-angular
+  --filter=@inth/storybook-vue --filter=@inth/storybook-solid \
+  --filter=@inth/storybook-astro --filter=@inth/storybook-angular
 
 bunx http-server apps/storybook-react/storybook-static  --port 6006 --silent &
 bunx http-server apps/storybook-svelte/storybook-static --port 6007 --silent &
 bunx http-server apps/storybook-vue/storybook-static    --port 6008 --silent &
+bunx http-server apps/storybook-solid/storybook-static  --port 6009 --silent &
 bunx http-server apps/storybook-astro/storybook-static  --port 6010 --silent &
 bunx http-server apps/storybook-angular/storybook-static --port 6011 --silent &
 
-PARITY_FRAMEWORKS=react,svelte,vue,astro,angular PARITY_SKIP_PIXEL=1 \
+PARITY_FRAMEWORKS=react,svelte,vue,solid,astro,angular PARITY_SKIP_PIXEL=1 \
   bun run --cwd apps/parity-runner test:parity --ignore-snapshots
 ```
 
@@ -135,8 +137,9 @@ PARITY_FRAMEWORKS=react,svelte,vue \
 Stories pair by stripping the `{FRAMEWORK}` segment from the Storybook
 title, so `COMPONENTS - REACT/Core/Consent Banner` pairs with
 `COMPONENTS - SVELTE/Core/Consent Banner`,
-`COMPONENTS - ASTRO/Core/Consent Banner` and
-`COMPONENTS - ANGULAR/Core/Consent Banner`. The rest of the title is part of
+`COMPONENTS - ASTRO/Core/Consent Banner`,
+`COMPONENTS - ANGULAR/Core/Consent Banner` and
+`COMPONENTS - SOLID/Core/Consent Banner`. The rest of the title is part of
 the key: rename a section in one Storybook and that framework silently
 drops out of every comparison.
 

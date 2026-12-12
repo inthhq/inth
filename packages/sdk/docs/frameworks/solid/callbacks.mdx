@@ -19,7 +19,7 @@ Pass `callbacks` to `InthProvider` in `src/consent.tsx` from the [quickstart](/d
 ```tsx title="src/consent.tsx (partial)"
 import { callbacks } from './consent-callbacks';
 
-<InthProvider options={{ projectUrl, scripts, callbacks }}>
+<InthProvider options={{ scripts, callbacks }}>
 ```
 
 `InthProvider` reads `callbacks` once, when it is created. A new object passed later is ignored, so define the object at module level.

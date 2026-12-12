@@ -145,7 +145,7 @@ export interface DriverStore {
 
 export interface TestDriver {
 	readonly framework: SupportedFramework;
-	/** Required at runtime for supported adapters; Solid is primitives-only. */
+	/** Required at runtime for supported adapters. */
 	createPolicySession?: CreatePolicySession;
 	/** Required producer and codec coverage; no framework runtime imports here. */
 	probePolicyContract?: ProbePolicyContract;

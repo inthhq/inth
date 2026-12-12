@@ -27,6 +27,13 @@ import drawerPresentation from '@inth/sdk/ui/styles/components/consent-drawer';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
+import * as bannerSheet from '@inth/sdk/ui/styles/sheets/banner';
+import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button';
+import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
+import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
+import * as iabFirstPaintSheet from '@inth/sdk/ui/styles/sheets/iab-first-paint';
+import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import { isLateEntry } from '@inth/sdk/ui/utils/late-entry';
 import {
@@ -58,6 +65,8 @@ import type { SessionSurface } from '../../runtime/session-surface';
 import { ConsentButton } from '../button';
 import { CloseIcon } from '../icons/close-icon';
 import { usePhoneLayout } from '../parts/use-phone-layout';
+import { SurfaceStyles } from '../prompt/surface-styles';
+import type { SurfaceStyleSheet } from '../prompt/surface-styles';
 import { ConsentTag } from '../tag';
 import { useIABClasses } from './iab-classes';
 import { IABFoldingPanel } from './iab-folding-panel';
@@ -82,6 +91,35 @@ const CONTAINER_PRESENTATION = {
 } as const;
 
 type IABContainerType = keyof typeof CONTAINER_PRESENTATION;
+
+/**
+ * The stylesheets each container needs, in cascade order: the tokens, the
+ * button rules, the shell, the container's rules, then the IAB rules.
+ */
+const CONTAINER_SHEETS: Record<IABContainerType, readonly SurfaceStyleSheet[]> =
+	{
+		banner: [
+			tokensSheet,
+			buttonSheet,
+			surfaceSheet,
+			bannerSheet,
+			iabFirstPaintSheet,
+		],
+		card: [
+			tokensSheet,
+			buttonSheet,
+			surfaceSheet,
+			cardSheet,
+			iabFirstPaintSheet,
+		],
+		drawer: [
+			tokensSheet,
+			buttonSheet,
+			surfaceSheet,
+			drawerSheet,
+			iabFirstPaintSheet,
+		],
+	};
 type IABLayout = ResolvedConsentLayout & { type: IABContainerType };
 
 interface BannerLayoutInput {
@@ -581,6 +619,11 @@ export const IABConsentBanner: Component<IABConsentBannerProps> = (props) => {
 		<ConsentTrackingContext value={tracking}>
 			<LocalThemeContext value={localTheme}>
 				<Show when={visibility().open}>
+					<SurfaceStyles
+						keepBranding
+						sheets={CONTAINER_SHEETS[layout().type]}
+						noStyle={noStyle()}
+					/>
 					<div
 						{...classes.slot(
 							'iab-banner.root',

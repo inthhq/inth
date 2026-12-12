@@ -153,17 +153,18 @@ export const starterTargets: StarterTarget[] = [
 		serverRendered: true,
 		start: () => ['run', 'start'],
 	},
-	{
-		// The oldest Angular `@inth/angular` supports. INTH_PROJECT_URL from
+	...['angular-20', 'angular-21'].map((id) => ({
+		// Angular 20 is the floor. Angular 21 uses Zone.js and hydrates
+		// the preferences link on interaction. INTH_PROJECT_URL from
 		// the shared environment is where the server's consent route reads
 		// the manifest and forwards saves; the browser only talks to the
 		// app. `server.ts` reads PORT and HOST.
-		directory: 'internals/angular-compat/angular-20',
-		id: 'angular-20',
+		directory: `internals/angular-compat/${id}`,
+		id,
 		routes: ['/'],
 		serverRendered: true,
 		start: () => ['run', 'start'],
-	},
+	})),
 	// VITE_INTH_PROJECT_URL from the shared environment is where the
 	// React, Vue, Svelte and Solid starters send `/init` and saves, and where the
 	// JavaScript starter's build downloads its bundled manifest. Only

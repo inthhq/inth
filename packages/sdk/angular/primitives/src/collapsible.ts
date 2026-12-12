@@ -1,4 +1,11 @@
-import { computed, Directive, inject, input, model } from '@angular/core';
+import {
+	booleanAttribute,
+	computed,
+	Directive,
+	inject,
+	input,
+	model,
+} from '@angular/core';
 import {
 	getCollapsibleState,
 	getDataDisabled,
@@ -31,7 +38,7 @@ export class Collapsible {
 	/** Whether the content is shown. */
 	readonly open = model(false);
 	/** Whether the trigger is ignored. */
-	readonly disabled = input(false);
+	readonly disabled = input(false, { transform: booleanAttribute });
 
 	/** @internal */
 	readonly triggerId = uniqueId('inth-collapsible-trigger');

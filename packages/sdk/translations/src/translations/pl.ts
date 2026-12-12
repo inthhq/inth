@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Dostawcy technologii reklamowych Google',
 				adTechProvidersNotice:
 					'Google współpracuje z tymi dostawcami technologii reklamowych poza ramami IAB. Twoja zgoda trafia do dostawcy tylko wtedy, gdy go włączysz i dodatkowo zezwolisz na przechowywanie informacji na urządzeniu oraz spersonalizowane reklamy.',
+				consentCount: 'zgoda: {count}',
 				consentFor: 'Zgoda dla {name}',
 				customVendorsHeading: 'Partnerzy niestandardowi',
 				customVendorsNotice:
@@ -155,16 +156,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Ci partnerzy są zarejestrowani w IAB Transparency & Consent Framework (TCF), standardzie branżowym dotyczącym zarządzania zgodami',
 				legitimateInterest: 'Uzasadn. interes',
+				legitimateInterestCount: 'uzasadniony interes: {count}',
 				maxAge: 'Maks. wiek: {days}d',
 				noVendorsFound: 'Nie znaleziono dostawców pasujących do „{searchTerm}”',
 				nonCookieAccess: 'Dostęp bez plików cookie',
+				partnerPlural: 'partnerów',
+				partnerSingular: 'partner',
 				privacyPolicy: 'Polityka prywatności',
+				purposeCount: 'Cele: {count}',
 				purposeFallback: 'Cel {id}',
 				purposes: 'Cele',
 				requiredNotice:
 					'Wymagane dla funkcjonalności witryny, nie można wyłączyć',
+				retainedDays: 'Przechowywanie: {days}d',
 				retention: 'Przechowywanie: {days}d',
 				search: 'Szukaj dostawców...',
+				showMorePartners: 'Pokaż więcej partnerów',
 				showingCount: '{filtered} z {total} dostawców',
 				specialFeatures: 'Funkcje specjalne',
 				specialPurposes: 'Cele specjalne',

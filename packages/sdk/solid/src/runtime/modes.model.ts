@@ -4,8 +4,9 @@
  * contract.
  *
  * `projectUrl` and the schema-3 build `snapshot` default to
- * `@inth/sdk/generated`. `@inth/solid` has no build plugin that fills it in
- * yet, so an app passes `projectUrl` itself.
+ * `@inth/sdk/generated`, which `consentManifest()` from `@inth/solid/vite`
+ * fills in during the build. An app built without the plugin passes
+ * `projectUrl` itself.
  */
 import {
 	projectUrl as builtProjectUrl,
@@ -74,7 +75,7 @@ const missingProjectUrl = function missingProjectUrl(
 	let hint = '';
 	try {
 		if (process.env.NODE_ENV !== 'production') {
-			hint = ` Pass \`projectUrl\` in the InthProvider options, for example from import.meta.env.${VITE_PROJECT_URL_ENV}.`;
+			hint = ` Add consentManifest() from @inth/solid/vite to vite.config.ts and set ${VITE_PROJECT_URL_ENV}, or pass \`projectUrl\` in the InthProvider options.`;
 		}
 	} catch {
 		// No bundler and no `process`: the short message has to do.
@@ -93,9 +94,9 @@ const missingProjectUrl = function missingProjectUrl(
  * manifest table.
  *
  * Without options it uses the backend URL (and schema-3 manifest snapshot,
- * when bundled) from `@inth/sdk/generated`. When the build does not fill
- * that in, pass `projectUrl` here or in the `InthProvider` options; the
- * provider throws when neither is set.
+ * when bundled) that `consentManifest()` from `@inth/solid/vite` read
+ * during the build. Without the plugin, pass `projectUrl` here or in the
+ * `InthProvider` options; the provider throws when neither is set.
  *
  * @param options - Overrides for backend URL, territory, fetch and headers.
  * @returns A manifest mode descriptor for `mode`.

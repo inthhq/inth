@@ -20,6 +20,8 @@ Set your vendors in your Inth project. When a visitor's policy uses IAB TCF, Int
 
 The provider reads `iab` once, when it mounts. Unset, `false`, and `{ enabled: false }` all leave IAB off.
 
+The static banner that `consentManifest()` puts in `index.html` is the stock `ConsentBanner`, never `IABConsentBanner`. Pass `consentManifest({ staticBanner: false })` in `vite.config.ts` when IAB TCF is on.
+
 If a visitor matches a policy with an `iab-tcf` adapter while `iab` is off, Inth throws `IABUnavailableError` (`INTH_IAB_UNAVAILABLE`) as an uncaught error, and the visitor gets no banner. Turn `iab` on or remove the IAB TCF adapter from that policy. See [the troubleshooting entry](/docs/frameworks/solid/troubleshooting#the-console-shows-iabunavailableerror).
 
 [`IABConsentBanner`](/docs/frameworks/solid/components/iab-consent-banner) lists the component's props. For your own IAB markup, `useHeadlessIABConsentUI()` from `@inth/solid/iab` returns the banner state and the accept, reject, and save actions. To read the result, use `useTCString()`, `useVendorConsent()`, and `usePurposeConsent()` from `@inth/solid`. See [hooks](/docs/frameworks/solid/hooks).

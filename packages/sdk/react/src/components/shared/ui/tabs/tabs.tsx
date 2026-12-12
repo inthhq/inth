@@ -49,6 +49,12 @@ interface TabsContextValue {
 
 const TabsContext = createContext<TabsContextValue | null>(null);
 
+/**
+ * The orientation of the nearest `TabsList`: its own, else the root's.
+ * The arrow keys follow it, so they match the list's `aria-orientation`.
+ */
+const TabsListOrientationContext = createContext<TabsOrientation | null>(null);
+
 const useTabsContext = function useTabsContext() {
 	const context = useContext(TabsContext);
 
@@ -164,18 +170,20 @@ const TabsList = createForwardRef<HTMLDivElement, TabsListProps>(
 		const finalNoStyle = rootNoStyle || contextNoStyle || noStyle;
 
 		return (
-			<div
-				ref={forwardedRef}
-				aria-orientation={finalOrientation}
-				className={
-					finalNoStyle ? className : variants.list({ class: className })
-				}
-				data-disabled={getDataDisabled(disabled)}
-				data-orientation={finalOrientation}
-				data-slot="tabs-list"
-				role="tablist"
-				{...rest}
-			/>
+			<TabsListOrientationContext.Provider value={finalOrientation}>
+				<div
+					ref={forwardedRef}
+					aria-orientation={finalOrientation}
+					className={
+						finalNoStyle ? className : variants.list({ class: className })
+					}
+					data-disabled={getDataDisabled(disabled)}
+					data-orientation={finalOrientation}
+					data-slot="tabs-list"
+					role="tablist"
+					{...rest}
+				/>
+			</TabsListOrientationContext.Provider>
 		);
 	}
 );
@@ -200,10 +208,12 @@ const TabsTrigger = createForwardRef<HTMLButtonElement, TabsTriggerProps>(
 			loop,
 			noStyle: rootNoStyle,
 			onValueChange,
-			orientation,
+			orientation: rootOrientation,
 			registerTrigger,
 			value: selectedValue,
 		} = useTabsContext();
+		const orientation =
+			useContext(TabsListOrientationContext) ?? rootOrientation;
 		const finalNoStyle = rootNoStyle || contextNoStyle || noStyle;
 		const isSelected = selectedValue === value;
 		const localRef = useRef<HTMLButtonElement | null>(null);

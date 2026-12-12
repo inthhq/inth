@@ -81,7 +81,11 @@ export const IABStackItem: Component<{ stack: HeadlessIABDisplayStackRow }> = (
 			partnerCount === 1
 				? vendorList.partnerSingular
 				: vendorList.partnerPlural;
-		return `${props.stack.purposes.length} purposes · ${partnerCount} ${label}`;
+		const purposes = vendorList.purposeCount.replace(
+			'{count}',
+			String(props.stack.purposes.length)
+		);
+		return `${purposes} · ${partnerCount} ${label}`;
 	};
 
 	return (

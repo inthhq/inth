@@ -1,6 +1,6 @@
 # Publishing the SDK
 
-`.github/workflows/release-sdk.yml` publishes the public `@inth` packages in `packages/sdk`: `@inth/sdk`, the nine framework packages built on it, and the server client `@inth/node`. They release apart from the CLI, with their own changelogs and publish lock in this folder. The Tegami config is `tools/ci/sdk-release.ts`.
+`.github/workflows/release-sdk.yml` publishes the public `@inth` packages in `packages/sdk`: `@inth/sdk`, the ten web packages built on it, and the server client `@inth/node`. They release apart from the CLI, with their own changelogs and publish lock in this folder. The Tegami config is `tools/ci/sdk-release.ts`.
 
 The SDK packages share one version and publish to the `latest` dist-tag. Each public package sets `publishConfig.access` to `"public"` and omits `publishConfig.tag`.
 
@@ -18,21 +18,11 @@ pnpm sdk:pack --out /tmp/inth-sdk-tarballs
 
 `pnpm sdk:pack` packs each package with `pnpm pack`, which rewrites `workspace:` ranges as `pnpm publish` does. It checks each tarball's version, publish settings, repository, dependencies, files and imports, and exits with code 1 if a check fails. It publishes nothing. It numbers the tarballs in publish order, so each package comes after the ones it depends on.
 
-## Turn on the workflow and publish 1.0.0
+## Add a package to the release
 
-All eleven packages already exist on npm from the `0.0.0-alpha.0` publish, so trusted publishing can be connected directly without publishing `1.0.0` by hand. The `1.0.0` publish lock, manifests and changelogs are already written in this repository.
+Use the same version as `@inth/sdk` when adding a package to the group. Before the first stable release, check the tarball in a clean application. Run `npm view <package> dist-tags` to see which versions already exist.
 
-1. In the `inthhq/inth` repository settings, create the environment `npm-sdk`. Under **Deployment branches and tags**, allow `main` only.
-2. Connect npm trusted publishing for all eleven packages (see [Connect trusted publishing](#connect-trusted-publishing)) on the same day you plan to run the release, because npm drops an unused trusted publisher after 48 hours.
-3. Let the workflow publish:
-
-   ```sh
-   gh variable set SDK_RELEASE_ENABLED --body true --repo inthhq/inth
-   ```
-
-4. Run **Release SDK** from the Actions tab on `main`. Because `.tegami/sdk/publish-lock.yaml` has `1.0.0` pending, `pnpm tegami:sdk publish` publishes the public packages to `latest` with provenance, creates and pushes `sdk@1.0.0`, and creates that GitHub release.
-
-   If a run fails partway, use **Re-run failed jobs** on that run. It builds the same commit and skips the versions already on npm. A new run would build whatever `main` is by then.
+For a new package such as `@inth/solid`, use `pnpm tegami:sdk npm pretrust` to register the name before connecting trusted publishing. Check which names the command will register first. Angular already has an alpha on npm. Set up [trusted publishing](#connect-trusted-publishing) and require two-factor authentication with tokens disallowed for both packages. Keep the `npm-sdk` GitHub environment restricted to `main`.
 
 ## Release from CI
 
@@ -57,7 +47,7 @@ All eleven packages already exist on npm from the `0.0.0-alpha.0` publish, so tr
 
 npm drops a trusted publisher that hasn't published within 48 hours of its creation. Connect the packages only when the release is ready to run, then run it the same day. If a connection expires, delete it in the package settings and create it again.
 
-Do this for each of the eleven packages on npmjs.com:
+Do this for each of the twelve packages on npmjs.com:
 
 1. Open the package's settings page, such as `https://www.npmjs.com/package/@inth/react/access`.
 2. Under **Trusted Publisher**, select **GitHub Actions**.
@@ -67,7 +57,7 @@ Do this for each of the eleven packages on npmjs.com:
 Or connect all eleven from a terminal, with npm 11.15 or later. At the first two-factor prompt, choose to skip it for five minutes, so the rest go through. The pause avoids npm's rate limit, and the loop stops at the first failure:
 
 ```sh
-for name in sdk angular react svelte vue astro integrations nextjs nuxt tanstack-start node; do
+for name in sdk angular react solid svelte vue astro integrations nextjs nuxt tanstack-start node; do
   npm trust github "@inth/$name" --repo inthhq/inth --file release-sdk.yml --env npm-sdk --allow-publish --yes || break
   sleep 2
 done

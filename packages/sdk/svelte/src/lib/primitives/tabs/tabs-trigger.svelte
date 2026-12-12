@@ -7,9 +7,13 @@
 	import type { Snippet } from 'svelte';
 	import type { HTMLAttributes } from 'svelte/elements';
 
-	import { getTabsRootContext } from './get-tabs-root-context';
+	import {
+		getTabsOrientation,
+		getTabsRootContext,
+	} from './get-tabs-root-context';
 
 	const root = getTabsRootContext();
+	const list = getTabsOrientation(root);
 
 	let {
 		children,
@@ -69,7 +73,7 @@
 			currentValue: value,
 			key: event.key,
 			loop: root.loop,
-			orientation: root.orientation,
+			orientation: list.orientation,
 			triggerValues,
 		});
 

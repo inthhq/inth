@@ -1,5 +1,5 @@
 import { resolveIABCopy } from '@inth/sdk/engine';
-import type { IABTranslations } from '@inth/sdk/engine';
+import type { ResolvedIABCopy } from '@inth/sdk/surface-state';
 import { useMemo } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
@@ -9,7 +9,7 @@ import { useTranslations } from '~/component-hooks/use-translations';
  * English.
  */
 export const useIABTranslations =
-	function useIABTranslations(): IABTranslations {
+	function useIABTranslations(): ResolvedIABCopy {
 		const translations = useTranslations();
 		return useMemo(() => resolveIABCopy(translations), [translations]);
 	};

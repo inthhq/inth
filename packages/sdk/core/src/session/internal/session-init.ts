@@ -4,7 +4,6 @@ import { ageCell } from '@inth/policies/vocabulary';
 import type { V3InitQuery, V3State } from '@inth/sdk-schema/v3';
 import { emptyV3State, encodeAgeParam } from '@inth/sdk-schema/v3-wire';
 
-import { readCookieValueFromHeader } from '../../libs/cookie/read-cookie-value-from-header';
 import { warnInDevelopment } from '../../libs/is-production';
 import type { StateScope } from '../../libs/run-fsm';
 import { toPolicyView } from '../client-policy.model';
@@ -23,6 +22,7 @@ import type { ConsentRequestError, V2View } from '../transport';
 import { autoFlush, flushQuietly, queueSignals } from './session-acts';
 import {
 	commitState,
+	defaultCookie,
 	diagnostic,
 	isDisposed,
 	isIdentityConflictError,
@@ -595,8 +595,7 @@ const readSharedRecordCookie = function readSharedRecordCookie(
 	if (core.options.cookie !== undefined) {
 		return null;
 	}
-	const doc = (globalThis as { document?: { cookie?: string } }).document;
-	return readCookieValueFromHeader(doc?.cookie, core.recordKey)?.trim() ?? null;
+	return defaultCookie()?.read?.(core.recordKey)?.trim() ?? null;
 };
 
 const sharedCookieNeedsStateFetch = function sharedCookieNeedsStateFetch(
