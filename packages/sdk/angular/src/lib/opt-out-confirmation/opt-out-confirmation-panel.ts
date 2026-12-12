@@ -67,14 +67,14 @@ const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
 	template: `@if (isOpen()) {
 		<div
 			inthPortal
-			style="display: contents;"
+			[style.display]="'contents'"
 		>
 			<div
 				aria-hidden="true"
 				role="presentation"
 				data-state="open"
 				[class]="overlayStyle().className || ''"
-				[attr.style]="styleOf(overlayStyle())"
+				[style]="styleOf(overlayStyle())"
 				[attr.data-disable-animation]="disableMotion() ? '' : null"
 				data-testid="opt-out-confirmation-overlay"
 			></div>
@@ -89,7 +89,7 @@ const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
 					inthInitialFocus
 					[inthScrollLock]="true"
 					[class]="contentClass()"
-					[attr.style]="styleOf(rootStyle())"
+					[style]="styleOf(rootStyle())"
 					[attr.dir]="textDirection()"
 					[attr.lang]="language()"
 					role="dialog"
@@ -104,18 +104,18 @@ const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
 				>
 					<div
 						[class]="cardStyle().className || ''"
-						[attr.style]="styleOf(cardStyle())"
+						[style]="styleOf(cardStyle())"
 						data-testid="opt-out-confirmation-card"
 						tabindex="-1"
 					>
 						<div
 							[class]="headerStyle().className || ''"
-							[attr.style]="styleOf(headerStyle())"
+							[style]="styleOf(headerStyle())"
 							data-testid="opt-out-confirmation-header"
 						>
 							<h2
 								[class]="titleStyle().className || ''"
-								[attr.style]="styleOf(titleStyle())"
+								[style]="styleOf(titleStyle())"
 								data-testid="opt-out-confirmation-title"
 								id="opt-out-confirmation-title"
 							>
@@ -124,7 +124,7 @@ const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
 						</div>
 						<p
 							[class]="statusStyle().className || ''"
-							[attr.style]="styleOf(statusStyle())"
+							[style]="styleOf(statusStyle())"
 							data-testid="opt-out-confirmation-status"
 							role="status"
 						>
@@ -132,7 +132,7 @@ const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
 						</p>
 						<p
 							[class]="descriptionStyle().className || ''"
-							[attr.style]="styleOf(descriptionStyle())"
+							[style]="styleOf(descriptionStyle())"
 							data-testid="opt-out-confirmation-description"
 							id="opt-out-confirmation-description"
 						>
@@ -199,13 +199,13 @@ const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
 						}
 						<div
 							[class]="footerStyle().className || ''"
-							[attr.style]="styleOf(footerStyle())"
+							[style]="styleOf(footerStyle())"
 							data-testid="opt-out-confirmation-footer"
 						>
 							<button
 								type="button"
 								[class]="doneButtonStyle().className || ''"
-								[attr.style]="styleOf(doneButtonStyle())"
+								[style]="styleOf(doneButtonStyle())"
 								[attr.data-mode]="resolvedNoStyle() ? null : 'filled'"
 								[attr.data-size]="resolvedNoStyle() ? null : 'small'"
 								[attr.data-variant]="resolvedNoStyle() ? null : 'primary'"
@@ -217,7 +217,7 @@ const CONFIRMATION_SHEETS: readonly SurfaceStyleSheet[] = [
 							<a
 								href="#inth-preferences"
 								[class]="preferencesLinkStyle().className || ''"
-								[attr.style]="styleOf(preferencesLinkStyle())"
+								[style]="styleOf(preferencesLinkStyle())"
 								data-testid="opt-out-confirmation-preferences-link"
 								(click)="openPreferences($event)"
 							>

@@ -832,7 +832,7 @@ export default defineDocsConfig({
 							title: 'Verify and troubleshoot',
 						},
 					],
-					pages: ['quickstart', 'rendering'],
+					pages: ['quickstart', 'rendering', 'first-paint'],
 					slug: 'angular',
 					title: 'Angular',
 				},

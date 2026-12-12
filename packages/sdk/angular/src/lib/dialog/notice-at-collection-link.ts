@@ -24,7 +24,7 @@ import { SessionBinding } from '../shared/session-binding';
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [SessionBinding],
 	selector: 'inth-notice-at-collection-link',
 	template:
