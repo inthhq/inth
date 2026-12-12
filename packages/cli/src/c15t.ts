@@ -13,9 +13,10 @@ export {
 } from "../vendor/inth-setup/frontend/agent/inth.ts";
 export type { MobileFramework } from "../vendor/inth-setup/frontend/agent/inth.ts";
 
-export type InitFramework = BoilerplateFramework | MobileFramework;
+export type InitFramework = BoilerplateFramework | MobileFramework | "angular";
 export const initFrameworks: readonly InitFramework[] = [
   ...boilerplateFrameworks,
+  "angular",
   ...mobileFrameworks,
 ];
 

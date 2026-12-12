@@ -3,7 +3,10 @@
 	import type { Snippet } from 'svelte';
 	import type { HTMLAttributes } from 'svelte/elements';
 
-	import { getTabsRootContext } from './get-tabs-root-context';
+	import {
+		getTabsRootContext,
+		setTabsListOrientationContext,
+	} from './get-tabs-root-context';
 
 	const root = getTabsRootContext();
 
@@ -23,6 +26,12 @@
 	} = $props();
 
 	const orientation = $derived(orientationProp ?? rootOrientation);
+
+	setTabsListOrientationContext({
+		get orientation() {
+			return orientation;
+		},
+	});
 </script>
 
 <div

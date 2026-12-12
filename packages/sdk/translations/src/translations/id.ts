@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Penyedia Teknologi Iklan Google',
 				adTechProvidersNotice:
 					'Google bekerja sama dengan penyedia teknologi iklan ini di luar kerangka IAB. Persetujuan Anda hanya sampai ke penyedia jika Anda mengaktifkannya dan juga mengizinkan penyimpanan informasi di perangkat Anda serta iklan yang dipersonalisasi.',
+				consentCount: '{count} berdasarkan persetujuan',
 				consentFor: 'Persetujuan untuk {name}',
 				customVendorsHeading: 'Mitra Kustom',
 				customVendorsNotice:
@@ -155,16 +156,22 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Mitra-mitra ini terdaftar di IAB Transparency & Consent Framework (TCF), standar industri untuk mengelola persetujuan',
 				legitimateInterest: 'Kepent. Sah',
+				legitimateInterestCount: '{count} berdasarkan kepentingan sah',
 				maxAge: 'Usia Maks: {days}h',
 				noVendorsFound: 'Tidak ada vendor yang cocok dengan "{searchTerm}"',
 				nonCookieAccess: 'Akses Non-Cookie',
+				partnerPlural: 'mitra',
+				partnerSingular: 'mitra',
 				privacyPolicy: 'Kebijakan Privasi',
+				purposeCount: '{count} tujuan',
 				purposeFallback: 'Tujuan {id}',
 				purposes: 'Tujuan',
 				requiredNotice:
 					'Diperlukan untuk fungsionalitas situs, tidak dapat dinonaktifkan',
+				retainedDays: 'Retensi: {days}h',
 				retention: 'Retensi: {days}h',
 				search: 'Cari vendor...',
+				showMorePartners: 'Tampilkan mitra lainnya',
 				showingCount: '{filtered} dari {total} vendor',
 				specialFeatures: 'Fitur Khusus',
 				specialPurposes: 'Tujuan Khusus',

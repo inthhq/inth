@@ -28,6 +28,8 @@ This `src/consent.tsx` sets brand tokens and adds a class to the banner card:
 
 <include src="../../shared/examples/solid/custom-theme.mdx" />
 
+A production build puts the stock banner in `index.html`, without these options, and shows it until your app loads. When you change how the banner looks, pass `consentManifest({ staticBanner: false })` in `vite.config.ts`. See [when to turn it off](/docs/frameworks/solid/vite-plugin#when-to-turn-it-off).
+
 ## Set theme tokens
 
 `tokens` sets Inth's CSS variables. Write each name without the leading `--`. See [theme tokens](/docs/customization/tokens#token-reference) for the full list.

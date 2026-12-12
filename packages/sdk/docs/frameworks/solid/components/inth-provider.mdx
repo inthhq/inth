@@ -12,7 +12,7 @@ The [quickstart](/docs/frameworks/solid/quickstart) mounts `InthProvider` with t
 
 <include src="../../../shared/examples/solid/consent.mdx" />
 
-With `projectUrl` set, the provider resolves each visitor's policy from `/v1/consent/init` on your Inth project and saves choices to `/v1/consent/commands`. The runtime starts once the provider has mounted and is disposed with it, so keep the provider above your router.
+The provider reads your project URL from [`consentManifest()`](/docs/frameworks/solid/vite-plugin) in `vite.config.ts`. It resolves each visitor's policy from `/v1/consent/init` on your Inth project and saves choices to `/v1/consent/commands`. The runtime starts once the provider has mounted and is disposed with it, so keep the provider above your router.
 
 `InthProvider` renders its children and nothing else you place. Add [`ConsentBanner`](/docs/frameworks/solid/components/consent-banner) inside it, or visitors see no prompt.
 
@@ -30,8 +30,8 @@ Pass `options` as one object. Solid tracks reads of `props.options`, so return a
 
 | Option | Purpose |
 | --- | --- |
-| `projectUrl` | Your Inth project URL, including any path prefix. |
-| `mode` | Where the policy comes from. Omitted or `hosted()` calls `/v1/consent/init`. `manifest({ projectUrl })` reads `/v1/consent/manifest` and `/v1/consent/wording` in the browser, and falls back to `/v1/consent/init`. `testing()` from `@inth/solid/testing` resolves default policies in memory and throws in production builds. See [Testing](/docs/frameworks/solid/testing) and [Consent modes](/docs/concepts/modes). |
+| `projectUrl` | Your Inth project URL, including any path prefix. Defaults to the URL `consentManifest()` read from `VITE_INTH_PROJECT_URL`. |
+| `mode` | Where the policy comes from. Omitted or `hosted()` calls `/v1/consent/init`. `manifest()` resolves the policy in the browser from the snapshot `consentManifest()` bundled, or from `/v1/consent/manifest` and `/v1/consent/wording`, and falls back to `/v1/consent/init`. `testing()` from `@inth/solid/testing` resolves default policies in memory and throws in production builds. See [Testing](/docs/frameworks/solid/testing) and [Consent modes](/docs/concepts/modes). |
 | `contract` | Policies session options from `policies({...})`, such as a custom `transport`. |
 | `scripts` | Consent-gated vendor scripts. See [Scripts](/docs/frameworks/solid/scripts). |
 | `vendors` | Vendors your code declares, each inside a category. See [Vendor consent](/docs/frameworks/solid/vendor-consent). |
@@ -61,7 +61,7 @@ Pass `options` as one object. Solid tracks reads of `props.options`, so return a
 
 `enabled: false` grants every category, shows no consent UI, and sends nothing. Never use it to hide a banner in production.
 
-`@inth/solid` has no build plugin, so nothing gives `manifest()` your project URL or a build-time snapshot. Pass `projectUrl` to `manifest()` itself. Without it, `manifest()` throws `inth: manifest() has no backend URL.`
+An app built without `consentManifest()` has no project URL from the build. Pass `projectUrl` in the provider options, or to `manifest()` itself. Without one, the provider throws ``@inth/solid: `projectUrl` is required.``, or `@inth/solid: manifest() has no backend URL.` under `manifest()`.
 
 ## Options that update live
 

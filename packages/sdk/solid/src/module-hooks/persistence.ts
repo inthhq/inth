@@ -3,7 +3,6 @@ import type {
 	PersistenceHandle,
 	PersistenceOptions,
 } from '@inth/sdk/modules/persistence';
-import { isServer } from '@solidjs/web';
 import { createEffect, createMemo } from 'solid-js';
 
 import { useKernel } from '../context';
@@ -52,9 +51,9 @@ export const usePersistence = function usePersistence(
 		hydrate: () => live.module?.hydrate() ?? false,
 		reconcile: () => live.module?.reconcile() ?? false,
 	};
-	if (isServer) {
-		return handle;
-	}
+	// The memos and effects below are created on the server too, where the
+	// effects never run, so the owners after them get the same hydration ids
+	// on both sides.
 
 	const config = createMemo(
 		(): UsePersistenceOptions => {

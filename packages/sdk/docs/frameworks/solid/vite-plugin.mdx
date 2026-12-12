@@ -1,0 +1,102 @@
+---
+title: Vite plugin
+description: Add consentManifest() from @inth/solid/vite so a Solid 2 app reads its project URL from the build and shows the banner before it loads.
+group: frameworks
+---
+
+Add `consentManifest()` to a Solid app's Vite config. `InthProvider` then reads your project URL from the build, the page asks `/v1/consent/init` while the bundle downloads, and a production build shows the banner before the app has loaded.
+
+## Add the plugin
+
+Add `consentManifest()` from `@inth/solid/vite` next to `solid()` in `vite.config.ts`:
+
+<include src="../../shared/examples/solid/vite-config.mdx" />
+
+Set `VITE_INTH_PROJECT_URL` as in the [quickstart](/docs/frameworks/solid/quickstart#set-the-project-url). The plugin writes no file into your app, so add nothing to `.gitignore`. `InthProvider` no longer needs `projectUrl`:
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx (partial)"
+<InthProvider options={{ scripts }}>
+```
+
+## What the plugin does
+
+| What | Where | Turn it off |
+| --- | --- | --- |
+| Passes your project URL to `InthProvider` and `manifest()` | `vite dev` and `vite build` | Pass `projectUrl` in the provider options |
+| [Sends `/v1/consent/init` from `index.html`](#send-init-before-the-app-loads) while the bundle downloads | `vite dev` and `vite build`. A build of a `manifest()` app leaves it out. | `initPrefetch: false` |
+| [Puts the stock banner in `index.html`](#show-the-banner-from-indexhtml) | `vite build` of an app that does not use `manifest()` | `staticBanner: false` |
+| [Bundles the policy](#bundle-the-policy-for-manifest) | `vite build` and `vite dev` of an app that uses `manifest()` | `source: 'runtime'` |
+
+On Vite 8 with Rolldown 1.2 or later, the plugin also puts the Inth modules your entry imports into one `inth` chunk. A config that sets its own `codeSplitting`, `advancedChunks`, or `manualChunks` keeps its chunks.
+
+## Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `projectUrl` | `VITE_INTH_PROJECT_URL` | Your Inth project URL. The build reads `VITE_C15T_BACKEND_URL` when `VITE_INTH_PROJECT_URL` is unset. |
+| `initPrefetch` | `true` | `false` leaves the early `/v1/consent/init` script out, and the static banner with it. An object sets `credentials`, `journey`, `overrides`, `storageKey`, or `experiment` on the early request. |
+| `staticBanner` | `true` | `false` leaves the banner and its stylesheets out of `index.html`. |
+| `source` | `'build'` | `'runtime'` skips the manifest download, for an app that passes `manifest({ source: 'runtime' })`. |
+| `onBuildError` | `'runtime'` | What a failed manifest download does for a `manifest()` app. `'fail'` stops `vite build` and `vite dev`. `INTH_ON_BUILD_ERROR` overrides it. |
+
+## Send `/init` before the app loads
+
+<include src="../../shared/vite-init-prefetch.mdx" />
+
+## Show the banner from `index.html`
+
+`vite build` downloads your project's manifest and renders the stock banner for the choice policy that covers the most territories, in the language of `<html lang>`, or English. The banner goes into `index.html` hidden, with the stylesheets it needs. That adds about 9 KB to the page after gzip.
+
+An inline script shows the banner when the early `/v1/consent/init` names the same policy, language, wording, and branding, and the visitor has no stored choice. Any other answer removes it, so a returning visitor or a visitor under another policy never sees it.
+
+When your app loads, `ConsentBanner` takes the static banner's place before the browser paints again, with no entrance animation. Clicks on the static banner are kept:
+
+- **Accept all** or **Reject all** hides the banner at once. The app records the choice when it starts, with the time of the click.
+- **Customize** opens the options once the app has loaded.
+
+Only a page whose entry imports `ConsentBanner` gets the static banner. If the build cannot fetch the manifest, Vite logs a warning and leaves the banner out. After you edit the policy in Inth, the static banner stops matching, and visitors get the app's banner as they did without the plugin until you rebuild.
+
+### When to turn it off
+
+The build cannot read your provider options or `ConsentBanner` props. Pass `consentManifest({ staticBanner: false })` when the first banner your app shows differs from the stock one:
+
+- `tokens`, `theme`, `components`, `colorScheme`, or `noStyle` change how it looks.
+- `legalLinks` adds links to it.
+- `overrides.language` sets a language the page's `<html lang>` does not name.
+- `showPrompt={false}` or `models` on `ConsentBanner`, or a [headless banner](/docs/frameworks/solid/headless), replaces the first layer.
+- `iab` is on, and visitors under an IAB TCF policy get `IABConsentBanner`.
+
+Without it, visitors see the stock banner until your app loads, and then yours.
+
+## What the plugin leaves out
+
+`@inth/vue/vite` and `@inth/svelte/vite` also hold the consent engine back until the visitor uses the banner. `@inth/solid/vite` does not:
+
+- **The consent engine loads with your app bundle.** The plugin changes when the banner shows, not how much JavaScript the page loads.
+- **A choice waits for the app.** A click on the static banner is recorded when your app starts. If the visitor leaves before that, nothing is stored and the banner shows on the next visit.
+- **The app must be client-rendered.** SolidStart and server rendering are not supported.
+
+## Bundle the policy for `manifest()`
+
+<include src="../../shared/build-manifests/solid.mdx" />
+
+## Use a Content Security Policy
+
+The plugin writes inline `<script>` and `<style>` elements into `index.html`. Set Vite's `html.cspNonce`, or allow them by hash. See [Content Security Policy](/docs/frameworks/solid/content-security-policy#allow-the-build-plugins-inline-elements).
+
+## Verify
+
+Run `vite build` and `vite preview`.
+
+1. Open `dist/index.html`. `<head>` holds `<script id="inth-initial-data-prefetch">`, and `<body>` starts with `<div data-inth-static-banner hidden>`.
+2. Open the site in a private window, under an opt-in policy, with DevTools Network set to **Slow 4G**. The banner shows while `index-*.js` is still downloading, and the Network panel lists one `/v1/consent/init` request.
+3. Once the page has loaded, search the Elements panel for `data-inth-static-banner`. Nothing matches, and one element has `data-testid="consent-banner-root"`.
+4. Click **Reject all**, then reload. No banner shows at any point during the load.
+
+## Next steps
+
+- [InthProvider](/docs/frameworks/solid/components/inth-provider): the options the provider takes, with `mode` among them.
+- [Content Security Policy](/docs/frameworks/solid/content-security-policy): directives and a nonce for what Inth adds to the page.
+- [Troubleshooting](/docs/frameworks/solid/troubleshooting): build warnings and a banner that changes as the page loads.

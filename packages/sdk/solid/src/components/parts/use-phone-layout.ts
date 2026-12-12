@@ -22,12 +22,16 @@ const readPhone = function readPhone(): boolean {
 	);
 };
 
+/** The server has no viewport, so it renders the desktop layout. */
+const serverPhone = (): boolean => false;
+
 /**
  * Whether the phone layout applies. It follows the viewport as it changes;
- * a server render returns `false`, the desktop layout.
+ * a server render returns `false`, the desktop layout, and so does a
+ * hydrating page until hydration has settled.
  *
  * @internal
  */
 export const usePhoneLayout = function usePhoneLayout(): Accessor<boolean> {
-	return fromStore(subscribePhone, readPhone);
+	return fromStore(subscribePhone, readPhone, undefined, serverPhone);
 };

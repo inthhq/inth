@@ -52,7 +52,7 @@ In a production build, `InthProvider` throws as soon as it gets `mode: testing()
 inth: testing() from @inth/solid/testing is for tests and does not run in production. Set `projectUrl` on the provider and remove `mode: testing()`.
 ```
 
-Import `@inth/solid/testing` only from test files, and give the app's provider a `projectUrl`.
+Import `@inth/solid/testing` only from test files. The app's provider reads its project URL from `consentManifest()` in `vite.config.ts`, or takes `projectUrl`.
 
 ## Turn consent off in other tests
 

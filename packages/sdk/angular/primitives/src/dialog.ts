@@ -1,5 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
+	booleanAttribute,
 	computed,
 	Directive,
 	DOCUMENT,
@@ -50,17 +51,19 @@ export type DialogCloseReason = 'backdrop' | 'close-trigger' | 'escape';
 export class Dialog {
 	readonly open = model(false);
 	/** Whether Escape closes it. */
-	readonly closeOnEscape = input(true);
+	readonly closeOnEscape = input(true, { transform: booleanAttribute });
 	/** Whether a backdrop click closes it. */
-	readonly closeOnInteractOutside = input(true);
+	readonly closeOnInteractOutside = input(true, {
+		transform: booleanAttribute,
+	});
 	/** Render the parts only from the first open. */
-	readonly lazyMount = input(false);
+	readonly lazyMount = input(false, { transform: booleanAttribute });
 	/** Lock page scrolling while open. */
-	readonly preventScroll = input(false);
+	readonly preventScroll = input(false, { transform: booleanAttribute });
 	/** Trap focus in the content while open. */
-	readonly trapFocus = input(true);
+	readonly trapFocus = input(true, { transform: booleanAttribute });
 	/** Render the parts only while open. */
-	readonly unmountOnExit = input(false);
+	readonly unmountOnExit = input(false, { transform: booleanAttribute });
 
 	/** @internal */
 	readonly contentId = uniqueId('inth-dialog-content');
@@ -262,7 +265,7 @@ export class DialogClose {
 	/** @internal */
 	protected readonly dialog = inject(Dialog);
 	/** Whether the button ignores clicks. */
-	readonly disabled = input(false);
+	readonly disabled = input(false, { transform: booleanAttribute });
 	readonly type = input<'button' | 'submit' | 'reset'>('button');
 
 	/** @internal */

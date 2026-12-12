@@ -21,7 +21,7 @@ Pass `networkBlocker` in the provider options in `src/consent.tsx`:
 ```tsx title="src/consent.tsx (partial)"
 import { networkBlocker } from './network-blocker';
 
-<InthProvider options={{ projectUrl, scripts, networkBlocker }}>
+<InthProvider options={{ scripts, networkBlocker }}>
 ```
 
 `InthProvider` reads `networkBlocker` once, when it is created.

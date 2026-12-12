@@ -15,13 +15,15 @@ import { useTextDirection } from '../../hooks/use-text-direction';
 import { useTranslationLanguage } from '../../hooks/use-translation-language';
 import { useSessionRefs } from '../../session/element-refs';
 import { Box } from '../box';
+import { SurfaceStyles } from '../prompt/surface-styles';
+import { WIDGET_SHEETS } from '../widget-sheets';
 import type { ConsentWidgetRootProps } from './preferences.model';
 
 /**
  * The widget's root: it shares one draft with the switches and buttons
  * below it, records their choices under `uiSource`, and renders nothing
- * while the policy offers no consent UI. It takes the
- * `components.manager.root` part.
+ * while the policy offers no consent UI. It renders the stylesheets the
+ * widget needs before it, and takes the `components.manager.root` part.
  *
  * It needs an `InthProvider` above it.
  *
@@ -62,6 +64,11 @@ export const ConsentWidgetRoot: Component<ConsentWidgetRootProps> = (props) => {
 					value={props.useProvider === false ? outerTheme : localTheme}
 				>
 					<ConsentDraftProvider>
+						<SurfaceStyles
+							keepBranding
+							sheets={WIDGET_SHEETS}
+							noStyle={props.noStyle}
+						/>
 						<Box
 							ref={bindSurface}
 							baseClass={styles.manager}

@@ -1,11 +1,15 @@
 import {
+	booleanAttribute,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
 	input,
 } from '@angular/core';
 import type { ɵLegalLinkSelection as LegalLinkSelection } from '@inth/angular';
-import { ConsentBanner } from '@inth/angular';
+import {
+	ConsentBanner,
+	ɵoptionalBooleanAttribute as optionalBooleanAttribute,
+} from '@inth/angular';
 import { ConsentBannerTrigger } from '@inth/angular/consent-banner-trigger';
 import type { ConsentBannerTriggerOptions } from '@inth/angular/consent-banner-trigger';
 
@@ -27,7 +31,7 @@ import type { ConsentBannerTriggerOptions } from '@inth/angular/consent-banner-t
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	// Wrapped around an app, the tag adds no box, so a flex or grid root
 	// lays out the app's elements as before.
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [ConsentBanner, ConsentBannerTrigger],
 	selector: 'inth-provider',
 	template: `<inth-consent-banner
@@ -53,18 +57,31 @@ import type { ConsentBannerTriggerOptions } from '@inth/angular/consent-banner-t
 })
 export class InthProvider {
 	/** Drop the stock classes. Defaults to `provideInth()`'s `noStyle`. */
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Skip enter and exit motion. Defaults to `provideInth()`'s setting. */
-	readonly disableAnimation = input<boolean | undefined>(undefined);
+	readonly disableAnimation = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Which of the legal links from `provideInth()` the banner shows. */
 	readonly legalLinks = input<LegalLinkSelection | undefined>(undefined);
 	/** Show the first layer when a choice is owed. Set `false` to show only when reopened. */
-	readonly showPrompt = input(true);
+	readonly showPrompt = input(true, { transform: booleanAttribute });
 	/**
 	 * Render an `<inth-consent-banner-trigger>` with the banner. Pass an
-	 * object to set the trigger's inputs.
+	 * object to set the trigger's inputs. A bare `showTrigger` attribute
+	 * counts as `true`.
 	 */
-	readonly showTrigger = input<boolean | ConsentBannerTriggerOptions>(false);
+	readonly showTrigger = input<boolean | ConsentBannerTriggerOptions, unknown>(
+		false,
+		{
+			transform: (value: unknown): boolean | ConsentBannerTriggerOptions =>
+				typeof value === 'object' && value !== null
+					? (value as ConsentBannerTriggerOptions)
+					: booleanAttribute(value),
+		}
+	);
 
 	/** @internal */
 	protected readonly triggerOptions = computed(
