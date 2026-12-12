@@ -30,7 +30,7 @@ import {
 	ConsentSession,
 	ConsentStyles,
 	ConsentTheme,
-	registerDialogWarmer,
+	ɵregisterDialogWarmer as registerDialogWarmer,
 	SURFACE_SCOPES,
 	ɵbannerVisibility as bannerVisibility,
 	ɵBrandMarkIcon as BrandMarkIcon,
@@ -39,6 +39,7 @@ import {
 	ɵresolveNoStyle as resolveNoStyle,
 	ɵuniqueId as uniqueId,
 	ɵwhenPageIdle as whenPageIdle,
+	ɵoptionalBooleanAttribute as optionalBooleanAttribute,
 } from '@inth/angular';
 import { resolveConsentPresentation, resolveLayout } from '@inth/sdk/engine';
 import type {
@@ -226,7 +227,7 @@ const resolveBannerLayout = function resolveBannerLayout(
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [BrandMarkIcon, CloseIcon, NgTemplateOutlet],
 	providers: [NoStyleScope],
 	selector: 'inth-iab-consent-banner',
@@ -236,7 +237,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 			<div
 				#root
 				[attr.class]="rootClassName()"
-				[attr.style]="rootStyle()"
+				[style]="rootStyle()"
 				[attr.data-animation]="resolvedDisableAnimation() ? 'off' : null"
 				[attr.data-blocking]="effectiveBlocking() ? 'true' : null"
 				[attr.data-close]="showClose() ? 'true' : null"
@@ -259,7 +260,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 					<div
 						aria-hidden="true"
 						[attr.class]="overlayStyle().className || null"
-						[attr.style]="toStyle(overlayStyle().style)"
+						[style]="toStyle(overlayStyle().style)"
 						data-testid="iab-consent-banner-overlay"
 					></div>
 				}
@@ -287,14 +288,14 @@ const resolveBannerLayout = function resolveBannerLayout(
 							isReopened() || effectiveBlocking() ? null : ids.title
 						"
 						[attr.class]="cardStyle().className || null"
-						[attr.style]="toStyle(cardStyle().style)"
+						[style]="toStyle(cardStyle().style)"
 						data-testid="iab-consent-banner-card"
 						[attr.role]="isReopened() || effectiveBlocking() ? null : 'region'"
 						tabindex="-1"
 					>
 						<div
 							[attr.class]="headerStyle().className || null"
-							[attr.style]="toStyle(headerStyle().style)"
+							[style]="toStyle(headerStyle().style)"
 							data-testid="iab-consent-banner-header"
 						>
 							<div [attr.class]="cx(iabStyles.titleRow)">
@@ -365,7 +366,8 @@ const resolveBannerLayout = function resolveBannerLayout(
 								>
 									<svg
 										inth-close-icon
-										style="height: 1rem; width: 1rem"
+										[style.height]="'1rem'"
+										[style.width]="'1rem'"
 										aria-hidden="true"
 									></svg>
 								</button>
@@ -401,7 +403,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 
 						<div
 							[attr.class]="footerStyle().className || null"
-							[attr.style]="toStyle(footerStyle().style)"
+							[style]="toStyle(footerStyle().style)"
 							data-testid="iab-consent-banner-footer"
 						>
 							<!-- Customize comes first, as on the standard banner, with
@@ -537,19 +539,27 @@ export class IABConsentBanner {
 	readonly #phone = injectIABPhoneLayout();
 
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/**
 	 * Skip enter and exit motion. Defaults to the provider's
 	 * `disableAnimation`, which follows `prefers-reduced-motion`.
 	 */
-	readonly disableAnimation = input<boolean | undefined>(undefined);
+	readonly disableAnimation = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/**
 	 * Lock page scrolling while the banner shows. Overrides the provider's
 	 * option; the policy's presentation can still make the banner blocking.
 	 */
-	readonly scrollLock = input<boolean | undefined>(undefined);
+	readonly scrollLock = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Trap focus in the banner. Overrides the provider's option. */
-	readonly trapFocus = input<boolean | undefined>(undefined);
+	readonly trapFocus = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** The button drawn as the primary action on Layer 1. */
 	readonly primaryButton = input<IABBannerButton>('customize');
 	/** Extra class for the banner root. */
@@ -559,7 +569,9 @@ export class IABConsentBanner {
 	/** `inset` floats a Banner or Drawer off viewport edges; `flush` pins it. */
 	readonly edgeStyle = input<ConsentEdgeStyle | undefined>(undefined);
 	/** Block the page until the visitor makes a choice. */
-	readonly blockUntilChoice = input<boolean | undefined>(undefined);
+	readonly blockUntilChoice = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Optional initial tab when expanded. */
 	readonly initialTab = input<IABPreferenceTab | undefined>(undefined);
 

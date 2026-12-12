@@ -299,31 +299,28 @@ const FOLDING_SHEETS = [widgetSheet] as const;
 					</div>
 				} @else {
 					<div
+						inth-iab-vendor-list
 						role="tabpanel"
 						[attr.aria-labelledby]="ids.vendorsTab"
 						[attr.id]="ids.vendorsPanel"
-					>
-						<inth-iab-vendor-list
-							[vendorData]="vendorData()"
-							[purposes]="display().data.purposes"
-							[vendorConsents]="state.vendorConsents"
-							[selectedVendorId]="selectedVendorId()"
-							[customVendors]="state.nonIABVendors"
-							[legitimateInterests]="state"
-							[vendorObjection]="true"
-							[adTechProviders]="state.adTechProviders ?? []"
-							[adTechProviderConsents]="state.adTechProviderConsents ?? {}"
-							[noStyle]="resolvedNoStyle()"
-							[iabT]="iabT"
-							[language]="language()"
-							(vendorToggle)="setVendorConsent($event)"
-							(vendorLegitimateInterestToggle)="
-								setVendorLegitimateInterest($event)
-							"
-							(adTechProviderToggle)="setAdTechProviderConsent($event)"
-							(clearSelection)="selectedVendorId.set(null)"
-						/>
-					</div>
+						[vendorData]="vendorData()"
+						[vendorConsents]="state.vendorConsents"
+						[selectedVendorId]="selectedVendorId()"
+						[customVendors]="state.nonIABVendors ?? []"
+						[legitimateInterests]="state"
+						[adTechProviders]="state.adTechProviders ?? []"
+						[adTechProviderConsents]="state.adTechProviderConsents ?? {}"
+						[featuresStandardText]="featuresText()"
+						[noStyle]="resolvedNoStyle()"
+						[iabT]="iabT"
+						[language]="language()"
+						(vendorToggle)="setVendorConsent($event)"
+						(vendorLegitimateInterestToggle)="
+							setVendorLegitimateInterest($event)
+						"
+						(adTechProviderToggle)="setAdTechProviderConsent($event)"
+						(clearSelection)="selectedVendorId.set(null)"
+					></div>
 				}
 			</div>
 		</ng-template>

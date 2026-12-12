@@ -6,6 +6,7 @@ import {
 	policies,
 } from '@inth/angular';
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
+import { createSessionTestingTransport } from '@inth/sdk/testing';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
@@ -26,7 +27,10 @@ const footer =
 					readGpc: () => gpc,
 					setTimer: null,
 					storage: null,
-					transport: createMockV2Transport(territory),
+					transport:
+						territory === 'DE'
+							? createSessionTestingTransport({ iab: false, territory })
+							: createMockV2Transport(territory),
 				}),
 			},
 		}),

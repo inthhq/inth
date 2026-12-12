@@ -1363,6 +1363,11 @@ const VendorsTabPanel = ({
 								{iabT.preferenceCenter.vendorList.iabVendorsHeading} (
 								{filteredIABVendors.length})
 							</p>
+							{iabT.preferenceCenter.vendorList.iabVendorsNotice ? (
+								<p className={cx(noStyle, iabStyles.legalNote)}>
+									{iabT.preferenceCenter.vendorList.iabVendorsNotice}
+								</p>
+							) : null}
 							<div
 								className={cx(
 									noStyle,
@@ -1396,6 +1401,11 @@ const VendorsTabPanel = ({
 								{iabT.preferenceCenter.vendorList.customVendorsHeading} (
 								{filteredCustomVendors.length})
 							</p>
+							{iabT.preferenceCenter.vendorList.customVendorsNotice ? (
+								<p className={cx(noStyle, iabStyles.legalNote)}>
+									{iabT.preferenceCenter.vendorList.customVendorsNotice}
+								</p>
+							) : null}
 							<div
 								className={cx(
 									noStyle,
@@ -1429,6 +1439,11 @@ const VendorsTabPanel = ({
 								{iabT.preferenceCenter.vendorList.adTechProvidersHeading} (
 								{filteredAdTechProviders.length})
 							</p>
+							{iabT.preferenceCenter.vendorList.adTechProvidersNotice ? (
+								<p className={cx(noStyle, iabStyles.legalNote)}>
+									{iabT.preferenceCenter.vendorList.adTechProvidersNotice}
+								</p>
+							) : null}
 							<div
 								className={cx(
 									noStyle,
