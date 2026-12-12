@@ -1474,6 +1474,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/vue#build"
       ],
@@ -1604,6 +1605,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build",
@@ -1681,6 +1683,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -1736,6 +1739,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -1791,6 +1795,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -1846,6 +1851,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -1901,6 +1907,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -1956,6 +1963,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -2011,6 +2019,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -2071,6 +2080,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -2131,6 +2141,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -2181,6 +2192,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
@@ -2618,6 +2630,7 @@
         "@inth/sdk-schema#build",
         "@inth/sdk-translations#build",
         "@inth/sdk-ui#build",
+        "@inth/solid#build",
         "@inth/svelte#build",
         "@inth/tanstack-start#build",
         "@inth/vue#build"
