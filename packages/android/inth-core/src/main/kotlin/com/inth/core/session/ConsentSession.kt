@@ -61,6 +61,7 @@ import com.inth.core.spi.TaskExecutor
 import com.inth.core.store.InthStoreKeys
 import com.inth.core.transport.InthProtocol
 import kotlinx.serialization.json.JsonObject
+import java.io.IOException
 import java.text.Normalizer
 import java.util.IdentityHashMap
 import java.util.concurrent.CountDownLatch
@@ -3186,8 +3187,12 @@ public class ConsentSession(
 			try {
 				initTransport.init(query)
 			} catch (error: Exception) {
-				if (synchronized(stateLock) { seq != initSeq || disposed }) return false
-				throw error
+				synchronized(stateLock) {
+					if (seq != initSeq || disposed) return false
+					// Keep a cached hosted policy ahead of a dry-run fallback.
+					if (!config.dryRun || viewValue != null || error !is IOException) throw error
+				}
+				config.offlinePolicy?.invoke(query) ?: throw error
 			}
 		} else {
 			val offline = config.offlinePolicy ?: throw IllegalStateException("An offline session needs offlinePolicy")
