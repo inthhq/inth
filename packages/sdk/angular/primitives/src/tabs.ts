@@ -1,4 +1,5 @@
 import {
+	booleanAttribute,
 	computed,
 	Directive,
 	DOCUMENT,
@@ -48,9 +49,9 @@ export class Tabs {
 	/** The selected tab's value. */
 	readonly value = model<string | null>(null);
 	/** Whether the triggers are ignored. */
-	readonly disabled = input(false);
+	readonly disabled = input(false, { transform: booleanAttribute });
 	/** Whether arrow keys wrap around. */
-	readonly loop = input(true);
+	readonly loop = input(true, { transform: booleanAttribute });
 	/** Which arrow keys move between triggers. */
 	readonly orientation = input<TabsOrientation>('horizontal');
 

@@ -3,14 +3,18 @@ import type { ComponentRef, ElementRef, Signal, Type } from '@angular/core';
 import {
 	afterNextRender,
 	afterRenderEffect,
+	ApplicationRef,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	createComponent,
 	DestroyRef,
 	DOCUMENT,
 	effect,
 	inject,
+	EnvironmentInjector,
 	InjectionToken,
+	Injector,
 	input,
 	inputBinding,
 	outputBinding,
@@ -26,7 +30,7 @@ import {
 	ConsentSession,
 	ConsentStyles,
 	ConsentTheme,
-	registerDialogWarmer,
+	ɵregisterDialogWarmer as registerDialogWarmer,
 	SURFACE_SCOPES,
 	ɵbannerVisibility as bannerVisibility,
 	ɵBrandMarkIcon as BrandMarkIcon,
@@ -35,6 +39,7 @@ import {
 	ɵresolveNoStyle as resolveNoStyle,
 	ɵuniqueId as uniqueId,
 	ɵwhenPageIdle as whenPageIdle,
+	ɵoptionalBooleanAttribute as optionalBooleanAttribute,
 } from '@inth/angular';
 import { resolveConsentPresentation, resolveLayout } from '@inth/sdk/engine';
 import type {
@@ -222,7 +227,7 @@ const resolveBannerLayout = function resolveBannerLayout(
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [BrandMarkIcon, CloseIcon, NgTemplateOutlet],
 	providers: [NoStyleScope],
 	selector: 'inth-iab-consent-banner',
@@ -232,7 +237,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 			<div
 				#root
 				[attr.class]="rootClassName()"
-				[attr.style]="rootStyle()"
+				[style]="rootStyle()"
 				[attr.data-animation]="resolvedDisableAnimation() ? 'off' : null"
 				[attr.data-blocking]="effectiveBlocking() ? 'true' : null"
 				[attr.data-close]="showClose() ? 'true' : null"
@@ -255,7 +260,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 					<div
 						aria-hidden="true"
 						[attr.class]="overlayStyle().className || null"
-						[attr.style]="toStyle(overlayStyle().style)"
+						[style]="toStyle(overlayStyle().style)"
 						data-testid="iab-consent-banner-overlay"
 					></div>
 				}
@@ -283,14 +288,14 @@ const resolveBannerLayout = function resolveBannerLayout(
 							isReopened() || effectiveBlocking() ? null : ids.title
 						"
 						[attr.class]="cardStyle().className || null"
-						[attr.style]="toStyle(cardStyle().style)"
+						[style]="toStyle(cardStyle().style)"
 						data-testid="iab-consent-banner-card"
 						[attr.role]="isReopened() || effectiveBlocking() ? null : 'region'"
 						tabindex="-1"
 					>
 						<div
 							[attr.class]="headerStyle().className || null"
-							[attr.style]="toStyle(headerStyle().style)"
+							[style]="toStyle(headerStyle().style)"
 							data-testid="iab-consent-banner-header"
 						>
 							<div [attr.class]="cx(iabStyles.titleRow)">
@@ -361,7 +366,8 @@ const resolveBannerLayout = function resolveBannerLayout(
 								>
 									<svg
 										inth-close-icon
-										style="height: 1rem; width: 1rem"
+										[style.height]="'1rem'"
+										[style.width]="'1rem'"
 										aria-hidden="true"
 									></svg>
 								</button>
@@ -376,6 +382,7 @@ const resolveBannerLayout = function resolveBannerLayout(
 								[attr.id]="ids.panel"
 							>
 								<ng-container #foldingBody />
+								<ng-container [ngTemplateOutlet]="loadErrorTemplate" />
 							</div>
 						} @else {
 							<div
@@ -389,13 +396,14 @@ const resolveBannerLayout = function resolveBannerLayout(
 							>
 								<div [attr.class]="cx(expandStyles.inner)">
 									<ng-container #foldingBody />
+									<ng-container [ngTemplateOutlet]="loadErrorTemplate" />
 								</div>
 							</div>
 						}
 
 						<div
 							[attr.class]="footerStyle().className || null"
-							[attr.style]="toStyle(footerStyle().style)"
+							[style]="toStyle(footerStyle().style)"
 							data-testid="iab-consent-banner-footer"
 						>
 							<!-- Customize comes first, as on the standard banner, with
@@ -474,6 +482,29 @@ const resolveBannerLayout = function resolveBannerLayout(
 			</div>
 		}
 
+		<ng-template #loadErrorTemplate>
+			@if (loadFailed()) {
+				<div
+					[attr.class]="cx(iabStyles.loadingState)"
+					data-testid="iab-folding-panel-error"
+					role="alert"
+				>
+					<span>{{ translations().common.loadError }}</span>
+					<button
+						type="button"
+						[attr.class]="cx(buttonStyles.button)"
+						data-mode="stroke"
+						data-size="small"
+						data-variant="neutral"
+						data-testid="iab-folding-panel-retry"
+						(click)="retryLoad()"
+					>
+						{{ translations().common.retry }}
+					</button>
+				</div>
+			}
+		</ng-template>
+
 		<ng-template #tagTemplate>
 			@if (tag(); as tag) {
 				<a
@@ -508,19 +539,27 @@ export class IABConsentBanner {
 	readonly #phone = injectIABPhoneLayout();
 
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/**
 	 * Skip enter and exit motion. Defaults to the provider's
 	 * `disableAnimation`, which follows `prefers-reduced-motion`.
 	 */
-	readonly disableAnimation = input<boolean | undefined>(undefined);
+	readonly disableAnimation = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/**
 	 * Lock page scrolling while the banner shows. Overrides the provider's
 	 * option; the policy's presentation can still make the banner blocking.
 	 */
-	readonly scrollLock = input<boolean | undefined>(undefined);
+	readonly scrollLock = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Trap focus in the banner. Overrides the provider's option. */
-	readonly trapFocus = input<boolean | undefined>(undefined);
+	readonly trapFocus = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** The button drawn as the primary action on Layer 1. */
 	readonly primaryButton = input<IABBannerButton>('customize');
 	/** Extra class for the banner root. */
@@ -530,7 +569,9 @@ export class IABConsentBanner {
 	/** `inset` floats a Banner or Drawer off viewport edges; `flush` pins it. */
 	readonly edgeStyle = input<ConsentEdgeStyle | undefined>(undefined);
 	/** Block the page until the visitor makes a choice. */
-	readonly blockUntilChoice = input<boolean | undefined>(undefined);
+	readonly blockUntilChoice = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Optional initial tab when expanded. */
 	readonly initialTab = input<IABPreferenceTab | undefined>(undefined);
 
@@ -802,10 +843,14 @@ export class IABConsentBanner {
 
 	readonly #bodyType = signal<Type<IABFoldingBody> | null>(null);
 	readonly #bodyReady = signal(false);
+	/** @internal */
+	protected readonly loadFailed = signal(false);
 	#loading = false;
 	#created: ComponentRef<IABFoldingBody> | undefined;
+	readonly #injector = inject(Injector);
+	readonly #environmentInjector = inject(EnvironmentInjector);
+	readonly #appRef = inject(ApplicationRef);
 	#attachedOutlet: ViewContainerRef | undefined;
-	#surfaceBeforeDialog: ActiveUI = 'none';
 	#settingsOpener: Element | null = null;
 	#wasReopened = false;
 	#pendingPanelFocus: FocusModality | null = null;
@@ -837,8 +882,10 @@ export class IABConsentBanner {
 			return;
 		}
 
-		// Track activeUI transitions directly on the kernel so we record both the
-		// opener element and the replaced surface before Angular unmounts it.
+		inject(DestroyRef).onDestroy(() => this.#detach());
+
+		// Track activeUI transitions directly on the kernel so we record the
+		// opener element before Angular unmounts it.
 		let lastUI: ActiveUI = untracked(this.#consent.activeUI);
 		effect((onCleanup) => {
 			const kernel = this.#consent.kernel();
@@ -848,10 +895,8 @@ export class IABConsentBanner {
 					if (ui === lastUI) {
 						return;
 					}
-					const previous = lastUI;
 					lastUI = ui;
 					if (ui === 'dialog') {
-						this.#surfaceBeforeDialog = previous;
 						this.#selectedTab.set(null);
 						const active = deepActiveElement(this.#document);
 						if (
@@ -880,6 +925,13 @@ export class IABConsentBanner {
 			}
 		});
 
+		// A fold or a close clears a failed load; the next open loads again.
+		effect(() => {
+			if (!(this.shouldShow() && this.expanded())) {
+				this.loadFailed.set(false);
+			}
+		});
+
 		// Load the folding tabs body when expanded or reopened.
 		effect(() => {
 			if (this.shouldShow() && this.expanded()) {
@@ -895,9 +947,7 @@ export class IABConsentBanner {
 			const type = this.#bodyType();
 			const expanded = this.expanded();
 			if (!outlet) {
-				this.#created = undefined;
-				this.#attachedOutlet = undefined;
-				this.#bodyReady.set(false);
+				untracked(() => this.#detach());
 				return;
 			}
 			if (type && expanded && this.#attachedOutlet !== outlet) {
@@ -940,6 +990,7 @@ export class IABConsentBanner {
 			return;
 		}
 		this.#loading = true;
+		this.loadFailed.set(false);
 		const done = this.#pendingTasks.add();
 		try {
 			const type = await this.#loadBody();
@@ -949,15 +1000,10 @@ export class IABConsentBanner {
 				this.#attach(outlet, type);
 			}
 		} catch {
-			if (
-				untracked(this.isReopened) &&
-				untracked(this.#consent.activeUI) === 'dialog'
-			) {
-				this.#consent.setActiveUI(this.#surfaceBeforeDialog);
-			}
-			if (untracked(this.#expandedInBanner)) {
-				this.#expandedInBanner.set(false);
-				this.#selectedTab.set(null);
+			// A failed prefetch says nothing: the visitor has not asked for the
+			// panel yet, and opening it loads again.
+			if (untracked(this.shouldShow) && untracked(this.expanded)) {
+				this.loadFailed.set(true);
 			}
 		} finally {
 			this.#loading = false;
@@ -965,13 +1011,22 @@ export class IABConsentBanner {
 		}
 	}
 
+	/**
+	 * Create the folding body and stamp its markup into the panel.
+	 *
+	 * The body is created on its own, outside the page, and its `content`
+	 * template is rendered at the outlet. The panel then holds the tab bar
+	 * and scroll area directly, as React's does, instead of under an
+	 * `<inth-iab-folding-body>` element.
+	 */
 	#attach(outlet: ViewContainerRef, type: Type<IABFoldingBody>): void {
 		if (this.#attachedOutlet === outlet && this.#created) {
 			return;
 		}
+		this.#detach();
 		outlet.clear();
 		this.#attachedOutlet = outlet;
-		this.#created = outlet.createComponent(type, {
+		const body = createComponent(type, {
 			bindings: [
 				inputBinding('activeTab', this.activeTab),
 				outputBinding<IABPreferenceTab>('activeTabChange', (tab) =>
@@ -980,8 +1035,25 @@ export class IABConsentBanner {
 				inputBinding('noStyle', this.resolvedNoStyle),
 				inputBinding('gutterClass', this.gutterClass),
 			],
+			elementInjector: this.#injector,
+			environmentInjector: this.#environmentInjector,
 		});
+		this.#created = body;
+		this.#appRef.attachView(body.hostView);
+		body.changeDetectorRef.detectChanges();
+		outlet.createEmbeddedView(body.instance.content());
 		this.#bodyReady.set(true);
+	}
+
+	/**
+	 * Destroy the folding body. Its markup in the outlet goes with it; an
+	 * outlet that left the page has already dropped it.
+	 */
+	#detach(): void {
+		this.#created?.destroy();
+		this.#created = undefined;
+		this.#attachedOutlet = undefined;
+		this.#bodyReady.set(false);
 	}
 
 	#followBlocking(): void {
@@ -1143,6 +1215,22 @@ export class IABConsentBanner {
 			);
 		});
 
+		// Customize unmounts when the banner unfolds, which drops focus to
+		// `<body>`. A failed load keeps it in the banner, where Tab reaches Retry.
+		afterRenderEffect(() => {
+			if (!this.loadFailed()) {
+				return;
+			}
+			const active = deepActiveElement(this.#document);
+			if (
+				active === null ||
+				active === this.#document.body ||
+				active === this.#document.documentElement
+			) {
+				this.card()?.nativeElement.focus({ preventScroll: true });
+			}
+		});
+
 		afterRenderEffect(() => {
 			if (!this.expanded() && this.#pendingExpandFocus) {
 				this.#pendingExpandFocus = false;
@@ -1207,6 +1295,11 @@ export class IABConsentBanner {
 		if (untracked(this.#applies)) {
 			void this.#load();
 		}
+	}
+
+	/** @internal */
+	protected retryLoad(): void {
+		void this.#load();
 	}
 
 	/** @internal */

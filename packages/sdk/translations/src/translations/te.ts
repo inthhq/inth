@@ -140,6 +140,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Google ప్రకటన సాంకేతిక ప్రదాతలు',
 				adTechProvidersNotice:
 					'Google, IAB ఫ్రేమ్‌వర్క్ వెలుపల ఈ ప్రకటన సాంకేతిక ప్రదాతలతో కలిసి పనిచేస్తుంది. మీరు ఒక ప్రదాతను ఆన్ చేసి, పరికర నిల్వను మరియు వ్యక్తిగతీకరించిన ప్రకటనలను కూడా అనుమతించినప్పుడు మాత్రమే మీ సమ్మతి ఆ ప్రదాతకు చేరుతుంది.',
+				consentCount: 'సమ్మతి: {count}',
 				consentFor: '{name} కోసం సమ్మతి',
 				customVendorsHeading: 'కస్టమ్ భాగస్వాములు',
 				customVendorsNotice:
@@ -151,6 +152,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'ఈ భాగస్వాములు సమ్మతిని నిర్వహించడానికి పరిశ్రమ ప్రమాణమైన IAB పారదర్శకత మరియు సమ్మతి ఫ్రేమ్‌వర్క్ (TCF)లో నమోదయ్యారు',
 				legitimateInterest: 'చట్టబద్ధ ప్రయోజనం',
+				legitimateInterestCount: 'చట్టబద్ధమైన ప్రయోజనం: {count}',
 				maxAge: 'గరిష్ఠ వ్యవధి (రోజులు): {days}',
 				maxAgeRefreshes: '(పునరుద్ధరించబడుతుంది)',
 				noVendorsFound: '"{searchTerm}" కు సరిపోలే విక్రేతలు ఎవరూ కనుగొనబడలేదు',
@@ -159,12 +161,14 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'భాగస్వాములు',
 				partnerSingular: 'భాగస్వామి',
 				privacyPolicy: 'గోప్యతా విధానం',
+				purposeCount: 'ఉద్దేశ్యాలు: {count}',
 				purposeFallback: 'ఉద్దేశ్యం {id}',
 				purposes: 'ఉద్దేశ్యాలు',
 				requiredNotice: 'సైట్ పనిచేయడానికి అవసరం, నిలిపివేయడం సాధ్యం కాదు',
 				retainedDays: 'నిల్వ ఉంచే వ్యవధి (రోజులు): {days}',
 				retention: 'నిలుపుదల వ్యవధి (రోజులు): {days}',
 				search: 'విక్రేతలను శోధించండి...',
+				showMorePartners: 'మరిన్ని భాగస్వాములను చూపించు',
 				showingCount: 'విక్రేతలు: {filtered}/{total}',
 				specialFeatures: 'ప్రత్యేక ఫీచర్‌లు',
 				specialPurposes: 'ప్రత్యేక ఉద్దేశ్యాలు',

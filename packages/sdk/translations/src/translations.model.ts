@@ -572,8 +572,16 @@ export interface IABPreferenceCenterTranslations {
 		dataCategoryFallback: string;
 		/** Use {count} placeholder for partner count. */
 		partnerCount?: string;
+		/** How many purposes require consent for this vendor. Use {count}. */
+		consentCount?: string;
+		/** How many purposes a stack covers. Use {count} placeholder. */
+		purposeCount?: string;
+		/** How many purposes rely on legitimate interest. Use {count}. */
+		legitimateInterestCount?: string;
 		partnerSingular?: string;
 		partnerPlural?: string;
+		/** Button that loads the next page of vendors. */
+		showMorePartners?: string;
 	};
 	footer: {
 		consentStorage: string;

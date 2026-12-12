@@ -144,7 +144,10 @@
 
 	const openPreferences = function openPreferences(event: MouseEvent) {
 		event.preventDefault();
+		// Open the settings first, so the confirmation does not hand focus
+		// back to its opener on the way out.
 		consent.state.setActiveUI('dialog');
+		close();
 	};
 
 	const handleControlledDismiss = function handleControlledDismiss(

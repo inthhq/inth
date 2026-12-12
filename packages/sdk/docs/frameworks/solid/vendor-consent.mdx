@@ -23,7 +23,7 @@ Pass `vendors` to `InthProvider` in `src/consent.tsx`:
 ```tsx title="src/consent.tsx (partial)"
 import { vendors } from './vendors';
 
-<InthProvider options={{ projectUrl, scripts, vendors }}>
+<InthProvider options={{ scripts, vendors }}>
 ```
 
 `InthProvider` reads `vendors` once, when it is created. A provider given an external `runtime` ignores it, so declare the vendors where you create that runtime.

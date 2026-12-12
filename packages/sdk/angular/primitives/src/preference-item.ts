@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+	booleanAttribute,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -10,7 +11,10 @@ import {
 	model,
 	TemplateRef,
 } from '@angular/core';
-import { ɵresolveNoStyle as resolveNoStyle } from '@inth/angular';
+import {
+	ɵresolveNoStyle as resolveNoStyle,
+	ɵoptionalBooleanAttribute as optionalBooleanAttribute,
+} from '@inth/angular';
 import {
 	getDataDisabled,
 	getPreferenceItemState,
@@ -58,9 +62,11 @@ const variants = preferenceItemVariants();
 })
 export class PreferenceItem {
 	readonly open = model(false);
-	readonly disabled = input(false);
+	readonly disabled = input(false, { transform: booleanAttribute });
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 
 	/** @internal */
 	readonly triggerId = uniqueId('inth-preference-item-trigger');
@@ -276,11 +282,13 @@ export class PreferenceItemContent {
 	/** @internal */
 	protected readonly item = inject(PreferenceItem);
 	/** Render the content while the item has never been opened. */
-	readonly forceMount = input(false);
+	readonly forceMount = input(false, { transform: booleanAttribute });
 	/**
 	 * Drop the stock classes. Defaults to the item's `noStyle`.
 	 */
-	readonly noStyle = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	/** Extra class for the inner wrapper. */
 	readonly innerClassName = input<string | undefined>(undefined);
 	/**

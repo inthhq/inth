@@ -144,6 +144,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'רעקלאַמע־טעכנאָלאָגיע פֿירמעס פֿון Google',
 				adTechProvidersNotice:
 					'Google אַרבעט מיט די דאָזיקע רעקלאַמע־טעכנאָלאָגיע פֿירמעס אױסערן ראַם פֿון IAB. אײַער הסכּמה דערגרײכט אַ פֿירמע נאָר אױב איר שאַלט זי אײַן, און דערלױבט אױך אױפֿהיטן אױף אײַער מכשיר און רעקלאַמעס צוגעפּאַסט פֿאַר אײַך.',
+				consentCount: '{count} מיט צושטימונג',
 				consentFor: 'הסכּמה פֿאַר {name}',
 				customVendorsHeading: 'אײגענע שותּפֿים',
 				customVendorsNotice:
@@ -155,6 +156,7 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'די דאָזיקע שותּפֿים זײַנען רעגיסטרירט בײַם IAB ראַם פֿאַר דורכזיכטיקײט און הסכּמה (TCF), אַן אינדוסטריע־סטאַנדאַרט פֿאַר פֿירן הסכּמה',
 				legitimateInterest: 'לעגיטימער אינטערעס',
+				legitimateInterestCount: 'לעגיטימער אינטערעס: {count}',
 				maxAge: 'מאַקסימאַלע דױער אין טעג: {days}',
 				maxAgeRefreshes: '(באַנײַט זיך)',
 				noVendorsFound:
@@ -164,6 +166,7 @@ export const translations: CompleteTranslations = {
 				partnerPlural: 'שותּפֿים',
 				partnerSingular: 'שותּף',
 				privacyPolicy: 'פּריװאַטקײט־כּללים',
+				purposeCount: 'צװעקן: {count}',
 				purposeFallback: 'צװעק {id}',
 				purposes: 'צװעקן',
 				requiredNotice:
@@ -171,6 +174,7 @@ export const translations: CompleteTranslations = {
 				retainedDays: 'אױפֿגעהיט פֿאַר אַ צאָל טעג: {days}',
 				retention: 'אױפֿהיט־צײַט אין טעג: {days}',
 				search: 'זוכן פֿירמעס...',
+				showMorePartners: 'װײַזן מער שותּפֿים',
 				showingCount: '{filtered} פֿון {total} פֿירמעס',
 				specialFeatures: 'ספּעציעלע אײגנשאַפֿטן',
 				specialPurposes: 'ספּעציעלע צװעקן',

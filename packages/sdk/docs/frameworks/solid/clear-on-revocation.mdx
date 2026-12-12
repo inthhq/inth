@@ -19,7 +19,7 @@ Pass `clearOnRevocation` to `InthProvider` in `src/consent.tsx`:
 ```tsx title="src/consent.tsx (partial)"
 import { clearOnRevocation } from './clear-on-revocation';
 
-<InthProvider options={{ projectUrl, scripts, clearOnRevocation }}>
+<InthProvider options={{ scripts, clearOnRevocation }}>
 ```
 
 `InthProvider` reads `clearOnRevocation` once, when it is created. A provider given an external `runtime` ignores it, so set it where you create that runtime.

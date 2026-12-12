@@ -1,3 +1,9 @@
+## @inth/angular@1.0.7
+
+### Join the web SDK release group
+
+Use standalone components and signals in Angular 20, 21 or 22. Run `ng add @inth/angular` to register the provider and add a banner.
+
 ## @inth/angular@1.0.0
 
 ### Inth consent SDK 1.0

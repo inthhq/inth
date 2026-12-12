@@ -22,6 +22,7 @@ import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { claimOptOutConfirmationHost } from '@inth/sdk/surface-actions';
 
 import { ConsentManager } from '../core/consent-manager';
+import { optionalBooleanAttribute } from '../core/optional-boolean';
 import type { OptOutConfirmationPanel } from './opt-out-confirmation-panel';
 
 /**
@@ -65,13 +66,17 @@ export class OptOutConfirmation {
 	readonly #loadPanel = inject(OPT_OUT_CONFIRMATION_PANEL);
 	readonly #pendingTasks = inject(PendingTasks);
 
-	readonly open = input<boolean | undefined>(undefined);
+	readonly open = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	readonly openChange = output<boolean>();
-	readonly noStyle = input<boolean | undefined>(undefined);
-	readonly disableAnimation = input<boolean | undefined>(undefined);
+	readonly noStyle = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
+	readonly disableAnimation = input<boolean | undefined, unknown>(undefined, {
+		transform: optionalBooleanAttribute,
+	});
 	readonly rootClass = input<string | undefined>(undefined);
-	/** @internal */
-	readonly embedded = input(false);
 
 	private readonly body = viewChild('body', { read: ViewContainerRef });
 	readonly #panelType = signal<Type<OptOutConfirmationPanel> | null>(null);
@@ -79,10 +84,7 @@ export class OptOutConfirmation {
 	#panel: ComponentRef<OptOutConfirmationPanel> | undefined;
 
 	readonly #needed = computed(
-		() =>
-			this.open() === true ||
-			(this.#consent.optOutConfirmationOpen() &&
-				(!this.embedded() || !this.#consent.ɵhasStandaloneOptOutConfirmation()))
+		() => this.open() === true || this.#consent.optOutConfirmationOpen()
 	);
 
 	async #load(): Promise<void> {
@@ -117,7 +119,6 @@ export class OptOutConfirmation {
 				inputBinding('noStyle', this.noStyle),
 				inputBinding('disableAnimation', this.disableAnimation),
 				inputBinding('rootClass', this.rootClass),
-				inputBinding('embedded', this.embedded),
 			],
 		});
 	}
@@ -127,9 +128,6 @@ export class OptOutConfirmation {
 			return;
 		}
 		effect((onCleanup) => {
-			if (this.embedded()) {
-				return;
-			}
 			const kernel = this.#consent.kernel();
 			onCleanup(
 				claimOptOutConfirmationHost(kernel, Symbol('OptOutConfirmation'))
