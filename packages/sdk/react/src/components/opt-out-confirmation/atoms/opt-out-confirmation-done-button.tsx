@@ -13,6 +13,8 @@ import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 
+import { useOptOutConfirmationClose } from './close-context';
+
 export interface OptOutConfirmationDoneButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 	asChild?: boolean;
 	noStyle?: boolean;
@@ -27,6 +29,7 @@ const OptOutConfirmationDoneButton = createForwardRef<
 		ref
 	) => {
 		const kernel = useKernel();
+		const rootClose = useOptOutConfirmationClose();
 		const translations = useTranslations();
 		const optOutCopy = resolveOptOutCopy(translations);
 		const { components } = useUIConfig();
@@ -50,7 +53,12 @@ const OptOutConfirmationDoneButton = createForwardRef<
 		);
 		const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
 			onClick?.(event);
-			if (!event.defaultPrevented) {
+			if (event.defaultPrevented) {
+				return;
+			}
+			if (rootClose) {
+				rootClose();
+			} else {
 				closeOptOutConfirmation(kernel);
 			}
 		};

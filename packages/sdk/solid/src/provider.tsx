@@ -37,14 +37,18 @@ export type InthProviderMode = SolidConsentMode | HostedMode | ConsentTesting;
 /** Options for a provider that builds and owns its runtime. */
 export interface InthProviderOptions extends InthProviderConfig {
 	/**
-	 * Backend URL, such as `import.meta.env.VITE_INTH_PROJECT_URL`. Required
-	 * unless `mode` or `runtime` supplies the backend.
+	 * Backend URL. Defaults to the one `consentManifest()` from
+	 * `@inth/solid/vite` read from `VITE_INTH_PROJECT_URL` during the build.
+	 * Required when the app builds without that plugin, unless `mode` or
+	 * `runtime` supplies the backend.
 	 */
 	projectUrl?: string;
 	/**
 	 * How the visitor's policy is resolved.
 	 *
-	 * - Omitted, or `hosted()`: ask `${projectUrl}/v1/consent/init`.
+	 * - Omitted, or `hosted()`: ask `${projectUrl}/v1/consent/init`. In a
+	 *   build with `consentManifest()`, the page's inline script has already
+	 *   sent that request, and the provider uses its answer.
 	 * - `manifest()`: resolve from the backend's consent manifest and
 	 *   `/v1/consent/wording`, falling back to `/v1/consent/init`.
 	 * - `testing()` from `@inth/solid/testing`: resolve default policies in

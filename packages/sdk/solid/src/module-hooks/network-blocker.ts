@@ -71,12 +71,12 @@ export const useNetworkBlocker = function useNetworkBlocker(
 			live.blocker?.updateRules(next);
 		},
 	};
-	if (isServer) {
-		return handle;
-	}
+	// The memos and effects below are created on the server too, where the
+	// effects never run, so the owners after them get the same hydration ids
+	// on both sides.
 
 	// Before any child renders, so a request a child sends as it mounts waits.
-	if (initial.enabled !== false) {
+	if (!isServer && initial.enabled !== false) {
 		live.early = holdNetworkRequests(initial.rules);
 	}
 	onCleanup(() => live.early?.block());

@@ -23,7 +23,7 @@ import { OptOutConfirmationRoot } from './atoms/root';
 export interface OptOutConfirmationProps {
 	/** Control the open state. Defaults to the opt-out confirmation state. */
 	open?: boolean;
-	/** Called when the confirmation view closes (Done or Escape). */
+	/** Called when Done, Escape or the preferences link requests a close. */
 	onClose?: () => void;
 	/** Disables all animations when true. */
 	disableAnimation?: boolean;

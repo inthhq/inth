@@ -1,6 +1,7 @@
 # @inth/angular: Angular cookie banner and cookie consent components
 
 <p>
+<a href="https://www.npmjs.com/package/@inth/angular"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/%40inth%2Fangular.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/npm/%40inth%2Fangular.svg?variant=outline&mode=light" alt="Latest NPM Version"></picture></a>
 <a href="https://github.com/inthhq/inth"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&mode=light" alt="Stars"></picture></a>
 <a href="https://github.com/inthhq/inth/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&mode=light" alt="License"></picture></a>
 <a href="https://inth.com/discord"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/discord/1312171102268690493.svg?variant=outline&mode=light" alt="Discord"></picture></a>
@@ -25,7 +26,17 @@ Angular cookie banner and preference center for Angular 20, 21, and 22, with con
 - Node.js 20.19 or later
 - An [Inth project](https://inth.com), or `testing()` for development and tests
 
-## Installation
+## Quick start
+
+Run the Inth CLI in your app directory:
+
+```bash
+npx @inth/cli init
+```
+
+It selects or creates an Inth project, or starts a temporary 72-hour sandbox if you are not signed in. Then it starts an installed coding agent, such as Claude Code or Codex, with a prompt that sets up Inth in your app. With no agent installed, it prints the prompt for you to paste. Before production builds, claim a sandbox with `npx @inth/cli login`.
+
+## Manual installation
 
 Run `ng add` at the root of your Angular workspace. It installs the package, adds `provideInth()` to your root providers, and adds `<inth-consent-banner />` to your root component:
 
@@ -69,7 +80,7 @@ export const appConfig: ApplicationConfig = {
 
 ## Store consent records on Inth
 
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fangular) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Run `npx @inth/cli init` to connect a project or start a temporary 72-hour sandbox without signing up, then claim it with `npx @inth/cli login` before production builds. Set the project URL from your Inth dashboard as `projectUrl`.
+[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fangular) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Set the project URL from your Inth dashboard as `projectUrl`.
 
 For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
 

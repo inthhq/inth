@@ -336,12 +336,6 @@
 			var(--_consent-line, var(--inth-border));
 	}
 
-	/* A lone action (the expanded notice's OK) sits where OK and Customize
-	   sat (PERM-11). */
-	.footer > :only-child {
-		margin-inline-start: auto;
-	}
-
 	/* Reject and Accept: one track each, so they are always the same size
 	   (EU-01). The pair keeps its own width, so the room left on the row
 	   opens between it and the action beside it: Customize at one end, the
@@ -359,8 +353,9 @@
 		max-width: 100%;
 	}
 
-	/* The pair stays at the far end from the action before it, on one row
-	   and after it wraps onto its own. */
+	/* Keep the pair at the far end even when it wraps. A lone action
+	   (the expanded notice's OK) stays there too (PERM-11). */
+	.footer > :only-child,
 	.footer > * + .actionGroup {
 		margin-inline-start: auto;
 	}
@@ -604,11 +599,8 @@
 			padding: var(--inth-space-md) var(--_consent-pad, var(--inth-space-md));
 		}
 
-		.footer > :only-child {
-			margin-inline-start: 0;
-		}
-
 		/* The pair fills its row, half each for Reject and Accept. */
+		.footer > :only-child,
 		.footer > * + .actionGroup {
 			margin-inline-start: 0;
 		}

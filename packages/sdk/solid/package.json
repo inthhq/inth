@@ -1,7 +1,6 @@
 {
 	"name": "@inth/solid",
-	"version": "1.0.0",
-	"private": true,
+	"version": "1.0.7",
 	"description": "Solid 2 cookie consent banner and preference center for Inth, with accessor hooks, headless primitives, and consent-gated scripts.",
 	"keywords": [
 		"banner",
@@ -44,7 +43,10 @@
 		"AGENTS.md",
 		"SKILL.md",
 		"!**/__tests__/**",
-		"!**/*.test.*"
+		"!**/__mocks__/**",
+		"!**/*.test.*",
+		"!**/*.spec.*",
+		"!**/*.stories.*"
 	],
 	"type": "module",
 	"sideEffects": [
@@ -58,6 +60,11 @@
 			"solid": "./dist/source/index.js",
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
+		},
+		"./server": {
+			"types": "./dist/source/server.d.ts",
+			"import": "./dist/server.js",
+			"default": "./dist/server.js"
 		},
 		"./testing": {
 			"types": "./dist/source/testing.d.ts",
@@ -95,6 +102,12 @@
 			"import": "./dist/preferences.js",
 			"default": "./dist/preferences.js"
 		},
+		"./consent-banner-trigger": {
+			"types": "./dist/source/panel-trigger.d.ts",
+			"solid": "./dist/source/panel-trigger.js",
+			"import": "./dist/panel-trigger.js",
+			"default": "./dist/panel-trigger.js"
+		},
 		"./panel-trigger": {
 			"types": "./dist/source/panel-trigger.d.ts",
 			"solid": "./dist/source/panel-trigger.js",
@@ -107,7 +120,21 @@
 			"import": "./dist/privacy-choices-link.js",
 			"default": "./dist/privacy-choices-link.js"
 		},
+		"./devtools": {
+			"types": "./dist/source/devtools.d.ts",
+			"solid": "./dist/source/devtools.js",
+			"import": "./dist/devtools.js",
+			"default": "./dist/devtools.js"
+		},
+		"./vite": {
+			"types": "./dist/source/vite.d.ts",
+			"import": "./dist/vite.js",
+			"default": "./dist/vite.js"
+		},
 		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"access": "public"
 	},
 	"scripts": {
 		"build": "vp build && tsrs -p tsconfig.build.json",
@@ -115,6 +142,7 @@
 		"check-types": "tsrs --noEmit",
 		"fmt": "vp fmt -c ../../../oxfmt.sdk.config.ts .",
 		"lint": "vp lint -c ../../../oxlint.sdk.config.ts ./src",
+		"prepack": "pnpm run build:docs && bun ../../../scripts/verify-package-artifacts.ts",
 		"test": "vp test run",
 		"test:watch": "vp test"
 	},

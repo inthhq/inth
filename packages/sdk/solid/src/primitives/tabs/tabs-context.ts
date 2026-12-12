@@ -30,3 +30,20 @@ export const useTabsContext = function useTabsContext(): TabsContextValue {
 	}
 	return context;
 };
+
+/**
+ * The orientation of the nearest `TabsList`: its own, else the root's.
+ * `null` outside a list.
+ */
+export const TabsListOrientationContext =
+	createContext<Accessor<TabsOrientation> | null>(null);
+
+/**
+ * The orientation the arrow keys follow: the nearest list's, else the
+ * root's. It matches the `aria-orientation` the list renders.
+ */
+export const useTabsOrientation = function useTabsOrientation(
+	root: TabsContextValue
+): Accessor<TabsOrientation> {
+	return useContext(TabsListOrientationContext) ?? root.orientation;
+};

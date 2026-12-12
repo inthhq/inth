@@ -594,11 +594,12 @@ export const runPack = function runPack(
 /**
  * Packages whose builders ship declarations inside dist/ by design, with no
  * dist-types/ directory: svelte-package, unbuild (Vue), nuxt-module-build
- * and ng-packagr (Angular Package Format, `dist/types/`).
+ * Solid (preserved JSX under `dist/source/`) and ng-packagr (`dist/types/`).
  */
 const DECLARATIONS_IN_DIST = new Set([
 	'@inth/angular',
 	'@inth/nuxt',
+	'@inth/solid',
 	'@inth/svelte',
 	'@inth/vue',
 ]);

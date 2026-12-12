@@ -1,0 +1,84 @@
+---
+title: DevTools
+description: Inspect consent state, the matched policy, location, scripts, and events in a Solid 2 app during development with ConsentDevTools.
+group: frameworks
+---
+
+Mount `ConsentDevTools` in development to inspect live consent state, the matched policy, script status, and events. A production build leaves it out.
+
+## Load DevTools only in development
+
+Create `src/consent-dev-tools.tsx`. It loads `@inth/solid/devtools` with `lazy()` behind `import.meta.env.DEV`:
+
+<include src="../../../shared/examples/solid/components-dev-tools.mdx" />
+
+`import.meta.env.DEV` is `false` in a production build, so Vite drops the import and the panel. A static import can ship DevTools to visitors even when the component never renders.
+
+Keep the `Loading` boundary. Without one, Solid holds the app's first render until the DevTools code has loaded.
+
+Render the component inside `InthProvider`, next to the banner from the [quickstart](/docs/frameworks/solid/quickstart):
+
+{/* example: fragment */}
+
+```tsx title="src/consent.tsx"
+import { ConsentDevTools } from './consent-dev-tools';
+
+// Inside the InthProvider from your quickstart, next to ConsentBanner:
+<ConsentDevTools />;
+```
+
+Outside `InthProvider` it throws `inth: no kernel in context. Wrap your app with <InthProvider options={...}> from @inth/solid.`
+
+## What ConsentDevTools renders
+
+`ConsentDevTools` renders nothing where you place it. It adds a launcher button and a panel to `document.body`, inside a shadow root, and removes them when the component is disposed.
+
+| Panel | What it shows |
+| --- | --- |
+| Consents | Category permissions, with save, accept all, and reject actions. |
+| Scripts | Registered `scripts`, their loading status, and scripts and iframes in the page. |
+| Location | Resolved country and region, with overrides to test another place. |
+| Policy | Resolved policy and presentation settings. |
+| IAB | Vendors, purposes, and the TC String under an IAB policy. |
+| Events | Timeline of consent changes and script events. |
+| Actions | Show the banner, open preferences, hide the consent UI, clear stored records, or resolve the policy again. |
+
+Accept and reject in Consents apply only to the categories the policy covers, filtered by `consentCategories`. Necessary stays on.
+
+`DevTools` and `InthDevTools` are other names for the same component. It is also the entry's default export, which is what `lazy()` loads.
+
+## Open DevTools from the consent trigger
+
+While [`ConsentBannerTrigger`](/docs/frameworks/solid/components/consent-banner-trigger) or `ConsentBannerTriggerToolbar` is visible, the trigger shows a DevTools button and DevTools hides its own launcher, so one control sits in the corner. The panel opens beside the trigger and follows it when you drag it to another corner.
+
+When the trigger hides, such as while `showWhen="after-consent"` waits for a choice, the launcher comes back at `position`. A trigger composed from `ConsentBannerTrigger.Root` keeps its own markup, and DevTools keeps its launcher.
+
+## Claim an unclaimed sandbox
+
+When your project URL points to an unclaimed sandbox from `npx @inth/cli init`, the panel shows `Unclaimed sandbox · expires in ...` and a **Claim project** button that copies `npx inth login`. After the sandbox expires, the strip reads `Sandbox expired` and the button copies `npx inth init`. Run the commands as `npx @inth/cli login` and `npx @inth/cli init` when `@inth/cli` is not installed globally.
+
+## Props
+
+| Prop | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `position` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | `'bottom-right'` | Corner for the launcher button. |
+| `defaultOpen` | `boolean` | `false` | Opens the panel on load. |
+| `defaultTab` | `'consents' \| 'scripts' \| 'location' \| 'policy' \| 'iab' \| 'events' \| 'actions'` | `'consents'` | Panel shown first. |
+| `maxEvents` | `number` | `100` | Maximum events kept in the Events panel. |
+| `getConsentCategories` | `() => readonly AllConsentNames[]` | The categories the provider shows | Narrows the categories Consents acts on. It cannot add a category the policy leaves out. |
+| `getPresentation` | `() => ConsentPresentation \| undefined` | Your `presentation` option | Presentation the Policy panel resolves. |
+| `clearRecords` | `() => void` | Clears stored consent records | Runs when you clear records from the Actions panel. |
+| `shadow` | `boolean` | `true` | Mounts inside a shadow root with its own styles. `false` mounts in the light DOM and adds the styles to `<head>`. |
+| `disabled` | `boolean` | `false` | Keeps the panel from mounting, and removes a mounted one. |
+
+A change to `position`, `defaultOpen`, `defaultTab`, `maxEvents`, or `shadow`, or to the categories `getConsentCategories` returns, recreates the panel and clears its event history. A new `getPresentation` or `clearRecords` function takes effect without that.
+
+## Verify
+
+Run `vite` and click the DevTools launcher in the corner. Open the Policy panel and check the matched policy. Then run `vite build` and `vite preview`, and confirm the launcher is gone.
+
+## Next steps
+
+- [Troubleshooting](/docs/frameworks/solid/troubleshooting): find out why a banner is missing.
+- [Testing](/docs/frameworks/solid/testing): render the banner in component tests with no backend.
+- [Verify consent](/docs/guides/verify-consent): run the release checklist.
