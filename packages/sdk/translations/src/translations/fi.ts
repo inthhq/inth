@@ -143,6 +143,7 @@ export const translations: CompleteTranslations = {
 				adTechProvidersHeading: 'Googlen mainosteknologian tarjoajat',
 				adTechProvidersNotice:
 					'Google tekee yhteistyötä näiden mainosteknologian tarjoajien kanssa IAB-kehyksen ulkopuolella. Suostumuksesi välittyy tarjoajalle vain, jos otat sen käyttöön ja sallit myös tietojen tallentamisen laitteellesi ja yksilöidyn mainonnan.',
+				consentCount: '{count} suostumuksen perusteella',
 				consentFor: 'Suostumus: {name}',
 				customVendorsHeading: 'Mukautetut kumppanit',
 				customVendorsNotice:
@@ -154,17 +155,23 @@ export const translations: CompleteTranslations = {
 				iabVendorsNotice:
 					'Nämä kumppanit on rekisteröity IAB Transparency & Consent Framework (TCF) -järjestelmään, joka on alan standardi suostumusten hallintaan',
 				legitimateInterest: 'Oikeutettu etu',
+				legitimateInterestCount: '{count} oikeutetun edun perusteella',
 				maxAge: 'Enimmäisikä: {days} pv',
 				noVendorsFound:
 					'Hakua ”{searchTerm}” vastaavia kumppaneita ei löytynyt',
 				nonCookieAccess: 'Muu kuin evästepohjainen käyttö',
+				partnerPlural: 'kumppania',
+				partnerSingular: 'kumppani',
 				privacyPolicy: 'Tietosuojakäytäntö',
+				purposeCount: '{count} käyttötarkoitusta',
 				purposeFallback: 'Tarkoitus {id}',
 				purposes: 'Tarkoitukset',
 				requiredNotice:
 					'Vaaditaan sivuston toiminnallisuuden vuoksi, ei voi poistaa käytöstä',
+				retainedDays: 'Säilytys: {days} pv',
 				retention: 'Säilytys: {days} pv',
 				search: 'Hae kumppaneita...',
+				showMorePartners: 'Näytä lisää kumppaneita',
 				showingCount: '{filtered}/{total} kumppania',
 				specialFeatures: 'Erikoisominaisuudet',
 				specialPurposes: 'Erityistarkoitukset',

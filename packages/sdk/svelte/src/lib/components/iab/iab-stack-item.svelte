@@ -67,7 +67,10 @@
 			<span class={cx(noStyle, iabStyles.rowMeta)}>
 				<span class={cx(noStyle, iabStyles.rowTitle)}>{stack.name}</span>
 				<span class={cx(noStyle, iabStyles.rowSub)}
-					>{stack.purposes.length} purposes · {partnerCount}
+					>{iabT.preferenceCenter.vendorList.purposeCount.replace(
+						'{count}',
+						String(stack.purposes.length)
+					)} · {partnerCount}
 					{partnerCount === 1
 						? iabT.preferenceCenter.vendorList.partnerSingular
 						: iabT.preferenceCenter.vendorList.partnerPlural}</span

@@ -21,7 +21,7 @@ import { OptOutConfirmationRoot } from './root';
 export interface OptOutConfirmationProps {
 	/** Whether it shows. Defaults to the opt-out confirmation state. */
 	open?: boolean;
-	/** Called when the confirmation closes: Done or Escape. */
+	/** Called when Done, Escape or the preferences link requests a close. */
 	onClose?: () => void;
 	/** Turn the entrance animation off. */
 	disableAnimation?: boolean;

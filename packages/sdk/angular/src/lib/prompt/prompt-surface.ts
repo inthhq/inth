@@ -28,6 +28,7 @@ import {
 	viewChild,
 } from '@angular/core';
 import type { ResolvedConsentLayout } from '@inth/sdk/engine';
+import { isStaticBannerShownInDom } from '@inth/sdk/runtime/deferred-boot';
 import { announcementText } from '@inth/sdk/surface-state';
 import {
 	attachLiveRegion,
@@ -97,6 +98,7 @@ import {
 } from '../shared/inline-legal-links';
 import type { LegalLinkSelection } from '../shared/inline-legal-links';
 import { SessionBinding } from '../shared/session-binding';
+import { removeStaticBanner } from '../shared/static-banner-handoff';
 import type { ContainerModule, PromptSurfaceOptions } from './prompt-loaders';
 import { PromptOptionsPanel } from './prompt-options-panel';
 
@@ -150,7 +152,7 @@ type Phase = 'hidden' | 'shown';
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [
 		BrandMarkIcon,
 		ChoiceButton,
@@ -173,7 +175,7 @@ type Phase = 'hidden' | 'shown';
 			<div
 				#root
 				[attr.class]="rootPart().className"
-				[attr.style]="rootPart().style"
+				[style]="rootPart().style"
 				[attr.data-prompt]="prompt()"
 				[attr.data-container]="sessionPlacement()"
 				[attr.data-placement]="layout().placement"
@@ -201,7 +203,7 @@ type Phase = 'hidden' | 'shown';
 						[attr.class]="
 							part('consentBannerOverlay', surfaceStyles.scrim).className
 						"
-						[attr.style]="part('consentBannerOverlay').style"
+						[style]="part('consentBannerOverlay').style"
 						aria-hidden="true"
 						data-testid="consent-banner-overlay"
 					></div>
@@ -225,7 +227,7 @@ type Phase = 'hidden' | 'shown';
 								containerStyles().card
 							).className
 						"
-						[attr.style]="part('consentBannerCard').style"
+						[style]="part('consentBannerCard').style"
 						[attr.role]="layout().blocking ? null : 'region'"
 						[attr.aria-labelledby]="layout().blocking ? null : ids.title"
 						tabindex="-1"
@@ -237,7 +239,7 @@ type Phase = 'hidden' | 'shown';
 									part('consentBannerTitle', surfaceStyles.visuallyHidden)
 										.className
 								"
-								[attr.style]="part('consentBannerTitle').style"
+								[style]="part('consentBannerTitle').style"
 								[attr.id]="ids.title"
 								[attr.lang]="titleText().lang"
 								[attr.dir]="titleText().dir"
@@ -251,7 +253,7 @@ type Phase = 'hidden' | 'shown';
 										part('consentBannerDescription', containerStyles().text)
 											.className
 									"
-									[attr.style]="part('consentBannerDescription').style"
+									[style]="part('consentBannerDescription').style"
 									[attr.lang]="bodyText().lang"
 									[attr.dir]="bodyText().dir"
 									[attr.data-inth-carrier]="
@@ -279,7 +281,7 @@ type Phase = 'hidden' | 'shown';
 										part('consentBannerFooter', containerStyles().actions)
 											.className
 									"
-									[attr.style]="part('consentBannerFooter').style"
+									[style]="part('consentBannerFooter').style"
 									data-testid="consent-banner-footer"
 								>
 									<ng-container
@@ -308,14 +310,14 @@ type Phase = 'hidden' | 'shown';
 										containerStyles().head
 									).className
 								"
-								[attr.style]="part('consentBannerHeader').style"
+								[style]="part('consentBannerHeader').style"
 								data-testid="consent-banner-header"
 							>
 								<h2
 									[attr.class]="
 										part('consentBannerTitle', surfaceStyles.title).className
 									"
-									[attr.style]="part('consentBannerTitle').style"
+									[style]="part('consentBannerTitle').style"
 									[attr.id]="ids.title"
 									[attr.lang]="titleText().lang"
 									[attr.dir]="titleText().dir"
@@ -328,7 +330,7 @@ type Phase = 'hidden' | 'shown';
 										part('consentBannerDescription', surfaceStyles.description)
 											.className
 									"
-									[attr.style]="part('consentBannerDescription').style"
+									[style]="part('consentBannerDescription').style"
 									[attr.lang]="bodyText().lang"
 									[attr.dir]="bodyText().dir"
 									[attr.data-inth-carrier]="
@@ -368,7 +370,7 @@ type Phase = 'hidden' | 'shown';
 										part('consentBannerExpand', containerStyles().body)
 											.className
 									"
-									[attr.style]="part('consentBannerExpand').style"
+									[style]="part('consentBannerExpand').style"
 									data-testid="consent-banner-expand-panel"
 								>
 									<ng-container [ngTemplateOutlet]="scrollTemplate" />
@@ -378,7 +380,7 @@ type Phase = 'hidden' | 'shown';
 									[attr.class]="
 										part('consentBannerExpand', expandStyles.panel).className
 									"
-									[attr.style]="part('consentBannerExpand').style"
+									[style]="part('consentBannerExpand').style"
 									[attr.id]="ids.panel"
 									[attr.data-open]="bool(expanded())"
 									[attr.inert]="expanded() ? null : ''"
@@ -398,7 +400,7 @@ type Phase = 'hidden' | 'shown';
 										containerStyles().footer
 									).className
 								"
-								[attr.style]="part('consentBannerFooter').style"
+								[style]="part('consentBannerFooter').style"
 								data-testid="consent-banner-footer"
 							>
 								@if (showDoneFooter()) {
@@ -526,7 +528,7 @@ type Phase = 'hidden' | 'shown';
 					[attr.class]="
 						part('consentBannerRightLink', surfaceStyles.rightLink).className
 					"
-					[attr.style]="part('consentBannerRightLink').style"
+					[style]="part('consentBannerRightLink').style"
 					[attr.aria-expanded]="bool(expanded())"
 					[attr.aria-controls]="inBar ? null : ids.panel"
 					data-action="customize"
@@ -683,7 +685,7 @@ type Phase = 'hidden' | 'shown';
 								).className
 							)
 						"
-						[attr.style]="part('consentBannerFooterSubGroup').style"
+						[style]="part('consentBannerFooterSubGroup').style"
 						data-testid="consent-banner-footer-sub-group"
 					>
 						@for (action of group; track action) {
@@ -864,7 +866,11 @@ export class PromptSurface {
 			if (!wantsShow || previous === undefined) {
 				return false;
 			}
-			return previous.source ? previous.value : isLateEntry();
+			// One that takes the place of the static banner a build put in
+			// `index.html` is already on screen: it appears at once.
+			return previous.source
+				? previous.value
+				: isLateEntry() && !isStaticBannerShownInDom();
 		},
 		source: () => this.#wantsShow(),
 	});
@@ -1180,6 +1186,14 @@ export class PromptSurface {
 		});
 		if (isPlatformBrowser(inject(PLATFORM_ID))) {
 			this.#replayEarlyTaps();
+			// The static banner `@inth/angular/first-paint` put in `index.html`
+			// leaves in the frame this banner first renders in, so the page
+			// never shows both or neither.
+			afterRenderEffect(() => {
+				if (this.phase() === 'shown') {
+					untracked(removeStaticBanner);
+				}
+			});
 		}
 		this.#followBlocking();
 		this.#followCommit();

@@ -29,7 +29,7 @@ import { slotPart } from './part-class-names.model';
 		'[attr.class]': 'part().className',
 		'[attr.data-size]': 'size() === "small" ? "small" : null',
 		'[attr.data-state]': 'checked() ? "checked" : "unchecked"',
-		'[attr.style]': 'part().style',
+		'[style]': 'part().style',
 		role: 'switch',
 		type: 'button',
 	},

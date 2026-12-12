@@ -40,6 +40,7 @@ export {
 } from './headless/iab-dialog-display.model';
 export {
 	formatVendorMaxAge,
+	formatVendorSubtitle,
 	mapCustomVendor,
 	mapGvlVendor,
 	type ProcessedFeature,
@@ -50,6 +51,7 @@ export {
 	type ProcessedVendor,
 	processGVLForDialog,
 	type VendorMaxAgeCopy,
+	type VendorSubtitleCopy,
 } from './headless/dialog-data.model';
 export {
 	type IABVendorUrls,

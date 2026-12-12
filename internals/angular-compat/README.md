@@ -1,10 +1,11 @@
 # Angular compatibility apps
 
-Angular CLI apps that pin the oldest Angular `@inth/angular` supports. `@inth/angular` is built with Angular 22 and ships partial compilation output (the Angular Package Format), which the app's own Angular linker turns into code at build time. An API added after the floor fails at the user's build, not ours, and so does partial output the floor's linker cannot read.
+Angular CLI apps that exercise the Angular versions below the one used to build `@inth/angular`. `@inth/angular` is built with Angular 22 and ships partial compilation output (the Angular Package Format), which the app's own Angular linker turns into code at build time. An API added after the floor fails at the user's build, not ours, and so does partial output the floor's linker cannot read.
 
-| Workspace | Angular | Angular CLI | Why this floor |
+| Workspace | Angular | Angular CLI | Coverage |
 | --- | --- | --- | --- |
 | `angular-20` | 20.0.7 | 20.0.6 | `REQUEST` and `provideZonelessChangeDetection()` are in `@angular/core` from Angular 20, and the stable signal APIs the package uses (`linkedSignal`, `afterRenderEffect`, signal queries) are stable from 20 |
+| `angular-21` | 21.2.26 | 21.2.32 | Zone.js and incremental hydration. Clicking the server-rendered preferences link hydrates it and opens settings. |
 
 Each app is a starter smoke target in `internals/fixtures/acceptance/src/starter-targets.ts`, so CI builds it for production whenever `@inth/angular` or its dependencies change, then checks the server-rendered banner, Accept across a reload, and the preference dialog:
 

@@ -11,7 +11,7 @@
 	],
 	"prerequisites": [
 		"Solid 2 (`solid-js` 2 and `@solidjs/web` 2) built with Vite",
-		"Node.js 20.19 or later",
+		"Node.js 22.12 or later",
 		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],
 	"manualInstallation": [
@@ -22,8 +22,9 @@
 	],
 	"usage": [
 		"Set `VITE_INTH_PROJECT_URL` to your Inth project URL in `.env.local`",
+		"Add `consentManifest()` from `@inth/solid/vite` next to `solid()` in `vite.config.ts`",
 		"Wrap your app in `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink`",
-		"```tsx\n// src/consent.tsx\nimport { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/solid';\nimport type { JSX } from '@solidjs/web';\n\nexport const Consent = (props: { children: JSX.Element }) => (\n  <InthProvider options={{ projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string }}>\n    {props.children}\n    <ConsentBanner />\n    <footer>\n      <PrivacyChoicesLink />\n    </footer>\n  </InthProvider>\n);\n```",
+		"```tsx\n// src/consent.tsx\nimport { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/solid';\nimport type { JSX } from '@solidjs/web';\n\nexport const Consent = (props: { children: JSX.Element }) => (\n  <InthProvider options={{}}>\n    {props.children}\n    <ConsentBanner />\n    <footer>\n      <PrivacyChoicesLink />\n    </footer>\n  </InthProvider>\n);\n```",
 		"For the full setup, see the [Solid quickstart](https://inth.com/docs/sdk/solid/quickstart)"
 	],
 	"docsLink": "https://inth.com/docs/sdk/solid/quickstart",

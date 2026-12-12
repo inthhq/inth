@@ -48,21 +48,21 @@ import { cx, slotPart } from '../parts/part-class-names.model';
 		'[attr.data-testid]':
 			'nested() ? "consent-dialog-sheet" : "consent-dialog-card"',
 		'[attr.inert]': '!top() || closing() ? "" : null',
-		'[attr.style]': 'hostStyle()',
+		'[style]': 'hostStyle()',
 		role: 'dialog',
 	},
 	imports: [CloseIcon, NgTemplateOutlet],
 	selector: 'section[inth-dialog-layer]',
 	template: `<header
 			[attr.class]="part('consentDialogHeader', styles.header).className"
-			[attr.style]="part('consentDialogHeader').style"
+			[style]="part('consentDialogHeader').style"
 			[attr.data-testid]="nested() ? null : 'consent-dialog-header'"
 		>
 			<div>
 				<h2
 					#titleRef
 					[attr.class]="part('consentDialogTitle', styles.title).className"
-					[attr.style]="part('consentDialogTitle').style"
+					[style]="part('consentDialogTitle').style"
 					[attr.id]="titleId()"
 					tabindex="-1"
 					[attr.data-testid]="nested() ? null : 'consent-dialog-title'"
@@ -74,7 +74,7 @@ import { cx, slotPart } from '../parts/part-class-names.model';
 						[attr.class]="
 							part('consentDialogDescription', styles.intro).className
 						"
-						[attr.style]="part('consentDialogDescription').style"
+						[style]="part('consentDialogDescription').style"
 						[attr.data-testid]="nested() ? null : 'consent-dialog-intro'"
 					>
 						{{ intro() }}
@@ -98,14 +98,14 @@ import { cx, slotPart } from '../parts/part-class-names.model';
 			[attr.class]="
 				part('consentDialogContent', expandStyles.scroll, styles.body).className
 			"
-			[attr.style]="part('consentDialogContent').style"
+			[style]="part('consentDialogContent').style"
 			[attr.data-testid]="nested() ? null : 'consent-dialog-content'"
 		>
 			<ng-content />
 		</div>
 		<footer
 			[attr.class]="part('consentDialogFooter', styles.footer).className"
-			[attr.style]="part('consentDialogFooter').style"
+			[style]="part('consentDialogFooter').style"
 			[attr.data-testid]="nested() ? null : 'consent-dialog-footer'"
 		>
 			@if (footer(); as content) {

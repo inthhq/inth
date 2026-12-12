@@ -131,7 +131,7 @@ interface ShownSheet {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { style: 'display: contents' },
+	host: { '[style.display]': "'contents'" },
 	imports: [
 		CheckIcon,
 		ChoiceButton,
@@ -147,7 +147,7 @@ interface ShownSheet {
 			<div
 				#backdrop
 				[attr.class]="rootPart().className"
-				[attr.style]="rootPart().style"
+				[style]="rootPart().style"
 				[attr.data-animation]="animationOff() ? 'off' : null"
 				[attr.data-edge-style]="edgeStyle()"
 				[attr.data-regime]="eu() ? 'eu' : 'us'"

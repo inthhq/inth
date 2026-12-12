@@ -20,6 +20,10 @@ import type { Accessor } from 'solid-js';
 import { useKernel } from './context';
 import { fromStore } from './utils/accessors';
 
+// The publishing side: DevTools offers its launcher through the same slot
+// module the trigger claims it from.
+export { attachDevToolsLauncher } from '@inth/sdk/ui/utils/devtools-launcher';
+
 const useLauncherSnapshot =
 	function useLauncherSnapshot(): Accessor<DevToolsLauncherSnapshot> {
 		const kernel = useKernel();

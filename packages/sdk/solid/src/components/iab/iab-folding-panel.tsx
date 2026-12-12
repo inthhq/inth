@@ -19,6 +19,8 @@ import {
 } from '@inth/sdk/ui/primitives/tabs';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
+import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand';
+import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
 import {
 	createEffect,
 	createMemo,
@@ -35,6 +37,8 @@ import type { Component } from 'solid-js';
 import { useConsentContext } from '../../context';
 import { useTranslationLanguage } from '../../hooks/use-translation-language';
 import { ariaBoolean } from '../../primitives/dom-props';
+import { SurfaceStyles } from '../prompt/surface-styles';
+import type { SurfaceStyleSheet } from '../prompt/surface-styles';
 import { useIABClasses } from './iab-classes';
 import { IABPanelContext, useIABPanel } from './iab-panel-context';
 import type { IABPanelValue } from './iab-panel-context';
@@ -46,6 +50,9 @@ import { useIABControls } from './use-iab';
 import { useIABTranslations } from './use-iab-translations';
 
 const TABS = ['purposes', 'vendors'] as const;
+
+/** The in-place panel, then the switch and row rules the tabs render. */
+const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [expandSheet, widgetSheet];
 
 /** Props for {@link IABFoldingPanel}. */
 export interface IABFoldingPanelProps {
@@ -354,6 +361,10 @@ export const IABFoldingPanel: Component<IABFoldingPanelProps> = (props) => {
 
 	return (
 		<IABPanelContext value={panel}>
+			<SurfaceStyles
+				sheets={PANEL_SHEETS}
+				noStyle={noStyle()}
+			/>
 			<div class={classes.cls(props.gutterClass, iabStyles.tabBarWrap)}>
 				<div
 					aria-label={copy().preferenceCenter.title}

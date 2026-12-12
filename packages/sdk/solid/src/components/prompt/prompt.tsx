@@ -11,7 +11,7 @@ import {
 	showConsentSurface,
 	subscribeOptOutConfirmation,
 } from '@inth/sdk/surface-actions';
-import { Dynamic } from '@solidjs/web';
+import { Dynamic, isServer } from '@solidjs/web';
 import {
 	createEffect,
 	createMemo,
@@ -24,13 +24,19 @@ import {
 import type { Component } from 'solid-js';
 
 import { useConsentContext } from '../../context';
+import { useModel } from '../../hooks';
 import { useComponentConfig } from '../../hooks/use-component-config';
 import { fromStore } from '../../utils/accessors';
 import type { InlineLegalLinksProps } from '../parts/inline-legal-links';
 import { CardSurface } from './card';
 import { DrawerSurface } from './drawer';
+import {
+	DEFAULT_BANNER_MODELS,
+	matchesSessionModels,
+} from './models-match.model';
 import { PillSurface } from './pill';
 import type { PromptContainer, PromptSurfaceOptions } from './prompt.model';
+import { dropStaticBanner, owesNoChoiceBanner } from './static-banner-handoff';
 import { BannerSurface } from './strip';
 
 /**
@@ -120,6 +126,38 @@ const ConsentBannerContent: Component<ConsentBannerProps> = (props) => {
 		}
 	);
 
+	// The static banner a build put in `index.html` stands in for this
+	// banner's first layer. The container replaces it as it shows
+	// (`surface.tsx`); when this banner will show no choice (the session
+	// settled owing none, `models` leaves the policy to another surface, or
+	// `showPrompt={false}` leaves it to a headless prompt) the static one
+	// goes, with any tap made on it, so it is never left in the page with
+	// nothing behind it.
+	const model = useModel();
+	const dropsStaticBanner = createMemo(() => {
+		if (props.showPrompt === false) {
+			return true;
+		}
+		const current = context.snapshot();
+		return (
+			owesNoChoiceBanner(current) ||
+			(current.session?.firstLayer === 'choice' &&
+				!matchesSessionModels(
+					props.models ?? DEFAULT_BANNER_MODELS,
+					current,
+					model()
+				))
+		);
+	});
+	createEffect(
+		() => dropsStaticBanner(),
+		(drops) => {
+			if (drops) {
+				dropStaticBanner();
+			}
+		}
+	);
+
 	const config = useComponentConfig(() => ({
 		disableAnimation: props.disableAnimation,
 		noStyle: props.noStyle,
@@ -139,14 +177,25 @@ const ConsentBannerContent: Component<ConsentBannerProps> = (props) => {
 	const shown = createMemo(() => (owed() ? container() : null));
 
 	// The links required on every page wait for a prompt the banner owes
-	// and has not put in the page yet.
+	// and has not put in the page yet. Those links show only once mounted,
+	// so a server render has nothing to hold back, and Solid forbids
+	// writing a signal during one. The effect is still created there, where
+	// it takes the same hydration id as in the browser.
 	const [placed, setPlaced] = createSignal(false);
 	const pending = createMemo(() => shown() !== null && !placed());
 	createRenderEffect(
 		() => pending(),
-		(isPending) => context.setPromptPending(isPending)
+		(isPending) => {
+			if (!isServer) {
+				context.setPromptPending(isPending);
+			}
+		}
 	);
-	onCleanup(() => context.setPromptPending(false));
+	onCleanup(() => {
+		if (!isServer) {
+			context.setPromptPending(false);
+		}
+	});
 
 	return (
 		<Show when={shown()}>

@@ -32,11 +32,12 @@ renders `<inth-consent-banner>`:
 
 The link's label and icon come from the resolved policy in the Inth Dashboard.
 
-## Inputs
+## Inputs and outputs
 
-| Input | Type | Default | Behavior |
+| Input or output | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `rootClass` | `string` | none | A class for the rendered `<button>`. |
+| `(linkClick)` | `MouseEvent` | | Fires before the link acts. Call `$event.preventDefault()` to stop it. |
 
 The button carries no `inth` classes, so your footer CSS controls how it
 looks. When the policy includes a Notice at Collection link, `rootClass` also
@@ -53,10 +54,11 @@ Notice at Collection link separately:
 <inth-notice-at-collection-link rootClass="footer-link" href="/privacy#notice" />
 ```
 
-| Input | Type | Default | Behavior |
+| Input or output | Type | Default | Behavior |
 | --- | --- | --- | --- |
 | `rootClass` | `string` | none | A class for the rendered `<a>`. |
 | `href` | `string` | Policy notice URL | Overrides the resolved notice link destination. |
+| `(linkClick)` | `MouseEvent` | | Fires before Inth records the link press. Call `$event.preventDefault()` to stop it. |
 
 ## What it shows
 
@@ -74,8 +76,8 @@ right in the policy asks for it, as California's does, and the
 
 <include src="../../../shared/privacy-choices-link-press.mdx" />
 
-The settings open in `<inth-consent-banner>`. A click handler that runs first
-and calls `event.preventDefault()` stops the link.
+The settings open in `<inth-consent-banner>`. A `(linkClick)` handler that
+calls `$event.preventDefault()` stops the link.
 
 Under an IAB policy it reads "Your Privacy Choices" and reopens
 `<inth-iab-consent-banner>` expanded to its preferences.
