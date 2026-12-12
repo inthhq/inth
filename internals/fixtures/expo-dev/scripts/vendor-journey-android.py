@@ -124,7 +124,7 @@ def reveal(resource_id: str, timeout: float = 30) -> ET.Element:
     while True:
         root = hierarchy()
         node = find(root, resource_id)
-        # The settings footer (Save, and Reject all when the policy offers it) is pinned below the list.
+        # Only a bottom footer can cover the list. Save may be in the top bar.
         pinned = [find(root, 'inth.footer'), find(root, 'inth.prefs.reject-all')]
         floor = min((bounds(item)[1] for item in pinned if item is not None), default=10**6)
         if node is not None and bounds(node)[3] < floor - 8:
@@ -179,7 +179,7 @@ def open_preferences() -> None:
     deadline = time.monotonic() + 15
     while True:
         root = hierarchy()
-        if find(root, 'inth.footer') is not None:
+        if find(root, PREFERENCES_SAVE) is not None:
             return
         opener = find(root, 'fixture.open-preferences')
         if opener is None:
@@ -189,7 +189,7 @@ def open_preferences() -> None:
             tap_node(opener)
             break
         time.sleep(0.3)
-    await_node('inth.footer')
+    await_node(PREFERENCES_SAVE)
 
 
 def await_label(resource_id: str, value: str) -> None:
@@ -390,6 +390,8 @@ def vendor_traffic_settles(after: int) -> tuple[int, list[dict]]:
 
 # MARK: Journey
 
+# Save keeps its tag whether the theme places it in the top bar or the footer.
+PREFERENCES_SAVE = 'inth.prefs.save'
 # The settings screen names each purpose switch after the policy's control.
 MEASUREMENT_SWITCH = 'inth.prefs.control.purpose:analytics.switch'
 
@@ -424,7 +426,7 @@ def journey() -> None:
     switch_measurement_on()
     capture('03-measurement-switched-on')
     granting = firebase_mark()
-    commit_preferences('inth.prefs.save', 'fixture.analytics', 'analytics:granted', switch_measurement_on)
+    commit_preferences(PREFERENCES_SAVE, 'fixture.analytics', 'analytics:granted', switch_measurement_on)
     capture('04-measurement-granted')
     # The grant queues Firebase work, so a healthy process binds within seconds. The probe
     # goes out only once it has; the step still needs Firebase to log that very probe.
@@ -448,7 +450,7 @@ def journey() -> None:
     # The fixture policy's settings surface offers Save and no Reject all, so withdraw
     # the way a visitor would there: switch measurement off and save.
     switch_measurement_off()
-    commit_preferences('inth.prefs.save', 'fixture.analytics', 'analytics:denied', switch_measurement_off)
+    commit_preferences(PREFERENCES_SAVE, 'fixture.analytics', 'analytics:denied', switch_measurement_off)
     capture('06-withdrawn')
     # Vendor step 4: after in-flight uploads settle, a withdrawal stops every vendor.
     withdraw_seq, in_flight = vendor_traffic_settles(governed_capture(0)[0])
