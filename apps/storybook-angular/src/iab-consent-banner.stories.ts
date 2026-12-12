@@ -5,9 +5,9 @@ import type { Meta, StoryObj } from '@analogjs/storybook-angular';
 import { DestroyRef, inject } from '@angular/core';
 import type { FactoryProvider } from '@angular/core';
 import type { InthOptions } from '@inth/angular';
-import { IAB_CONSENT_FOLDING_BODY, IABConsentBanner } from '@inth/angular/iab';
+import { ɵIAB_CONSENT_FOLDING_BODY, IABConsentBanner } from '@inth/angular/iab';
 import { customizeFlow } from '@inth/conformance/play/iab-consent-banner';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 import { storybookIABPresentation } from '../../storybook-consent-policy';
@@ -28,7 +28,7 @@ const iabApplication = () =>
  * connection that came back would.
  */
 const panelLoadsOnRetry: FactoryProvider = {
-	provide: IAB_CONSENT_FOLDING_BODY,
+	provide: ɵIAB_CONSENT_FOLDING_BODY,
 	useFactory: () => {
 		let online = false;
 		const onClick = (event: Event) => {
@@ -69,6 +69,27 @@ const panelLoadError: Story['play'] = async () => {
 	).toBeInTheDocument();
 };
 
+/**
+ * Customize, then the Vendors tab with Index Exchange folded open, so one
+ * row is compared open and the others closed.
+ */
+const vendorsTab: Story['play'] = async () => {
+	const body = within(document.body);
+	await userEvent.click(
+		await body.findByTestId('iab-consent-banner-customize-button')
+	);
+	await userEvent.click(await body.findByTestId('iab-folding-tab-vendors'));
+	const row = await body.findByTestId('iab-vendor-10');
+	const trigger = within(row).getByRole('button', { expanded: false });
+	await userEvent.click(trigger);
+	await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+	// Clicking a row near the bottom of the viewport scrolls the panel by an
+	// amount that differs between frameworks. Compare it from the top.
+	const scrollArea = body.getByRole('tabpanel').parentElement;
+	scrollArea?.scrollTo({ top: 0 });
+	await waitFor(() => expect(scrollArea).not.toHaveAttribute('data-fade-top'));
+};
+
 const meta = {
 	parameters: {
 		layout: 'fullscreen',
@@ -91,6 +112,10 @@ export const Default: Story = {};
 
 export const CustomizeFlow: Story = {
 	play: customizeFlow,
+};
+
+export const VendorsTab: Story = {
+	play: vendorsTab,
 };
 
 export const PanelLoadError: Story = {

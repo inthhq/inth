@@ -474,6 +474,7 @@ export const IABVendorList: Component<IABVendorListProps> = (props) => {
 
 	const vendorGroup = (
 		heading: () => string,
+		notice: () => string | undefined,
 		vendors: () => HeadlessIABProcessedVendor[]
 	) => (
 		<Show when={vendors().length > 0}>
@@ -481,6 +482,9 @@ export const IABVendorList: Component<IABVendorListProps> = (props) => {
 				<p class={panel.cls(iabStyles.sectionHeading)}>
 					{`${heading()} (${vendors().length})`}
 				</p>
+				<Show when={notice()}>
+					<p class={panel.cls(iabStyles.legalNote)}>{notice()}</p>
+				</Show>
 				<div class={panel.cls(expandStyles.group, iabStyles.groupReset)}>
 					<For
 						each={vendors()}
@@ -556,13 +560,26 @@ export const IABVendorList: Component<IABVendorListProps> = (props) => {
 					</div>
 				}
 			>
-				{vendorGroup(() => vendorList().iabVendorsHeading, iabVendors)}
-				{vendorGroup(() => vendorList().customVendorsHeading, customVendors)}
+				{vendorGroup(
+					() => vendorList().iabVendorsHeading,
+					() => vendorList().iabVendorsNotice,
+					iabVendors
+				)}
+				{vendorGroup(
+					() => vendorList().customVendorsHeading,
+					() => vendorList().customVendorsNotice,
+					customVendors
+				)}
 				<Show when={filteredProviders().length > 0}>
 					<div>
 						<p class={panel.cls(iabStyles.sectionHeading)}>
 							{`${vendorList().adTechProvidersHeading} (${filteredProviders().length})`}
 						</p>
+						<Show when={vendorList().adTechProvidersNotice}>
+							<p class={panel.cls(iabStyles.legalNote)}>
+								{vendorList().adTechProvidersNotice}
+							</p>
+						</Show>
 						<div class={panel.cls(expandStyles.group, iabStyles.groupReset)}>
 							<For
 								each={filteredProviders()}
