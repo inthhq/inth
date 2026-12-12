@@ -410,6 +410,8 @@ private data class BuildContext(
 	val gpc: Boolean = false,
 	/** Set for a press, save or dismiss, whose committed choice the session reports. */
 	val choice: ChoiceCommitMeta? = null,
+	/** Capture a restriction kept in memory so submit can notify listeners outside the lock. */
+	val onRetainedRestriction: ((SessionView?) -> Unit)? = null,
 )
 
 /** Operation switches and separate switches a save names explicitly, as TypeScript's `ExplicitVendorDecisions`. */
@@ -2003,7 +2005,9 @@ public class ConsentSession(
 	// Submit & enqueue
 
 	private fun submit(drafts: List<SubmittedDraft>, ctx: BuildContext): PressResult {
-		val result = submitActs(drafts, ctx)
+		var retainedView: SessionView? = null
+		val result = submitActs(drafts, ctx.copy(onRetainedRestriction = { retainedView = it }))
+		notifyListeners(retainedView)
 		// Paths that tell listeners nothing report the choice here.
 		if (result is PressResult.Ok) reportChoice(ctx)
 		return result
@@ -2234,7 +2238,10 @@ public class ConsentSession(
 			}
 		}
 		if (!saved) {
-			if (built.any(::isRestrictive)) recomputeLocked(persist = false)
+			if (built.any(::isRestrictive)) {
+				val view = recomputeLocked(persist = false)
+				ctx.onRetainedRestriction?.invoke(view)
+			}
 			return null
 		}
 		if (ctx.env != null && !ageHeldLocked()) {
