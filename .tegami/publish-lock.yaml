@@ -1,34 +1,38 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Fall back to anonymous setup in `inth init` when the credential store is unavailable\n\nOn headless Linux systems without a reachable D-Bus session bus, `libsecret`, or a running Secret Service, `inth init` now falls back to anonymous sandbox setup instead of failing with `credential_store_unavailable`.\n"
-    filename: 2026-12-10-init-headless-credential-store-fallback.md
+  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Set a project's Inth policy and legal links from the CLI\n\nNew `inth consent` commands edit Inth policies, which every new project uses: `policies-list`, `policy-document-get`, `preset-apply`, `policy-upsert`, `policy-remove`, `policies-batch`, `policy-document-update` and `policies-publish`. For example, `inth consent preset-apply --project <id> --preset europe_iab --yes` sets an IAB TCF policy. Writes publish at once unless you pass `--publish false`, and a change that loosens protections needs `--dry-run` first and then `--confirm-digest`.\n\n`inth consent config-update` now sets the banner's legal links with `--privacy-policy-url`, `--cookie-policy-url`, `--terms-url` and `--notice-at-collection-url`. Setting a link requires a hosted API that accepts `legalLinks` for your project. An empty value clears a link. `inth consent config-get` shows them.\n\n`consent policies-set` and `consent translations-set` are for legacy c15t projects. When the API refuses them because a project uses Inth policies, the CLI now prints the reason and the commands to use instead.\n"
+    filename: 2026-12-11-cli-inth-policy-commands.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Support mobile apps in `inth init` and remove `inth mobile setup`\n\n`inth init` now detects Expo, bare React Native, NitroUI, Swift, and Android apps (or accepts `--framework expo|react-native|nitro-ui|swift|android`) and generates a mobile agent setup prompt using the same project selection and 72-hour sandbox flow as web apps. Removed the standalone `inth mobile setup` scaffolding command.\n"
-    filename: 2026-12-10-init-mobile-agent-setup.md
+  - content: "---\npackages:\n  group:inth:\n    type: patch\n---\n\n### Get setup prompts for Angular and Solid\n\nRun `inth init prompt` in an Angular or Solid app to get instructions for your coding agent. The prompt uses standalone providers for Angular and checks the Solid version before choosing a package. Solid 1 apps keep the JavaScript integration.\n"
+    filename: 2026-12-12-angular-solid-agent.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@inth/cli\":\n    type: patch\n---\n\n### Explain credential store failures during sign-in\n\nCancelling a macOS Keychain prompt now exits with code 130. When a Linux keyring cannot save a session, the CLI suggests how to check access and run supported commands headlessly.\n"
+    filename: 2026-12-12-keychain-cancellation.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-10-init-headless-credential-store-fallback.md
-      - 2026-12-10-init-mobile-agent-setup.md
+      - 2026-12-11-cli-inth-policy-commands.md
+      - 2026-12-12-angular-solid-agent.md
     id: npm:@inth/cli-darwin-arm64
     updated: true
   - changelogIds:
-      - 2026-12-10-init-headless-credential-store-fallback.md
-      - 2026-12-10-init-mobile-agent-setup.md
+      - 2026-12-11-cli-inth-policy-commands.md
+      - 2026-12-12-angular-solid-agent.md
     id: npm:@inth/cli-linux-arm64
     updated: true
   - changelogIds:
-      - 2026-12-10-init-headless-credential-store-fallback.md
-      - 2026-12-10-init-mobile-agent-setup.md
+      - 2026-12-11-cli-inth-policy-commands.md
+      - 2026-12-12-angular-solid-agent.md
     id: npm:@inth/cli-linux-x64
     updated: true
   - changelogIds:
-      - 2026-12-10-init-headless-credential-store-fallback.md
-      - 2026-12-10-init-mobile-agent-setup.md
+      - 2026-12-11-cli-inth-policy-commands.md
+      - 2026-12-12-angular-solid-agent.md
     id: npm:@inth/cli-win32-x64
     updated: true
   - changelogIds:
-      - 2026-12-10-init-headless-credential-store-fallback.md
-      - 2026-12-10-init-mobile-agent-setup.md
+      - 2026-12-11-cli-inth-policy-commands.md
+      - 2026-12-12-angular-solid-agent.md
+      - 2026-12-12-keychain-cancellation.md
     id: npm:@inth/cli
     updated: true
 npm:packages:
