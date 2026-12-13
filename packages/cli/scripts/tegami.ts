@@ -11,6 +11,17 @@ import { nativePackages, prepareRelease } from "./prepare-release.ts";
 
 const nativeRelease: TegamiPlugin = {
   async applyDraft(draft) {
+    // Tegami applies ignore to the release graph, but its npm plugin writes
+    // every manifest in its own graph, replacing the SDK's tabs with spaces.
+    const npmGraph = this.npm?.graph;
+    if (npmGraph) {
+      for (const pkg of npmGraph.packages.values()) {
+        if (!this.graph.get(pkg.id)) {
+          npmGraph.packages.delete(pkg.name);
+          npmGraph.packagesByPath.delete(pkg.path);
+        }
+      }
+    }
     const [cli] = this.graph.getByName("@inth/cli");
     if (!cli) {
       throw new Error("The @inth/cli workspace package is missing.");

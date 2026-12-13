@@ -1,3 +1,21 @@
+## @inth/cli@0.0.14
+
+### Set a project's Inth policy and legal links from the CLI
+
+New `inth consent` commands edit Inth policies, which every new project uses: `policies-list`, `policy-document-get`, `preset-apply`, `policy-upsert`, `policy-remove`, `policies-batch`, `policy-document-update` and `policies-publish`. For example, `inth consent preset-apply --project <id> --preset europe_iab --yes` sets an IAB TCF policy. Writes publish at once unless you pass `--publish false`, and a change that loosens protections needs `--dry-run` first and then `--confirm-digest`.
+
+`inth consent config-update` now sets the banner's legal links with `--privacy-policy-url`, `--cookie-policy-url`, `--terms-url` and `--notice-at-collection-url`. Setting a link requires a hosted API that accepts `legalLinks` for your project. An empty value clears a link. `inth consent config-get` shows them.
+
+`consent policies-set` and `consent translations-set` are for legacy c15t projects. When the API refuses them because a project uses Inth policies, the CLI now prints the reason and the commands to use instead.
+
+### Get setup prompts for Angular and Solid
+
+Run `inth init prompt` in an Angular or Solid app to get instructions for your coding agent. The prompt uses standalone providers for Angular and checks the Solid version before choosing a package. Solid 1 apps keep the JavaScript integration.
+
+### Explain credential store failures during sign-in
+
+Cancelling a macOS Keychain prompt now exits with code 130. When a Linux keyring cannot save a session, the CLI suggests how to check access and run supported commands headlessly.
+
 ## @inth/cli@0.0.13
 
 ### Fall back to anonymous setup in `inth init` when the credential store is unavailable
