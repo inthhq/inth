@@ -1,3 +1,33 @@
+## @inth/react-native@0.1.2
+
+### Open optional categories after a notice banner with settings-layer objections
+
+Updated the Swift and Kotlin policy gates so a delivered first-layer notice with a notice-or-higher floor and settings-layer objection switches delivers those objection routes, matching the web engine. The pre-JS gate on iOS and Android now reads the policy's first-layer floor and objection placement, so it opens the same gates before JavaScript starts.
+
+### Report a failed Android consent write
+
+Android checks that the store acknowledged the consent queue before reporting a successful save. A failed grant stays out of the queue. A failed withdrawal continues to restrict processing in memory. Custom stores must implement writeDurably to confirm saves.
+
+### Keep Android dry-run choices separate
+
+Debug builds fetch the hosted policy and store test choices separately. A dry run cannot send consent commands, clear a real queued refusal, or replace it with a test grant.
+
+### Respect marketing opt-outs before requesting tracking permission
+
+On iOS the tracking prompt now reads restrictions from the active marketing gate. A signal without a matching policy binding leaves the prompt sequence unchanged.
+
+### Keep explicit IAB objections when an iOS app restarts
+
+On iOS, reopening privacy settings after a restart now preserves which purposes and vendors the person explicitly objected to in a saved IAB decision. This also applies to React Native and NitroUI apps using the Swift core. Existing TC strings continue to enforce the same permissions.
+
+### Name settings links consistently
+
+A settings link with no opt-out right uses the localized privacy settings label. The California opt-out title and icon are unchanged.
+
+### Verify that Reject all stays in effect on iOS
+
+A new regression test checks that reopening privacy settings and saving without edits keeps legitimate interests off for the tested IAB purposes and vendors. This adds test coverage only. App behavior is unchanged.
+
 ## @inth/react-native@0.1.1
 
 ### Customize sits below Reject all and Accept all
