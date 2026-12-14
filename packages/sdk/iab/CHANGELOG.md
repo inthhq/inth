@@ -1,3 +1,25 @@
+## @inth/sdk-iab@1.0.9
+
+### Speed up consent checks on sites with many services
+
+The web SDK now spends less time reading saved consent on return visits. It also checks individual service permissions faster when visitors change their choices.
+
+### Hide the HTML privacy link when visitors have no choices
+
+The browser SDK now hides `data-inth-privacy-choices` links when visitors have no settings to change or rights to exercise. Notices and signal status stay visible when required. Visitors can still reopen settings after accepting or rejecting consent.
+
+### Test another region in hosted mode
+
+DevTools now sends your country and region to the hosted consent service when you choose **Apply and refresh**. **Clear overrides** restores automatic detection. The same fix applies to country and region overrides set in code.
+
+### Change an opt-out and delay Google tags
+
+The HTML and JavaScript guides now explain how visitors can change an opt-out in the preference dialog and how to keep Analytics and Ads off until each has permission.
+
+### Choose the privacy link icon by region
+
+The footer link follows the icon set in the regional policy. Changing the icon keeps the same label and click action. Required marks still appear. The HTML link stays hidden when there are no choices to open.
+
 ## @inth/sdk-iab@1.0.8
 
 ### Resume queued consent after a reload
