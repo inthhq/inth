@@ -1,170 +1,170 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Resume queued consent after a reload\n\nA page opened during a retry delay now wakes when the saved delay expires. Going online rechecks queued choices without bypassing the delay.\n"
-    filename: 2026-12-11-resume-queued-consent.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Speed up consent checks on sites with many services\n\nThe web SDK now spends less time reading saved consent on return visits. It also checks individual service permissions faster when visitors change their choices.\n"
+    filename: 2026-12-14-faster-consent-checks.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Use the localized privacy settings label\n\nWhen a policy offers settings without a right to name, the link uses the policy’s settings label on first paint and after hydration. In React, the footer icon now lines up with the text even when the page has no banner or dialog.\n"
-    filename: 2026-12-11-settings-link-label.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Hide the HTML privacy link when visitors have no choices\n\nThe browser SDK now hides `data-inth-privacy-choices` links when visitors have no settings to change or rights to exercise. Notices and signal status stay visible when required. Visitors can still reopen settings after accepting or rejecting consent.\n"
+    filename: 2026-12-14-hide-empty-privacy-settings-link.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Check GPC against the published policy\n\nThe consent guide explains how to verify a California sale and sharing opt-out, its confirmation step, and policies without a signal binding.\n"
-    filename: 2026-12-11-verify-gpc-scope.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Test another region in hosted mode\n\nDevTools now sends your country and region to the hosted consent service when you choose **Apply and refresh**. **Clear overrides** restores automatic detection. The same fix applies to country and region overrides set in code.\n"
+    filename: 2026-12-14-hosted-location-overrides.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Install Inth in Angular and Solid apps\n\n`@inth/angular` and `@inth/solid` are now stable. Both include a consent banner, IAB preferences, consent gates, a widget, a draggable trigger and a Privacy Choices link with the Choicemark icon. The quickstarts cover manual setup and setup with a coding agent.\n\n- **[Angular 20–22](https://inth.com/docs/sdk/angular/quickstart)** uses standalone components and signals. Run `addFirstPaint()` from `@inth/angular/first-paint` after `ng build` to show the banner before a client-rendered app starts. Consent gates that specify a vendor require both category and vendor consent.\n- **[Solid 2](https://inth.com/docs/sdk/solid/quickstart)** requires Node.js 22.12 or later. Use `consentManifest()` from `@inth/solid/vite` for a first-paint banner or `toSolidFirstPaint` from `@inth/solid/server` with `renderToString`. SolidStart and streaming remain unsupported.\n- **Astro** now accepts `@inth/solid` as an optional peer for Solid islands. Prerendered banners remember early choices if the prompt still matches. After a failed download, visitors can open settings without applying an earlier Accept.\n\n**Other web SDK fixes**\n\n- IAB preferences translate retention periods and vendor counts. Angular and Svelte hide the consent switch when publisher restrictions remove all consent purposes. Visitors can still object to legitimate interest.\n- Preferences opens settings and asks your app to close the opt-out confirmation. If you control `open`, set it to `false` on `onClose` in React or Solid, `onclose` in Svelte, `close` in Vue or `openChange(false)` in Angular. Done now calls `onClose` in React and Solid.\n- In React, Solid and Svelte, arrow keys follow the orientation of `Tabs.List` even when it differs from `Tabs.Root`.\n"
-    filename: 2026-12-12-angular-solid-packages.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Change an opt-out and delay Google tags\n\nThe HTML and JavaScript guides now explain how visitors can change an opt-out in the preference dialog and how to keep Analytics and Ads off until each has permission.\n"
+    filename: 2026-12-14-opt-out-and-google-tags.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Start consent sessions when the browser blocks cookies\n\nIn a sandboxed iframe or a browser that denies cookie access, the web SDK now starts the consent session without reading a saved choice from cookies. A blocked read grants no permissions. Custom cookie adapters keep their existing error handling.\n"
-    filename: 2026-12-12-blocked-cookies.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Choose the privacy link icon by region\n\nThe footer link follows the icon set in the regional policy. Changing the icon keeps the same label and click action. Required marks still appear. The HTML link stays hidden when there are no choices to open.\n"
+    filename: 2026-12-14-regional-footer-icon.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/angular
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/astro
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/sdk-browser
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/sdk-core
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/sdk-dev-tools
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/sdk-iab
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/integrations
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/nextjs
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/node
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/nuxt
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/react
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/sdk-schema
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/sdk
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/solid
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/svelte
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/tanstack-start
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/sdk-translations
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/sdk-ui
     updated: true
   - changelogIds:
-      - 2026-12-11-resume-queued-consent.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-11-verify-gpc-scope.md
-      - 2026-12-12-angular-solid-packages.md
-      - 2026-12-12-blocked-cookies.md
+      - 2026-12-14-faster-consent-checks.md
+      - 2026-12-14-hide-empty-privacy-settings-link.md
+      - 2026-12-14-hosted-location-overrides.md
+      - 2026-12-14-opt-out-and-google-tags.md
+      - 2026-12-14-regional-footer-icon.md
     id: npm:@inth/vue
     updated: true
 npm:packages:
