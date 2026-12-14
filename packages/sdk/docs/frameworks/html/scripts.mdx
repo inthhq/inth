@@ -114,13 +114,36 @@ when their category is denied; see
 
 ## Google Consent Mode and tag managers
 
-The plain HTML script tag does not emit Google Consent Mode signals
-automatically. Gate Google's snippet as a `text/plain` tag so nothing fires
-before consent; [gated scripts](/docs/frameworks/html/components/gated-script#load-order)
-shows GA4's two tags in order.
+### Keep Google tags off until permission
 
-If you require Consent Mode signals before opt-in, load Google ungated and
-push updates from the `consent` event ahead of Google's tags:
+On an opt-in site, gate both the external `gtag.js` loader and the
+inline script that calls `gtag('config', …)`. Give both scripts
+`type="text/plain"` and the same category. See the
+[GA4 example](/docs/frameworks/html/components/gated-script#load-order).
+
+| Destination | Attribute on both scripts |
+| --- | --- |
+| Google Analytics (`G-…`) | `data-inth-category="analytics"` |
+| Google Ads (`AW-…`) | `data-inth-category="marketing"` |
+
+Remove any ungated copies in your theme, CMS plugins or Google Tag Manager
+(GTM). Check for a separate GTM loader and its `noscript` iframe too.
+
+In a bundled app, use one [Google tag helper](/docs/integrations/google-tag#choose-when-google-loads)
+for a single destination. For Analytics and Ads together, use one
+[GTM container](/docs/integrations/google-tag-manager#choose-when-the-container-loads)
+and [require consent for each tag](/docs/integrations/google-tag-manager#configure-consent-inside-the-container).
+Otherwise, allowing Analytics can start the container and fire Ads too.
+
+Set `loadMode: 'after-consent'` on the helper. The default `'always'` contacts
+Google even with storage denied. The gate checks current permission, so an
+opt-out policy can allow a tag on arrival.
+
+### Send Consent Mode signals before a choice
+
+The plain HTML script tag does not emit Google Consent Mode signals
+automatically. If you want Google to receive cookieless pings before opt-in,
+queue the defaults below before loading Google ungated.
 
 ```html
 <script>
@@ -146,15 +169,25 @@ push updates from the `consent` event ahead of Google's tags:
 </script>
 ```
 
-Consent Mode sends cookieless pings to Google before a choice with optional
-types denied. Choose the approach your policy requires. Vendor pages under
-[integrations](/docs/integrations/overview) include an HTML tab for no-build
-setups.
-
 ## Check it works
 
-Open the page in a private window with DevTools Network open:
+On an opt-in site, open DevTools Network before loading the page. Filter for
+each gated vendor and check that `onLoad` fires only after permission.
 
-1. Filter for each vendor domain. Nothing loads before a choice.
-2. Allow one category. Only that category's vendors load and `onLoad` fires.
-3. Turn the category off. The page reloads and the vendor stays absent.
+For **gated Google tags**, start each test with fresh site data. Filter for
+`googletagmanager.com`, `google-analytics.com`, `googleadservices.com` and
+`doubleclick.net`, plus any first-party tag proxy.
+
+1. Before a choice and after **Reject all**, check for zero Google tag
+   requests, including `gtag/js` and `gtm.js`. Reload to check the rejection.
+2. Allow only analytics. Check that Analytics loads and Ads stays off.
+3. Allow only marketing. Check that Ads loads and Analytics stays off.
+4. Withdraw the allowed category. After the default reload, its tag stays off.
+
+If a request appears early, check its **Initiator** in Network to find the
+script or container that started it.
+
+If you load Google **ungated** with Consent Mode, expect requests before a
+choice, including possible cookieless pings. In Tag Assistant, check that
+the four optional consent types above start as `denied` before the first
+`config` command and stay denied after **Reject all**.
