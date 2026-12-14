@@ -7,7 +7,11 @@
  */
 
 import type { Control, Envelope } from '@inth/policies/envelope';
-import { grantGranularity, migratedDenial } from '@inth/policies/gate';
+import {
+	grantGranularity,
+	migratedDenial,
+	policyIndex,
+} from '@inth/policies/gate';
 import { canResolicit, restrictionCovers } from '@inth/policies/state';
 import type { Action, Refusal, SessionState } from '@inth/policies/state';
 import type {
@@ -63,9 +67,8 @@ const sourcesOf = function sourcesOf(
 	activity?: Activity
 ): string[] {
 	const sources = new Set<string>();
-	for (const c of policy.constraints) {
+	for (const c of policyIndex(policy).constraints.get(operation) ?? []) {
 		if (
-			c.operation === operation &&
 			c.purpose === purpose &&
 			c.requirement === 'consent' &&
 			(activity === undefined
@@ -105,8 +108,8 @@ const consentPurposes = function consentPurposes(
 	key: OperationKey
 ): Purpose[] {
 	const purposes = new Set<Purpose>();
-	for (const c of policy.constraints) {
-		if (c.operation === key && c.requirement === 'consent' && !c.separate) {
+	for (const c of policyIndex(policy).constraints.get(key) ?? []) {
+		if (c.requirement === 'consent' && !c.separate) {
 			purposes.add(c.purpose);
 		}
 	}
@@ -194,9 +197,11 @@ const restrictiveActs = function restrictiveActs(
 	control: string
 ): ActDraft[] {
 	const off = unique(decisions.map((d) => ({ ...d, value: false })));
-	const isGranted = (d: V3Decision) => currentValue(state, env, d) === true;
-	const granted = off.filter(isGranted);
-	const unanswered = off.filter((d) => !isGranted(d));
+	const granted: V3Decision[] = [];
+	const unanswered: V3Decision[] = [];
+	for (const d of off) {
+		(currentValue(state, env, d) === true ? granted : unanswered).push(d);
+	}
 	const acts: ActDraft[] = [];
 	if (unanswered.length > 0) {
 		acts.push({
@@ -280,23 +285,26 @@ export const rejectAllActs = function rejectAllActs(
 	control: Control
 ): ActDraft[] {
 	const decisions: V3Decision[] = [];
+	const parents = new Set<string>();
 	for (const q of control.refuses?.purposes ?? []) {
+		parents.add(`purpose:${q}`);
 		decisions.push(decision(policy, `${PURPOSE_PREFIX}${q}`, q, false));
-		decisions.push(...separateUnder(policy, env, `purpose:${q}`));
 	}
 	for (const key of control.refuses?.operations ?? []) {
+		parents.add(`op:${key}`);
 		for (const q of consentPurposes(policy, key)) {
 			decisions.push(decision(policy, key, q, false));
 		}
-		decisions.push(...separateUnder(policy, env, `op:${key}`));
 	}
+	// Include separate switches by parent as well as by their own targets.
 	for (const c of env.controls) {
 		if (
 			c.kind === 'separate-switch' &&
 			c.operation !== undefined &&
 			c.activity !== undefined &&
-			(control.refuses?.operations.includes(c.operation) === true ||
-				(c.purposes ?? []).some((q) => control.refuses?.purposes.includes(q)))
+			((c.parent !== undefined && parents.has(c.parent)) ||
+				parents.has(`op:${c.operation}`) ||
+				(c.purposes ?? []).some((q) => parents.has(`purpose:${q}`)))
 		) {
 			decisions.push(
 				decision(
@@ -332,14 +340,11 @@ const purposeGrants = function purposeGrants(
 	) {
 		return false;
 	}
-	const resolved = policy.operations.find((o) => o.key === key);
+	const index = policyIndex(policy);
+	const resolved = index.operations.get(key);
 	return (
 		resolved === undefined ||
-		!migratedDenial(
-			state,
-			resolved,
-			policy.constraints.filter((c) => c.operation === key)
-		)
+		!migratedDenial(state, resolved, index.constraints.get(key) ?? [])
 	);
 };
 
@@ -585,7 +590,7 @@ const alreadyRefusedInState = function alreadyRefusedInState(
 const isSyntheticOperation = (
 	policy: ResolvedPolicy,
 	key: OperationKey
-): boolean => policy.operations.find((o) => o.key === key)?.synthetic === true;
+): boolean => policyIndex(policy).operations.get(key)?.synthetic === true;
 
 /**
  * Whether `policy` has any site operation with an ordinary (non-separate)
@@ -596,16 +601,12 @@ const hasOrdinaryConsentForPurpose = (
 	policy: ResolvedPolicy,
 	purpose: Purpose
 ): boolean =>
-	policy.operations.some(
-		(op) =>
-			!op.synthetic &&
-			policy.constraints.some(
-				(c) =>
-					c.operation === op.key &&
-					c.purpose === purpose &&
-					c.requirement === 'consent' &&
-					!c.separate
-			)
+	policy.constraints.some(
+		(c) =>
+			c.purpose === purpose &&
+			c.requirement === 'consent' &&
+			!c.separate &&
+			policyIndex(policy).operations.get(c.operation)?.synthetic === false
 	);
 
 const isUntouchedSwitchKind = (kind: Control['kind']): boolean =>

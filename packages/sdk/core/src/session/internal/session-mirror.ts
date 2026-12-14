@@ -3,7 +3,7 @@ import {
 	firstLayer as engineFirstLayer,
 } from '@inth/policies/envelope';
 import type { Envelope, FirstLayer } from '@inth/policies/envelope';
-import { gate } from '@inth/policies/gate';
+import { gateFor } from '@inth/policies/gate';
 import type { Deliveries, GateInput } from '@inth/policies/gate';
 import { compareInstants } from '@inth/policies/period';
 import { applyCommand } from '@inth/policies/state';
@@ -655,6 +655,7 @@ const gatesFor = function gatesFor(
 	gates: Map<OperationKey, SessionGateResult>;
 	hold: SessionGateInput['hold'];
 } {
+	const evaluate = gateFor(input);
 	const gates = new Map<OperationKey, SessionGateResult>();
 	const failed = failedHold(core);
 	const ageHold = ageHeld(core);
@@ -665,7 +666,7 @@ const gatesFor = function gatesFor(
 		hold = 'failed';
 	}
 	for (const op of policy.operations) {
-		const rawResult = gate(op.key, input);
+		const rawResult = evaluate(op.key);
 		const result: SessionGateResult =
 			core.externalPermissions === null
 				? rawResult

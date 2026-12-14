@@ -21,7 +21,11 @@ import {
 	siteOperationBlockReason,
 } from './gate';
 import type { GateInput } from './gate';
-import { compareToExact, pickExact } from './internal/calendar';
+import {
+	decisionsFor,
+	grantExpiry,
+	indexDecisions,
+} from './internal/decision-index';
 import { compareStrings, uniqueSorted } from './internal/order';
 import { compareInstants } from './period';
 import { canResolicit } from './state';
@@ -238,19 +242,26 @@ export const rememberedRefusal = function rememberedRefusal(
 	input: GateInput,
 	op: ResolvedOperation
 ): boolean {
-	const targets = new Set([op.key, ...op.purposes.map(syntheticKey)]);
-	const separate = constraintsOf(input, op.key).filter(
-		(c) => c.requirement === 'consent' && c.separate
-	);
-	const answers = (r: Refusal): boolean =>
-		r.activity === undefined
-			? targets.has(r.target)
-			: r.target === op.key &&
-				separate.some(
-					(c) => c.purpose === r.purpose && c.activity === r.activity
-				);
-	return input.state.refusals.some(
-		(r) => answers(r) && !canResolicit(r.at, input.policy, input.at)
+	if (input.state.refusals.length === 0) {
+		return false;
+	}
+	const remembered = (key: OperationKey): boolean =>
+		decisionsFor(input, key).refusals.some(
+			(r) =>
+				r.target === key &&
+				(r.activity === undefined ||
+					(key === op.key &&
+						constraintsOf(input, key).some(
+							(c) =>
+								c.requirement === 'consent' &&
+								c.separate &&
+								c.purpose === r.purpose &&
+								c.activity === r.activity
+						))) &&
+				!canResolicit(r.at, input.policy, input.at)
+		);
+	return (
+		remembered(op.key) || op.purposes.some((q) => remembered(syntheticKey(q)))
 	);
 };
 
@@ -302,10 +313,9 @@ const noticeOutstanding = function noticeOutstanding(
 	);
 };
 
-const LAYER_ORDER: readonly FirstLayer[] = ['none', 'notice', 'choice'];
-
 /** §5 firstLayer: choice, notice or none, raised to the floor only for outstanding obligations. */
-export const firstLayer = function firstLayer(input: GateInput): FirstLayer {
+export const firstLayer = function firstLayer(view: GateInput): FirstLayer {
+	const input = indexDecisions(view);
 	const site = siteOperations(input);
 	const choiceSet = effectiveChoicePurposes(input);
 	const choiceOps =
@@ -314,47 +324,33 @@ export const firstLayer = function firstLayer(input: GateInput): FirstLayer {
 			: site.filter((op) => inChoiceScope(op, choiceSet));
 	const choiceSuppressed =
 		choiceSet !== null && hasRememberedChoiceRefusal(input, choiceSet);
-	const needsChoice =
-		!choiceSuppressed && choiceOps.some((op) => grantable(input, op));
+	if (!choiceSuppressed && choiceOps.some((op) => grantable(input, op))) {
+		return 'choice';
+	}
 	const needsNotice =
 		site.some((op) => noticeOutstanding(input, op)) ||
 		input.policy.operations.some(
 			(op) => !collectionNoticeDelivered(input, op.key)
 		);
-	let layer: FirstLayer = 'none';
-	if (needsChoice) {
-		layer = 'choice';
-	} else if (needsNotice) {
-		layer = 'notice';
+	if (!needsNotice) {
+		return 'none';
 	}
-	const floor = input.policy.settings.firstLayerFloor ?? 'none';
-	// When category narrowing is active, never promote a notice/none layer to
-	// 'choice' unless a narrowed consent operation is actually grantable (avoids
-	// empty Accept/Reject traps on necessary-only or already-granted views with
-	// an undelivered Notice at Collection, e.g. california_opt_in).
-	let effectiveFloor: FirstLayer = floor;
-	if (choiceSet !== null && floor === 'choice' && !needsChoice) {
-		effectiveFloor = needsNotice ? 'notice' : 'none';
+	// With no grantable consent, only an outstanding notice can raise the
+	// layer. Never turn a narrowed view into a choice with no eligible targets.
+	if (
+		choiceSet !== null ||
+		input.policy.settings.firstLayerFloor !== 'choice'
+	) {
+		return 'notice';
 	}
-	// An eligible outstanding obligation is one the first layer can still
-	// answer: a grantable consent, or a notice not yet delivered (§4, §5).
 	const outstanding = site.some(
 		(op) =>
 			!rememberedRefusal(input, op) &&
 			othersSatisfiable(input, op) &&
-			((!choiceSuppressed &&
-				inChoiceScope(op, choiceSet) &&
-				grantable(input, op)) ||
-				noticeOutstanding(input, op) ||
+			(noticeOutstanding(input, op) ||
 				!collectionNoticeDelivered(input, op.key))
 	);
-	if (
-		outstanding &&
-		LAYER_ORDER.indexOf(effectiveFloor) > LAYER_ORDER.indexOf(layer)
-	) {
-		layer = effectiveFloor;
-	}
-	return layer;
+	return outstanding ? 'choice' : 'notice';
 };
 
 // ---------------------------------------------------------------------------
@@ -403,13 +399,8 @@ const grantCurrent = function grantCurrent(
 	grant: Grant,
 	purposes: readonly Purpose[]
 ): boolean {
-	const { policy, at } = input;
-	const deadline = pickExact(
-		grant.at,
-		policy.settings.consentMax ?? [],
-		'earliest'
-	);
-	if (deadline !== null && compareToExact(at, deadline) >= 0) {
+	const { policy } = input;
+	if (grantExpiry(input, grant.at).expired) {
 		return false;
 	}
 	return purposes.every((q) => {
@@ -437,7 +428,8 @@ const switchValue = function switchValue(
 		d.target === target &&
 		d.activity === match.activity &&
 		(!separate || d.purpose === match.purpose);
-	const grants = state.grants.filter(
+	const candidates = decisionsFor(input, target);
+	const grants = candidates.grants.filter(
 		(g) =>
 			sameTarget(g) &&
 			(match.by === undefined ||
@@ -453,7 +445,7 @@ const switchValue = function switchValue(
 		(r.target === target ||
 			(match.purpose !== undefined &&
 				r.target === syntheticKey(match.purpose)));
-	const refusals = state.refusals.filter(
+	const refusals = (separate ? state.refusals : candidates.refusals).filter(
 		(r) => sameTarget(r) || parentRefusal(r)
 	);
 	const latest = [...grants, ...refusals].reduce<Grant | Refusal | null>(
@@ -583,7 +575,7 @@ const choiceControls = function choiceControls(
 				}
 				return (
 					othersSatisfiable(input, op) &&
-					!migratedDenial(input.state, op, opConstraints) &&
+					!migratedDenial(decisionsFor(input, op.key), op, opConstraints) &&
 					consentForQ.every((c) => met(input, op, c))
 				);
 			});
@@ -631,7 +623,11 @@ const deniedOperations = function deniedOperations(
 	return new Set(
 		siteOperations(input)
 			.filter((op) =>
-				migratedDenial(input.state, op, constraintsOf(input, op.key))
+				migratedDenial(
+					decisionsFor(input, op.key),
+					op,
+					constraintsOf(input, op.key)
+				)
 			)
 			.map((op) => op.key)
 	);
@@ -982,7 +978,7 @@ export const envelope = function envelope(
 	viewInput: GateInput & { view: ViewContext },
 	known?: unknown
 ): Envelope {
-	const input = { ...viewInput, scope: viewInput.view.scope };
+	const input = indexDecisions({ ...viewInput, scope: viewInput.view.scope });
 	const { policy, state, view } = input;
 	const { settings } = policy;
 	const b: Builder = {

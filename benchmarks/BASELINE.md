@@ -46,9 +46,9 @@ v3-only metrics (no v2 equivalent): `subscribe` 0.54 µs, `identify` 1.00 µs.
 
 v3 subpath export produces a separate chunk. Growth from 1.3 KB → 2.3 KB is the pluggable transport interface + `createHostedTransport()` factory + snapshot fields for jurisdiction/showConsentBanner/init-response handling. Still **28%** of the 8 KB ceiling.
 
-### Hosted init — `/init` roundtrip (mocked fetch, µs)
+### Historical hosted init (mocked fetch, µs)
 
-Both paths fire a single fetch returning a fixed banner payload. The numbers measure framework overhead around the network call.
+These April results describe the old c15t implementations. The harness did not verify that each side completed one request.
 
 | Path | median | p95 |
 |---|---:|---:|
@@ -57,7 +57,20 @@ Both paths fire a single fetch returning a fixed banner payload. The numbers mea
 | v3 `createConsentKernel` (pure, no init fire) | 0.71 µs | 11.00 µs |
 | v3 `createKernel` + `commands.init` (hosted transport) | **32.58 µs** | **135.92 µs** |
 
-**v3 explicit init vs v2 explicit init: −86.8% median, −75% p95.** v3 does the same work — POST to `/init`, parse response, apply `jurisdiction` / `showConsentBanner` / `resolvedOverrides` / `consents` to the snapshot — and still runs ~10x faster. The gap is entirely v2's construction-time side effects (iframe/network blockers, window write, onConsentSet replay) which v3 has moved to explicit opt-in boot modules.
+The two explicit init rows differ by 7.57× at the median and 4.02× at p95. They cannot establish a speedup for equivalent work. The v2 store already starts initialization during construction. Calling it again starts a second attempt. In the original test environment the relative URL also lacked an origin, so v2 could fall back offline without reaching the mock. These figures exclude network latency and browser rendering.
+
+### Measuring the current web SDK
+
+Run these commands from the repository root.
+
+```sh
+pnpm exec turbo run build --filter=@inth/sdk
+pnpm exec vpx benchmarks/core-benchmarks/src/session-runtime.ts
+```
+
+The benchmark measures repeated requests under one policy. `vendors=none` groups choices by category and `vendors=choice` gives each service its own switch. The cookie rows use choices that the fixture backend confirmed. The `mockFetch` rows also send one request to a local mock and parse the JSON response. The larger per-service cases exceed the request limits, so they only measure reads with preloaded state and first visits. Timings exclude network latency and rendering.
+
+The `directGate` rows measure one call to `gate('purpose:marketing', input)` after cookie decoding. Each sample averages 32 calls. The benchmark checks the result against the gate computed during first paint. A session's `has('marketing')` reads that stored result and skips this work.
 
 ### Invariants (Track 2)
 
