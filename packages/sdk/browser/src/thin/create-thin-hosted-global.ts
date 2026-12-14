@@ -24,6 +24,7 @@ import type {
 	SaveResult,
 	Unsubscribe,
 } from '@inth/sdk-core';
+import { identifyInit } from '@inth/sdk-core/session';
 
 import type {
 	ConsentClient,
@@ -123,13 +124,17 @@ const fetchThinInit = async (
 	if (language) {
 		params.set('lang', language);
 	}
-	const url = `${projectUrl}/v1/consent/init?${params.toString()}`;
+	const { url, headers } = identifyInit(
+		`${projectUrl}/v1/consent/init?${params.toString()}`,
+		'@inth/browser'
+	);
 	const controller =
 		typeof AbortController === 'undefined' ? null : new AbortController();
 	const timer = setTimeout(() => controller?.abort(), INIT_TIMEOUT_MS);
 	try {
 		const res = await fetch(url, {
 			credentials: 'same-origin',
+			headers,
 			method: 'GET',
 			signal: controller?.signal,
 		});

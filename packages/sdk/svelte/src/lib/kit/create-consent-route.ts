@@ -481,6 +481,7 @@ export const createConsentRoute = function createConsentRoute<
 			backendURL: base,
 			cache: testContext ? undefined : manifestCache,
 			fetch: upstream.fetchImpl as unknown as FetchLike,
+			sdkPackage: '@inth/svelte',
 			snapshot: testContext ? undefined : upstream.snapshot,
 			territory: territoryFromEvent(event, upstream.locals, upstream.mode),
 			testContext,

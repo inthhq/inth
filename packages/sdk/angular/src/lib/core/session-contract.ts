@@ -165,6 +165,7 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 			backendURL: projectUrl,
 			fetch: mode.fetch as FetchLike | undefined,
 			headers: mode.headers,
+			sdkPackage: '@inth/angular',
 		};
 		if (territory !== undefined) {
 			manifestOptions.territory = territory;

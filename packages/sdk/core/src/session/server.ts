@@ -228,6 +228,8 @@ export const readVerifiedState = async function readVerifiedState(
 };
 
 export interface FirstPaintOptions {
+	/** @internal */
+	sdkPackage?: string;
 	/** The project URL; ignored when `transport` is given. */
 	backendURL?: string;
 	transport?: V2Transport;
@@ -903,6 +905,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 			backendURL: options.backendURL as string,
 			fetch: options.fetch,
 			headers: relayHeaders(options.headers),
+			sdkPackage: options.sdkPackage,
 			testContext,
 		});
 	const query = initQuery(options);
@@ -1074,6 +1077,8 @@ export const firstPaintForRequest: FirstPaintResolver =
 			backendURL: request.backendURL,
 			fetch: request.fetch,
 			headers: { ...request.headers },
+			sdkMode: request.sdkMode,
+			sdkPackage: request.sdkPackage,
 			testContext,
 		};
 		const options: FirstPaintOptions = {

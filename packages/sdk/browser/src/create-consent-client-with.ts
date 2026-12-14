@@ -109,7 +109,8 @@ export interface CreateConsentClientContext {
 	createManifestContract?: (
 		manifest: BrowserManifestMode,
 		projectUrl: string,
-		onIdentityTokenExpired: PoliciesOptions['onIdentityTokenExpired']
+		onIdentityTokenExpired: PoliciesOptions['onIdentityTokenExpired'],
+		sdkPackage: string
 	) => RuntimeContract;
 	/** Loads `@inth/sdk/iab/gpp`. Only the script-tag global supplies it. */
 	loadGPP?: GPPModuleLoader;
@@ -134,6 +135,8 @@ export interface CreateConsentClientContext {
 	pkg?: string;
 	/** Set by the script-tag global. */
 	scriptTag?: boolean;
+	/** Init telemetry can differ from the entry point used in diagnostics. */
+	sdkPackage?: string;
 }
 
 /** Resolved mode selected by an entry point. */
@@ -264,7 +267,7 @@ const resolveClientContract = function resolveClientContract(
 	mode: ResolvedMode,
 	pkg: string,
 	resolvedProjectUrl: string | undefined,
-	createManifestContract: CreateConsentClientContext['createManifestContract']
+	{ createManifestContract, sdkPackage }: CreateConsentClientContext
 ): RuntimeContract {
 	const { contract, onIdentityTokenExpired } = options;
 	if (contract !== undefined && contract !== 'policies') {
@@ -282,7 +285,8 @@ const resolveClientContract = function resolveClientContract(
 		return createManifestContract(
 			mode.manifest,
 			resolvedProjectUrl,
-			onIdentityTokenExpired
+			onIdentityTokenExpired,
+			sdkPackage ?? pkg
 		);
 	}
 	return policies(
@@ -444,7 +448,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		mode,
 		pkg,
 		resolvedProjectUrl,
-		context.createManifestContract
+		context
 	);
 	if (
 		options.enabled !== false &&
@@ -487,6 +491,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			remoteScripts: options.remoteScripts,
 			scriptLoader: options.scriptLoader,
 			scripts: options.scripts,
+			sdkPackage: context.sdkPackage,
 			storageConfig: options.storageConfig,
 			theme: options.ui === false ? undefined : options.ui?.theme,
 			user: options.user,

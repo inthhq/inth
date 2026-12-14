@@ -390,6 +390,11 @@ export const offlinePolicyFromManifest = function offlinePolicyFromManifest(
 };
 
 export interface ManifestTransportOptions {
+	/**
+	 * Package to identify if the manifest falls back to hosted init.
+	 * @internal
+	 */
+	sdkPackage?: string;
 	backendURL: string;
 	/**
 	 * Base URL for `GET /v1/consent/manifest` and `GET /v1/consent/wording`
@@ -452,7 +457,7 @@ const queryString = (query: Record<string, string | undefined>): string =>
 export const createManifestTransport = function createManifestTransport(
 	options: ManifestTransportOptions
 ): V2Transport {
-	const hosted = createV2Transport(options);
+	const hosted = createV2Transport({ ...options, sdkMode: 'manifest' });
 	const manifestBase = trimTrailingSlash(
 		options.manifestBaseURL ?? options.backendURL
 	);

@@ -10,6 +10,7 @@ import {
 	standardExcludePatterns,
 	standardSourceEntries,
 } from '../sdk/shared/rslib-utils';
+import mobile from './package.json' with { type: 'json' };
 
 /** A relative module specifier with the `.js` extension, quoted. */
 const RELATIVE_JS_SPECIFIER =
@@ -76,6 +77,7 @@ export default defineConfig({
 			},
 			format: 'esm',
 			source: {
+				define: { __INTH_MOBILE_VERSION__: JSON.stringify(mobile.version) },
 				entry: {
 					'**': standardSourceEntries,
 				},

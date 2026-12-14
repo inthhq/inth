@@ -419,6 +419,7 @@ export const createGlobalWith = function createGlobalWith(
 			};
 		},
 		scriptTag: true,
+		sdkPackage: '@inth/browser',
 	};
 	let readyClientDeferred: ReturnType<
 		typeof createDeferred<ConsentClient>

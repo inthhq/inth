@@ -1599,6 +1599,7 @@ export class Inth {
 		> => {
 			const headers = new Headers({
 				'user-agent': `inth-node/${version}`,
+				'x-inth-sdk': `@inth/node@${version}; mode=hosted`,
 				'x-inth-version': version,
 			});
 			if (!request.keyless) {

@@ -57,6 +57,7 @@ import { inthProtocolHeaders } from '../libs/inth-protocol-headers';
 import {
 	INTH_VERSION_HEADER,
 	inthVersionHeaders,
+	sdkHeaders,
 } from '../libs/inth-version-header';
 import {
 	createManifestFetchUrl,
@@ -975,7 +976,10 @@ export const createConsentRouteHandler = function createConsentRouteHandler(
 		}
 		warnManifestFallback(manifestUrl, cause);
 		const backend = resolveBackend(request, context, options.projectUrl);
-		const forward: Record<string, string> = { ...inthVersionHeaders() };
+		const forward: Record<string, string> = {
+			...inthVersionHeaders(),
+			...sdkHeaders(options.adapter, 'manifest'),
+		};
 		const incomingVersion = request.headers.get(INTH_VERSION_HEADER);
 		if (incomingVersion) {
 			forward[INTH_VERSION_HEADER] = incomingVersion;

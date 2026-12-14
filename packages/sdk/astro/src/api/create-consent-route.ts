@@ -329,6 +329,7 @@ export const createConsentRoute = function createConsentRoute<
 
 	const snapshotPolicies = createPoliciesConsentRoute({
 		paths: ['init', 'manifest'],
+		sdkPackage: '@inth/astro',
 		sharedCache: false,
 	});
 	const policyPaths: PoliciesConsentRoutePath[] = [];
@@ -342,6 +343,7 @@ export const createConsentRoute = function createConsentRoute<
 		policyPaths.length > 0
 			? createPoliciesConsentRoute({
 					paths: policyPaths,
+					sdkPackage: '@inth/astro',
 					sharedCache:
 						resolved.sharedCache !== false &&
 						resolved.cache === undefined &&

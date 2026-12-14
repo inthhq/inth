@@ -93,6 +93,8 @@ import type { HasTarget } from '../session/types';
 import { isTrackingPermitted } from '../tracking/tracking-permission.model';
 import type { WebConsentOptions } from './web-options-from-manifest.web';
 
+declare const __INTH_MOBILE_VERSION__: string;
+
 /**
  * Whether this is a production bundle.
  *
@@ -375,7 +377,11 @@ const createDryRunStorage = function createDryRunStorage(): KeyValueStore {
 const createDryRunTransport = function createDryRunTransport(
 	projectUrl: string
 ): { readonly transport: V2Transport; readonly clear: () => void } {
-	const hostedTransport = createV2Transport({ backendURL: projectUrl });
+	const hostedTransport = createV2Transport({
+		backendURL: projectUrl,
+		sdkPackage: '@inth/react-native',
+		sdkVersion: __INTH_MOBILE_VERSION__,
+	});
 	const bySubject = new Map<string, { seq: number; state: DryRunState }>();
 
 	const entryFor = (subjectId: string) => {
@@ -758,7 +764,12 @@ const buildWebRuntimeOptions = function buildWebRuntimeOptions(params: {
 							writeV3Projection: false,
 						}),
 						transport:
-							dryRunTransport ?? createV2Transport({ backendURL: projectUrl }),
+							dryRunTransport ??
+							createV2Transport({
+								backendURL: projectUrl,
+								sdkPackage: '@inth/react-native',
+								sdkVersion: __INTH_MOBILE_VERSION__,
+							}),
 					}),
 				}
 			: { mode };

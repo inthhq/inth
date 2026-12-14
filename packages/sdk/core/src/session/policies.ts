@@ -53,9 +53,12 @@ export function policies(options: PoliciesOptions = {}): RuntimeContract {
 		contract: 2,
 		createKernel: (
 			config,
-			{ experiment, persistence, projectUrl, storageConfig }
+			{ experiment, persistence, pkg, projectUrl, storageConfig }
 		) => {
-			const session: PoliciesOptions = { backendURL: projectUrl };
+			const session: PoliciesOptions = {
+				backendURL: projectUrl,
+				sdkPackage: pkg,
+			};
 			if (experiment !== undefined) {
 				session.experiment = experiment;
 			}

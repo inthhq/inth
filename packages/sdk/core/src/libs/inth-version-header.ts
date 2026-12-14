@@ -33,6 +33,54 @@ export const initVersionHeaders = function initVersionHeaders(
 	}
 };
 
+export type InitMode = 'hosted' | 'manifest' | 'proxy';
+
+/** Runtime package labels may include an entry point such as /headless. */
+export const sdkIdentity = (pkg?: string, sdkVersion = version): string => {
+	const name =
+		pkg?.match(/^@inth\/[a-z][a-z0-9-]*(?=\/|$)/u)?.[0] ?? '@inth/sdk';
+	return `${name}@${sdkVersion}`;
+};
+
+/** @internal */
+export const sdkHeaders = (
+	pkg: string | undefined,
+	mode: InitMode,
+	sdkVersion = version
+) => ({
+	'x-inth-sdk': `${sdkIdentity(pkg, sdkVersion)}; mode=${mode}`,
+});
+
+/**
+ * Add telemetry only to the outgoing init, never to manifest or prefetch keys.
+ * @internal
+ */
+export const identifyInit = (
+	url: string,
+	pkg?: string,
+	mode?: InitMode,
+	sdkVersion = version
+): {
+	url: string;
+	headers: Record<string, string>;
+} => {
+	const headers = initVersionHeaders(url);
+	if (headers[INTH_VERSION_HEADER]) {
+		const proxy = url.startsWith('/') || typeof window !== 'undefined';
+		return {
+			headers: {
+				...headers,
+				...sdkHeaders(pkg, mode ?? (proxy ? 'proxy' : 'hosted'), sdkVersion),
+			},
+			url,
+		};
+	}
+	const query = new URLSearchParams();
+	query.set('sdk', sdkIdentity(pkg, sdkVersion));
+	query.set('mode', mode ?? 'hosted');
+	return { headers, url: `${url}${url.includes('?') ? '&' : '?'}${query}` };
+};
+
 /**
  * Whether `requestUrl` targets the same origin as `backendUrl` (or a
  * same-origin relative path). Keeps custom cross-origin CDN manifest fetches

@@ -932,6 +932,7 @@ const baseTransportFor = function baseTransportFor(
 	const transport = createV2Transport({
 		backendURL: options.backendURL,
 		fetch: options.fetch,
+		sdkPackage: options.sdkPackage,
 		testContext: options.testContext ?? null,
 	});
 	// The inline script sends `/init` with the global `fetch` and no test

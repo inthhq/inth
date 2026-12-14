@@ -57,6 +57,7 @@ export { TEST_CONTEXT_HEADER } from '../session/transport';
 export {
 	INTH_VERSION_HEADER,
 	inthVersionHeaders,
+	sdkHeaders,
 } from '../libs/inth-version-header';
 export type {
 	ConsentRequestFacts,

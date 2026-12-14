@@ -173,6 +173,7 @@ export const buildAstroManifestOptions = (
 	const manifestOptions: ManifestTransportOptions = {
 		backendURL: projectUrl ?? options.routePrefix ?? '',
 		headers: mode?.headers,
+		sdkPackage: '@inth/astro',
 	};
 	if (options.routePrefix !== undefined) {
 		manifestOptions.manifestBaseURL = options.routePrefix;
@@ -206,6 +207,8 @@ export const manifestTransport: ResolveTransport = (options, serverConfig) => {
 					backendURL: manifestOptions.backendURL,
 					headers: manifestOptions.headers,
 					initBaseURL: manifestOptions.initBaseURL,
+					sdkMode: 'manifest',
+					sdkPackage: '@inth/astro',
 				})
 			: createManifestTransport(manifestOptions);
 	const sessionOptions: PoliciesOptions = {

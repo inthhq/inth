@@ -21,10 +21,8 @@ import {
 	V3_ROUTES,
 } from '@inth/sdk-schema/v3-wire';
 
-import {
-	initVersionHeaders,
-	inthVersionHeaders,
-} from '../libs/inth-version-header';
+import { identifyInit, inthVersionHeaders } from '../libs/inth-version-header';
+import type { InitMode } from '../libs/inth-version-header';
 import { trimTrailingSlash } from '../libs/trim-slash';
 import { readRequestError } from './consent-request-error';
 
@@ -83,6 +81,18 @@ export type FetchLike = (
 }>;
 
 export interface V2TransportOptions {
+	/**
+	 * Package and mode of the adapter that started this init.
+	 * @internal
+	 */
+	sdkPackage?: string;
+	/**
+	 * For adapters released separately from the web SDK.
+	 * @internal
+	 */
+	sdkVersion?: string;
+	/** @internal */
+	sdkMode?: InitMode;
 	backendURL: string;
 	/**
 	 * Base URL for `GET /v1/consent/init` when it differs from `backendURL`
@@ -236,11 +246,17 @@ export const createV2Transport = function createV2Transport(
 		init: (params) =>
 			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
 				const qs = query(params, territory);
-				const url = initUrlFor(qs);
+				const { url, headers } = identifyInit(
+					initUrlFor(qs),
+					options.sdkPackage,
+					options.sdkMode ??
+						(options.initBaseURL === undefined ? undefined : 'proxy'),
+					options.sdkVersion
+				);
 				const response = await doFetch(url, {
 					credentials: 'same-origin',
 					headers: {
-						...initVersionHeaders(url),
+						...headers,
 						...options.headers,
 						...options.initHeaders,
 						...testHeaders,

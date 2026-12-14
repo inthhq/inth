@@ -19,6 +19,7 @@ import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
 	INTH_VERSION_HEADER,
 	inthVersionHeaders,
+	sdkHeaders,
 	readWaitUntil,
 } from '@inth/sdk/server';
 import type { ManifestFetch } from '@inth/sdk/server';
@@ -247,6 +248,7 @@ export const createConsentRoute = function createConsentRoute(
 		const headers: Record<string, string> = {
 			accept: 'application/json',
 			...inthVersionHeaders(),
+			...sdkHeaders('@inth/nuxt', 'manifest'),
 		};
 		for (const name of [...RELAY_HEADERS, INTH_VERSION_HEADER]) {
 			const value = request.headers.get(name);

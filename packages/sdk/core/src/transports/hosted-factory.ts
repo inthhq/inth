@@ -11,7 +11,11 @@
 
 import type { KernelTransport } from '../consent-kernel.model';
 import { hostedFactories } from './hosted-modes.model';
-import type { HostedModeFactory, HostedModeOptions } from './mode';
+import type {
+	HostedModeFactory,
+	HostedModeOptions,
+	ProviderTransportContext,
+} from './mode';
 import type { V1HostedTransportOptions } from './v1/hosted';
 
 /**
@@ -36,7 +40,7 @@ export const createHostedModeFactory = function createHostedModeFactory(
 		delete settings.headers;
 	}
 	const mode = Object.assign(
-		() =>
+		(context?: ProviderTransportContext) =>
 			build({
 				assertDecisionInputs:
 					settings.assertDecisionInputs ?? settings.initUrl !== undefined,
@@ -47,6 +51,7 @@ export const createHostedModeFactory = function createHostedModeFactory(
 				initialData: settings.initialData,
 				projectUrl: settings.projectUrl,
 				property: settings.property,
+				sdkPackage: context?.sdkPackage,
 			}),
 		settings,
 		{ kind: 'hosted' as const, type: 'hosted' as const }

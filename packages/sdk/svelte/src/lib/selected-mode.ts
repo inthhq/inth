@@ -88,6 +88,8 @@ const buildManifestContract = function buildManifestContract(
 					effectiveTerritory === null
 						? undefined
 						: territoryRequestHeaders(effectiveTerritory),
+				sdkMode: 'manifest',
+				sdkPackage: '@inth/svelte',
 			})
 		: lazyTransport(async () => {
 				const { createManifestTransport } =
@@ -97,6 +99,7 @@ const buildManifestContract = function buildManifestContract(
 						backendURL,
 						fetch: manifestMode.fetch as FetchLike | undefined,
 						headers: manifestMode.headers,
+						sdkPackage: '@inth/svelte',
 					};
 				if (manifestMode.snapshot && manifestMode.source !== 'runtime') {
 					transportOptions.snapshot = manifestMode.snapshot;
@@ -128,6 +131,7 @@ const buildRoutePrefixContract = (
 		initHeaders: territoryRequestHeaders(
 			resolveManifestTerritory({}, overrides)
 		),
+		sdkPackage: '@inth/svelte',
 	});
 	const sessionOptions: PoliciesOptions = { transport };
 	if (onIdentityTokenExpired) {

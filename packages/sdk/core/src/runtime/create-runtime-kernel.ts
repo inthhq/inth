@@ -251,6 +251,7 @@ export const createRuntimeKernel = function createRuntimeKernel(
 			options.loadGPP !== undefined,
 		iabEnabled: isIABConfigured(options.iab),
 		prefetch,
+		sdkPackage: options.sdkPackage ?? options.pkg,
 		translations: i18nTranslations,
 		translationsFor: (language) =>
 			resolveLocalTranslations(language, options.i18n?.messages),

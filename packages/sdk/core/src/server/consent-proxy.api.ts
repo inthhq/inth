@@ -27,7 +27,7 @@ import {
 	markResponsePrivate,
 	PUBLIC_REQUEST_HEADERS,
 } from '../libs/identity-headers.model';
-import { INTH_VERSION_HEADER } from '../libs/inth-version-header';
+import { INTH_VERSION_HEADER, sdkHeaders } from '../libs/inth-version-header';
 import { version } from '../version';
 import { trimPathSlashes } from './server-adapter.model';
 
@@ -87,6 +87,7 @@ const CONSENT_PROXY_PUBLIC_FORWARD_HEADERS: ReadonlySet<string> = new Set(
 const PROXY_PUBLIC_HEADERS: ReadonlySet<string> = new Set([
 	...PUBLIC_REQUEST_HEADERS,
 	'x-inth-proxy',
+	'x-inth-sdk',
 	'x-forwarded-for',
 	'x-forwarded-host',
 	'x-forwarded-proto',
@@ -562,6 +563,9 @@ export const forwardConsentRequest = async function forwardConsentRequest({
 		method,
 		redirect: 'manual',
 	};
+	if (normalized === 'v1/consent/init') {
+		init.headers.set('x-inth-sdk', sdkHeaders(adapter, 'proxy')['x-inth-sdk']);
+	}
 	if (options.timeoutMs > 0 && typeof AbortSignal.timeout === 'function') {
 		init.signal = AbortSignal.timeout(options.timeoutMs);
 	}

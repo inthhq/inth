@@ -1318,7 +1318,7 @@ body permanent. Both cores run it.
 
 ### No negotiation
 
-The path is the version. A request sends no version header and no policy-contract
+The path sets the API version. A request sends no `x-inth-version` or policy-contract
 header or query parameter, and a core reads no contract declaration from a response. Every `/v1` response uses the current policy contract, so a `200`
 from `/v1/consent/init` is a definitive answer, and a policy resolution the core
 cannot read is contract rule 5, not a configuration error. The policy reader names a
@@ -1331,7 +1331,12 @@ Every request carries `accept: application/json` and, with a body,
 
     x-inth-platform:   apple-><InthApple.version> for a Swift app, android-><sdkVersion>
                        for a Kotlin app, rn-><version> for a core either React Native
-                       binding configures
+                       binding configures, or nitro-ui-><version> for Nitro UI
+
+Only `GET /v1/consent/init` adds `x-inth-sdk: <package>@<version>; mode=hosted`.
+The package is `inth-swift` on Apple and `inth-kotlin` on Android. A bridge
+reports `@inth/react-native` or `@inth/nitro-ui` with the native release version.
+This identifies the client for telemetry. It does not select an API version.
 
 Every application header is named `x-inth-<name>`, and no request carries an
 `x-c15t-` header, `x-inth-version` or `x-inth-policy-contract`. No request carries an

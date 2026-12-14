@@ -368,6 +368,7 @@ export const createConsentRoute = function createConsentRoute<
 	// paths stay with `handle`.
 	const policies = createPoliciesConsentRoute({
 		paths: proxy ? ['init'] : ['init', 'wording'],
+		sdkPackage: '@inth/tanstack-start',
 		sharedCache: resolved.cache === undefined && !credentialedProxy,
 	});
 

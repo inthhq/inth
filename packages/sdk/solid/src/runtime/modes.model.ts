@@ -187,6 +187,7 @@ const resolveManifestContract = (
 		backendURL: resolvedProjectUrl,
 		fetch: (manifestOptions.fetch ?? options.fetch) as FetchLike | undefined,
 		headers: mergedHeaders,
+		sdkPackage: pkg,
 	};
 	if (manifestOptions.snapshot) {
 		manifestTransportOptions.snapshot = manifestOptions.snapshot;
@@ -234,6 +235,7 @@ const resolveHostedContract = (
 				backendURL: resolvedProjectUrl,
 				fetch: customFetch as FetchLike | undefined,
 				headers: mergedHeaders,
+				sdkPackage: pkg,
 			}),
 			options.initialInit
 		);

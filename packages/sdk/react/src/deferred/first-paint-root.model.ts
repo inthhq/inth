@@ -263,7 +263,8 @@ const buildManifestTransportFor = async (
 	mode: Extract<InthProviderMode, { type: 'manifest' }>,
 	backendURL: string,
 	overrides: KernelOverrides | undefined,
-	routePrefix: string | undefined
+	routePrefix: string | undefined,
+	pkg: string
 ): Promise<V2Transport> => {
 	const fetchImpl =
 		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
@@ -284,6 +285,8 @@ const buildManifestTransportFor = async (
 			initBaseURL: routePrefix,
 			initHeaders:
 				territory === null ? undefined : territoryRequestHeaders(territory),
+			sdkMode: 'manifest',
+			sdkPackage: pkg,
 		});
 	}
 	const { createManifestTransport } =
@@ -292,6 +295,7 @@ const buildManifestTransportFor = async (
 		backendURL,
 		fetch: fetchImpl,
 		headers,
+		sdkPackage: pkg,
 	};
 	if (routePrefix !== undefined) {
 		manifestOptions.manifestBaseURL = routePrefix;
@@ -326,7 +330,8 @@ const buildTransportFor = async (
 				mode,
 				(projectUrl ?? routePrefix) as string,
 				overrides,
-				routePrefix
+				routePrefix,
+				pkg
 			);
 		}
 	}
@@ -338,6 +343,7 @@ const buildTransportFor = async (
 			initHeaders: territoryRequestHeaders(
 				resolveManifestTerritory({}, overrides)
 			),
+			sdkPackage: pkg,
 		});
 	}
 	if (!projectUrl) {
@@ -346,7 +352,7 @@ const buildTransportFor = async (
 		);
 	}
 	const { createV2Transport } = await loadSessionCore();
-	return createV2Transport({ backendURL: projectUrl });
+	return createV2Transport({ backendURL: projectUrl, sdkPackage: pkg });
 };
 
 /**
