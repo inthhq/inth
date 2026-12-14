@@ -217,6 +217,16 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 	element.addEventListener('click', onClick);
 
 	let rendered: string | null = null;
+	const hideLink = (): void => {
+		pressedRight = null;
+		if (rendered !== '') {
+			rendered = '';
+			element.hidden = true;
+			element.replaceChildren();
+			element.removeAttribute('data-inth-rights');
+			element.removeAttribute('data-opt-out-variant');
+		}
+	};
 	// oxlint-disable-next-line complexity, max-statements -- Straightforward state-to-DOM projection.
 	const render = function render(): void {
 		const snapshot = client.getSnapshot();
@@ -226,19 +236,12 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 			snapshot.externalPermissions !== undefined ||
 			!session?.envelope
 		) {
-			pressedRight = null;
 			showStatus = false;
 			activeNotice = null;
 			showSignal = false;
 			stopSignalBinding();
 			placeSiblings();
-			if (rendered !== '') {
-				rendered = '';
-				element.hidden = true;
-				element.replaceChildren();
-				element.removeAttribute('data-inth-rights');
-				element.removeAttribute('data-opt-out-variant');
-			}
+			hideLink();
 			return;
 		}
 		const rightLinks = session.envelope.controls.filter(
@@ -343,6 +346,22 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 			stopSignalBinding();
 		}
 		placeSiblings();
+		// Match firstPaintPrivacyChoicesLink. A saved choice can still be
+		// changed after the prompt closes. Disclosures stand on their own.
+		const hasChoices =
+			entryRights.length > 0 ||
+			session.envelope.controls.some(
+				(control) =>
+					control.kind === 'purpose-switch' ||
+					control.kind === 'objection-switch' ||
+					control.kind === 'accept-all' ||
+					control.kind === 'reject-all' ||
+					(control.layer === 'settings' && control.kind.endsWith('-switch'))
+			);
+		if (!hasChoices) {
+			hideLink();
+			return;
+		}
 		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${hasIcon ? '1' : '0'}|${label}|${rights}`;
 		if (key === rendered) {
 			return;
@@ -409,9 +428,10 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
  * persistent link does, and the right's status shows after the button.
  * Otherwise a click opens the preference dialog.
  *
- * Hidden before a policy resolves or while an external consent source owns
- * consent. Shows the CPPA opt-out icon when a right asks for it, and the
- * choicemark (https://choicemark.org) otherwise.
+ * Hidden until a policy resolves, while an external source owns consent,
+ * or when the visitor has no choices or rights. Notices and signal status
+ * can still appear beside it. A right can request the CPPA opt-out icon.
+ * Otherwise the link shows the choicemark (https://choicemark.org).
  *
  * @example
  * ```ts

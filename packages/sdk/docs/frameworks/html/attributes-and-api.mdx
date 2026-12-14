@@ -124,7 +124,7 @@ Inth sets these read-only attributes for CSS and testing:
 | --- | --- | --- |
 | `data-inth-activated` | Gated `<script>` | `true` once run, `invalid` for unknown category, `untrusted` for missing nonce. |
 | `data-inth-paused` | Gated `<iframe>` | Inth stripped an initial `src`. |
-| `data-inth-rights` | `[data-inth-privacy-choices]` element | Space-separated right IDs active under the resolved policy. |
+| `data-inth-rights` | `[data-inth-privacy-choices]` element | Space-separated right IDs. An empty value can still mean the visitor has settings to change. Check the element's `hidden` property for visibility. |
 | `data-opt-out-variant` | `[data-inth-privacy-choices]` element | Active privacy choices link variant (`privacy-choices`). |
 | `data-inth-ui` | UI host `<div>` | Container for the banner, dialog and policy links. |
 | `data-testid` | Stock UI elements | Stable selectors for CSS and tests. |
