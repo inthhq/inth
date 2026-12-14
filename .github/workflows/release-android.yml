@@ -86,6 +86,20 @@ jobs:
             echo "publish_to_central=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
+          published_count=0
+          for artifact in inth-core inth-android inth-consent-ui; do
+            pom_url="https://repo1.maven.org/maven2/com/inth/${artifact}/${VERSION}/${artifact}-${VERSION}.pom"
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "${pom_url}" || echo 000)"
+            if [[ "${code}" == "200" ]]; then
+              published_count=$((published_count + 1))
+            fi
+          done
+          if [[ "${published_count}" -eq 3 ]]; then
+            echo "::warning::com.inth:*:${VERSION} is already published on Maven Central, but tag android@${VERSION} is missing; skipping duplicate Central upload."
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            echo "publish_to_central=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
           echo "Pending Android release android@${VERSION} detected."
           echo "publish=true" >> "${GITHUB_OUTPUT}"
           echo "publish_to_central=true" >> "${GITHUB_OUTPUT}"
