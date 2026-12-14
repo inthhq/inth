@@ -198,6 +198,22 @@ and invariants. `BENCHMARK_PROFILE=release`, the default for `bench:compare`,
 also requires historical v2 improvement targets and their real v2 artifacts.
 An ordinary v3 PR does not claim to revalidate the v2 targets.
 
+## CookieBench
+
+CookieBench, the public benchmark that compares consent SDKs in real
+framework apps, lives in its own repository. To measure this checkout's SDK
+packages in its fixtures before they are published:
+
+```sh
+pnpm cookiebench matrix run --local --only nextjs --arms inth --out artifacts/sdk-change
+```
+
+`scripts/cookiebench.sh` uses the CookieBench clone beside this checkout
+(`../cookiebench`, or `COOKIEBENCH_DIR`) and clones it if missing. It builds
+and packs the SDK packages here into that clone, then passes the arguments to
+its CLI there, so `--out` paths are inside the clone. Run `pnpm sdk npm` in the clone to go back to the npm releases.
+CookieBench's `docs/matrix-runs.md` covers the rest.
+
 ## Consent gate
 
 The consent gate keeps a change from slowing what CookieBench judges a
