@@ -415,6 +415,7 @@ export interface SnapshotPolicyAppearance {
 	readonly dark?: SnapshotPolicyPalette;
 	readonly emphasis?: 'equal' | 'accept';
 	readonly footer?: 'divided' | 'seamless';
+	readonly footerIcon?: 'ca-privacy-options' | 'choicemark';
 	readonly light?: SnapshotPolicyPalette;
 	readonly radius?: number;
 }

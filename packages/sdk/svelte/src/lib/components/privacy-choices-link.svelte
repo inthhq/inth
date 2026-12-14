@@ -1,14 +1,14 @@
 <script lang="ts">
 	/**
 	 * `PrivacyChoicesLink`: the footer link for privacy choices. Reads the
-	 * policy's rights and wording from the session envelope. It shows the
-	 * CPPA opt-out icon when a right asks for it, and the choicemark
-	 * (https://choicemark.org) everywhere else. When it shows a right's
+	 * policy's rights and wording from the session envelope. Required marks
+	 * take precedence over the regional icon. When it shows a right's
 	 * title, such as California's "Do Not Sell or Share My Personal
 	 * Information", a press exercises that right as the persistent link
 	 * does and shows its status. Otherwise it opens the Privacy Choices
 	 * dialog.
 	 */
+	import { showsOptOutIcon } from '@inth/sdk/surface-actions';
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 	import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
@@ -65,8 +65,9 @@
 		const rightLabel = primaryRight
 			? state.text.persistentLinkLabel(primaryRight)
 			: '';
+		const icon = showsOptOutIcon(iconRight !== undefined, state.appearance);
 		return {
-			icon: iconRight !== undefined,
+			icon,
 			label:
 				rightLabel ||
 				state.slots[
@@ -77,7 +78,7 @@
 			// The right the label names: the link exercises it, as the
 			// persistent link with the same title does.
 			right: rightLabel === '' ? undefined : primaryRight,
-			variant: iconRight ? ('privacy-choices' as const) : ('choices' as const),
+			variant: icon ? ('privacy-choices' as const) : ('choices' as const),
 		};
 	});
 

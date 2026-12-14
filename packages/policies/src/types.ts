@@ -461,6 +461,8 @@ export interface Appearance {
 	buttonStyle?: ButtonStyle;
 	emphasis?: ButtonEmphasis;
 	footer?: FooterStyle;
+	/** Optional footer artwork. A required right icon always wins. */
+	footerIcon?: 'ca-privacy-options' | 'choicemark';
 }
 /**
  * The consent prompt's container: the stock UI's Card, Banner or Drawer,

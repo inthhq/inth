@@ -11,6 +11,7 @@ import {
 	output,
 	PLATFORM_ID,
 } from '@angular/core';
+import { showsOptOutIcon } from '@inth/sdk/surface-actions';
 import type { PrivacyChoicesLinkState } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import {
@@ -55,8 +56,7 @@ const PRIVACY_CHOICES_ICON_SIZE = 18;
 	selector: 'inth-privacy-choices-link',
 	// Single-quoted template concatenation keeps icon and label adjacent without
 	// formatter-injected whitespace between {{ link.label }} and <svg>.
-	// The choicemark leads the label outside California; California's opt-out
-	// icon follows it where a right asks for it.
+	// Choicemark leads the label. The California mark follows it.
 	template:
 		'@if (link(); as link) {' +
 		'<button type="button" [attr.class]="rootClass() ?? null" data-testid="privacy-choices-link" (click)="open($event)" (focus)="warm()" (pointerenter)="warm()">' +
@@ -118,7 +118,7 @@ export class PrivacyChoicesLink {
 						? 'link.privacy-choices'
 						: 'settingsLink.label'
 				];
-		if (marked) {
+		if (showsOptOutIcon(marked !== undefined, state.appearance)) {
 			return { icon: 'cppa-opt-out', label, variant: 'privacy-choices' };
 		}
 		return { icon: null, label, variant: 'choices' };

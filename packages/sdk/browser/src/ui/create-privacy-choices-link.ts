@@ -5,6 +5,10 @@
  */
 
 import type { ConsentSession } from '@inth/sdk-core/session';
+import {
+	hasPrivacyChoices,
+	showsOptOutIcon,
+} from '@inth/sdk-core/surface-actions';
 import { bindControl } from '@inth/sdk-ui/utils/envelope-binding';
 import type { BindingSession } from '@inth/sdk-ui/utils/envelope-binding';
 import { placedPersistent } from '@inth/sdk-ui/utils/envelope-controller-banner';
@@ -266,7 +270,10 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 				[primaryRight] = rightLinks;
 			}
 		}
-		const hasIcon = marked !== undefined;
+		const hasIcon = showsOptOutIcon(
+			marked !== undefined,
+			session.view?.policy.appearance
+		);
 		const hasOptOut = rightLinks.length > 0;
 		const text = createSurfaceText({
 			language: session.view?.wording?.language ?? 'en',
@@ -346,19 +353,7 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 			stopSignalBinding();
 		}
 		placeSiblings();
-		// Match firstPaintPrivacyChoicesLink. A saved choice can still be
-		// changed after the prompt closes. Disclosures stand on their own.
-		const hasChoices =
-			entryRights.length > 0 ||
-			session.envelope.controls.some(
-				(control) =>
-					control.kind === 'purpose-switch' ||
-					control.kind === 'objection-switch' ||
-					control.kind === 'accept-all' ||
-					control.kind === 'reject-all' ||
-					(control.layer === 'settings' && control.kind.endsWith('-switch'))
-			);
-		if (!hasChoices) {
+		if (!hasPrivacyChoices(session.envelope.controls)) {
 			hideLink();
 			return;
 		}
@@ -370,8 +365,7 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
 		element.hidden = false;
 		element.setAttribute('data-inth-rights', rights);
 		element.setAttribute('data-opt-out-variant', 'privacy-choices');
-		// California's opt-out icon follows the label where a right asks for
-		// it; everywhere else the choicemark leads it.
+		// The California mark follows the label. Choicemark leads it.
 		const icon = hasIcon
 			? createOptOutIcon(noStyle ? undefined : classes.legalLinks.optOutIcon)
 			: createPrivacyChoicesIcon(
@@ -430,8 +424,8 @@ export const bindPrivacyChoicesLink = function bindPrivacyChoicesLink<
  *
  * Hidden until a policy resolves, while an external source owns consent,
  * or when the visitor has no choices or rights. Notices and signal status
- * can still appear beside it. A right can request the CPPA opt-out icon.
- * Otherwise the link shows the choicemark (https://choicemark.org).
+ * can still appear beside it. A required California mark takes
+ * precedence over the region's choice of icon.
  *
  * @example
  * ```ts

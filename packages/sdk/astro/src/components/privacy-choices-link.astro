@@ -5,6 +5,7 @@
  */
 import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
 import { resolveSafeNoticeHref } from '@inth/sdk/ui/utils/envelope-surface';
+import { showsOptOutIcon } from '@inth/sdk/surface-actions';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import {
@@ -59,9 +60,8 @@ const fallbackSlot = rights.length || state?.rightEntries.length
 const label = rightLabel || state?.text.uiOf(fallbackSlot)?.text || '';
 // Named after a right: a click presses it, even before the engine attaches.
 const rightControl = shows && rightLabel && primaryRight ? primaryRight.id : undefined;
-// The choicemark leads the label outside California; California's opt-out
-// icon follows it where a right asks for it.
-const hasIcon = iconRight !== undefined;
+// Choicemark leads the label. The California mark follows it.
+const hasIcon = showsOptOutIcon(iconRight !== undefined, state?.appearance);
 const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 const choicemarkClass = noStyle
 	? undefined

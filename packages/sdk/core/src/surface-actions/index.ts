@@ -32,6 +32,7 @@
  */
 
 // oxlint-disable-next-line oxc/no-barrel-file -- The subpath's public interface; each module stays separately placeable.
+export { hasPrivacyChoices, showsOptOutIcon } from './privacy-choices';
 export { EARLY_TAP_ROOT } from '../libs/page-globals';
 export {
 	EARLY_CONSENT_TAP_SCRIPT,

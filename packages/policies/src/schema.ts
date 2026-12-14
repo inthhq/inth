@@ -521,6 +521,7 @@ export const AppearanceSchema = strictObject({
 	dark: v.optional(PaletteSchema),
 	emphasis: v.optional(v.picklist(BUTTON_EMPHASES)),
 	footer: v.optional(v.picklist(FOOTER_STYLES)),
+	footerIcon: v.optional(v.picklist(['ca-privacy-options', 'choicemark'])),
 	light: v.optional(PaletteSchema),
 	radius: v.optional(AppearanceRadiusSchema),
 });

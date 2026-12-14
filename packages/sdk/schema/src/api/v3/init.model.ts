@@ -201,6 +201,7 @@ export const v3AppearanceSchema = v.object({
 	dark: v.optional(v3PaletteSchema),
 	emphasis: v.optional(v.picklist(BUTTON_EMPHASES)),
 	footer: v.optional(v.picklist(FOOTER_STYLES)),
+	footerIcon: v.optional(v.picklist(['ca-privacy-options', 'choicemark'])),
 	light: v.optional(v3PaletteSchema),
 	radius: v.optional(v3AppearanceRadiusSchema),
 });
