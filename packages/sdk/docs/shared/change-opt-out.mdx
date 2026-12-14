@@ -1,0 +1,10 @@
+Choose **Allow** for the right you want to change, then **Confirm** if
+prompted. With two-step confirmation, the opt-out stays in effect until
+the visitor confirms. Each right is separate. For example, allowing
+processing again can leave marketing off if the visitor also opted out of
+sale or sharing.
+
+If Global Privacy Control (GPC) holds a right, the dialog disables **Allow**
+for that right and `getOptOutState().lock` returns `'gpc-active'`. Check
+`has('marketing')` or the relevant category after the change to see what
+can run.

@@ -41,6 +41,22 @@ const scripts = [
 See [script loader](/docs/frameworks/javascript/modules/script-loader) for
 every field and lifecycle callback.
 
+## Wait for permission before contacting Google
+
+The Google helpers contact Google by default. On an opt-in site, set
+`loadMode: 'after-consent'` to hold requests until the visitor grants permission.
+
+- For one destination, use [`gtag`](/docs/integrations/google-tag#choose-when-google-loads)
+  with `category: 'analytics'` for Analytics or `category: 'marketing'` for Ads.
+- For both, use one [`googleTagManager`](/docs/integrations/google-tag-manager#choose-when-the-container-loads)
+  container and [require consent for each tag](/docs/integrations/google-tag-manager#configure-consent-inside-the-container).
+  The container starts on either permission. You can also
+  [gate the two snippets in HTML](#gate-a-snippet-in-your-html).
+
+Avoid registering two `gtag` helpers on the same page. They share a script ID,
+so the second destination can miss its `config` call when a visitor grants
+the two permissions separately.
+
 ## When the script loader downloads
 
 In npm builds of `@inth/sdk`, the script loader and network blocker share a
@@ -113,7 +129,7 @@ sending). See
 
 ## Check it works
 
-Open the app in a private window with DevTools Network open:
+For gated scripts on an opt-in site, open the app in a private window with DevTools Network open:
 
 1. Filter for each vendor host. Nothing loads before a choice.
 2. Allow one category. Only that category's vendors load.
