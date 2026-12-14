@@ -57,7 +57,10 @@ or `inth.dispose()` to unmount it.
 
 Open the Location tab, enter a country such as `DE` or `US` with region `CA`,
 and click **Apply and refresh** to test regional policies without a VPN.
-Overrides reset on reload.
+In hosted mode, check the next `/v1/consent/init` request for `country=DE`
+and confirm that the Location tab shows Germany. Leave Region blank for
+a country-wide test. **Clear overrides** restores automatic detection.
+Reloading also clears overrides.
 
 ## Keep it out of production
 

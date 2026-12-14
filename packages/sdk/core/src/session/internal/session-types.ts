@@ -517,6 +517,8 @@ export interface ConsentSession {
 	 */
 	setAge: (age: AgeInput) => Promise<void>;
 	setLanguage: (tag: string | undefined) => Promise<void>;
+	/** Select a territory for the next init, including on the default hosted transport. @internal */
+	setTerritory?: V2Transport['setTerritory'];
 	/**
 	 * Identifies the signed-in account with a backend-signed `identityToken`,
 	 * or clears signed-in state (keeping device scope) when called with no

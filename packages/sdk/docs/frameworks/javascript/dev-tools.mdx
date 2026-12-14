@@ -17,6 +17,9 @@ development flag:
 `defaultTab` sets the initial tab: `consents`, `scripts`, `location`,
 `policy`, `iab`, `events` or `actions`. Use the Location tab to override
 country, region, language or GPC and test regional policies without a VPN.
+In hosted mode, **Apply and refresh** sends the country and region on the
+next `/v1/consent/init` request. **Clear overrides** restores automatic
+location detection.
 
 ## Mount the panel with a runtime or kernel
 

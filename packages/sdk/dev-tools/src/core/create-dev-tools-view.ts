@@ -13,6 +13,7 @@ import {
 	resolveConsentPresentation,
 	subscribeIABControls,
 } from '@inth/sdk-core';
+import { getKernelSession } from '@inth/sdk-core/iab-support';
 
 import type { RunAction } from './append-action-feedback';
 import { appendActionFeedback } from './append-action-feedback';
@@ -560,6 +561,25 @@ function renderLocation(
 			: String(snapshot.overrides.gpc);
 	gpcField.append(gpc);
 
+	const refresh = async (next: KernelOverrides) => {
+		const locationRequested =
+			next.country ||
+			next.region ||
+			snapshot.overrides.country ||
+			snapshot.overrides.region;
+		kernel.set.overrides(next);
+		const result = await kernel.commands.init();
+		// A deferred session may only exist after init. Clearing a saved
+		// location also needs the transport's territory setter.
+		const session = getKernelSession(kernel);
+		if (locationRequested && session && !session.setTerritory) {
+			throw new Error(
+				'This transport cannot change location. Use hosted mode or implement setTerritory on your transport to preview another region.'
+			);
+		}
+		return result;
+	};
+
 	const actions = createElement(document, 'div', 'inth-dev-tools__actions');
 	const apply = createButton(
 		document,
@@ -572,15 +592,15 @@ function renderLocation(
 	actions.append(
 		apply,
 		createButton(document, 'Clear overrides', () => {
-			kernel.set.overrides({
-				country: undefined,
-				gpc: undefined,
-				language: undefined,
-				region: undefined,
-			});
 			run(
 				'Clearing overrides…',
-				() => kernel.commands.init(),
+				() =>
+					refresh({
+						country: undefined,
+						gpc: undefined,
+						language: undefined,
+						region: undefined,
+					}),
 				'Overrides cleared and consent data refreshed.'
 			);
 		})
@@ -594,10 +614,9 @@ function renderLocation(
 			language: language.input.value.trim() || undefined,
 			region: region.input.value.trim() || undefined,
 		};
-		kernel.set.overrides(nextOverrides);
 		run(
 			'Applying overrides…',
-			() => kernel.commands.init(),
+			() => refresh(nextOverrides),
 			'Overrides applied and consent data refreshed.'
 		);
 	});

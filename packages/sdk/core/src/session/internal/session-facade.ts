@@ -852,6 +852,7 @@ export const facade = function facade(
 				await refresh(core);
 			}
 		},
+		setTerritory: core.transport?.setTerritory?.bind(core.transport),
 		setWordingFormatter(format) {
 			core.formatWording = format;
 			notify(core);

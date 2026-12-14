@@ -179,5 +179,12 @@ export const withPagePrefetch = function withPagePrefetch(
 			const view = early && (await settleWithin(early, PREFETCH_WAIT_MS));
 			return view ?? (await transport.init(query));
 		},
+		setTerritory(territory) {
+			// The page prefetched a visit using automatic location detection.
+			if (territory) {
+				first = false;
+			}
+			transport.setTerritory?.(territory);
+		},
 	};
 };
