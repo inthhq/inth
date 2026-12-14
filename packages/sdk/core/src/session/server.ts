@@ -20,7 +20,7 @@
 
 import { envelope as buildEnvelope, firstLayer } from '@inth/policies/envelope';
 import type { Control, Envelope, FirstLayer } from '@inth/policies/envelope';
-import { gate } from '@inth/policies/gate';
+import { gateFor, policyIndex } from '@inth/policies/gate';
 import type { GateInput, GateResult } from '@inth/policies/gate';
 import { applyCommand, initialState } from '@inth/policies/state';
 import type { Grant, Refusal, SessionState } from '@inth/policies/state';
@@ -431,64 +431,69 @@ const separateActivities = function separateActivities(
 	key: OperationKey,
 	purpose: Purpose
 ): Activity[] {
-	return policy.constraints
+	return (policyIndex(policy).constraints.get(key) ?? [])
 		.filter(
-			(c) =>
-				c.operation === key &&
-				c.purpose === purpose &&
-				c.requirement === 'consent' &&
-				c.separate
+			(c) => c.purpose === purpose && c.requirement === 'consent' && c.separate
 		)
 		.map((c) => c.activity);
 };
 
+interface DecisionTarget {
+	grant: GrantTarget;
+	refusal: RefusalTarget;
+}
+
+// Keep just the last policy's translation table. Only the names the policy
+// declares go into it. Cookie values and visitor decisions stay on the request.
+let lastDecisionTargets:
+	| {
+			names: string;
+			targets: ReadonlyMap<string, DecisionTarget | null>;
+	  }
+	| undefined;
+
 /**
  * Every decision this policy can hold, by the short hash a cookie delta
- * names it with; `null` for a hash two decisions share.
+ * names it with. A hash shared by multiple decisions maps to `null`.
  */
-const decisionTargets = function decisionTargets(policy: ClientPolicy): Map<
-	string,
-	{
-		refusal: RefusalTarget;
-		grant: Omit<Grant, 'at' | 'seq' | 'requestId'>;
-	} | null
-> {
-	const targets = new Map<
-		string,
-		{
-			refusal: RefusalTarget;
-			grant: Omit<Grant, 'at' | 'seq' | 'requestId'>;
-		} | null
-	>();
+const decisionTargets = function decisionTargets(
+	policy: ClientPolicy
+): ReadonlyMap<string, DecisionTarget | null> {
+	const keys: [OperationKey, Purpose, Activity?][] = [];
 	for (const op of policy.operations) {
 		for (const purpose of op.purposes) {
-			for (const activity of [
-				undefined,
-				...separateActivities(policy, op.key, purpose),
-			]) {
-				for (const by of ['subject', 'guardian', 'agent'] as const) {
-					for (const scope of ['device', 'known-person'] as const) {
-						const short = decisionDeltaKey(
-							decisionKey(op.key, purpose, activity, by, scope)
-						);
-						const refusal: RefusalTarget = { scope, target: op.key };
-						const grant: Omit<Grant, 'at' | 'seq' | 'requestId'> = {
-							by,
-							scope,
-							target: op.key,
-						};
-						if (activity !== undefined) {
-							refusal.activity = activity;
-							refusal.purpose = purpose;
-							grant.activity = activity;
-							grant.purpose = purpose;
-						}
-						targets.set(short, targets.has(short) ? null : { grant, refusal });
-					}
-				}
+			keys.push([op.key, purpose]);
+			for (const activity of separateActivities(policy, op.key, purpose)) {
+				keys.push([op.key, purpose, activity]);
 			}
 		}
 	}
+	// Compare all inputs to the hashes, including duplicate keys and separate
+	// activities. A policy identifier alone cannot establish that they match.
+	const names = JSON.stringify(keys);
+	if (lastDecisionTargets?.names === names) {
+		return lastDecisionTargets.targets;
+	}
+	const targets = new Map<string, DecisionTarget | null>();
+	for (const [target, purpose, activity] of keys) {
+		for (const by of ['subject', 'guardian', 'agent'] as const) {
+			for (const scope of ['device', 'known-person'] as const) {
+				const short = decisionDeltaKey(
+					decisionKey(target, purpose, activity, by, scope)
+				);
+				const refusal: RefusalTarget = { scope, target };
+				const grant: GrantTarget = { by, scope, target };
+				if (activity !== undefined) {
+					refusal.activity = activity;
+					refusal.purpose = purpose;
+					grant.activity = activity;
+					grant.purpose = purpose;
+				}
+				targets.set(short, targets.has(short) ? null : { grant, refusal });
+			}
+		}
+	}
+	lastDecisionTargets = { names, targets };
 	return targets;
 };
 
@@ -568,7 +573,7 @@ export interface ServerState {
 }
 
 interface DeltaRead {
-	target: ReturnType<ReturnType<typeof decisionTargets>['get']>;
+	target: DecisionTarget | null | undefined;
 	value: boolean;
 }
 
@@ -612,10 +617,13 @@ export const serverState = function serverState(
 	for (const restriction of cookieRestrictions(cookie, policy)) {
 		baseState = applyCookieRestriction(baseState, restriction, at);
 	}
-	const targets = decisionTargets(policy);
-	const deltas = Object.entries(cookie?.deltas ?? {}).map(
-		([short, value]): DeltaRead => ({ target: targets.get(short), value })
-	);
+	// Purpose grants fit in the bitmask. Only deltas need a hash lookup.
+	const entries = Object.entries(cookie?.deltas ?? {});
+	const targets = entries.length > 0 ? decisionTargets(policy) : undefined;
+	const deltas = entries.map(([short, value]): DeltaRead => ({
+		target: targets?.get(short),
+		value,
+	}));
 	const refusals = cookieRefusals(cookie, deltas, policy);
 	if (
 		cookie === null ||
@@ -713,9 +721,10 @@ const serverGateInput = (
 const gatesFor = function gatesFor(
 	input: GateInput
 ): Map<OperationKey, GateResult> {
+	const evaluate = gateFor(input);
 	const gates = new Map<OperationKey, GateResult>();
 	for (const op of input.policy.operations) {
-		gates.set(op.key, gate(op.key, input));
+		gates.set(op.key, evaluate(op.key));
 	}
 	return gates;
 };
@@ -766,20 +775,19 @@ const afterTap = function afterTap(
 const instantOutcomesOf = function instantOutcomesOf(
 	input: GateInput,
 	env: Envelope,
+	open: readonly OperationKey[],
 	capture: { observedSignals: 'gpc'[] }
 ): InstantOutcomes {
 	const outcome = (
 		control: Control | undefined,
 		drafts: (control: Control) => ActDraft[]
-	): OperationKey[] =>
-		openKeys(
-			gatesFor({
-				...input,
-				state: control
-					? afterTap(input, drafts(control), capture)
-					: input.state,
-			})
-		);
+	): OperationKey[] => {
+		if (!control) {
+			return [...open];
+		}
+		const state = afterTap(input, drafts(control), capture);
+		return openKeys(gatesFor({ ...input, state }));
+	};
 	return {
 		'accept-all': outcome(
 			env.controls.find((c) => c.kind === 'accept-all'),
@@ -943,12 +951,11 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const input = serverGateInput(policy, state, at, choicePurposes);
 	const gates = gatesFor(input);
 	const answeredInput = serverGateInput(policy, answered, at, choicePurposes);
-	const paintFirstLayer = firstLayer(answeredInput);
 	if (experiment && experimentLayout !== undefined) {
 		const conflict = experimentLayoutConflict(
 			experimentLayout,
 			policy,
-			paintFirstLayer
+			firstLayer(answeredInput)
 		);
 		if (conflict !== null) {
 			warnInDevelopment(
@@ -965,11 +972,17 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		view: { scope: 'device', signalsPresent: gpc, viewRevision },
 	});
 	const property = resolveRequestProperty(options);
-	const openSet = new Set(openKeys(gates));
-	const claimedOpen =
-		answered === state
-			? []
-			: openKeys(gatesFor(answeredInput)).filter((key) => !openSet.has(key));
+	const open = openKeys(gates);
+	// The envelope already computed the layer unless the cookie supplies a
+	// separate view of what the visitor has answered.
+	let paintFirstLayer = env.firstLayer;
+	let claimedOpen: OperationKey[] = [];
+	if (answered !== state) {
+		paintFirstLayer = firstLayer(answeredInput);
+		claimedOpen = openKeys(gatesFor(answeredInput)).filter(
+			(key) => !gates.get(key)?.open
+		);
+	}
 	const paint: FirstPaint = {
 		contract: 2,
 		cookie: { name: cookieName, value: raw },
@@ -995,7 +1008,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 			);
 		},
 		init,
-		instantOutcomes: instantOutcomesOf(input, env, {
+		instantOutcomes: instantOutcomesOf(input, env, open, {
 			observedSignals: gpc ? ['gpc'] : [],
 		}),
 		isOpen: (key) => gates.get(key)?.open === true,

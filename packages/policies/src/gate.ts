@@ -11,8 +11,14 @@ import {
 	wireInstant,
 } from './internal/calendar';
 import type { ExactInstant } from './internal/calendar';
+import {
+	candidateGrants,
+	decisionsFor,
+	grantExpiry,
+	indexDecisions,
+} from './internal/decision-index';
 import { compareInstants } from './period';
-import type { Grant, Refusal, Scope, SessionState } from './state';
+import type { Grant, Scope, SessionState } from './state';
 import type {
 	Activity,
 	Actor,
@@ -401,53 +407,46 @@ const objected = function objected(
  * purpose and activity (D23).
  */
 const refusedAfter = function refusedAfter(
-	refusals: readonly Refusal[],
+	input: GateInput,
 	grant: Grant,
 	key: OperationKey,
 	c: Constraint
 ): boolean {
-	return refusals.some((r) => {
-		if (r.seq <= grant.seq) {
-			return false;
-		}
-		if (r.activity !== undefined) {
-			return (
-				c.separate &&
+	if (input.state.refusals.length === 0) {
+		return false;
+	}
+	const purpose = syntheticKey(c.purpose);
+	return (
+		decisionsFor(input, key).refusals.some(
+			(r) =>
+				r.seq > grant.seq &&
 				r.target === key &&
-				r.purpose === c.purpose &&
-				r.activity === c.activity
-			);
-		}
-		return r.target === key || r.target === syntheticKey(c.purpose);
-	});
+				(r.activity === undefined ||
+					(c.separate && r.purpose === c.purpose && r.activity === c.activity))
+		) ||
+		(key !== purpose &&
+			decisionsFor(input, purpose).refusals.some(
+				(r) =>
+					r.seq > grant.seq && r.target === purpose && r.activity === undefined
+			))
+	);
 };
 
 const grantCovers = function grantCovers(
-	input: GateInput,
 	grant: Grant,
-	op: ResolvedOperation,
-	c: Constraint
+	key: OperationKey,
+	c: Constraint,
+	purposeKey: OperationKey | undefined
 ): boolean {
+	if (grant.target !== key && grant.target !== purposeKey) {
+		return false;
+	}
 	if (!actorMeets(grant.by, c.grantBy)) {
 		return false;
 	}
-	if (c.separate) {
-		return (
-			grant.target === op.key &&
-			grant.purpose === c.purpose &&
-			grant.activity === c.activity
-		);
-	}
-	if (grant.activity !== undefined) {
-		return false;
-	}
-	if (
-		op.synthetic ||
-		grantGranularity(input.policy, c.purpose) === 'operation'
-	) {
-		return grant.target === op.key;
-	}
-	return grant.target === op.key || grant.target === syntheticKey(c.purpose);
+	return c.separate
+		? grant.purpose === c.purpose && grant.activity === c.activity
+		: grant.activity === undefined;
 };
 
 /**
@@ -456,7 +455,7 @@ const grantCovers = function grantCovers(
  * purpose grant never clears it.
  */
 export const migratedDenial = function migratedDenial(
-	state: SessionState,
+	state: Pick<SessionState, 'grants' | 'refusals'>,
 	op: ResolvedOperation,
 	constraints: readonly Constraint[]
 ): boolean {
@@ -560,22 +559,26 @@ const directConsentReason = function directConsentReason(
 	op: ResolvedOperation,
 	c: Constraint
 ): { reason: GateReason | null; expiresAt: ExactInstant | null } {
-	const { state, policy, at } = input;
-	const candidates = state.grants.filter(
-		(g) =>
-			grantCovers(input, g, op, c) &&
-			!refusedAfter(state.refusals, g, op.key, c)
-	);
+	const { state, policy } = input;
+	const purposeKey =
+		state.grants.length > 0 &&
+		!c.separate &&
+		!op.synthetic &&
+		grantGranularity(policy, c.purpose) === 'purpose'
+			? syntheticKey(c.purpose)
+			: undefined;
 	let failure: GateReason | null = null;
 	// The constraint holds until the last valid grant meeting it expires.
 	let latest: ExactInstant | null = null;
-	for (const grant of candidates) {
-		const deadline = pickExact(
-			grant.at,
-			policy.settings.consentMax ?? [],
-			'earliest'
-		);
-		if (deadline !== null && compareToExact(at, deadline) >= 0) {
+	for (const grant of candidateGrants(input, op.key, purposeKey)) {
+		if (
+			!grantCovers(grant, op.key, c, purposeKey) ||
+			refusedAfter(input, grant, op.key, c)
+		) {
+			continue;
+		}
+		const { deadline, expired } = grantExpiry(input, grant.at);
+		if (deadline !== null && expired) {
 			// At or before `at`, so within year 9999.
 			failure = {
 				deadline: wireInstant(deadline),
@@ -711,10 +714,18 @@ const siteOpsConsentReason = function siteOpsConsentReason(
 			allOpsOpen = false;
 			opsFailure = preferConsentFailure(opsFailure, unsupported);
 		}
-		const opConstraints = constraints.get(siteOp.key) ?? [];
-		if (migratedDenial(input.state, siteOp, opConstraints)) {
+		// A migrated denial never replaces an earlier failure. With no grants,
+		// the first service already fails, so scan refusals at most once here.
+		if (
+			opsFailure === null &&
+			migratedDenial(
+				decisionsFor(input, siteOp.key),
+				siteOp,
+				constraints.get(siteOp.key) ?? []
+			)
+		) {
 			allOpsOpen = false;
-			opsFailure ??= { kind: 'migrated-denial', operation: siteOp.key };
+			opsFailure = { kind: 'migrated-denial', operation: siteOp.key };
 		}
 		for (const sc of siteConsentConstraints(constraints, siteOp.key, c)) {
 			const outcome = directConsentReason(input, siteOp, sc);
@@ -773,7 +784,13 @@ const consentReason = function consentReason(
 	}
 	// Under per-operation granularity, a purpose's own synthetic gate holds
 	// only while every non-locked consent-requiring operation of that purpose holds.
-	return siteOpsConsentReason(input, siteOps, c);
+	// Only build an index for grants that multiple operations will check.
+	// A batch from gateFor already carries its own index.
+	const pass =
+		siteOps.length > 1 && input.state.grants.length > 0
+			? indexDecisions(input)
+			: input;
+	return siteOpsConsentReason(pass, siteOps, c);
 };
 
 const exactConstraintReasons = function exactConstraintReasons(
@@ -870,10 +887,9 @@ export const gate = function gate(
 	}
 	const constraints = index.constraints.get(key) ?? [];
 	const reasons: GateReason[] = blockedByRestrictions(input, key);
-	if (input.semantics !== undefined) {
-		const supported = new Set(input.semantics);
-		for (const flag of op.requires ?? []) {
-			if (!supported.has(flag)) {
+	if (input.semantics !== undefined && op.requires !== undefined) {
+		for (const flag of op.requires) {
+			if (!input.semantics.includes(flag)) {
 				reasons.push({ kind: 'unsupported-semantics', semantics: flag });
 			}
 		}
@@ -886,7 +902,7 @@ export const gate = function gate(
 				NOTICE_AT_COLLECTION,
 		});
 	}
-	if (migratedDenial(input.state, op, constraints)) {
+	if (migratedDenial(decisionsFor(input, key), op, constraints)) {
 		reasons.push({ kind: 'migrated-denial', operation: key });
 	}
 	let next: ExactInstant | null = null;
@@ -900,7 +916,7 @@ export const gate = function gate(
 			next = result.expiresAt;
 		}
 	}
-	const unique = dedupe(reasons);
+	const unique = reasons.length < 2 ? reasons : dedupe(reasons);
 	// A deadline past year 9999 is later than every instant the gate can be
 	// asked about, so no scheduled change (§2: instants have four-digit years).
 	return {
@@ -952,11 +968,18 @@ export const allows = function allows(
 	return !exercised && !signalled;
 };
 
+/** Evaluate a batch of gates against one snapshot, grouping its decisions once. */
+export const gateFor = function gateFor(input: GateInput) {
+	const snapshot = indexDecisions(input);
+	return (key: OperationKey): GateResult => gate(key, snapshot);
+};
+
 /** Every operation key the gate opens. */
 export const allowedOperations = function allowedOperations(
 	input: GateInput
 ): OperationKey[] {
+	const evaluate = gateFor(input);
 	return input.policy.operations
-		.filter((o) => gate(o.key, input).open)
+		.filter((o) => evaluate(o.key).open)
 		.map((o) => o.key);
 };

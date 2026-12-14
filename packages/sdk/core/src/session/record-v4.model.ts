@@ -1073,6 +1073,10 @@ export const cookieRestrictions = function cookieRestrictions(
 	cookie: DecodedRecordV4Cookie | null,
 	policy: Pick<ResolvedPolicy, 'operations' | 'rights' | 'signals'>
 ): CookieRestriction[] {
+	// Only an explicit empty list means no restrictions. Unknown means all.
+	if (cookie?.restrictions?.length === 0) {
+		return [];
+	}
 	const codes = restrictionCodes(policy);
 	const named = cookie?.restrictions?.map((code) => codes.get(code)) ?? null;
 	return named === null || named.some((r) => r === undefined)
