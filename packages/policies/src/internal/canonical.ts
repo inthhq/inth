@@ -178,6 +178,9 @@ export const canonicalAppearance = (
 	if (appearance.footer !== undefined) {
 		out.footer = appearance.footer;
 	}
+	if (appearance.footerIcon !== undefined) {
+		out.footerIcon = appearance.footerIcon;
+	}
 	return Object.keys(out).length > 0 ? out : undefined;
 };
 

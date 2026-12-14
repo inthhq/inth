@@ -19,6 +19,10 @@ import type {
 	SnapshotPolicy,
 	SnapshotPolicyAppearance,
 } from '../consent-kernel.model';
+import {
+	hasPrivacyChoices,
+	showsOptOutIcon,
+} from '../surface-actions/privacy-choices';
 import type { FirstPaint } from './server';
 import type { ServerInit } from './server-init';
 import type { SessionGateResult } from './session';
@@ -156,15 +160,6 @@ export const firstPaintPrivacyChoicesLink =
 		paint: FirstPaint
 	): FirstPaintPrivacyChoicesLink | undefined {
 		const { controls } = paint.envelope;
-		const hasControls = controls.some(
-			(control) =>
-				(control.kind === 'right-link' && (control.rights?.length ?? 0) > 0) ||
-				control.kind === 'purpose-switch' ||
-				control.kind === 'objection-switch' ||
-				control.kind === 'accept-all' ||
-				control.kind === 'reject-all' ||
-				(control.layer === 'settings' && control.kind.endsWith('-switch'))
-		);
 		const { wording } = paint.init;
 		const wordingLang = wording?.language ?? 'en';
 		const slots = new Map<string, string>();
@@ -204,7 +199,7 @@ export const firstPaintPrivacyChoicesLink =
 			slotLangs,
 			wordingLang
 		);
-		if (!hasControls) {
+		if (!hasPrivacyChoices(controls)) {
 			if (!(noticeAtCollection || signalStatus)) {
 				return undefined;
 			}
@@ -214,9 +209,13 @@ export const firstPaintPrivacyChoicesLink =
 				signalStatus
 			);
 		}
-		const { icon, primaryRight } = selectPrimaryRight(
+		const { icon: required, primaryRight } = selectPrimaryRight(
 			persistentRights,
 			entryRights
+		);
+		const icon = showsOptOutIcon(
+			required,
+			paint.init.policy.presentation.appearance
 		);
 		const fallbackLabel = fallbackPrivacyLabel(slots, rightLinks.length > 0);
 		if (!primaryRight) {

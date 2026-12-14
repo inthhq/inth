@@ -6,10 +6,11 @@
  * exercises that right as the persistent link does and shows its status.
  * Otherwise it opens the preference dialog.
  */
+import { showsOptOutIcon } from '@inth/sdk/surface-actions';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
-import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
+import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import { computed } from 'vue';
@@ -25,8 +26,7 @@ defineOptions({ inheritAttrs: false });
 
 const session = useSessionSurface();
 const refs = useSessionRefs();
-// The choicemark leads the label outside California; California's opt-out
-// icon follows it where a right asks for it.
+// Choicemark leads the label. The California mark follows it.
 const iconClass = legalLinkStyles.optOutIcon;
 const choicesIconClass = legalLinkStyles.privacyChoicesIcon;
 
@@ -59,7 +59,7 @@ const link = computed(() => {
 		? current.text.persistentLinkLabel(primaryRight)
 		: '';
 	return {
-		icon: marked !== undefined,
+		icon: showsOptOutIcon(marked !== undefined, current.appearance),
 		label:
 			rightLabel ||
 			current.slots[

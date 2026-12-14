@@ -20,6 +20,7 @@ import {
 	isOptOutConfirmationOpen,
 	showConsentSurface,
 	subscribeOptOutConfirmation,
+	showsOptOutIcon,
 } from '@inth/sdk/surface-actions';
 import { announcementText } from '@inth/sdk/surface-state';
 import {
@@ -792,7 +793,7 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 			controller,
 			dialog,
 			fallbackPrivacyHref,
-			hasIcon,
+			hasIcon: showsOptOutIcon(hasIcon, state.appearance),
 			link,
 			linkLabel,
 			pressedRight,

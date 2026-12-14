@@ -45,6 +45,7 @@ export interface PolicyAppearance {
 	readonly dark?: PolicyPalette;
 	readonly emphasis?: PolicyButtonEmphasis;
 	readonly footer?: PolicyFooterStyle;
+	readonly footerIcon?: 'ca-privacy-options' | 'choicemark';
 	readonly light?: PolicyPalette;
 	readonly radius?: number;
 }

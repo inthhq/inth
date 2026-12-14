@@ -2,6 +2,7 @@ import type {
 	FirstPaintNoticeAtCollection,
 	FirstPaintSignalStatus,
 } from '@inth/sdk/session';
+import { showsOptOutIcon } from '@inth/sdk/surface-actions';
 import { rightExercised } from '@inth/sdk/ui/utils/envelope-surface';
 import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
@@ -22,8 +23,7 @@ export interface PrivacyChoicesLinkProjection {
 	 */
 	readonly hidden?: boolean;
 	/**
-	 * Whether a right asks for California's opt-out icon. Without it the
-	 * link carries the choicemark.
+	 * Whether the footer shows the California mark after resolving required and optional artwork.
 	 */
 	readonly icon: boolean;
 	readonly label: string;
@@ -159,7 +159,7 @@ export const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 			Key in keyof PrivacyChoicesLinkProjection
 		]: PrivacyChoicesLinkProjection[Key];
 	} = {
-		icon: marked !== undefined,
+		icon: showsOptOutIcon(marked !== undefined, session.appearance),
 		label:
 			(right ? session.text.persistentLinkLabel(right) : '') ||
 			session.text.ui(

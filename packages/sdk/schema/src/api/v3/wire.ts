@@ -680,6 +680,10 @@ const normalizeAdaptersList = (value: unknown): V3Adapter[] => {
 const BUTTON_STYLE_SET: ReadonlySet<string> = new Set(BUTTON_STYLES);
 const BUTTON_EMPHASIS_SET: ReadonlySet<string> = new Set(BUTTON_EMPHASES);
 const FOOTER_STYLE_SET: ReadonlySet<string> = new Set(FOOTER_STYLES);
+const FOOTER_ICON_SET: ReadonlySet<string> = new Set([
+	'ca-privacy-options',
+	'choicemark',
+]);
 const PALETTE_KEYS = [
 	'border',
 	'button',
@@ -700,6 +704,12 @@ const isValidRadius = (value: unknown): boolean =>
 	value >= APPEARANCE_RADIUS_MIN &&
 	value <= APPEARANCE_RADIUS_MAX;
 
+const isOptionalEnum = (
+	value: unknown,
+	allowed: ReadonlySet<string>
+): boolean =>
+	value === undefined || (typeof value === 'string' && allowed.has(value));
+
 const isValidAppearance = (value: unknown): boolean =>
 	isRecord(value) &&
 	(value.buttonRadius === undefined || isValidRadius(value.buttonRadius)) &&
@@ -712,6 +722,7 @@ const isValidAppearance = (value: unknown): boolean =>
 			BUTTON_EMPHASIS_SET.has(value.emphasis))) &&
 	(value.footer === undefined ||
 		(typeof value.footer === 'string' && FOOTER_STYLE_SET.has(value.footer))) &&
+	isOptionalEnum(value.footerIcon, FOOTER_ICON_SET) &&
 	(value.light === undefined || isValidPalette(value.light)) &&
 	(value.radius === undefined || isValidRadius(value.radius));
 
@@ -843,12 +854,6 @@ const isOptionalPeriods = (value: unknown): boolean =>
 
 const isOptionalBool = (value: unknown): boolean =>
 	value === undefined || typeof value === 'boolean';
-
-const isOptionalEnum = (
-	value: unknown,
-	allowed: ReadonlySet<string>
-): boolean =>
-	value === undefined || (typeof value === 'string' && allowed.has(value));
 
 const ALLOWED_FORBIDDEN_SET: ReadonlySet<string> = new Set([
 	'forbidden',
