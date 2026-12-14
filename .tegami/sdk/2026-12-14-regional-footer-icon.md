@@ -1,6 +1,6 @@
 ---
 packages:
-  "group:sdk": minor
+  "group:sdk": patch
 ---
 
 ### Choose the privacy link icon by region
