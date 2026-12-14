@@ -14,13 +14,14 @@ Add `data-inth-privacy-choices` to a `#inth-preferences` link in your shared foo
 <a href="#inth-preferences" data-inth-privacy-choices>Your Privacy Choices</a>
 ```
 
-Inth keeps your element's tag (`<a>` or `<button>`) and CSS classes while updating the link automatically once the visitor's policy resolves:
+Inth keeps your element's tag and CSS classes. It updates the link when the policy resolves or changes, and binds links you add later.
 
-- **California and US opt-out policies:** Rewrites the label to the active opt-out right title (such as **Do Not Sell or Share My Personal Information**), appends the California Privacy Protection Agency opt-out icon, exercises the opt-out on click without opening the dialog, and renders **Request honored** beside the link.
-- **EU, UK, and other regions:** Shows **Your Privacy Choices** (translated to the visitor's active language) with the [choicemark](https://choicemark.org) icon before the label, and opens the preference dialog on click.
-- **External consent sources:** Hides the element while an external consent source owns consent.
-- **Custom icon styling:** Add `data-inth-no-style` to omit inline icon dimensions and classes so your own stylesheet controls icon sizing.
-- **Dynamic DOM updates:** Links inserted after page load bind automatically.
+- If the visitor has no settings to change or rights to exercise, Inth hides the link. A Notice at Collection or Global Privacy Control status can still appear beside it.
+- Under an opt-in policy, **Privacy settings** opens the preference dialog. Visitors can return after accepting or rejecting to change their choices.
+- When the link names a single opt-out right, such as **Do Not Sell or Share My Personal Information**, clicking it exercises the right and shows **Request honored** beside the link. California's opt-out icon follows the label when the policy calls for it. Other links use the [choicemark](https://choicemark.org).
+- Inth hides the link while an external source manages consent.
+
+Use the element's `hidden` property to check visibility. An empty `data-inth-rights` value can still mean the visitor has consent settings to change. Add `data-inth-no-style` to control icon sizing with your own CSS.
 
 ## Use a static `#inth-preferences` link
 
@@ -40,6 +41,6 @@ With `ui: { dialog: false }` or `inth.headless.js`, clicking a `#inth-preference
 
 ## Check it works
 
-1. Open your site under an EU opt-in policy and inspect the footer link. Confirm it shows the choicemark icon beside **Your Privacy Choices** and clicking opens Privacy settings without changing the URL.
+1. Open your site under an EU opt-in policy and inspect the footer link. Choose **Reject All**, then click **Privacy settings**. Confirm the dialog opens with your choices and the URL stays the same.
 2. Open the same page under a California opt-out policy. Confirm the same element updates to **Do Not Sell or Share My Personal Information** with the CPPA opt-out icon, and clicking displays **Request honored** beside the link.
-3. Check every page template (home, blog, product) to confirm the shared footer renders the link everywhere.
+3. Try a policy with no settings or rights. Confirm the link is hidden and any required notices remain visible.
