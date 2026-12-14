@@ -322,6 +322,7 @@ const buildManifestServerTransport = (
 		backendURL: target.backendURL,
 		fetch: (mode.fetch as FetchLike | undefined) ?? target.fetch,
 		headers: { ...mode.headers, ...headers },
+		sdkPackage: '@inth/angular',
 		territory,
 	};
 	return createManifestTransport(manifestOptions);
@@ -379,6 +380,7 @@ const buildServerTransport = function buildServerTransport(
 		backendURL: target.backendURL,
 		fetch: target.fetch,
 		headers,
+		sdkPackage: '@inth/angular',
 	});
 };
 

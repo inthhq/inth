@@ -3,6 +3,10 @@ import type { ConsentExperiment } from '../experiment';
 import type { ConsentJourneyOption } from '../journey.store';
 
 export interface PrefetchOptions {
+	/** @internal */
+	sdkPackage?: string;
+	/** @internal */
+	sdkMode?: 'manifest';
 	/**
 	 * Backend URL used for fetching `/v1/consent/init`.
 	 * Accepts absolute URLs or same-origin paths like `/api/inth`.

@@ -274,6 +274,7 @@ const hostedSessionOptions = function hostedSessionOptions(
 			sessionOptions.transport = createV2Transport({
 				backendURL: projectUrl,
 				fetch: hostedOptions.fetch as FetchLike | undefined,
+				sdkPackage: options.sdkPackage ?? options.pkg,
 				...(initHeaders !== undefined && { initHeaders }),
 				...(initUrl !== undefined && { initUrl }),
 			});
@@ -307,6 +308,7 @@ const manifestSessionOptions = function manifestSessionOptions(
 		backendURL: projectUrl,
 		fetch: mode.fetch as FetchLike | undefined,
 		headers: mode.headers,
+		sdkPackage: options.sdkPackage ?? options.pkg,
 	};
 	if (typeof mode.manifestUrl === 'string' && mode.manifestUrl.length > 0) {
 		manifestOptions.manifestUrl = mode.manifestUrl;

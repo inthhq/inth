@@ -409,6 +409,7 @@ const resolvePaintForMode = async function resolvePaintForMode(
 			cache: serverManifestCache,
 			fetch: fetchWithTimeout,
 			headers: mode.headers,
+			sdkPackage: '@inth/astro',
 			snapshot: mode.snapshot,
 			territory: requestTerritory,
 			wordingCache: serverWordingCache,
@@ -425,6 +426,7 @@ const resolvePaintForMode = async function resolvePaintForMode(
 		...common,
 		backendURL,
 		fetch: fetchWithTimeout,
+		sdkPackage: '@inth/astro',
 	});
 	return {
 		paint,
@@ -793,6 +795,8 @@ export const buildHostedPrefetchScript = function buildHostedPrefetchScript(
 			? { language: options.i18n.locale }
 			: undefined,
 		projectUrl,
+		sdkMode: options.mode.type === 'manifest' ? 'manifest' : undefined,
+		sdkPackage: '@inth/astro',
 		storageKey: options.storageConfig?.storageKey,
 	});
 };

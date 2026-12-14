@@ -10,6 +10,7 @@ import com.inth.core.spi.HttpClient
 import com.inth.core.spi.HttpRequest
 import com.inth.core.tc.GlobalVendorList
 import com.inth.core.tc.GlobalVendorListJson
+import com.inth.core.transport.InthProtocol
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -216,6 +217,14 @@ public class PolicyHttpTransport(
 		val url = if (qs.isEmpty()) "$baseUrl${V3Routes.INIT}" else "$baseUrl${V3Routes.INIT}?$qs"
 		val reqHeaders = buildMap {
 			putAll(headers)
+			val platform = headers[InthProtocol.PLATFORM_HEADER]
+			val pkg = when (platform?.substringBefore("->")) {
+				InthProtocol.PLATFORM_REACT_NATIVE -> "@inth/react-native"
+				InthProtocol.PLATFORM_NITRO_UI -> "@inth/nitro-ui"
+				else -> "inth-kotlin"
+			}
+			val version = platform?.substringAfter("->", InthProtocol.DEFAULT_SDK_VERSION) ?: InthProtocol.DEFAULT_SDK_VERSION
+			put("x-inth-sdk", "$pkg@$version; mode=hosted")
 			testContext?.takeIf { it.isNotBlank() }?.let { put(PolicyTransport.TEST_CONTEXT_HEADER, it) }
 		}
 		val response = send(

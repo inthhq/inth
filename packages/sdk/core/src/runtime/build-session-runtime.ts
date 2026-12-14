@@ -279,6 +279,7 @@ export const buildSessionRuntime = function buildSessionRuntime(
 	const kernel = contract.createKernel(kernelConfig, {
 		experiment: enabled && !consentSource ? options.experiment : undefined,
 		persistence: enabled && !consentSource ? options.persistence : false,
+		pkg: options.sdkPackage ?? options.pkg,
 		projectUrl: enabled ? resolveSessionProjectUrl(options) : undefined,
 		storageConfig,
 	}) as SharedInternalKernel;

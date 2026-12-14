@@ -573,6 +573,11 @@ export type WordingFormatter = (
 ) => string;
 
 export interface ConsentSessionOptions {
+	/**
+	 * Package that started the session.
+	 * @internal
+	 */
+	sdkPackage?: string;
 	/** Contract 2 is opt-in; contract 1 keeps today's runtime. */
 	contract: 2;
 	/** Hosted mode: the project URL. Without it (and without `transport`) the session runs offline. */

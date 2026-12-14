@@ -486,6 +486,7 @@ export interface RuntimeContract {
 		config: KernelConfig,
 		context: {
 			readonly experiment?: ConsentExperiment;
+			readonly pkg?: string;
 			readonly persistence?: boolean | { readonly sync?: boolean };
 			readonly projectUrl?: string;
 			readonly storageConfig?: StorageConfig;
@@ -744,6 +745,8 @@ export interface ConsentRuntimeOptions {
 	 * `'@inth/svelte'`. Defaults to `'@inth/sdk/engine'`.
 	 */
 	pkg?: string;
+	/** @internal */
+	sdkPackage?: string;
 }
 
 /**

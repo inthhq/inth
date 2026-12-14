@@ -26,6 +26,7 @@ import {
 	IN_PROCESS_ORIGIN,
 	INTH_VERSION_HEADER,
 	inthVersionHeaders,
+	sdkHeaders,
 	normalizeRoutePrefix,
 	readRequestForwarding,
 	resolveRequestOrigin,
@@ -463,7 +464,10 @@ export const createConsentRoute = function createConsentRoute(
 				{ status: 502 }
 			);
 		}
-		const upstreamHeaders = new Headers(inthVersionHeaders());
+		const upstreamHeaders = new Headers({
+			...inthVersionHeaders(),
+			...sdkHeaders(ADAPTER, 'manifest'),
+		});
 		for (const name of [
 			'accept',
 			'accept-language',

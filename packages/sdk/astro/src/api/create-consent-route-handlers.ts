@@ -302,6 +302,7 @@ export const createConsentRouteHandlers = function createConsentRouteHandlers(
 			cache: seedManifestCache(backend),
 			fetch: fetchImpl as unknown as FetchLike,
 			headers: manifestMode?.headers,
+			sdkPackage: '@inth/astro',
 			snapshot: manifestMode?.snapshot,
 			territory: territory ?? null,
 			wordingCache: routeWordingCache,

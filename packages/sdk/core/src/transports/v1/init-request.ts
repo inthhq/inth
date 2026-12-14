@@ -6,7 +6,8 @@ import {
 } from '@inth/sdk-schema/types';
 
 import type { InitContext } from '../../consent-kernel.model';
-import { initVersionHeaders } from '../../libs/inth-version-header';
+import { identifyInit } from '../../libs/inth-version-header';
+import type { InitMode } from '../../libs/inth-version-header';
 import {
 	browserInitCredentials,
 	buildRequestContextHeaders,
@@ -43,6 +44,8 @@ const definedEntries = function definedEntries<Value extends object>(
 export const createV1InitRequest = function createV1InitRequest(options: {
 	projectUrl: string;
 	initUrl?: string;
+	sdkMode?: InitMode;
+	sdkPackage?: string;
 	credentials?: RequestCredentials;
 	headers?: Record<string, string>;
 	overrides: InitContext['overrides'];
@@ -70,13 +73,18 @@ export const createV1InitRequest = function createV1InitRequest(options: {
 		experiment: options.experiment,
 		manifestLevel: MANIFEST_RUNTIME_LEVEL,
 	});
-	const url = options.journey
+	const requestUrl = options.journey
 		? appendJourneyParams(params, {
 				id: options.journey.id,
 				scope: options.journey.scope,
 				storedChoice: options.journey.storedChoice,
 			})
 		: params;
+	const { url, headers } = identifyInit(
+		requestUrl,
+		options.sdkPackage,
+		options.sdkMode
+	);
 	const requestHeaders = Object.fromEntries(
 		applyInitParamsToHeaders(
 			url,
@@ -93,7 +101,7 @@ export const createV1InitRequest = function createV1InitRequest(options: {
 				: (options.credentials ?? DEFAULT_INIT_CREDENTIALS),
 			headers: {
 				accept: 'application/json',
-				...initVersionHeaders(url),
+				...headers,
 				...(!inBrowser && options.headers),
 				...(acceptLanguage && { 'accept-language': acceptLanguage }),
 				...buildRequestContextSentHeaders(overrides),

@@ -97,12 +97,13 @@ const resolveMode = function resolveMode(
  */
 export const createManifestContract: NonNullable<
 	CreateConsentClientContext['createManifestContract']
-> = (manifest, projectUrl, onIdentityTokenExpired) => {
+> = (manifest, projectUrl, onIdentityTokenExpired, sdkPackage) => {
 	const territory = resolveManifestTerritory(manifest);
 	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 		backendURL: projectUrl,
 		fetch: manifest.fetch as FetchLike | undefined,
 		headers: manifest.headers,
+		sdkPackage,
 	};
 	if (territory !== undefined) {
 		manifestOptions.territory = territory;

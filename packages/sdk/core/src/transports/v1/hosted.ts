@@ -37,6 +37,10 @@ export interface V1HostedTransportOptions extends V1RecordTransportOptions {
 	 * answers init, while saves still go to the project URL.
 	 */
 	initUrl?: string;
+	/** @internal */
+	sdkMode?: 'manifest' | 'proxy' | 'hosted';
+	/** @internal */
+	sdkPackage?: string;
 	/**
 	 * Assert the resolved policy decision on saves that carry no signed
 	 * `policySnapshotToken`, so the backend can refuse an answer made against
@@ -180,6 +184,8 @@ export const createV1HostedTransport = function createV1HostedTransport(
 			journey: ctx.journey,
 			overrides: ctx.overrides,
 			projectUrl: base,
+			sdkMode: options.sdkMode,
+			sdkPackage: options.sdkPackage,
 		});
 		const { requestHeaders } = request;
 		const supplied =

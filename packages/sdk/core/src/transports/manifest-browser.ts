@@ -333,7 +333,9 @@ const createManifestSource = function createManifestSource(
 const transportFrom = function transportFrom(
 	options: BrowserManifestOptions,
 	source: ManifestSource,
-	context: Pick<ProviderTransportContext, 'gppEnabled'> | undefined
+	context:
+		| Pick<ProviderTransportContext, 'gppEnabled' | 'sdkPackage'>
+		| undefined
 ): KernelTransport {
 	// `''` is a real answer: a root-relative `manifestUrl` such as
 	// `/manifest` or an explicit empty backend means this origin.
@@ -342,6 +344,8 @@ const transportFrom = function transportFrom(
 		headers: options.headers,
 		projectUrl: source.projectUrl,
 		property: options.property,
+		sdkMode: 'manifest',
+		sdkPackage: context?.sdkPackage,
 	});
 	// A local resolution makes no request, so nothing carries its
 	// journey; the saves that follow send none either.
@@ -446,7 +450,7 @@ const transportFrom = function transportFrom(
 export const createBrowserManifestTransport =
 	function createBrowserManifestTransport(
 		options: BrowserManifestOptions,
-		context?: Pick<ProviderTransportContext, 'gppEnabled'>
+		context?: Pick<ProviderTransportContext, 'gppEnabled' | 'sdkPackage'>
 	): KernelTransport {
 		return transportFrom(options, createManifestSource(options), context);
 	};

@@ -252,6 +252,7 @@ const buildServerTransport = function buildServerTransport(input: {
 			backendURL: resolvedBackendUrl,
 			fetch: relayFetch,
 			headers: upstreamHeaders,
+			sdkPackage: '@inth/svelte',
 			testContext,
 		});
 	}
@@ -283,6 +284,7 @@ const buildServerTransport = function buildServerTransport(input: {
 		fetch: relayFetch,
 		headers: upstreamHeaders,
 		now: () => now,
+		sdkPackage: '@inth/svelte',
 		snapshot: testContext ? undefined : snapshot,
 		territory,
 		testContext,

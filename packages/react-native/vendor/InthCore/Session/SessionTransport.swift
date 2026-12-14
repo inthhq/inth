@@ -215,6 +215,13 @@ func withSessionDeadline<T: Sendable>(
     public func fetchInit(_ query: SessionInitQuery) async throws -> SessionInitOutput {
         let url = buildInitURL(query)
         var headers = baseHeaders(withBody: false, includeTestContext: true)
+        let package: String
+        switch headers["x-inth-platform"]?.components(separatedBy: "->").first {
+        case "rn": package = "@inth/react-native"
+        case "nitro-ui": package = "@inth/nitro-ui"
+        default: package = "inth-swift"
+        }
+        headers["x-inth-sdk"] = "\(package)@\(Inth.version); mode=hosted"
         if let lang = query.lang, !lang.isEmpty {
             headers["accept-language"] = lang
         }

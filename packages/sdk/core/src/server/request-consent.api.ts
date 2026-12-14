@@ -70,7 +70,7 @@ import type { ExperimentState, ServerExperiment } from '../libs/experiment';
 import { readHeader, toHeaders } from '../libs/http-headers.model';
 import { isCleartextRemoteURL } from '../libs/identity-headers.model';
 import { inthProtocolHeaders } from '../libs/inth-protocol-headers';
-import { inthVersionHeaders } from '../libs/inth-version-header';
+import { inthVersionHeaders, sdkHeaders } from '../libs/inth-version-header';
 import { createJourneyId } from '../libs/journey.store';
 import type { ConsentJourneyOption, JourneyState } from '../libs/journey.store';
 import {
@@ -681,6 +681,12 @@ const resolveRequest = async function resolveRequest(
 ): Promise<RequestConsentState> {
 	const { inputs, state: base } = readRequestConsent(options);
 	const mode = resolveMode(options);
+	const initMode = (target: Target) => {
+		if (mode === 'manifest') {
+			return 'manifest';
+		}
+		return target.sameOrigin || target.inProcess ? 'proxy' : 'hosted';
+	};
 	const trust = options.trustForwardedHeaders === true;
 	let visitorHeaders: Headers | undefined;
 	const readVisitorHeaders = (): Headers => {
@@ -1107,6 +1113,7 @@ const resolveRequest = async function resolveRequest(
 			const headers: Record<string, string> = {
 				accept: 'application/json',
 				...inthVersionHeaders(),
+				...sdkHeaders(options.adapter, initMode(target)),
 			};
 			const userAgent = readHeader(options.request.headers, 'user-agent');
 			if (userAgent) {
@@ -1321,6 +1328,8 @@ const resolveRequest = async function resolveRequest(
 							: readHeader(options.request.headers, name)) ?? null,
 				},
 				rootDomainOf: registrableRootDomainOf,
+				sdkMode: initMode(target),
+				sdkPackage: options.adapter,
 				storageConfig: options.storage,
 			};
 			if (options.experiment && !options.shared) {

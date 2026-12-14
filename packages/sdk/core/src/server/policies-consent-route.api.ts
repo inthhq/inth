@@ -59,6 +59,8 @@ export type PoliciesConsentRoutePath = 'init' | 'manifest' | 'wording';
 
 /** Options for {@link createPoliciesConsentRoute}. */
 export interface PoliciesConsentRouteOptions {
+	/** @internal */
+	sdkPackage?: string;
 	/**
 	 * The paths this route answers. The rest are left to the adapter.
 	 *
@@ -376,6 +378,7 @@ export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 			cache: testContext ? undefined : manifestCache,
 			fetch: fetchImpl as unknown as FetchLike,
 			manifestUrl: resolvedManifestUrl,
+			sdkPackage: options.sdkPackage,
 			snapshot: testContext ? undefined : upstream.snapshot,
 			territory: upstream.territory ?? null,
 			testContext,

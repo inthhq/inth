@@ -251,6 +251,7 @@ export const createConsentRoute = function createConsentRoute<
 	// populates. Forwarded proxy paths stay with `handle`.
 	const policies = createPoliciesConsentRoute({
 		paths: options.proxy ? ['init'] : ['init', 'wording'],
+		sdkPackage: '@inth/nextjs',
 		sharedCache: !credentialedProxy,
 	});
 	// Read on the first request, as `handle` reads it: `inth.config.ts` is

@@ -19,7 +19,8 @@ import type { ConsentExperiment } from '../experiment';
 import { EXPERIMENT_WINDOW_KEY } from '../experiment-storage';
 import {
 	INTH_VERSION_HEADER,
-	initVersionHeaders,
+	identifyInit,
+	sdkIdentity,
 } from '../inth-version-header';
 import {
 	claimEarlyJourney,
@@ -116,10 +117,8 @@ const buildPrefetchConfig = function buildPrefetchConfig(
 	const credentials = browserInitCredentials(requestContext.credentials);
 	// A detected GPC signal is not sent: browsers refuse `Sec-GPC` from scripts
 	// and send their own; it stays in the cache key and the request context.
-	const headers = {
-		...initVersionHeaders(url),
-		...buildRequestContextSentHeaders(options.overrides),
-	};
+	const identified = identifyInit(url, options.sdkPackage, options.sdkMode);
+	const headers = buildRequestContextSentHeaders(options.overrides);
 
 	return {
 		cacheKey: buildPrefetchCacheKey({
@@ -129,9 +128,9 @@ const buildPrefetchConfig = function buildPrefetchConfig(
 			url,
 		}),
 		credentials,
-		headers,
+		headers: { ...headers, ...identified.headers },
 		requestContext,
-		url,
+		url: identified.url,
 	};
 };
 
@@ -259,6 +258,7 @@ const prefetchScriptPayload = function prefetchScriptPayload(
 		},
 		// `'auto'`: continue a `'tab'` journey this tab holds, else `'page'`.
 		journey,
+		mode: options.sdkMode,
 		projectUrl: options.projectUrl,
 		query: buildInitQuery(options.overrides),
 		requestContext: {
@@ -267,6 +267,7 @@ const prefetchScriptPayload = function prefetchScriptPayload(
 			manifestLevel: MANIFEST_RUNTIME_LEVEL,
 			region: options.overrides?.region ?? null,
 		},
+		sdk: sdkIdentity(options.sdkPackage),
 	};
 	if (experiment) {
 		payload.experiment = experiment;
@@ -310,6 +311,7 @@ export const buildPrefetchScript = function buildPrefetchScript(
 	// (Nitro's replace plugin turns it into `"undefined"`), which would make
 	// this script return at once. It reads `globalThis.window` instead.
 	//
+	// SDK identity is added after computing the key in both implementations.
 	// The journey part mirrors `claimEarlyJourney`; it goes on the request
 	// only, never in the cache key. Everything but `Accept-Language` is in
 	// the query string, so a cross-origin `/v1/consent/init` needs no preflight.
@@ -329,7 +331,7 @@ export const buildPrefetchScript = function buildPrefetchScript(
 			: 'var q="";';
 	const metaJourney = journey ? 'J||null' : 'null';
 	const metaExperiment = experiment ? 'X||null' : 'null';
-	return `(()=>{var w=globalThis.window;if(w===void 0)return;var p=${json},t=v=>v!=="/"&&v.endsWith("/")?v.slice(0,-1):v,b;try{b=t(p.projectUrl);b=/^https?:\\/\\//.test(b)?t(new URL(b)+""):b.startsWith("/")?t(new URL(b,w.location.origin)+""):void 0}catch{}if(!b)return;var g=p.gpc;if(g===null)try{g=w.navigator.globalPrivacyControl===true}catch{g=false}var h=Object.assign({},p.headers);try{if(new URL(b).origin===w.location.origin)h["${INTH_VERSION_HEADER}"]=${JSON.stringify(version)}}catch{}var c=p.credentials,r=p.requestContext,x={projectUrl:b,country:r.country,region:r.region,language:r.language,gpc:g,credentials:c,manifestLevel:r.manifestLevel},u=b+"${V1_ROUTES.init}"+p.query,k=u+"|"+c+"|gpc:"+g+"|"+Object.entries(h).sort(([l],[n])=>l<n?-1:l>n?1:0).map(([l,v])=>l+":"+v).join("|"),m=w["${WINDOW_PROMISES_KEY}"]=w["${WINDOW_PROMISES_KEY}"]||{};if(m[k])return;${queryHelper}${storedHelper}${journeyPart}${experimentPart}m[k]={promise:fetch(u+q,{method:"GET",credentials:c,headers:h}).then(async s=>{if(!s.ok)return;var i=await s.json();return i?{init:i,gvl:i.gvl,metadata:{requestContext:x,journey:${metaJourney},experiment:${metaExperiment}}}:void 0}).catch(()=>{}),requestContext:x}})();`;
+	return `(()=>{var w=globalThis.window;if(w===void 0)return;var p=${json},t=v=>v!=="/"&&v.endsWith("/")?v.slice(0,-1):v,b;try{b=t(p.projectUrl);b=/^https?:\\/\\//.test(b)?t(new URL(b)+""):b.startsWith("/")?t(new URL(b,w.location.origin)+""):void 0}catch{}if(!b)return;var g=p.gpc;if(g===null)try{g=w.navigator.globalPrivacyControl===true}catch{g=false}var h=Object.assign({},p.headers);var c=p.credentials,r=p.requestContext,x={projectUrl:b,country:r.country,region:r.region,language:r.language,gpc:g,credentials:c,manifestLevel:r.manifestLevel},u=b+"${V1_ROUTES.init}"+p.query,k=u+"|"+c+"|gpc:"+g+"|"+Object.entries(h).sort(([l],[n])=>l<n?-1:l>n?1:0).map(([l,v])=>l+":"+v).join("|"),m=w["${WINDOW_PROMISES_KEY}"]=w["${WINDOW_PROMISES_KEY}"]||{};if(m[k])return;if(new URL(b).origin===w.location.origin){h["${INTH_VERSION_HEADER}"]=${JSON.stringify(version)};h["x-inth-sdk"]=p.sdk+"; mode="+(p.mode||"proxy")}else u+=(p.query?"&":"?")+"sdk="+encodeURIComponent(p.sdk)+"&mode="+(p.mode||"hosted");${queryHelper}${storedHelper}${journeyPart}${experimentPart}m[k]={promise:fetch(u+q,{method:"GET",credentials:c,headers:h}).then(async s=>{if(!s.ok)return;var i=await s.json();return i?{init:i,gvl:i.gvl,metadata:{requestContext:x,journey:${metaJourney},experiment:${metaExperiment}}}:void 0}).catch(()=>{}),requestContext:x}})();`;
 };
 
 const primeWith = function primeWith(

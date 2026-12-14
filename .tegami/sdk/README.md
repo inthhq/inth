@@ -4,7 +4,7 @@
 
 The SDK packages share one version and publish to the `latest` dist-tag. Each public package sets `publishConfig.access` to `"public"` and omits `publishConfig.tag`.
 
-The private `@inth/sdk-*` packages never publish. `@inth/sdk` copies their built files into `lib/`. They still take every version bump, because each build writes its version into the code `@inth/sdk` ships. The SDK sends that version to the backend in the `x-inth-version` header and the `v` parameter.
+The private `@inth/sdk-*` packages never publish. `@inth/sdk` copies their built files into `lib/`. They still take every version bump, because each build writes its version into the code `@inth/sdk` ships. Cross-origin browser init requests include the package and version in the `sdk` query parameter. Same-origin and server init requests carry them in `x-inth-sdk` alongside the existing `x-inth-version` header.
 
 ## Rehearse a publish
 

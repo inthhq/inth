@@ -35,6 +35,7 @@ export {
 } from '../kernel/session-snapshot.model';
 export {
 	INTH_VERSION_HEADER,
+	identifyInit,
 	inthVersionHeaders,
 } from '../libs/inth-version-header';
 export { type PoliciesOptions, policies } from './policies';

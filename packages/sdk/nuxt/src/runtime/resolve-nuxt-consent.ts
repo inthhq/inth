@@ -135,6 +135,7 @@ const buildServerTransport = function buildServerTransport(
 			fetch: fetchImpl,
 			headers: modeHeaders,
 			now: () => now,
+			sdkPackage: '@inth/nuxt',
 			snapshot: buildSnap,
 			territory,
 			wordingCache: serverWordingCache,
@@ -146,6 +147,7 @@ const buildServerTransport = function buildServerTransport(
 		backendURL,
 		fetch: fetchImpl,
 		headers: modeHeaders,
+		sdkPackage: '@inth/nuxt',
 	});
 };
 

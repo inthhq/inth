@@ -493,9 +493,10 @@ export const createConsentManifestPlugin = (
 		}
 		const prefetchOptions: PrefetchOptions =
 			initPrefetch === true ? { projectUrl } : { ...initPrefetch, projectUrl };
-		const script = `<script id="${PREFETCH_SCRIPT_ID}">${buildPrefetchScript(
-			prefetchOptions
-		)}</script>`;
+		const script = `<script id="${PREFETCH_SCRIPT_ID}">${buildPrefetchScript({
+			...prefetchOptions,
+			sdkPackage: defaults.label,
+		})}</script>`;
 		const end = prefetchScriptOffset(html);
 		if (end === undefined) {
 			return `${script}\n${html}`;

@@ -341,6 +341,10 @@ export interface FirstPaintInput {
 
 /** What a server render hands a contract-2 first-paint resolver. */
 export interface FirstPaintRequest extends FirstPaintInput {
+	/** @internal */
+	readonly sdkPackage?: string;
+	/** @internal */
+	readonly sdkMode?: 'hosted' | 'manifest' | 'proxy';
 	/** The backend's base URL; empty for a route the render answers in-process. */
 	readonly backendURL: string;
 	readonly fetch: (

@@ -437,7 +437,8 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 	mode: Extract<InthProviderMode, { type: 'manifest' }>,
 	backendURL: string,
 	overrides: KernelOverrides | undefined,
-	routePrefix: string | undefined
+	routePrefix: string | undefined,
+	pkg: string
 ): V2Transport {
 	const fetchImpl =
 		'fetch' in mode ? (mode.fetch as FetchLike | undefined) : undefined;
@@ -463,6 +464,8 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 					effectiveTerritory === null
 						? undefined
 						: territoryRequestHeaders(effectiveTerritory),
+				sdkMode: 'manifest',
+				sdkPackage: pkg,
 			});
 		});
 	}
@@ -473,6 +476,7 @@ const buildProviderManifestTransport = function buildProviderManifestTransport(
 			backendURL,
 			fetch: fetchImpl,
 			headers,
+			sdkPackage: pkg,
 		};
 		if (routePrefix !== undefined) {
 			manifestOptions.manifestBaseURL = routePrefix;
@@ -547,7 +551,8 @@ const resolveProviderContract = function resolveProviderContract(
 					mode,
 					backendURL,
 					overrides,
-					routePrefix
+					routePrefix,
+					pkg
 				),
 				onIdentityTokenExpired
 			);
@@ -564,6 +569,7 @@ const resolveProviderContract = function resolveProviderContract(
 					backendURL: resolvedProjectUrl ?? routePrefix,
 					initBaseURL: routePrefix,
 					initHeaders,
+					sdkPackage: pkg,
 				});
 			}),
 			onIdentityTokenExpired

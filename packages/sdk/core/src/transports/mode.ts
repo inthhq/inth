@@ -11,6 +11,8 @@ import { createV1HostedTransport } from './v1/hosted';
 
 /** Runtime values supplied by a provider to a transport factory. */
 export interface ProviderTransportContext {
+	/** @internal */
+	sdkPackage?: string;
 	/** Categories configured on the provider. */
 	consentCategories?: AllConsentNames[];
 	/** Whether the provider configured IAB TCF. */
