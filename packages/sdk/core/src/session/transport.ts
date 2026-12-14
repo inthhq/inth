@@ -58,7 +58,7 @@ export interface V2Transport {
 	/** Drops any cached manifest so the next `init` reads the current release. */
 	invalidate?: () => void;
 	/**
-	 * Overrides the territory resolved by local/testing transports on
+	 * Overrides the territory used by hosted, manifest and testing transports on
 	 * subsequent `init()` calls. Passing `undefined` restores the transport's
 	 * configured territory.
 	 */
@@ -156,7 +156,10 @@ const withTimeout = async function withTimeout<T>(
 	}
 };
 
-const query = function query(params: V3InitQuery): string {
+const query = function query(
+	params: V3InitQuery,
+	territory?: string | null
+): string {
 	const search = new URLSearchParams();
 	if (params.b) {
 		search.set('b', params.b);
@@ -167,12 +170,22 @@ const query = function query(params: V3InitQuery): string {
 	if (params.lang) {
 		search.set('lang', params.lang);
 	}
+	if (territory) {
+		const [country, region] = territory.split('-', 2);
+		if (country) {
+			search.set('country', country);
+		}
+		if (region) {
+			search.set('region', region);
+		}
+	}
 	return search.toString();
 };
 
 export const createV2Transport = function createV2Transport(
 	options: V2TransportOptions
 ): V2Transport {
+	let territory: string | null | undefined;
 	const base = trimTrailingSlash(options.backendURL);
 	const initEndpoint =
 		options.initUrl ??
@@ -222,7 +235,7 @@ export const createV2Transport = function createV2Transport(
 			}),
 		init: (params) =>
 			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
-				const qs = query(params);
+				const qs = query(params, territory);
 				const url = initUrlFor(qs);
 				const response = await doFetch(url, {
 					credentials: 'same-origin',
@@ -244,6 +257,9 @@ export const createV2Transport = function createV2Transport(
 				}
 				return parseV3InitOutput(body);
 			}),
+		setTerritory(next) {
+			territory = next;
+		},
 		state: (body) =>
 			withTimeout(STATE_TIMEOUT_MS, async (signal) => {
 				const response = await doFetch(`${base}${V3_ROUTES.state}`, {

@@ -942,32 +942,28 @@ const overrideTerritoryOf = (
 	overrides: KernelOverrides | undefined,
 	fallbackTerritory?: string | null
 ): string | undefined => {
-	const country =
-		overrides?.country?.toUpperCase() ??
-		(overrides?.region ? parseTerritory(fallbackTerritory).country : null);
-	if (!country) {
-		if (overrides?.region) {
-			const region = overrides.region.toUpperCase();
-			if (region.includes('-')) {
-				return region;
-			}
-		}
-		return undefined;
+	const region = overrides?.region?.toUpperCase();
+	const country = overrides?.country?.toUpperCase();
+	if (!region) {
+		return country || undefined;
 	}
-	if (!overrides?.region) {
-		return country;
+	if (region.includes('-')) {
+		return region;
 	}
-	const region = overrides.region.toUpperCase();
-	return region.startsWith(`${country}-`) ? region : `${country}-${region}`;
+	const prefix = country ?? parseTerritory(fallbackTerritory).country;
+	return prefix ? `${prefix}-${region}` : undefined;
 };
 
+// The default hosted transport belongs to the session. Apply overrides
+// queued before the session was created, including during deferred boot.
 const applyInitialTerritoryOverride = (
-	transport: ConsentSessionOptions['transport'],
-	overrides: KernelOverrides | undefined
+	session: ConsentSession,
+	overrides: KernelOverrides,
+	fallbackTerritory: string | null | undefined
 ): void => {
-	const territory = overrideTerritoryOf(overrides);
+	const territory = overrideTerritoryOf(overrides, fallbackTerritory);
 	if (territory !== undefined) {
-		transport?.setTerritory?.(territory);
+		session.setTerritory?.(territory);
 	}
 };
 
@@ -1372,6 +1368,9 @@ const applyServerInitOption = (
 	firstPaint: SessionKernelConfig['initialFirstPaint']
 ): void => {
 	if (territoryDiffersFromFirstPaint(overrides, firstPaint)) {
+		// The session options may already carry the server's answer and envelope.
+		sessionConfig.serverInit = undefined;
+		sessionConfig.serverEnvelope = undefined;
 		return;
 	}
 	if (serverInitOption.serverInit !== undefined) {
@@ -1759,10 +1758,6 @@ export const createSessionKernel = function createSessionKernel(
 		(flushing: Promise<void> | null) => void
 	>();
 
-	applyInitialTerritoryOverride(
-		config.session.transport,
-		config.initialOverrides
-	);
 	const sessionRefresh = createRefreshTracker();
 
 	/** The start every `init()` since it began waits for. */
@@ -2727,6 +2722,11 @@ export const createSessionKernel = function createSessionKernel(
 			sessionConfig.externalPermissions = externalPermissions;
 		}
 		const created = createSession(sessionConfig);
+		applyInitialTerritoryOverride(
+			created,
+			snapshot.overrides,
+			firstPaintTerritoryOf(config.initialFirstPaint)
+		);
 		// The banner presses the session directly, so "Accept all" and "Reject
 		// all" are seen here and not only in `save('all' | 'none')`.
 		const { clear, press } = created;
@@ -3880,7 +3880,7 @@ export const createSessionKernel = function createSessionKernel(
 					observeSignals();
 				}
 				if (territoryChanged) {
-					config.session.transport?.setTerritory?.(
+					live()?.setTerritory?.(
 						overrideTerritoryOf(
 							nextOverrides,
 							fallbackTerritoryOf(live(), config.initialFirstPaint)

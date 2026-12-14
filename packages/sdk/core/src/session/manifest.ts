@@ -721,6 +721,7 @@ export const createManifestTransport = function createManifestTransport(
 		},
 		setTerritory(territory: string | null | undefined) {
 			territoryOverride = territory;
+			hosted.setTerritory?.(territory);
 		},
 		state: hosted.state,
 	};
