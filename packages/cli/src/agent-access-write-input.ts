@@ -2,7 +2,6 @@ import {
   WRITE_SCHEMAS,
   WRITE_SCHEMA_NAMES,
 } from "./agent-access-write-schemas.ts";
-/* eslint-disable anti-slop/no-runtime-typeof -- Validate CLI JSON and option values at the input boundary. */
 import type { CliArguments } from "./arguments.ts";
 import { optionValue as option } from "./option-value.ts";
 import type { ResourceCommand } from "./resource-commands.ts";

@@ -279,7 +279,6 @@ export class AuthFlow {
         }
       } catch (error) {
         const detail = error instanceof HttpError ? ` ${error.message}` : "";
-        // eslint-disable-next-line preserve-caught-error -- Scriptc cannot compile Error.cause; the sanitized HTTP detail is preserved above.
         throw new CliError(
           "revocation_failed",
           `Local credentials cleared, but remote sign-out could not be confirmed. Revoke this CLI session in the dashboard.${detail}`,
