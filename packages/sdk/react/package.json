@@ -225,9 +225,9 @@
 			"default": "./dist/headless.js"
 		},
 		"./components/consent-banner": {
-			"types": "./dist-types/components/prompt/index.d.ts",
-			"import": "./dist/components/prompt/index.js",
-			"default": "./dist/components/prompt/index.js"
+			"types": "./dist-types/prompt.d.ts",
+			"import": "./dist/prompt.js",
+			"default": "./dist/prompt.js"
 		},
 		"./components/consent-banner-trigger": {
 			"types": "./dist-types/components/panel-trigger/index.d.ts",
