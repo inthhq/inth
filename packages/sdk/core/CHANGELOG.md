@@ -1,3 +1,9 @@
+## @inth/sdk-core@1.0.11
+
+### Keep form input when importing the React banner from a subpath
+
+Pages that import `ConsentBanner` from `@inth/react/consent-banner` or `@inth/react/components/consent-banner` now keep the server-rendered banner and any text visitors enter before hydration.
+
 ## @inth/sdk-core@1.0.10
 
 ### See which SDK started consent
