@@ -1,0 +1,56 @@
+name: SDK install journeys
+
+on:
+  workflow_dispatch:
+    inputs:
+      framework:
+        type: choice
+        options: [nextjs, astro]
+        required: true
+      path:
+        type: choice
+        options: [docs, cli]
+        required: true
+      version:
+        description: Published SDK version or latest
+        type: string
+        default: latest
+        required: true
+  push:
+    tags: ["sdk@*"]
+
+permissions:
+  contents: read
+
+jobs:
+  journey:
+    # Disabled until synthetic project isolation has been deployed and verified.
+    # The runner itself only supports loopback, even if this condition changes.
+    if: vars.SDK_JOURNEYS_SYNTHETIC_VERIFIED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: ${{ github.event_name == 'push' && fromJSON('["nextjs","astro"]') || fromJSON(format('["{0}"]', inputs.framework)) }}
+        path: ${{ github.event_name == 'push' && fromJSON('["docs","cli"]') || fromJSON(format('["{0}"]', inputs.path)) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-sdk
+        with:
+          browsers: "true"
+      - name: Check the published install against a local project
+        env:
+          FRAMEWORK: ${{ matrix.framework }}
+          JOURNEY_PATH: ${{ matrix.path }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: node scripts/journeys/run.ts "$FRAMEWORK" "$JOURNEY_PATH" "${VERSION#sdk@}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: journey-${{ matrix.framework }}-${{ matrix.path }}
+          path: artifacts/journeys/
+          if-no-files-found: ignore
+          retention-days: 7
