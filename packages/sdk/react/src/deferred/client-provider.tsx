@@ -1033,7 +1033,12 @@ const ClientDeferredShell = ({
 				if (!cancelled) {
 					stop = scheduleDeferredEngine(session.start, {
 						listenServerStartFailed: false,
-						onTap: session.start,
+						onTap: () => {
+							// After attachment the inline script still owns the server banner.
+							if (!session.bannerHold?.takeTaps(earlyTapQueue()?.taps ?? [])) {
+								session.start();
+							}
+						},
 					});
 				}
 			})();
@@ -1270,13 +1275,15 @@ const ClientDeferredShell = ({
 						uiConfig={uiConfig}
 					>
 						<SessionSurfaceContext.Provider value={attached.surface}>
+							{/* Match the server's lifecycle, then its style and page.
+							React uses sibling positions to generate useId values. */}
+							{slotAfterMount ? <AfterHydration>{slot}</AfterHydration> : slot}
 							<StreamedPrefetchContext.Provider value={undefined}>
 								<StreamedFirstPaintContext.Provider value={undefined}>
 									{sessionStyleNode}
 									{children}
 								</StreamedFirstPaintContext.Provider>
 							</StreamedPrefetchContext.Provider>
-							{slotAfterMount ? <AfterHydration>{slot}</AfterHydration> : slot}
 						</SessionSurfaceContext.Provider>
 					</V3ThemeProvider>
 				</ProviderServicesContext.Provider>
@@ -1308,7 +1315,9 @@ export const createConsentProvider = function createConsentProvider(
 	};
 
 	const Provider = (props: InthProviderProps): ReactNode => {
-		const clientRender = useIsHydrated();
+		// Keep the initial root through hydration and subsequent updates.
+		// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
+		const [clientRender] = useState(useIsHydrated());
 		// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
 		const [deferPlan] = useState(() => {
 			if (props.runtime || !props.options) {
@@ -1381,6 +1390,10 @@ export const createConsentProvider = function createConsentProvider(
 		});
 
 		if (!deferPlan) {
+			// The server rendered the provider without a Suspense boundary.
+			if (!clientRender) {
+				return <EngineProvider {...props} />;
+			}
 			return (
 				<Suspense fallback={null}>
 					<EngineProvider {...props} />

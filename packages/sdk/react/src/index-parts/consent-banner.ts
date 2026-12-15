@@ -1,10 +1,25 @@
+'use client';
+
+import { createElement, memo, Suspense, useContext } from 'react';
+
+// A static manifest build resolves this import to the lean client banner.
+import { ConsentBanner as Banner } from '#consent-banner';
+
+import { DeferredSessionContext } from '../deferred/deferred-session-context';
+import { DeferredConsentBanner } from '../deferred/surface-with-parts';
+
+// Engine attachment updates the session context. Keep the suspended
+// boundary stable so React leaves the server banner in place.
+const HeldBanner = memo(DeferredConsentBanner);
+
 /**
- * One group of `@inth/react`'s public exports. The package index re-exports
- * each group with `export *`, so a bundler that splits code by reachability
- * (esbuild) does not treat every module the index names as part of an app
- * that imports one hook: only the groups it uses are live.
+ * Keep the server banner in its own boundary while the page hydrates.
+ * The deferred banner supplies that same boundary and replays early taps
+ * once the engine has the first-paint surface.
  */
-// The banner itself. A `consentManifest()` client build that puts the
-// static banner in `index.html` resolves this to `deferred/client-banner.tsx`
-// instead, whose banner code loads in a chunk of its own.
-export { ConsentBanner } from '#consent-banner';
+export const ConsentBanner: typeof Banner = (props) => {
+	const session = useContext(DeferredSessionContext);
+	return session?.bannerHold
+		? createElement(HeldBanner, props)
+		: createElement(Suspense, { fallback: null }, createElement(Banner, props));
+};

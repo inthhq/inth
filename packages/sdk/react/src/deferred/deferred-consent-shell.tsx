@@ -1560,18 +1560,25 @@ export const DeferredConsentShell = <EngineModule,>(
 						themeConfig={themeConfig}
 						uiConfig={uiConfig}
 					>
+						{/* Mirror the server's lifecycle, session style, then page
+						and after-page slot. React derives useId from these positions. */}
+						{null}
 						<SessionSurfaceContext.Provider value={attached.surface}>
-							<StreamedPrefetchContext.Provider value={session.handle.streamed}>
-								<StreamedFirstPaintContext.Provider value={streamedState}>
-									{/* Keep the server's session/policy-appearance `<style>`
-									across hydration until the engine's own surface pushes its live CSS. */}
-									{sessionStyleNode}
-									{children}
-								</StreamedFirstPaintContext.Provider>
-							</StreamedPrefetchContext.Provider>
-							{/* Where the server rendered the boot data and script starts.
-							It stays server HTML until the engine loads. */}
-							{slotAfterMount ? <AfterHydration>{slot}</AfterHydration> : slot}
+							{sessionStyleNode}
+							<>
+								<StreamedPrefetchContext.Provider
+									value={session.handle.streamed}
+								>
+									<StreamedFirstPaintContext.Provider value={streamedState}>
+										{children}
+									</StreamedFirstPaintContext.Provider>
+								</StreamedPrefetchContext.Provider>
+								{slotAfterMount ? (
+									<AfterHydration>{slot}</AfterHydration>
+								) : (
+									slot
+								)}
+							</>
 						</SessionSurfaceContext.Provider>
 					</V3ThemeProvider>
 				</ProviderServicesContext.Provider>
