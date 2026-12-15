@@ -104,6 +104,27 @@ jobs:
           CI_PRODUCTS: ${{ inputs.products }}
         run: node tools/ci/plan.ts
 
+  release-notes:
+    name: Release notes
+    if: github.event_name == 'pull_request' && github.repository != 'inthhq/inth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .node-version
+      - name: Check Tegami release notes
+        env:
+          CI_DIFF_BASE: origin/${{ github.base_ref }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+        run: node tools/ci/check-release-notes.ts
+
   # Documentation, lint, types and unit tests run on Vercel CI. A release runs
   # them here too, since Vercel CI does not run for a workflow call.
   docs:
@@ -856,6 +877,7 @@ jobs:
     if: always() && (inputs.release == true || github.event_name == 'workflow_dispatch' || github.repository != 'inthhq/inth')
     needs:
       - plan
+      - release-notes
       - docs
       - check
       - native

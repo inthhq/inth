@@ -77,34 +77,24 @@ When editing `turbo.json`, `vercel.json`, `tools/ci/**`, `.github/workflows/**`,
 
 ## Release notes
 
-Every pull request that changes what a published package ships must add a
-Tegami release note in the same pull request. Without one, the change ships
-with no changelog entry. Pick the folder by product:
+Run `pnpm tegami:sdk` (web SDK), `pnpm tegami:mobile` (mobile SDKs), or
+`pnpm tegami` (CLI) when changing shipped package code. `pnpm check:release-notes`
+and the CI `release-notes` job enforce the folder, `"group:*"` frontmatter,
+non-empty body, and reject hand-edits to `CHANGELOG.md` or `publish-lock.yaml`.
 
-- Web SDK (`packages/sdk/*`): `.tegami/sdk/YYYY-MM-DD-<slug>.md` with
-  `"group:sdk"`, or run `pnpm tegami:sdk`.
-- Mobile SDKs (`packages/react-native`, `packages/nitro-ui`, `packages/swift`,
-  `packages/android`): `.tegami/react-native/YYYY-MM-DD-<slug>.md` with
-  `"group:mobile"`, or run `pnpm tegami:mobile`.
-- CLI (`packages/cli`, `npm/*`): `.tegami/YYYY-MM-DD-<slug>.md` with
-  `"group:inth"`, or run `pnpm tegami`.
+Choose `patch`, `minor`, or `major` based on user impact (ask when unsure), and
+write for package users rather than reviewers.
 
-```md
----
-packages:
-  "group:sdk": patch
----
+## Rule enforcement
 
-### Say what changed in one line
-
-What a site or app using the package will notice, and what to do about it.
-```
-
-Choose `patch`, `minor` or `major`, and ask the user when you are not sure.
-Write for the people who use the package, not for reviewers. Skip the note
-only for changes that ship nothing: tests, CI, examples or repository
-tooling. Never edit generated `CHANGELOG.md` files or `publish-lock.yaml` by
-hand.
+| Rule | Enforced by |
+| --- | --- |
+| Keep managed `ci:*` scripts and tasks synced with `tools/ci/vercel-ci/ci.config.ts` | `pnpm ci:check` (`//#ci:check`) |
+| Keep CI task inputs narrow, cached, free of unstable `env`, and excluding `node_modules/**` | `pnpm ci:check` (`//#ci:check`) |
+| Cover every testable `packages/sdk/*` package and browser group in Vercel CI | `pnpm ci:check` (`//#ci:check`) |
+| Include a valid Tegami release note for shipped changes; never hand-edit `CHANGELOG.md` or `publish-lock.yaml` | `pnpm check:release-notes` (CI `release-notes` job) |
+| Choose `patch`, `minor`, or `major` and write release notes for package users | nothing (judgment) |
+| Keep individual CI tasks under ~3 minutes | nothing (judgment) |
 
 ## Releases
 
