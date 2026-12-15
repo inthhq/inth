@@ -1,6 +1,6 @@
 {
 	"name": "@inth/angular",
-	"version": "1.0.9",
+	"version": "1.0.10",
 	"description": "Angular cookie consent banner and preference center for Inth. Standalone components, signals, zoneless change detection, and SSR for Angular 20, 21, and 22.",
 	"keywords": [
 		"angular",
