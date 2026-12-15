@@ -267,3 +267,4 @@ export {
 	validatePolicyRules,
 	writePolicyResolutionWire,
 } from './shared';
+export { appendSearchParams } from './shared/search-params.model';

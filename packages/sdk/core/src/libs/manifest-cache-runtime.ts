@@ -591,6 +591,7 @@ export const createManifestFetchUrl = function createManifestFetchUrl(input: {
 	if (!query) {
 		return base;
 	}
+	// oxlint-disable-next-line sdk/no-manual-query-append -- Signed manifest URLs keep pre-encoded query strings verbatim; fragment is stripped above.
 	return `${base}${base.includes('?') ? '&' : '?'}${query}`;
 };
 

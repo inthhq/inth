@@ -15,6 +15,7 @@
 import * as v from 'valibot';
 
 import { DEFAULT_GVL_ENDPOINT } from './schema-constants.model';
+import { appendSearchParams } from './search-params.model';
 
 export const adTechProviderSchema = v.object({
 	/** Google ATP ID. */
@@ -117,8 +118,10 @@ export const adTechProviderListUrl = function adTechProviderListUrl(
 	if (ids.length === 0 || ids.length > MAX_AD_TECH_PROVIDER_QUERY_IDS) {
 		return url;
 	}
-	const query = new URLSearchParams({ providerIds: ids.join(',') });
-	return `${url}${url.includes('?') ? '&' : '?'}${query}`;
+	return appendSearchParams(
+		url,
+		new URLSearchParams({ providerIds: ids.join(',') })
+	);
 };
 
 /**
