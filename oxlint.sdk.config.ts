@@ -52,7 +52,6 @@ const deferredRules = [
 	'unicorn/filename-case',
 	'unicorn/import-style',
 	'unicorn/new-for-builtins',
-	'unicorn/no-abusive-eslint-disable',
 	'unicorn/no-array-for-each',
 	'unicorn/no-array-method-this-argument',
 	'unicorn/no-array-reduce',
@@ -135,6 +134,10 @@ export default defineConfig({
 			'apps/shadcn-registry/vendor/**',
 			// A copy of XState's compact FSM, kept as upstream wrote it.
 			'packages/sdk/core/src/vendor/**',
+			// Third-party vendor snippets and generated MSW worker, kept as published upstream.
+			'examples/html/posthog.js',
+			'internals/fixtures/script-tag/vendor/posthog.js',
+			'packages/sdk/react/public/mockServiceWorker.js',
 			// Injected verbatim into WebView pages, where page script may have
 			// replaced built-ins first. They avoid iterators and destructuring on
 			// purpose; see "WebView consent" in packages/native-protocol/CONTRACT.md.

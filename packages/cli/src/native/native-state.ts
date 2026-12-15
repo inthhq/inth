@@ -1,4 +1,3 @@
-/* eslint-disable require-await -- Convert synchronous filesystem FFI failures to the asynchronous state contract. */
 import { mkdir, readFile } from "node:fs/promises";
 // eslint-disable-next-line unicorn/import-style -- Scriptc requires named node:path imports.
 import { dirname, join } from "node:path";

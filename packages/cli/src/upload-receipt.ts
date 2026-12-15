@@ -109,7 +109,6 @@ export class UploadReceipt {
     try {
       this.parent = realpathSync(dirname(this.path));
       const directory = lstatSync(dirname(this.path));
-      // eslint-disable-next-line no-bitwise -- Reject directories writable by another user.
       if (
         path === "-" ||
         !directory.isDirectory() ||
@@ -131,7 +130,6 @@ export class UploadReceipt {
   private openCurrent(): number {
     const current = pathFileSnapshot(this.path, false);
     const directory = lstatSync(dirname(this.path));
-    // eslint-disable-next-line no-bitwise -- Only update the private receipt this operation created.
     if (
       !current.info.isFile() ||
       current.info.isSymbolicLink() ||

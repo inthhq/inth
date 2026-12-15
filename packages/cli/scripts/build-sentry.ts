@@ -14,7 +14,6 @@ export const buildSentry = async (
 ): Promise<string[]> => {
   const source = path.join(root, "build", "sentry-native-source");
   const sdk = path.join(output, "sentry");
-  // eslint-disable-next-line unicorn/consistent-function-scoping -- Default cwd binds this build's repository root.
   const run = (command: string, args: string[], cwd = root): string => {
     const result = spawnSync(command, args, {
       cwd,

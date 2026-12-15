@@ -62,7 +62,6 @@ const fetchBody = (
 ): Promise<Response> => {
   if (json && token) {
     return fetch(url, {
-      // eslint-disable-next-line unicorn/no-invalid-fetch-options -- Callers validate methods before passing a body.
       body: fields,
       headers: {
         Accept: accept,
@@ -76,7 +75,6 @@ const fetchBody = (
   }
   if (json) {
     return fetch(url, {
-      // eslint-disable-next-line unicorn/no-invalid-fetch-options -- Callers validate methods before passing a body.
       body: fields,
       headers: {
         Accept: accept,
@@ -88,7 +86,6 @@ const fetchBody = (
     });
   }
   return fetch(url, {
-    // eslint-disable-next-line unicorn/no-invalid-fetch-options -- Form requests use POST.
     body: fields,
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     method,

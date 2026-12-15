@@ -9,7 +9,7 @@
     "dev:link": "pnpm --filter @inth/cli dev:link",
     "dev:unlink": "pnpm --filter @inth/cli dev:unlink",
     "format": "vp fmt",
-    "lint": "vp check",
+    "lint": "vp check && vp lint --report-unused-disable-directives-severity error",
     "lint:fix": "vp check --fix",
     "test": "turbo run test --filter=@inth/cli --filter='@inth/cli-*'",
     "test:unit": "vp test run",
