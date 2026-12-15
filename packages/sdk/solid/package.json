@@ -1,6 +1,6 @@
 {
 	"name": "@inth/solid",
-	"version": "1.0.9",
+	"version": "1.0.10",
 	"description": "Solid 2 cookie consent banner and preference center for Inth, with accessor hooks, headless primitives, and consent-gated scripts.",
 	"keywords": [
 		"banner",
