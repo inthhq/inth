@@ -5,6 +5,7 @@
   "scripts": {
     "build": "turbo run build --filter=@inth/cli --filter='@inth/cli-*'",
     "check": "pnpm docs:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test",
+    "check:release-notes": "node tools/ci/check-release-notes.ts",
     "dev": "turbo run dev --filter=@inth/cli --filter='@inth/cli-*'",
     "dev:link": "pnpm --filter @inth/cli dev:link",
     "dev:unlink": "pnpm --filter @inth/cli dev:unlink",
