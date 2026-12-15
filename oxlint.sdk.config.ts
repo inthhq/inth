@@ -274,6 +274,25 @@ export default defineConfig({
 				},
 			},
 			{
+				// URL query appends must use appendSearchParams so #fragments stay last
+				// and repeated keys are deduplicated. See tools/oxlint/sdk.
+				excludeFiles: [
+					'**/*.{test,spec,test-d,spec-d}.{ts,tsx,js,jsx}',
+					'**/__tests__/**',
+					'packages/sdk/schema/src/shared/search-params.model.ts',
+				],
+				files: ['packages/sdk/**/*.{ts,tsx,js,jsx}'],
+				jsPlugins: [
+					{
+						name: 'sdk',
+						specifier: './tools/oxlint/sdk/index.ts',
+					},
+				],
+				rules: {
+					'sdk/no-manual-query-append': 'error',
+				},
+			},
+			{
 				// Vendor files must stay expressible as manifests the Inth server
 				// can send. See tools/oxlint/integrations.
 				excludeFiles: ['**/*.test.ts'],

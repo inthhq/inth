@@ -4,6 +4,7 @@
  * `/v1/consent/manifest` and `/v1/consent/wording` in manifest mode).
  */
 
+import { appendSearchParams } from '@inth/sdk-schema/types';
 import type {
 	V3CommandBatch,
 	V3CommandsResponse,
@@ -169,7 +170,7 @@ const withTimeout = async function withTimeout<T>(
 const query = function query(
 	params: V3InitQuery,
 	territory?: string | null
-): string {
+): URLSearchParams {
 	const search = new URLSearchParams();
 	if (params.b) {
 		search.set('b', params.b);
@@ -189,7 +190,7 @@ const query = function query(
 			search.set('region', region);
 		}
 	}
-	return search.toString();
+	return search;
 };
 
 export const createV2Transport = function createV2Transport(
@@ -200,12 +201,8 @@ export const createV2Transport = function createV2Transport(
 	const initEndpoint =
 		options.initUrl ??
 		`${trimTrailingSlash(options.initBaseURL ?? options.backendURL)}${V3_ROUTES.init}`;
-	const initUrlFor = (qs: string): string => {
-		if (!qs) {
-			return initEndpoint;
-		}
-		return `${initEndpoint}${initEndpoint.includes('?') ? '&' : '?'}${qs}`;
-	};
+	const initUrlFor = (qs: URLSearchParams): string =>
+		appendSearchParams(initEndpoint, qs);
 	const doFetch: FetchLike =
 		options.fetch ?? ((input, init) => fetch(input, init) as never);
 	const testHeaders: Record<string, string> = options.testContext

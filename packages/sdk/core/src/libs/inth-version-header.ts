@@ -1,3 +1,5 @@
+import { appendSearchParams } from '@inth/sdk-schema/types';
+
 import { version } from '../version';
 
 const FALLBACK_ORIGIN = 'https://inth.invalid';
@@ -78,7 +80,7 @@ export const identifyInit = (
 	const query = new URLSearchParams();
 	query.set('sdk', sdkIdentity(pkg, sdkVersion));
 	query.set('mode', mode ?? 'hosted');
-	return { headers, url: `${url}${url.includes('?') ? '&' : '?'}${query}` };
+	return { headers, url: appendSearchParams(url, query) };
 };
 
 /**
