@@ -971,13 +971,8 @@ const createRefreshTracker = () => {
 	const inFlight = new Map<number, Promise<void>>();
 	let seq = 0;
 	return {
-		async drain(isActive: () => boolean): Promise<void> {
-			while (inFlight.size > 0 && isActive()) {
-				// oxlint-disable-next-line no-await-in-loop -- Drain session refreshes started before init().
-				await Promise.all([...inFlight.values()]);
-			}
-		},
 		hasPending: () => inFlight.size > 0,
+		pending: () => Promise.all(inFlight.values()),
 		track(run: Promise<void> | undefined): void {
 			if (!run) {
 				return;
@@ -1770,13 +1765,20 @@ export const createSessionKernel = function createSessionKernel(
 			startRun = (async (): Promise<StartOutcome> => {
 				let outcome: StartOutcome = null;
 				try {
-					if (sessionRefresh.hasPending()) {
-						await sessionRefresh.drain(() => scope.active);
-						if (!scope.active) {
-							return outcome;
-						}
+					while (scope.active && sessionRefresh.hasPending()) {
+						// oxlint-disable-next-line no-await-in-loop -- A setter can start another refresh while we wait.
+						await sessionRefresh.pending();
+					}
+					if (!scope.active) {
+						return outcome;
 					}
 					await current.start();
+					// The first policy can prompt a language or age change. Check
+					// again in the same turn that reports startup success.
+					while (scope.active && sessionRefresh.hasPending()) {
+						// oxlint-disable-next-line no-await-in-loop -- A setter can start another refresh while we wait.
+						await sessionRefresh.pending();
+					}
 				} catch (error) {
 					outcome = { error };
 				}
