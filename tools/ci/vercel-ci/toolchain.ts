@@ -50,20 +50,23 @@ export interface RunOptions {
 export interface ToolContext {
   readonly pathEntries: string[];
   readonly toolsDir: string;
-  env: () => NodeJS.ProcessEnv;
+  env: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
 }
 
 export const createToolContext = (): ToolContext => {
   const pathEntries: string[] = [];
   return {
-    env: () => {
-      const basePath = process.env.PATH ?? "";
+    env: (overrides?: NodeJS.ProcessEnv) => {
+      const merged: NodeJS.ProcessEnv = { ...process.env, ...overrides };
       if (pathEntries.length === 0) {
-        return { ...process.env };
+        return merged;
       }
+      const basePath = merged.PATH ?? "";
       return {
-        ...process.env,
-        PATH: `${pathEntries.join(":")}:${basePath}`,
+        ...merged,
+        PATH: basePath
+          ? `${pathEntries.join(":")}:${basePath}`
+          : pathEntries.join(":"),
       };
     },
     pathEntries,

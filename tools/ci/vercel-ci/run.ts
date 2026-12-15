@@ -103,14 +103,12 @@ const runCliNative = async (ctx: ToolContext): Promise<void> => {
     },
   ]);
 
-  // Spread ctx.env() AFTER base env so Zig and CMake bin directories are on PATH
-  const env: NodeJS.ProcessEnv = {
-    ...ctx.env(),
+  const env = ctx.env({
     SCRIPTC_BUILD_JOBS: String(availableParallelism()),
     // Pin the Linux ABI instead of inheriting the image's newer glibc
     SCRIPTC_CC: "zigcc",
     SCRIPTC_TARGET: "x86_64-linux-gnu.2.36",
-  };
+  });
 
   const testStart = Date.now();
   await runReaped(
@@ -182,10 +180,9 @@ const runSdkCoreTest = async (ctx: ToolContext): Promise<void> => {
   }
   const [coreDir] = SDK_TEST_GROUPS.core;
   const maxWorkers = Math.max(2, Math.min(8, availableParallelism()));
-  const env: NodeJS.ProcessEnv = {
-    ...ctx.env(),
+  const env = ctx.env({
     NODE_OPTIONS: "--max-old-space-size=6144",
-  };
+  });
   await installTini(ctx);
   const testStart = Date.now();
   // Pass --maxWorkers explicitly so base-config.ts's TURBO_HASH/4 cap does not
@@ -219,10 +216,9 @@ const runSdkTestsGroup = async (
   }
   const directories = SDK_TEST_GROUPS[groupName];
   const filters = directories.map((dir) => `--filter=./${dir}`);
-  const env: NodeJS.ProcessEnv = {
-    ...ctx.env(),
+  const env = ctx.env({
     NODE_OPTIONS: "--max-old-space-size=6144",
-  };
+  });
 
   if (groupName === "frameworks") {
     // @inth/svelte's tests import a SvelteKit doc snippet whose tsconfig
@@ -287,10 +283,9 @@ const runSdkWorkspaceTests = async (ctx: ToolContext): Promise<void> => {
   if (filters.length === 0) {
     throw new Error("Planner returned no sdkWorkspaceTests targets");
   }
-  const env: NodeJS.ProcessEnv = {
-    ...ctx.env(),
+  const env = ctx.env({
     NODE_OPTIONS: "--max-old-space-size=6144",
-  };
+  });
 
   const misses = await turboTestCacheMissCount(filters, env);
   if (misses > 0) {
@@ -397,8 +392,7 @@ const runBrowser = async (
     );
   }
 
-  const env: NodeJS.ProcessEnv = {
-    ...ctx.env(),
+  const env = ctx.env({
     CI_INTEGRATION: kind,
     CI_PARITY_PART: parityPart,
     CI_TARGETS: targets,
@@ -406,7 +400,7 @@ const runBrowser = async (
     NODE_OPTIONS: "--max-old-space-size=6144",
     PARITY_STORY_SHARD: parityStoryShard,
     PARITY_WORKERS: String(parsePositiveIntEnv(process.env.PARITY_WORKERS, 2)),
-  };
+  });
 
   const phases: NamedPhase[] = [
     { name: "playwright", run: installBrowsers },
@@ -498,12 +492,11 @@ const runReactNativeCompat = async (cell: string): Promise<void> => {
 
 const runAndroid = async (ctx: ToolContext): Promise<void> => {
   const { androidHome, javaHome } = await installAndroidSdk(ctx);
-  const env: NodeJS.ProcessEnv = {
-    ...ctx.env(),
+  const env = ctx.env({
     ANDROID_HOME: androidHome,
     ANDROID_SDK_ROOT: androidHome,
     JAVA_HOME: javaHome,
-  };
+  });
 
   const androidDir = path.join(REPOSITORY_ROOT, "packages/android");
   const fetchStart = Date.now();

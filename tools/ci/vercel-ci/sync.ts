@@ -683,6 +683,80 @@ export const auditBrowserGroupCoverage = (
   return violations;
 };
 
+const IMPORT_SPECIFIER =
+  /^[ \t]*(?:import|export)\s+(?:type\s+)?(?:[^"'`\n;{}]*\{[^}]*\}\s+from\s+|[^"'`\n;]*?\s+from\s+)?["'](?<staticSpec>[^"']+)["']|(?:^|[^\w$.])import\(\s*["'](?<dynamicSpec>[^"']+)["']\s*\)/gmu;
+
+const stripComments = (source: string): string =>
+  source
+    .replaceAll(/\/\*[\s\S]*?\*\//gu, "")
+    .replaceAll(/(?<prefix>^|[^:])\/\/[^\n]*/gu, "$<prefix>");
+
+const extractImportSpecifiers = (source: string): string[] => {
+  const cleaned = stripComments(source);
+  const specifiers: string[] = [];
+  for (const match of cleaned.matchAll(IMPORT_SPECIFIER)) {
+    const spec = match.groups?.staticSpec ?? match.groups?.dynamicSpec;
+    if (spec) {
+      specifiers.push(spec);
+    }
+  }
+  return specifiers;
+};
+
+/**
+ * Ensures runtime files under `tools/ci/vercel-ci/` stay zero-dependency for
+ * native Node 24 execution: only `node:*` built-ins and relative `.ts` modules
+ * inside `tools/ci/` with explicit `.ts` extensions.
+ */
+export const auditVercelCiImports = (
+  vercelCiDir: string = path.join(REPOSITORY_ROOT, "tools/ci/vercel-ci"),
+  allowedRoot: string = path.join(REPOSITORY_ROOT, "tools/ci")
+): string[] => {
+  const violations: string[] = [];
+  const normalizedRoot = path.resolve(allowedRoot);
+  for (const entry of readdirSync(vercelCiDir, { withFileTypes: true })) {
+    if (
+      !entry.isFile() ||
+      !entry.name.endsWith(".ts") ||
+      entry.name.endsWith(".test.ts")
+    ) {
+      continue;
+    }
+    const filePath = path.join(vercelCiDir, entry.name);
+    const label = `tools/ci/vercel-ci/${entry.name}`;
+    const source = readFileSync(filePath, "utf-8");
+    for (const specifier of extractImportSpecifiers(source)) {
+      if (specifier.startsWith("node:")) {
+        continue;
+      }
+      if (!specifier.startsWith(".")) {
+        violations.push(
+          `${label}: external import "${specifier}" is disallowed; tools/ci/vercel-ci/ must import only node:* built-ins and relative .ts modules under tools/ci/`
+        );
+        continue;
+      }
+      if (!specifier.endsWith(".ts")) {
+        violations.push(
+          `${label}: relative import "${specifier}" must include an explicit .ts extension for native Node 24 execution`
+        );
+        continue;
+      }
+      const target = path.resolve(vercelCiDir, specifier);
+      const rel = path.relative(normalizedRoot, target);
+      if (rel.startsWith("..") || path.isAbsolute(rel)) {
+        violations.push(
+          `${label}: relative import "${specifier}" escapes tools/ci/; keep Vercel CI runtime imports inside tools/ci/`
+        );
+      } else if (!existsSync(target)) {
+        violations.push(
+          `${label}: relative import "${specifier}" points to missing file`
+        );
+      }
+    }
+  }
+  return violations;
+};
+
 const serializeJson = (value: PackageManifestFile | TurboConfigFile): string =>
   `${JSON.stringify(value, null, 2)}\n`;
 
@@ -729,7 +803,8 @@ export const syncOrCheck = (mode: "write" | "check"): string[] => {
       ...auditRootPackageScripts(pkgJson.scripts ?? {}),
       ...auditSdkPackageTestCoverage(),
       ...auditSdkWorkspaceTestInputs(),
-      ...auditBrowserGroupCoverage()
+      ...auditBrowserGroupCoverage(),
+      ...auditVercelCiImports()
     );
   }
 
