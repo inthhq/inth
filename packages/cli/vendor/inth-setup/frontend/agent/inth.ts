@@ -369,6 +369,32 @@ ${sandboxHandoffLead}
 Keep the change focused. Deploy only through the project's authorized workflow.`;
 };
 
+const goSetupPlan = (projectUrl: string): AgentSetupPlan => {
+	if (projectUrl.includes('?') || projectUrl.includes('#')) {
+		throw new Error('Use the project URL without a query or fragment.');
+	}
+	const configuration = JSON.stringify({
+		framework: 'go',
+		projectUrl,
+		quickstart: `${INTH_DOCS_ORIGIN}/docs/sdk/go/quickstart.md`,
+	}, null, 2);
+	return {
+		agent: 'codex',
+		prompt: `Set up Inth in this Go service. Read the project's instructions and preserve unrelated edits. If several apps share this workspace, confirm the target Go module before editing.
+
+1. Keep the existing github.com/inthhq/inth/packages/go version in go.mod. If it is absent, check which versions the configured Go proxy serves and pin a released version. If none is available, stop and report that. Do not switch the project's proxy or add a local replacement.
+2. Run go list -m -f '{{.Dir}}' github.com/inthhq/inth/packages/go. Read AGENTS.md and SKILL.md there. Check the installed API with go doc github.com/inthhq/inth/packages/go Client. Run go run github.com/inthhq/inth/packages/go/examples/worker offline after the download. Use the server quickstart below when available.
+3. Use the service's private configuration for INTH_PROJECT_URL and INTH_SECRET_KEY. Never print keys, request them in chat or include tokens in logs. Leave example URLs out of live configuration. Do not create projects or change project settings.
+4. Use the authenticated session account as inth.ExternalID. With a trusted inth.SubjectID use Identify. Only use CreateIdentityToken if a signed-in app can consume the proof through its private, no-store session endpoint. If neither applies, skip linking. Preserve the sign-in contract and keep sign-in working on failure.
+5. At delivery call CheckConsent with the job context, account and original inth.Property. Check the error first. Only record opt-in analytics when Category(inth.Analytics) equals inth.Granted. Keep refusal, no answer and request failure distinct.
+6. Run go test ./... and verify actual deliveries for a grant, refusal, no answer, withdrawal after enqueue, malformed data and timeout. Report the files changed and the results.
+
+Public setup inputs
+${configuration}
+`,
+	};
+};
+
 /**
  * Build the `inth init` task for a coding agent, without reading files,
  * credentials, or network state.
@@ -383,6 +409,9 @@ export const createInthAgentSetupPlan = (
 	// Embed the parsed URL, never the raw input, so the prompt shows exactly
 	// the URL the agent will configure.
 	const projectUrl = readBackendURL(options.projectUrl);
+	if (options.framework === 'go') {
+		return goSetupPlan(projectUrl);
+	}
 	const mobile = options.framework && isMobileFramework(options.framework);
 	if (options.framework && !mobile && options.framework !== 'angular' && !isBoilerplateFramework(options.framework)) {
 		throw new Error(`Unknown framework: ${options.framework}`);

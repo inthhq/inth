@@ -1112,6 +1112,12 @@ export default defineDocsConfig({
 			title: 'Node.js server',
 		},
 		{
+			base: 'go',
+			pages: ['quickstart', 'api', 'troubleshooting'],
+			slug: 'go',
+			title: 'Go server',
+		},
+		{
 			base: 'integrations',
 			children: [
 				{

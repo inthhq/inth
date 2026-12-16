@@ -53,6 +53,7 @@ npx @inth/cli init
 | [`@inth/sdk`](packages/sdk/sdk/README.md) | Plain HTML script tag (Webflow, WordPress, Framer) and vanilla JavaScript engine | [HTML](https://inth.com/docs/sdk/html/quickstart), [JavaScript](https://inth.com/docs/sdk/javascript/quickstart) |
 | [`@inth/integrations`](packages/sdk/integrations/README.md) | Consent-gated loaders for 70+ analytics, ad pixel, tag manager, chat, and embed vendors | [Integrations](https://inth.com/docs/sdk/integrations/overview) |
 | [`@inth/node`](packages/sdk/node/README.md) | Server client for Node.js, Vercel Functions, and Cloudflare Workers | [Node.js](https://inth.com/docs/sdk/node/quickstart) |
+| [`github.com/inthhq/inth/packages/go`](packages/go/README.md) | Check consent in Go servers and workers and link signed-in devices | [Go](packages/sdk/docs/go/quickstart.mdx) |
 
 ### Mobile SDKs
 

@@ -1,0 +1,20 @@
+{/* Generated from packages/go/examples/worker/main.go (docs:process) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```go title="main.go"
+// Event keeps the account and original property. A grant can change in the queue.
+type Event struct {
+	Account  inth.ExternalID
+	Property string
+}
+
+func process(ctx context.Context, client *inth.Client, event Event, record func(context.Context, Event) error) error {
+	consent, err := client.CheckConsent(ctx, event.Account, inth.Property(event.Property))
+	if err != nil {
+		return err // Leave it unsent. The queue can retry a transient error.
+	}
+	if consent.Category(inth.Analytics) != inth.Granted {
+		return nil
+	}
+	return record(ctx, event)
+}
+```

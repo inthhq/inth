@@ -65,6 +65,7 @@ import {
   runGenerationWorkflow,
 } from "./c15t-generation.ts";
 import { detectMobileProject } from "./mobile/detect.ts";
+import type { MobileProject } from "./mobile/detect.ts";
 import type { NativeApi } from "./native-api.ts";
 import { invalidResponse } from "./native-protocol.ts";
 import type { NativeContext } from "./native-state.ts";
@@ -784,8 +785,9 @@ const requireManifest = (
   return manifest;
 };
 
-const detectMobileFramework = (cwd: string): InitFramework | undefined => {
-  const mobile = detectMobileProject(cwd);
+const detectMobileFramework = (
+  mobile: MobileProject | undefined
+): InitFramework | undefined => {
   if (!mobile) {
     return undefined;
   }
@@ -815,11 +817,51 @@ const scaffoldFramework = (
   return existsSync(join(cwd, "index.html")) ? "html" : undefined;
 };
 
+// A module inside a larger workspace owns its own service. Stop at the
+// nearest app boundary so a Go parent cannot claim a nested web app.
+const isGoModule = (cwd: string, mobileRoot: string | undefined): boolean => {
+  let directory = cwd;
+  for (;;) {
+    const hasManifest = existsSync(join(directory, "package.json"));
+    const html = existsSync(join(directory, "index.html"));
+    if (existsSync(join(directory, "go.mod"))) {
+      if (hasManifest || html || mobileRoot === directory) {
+        throw new CliError(
+          "usage_error",
+          "Found Go and another app in this directory. Use --framework go or select the other framework."
+        );
+      }
+      return true;
+    }
+    if (existsSync(join(directory, "go.work"))) {
+      throw new CliError(
+        "usage_error",
+        "Run inth init in the target Go module or select a target with --framework."
+      );
+    }
+    const parent = dirname(directory);
+    if (
+      hasManifest ||
+      html ||
+      directory === mobileRoot ||
+      parent === directory ||
+      existsSync(join(directory, ".git"))
+    ) {
+      return false;
+    }
+    directory = parent;
+  }
+};
+
 const detectInitFramework = (
   manifest: PackageManifest | undefined,
   cwd: string
 ): InitFramework | undefined => {
-  const mobile = detectMobileFramework(cwd);
+  const project = detectMobileProject(cwd);
+  if (isGoModule(cwd, project?.root)) {
+    return "go";
+  }
+  const mobile = detectMobileFramework(project);
   if (mobile) {
     return mobile;
   }
@@ -1174,6 +1216,23 @@ const canFallbackToAnonymousInit = (
   !process.env.INTH_TOKEN &&
   Boolean(apiOrigin);
 
+const previewInit = (
+  product: SetupProduct,
+  action: string,
+  json: boolean,
+  detected: InitFramework | undefined,
+  projectUrl = "https://example.inth.app"
+): void => {
+  const { prompt } = agentSetupPlan(product, projectUrl, detected);
+  outputSetupPrompt({
+    action,
+    json,
+    jsonText: JSON.stringify({ action, dryRun: true, prompt }),
+    prompt,
+    reminder: "Dry run: no project was created.",
+  });
+};
+
 const resolveSetupOrganizationOrAnonymous = async (input: {
   agents: CodingAgent[];
   api: NativeApi;
@@ -1188,6 +1247,14 @@ const resolveSetupOrganizationOrAnonymous = async (input: {
   setup: Setup;
   signal: AbortSignal;
 }): Promise<string | null> => {
+  // A Go prompt can be verified entirely offline. Skip even the credential
+  // store when there is no project to look up.
+  if (input.detected === "go" && input.flags.dryRun && !input.flags.project) {
+    const action = await input.setup.action(input.agents, false);
+    previewInit(input.product, action, input.options.json, input.detected);
+    return null;
+  }
+
   try {
     const organization = await input.setup.organization(input.context);
     if (
@@ -1413,18 +1480,7 @@ export const runSetup = async (
 
   if (product.command === "init" && flags.dryRun && !flags.project) {
     const action = await setup.action(agents, false);
-    const plan = agentSetupPlan(product, "https://example.inth.app", detected);
-    outputSetupPrompt({
-      action,
-      json: options.json,
-      jsonText: JSON.stringify({
-        action,
-        dryRun: true,
-        prompt: plan.prompt,
-      }),
-      prompt: plan.prompt,
-      reminder: "Dry run: no project was created.",
-    });
+    previewInit(product, action, options.json, detected);
     return;
   }
 
@@ -1439,22 +1495,13 @@ export const runSetup = async (
     product.command !== "init" && canScaffold(manifest, scaffoldTarget)
   );
   if (product.command === "init" && flags.dryRun) {
-    const plan = agentSetupPlan(
+    previewInit(
       product,
-      selection.project?.consent?.backendUrl ?? "https://example.inth.app",
-      detected
-    );
-    outputSetupPrompt({
       action,
-      json: options.json,
-      jsonText: JSON.stringify({
-        action,
-        dryRun: true,
-        prompt: plan.prompt,
-      }),
-      prompt: plan.prompt,
-      reminder: "Dry run: no project was created.",
-    });
+      options.json,
+      detected,
+      selection.project?.consent?.backendUrl ?? undefined
+    );
     return;
   }
   // The installer refuses Windows, so write the files and print the command.

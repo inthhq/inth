@@ -1,0 +1,878 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "site with a grant, a custom category and a project-wide opt-out",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "客户 +/a?b&c=%4F",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "客户 +/a?b&c=%4F",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {
+            "analytics": true,
+            "marketing": false,
+            "functionality": false,
+            "experience": true,
+            "product_insights": true
+          },
+          "optOut": {
+            "advertising": true,
+            "limitSensitive": false,
+            "recordedAt": 1763467100000,
+            "rights": ["sale", "share", "targeted_ads"],
+            "sale": true
+          },
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {
+              "analytics": {
+                "basis": {
+                  "kind": "legacy-v2",
+                  "materialFingerprint": "fp_legacy"
+                },
+                "confirmedAt": 1763467050000,
+                "expiresAt": 1795003050000,
+                "value": true
+              },
+              "marketing": {
+                "basis": {
+                  "kind": "choice-v1",
+                  "fingerprint": "fp_choice"
+                },
+                "confirmedAt": 1763467100000,
+                "value": false
+              }
+            },
+            "externalId": "客户 +/a?b&c=%4F",
+            "optOut": {
+              "method": "button",
+              "recordedAt": 1763467100000,
+              "rights": ["sale", "share", "targeted_ads"]
+            },
+            "vendors": {
+              "example-pixel": {
+                "confirmedAt": 1763467100000,
+                "value": false
+              }
+            },
+            "optIn": {
+              "limit_sensitive": 1763467150000
+            }
+          },
+          "revision": 2
+        }
+      },
+      "expected": {
+        "data": {
+          "categories": {
+            "analytics": true,
+            "marketing": false,
+            "functionality": false,
+            "experience": true,
+            "product_insights": true
+          },
+          "optOut": {
+            "advertising": true,
+            "limitSensitive": false,
+            "recordedAt": 1763467100000,
+            "rights": ["sale", "share", "targeted_ads"],
+            "sale": true
+          },
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {
+              "analytics": {
+                "basis": {
+                  "kind": "legacy-v2",
+                  "materialFingerprint": "fp_legacy"
+                },
+                "confirmedAt": 1763467050000,
+                "expiresAt": 1795003050000,
+                "value": true
+              },
+              "marketing": {
+                "basis": {
+                  "kind": "choice-v1",
+                  "fingerprint": "fp_choice"
+                },
+                "confirmedAt": 1763467100000,
+                "value": false
+              }
+            },
+            "externalId": "客户 +/a?b&c=%4F",
+            "optOut": {
+              "method": "button",
+              "recordedAt": 1763467100000,
+              "rights": ["sale", "share", "targeted_ads"]
+            },
+            "vendors": {
+              "example-pixel": {
+                "confirmedAt": 1763467100000,
+                "value": false
+              }
+            },
+            "optIn": {
+              "limit_sensitive": 1763467150000
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "legacy snapshot without optIn on an empty account",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {},
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {}
+          }
+        }
+      },
+      "expected": {
+        "data": {
+          "categories": {},
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "no current answer after expiry",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "com.example.app"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "com.example.app"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {},
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      },
+      "expected": {
+        "data": {
+          "categories": {},
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "latest refusal for a site",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {
+            "analytics": false
+          },
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      },
+      "expected": {
+        "data": {
+          "categories": {
+            "analytics": false
+          },
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "explicit all-properties check",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {
+            "analytics": true
+          },
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      },
+      "expected": {
+        "data": {
+          "categories": {
+            "analytics": true
+          },
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "missing categories",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    },
+    {
+      "name": "missing sync",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {
+            "analytics": true
+          },
+          "optOut": null
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    },
+    {
+      "name": "missing optOut",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {
+            "analytics": true
+          },
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    },
+    {
+      "name": "null category alongside a grant",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {
+            "analytics": true,
+            "marketing": null
+          },
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    },
+    {
+      "name": "null sync optIn",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {},
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": null
+          }
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    },
+    {
+      "name": "invalid confirmation time",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {},
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {},
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {
+              "example": {
+                "confirmedAt": 1.5,
+                "value": false
+              }
+            },
+            "optIn": {}
+          }
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    },
+    {
+      "name": "unknown choice basis",
+      "operation": "checkConsent",
+      "input": {
+        "externalId": "user_1",
+        "property": "shop.example.com"
+      },
+      "request": {
+        "method": "GET",
+        "path": "/v1/consent/check",
+        "query": {
+          "externalId": "user_1",
+          "property": "shop.example.com"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "categories": {},
+          "optOut": null,
+          "sync": {
+            "checkedAt": 1763467200000,
+            "choices": {
+              "analytics": {
+                "basis": {
+                  "kind": "future"
+                },
+                "confirmedAt": 1763467050000,
+                "value": true
+              }
+            },
+            "externalId": "user_1",
+            "optOut": null,
+            "vendors": {},
+            "optIn": {}
+          }
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    },
+    {
+      "name": "token without provider",
+      "operation": "createIdentityToken",
+      "input": {
+        "externalId": "user_1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/identity-tokens",
+        "body": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "example_token",
+          "expiresAt": "2026-12-16T12:00:00.123Z"
+        }
+      },
+      "expected": {
+        "data": {
+          "token": "example_token",
+          "expiresAt": "2026-12-16T12:00:00.123Z"
+        }
+      }
+    },
+    {
+      "name": "token for a named provider",
+      "operation": "createIdentityToken",
+      "input": {
+        "externalId": "user_1",
+        "identityProvider": "workos"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/identity-tokens",
+        "body": {
+          "externalId": "user_1",
+          "identityProvider": "workos"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "example_token",
+          "expiresAt": "2026-12-16T12:00:00.123Z"
+        }
+      },
+      "expected": {
+        "data": {
+          "token": "example_token",
+          "expiresAt": "2026-12-16T12:00:00.123Z"
+        }
+      }
+    },
+    {
+      "name": "token missing expiry",
+      "operation": "createIdentityToken",
+      "input": {
+        "externalId": "user_1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/identity-tokens",
+        "body": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "example_token"
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    },
+    {
+      "name": "identity tokens disabled",
+      "operation": "createIdentityToken",
+      "input": {
+        "externalId": "user_1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/identity-tokens",
+        "body": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "identity_tokens_disabled",
+            "message": "Request refused"
+          },
+          "requestId": "req_1"
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "not_found",
+          "apiCode": "identity_tokens_disabled",
+          "requestId": "req_1"
+        }
+      }
+    },
+    {
+      "name": "canonical device",
+      "operation": "identify",
+      "input": {
+        "externalId": "user_1",
+        "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c/link",
+        "body": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "externalId": "user_1",
+          "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c",
+          "verifiedBy": "secret_key"
+        }
+      },
+      "expected": {
+        "data": {
+          "externalId": "user_1",
+          "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c",
+          "verifiedBy": "secret_key"
+        }
+      }
+    },
+    {
+      "name": "legacy device with provider",
+      "operation": "identify",
+      "input": {
+        "externalId": "user_1",
+        "identityProvider": "workos",
+        "subjectId": "sub_2bVfLq8pZ3kXn"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/sub_2bVfLq8pZ3kXn/link",
+        "body": {
+          "externalId": "user_1",
+          "identityProvider": "workos"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "externalId": "user_1",
+          "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c",
+          "verifiedBy": "secret_key",
+          "optOut": {
+            "heldBy": "person",
+            "method": "button",
+            "recordedAt": 1763467100000,
+            "rights": ["sale"]
+          }
+        }
+      },
+      "expected": {
+        "data": {
+          "externalId": "user_1",
+          "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c",
+          "verifiedBy": "secret_key"
+        }
+      }
+    },
+    {
+      "name": "escaped single path segment",
+      "operation": "identify",
+      "input": {
+        "externalId": "user_1",
+        "subjectId": "sub_東京 /%?#"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/sub_%E6%9D%B1%E4%BA%AC%20%2F%25%3F%23/link",
+        "body": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "externalId": "user_1",
+          "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c",
+          "verifiedBy": "secret_key"
+        }
+      },
+      "expected": {
+        "data": {
+          "externalId": "user_1",
+          "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c",
+          "verifiedBy": "secret_key"
+        }
+      }
+    },
+    {
+      "name": "identity_conflict",
+      "operation": "identify",
+      "input": {
+        "externalId": "user_1",
+        "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c/link",
+        "body": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "identity_conflict",
+            "message": "Request refused"
+          },
+          "requestId": "req_1"
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "conflict",
+          "apiCode": "identity_conflict",
+          "requestId": "req_1"
+        }
+      }
+    },
+    {
+      "name": "subject_conflict",
+      "operation": "identify",
+      "input": {
+        "externalId": "user_1",
+        "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c/link",
+        "body": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "subject_conflict",
+            "message": "Request refused"
+          },
+          "requestId": "req_1"
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "conflict",
+          "apiCode": "subject_conflict",
+          "requestId": "req_1"
+        }
+      }
+    },
+    {
+      "name": "missing verification method",
+      "operation": "identify",
+      "input": {
+        "externalId": "user_1",
+        "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/subjects/0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c/link",
+        "body": {
+          "externalId": "user_1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "externalId": "user_1",
+          "subjectId": "0193e5a8-6f00-7c3a-8a1b-5d2e7f9a0b1c"
+        }
+      },
+      "expected": {
+        "error": {
+          "code": "unexpected_response"
+        }
+      }
+    }
+  ]
+}

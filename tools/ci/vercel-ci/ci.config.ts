@@ -249,6 +249,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
       inputs: [
         "scripts/**",
         "packages/sdk/**",
+        "packages/go/examples/**",
         "packages/react-native/**",
         "packages/nitro-ui/**",
         "packages/android/**",
@@ -476,6 +477,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
         "packages/sdk/dev-tools/**",
         "packages/sdk/iab/**",
         "packages/sdk/integrations/**",
+        "packages/server-protocol/cases.json",
         "packages/sdk/node/**",
         "packages/sdk/schema/**",
         "packages/sdk/sdk/**",

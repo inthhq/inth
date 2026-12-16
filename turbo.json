@@ -1065,6 +1065,7 @@
         "!$TURBO_ROOT$/internals/conformance/node_modules/**",
         "$TURBO_ROOT$/internals/fixtures/platform-default-project/**",
         "!$TURBO_ROOT$/internals/fixtures/platform-default-project/node_modules/**",
+        "$TURBO_ROOT$/packages/server-protocol/cases.json",
         "$TURBO_ROOT$/packages/sdk/schema/vendor/backend-openapi/openapi.json"
       ],
       "outputs": [
@@ -1285,6 +1286,7 @@
       "inputs": [
         "scripts/**",
         "packages/sdk/**",
+        "packages/go/examples/**",
         "packages/react-native/**",
         "packages/nitro-ui/**",
         "packages/android/**",
@@ -1568,6 +1570,7 @@
         "packages/sdk/dev-tools/**",
         "packages/sdk/iab/**",
         "packages/sdk/integrations/**",
+        "packages/server-protocol/cases.json",
         "packages/sdk/node/**",
         "packages/sdk/schema/**",
         "packages/sdk/sdk/**",

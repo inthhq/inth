@@ -1,7 +1,7 @@
 name: CI
 
 # The checks Vercel CI cannot run: the native CLI on macOS, Windows and Linux
-# arm64, and Swift. Vercel CI runs the rest, from the tasks turbo.json tags
+# arm64, Swift and Go. Vercel CI runs the rest, from the tasks turbo.json tags
 # `ci`. tools/ci/plan.ts reads the change and the workspace graph and selects
 # the jobs; .github/CI.md has the routing table.
 #
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       products:
-        description: Comma-separated products to check (cli, sdk, mobile). Empty checks everything.
+        description: Comma-separated products to check (cli, sdk, mobile, go). Empty checks everything.
         type: string
         default: ""
       release:
@@ -26,7 +26,7 @@ on:
   workflow_call:
     inputs:
       products:
-        description: Comma-separated products to check (cli, sdk, mobile). Empty routes by the change.
+        description: Comma-separated products to check (cli, sdk, mobile, go). Empty routes by the change.
         type: string
         default: ""
       release:
@@ -61,6 +61,7 @@ jobs:
       android: ${{ steps.plan.outputs.android }}
       browser: ${{ steps.plan.outputs.browser }}
       cli: ${{ steps.plan.outputs.cli }}
+      go: ${{ steps.plan.outputs.go }}
       reactNative: ${{ steps.plan.outputs.reactNative }}
       sdk: ${{ steps.plan.outputs.sdk }}
       sdkPackageTests: ${{ steps.plan.outputs.sdkPackageTests }}
@@ -103,6 +104,39 @@ jobs:
           CI_BASE_LOCKFILE: .ci-base/pnpm-lock.yaml
           CI_PRODUCTS: ${{ inputs.products }}
         run: node tools/ci/plan.ts
+
+  go:
+    name: Go ${{ matrix.version }}
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.26.x", "1.27.x"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: ${{ matrix.version }}
+          cache: false
+      - name: Check Go and run the examples and shared cases
+        working-directory: packages/go
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: "off"
+        run: |
+          test -z "$(gofmt -l . ../server-protocol/contract_test.go)"
+          go vet ./...
+          go test -race ./...
+          go test ../server-protocol/contract_test.go
+      - name: Install from an isolated file proxy
+        run: python3 tools/ci/go-candidate.py
 
   release-notes:
     name: Release notes
@@ -870,6 +904,7 @@ jobs:
     needs:
       - plan
       - release-notes
+      - go
       - docs
       - check
       - native

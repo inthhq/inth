@@ -24,6 +24,7 @@ export const exampleRoots = [
 	'internals/next-compat',
 	'apps',
 	'benchmarks/tailwind-matrix',
+	'packages/go/examples',
 	'packages/swift/Examples',
 	'examples/native',
 ] as const;
@@ -116,6 +117,7 @@ const withoutHiddenLines = (
 const languages: Record<string, string> = {
 	'.astro': 'astro',
 	'.css': 'css',
+	'.go': 'go',
 	'.gradle': 'groovy',
 	'.html': 'html',
 	'.js': 'js',
@@ -148,11 +150,11 @@ export const languageFor = (source: string): string => {
 
 /** Returns the example app directory that owns a source file. */
 export const appFor = (source: string): string => {
-	const native = source.match(
-		/^(?:packages\/swift\/Examples|examples\/native)\/[^/]+\//u
+	const standalone = source.match(
+		/^(?:packages\/go\/examples|packages\/swift\/Examples|examples\/native)\/[^/]+\//u
 	)?.[0];
-	if (native) {
-		return native.slice(0, -1);
+	if (standalone) {
+		return standalone.slice(0, -1);
 	}
 	const [root, name] = source.split('/');
 	if (root === 'examples' && name) {
@@ -185,7 +187,9 @@ const destinationFor = (app: string, name: string): string => {
 	let prefix = `next-compat/${app.slice('internals/next-compat/'.length)}`;
 	// The native examples keep the docs folders they had before the sources
 	// moved, so the pages that include them stay as they are.
-	if (app.startsWith('packages/swift/Examples/')) {
+	if (app.startsWith('packages/go/examples/')) {
+		prefix = `go/${app.slice('packages/go/examples/'.length)}`;
+	} else if (app.startsWith('packages/swift/Examples/')) {
 		prefix = `native/core-swift/${app.slice('packages/swift/Examples/'.length)}`;
 	} else if (app.startsWith('examples/native/')) {
 		prefix = `native/examples/${app.slice('examples/native/'.length)}`;

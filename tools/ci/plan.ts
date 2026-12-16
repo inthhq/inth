@@ -26,6 +26,7 @@ export interface Plan {
   browser: BrowserGroup[];
   cli: boolean;
   full: boolean;
+  go: boolean;
   /** Mobile workspaces a web change reaches through the graph but does not run. */
   mobileReached: string[];
   reactNative: boolean;
@@ -225,7 +226,7 @@ const buildPlan = (
   selected: Workspace[],
   flags: Pick<
     Plan,
-    "android" | "cli" | "full" | "reactNative" | "sdk" | "swift"
+    "android" | "cli" | "full" | "go" | "reactNative" | "sdk" | "swift"
   >,
   mobileReached: string[],
   workspaces: Workspace[]
@@ -245,11 +246,17 @@ const buildPlan = (
 });
 
 /** What a release or a manual run can ask for. `mobile` means all three. */
-export type ProductOption = Product | "android" | "react-native" | "swift";
+export type ProductOption =
+  | Product
+  | "android"
+  | "go"
+  | "react-native"
+  | "swift";
 
 const productOptions = new Set<string>([
   "android",
   "cli",
+  "go",
   "mobile",
   "react-native",
   "sdk",
@@ -259,7 +266,7 @@ const productOptions = new Set<string>([
 /** Every job for the given products, as a release or a manual run needs. */
 export const fullPlan = (
   workspaces: Workspace[],
-  products: ProductOption[] = ["cli", "sdk", "mobile"]
+  products: ProductOption[] = ["cli", "sdk", "mobile", "go"]
 ): Plan => {
   const wants = (option: ProductOption) =>
     products.includes(option) || products.includes("mobile");
@@ -272,6 +279,7 @@ export const fullPlan = (
       android,
       cli: products.includes("cli"),
       full: true,
+      go: products.includes("go"),
       reactNative,
       sdk: products.includes("sdk") || android || reactNative || swift,
       swift,
@@ -290,11 +298,24 @@ export const createPlan = (
 ): Plan => {
   const owners = new Set<string>();
   let cli = false;
+  let go = false;
   let lockfile = false;
   let sdk = false;
   let sdkAll = false;
   let native = { ...noNative };
   for (const file of files) {
+    if (
+      file.startsWith("packages/go/") ||
+      file.startsWith("packages/sdk/docs/go/") ||
+      file.startsWith("packages/server-protocol/") ||
+      file === "tools/ci/go-candidate.py"
+    ) {
+      go = true;
+      if (file === "packages/server-protocol/cases.json") {
+        owners.add("@inth/node");
+      }
+      continue;
+    }
     const owner = ownerOf(file, workspaces);
     const product = owner ? workspaceProduct(owner.directory) : undefined;
     native = {
@@ -377,6 +398,7 @@ export const createPlan = (
       android: native.android,
       cli,
       full: false,
+      go,
       reactNative,
       sdk: sdk || mobile || selected.length > 0,
       swift: native.swift,

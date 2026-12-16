@@ -1,0 +1,52 @@
+---
+title: Troubleshoot the Go SDK
+description: Diagnose missing grants, disabled identity tokens, request errors and version mismatches in a Go service.
+group: server
+---
+
+## The worker skipped an event
+
+Check `err` before inspecting the decision. A failed request tells you
+nothing about the person's choice. Leave the event unsent.
+
+- `inth.Denied` means the person refused. A second device can withdraw a
+  grant while a job waits.
+- `inth.Unspecified` means there is no current answer. Confirm the account
+  matches the authenticated session and the device completed the link.
+  Check the exact category key. An expired choice can disappear.
+- Verify the property saved with the job. Use a lowercase host such as
+  `shop.example.com` or the registered app ID. Remove schemes, paths and
+  ports. A different valid host can have different choices. Keep the
+  original scope even when a project-wide check would return a grant.
+
+## Identity tokens are disabled
+
+If `api.APICode` is `identity_tokens_disabled`, check the project's identity
+token settings. Keep sign-in available. Omit the token until the project
+can mint it. Use [a direct link](/docs/go/api#link-a-known-device) only if
+your server already has a trusted subject ID. Never send a secret key to
+the app.
+
+If the token expired, verify the current session again before minting
+fresh proof. Clear any previous identity on account change. Check that the
+identity provider matches on the server and in the app.
+
+## The request failed
+
+Inspect [the typed error](/docs/go/api#handle-errors). Keep request bodies,
+account IDs, tokens and keys out of diagnostics.
+
+| Code | What to check |
+| --- | --- |
+| `InvalidRequest` | Check the project URL, account ID, property and scope. A status of zero can mean local validation failed. |
+| `Unauthorized`, `Forbidden` | Confirm the key belongs to the project and has permission for this call. |
+| `Conflict` | Check which account and device should be linked before trying again. |
+| `RateLimited`, `ServerError`, `NetworkError` | Retry only when `Retryable` permits it. Respect `RetryAfter`. |
+| `Timeout`, `Aborted` | Check the caller's deadline and cancellation. Stop work if the caller canceled it. |
+| `UnexpectedResponse` | Confirm the URL reaches the project API without redirects. Check for a malformed, oversized or wrong-account response. |
+
+## The installed API differs
+
+Run `go list -m -f '{{.Version}} {{.Dir}}' github.com/inthhq/inth/packages/go`.
+Read `AGENTS.md` and `example_test.go` in that directory. Keep the service's
+existing pin while you compare `go doc` with the [quickstart](/docs/go/quickstart).
