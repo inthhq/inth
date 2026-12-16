@@ -46,6 +46,7 @@ const SDK_FRAMEWORK_SLUGS = new Set([
 const SDK_SECTION_SEGMENTS = new Set([
 	'concepts',
 	'customization',
+	'go',
 	'guides',
 	'integrations',
 	'node',

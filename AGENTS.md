@@ -2,6 +2,8 @@
 
 If you are installing or integrating Inth in an application, start here before reading the contributor tooling sections below.
 
+For a Go service, start with [the Go guide](packages/go/AGENTS.md). Go alone runs the worker example.
+
 - **Fastest setup:** run `npx @inth/cli init` at the app root to connect an Inth project (or start an accountless 72-hour sandbox) and get a framework-specific setup prompt.
 - **Version-matched docs after install:** read `node_modules/@inth/<package>/AGENTS.md` and `SKILL.md` so APIs match the installed version.
 - **Web entry points:** [setup skill](https://inth.com/SKILL.md), [docs index](https://inth.com/docs/llms.txt), [full Markdown docs](https://inth.com/docs/llms-full.txt), and [site index](https://inth.com/llms.txt).

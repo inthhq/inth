@@ -1,6 +1,6 @@
 # CI and releases
 
-This repository ships three products: the Inth CLI, the web SDK and the mobile SDKs (React Native, Swift and Android). GitHub Actions runs only the jobs a change needs, and Vercel CI restores every task whose inputs did not change from the Turborepo cache. Each product releases from its own workflow, with its own checks and versions.
+The Inth CLI, web and mobile SDKs and Go module have independent checks and versions. GitHub Actions selects jobs by path. Vercel CI restores unchanged tasks from the Turborepo cache.
 
 ## Where checks run
 
@@ -30,6 +30,7 @@ CI_PRODUCTS=cli node tools/ci/plan.ts            # one product, as a release doe
 | `packages/cli/**`, `npm/**`, `docs/**`, `.tegami/**` (except `.tegami/sdk/**` and `.tegami/react-native/**`), `install.sh`, root lint and test configs | Native CLI on macOS arm64, Windows x64 and Linux arm64 |
 | `packages/swift/**`, root `Package.swift`, the `ios/` half of `packages/react-native`, its Codegen specs and manifest | Swift |
 | `packages/native-protocol/**`, `examples/native/**` | Swift |
+| `packages/go/**`, `packages/sdk/docs/go/**`, `packages/server-protocol/**`, `tools/ci/go-candidate.py` | Go 1.26 and 1.27. The shared cases also feed the Node tests on Vercel CI. |
 | `pnpm-lock.yaml` | Everything except the Native CLI jobs, which run only when the change alters what a CLI install resolves (see below) |
 | `package.json`, `turbo.json`, `pnpm-workspace.yaml`, `.github/workflows/**`, `.github/actions/**`, `tools/ci/**`, `patches/**`, any file the planner does not know | Everything |
 
@@ -95,6 +96,7 @@ The manual live PostHog check, `android-posthog-live.yml`, runs by hand on `main
 | React Native | `release-react-native.yml` | React Native jobs | npm | `react-native@<version>` | Disabled |
 | Swift | SwiftPM mirror | Swift jobs | Git tags on `inthhq/inth-swift` read by SwiftPM | `<version>`, no prefix | Live |
 | Android | `release-android.yml` | Android jobs | Maven Central | `android@<version>` | Disabled |
+| Go | Manual after review | Go jobs and a clean module install | Go module proxy | `packages/go/v<version>` | Candidate only |
 
 The release workflows run only in the public `inthhq/inth` repository. Each calls `ci.yml` with its product and `release: true` to verify before it publishes. Vercel CI does not run for a workflow call, and its output is not a GitHub artifact, so `release: true` turns on the jobs Vercel CI covers, on GitHub-hosted runners: Documentation, lint, types and unit tests, the SDK jobs, React Native and its compatibility matrix, and Android. It also adds Linux x64 to the **Native CLI** matrix, whose job uploads the `inth-Linux-X64` package that `release.yml` publishes. The planner selects which of these jobs a release runs from its `products`, as before Vercel CI. Pull requests and pushes never set `release`, so they skip those jobs. To run a release's checks without releasing, run CI by hand with `release` checked and the product in `products`.
 
@@ -111,6 +113,14 @@ The four workflows other than the CLI's run by hand only. Each verifies its prod
 Tegami publishes the SDK line with npm trusted publishing. [.tegami/sdk/README.md](../.tegami/sdk/README.md) covers connecting trusted publishing, creating the `npm-sdk` environment and turning the line on. The other three publish steps are placeholders that fail. To turn one on: wire its publish step, give that job the permissions it needs, put its credentials in a protected environment, then set the variable.
 
 `release-sdk.yml` first asks Tegami for the publish status (`node tools/ci/sdk-release.ts status`). Only `pending` publishes, and only then does it build and pack the SDK; any other status only versions. It packs and publishes with `pnpm_config_ignore_scripts`, because its build step already ran everything each package's `prepack` would. The tarballs come out the same, and the pack checks cover the entry points `prepack` verifies.
+
+### Prepare a Go release
+
+1. Choose a module version. Update `Version`, the pinned install commands and the default version in `tools/ci/go-candidate.py` together. Write release notes covering the Go support window, API changes, migration steps and the worker example. Review those notes with the code.
+2. In the repository root run `python3 tools/ci/go-candidate.py --version v0.1.0` with the candidate version. Use `--proxy <new-directory>` to keep a disposable file proxy for clean developer and agent trials. The check applies mirror exclusions, installs in a fresh consumer and turns off downloads before testing examples, bundled guides and the protocol. Never use the trial's checksum settings for a public install.
+3. Review the public mirror commit. Check its diff, license, guides, examples, module path, version header and passing Go matrix. Repeat the candidate check on that commit. Confirm the developer and agent trials pass. Obtain explicit release approval before tagging that commit in `inthhq/inth` with the module prefix, for example `packages/go/v0.1.0`. Publish the reviewed notes with the release. This release does not change npm or mobile versions.
+4. In a new module with an empty cache, `GOWORK=off`, the public Go proxy and checksum verification enabled, run the pinned quickstart and check `go list -m -json github.com/inthhq/inth/packages/go`. Verify the tag, checksum, package docs, worker output and catalog entry before enabling public installation links.
+5. Never move or delete a published tag. Correct a mistake with a new patch version. For an unusable release, include a documented `retract` directive for the affected version in the next release's `go.mod` and verify it with `go list -m -u -retracted`.
 
 ## Secrets and variables
 

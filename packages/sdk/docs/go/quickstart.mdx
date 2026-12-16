@@ -1,0 +1,79 @@
+---
+title: Go quickstart
+description: Run a Go worker offline, then check the account's current consent before you record an analytics event.
+group: server
+---
+
+A customer accepts analytics, places an order and withdraws before the queue
+drains. Check consent when the worker runs so the event stays unsent.
+
+## Run the worker
+
+Use Go 1.26 or 1.27. The example starts a local test server. You can run it
+without a project, a secret key, Node.js or the Inth CLI.
+
+From a source checkout, run `go run ./examples/worker` in `packages/go`.
+To try v0.1.0 in an empty directory, use a module proxy that serves this
+version. If your service already uses Inth, keep its version and run just
+the last command.
+
+```sh
+go mod init example.org/worker
+go get github.com/inthhq/inth/packages/go@v0.1.0
+go run github.com/inthhq/inth/packages/go/examples/worker
+```
+
+The first check returns a grant. The second returns a refusal. Only one event
+reaches the recorder.
+
+```text
+Granted. Total recorded: 1
+Withdrawn. Total recorded: 1
+```
+
+After the first download you can repeat the last command with `GOPROXY=off`.
+
+## Check consent at delivery
+
+For a live service, put `INTH_PROJECT_URL` and `INTH_SECRET_KEY` in your
+server environment. Keep the secret in the server's secret store, out of
+logs, source and chat. Call `inth.NewFromEnv()` at startup, handle the
+error and share the client across jobs.
+
+Import `context` and `github.com/inthhq/inth/packages/go`. The package name
+is `inth`. Save the verified account ID and the original site's lowercase
+host or app ID with the event. Save no grant in the queue.
+
+<include src="../shared/examples/go/worker/process.mdx" />
+
+For opt-in analytics, skip the event on `inth.Denied` or `inth.Unspecified`.
+A failed request also leaves the event unsent. Return the error so the
+queue can decide whether to retry. Each retry must check again.
+
+## Connect a signed-in account
+
+Use your authenticated session for the account ID. If the browser or app
+knows its device, return short-lived proof from a private session endpoint.
+The app passes the account and proof to its Inth SDK. See the
+[Go session handler](/docs/go/api#mint-proof-for-an-app).
+
+If your server already knows a trusted Inth subject ID, use
+[`Identify`](/docs/go/api#link-a-known-device) instead. Keep sign-in working
+if the link fails.
+
+## Verify your integration
+
+Queue an event for a linked account that granted analytics. Withdraw on a
+second linked device before the worker runs. Verify the recorder receives
+zero events. Run the same test with a grant and expect one event.
+
+To find the guides that match your service's version, run
+
+```sh
+go list -m -f '{{.Dir}}' github.com/inthhq/inth/packages/go
+go doc github.com/inthhq/inth/packages/go Client.CheckConsent
+```
+
+Open `AGENTS.md`, `SKILL.md` or `example_test.go` in the directory Go prints.
+See the [API reference](/docs/go/api) and [troubleshooting](/docs/go/troubleshooting)
+for scopes, errors and custom categories.

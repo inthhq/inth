@@ -13,10 +13,15 @@ export {
 } from "../vendor/inth-setup/frontend/agent/inth.ts";
 export type { MobileFramework } from "../vendor/inth-setup/frontend/agent/inth.ts";
 
-export type InitFramework = BoilerplateFramework | MobileFramework | "angular";
+export type InitFramework =
+  | BoilerplateFramework
+  | MobileFramework
+  | "angular"
+  | "go";
 export const initFrameworks: readonly InitFramework[] = [
   ...boilerplateFrameworks,
   "angular",
+  "go",
   ...mobileFrameworks,
 ];
 
@@ -139,7 +144,7 @@ const setupHelp = (
     setupUsage(command),
     "",
     isInit
-      ? `Start an installed coding agent to adapt ${name} to this web or mobile app and verify consent, or copy/print the setup prompt for any agent.`
+      ? `Start an installed coding agent to adapt ${name} to a web app, mobile app or Go service and verify consent, or copy/print the setup prompt for any agent.`
       : `Start an installed coding agent to adapt ${name} to this app and verify consent in a browser, or copy/print the setup prompt for any agent.`,
     "",
     "Actions:",

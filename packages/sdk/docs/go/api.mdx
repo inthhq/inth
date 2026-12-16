@@ -1,0 +1,83 @@
+---
+title: Go API reference
+description: Configure a Go client, check an account's current choices, mint identity proof or link a known device.
+group: server
+---
+
+Import `github.com/inthhq/inth/packages/go` as `inth`. Every operation takes a
+`context.Context` and returns a result and an error. Check the error first.
+
+## Create a client
+
+Call `inth.NewFromEnv()` to read `INTH_PROJECT_URL` and `INTH_SECRET_KEY` once,
+or pass `inth.Config` to `inth.New`. Both validate the settings locally and
+return `(*inth.Client, error)`. Share one client per project across goroutines.
+The client keeps no decisions or identity tokens.
+
+| Config field | Meaning |
+| --- | --- |
+| `ProjectURL` | Project HTTPS URL. Local tests can use loopback HTTP. |
+| `SecretKey` | Server-only project key. |
+| `HTTPClient` | Optional transport and per-attempt timeout. Inth follows no redirects and uses no cookies. |
+| `Timeout` | Time limit for the whole call, including retries. Defaults to 10 seconds. A shorter context deadline wins. |
+| `MaxAttempts` | Total attempts for checks and links. Defaults to 3, maximum 5. Use 1 to disable retries. Token creation always makes one attempt. |
+
+## Check consent
+
+`client.CheckConsent(ctx, account, scope)` takes an `inth.ExternalID` from
+your account system. Use `inth.Property("shop.example.com")` for a single
+site or `inth.Property("com.example.shop")` for an app. Use
+`inth.AllProperties()` only when you need an answer across the project.
+
+Read the returned `inth.Consent` with `consent.Category(inth.Analytics)`.
+The other built-ins are `inth.Marketing`, `inth.Experience` and
+`inth.Functionality`. Use `consent.CustomCategory("heatmaps")` for an exact
+project key. `consent.Categories()` returns a copy of the answered keys.
+
+| Decision | Meaning |
+| --- | --- |
+| `inth.Granted` | The person said yes. |
+| `inth.Denied` | The person said no. |
+| `inth.Unspecified` | No current answer. A previous choice may have expired. |
+
+For an opt-in action, require a successful check and `inth.Granted`.
+The service applies policy and expiry. `consent.OptOut` holds the effective
+account-wide opt-out, including on a single-property check. `consent.Sync`
+holds a separate snapshot for cross-device sync. Use the effective answer
+for your worker. Check email subscription separately.
+
+## Mint proof for an app
+
+If the app holds its own subject ID, have it fetch a short-lived token from
+your session endpoint. Use your application's verified session lookup for
+`signedIn`. This handler returns `user: null` for an anonymous visitor.
+
+<include src="../shared/examples/go/worker/session.mdx" />
+
+Pass the returned `externalId` and `identityToken` to the app's Inth SDK.
+Minting proof alone does not link a device. If you set `IdentityProvider`,
+pass the same provider to the app. `ExpiresAt` is a `time.Time`. Fetch fresh
+proof from the current session on `onIdentityTokenExpired`. On sign-out,
+clear the user's identity with `identify(null)` on web or `logout` on native.
+See [cross-domain consent](/docs/guides/cross-domain-consent).
+
+## Link a known device
+
+If you have a trusted `inth.SubjectID`, call
+`client.Identify(ctx, inth.IdentifyParams{ExternalID: account, SubjectID: device})`.
+Set `IdentityProvider` if you use one. Keep the canonical UUID in
+`link.SubjectID` even when the input was a legacy ID. `link.VerifiedBy`
+identifies the proof used. Repeating the same link is safe.
+
+Skip the call without a device ID. Never invent one or decode browser cookies.
+If either identity call fails, let the person sign in and handle the error
+separately.
+
+## Handle errors
+
+Pass the request or job context. Use `errors.Is(err, context.Canceled)` or
+`errors.Is(err, context.DeadlineExceeded)` to handle cancellation. For typed
+details, declare `var api *inth.APIError` and check `errors.As(err, &api)`.
+Read `api.Code`, HTTP `Status`, service `APICode` and `RequestID`. Use
+`Retryable` and `RetryAfter` to schedule a later attempt within your job's
+deadline. See [troubleshooting](/docs/go/troubleshooting).

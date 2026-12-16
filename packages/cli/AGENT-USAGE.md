@@ -1,5 +1,7 @@
 # Using inth from agents and scripts
 
+For a Go service, run `inth init prompt --framework go --dry-run --json` and follow `data.prompt`. The dry run without a project works offline, creates no project and writes no files. In a standalone Go module you can omit `--framework go`. Select the target explicitly in mixed workspaces. Keep the module version in `go.mod` and read its bundled guides before editing.
+
 If your terminal runs in a sandbox, such as Cursor's or Codex's, run `npm install -g @inth/cli` and any sign-in or API command outside it. The sandbox blocks npm's global directory and cache, the CLI state directory, the system credential store, and `api.inth.com`. npm reports the blocked cache as root-owned files; do not run `sudo chown`. Inside Cursor's or Codex's sandbox, the CLI reports the blocks it recognizes with the `sandbox_restricted` error code; other failures keep their usual code.
 
 To set up the Inth SDK, run `inth init prompt --project <id|name> --json` and follow `data.prompt`. `inth init` has no `scaffold` action. For c15t, follow [Set up hosted c15t with an agent](docs/c15t-setup.md). To upgrade a hosted app from c15t v2, run `inth c15t codemods <names...> --json --dry-run`, review the changes, then run it without `--dry-run`. It needs no sign-in or Inth project and never prompts. `inth c15t codemods --list --json` lists the codemods. Existing browser sign-in supports organization and project creation from JSON commands. For a separate, explicitly scoped credential, use [auth.md sign-in](docs/agent-auth-integration.md).
