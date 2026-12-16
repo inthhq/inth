@@ -382,6 +382,8 @@ export interface FirstPaintRequest extends FirstPaintInput {
 	 * manifest so the server does not fetch `/v1/consent/manifest`.
 	 */
 	readonly manifest?: {
+		/** Adapter-selected headers for the table, separate from the visitor's /init headers. */
+		readonly headers?: Readonly<Record<string, string>>;
 		readonly manifestUrl?: string;
 		readonly snapshot?: unknown;
 		readonly territory?: string | null;

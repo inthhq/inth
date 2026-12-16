@@ -72,6 +72,15 @@
 	"types": "./lib/browser/dist-types/index.d.ts",
 	"unpkg": "./lib/browser/dist/inth.js",
 	"jsdelivr": "./lib/browser/dist/inth.js",
+	"imports": {
+		"#server-manifest": {
+			"types": "./lib/core/dist-types/session/server-manifest.d.ts",
+			"edge-light": "./lib/core/dist/session/server-manifest.js",
+			"workerd": "./lib/core/dist/session/server-manifest.js",
+			"browser": "./lib/core/dist/session/server-manifest-browser.js",
+			"default": "./lib/core/dist/session/server-manifest.js"
+		}
+	},
 	"exports": {
 		".": {
 			"types": "./lib/browser/dist-types/index.d.ts",

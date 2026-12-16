@@ -20,13 +20,27 @@ Find your framework's recommended path in [choose your setup](/docs/concepts/cho
 
 ## What is a consent manifest?
 
-A schema-3 consent manifest is a versioned, server-only JSON document served by `GET ${projectUrl}/v1/consent/manifest`. It holds everything a server needs to resolve a policy and render a banner with zero runtime fetches:
+A schema-3 consent manifest is a versioned JSON document served by `GET ${projectUrl}/v1/consent/manifest`. It contains the data a server needs to resolve a policy and render a banner.
 
 - A pre-resolved `[territory, ageCell, policyHash]` lookup table valid from `issuedAt` to `validUntil` (or unbounded when `validUntil` is `null`).
 - The deduplicated `policies` map keyed by `policyHash`, plus territory hierarchy and `ageBounds`.
 - Normalized inline `wording` declaring slots once, global language text once per offered language, and sparse per-region overrides keyed by `templateSet` hash.
 
-Because the manifest carries no visitor data and stays on your server (never sent to browsers by default), one server or edge instance reuses it across all visitors and languages with zero network hops. Same-origin consent routes serve only `/v1/consent/init` to browsers, returning the single visitor's resolved policy and language.
+The manifest contains no visitor decisions. By default, same-origin consent routes keep it on the server and return only the visitor's resolved policy and language from `/v1/consent/init`.
+
+### When does the server fetch the manifest?
+
+A valid build snapshot or a fresh runtime copy can answer locally. For a public runtime manifest with `max-age=0, must-revalidate` and an `ETag`, a warm server sends `If-None-Match` on each read. A matching `304` saves the download and parsing. A `200` replaces the table. If validation fails, the SDK cannot use that copy.
+
+Overlapping reads of the same public manifest can share one request on a Node.js instance. Cloudflare Workers reuse completed data and send their own validation requests. A new instance starts empty. Signed test contexts, requests with credentials and in-process paths without an origin bypass the shared cache.
+
+If you call `firstPaintForRequest` directly, the SDK keeps requests with different headers separate. Set `manifest.headers` to `{}` when the table is public and only the fallback `/init` needs the visitor's headers. If the manifest endpoint needs headers, pass them in `manifest.headers`.
+
+SvelteKit's `loadConsent` shares a public table from an absolute project URL across visitors. It sends visitor details to the hosted fallback. Use `forwardHeaders` for custom headers the table needs, such as a tenant ID. A relative project URL uses SvelteKit's `event.fetch`, which can add cookies and language headers. Those reads stay separate.
+
+In a browser, `createManifestTransport` can use your own `cache` and `wordingCache` for a relative route such as `/api/inth`. A valid snapshot or cached table with matching wording can start offline. Keep those maps local to the site. On a server, the same path can point to different projects on different origins.
+
+Treat policy data on the server's first paint as read-only. Other renders can share it. Make an editable copy with `structuredClone` before changing it.
 
 When a visitor's age input spans multiple cells, no table row matches, or a legacy manifest lacks inline wording and `/v1/consent/wording` cannot be fetched, manifest mode falls back to `GET ${projectUrl}/v1/consent/init`. Keep personalized init responses out of shared caches. After editing policies or wording in Inth, rebuild build-time apps or wait for runtime caches to revalidate. See [download the manifest at build time](/docs/concepts/modes#download-the-manifest-at-build-time) and [what happens when the download fails](/docs/concepts/modes#what-happens-when-the-download-fails).
 
@@ -103,5 +117,5 @@ Static exports cannot serve runtime routes or rewrites; point `projectUrl` at yo
 Inspect server logs and browser DevTools **Network** separately, because server manifest fetches never appear in the browser:
 
 - **Build-time manifest.** Confirm zero browser `/v1/consent/init` calls when the snapshot resolves locally. If a browser-resolved manifest falls back to `/v1/consent/init` (for example, a regional policy without browser location or an unreadable wording bundle), confirm why the fallback ran. Edit a policy in Inth, rebuild, and confirm the update appears.
-- **Runtime manifest.** Confirm page loads read `/v1/consent/manifest` and `/v1/consent/wording` on the server, choices post to `POST /v1/consent/commands`, and policy edits appear after cache revalidation.
+- **Runtime manifest.** Check the server's first `/v1/consent/manifest` response for an `ETag`. When the server revalidates, check for a `304` on an unchanged table and a `200` after an edit. Inline wording skips `/v1/consent/wording`. Confirm choices post to `POST /v1/consent/commands`.
 - **Same-origin proxy.** Confirm browser consent calls hit only `/api/inth/*`. See [verify consent](/docs/guides/verify-consent).

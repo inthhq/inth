@@ -2,6 +2,7 @@
 	"extends": "@inth/typescript-config/react-library.json",
 	"compilerOptions": {
 		"rootDir": "src",
+		"declarationDir": "dist-types",
 		"lib": ["dom", "esnext"],
 		"types": ["node"],
 		"paths": {

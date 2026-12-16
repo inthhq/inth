@@ -10,6 +10,9 @@ import { CONSENT_REQUEST_HEADER_NAMES } from '@inth/sdk-schema/types';
 
 import { INTH_VERSION_HEADER } from './inth-version-header';
 
+/** Stops a same-origin render from fetching itself again if a page answers the request. */
+export const RENDER_REQUEST_HEADER = 'x-inth-render-request';
+
 /** Headers that carry credentials and must never cross a cleartext link. */
 export const CREDENTIAL_HEADERS: ReadonlySet<string> = new Set([
 	'authorization',

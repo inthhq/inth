@@ -59,6 +59,15 @@
 	"sideEffects": false,
 	"main": "./dist/index.js",
 	"types": "./dist-types/index.d.ts",
+	"imports": {
+		"#server-manifest": {
+			"types": "./dist-types/session/server-manifest.d.ts",
+			"edge-light": "./dist/session/server-manifest.js",
+			"workerd": "./dist/session/server-manifest.js",
+			"browser": "./dist/session/server-manifest-browser.js",
+			"default": "./dist/session/server-manifest.js"
+		}
+	},
 	"exports": {
 		".": {
 			"types": "./dist-types/index.d.ts",

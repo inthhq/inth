@@ -1113,6 +1113,7 @@ export const firstPaintForRequest: FirstPaintResolver =
 						...relay,
 						// A signed test context reads its own table.
 						cache: testContext ? undefined : serverManifestCache,
+						manifestHeaders: request.manifest.headers,
 						manifestUrl: request.manifest.manifestUrl,
 						now:
 							request.now === undefined

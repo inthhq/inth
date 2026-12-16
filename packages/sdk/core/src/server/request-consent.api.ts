@@ -68,7 +68,10 @@ import { registrableRootDomainOf } from '../libs/cookie/registrable-domain';
 import { experimentArmRef } from '../libs/experiment';
 import type { ExperimentState, ServerExperiment } from '../libs/experiment';
 import { readHeader, toHeaders } from '../libs/http-headers.model';
-import { isCleartextRemoteURL } from '../libs/identity-headers.model';
+import {
+	isCleartextRemoteURL,
+	RENDER_REQUEST_HEADER,
+} from '../libs/identity-headers.model';
 import { inthProtocolHeaders } from '../libs/inth-protocol-headers';
 import { inthVersionHeaders, sdkHeaders } from '../libs/inth-version-header';
 import { createJourneyId } from '../libs/journey.store';
@@ -132,14 +135,6 @@ import {
 	writeConsentInputHeaders,
 } from './server-adapter.model';
 import { fetchServerGvl } from './server-gvl-cache.api';
-
-/**
- * Marks a hosted request a render sends to its own origin. If a page answers
- * it (an unmounted backend prefix, say) and that page resolves consent too,
- * the second render sees the marker and does not fetch its origin again, so
- * a self-fetch stops after one hop instead of recursing.
- */
-const RENDER_REQUEST_HEADER = 'x-inth-render-request';
 
 /**
  * The state a server render hands the client: a `KernelConfig` without the
@@ -1338,13 +1333,22 @@ const resolveRequest = async function resolveRequest(
 			try {
 				let firstPaintRequest: FirstPaintRequest = request;
 				if (mode === 'manifest') {
-					const manifest: { snapshot?: unknown; territory?: string | null } = {
-						...manifestPlace(),
-					};
-					if (options.manifest !== undefined) {
-						manifest.snapshot = options.manifest;
+					// A table covers every visitor. Only the hosted fallback needs
+					// the page origin, language, device and resolved place.
+					const tableHeaders = manifestCredentials(target) ?? {};
+					delete tableHeaders['sec-gpc'];
+					delete tableHeaders['x-inth-gpc'];
+					if (target.sameOrigin) {
+						tableHeaders[RENDER_REQUEST_HEADER] = '1';
 					}
-					firstPaintRequest = { ...request, manifest };
+					firstPaintRequest = {
+						...request,
+						manifest: {
+							...manifestPlace(),
+							headers: tableHeaders,
+							snapshot: options.manifest,
+						},
+					};
 				}
 				const answer = await resolver(firstPaintRequest);
 				return { ...base, initialFirstPaint: answer };

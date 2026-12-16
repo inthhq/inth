@@ -6,20 +6,24 @@ import type { V3Manifest, V3Wording } from '@inth/sdk-schema/v3';
  *
  * Stored on `globalThis` via `Symbol.for` so separate server route bundles in
  * the same process (for example Next.js App Router layouts and route handlers)
- * reuse the manifest fetched by the first render without another upstream hit.
+ * can reuse the same parsed manifest after any required revalidation.
  */
 import { V3_ROUTES } from '@inth/sdk-schema/v3-wire';
 
-import { boundedSet } from '../libs/bounded-map.model';
+import { boundedSet, mapFor } from '../libs/bounded-map.model';
 import {
 	forbidsReuse,
 	parseCacheDirectiveSeconds,
 	readUpstreamAge,
 } from '../libs/cache-directive.model';
 import { trimTrailingSlash } from '../libs/trim-slash';
+import type { ManifestFill } from './server-manifest';
 
 /** Default freshness window when upstream omits `s-maxage` / `max-age`. */
 export const DEFAULT_SERVER_MANIFEST_MAX_AGE_MS = 60_000;
+
+/** Cap both the number of variants and the number of outstanding reads. */
+export const MAX_SERVER_MANIFEST_CACHE_ENTRIES = 128;
 
 /** Maximum entries kept in a schema-3 wording cache (FIFO eviction). */
 export const MAX_SERVER_WORDING_CACHE_ENTRIES = 256;
@@ -48,12 +52,18 @@ export const cachedServerManifestAge = function cachedServerManifestAge(
 	);
 };
 
+interface StoredMeta extends CachedServerManifestMeta {
+	readonly etag?: string;
+	/** Absent on older bundles. Replacing a Map entry must also detach its metadata. */
+	readonly owner?: WeakSet<V3Manifest>;
+}
+
+type ManifestCache = Map<string, V3Manifest>;
+
 interface ServerPoliciesCache {
 	manifests: Map<string, V3Manifest>;
-	manifestMeta: WeakMap<
-		Map<string, V3Manifest>,
-		Map<string, CachedServerManifestMeta>
-	>;
+	manifestMeta: WeakMap<ManifestCache, Map<string, StoredMeta>>;
+	fills?: WeakMap<ManifestCache, Map<string, ManifestFill>>;
 	wording: Map<string, V3Wording>;
 }
 
@@ -63,14 +73,9 @@ const cacheSlot = (): ServerPoliciesCache => {
 	const holder = globalThis as Record<symbol, ServerPoliciesCache | undefined>;
 	let slot = holder[CACHE_KEY];
 	if (slot === undefined) {
-		const manifests = new Map<string, V3Manifest>();
-		const manifestMeta = new WeakMap<
-			Map<string, V3Manifest>,
-			Map<string, CachedServerManifestMeta>
-		>([[manifests, new Map<string, CachedServerManifestMeta>()]]);
 		slot = {
-			manifestMeta,
-			manifests,
+			manifestMeta: new WeakMap(),
+			manifests: new Map(),
 			wording: new Map<string, V3Wording>(),
 		};
 		holder[CACHE_KEY] = slot;
@@ -78,17 +83,12 @@ const cacheSlot = (): ServerPoliciesCache => {
 	return slot;
 };
 
-const metaMapFor = (
-	cache: Map<string, V3Manifest>
-): Map<string, CachedServerManifestMeta> => {
-	const { manifestMeta } = cacheSlot();
-	let meta = manifestMeta.get(cache);
-	if (meta === undefined) {
-		meta = new Map<string, CachedServerManifestMeta>();
-		manifestMeta.set(cache, meta);
-	}
-	return meta;
-};
+const metaMapFor = (cache: ManifestCache) =>
+	mapFor(cacheSlot().manifestMeta, cache);
+
+/** Shared across route bundles, even when an older bundle created the slot. */
+export const manifestFillsFor = (cache: ManifestCache) =>
+	mapFor((cacheSlot().fills ??= new WeakMap()), cache);
 
 /** Schema-3 manifests shared across server renders and consent routes. */
 export const serverManifestCache: Map<string, V3Manifest> =
@@ -96,6 +96,18 @@ export const serverManifestCache: Map<string, V3Manifest> =
 
 /** Schema-3 wording responses shared across server renders and consent routes. */
 export const serverWordingCache: Map<string, V3Wording> = cacheSlot().wording;
+
+/** An in-process path can name a different project on each request's origin. */
+export const shareableManifestUrl = (url: string): boolean => {
+	try {
+		const { protocol, username, password } = new URL(url);
+		return (
+			(protocol === 'https:' || protocol === 'http:') && !username && !password
+		);
+	} catch {
+		return false;
+	}
+};
 
 /**
  * Canonical cache key for a schema-3 manifest: the explicit `manifestUrl`
@@ -131,34 +143,125 @@ export const manifestFreshnessMs = function manifestFreshnessMs(
 	return Math.max(0, remainingSeconds * 1000);
 };
 
+/** The policy window applies even when the origin confirms an ETag. */
+export const manifestValidAt = (manifest: V3Manifest, now: number): boolean =>
+	Date.parse(manifest.issuedAt) <= now &&
+	(manifest.validUntil === null || now <= Date.parse(manifest.validUntil));
+
+/** Compression changes the wire format. Other variants must be part of the key. */
+export const reusableManifestHeaders = function reusableManifestHeaders(
+	headers: Pick<Headers, 'get'> | undefined,
+	keyedHeaders?: ReadonlySet<string>
+): boolean {
+	if (headers && headers.get('set-cookie') !== null) {
+		return false;
+	}
+	const vary = headers?.get('vary');
+	return (
+		!vary ||
+		vary
+			.toLowerCase()
+			.split(',')
+			.every((value) => {
+				const name = value.trim();
+				return name === 'accept-encoding' || keyedHeaders?.has(name);
+			})
+	);
+};
+
+// Older server bundles use any body stored under its URL as outage fallback.
+// A body that needs validation must stay out of that lookup, including when
+// an app passes the same Map to more than one version of the SDK.
+const validationKey = (key: string): string => `\u0000${key}`;
+
+const requiresValidation = (meta: CachedServerManifestMeta): boolean =>
+	meta.maxAgeMs <= 0 ||
+	/(?:^|,)\s*(?:must|proxy)-revalidate\s*(?:,|$)/iu.test(
+		meta.cacheControl ?? ''
+	);
+
+const removeStoredManifest = (cache: ManifestCache, key: string): void => {
+	cache.delete(key);
+	cache.delete(validationKey(key));
+	metaMapFor(cache).delete(key);
+};
+
+/** Identify the exact entry a refresh observes, even if it is expired. */
+export const storedManifest = function storedManifest(
+	cache: ManifestCache,
+	key: string
+): { manifest: V3Manifest; meta: StoredMeta | undefined } | undefined {
+	const meta = metaMapFor(cache).get(key);
+	const manifest = cache.get(key);
+	if (manifest) {
+		return {
+			manifest,
+			meta: meta?.owner && !meta.owner.has(manifest) ? undefined : meta,
+		};
+	}
+	const body =
+		meta && requiresValidation(meta)
+			? cache.get(validationKey(key))
+			: undefined;
+	return body && meta?.owner?.has(body) ? { manifest: body, meta } : undefined;
+};
+
+/**
+ * Losing a pending read's slot must not leave a withdrawn policy available
+ * for outage fallback. Keep any newer read and its result. A successful
+ * 304 replaces the metadata even though it keeps the same parsed object.
+ */
+export const discardStoredManifest = function discardStoredManifest(
+	cache: ManifestCache,
+	key: string,
+	prior: ReturnType<typeof storedManifest>
+): void {
+	const current = storedManifest(cache, key);
+	if (
+		prior &&
+		current?.manifest === prior.manifest &&
+		current.meta === prior.meta
+	) {
+		removeStoredManifest(cache, key);
+	}
+};
+
 /**
  * Reads a cached schema-3 manifest from `cache` when still valid at `now`
  * (neither past `validUntil` nor past its freshness TTL), else `undefined`.
  */
 export const readManifestCache = function readManifestCache(
-	cache: Map<string, V3Manifest>,
+	cache: ManifestCache,
 	key: string,
 	now = Date.now()
-):
-	| { manifest: V3Manifest; meta: CachedServerManifestMeta | undefined }
-	| undefined {
-	const manifest = cache.get(key);
-	if (manifest === undefined) {
+): ReturnType<typeof storedManifest> {
+	const entry = storedManifest(cache, key);
+	const meta = entry?.meta;
+	if (meta && (meta.maxAgeMs <= 0 || now - meta.fetchedAt >= meta.maxAgeMs)) {
 		return undefined;
 	}
-	if (manifest.validUntil !== null && now > Date.parse(manifest.validUntil)) {
+	return entry && manifestValidAt(entry.manifest, now) ? entry : undefined;
+};
+
+/** Preserve outage fallback only for entries allowed to serve stale. */
+export const staleManifest = function staleManifest(
+	cache: ManifestCache,
+	key: string,
+	now: number
+): V3Manifest | undefined {
+	const entry = storedManifest(cache, key);
+	const meta = entry?.meta;
+	if (meta && requiresValidation(meta)) {
 		return undefined;
 	}
-	const meta = metaMapFor(cache).get(key);
-	if (meta !== undefined && now - meta.fetchedAt >= meta.maxAgeMs) {
-		return undefined;
-	}
-	return { manifest, meta };
+	return entry && manifestValidAt(entry.manifest, now)
+		? entry.manifest
+		: undefined;
 };
 
 /**
- * Stores a schema-3 manifest in `cache` with its freshness metadata. Drops the
- * entry instead of caching when `maxAgeMs <= 0` (e.g. `no-store` / `max-age=0`).
+ * A public response with an ETag can be kept past its HTTP lifetime for
+ * validation. It never counts as a fresh hit when max-age is zero.
  */
 export const writeManifestCache = function writeManifestCache(
 	cache: Map<string, V3Manifest>,
@@ -168,32 +271,33 @@ export const writeManifestCache = function writeManifestCache(
 		now?: number;
 		cacheControl?: string | null;
 		age?: string | null;
+		etag?: string;
 		maxAgeMs?: number;
 	} = {}
 ): void {
 	const maxAgeMs =
 		options.maxAgeMs ?? manifestFreshnessMs(options.cacheControl, options.age);
-	const meta = metaMapFor(cache);
-	if (maxAgeMs <= 0) {
-		cache.delete(key);
-		meta.delete(key);
+	if (forbidsReuse(options.cacheControl) || (maxAgeMs <= 0 && !options.etag)) {
+		removeStoredManifest(cache, key);
 		return;
 	}
-	cache.set(key, manifest);
-	const entryMeta: {
-		fetchedAt: number;
-		maxAgeMs: number;
-		upstreamAge: number;
-		cacheControl?: string;
-	} = {
+	const meta: StoredMeta = {
+		...(options.cacheControl && { cacheControl: options.cacheControl }),
+		...(options.etag && { etag: options.etag }),
 		fetchedAt: options.now ?? Date.now(),
 		maxAgeMs,
+		owner: new WeakSet([manifest]),
 		upstreamAge: readUpstreamAge(options.age),
 	};
-	if (options.cacheControl) {
-		entryMeta.cacheControl = options.cacheControl;
-	}
-	meta.set(key, entryMeta);
+	const validate = requiresValidation(meta);
+	cache.delete(validate ? key : validationKey(key));
+	boundedSet(
+		cache,
+		validate ? validationKey(key) : key,
+		manifest,
+		MAX_SERVER_MANIFEST_CACHE_ENTRIES
+	);
+	boundedSet(metaMapFor(cache), key, meta, MAX_SERVER_MANIFEST_CACHE_ENTRIES);
 };
 
 /** Removes `key` and its freshness metadata from `cache`. */
@@ -201,8 +305,8 @@ export const deleteManifestCache = function deleteManifestCache(
 	cache: Map<string, V3Manifest>,
 	key: string
 ): void {
-	cache.delete(key);
-	metaMapFor(cache).delete(key);
+	removeStoredManifest(cache, key);
+	cacheSlot().fills?.get(cache)?.delete(key);
 };
 
 /**
@@ -240,7 +344,13 @@ export const readCachedServerManifestEntry =
 	):
 		| { manifest: V3Manifest; meta: CachedServerManifestMeta | undefined }
 		| undefined {
-		return readManifestCache(serverManifestCache, manifestUrl, now);
+		const entry = readManifestCache(serverManifestCache, manifestUrl, now);
+		if (!entry?.meta) {
+			return entry;
+		}
+		// Keep the public cache entry serializable and its validator private.
+		const { owner: _owner, etag: _etag, ...meta } = entry.meta;
+		return { manifest: entry.manifest, meta };
 	};
 
 /**
@@ -259,5 +369,6 @@ export const clearServerPoliciesCache =
 	function clearServerPoliciesCache(): void {
 		serverManifestCache.clear();
 		metaMapFor(serverManifestCache).clear();
+		cacheSlot().fills?.get(serverManifestCache)?.clear();
 		serverWordingCache.clear();
 	};

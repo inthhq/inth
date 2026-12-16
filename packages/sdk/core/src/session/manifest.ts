@@ -37,6 +37,9 @@ import {
 	V3_ROUTES,
 } from '@inth/sdk-schema/v3-wire';
 
+import { serverManifest } from '#server-manifest';
+
+import { deepFreeze } from '../libs/freeze-data.model';
 import {
 	initVersionHeaders,
 	isBackendManifestUrl,
@@ -46,7 +49,13 @@ import { ConsentRequestError, readRequestError } from './consent-request-error';
 import {
 	deleteManifestCache,
 	manifestCacheKey,
+	manifestValidAt,
 	readManifestCache,
+	reusableManifestHeaders,
+	serverManifestCache,
+	serverWordingCache,
+	shareableManifestUrl,
+	staleManifest,
 	writeManifestCache,
 	writeWordingCache,
 } from './server-cache';
@@ -100,11 +109,6 @@ const containing = function containing(
 	}
 	return [...chain, V3_FALLBACK_TERRITORY];
 };
-
-/** Whether the table holds at `at` (from `issuedAt` until `validUntil`, or forever when `null`). */
-const tableValidAt = (manifest: V3Manifest, at: number): boolean =>
-	Date.parse(manifest.issuedAt) <= at &&
-	(manifest.validUntil === null || at <= Date.parse(manifest.validUntil));
 
 /**
  * The policy hash and matched table row territory the table gives a territory
@@ -359,7 +363,7 @@ export const offlinePolicyFromManifest = function offlinePolicyFromManifest(
 	const now = options.now ?? Date.now;
 	return (query) => {
 		const at = now();
-		if (!tableValidAt(manifest, at)) {
+		if (!manifestValidAt(manifest, at)) {
 			throw new RangeError('The bundled manifest is not valid at this time');
 		}
 		const age = parseAgeParam(query.age ?? 'unknown');
@@ -415,6 +419,8 @@ export interface ManifestTransportOptions {
 	fetch?: FetchLike;
 	testContext?: string | null;
 	headers?: Record<string, string>;
+	/** Headers for the server's table request when /init takes different ones. @internal */
+	manifestHeaders?: Readonly<Record<string, string>>;
 	/** Wall clock for the manifest's validity (default `Date.now`). */
 	now?: () => number;
 	/**
@@ -448,6 +454,15 @@ const queryString = (query: Record<string, string | undefined>): string =>
 			.sort(([a], [b]) => (a < b ? -1 : 1))
 	).toString();
 
+// A browser's own caches can answer a relative route offline. A server
+// with a window shim must never reuse a process-wide entry by path.
+const browserCachePath = (url: string, options: ManifestTransportOptions) =>
+	typeof window !== 'undefined' &&
+	url.startsWith('/') &&
+	!url.startsWith('//') &&
+	options.cache !== serverManifestCache &&
+	options.wordingCache !== serverWordingCache;
+
 /**
  * Construct a transport with an already validated snapshot, if present.
  * @internal
@@ -465,51 +480,111 @@ export const parsedManifestTransport = function parsedManifestTransport(
 		manifestEndpoint === defaultManifestEndpoint;
 	const fetchImpl = options.fetch ?? (globalThis.fetch as unknown as FetchLike);
 	const now = options.now ?? Date.now;
-	const baseHeaders: Record<string, string> = { ...options.headers };
+	const baseHeaders: Record<string, string> = {
+		...(options.manifestHeaders ?? options.headers),
+	};
 	if (options.testContext) {
 		baseHeaders[TEST_CONTEXT_HEADER] = options.testContext;
 	}
-	const cache = options.cache ?? new Map<string, V3Manifest>();
-	const wordingCache = options.wordingCache ?? new Map<string, V3Wording>();
+	const canShare =
+		(options.cache !== undefined || options.wordingCache !== undefined) &&
+		shareableManifestUrl(manifestEndpoint);
+	const shared =
+		canShare && typeof window === 'undefined' ? serverManifest : undefined;
+	let variant: string | undefined;
+	if (shared) {
+		variant = shared.key(manifestEndpoint, baseHeaders);
+	} else if (
+		Object.keys(baseHeaders).length === 0 &&
+		(canShare || browserCachePath(manifestEndpoint, options))
+	) {
+		variant = manifestEndpoint;
+	}
+	const cacheKey = variant ?? manifestEndpoint;
+	const cache =
+		(variant === undefined ? undefined : options.cache) ??
+		new Map<string, V3Manifest>();
+	const wordingCache =
+		(variant === undefined ? undefined : options.wordingCache) ??
+		new Map<string, V3Wording>();
 	let territoryOverride: string | null | undefined;
 	let inlineSnapshot = options.snapshot;
 
-	const getJsonWithHeaders = async function getJsonWithHeaders(
-		url: string
-	): Promise<{
-		age: string | null;
-		body: unknown;
-		cacheControl: string | null;
-	}> {
+	const get = function get(url: string, etag?: string) {
+		// Scoped cookies are for the manifest alone, never wording.
+		const headers =
+			options.manifestHeaders && url !== manifestEndpoint
+				? Object.fromEntries(
+						Object.entries(baseHeaders).filter(
+							([name]) => name.toLowerCase() !== 'cookie'
+						)
+					)
+				: baseHeaders;
 		const requestHeaders: Record<string, string> = {
 			...(isBackendManifestUrl(url, options.backendURL) &&
 				initVersionHeaders(url)),
-			...baseHeaders,
+			...headers,
+			...(etag && { 'if-none-match': etag }),
 		};
-		const response = await fetchImpl(url, {
+		return fetchImpl(url, {
 			credentials: 'same-origin',
-			headers: requestHeaders,
+			headers:
+				shared && url === manifestEndpoint
+					? shared.headers(requestHeaders)
+					: requestHeaders,
 			method: 'GET',
 		});
+	};
+
+	const getJson = async function getJson(url: string): Promise<unknown> {
+		const response = await get(url);
 		if (!response.ok) {
 			throw await readRequestError(response);
 		}
-		return {
-			age: response.headers?.get('age') ?? null,
-			body: await response.json(),
-			cacheControl: response.headers?.get('cache-control') ?? null,
-		};
+		return await response.json();
 	};
 
-	const getJson = async (url: string): Promise<unknown> =>
-		(await getJsonWithHeaders(url)).body;
+	const fetchManifest = async function fetchManifest(): Promise<V3Manifest> {
+		if (shared && variant !== undefined) {
+			const result = await shared.read({
+				cache,
+				key: cacheKey,
+				now,
+				request: (etag) => get(manifestEndpoint, etag),
+			});
+			if ('error' in result) {
+				throw await readRequestError(result.error);
+			}
+			return result.manifest;
+		}
+		const response = await get(manifestEndpoint);
+		if (!response.ok) {
+			throw await readRequestError(response);
+		}
+		const manifest = parseV3Manifest(await response.json());
+		// Server builds with a browser shim can still have a shared render cache.
+		if (
+			cache === serverManifestCache ||
+			(cache === options.cache && options.manifestHeaders)
+		) {
+			deepFreeze(manifest);
+		}
+		writeManifestCache(cache, cacheKey, manifest, {
+			age: response.headers?.get('age'),
+			cacheControl: reusableManifestHeaders(response.headers)
+				? response.headers?.get('cache-control')
+				: 'no-store',
+			now: now(),
+		});
+		return manifest;
+	};
 
 	const manifestFor = async function manifestFor(
 		fresh = false
 	): Promise<V3Manifest> {
 		if (!fresh) {
 			const at = now();
-			const cached = readManifestCache(cache, manifestEndpoint, at)?.manifest;
+			const cached = readManifestCache(cache, cacheKey, at)?.manifest;
 			const inlineValid =
 				inlineSnapshot !== undefined &&
 				(inlineSnapshot.validUntil === null ||
@@ -528,24 +603,14 @@ export const parsedManifestTransport = function parsedManifestTransport(
 			}
 		}
 		try {
-			const fetched = await getJsonWithHeaders(manifestEndpoint);
-			const manifest = parseV3Manifest(fetched.body);
-			writeManifestCache(cache, manifestEndpoint, manifest, {
-				age: fetched.age,
-				cacheControl: fetched.cacheControl,
-				now: now(),
-			});
-			return manifest;
+			return await fetchManifest();
 		} catch (error) {
 			if (
 				!fresh &&
 				!(error instanceof ConsentRequestError && error.status === 404)
 			) {
-				const stale = cache.get(manifestEndpoint);
-				if (
-					stale !== undefined &&
-					(stale.validUntil === null || now() <= Date.parse(stale.validUntil))
-				) {
+				const stale = staleManifest(cache, cacheKey, now());
+				if (stale !== undefined) {
 					return stale;
 				}
 			}
@@ -613,7 +678,7 @@ export const parsedManifestTransport = function parsedManifestTransport(
 	const resolveRow = (manifest: V3Manifest, query: V3InitQuery) => {
 		const age = parseAgeParam(query.age ?? 'unknown');
 		const cell = age === null ? null : manifestAgeCell(age, manifest.ageBounds);
-		if (age === null || cell === null || !tableValidAt(manifest, now())) {
+		if (age === null || cell === null || !manifestValidAt(manifest, now())) {
 			return null;
 		}
 		const { matchedRow, policyHash, territory } = lookupRowForTerritory(
@@ -662,7 +727,7 @@ export const parsedManifestTransport = function parsedManifestTransport(
 			}
 			const prevSet = initialRef.templateSet;
 			const prevLang = resolveWordingLanguage(initialRef, query.lang);
-			deleteManifestCache(cache, manifestEndpoint);
+			deleteManifestCache(cache, cacheKey);
 			try {
 				manifest = await manifestFor(true);
 			} catch (manifestError) {
@@ -717,7 +782,7 @@ export const parsedManifestTransport = function parsedManifestTransport(
 		},
 		invalidate() {
 			inlineSnapshot = undefined;
-			deleteManifestCache(cache, manifestEndpoint);
+			deleteManifestCache(cache, cacheKey);
 		},
 		setTerritory(territory: string | null | undefined) {
 			territoryOverride = territory;
