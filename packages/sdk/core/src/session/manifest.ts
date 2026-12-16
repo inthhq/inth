@@ -449,12 +449,10 @@ const queryString = (query: Record<string, string | undefined>): string =>
 	).toString();
 
 /**
- * Manifest mode: `/init` answered on the server from the shared manifest
- * (with inline normalized wording, or `/v1/consent/wording` for older
- * manifests), falling back to hosted `/init` when the table or wording cannot
- * answer. `/state` and `/commands` go to the backend as in hosted mode.
+ * Construct a transport with an already validated snapshot, if present.
+ * @internal
  */
-export const createManifestTransport = function createManifestTransport(
+export const parsedManifestTransport = function parsedManifestTransport(
 	options: ManifestTransportOptions
 ): V2Transport {
 	const hosted = createV2Transport({ ...options, sdkMode: 'manifest' });
@@ -474,10 +472,7 @@ export const createManifestTransport = function createManifestTransport(
 	const cache = options.cache ?? new Map<string, V3Manifest>();
 	const wordingCache = options.wordingCache ?? new Map<string, V3Wording>();
 	let territoryOverride: string | null | undefined;
-	let inlineSnapshot: V3Manifest | undefined =
-		options.snapshot === undefined
-			? undefined
-			: parseV3Manifest(options.snapshot);
+	let inlineSnapshot = options.snapshot;
 
 	const getJsonWithHeaders = async function getJsonWithHeaders(
 		url: string
@@ -730,4 +725,20 @@ export const createManifestTransport = function createManifestTransport(
 		},
 		state: hosted.state,
 	};
+};
+
+/**
+ * Manifest mode: `/init` answered on the server from the shared manifest
+ * (with inline normalized wording, or `/v1/consent/wording` for older
+ * manifests), falling back to hosted `/init` when the table or wording cannot
+ * answer. `/state` and `/commands` go to the backend as in hosted mode.
+ */
+export const createManifestTransport = function createManifestTransport(
+	options: ManifestTransportOptions
+): V2Transport {
+	return parsedManifestTransport(
+		options.snapshot === undefined
+			? options
+			: { ...options, snapshot: parseV3Manifest(options.snapshot) }
+	);
 };

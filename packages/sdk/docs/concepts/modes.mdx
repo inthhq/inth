@@ -139,6 +139,10 @@ import { projectUrl, snapshot } from '@inth/react/generated';
 
 Both exports are `undefined` when no snapshot exists so fresh checkouts compile. In SSR browser bundles, `snapshot` is always `undefined`, and Next.js fails the build if a Client Component imports `@inth/nextjs/generated`. Rebuild after editing policies, translations, or vendors in Inth, and bypass stale CI build caches.
 
+On a warm server, `firstPaintForRequest` reuses the validated table from the generated snapshot. Next.js and TanStack Start use this path by default. Each request still checks expiry and resolves the visitor's consent. Adapters that call `createManifestTransport` directly validate the snapshot each time they create a transport.
+
+The generated snapshot is read-only, including its nested values. On the server, the first-paint result shares some of that read-only data, including policy settings and legal links. If you edit either value before serialization, make a deep copy first with `structuredClone(snapshot)` or `structuredClone(firstPaint)`. A shallow copy still shares the nested values.
+
 ## What happens when the download fails
 
 By default, `onBuildError` is `'runtime'`: a failed download or missing project URL logs a warning and continues without a snapshot, so your server or browser fetches `/v1/consent/manifest` at runtime and falls back to `/v1/consent/init` if needed.
