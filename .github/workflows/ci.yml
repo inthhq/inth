@@ -189,9 +189,9 @@ jobs:
           fi
           exit "$status"
 
-  # macOS arm64, Linux arm64 and Windows x64 always run and report success
-  # when the change has no CLI work. Linux x64 runs on Vercel CI, so it is in
-  # the matrix only on release runs, which publish its package.
+  # Check the plan before expanding the matrix so changes outside the CLI
+  # never queue a native runner. Linux x64 runs on Vercel CI and joins the
+  # matrix only on release runs, which publish its package.
   #
   # In inthhq/inth, which is public, GitHub-hosted runners cost nothing, pull
   # requests from forks get no Depot runner, and releases need GitHub-hosted
@@ -200,6 +200,7 @@ jobs:
   native:
     name: Native CLI on ${{ matrix.platform }}
     needs: plan
+    if: needs.plan.outputs.cli == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -210,32 +211,25 @@ jobs:
     permissions:
       contents: read
     env:
-      RUN: ${{ needs.plan.outputs.cli }}
       # Pin the Linux ABI instead of inheriting the runner's newer glibc.
       SCRIPTC_CC: ${{ matrix.target && 'zigcc' || '' }}
       SCRIPTC_TARGET: ${{ matrix.target || '' }}
     steps:
-      - if: env.RUN != 'true'
-        shell: bash
-        run: echo "No CLI changes; nothing to check."
       # Some test screenshot paths in the SDK are longer than the 260 characters
       # Windows allows by default, and git does not allow longer paths unless
       # core.longpaths is set.
       - name: Allow long paths in git on Windows
-        if: env.RUN == 'true' && runner.os == 'Windows'
+        if: runner.os == 'Windows'
         shell: bash
         run: git config --system core.longpaths true
-      - if: env.RUN == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - if: env.RUN == 'true'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version-file: .node-version
       - name: Compute CLI cache key
         id: cli-key
-        if: env.RUN == 'true'
         env:
           ZIG_VERSION: "0.15.2"
         run: node tools/ci/cli-cache-key.ts
@@ -244,13 +238,13 @@ jobs:
       # pushes, releases (workflow_call), and manual runs always build fresh.
       - name: Restore cached CLI package
         id: cli-cache
-        if: env.RUN == 'true' && github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: packages/cli/artifacts
-          key: cli-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-${{ steps.cli-key.outputs.hash }}
+          key: cli-native-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-${{ steps.cli-key.outputs.hash }}
       - name: Skip rebuild on CLI cache hit
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit == 'true'
+        if: steps.cli-cache.outputs.cache-hit == 'true'
         shell: bash
         run: echo "CLI inputs unchanged (cache hit); reusing cached native package."
       # Scriptc's compiler cache holds its runtime objects and code generation
@@ -267,72 +261,70 @@ jobs:
       # an entry main would restore. On Depot only pull requests restore it,
       # and main builds from cold and saves what that build filled.
       - name: Point scriptc at a cache folder
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
+        if: steps.cli-cache.outputs.cache-hit != 'true'
         shell: bash
         run: echo "SCRIPTC_CACHE_DIR=${RUNNER_TEMP}/scriptc-cache" >> "$GITHUB_ENV"
       - name: Restore the scriptc cache
         id: scriptc-cache
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && (github.repository == 'inthhq/inth' || github.event_name == 'pull_request')
+        if: steps.cli-cache.outputs.cache-hit != 'true' && (github.repository == 'inthhq/inth' || github.event_name == 'pull_request')
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/scriptc-cache
           key: scriptc-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-${{ steps.cli-key.outputs.hash }}
           restore-keys: |
             scriptc-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-
-      - if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
+      - if: steps.cli-cache.outputs.cache-hit != 'true'
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
           cache: ${{ github.event_name == 'pull_request' }}
       - name: Install Linux and Windows toolchain
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'macOS'
+        if: steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'macOS'
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           use-cache: ${{ github.event_name == 'pull_request' }}
           version: 0.15.2
       - name: Install Linux credential service
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        if: steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y clang cmake zlib1g-dev libsecret-1-0 gnome-keyring dbus-x11
-      - if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
+      - if: steps.cli-cache.outputs.cache-hit != 'true'
         shell: bash
         env:
           TRUST_LOCKFILE: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
         run: |
-          args=(--frozen-lockfile)
+          # Native tests, packaging and the docs bundle need only the CLI,
+          # its workspace dependencies and the root tools pnpm includes.
+          args=(--frozen-lockfile --filter "@inth/cli...")
           if [[ "${TRUST_LOCKFILE}" == "true" ]]; then
             args+=(--trust-lockfile)
           fi
-          # Without packages/cli/test only the package checks run, and they
-          # need only the CLI and the root packages: about 600 packages
-          # instead of the whole workspace's 3,900.
-          if [[ ! -d packages/cli/test ]]; then
-            args+=(--filter "@inth/cli...")
-          fi
           pnpm install "${args[@]}"
       - name: Native and package tests on Linux
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        if: steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
-          export SCRIPTC_BUILD_JOBS="$(nproc)"
+          SCRIPTC_BUILD_JOBS="$(nproc)"
+          export SCRIPTC_BUILD_JOBS
           if [ -d packages/cli/test ]; then
             dbus-run-session -- sh -c 'printf "test-only\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package'
           else
             dbus-run-session -- sh -c 'printf "test-only\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; pnpm --filter @inth/cli test:package'
           fi
       - name: Native and package tests on macOS and Windows
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'Linux'
+        if: steps.cli-cache.outputs.cache-hit != 'true' && runner.os != 'Linux'
         shell: bash
         run: |
           if command -v sysctl >/dev/null 2>&1; then
-            export SCRIPTC_BUILD_JOBS="$(sysctl -n hw.ncpu)"
+            SCRIPTC_BUILD_JOBS="$(sysctl -n hw.ncpu)"
           else
-            export SCRIPTC_BUILD_JOBS="${NUMBER_OF_PROCESSORS:-4}"
+            SCRIPTC_BUILD_JOBS="${NUMBER_OF_PROCESSORS:-4}"
           fi
+          export SCRIPTC_BUILD_JOBS
           if [ -d packages/cli/test ]; then
             pnpm --filter @inth/cli test && pnpm --filter @inth/cli test:package
           else
             pnpm --filter @inth/cli test:package
           fi
       - name: Test Linux package on the oldest supported glibc
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        if: steps.cli-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
           if [ -d packages/cli/test ]; then
             sh packages/cli/scripts/test-linux-baseline.sh packages/cli/artifacts/inth-cli-linux-*.tgz packages/cli/build/native-linux-*
@@ -340,21 +332,20 @@ jobs:
             sh packages/cli/scripts/test-linux-baseline.sh packages/cli/artifacts/inth-cli-linux-*.tgz
           fi
       - name: Save verified CLI package to cache
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && (github.event_name == 'pull_request' || github.event_name == 'push')
+        if: steps.cli-cache.outputs.cache-hit != 'true' && (github.event_name == 'pull_request' || github.event_name == 'push')
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: packages/cli/artifacts
-          key: cli-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-${{ steps.cli-key.outputs.hash }}
+          key: cli-native-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-${{ steps.cli-key.outputs.hash }}
       - name: Save the scriptc cache
-        if: env.RUN == 'true' && steps.cli-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && steps.scriptc-cache.outputs.cache-hit != 'true'
+        if: steps.cli-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && steps.scriptc-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/scriptc-cache
           key: scriptc-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target || 'host' }}-${{ steps.cli-key.outputs.hash }}
       - name: Upload native npm package
-        if: env.RUN == 'true'
         continue-on-error: ${{ github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -708,7 +699,8 @@ jobs:
           sbom_build_dir="${RUNNER_TEMP}/swift-sbom-build"
           rm -rf "${sbom_dir}" "${sbom_build_dir}"
           mkdir -p "${sbom_dir}"
-          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
           for product in InthCore InthApple InthConsentUI; do
             swift build \
               --package-path . \
@@ -900,4 +892,9 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e '.plan.result == "success" and all(.[]; .result == "success" or .result == "skipped")' >/dev/null
+          echo "$RESULTS" | jq -e '
+            .plan.result == "success" and
+            ((.plan.outputs.cli == "true" and .native.result == "success") or
+             (.plan.outputs.cli == "false" and .native.result == "skipped")) and
+            all(.[]; .result == "success" or .result == "skipped")
+          ' >/dev/null

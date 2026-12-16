@@ -51,6 +51,7 @@
     "ci:check": "node tools/ci/vercel-ci/sync.ts --check",
     "ci:sdk-scripts": "node tools/ci/vercel-ci/run.ts sdk-scripts",
     "ci:cli-native": "node tools/ci/vercel-ci/run.ts cli-native",
+    "ci:playwright-deps": "node tools/ci/vercel-ci/run.ts playwright-deps",
     "ci:sdk-tests:core": "node tools/ci/vercel-ci/run.ts sdk-core-test",
     "ci:sdk-tests:react": "node tools/ci/vercel-ci/run.ts sdk-tests react",
     "ci:sdk-tests:frameworks": "node tools/ci/vercel-ci/run.ts sdk-tests frameworks",

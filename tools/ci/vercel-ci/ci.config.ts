@@ -61,6 +61,8 @@ const STORYBOOK_BUILD_DEPENDS = [
   "@inth/storybook-vue#build",
 ] as const;
 
+const PLAYWRIGHT_DEPS = "//#ci:playwright-deps";
+
 const COMMON_BROWSER_SCRIPTS = [
   "internals/next-compat/shared/src/suite/static-server.ts",
   "scripts/ci-browser.ts",
@@ -288,13 +290,11 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
       inputs: [
         "packages/cli/**",
         "!packages/cli/vendor/c15t-mobile/**",
-        "!packages/cli/node_modules/**",
         "!packages/cli/artifacts/**",
         "!packages/cli/build/**",
         "!packages/cli/dist/**",
         "!packages/cli/dist-bin/**",
         "npm/**",
-        "!npm/**/node_modules/**",
         "!npm/*/bin/**",
         "docs/**",
         "patches/**",
@@ -303,11 +303,36 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
         ...RUNNER_INPUTS,
+        "!**/node_modules/**",
         "!**/.turbo/**",
       ],
       outputs: [],
       passThroughEnv: ["CI"],
       tags: ["ci", "ci:cpus:16"],
+    },
+  },
+  {
+    name: PLAYWRIGHT_DEPS,
+    script: runnerCmd("playwright-deps"),
+    turbo: {
+      // The frozen lockfile covers every workspace's Playwright resolution.
+      inputs: [
+        "scripts/ci-browser-deps.ts",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "scripts/package.json",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        ...RUNNER_INPUTS,
+        "!**/node_modules/**",
+      ],
+      outputs: [
+        "build/ci-playwright-deps/*.deb",
+        "build/ci-playwright-deps/sha256",
+      ],
+      tags: ["ci", "ci:cpus:1", "ci:os:ubuntu"],
     },
   },
   // Run @inth/sdk-core (269 pure jsdom/node test files, zero Chromium) on a
@@ -343,6 +368,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     script: runnerCmd("sdk-tests react"),
     turbo: {
       dependsOn: [
+        PLAYWRIGHT_DEPS,
         "@inth/integrations#build",
         "@inth/nextjs#build",
         "@inth/policies#build",
@@ -383,6 +409,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     script: runnerCmd("sdk-tests frameworks"),
     turbo: {
       dependsOn: [
+        PLAYWRIGHT_DEPS,
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -431,6 +458,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     script: runnerCmd("sdk-tests packages"),
     turbo: {
       dependsOn: [
+        PLAYWRIGHT_DEPS,
         "@inth/integrations#build",
         "@inth/node#build",
         "@inth/policies#build",
@@ -471,6 +499,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     script: runnerCmd("sdk-workspace-tests"),
     turbo: {
       dependsOn: [
+        PLAYWRIGHT_DEPS,
         ...ALL_SDK_BUILD_DEPENDS,
         "@inth/nitro-ui#build",
         "@inth/policies#build",
@@ -509,7 +538,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     name: `//#ci:browser:examples-${shard}`,
     script: runnerCmd(`browser examples ${shard}/${total}`),
     turbo: {
-      dependsOn: [...ALL_SDK_BUILD_DEPENDS],
+      dependsOn: [PLAYWRIGHT_DEPS, ...ALL_SDK_BUILD_DEPENDS],
       inputs: [...EXAMPLES_INPUTS],
       outputs: [],
       passThroughEnv: [...VERCEL_CACHE_ENV],
@@ -521,7 +550,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     name: `//#ci:browser:starters-${shard}`,
     script: runnerCmd(`browser starters ${shard}/${total}`),
     turbo: {
-      dependsOn: [...ALL_SDK_BUILD_DEPENDS],
+      dependsOn: [PLAYWRIGHT_DEPS, ...ALL_SDK_BUILD_DEPENDS],
       inputs: [...STARTERS_INPUTS],
       outputs: [],
       passThroughEnv: [...VERCEL_CACHE_ENV],
@@ -533,7 +562,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     name: `//#ci:browser:compat-${shard}`,
     script: runnerCmd(`browser compat ${shard}/${total}`),
     turbo: {
-      dependsOn: [...ALL_SDK_BUILD_DEPENDS],
+      dependsOn: [PLAYWRIGHT_DEPS, ...ALL_SDK_BUILD_DEPENDS],
       inputs: [...COMPAT_INPUTS],
       outputs: [],
       passThroughEnv: [...VERCEL_CACHE_ENV],
@@ -544,7 +573,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     name: "//#ci:browser:parity:rest",
     script: runnerCmd("browser parity rest"),
     turbo: {
-      dependsOn: [...STORYBOOK_BUILD_DEPENDS],
+      dependsOn: [PLAYWRIGHT_DEPS, ...STORYBOOK_BUILD_DEPENDS],
       inputs: [...PARITY_INPUTS],
       outputs: [],
       passThroughEnv: [...VERCEL_CACHE_ENV, "PARITY_WORKERS"],
@@ -555,7 +584,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     name: `//#ci:browser:parity:stories-${shard}`,
     script: runnerCmd(`browser parity stories ${shard}/${total}`),
     turbo: {
-      dependsOn: [...STORYBOOK_BUILD_DEPENDS],
+      dependsOn: [PLAYWRIGHT_DEPS, ...STORYBOOK_BUILD_DEPENDS],
       inputs: [...PARITY_INPUTS],
       outputs: [],
       passThroughEnv: [...VERCEL_CACHE_ENV, "PARITY_WORKERS"],
@@ -566,7 +595,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     name: "//#ci:browser:journeys",
     script: runnerCmd("browser journeys"),
     turbo: {
-      dependsOn: [...ALL_SDK_BUILD_DEPENDS],
+      dependsOn: [PLAYWRIGHT_DEPS, ...ALL_SDK_BUILD_DEPENDS],
       inputs: [
         "benchmarks/nextjs-browser-bench/**",
         "benchmarks/nuxt-browser-bench/**",
@@ -590,6 +619,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
     script: runnerCmd("browser styles"),
     turbo: {
       dependsOn: [
+        PLAYWRIGHT_DEPS,
         "@inth/css-layer-preview#build",
         "@inth/tw3-css-test#build",
         "@inth/tw4-css-test#build",

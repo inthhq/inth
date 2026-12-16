@@ -1325,13 +1325,11 @@
       "inputs": [
         "packages/cli/**",
         "!packages/cli/vendor/c15t-mobile/**",
-        "!packages/cli/node_modules/**",
         "!packages/cli/artifacts/**",
         "!packages/cli/build/**",
         "!packages/cli/dist/**",
         "!packages/cli/dist-bin/**",
         "npm/**",
-        "!npm/**/node_modules/**",
         "!npm/*/bin/**",
         "docs/**",
         "patches/**",
@@ -1343,11 +1341,34 @@
         "!tools/ci/vercel-ci/AGENTS.md",
         "!tools/ci/vercel-ci/ci.test.ts",
         "!tools/ci/vercel-ci/sync.ts",
+        "!**/node_modules/**",
         "!**/.turbo/**"
       ],
       "outputs": [],
       "passThroughEnv": ["CI"],
       "tags": ["ci", "ci:cpus:16"]
+    },
+    "//#ci:playwright-deps": {
+      "inputs": [
+        "scripts/ci-browser-deps.ts",
+        "scripts/install-browsers.ts",
+        "scripts/browser-process.ts",
+        "scripts/workspaces.ts",
+        "scripts/package.json",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "tools/ci/vercel-ci/**",
+        "!tools/ci/vercel-ci/AGENTS.md",
+        "!tools/ci/vercel-ci/ci.test.ts",
+        "!tools/ci/vercel-ci/sync.ts",
+        "!**/node_modules/**"
+      ],
+      "outputs": [
+        "build/ci-playwright-deps/*.deb",
+        "build/ci-playwright-deps/sha256"
+      ],
+      "tags": ["ci", "ci:cpus:1", "ci:os:ubuntu"]
     },
     "//#ci:sdk-tests:core": {
       "dependsOn": [
@@ -1397,6 +1418,7 @@
     },
     "//#ci:sdk-tests:react": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/integrations#build",
         "@inth/nextjs#build",
         "@inth/policies#build",
@@ -1458,6 +1480,7 @@
     },
     "//#ci:sdk-tests:frameworks": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -1527,6 +1550,7 @@
     },
     "//#ci:sdk-tests:packages": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/integrations#build",
         "@inth/node#build",
         "@inth/policies#build",
@@ -1588,6 +1612,7 @@
     },
     "//#ci:sdk-workspace-tests": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -1665,6 +1690,7 @@
     },
     "//#ci:browser:examples-1": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -1721,6 +1747,7 @@
     },
     "//#ci:browser:examples-2": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -1777,6 +1804,7 @@
     },
     "//#ci:browser:examples-3": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -1833,6 +1861,7 @@
     },
     "//#ci:browser:examples-4": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -1889,6 +1918,7 @@
     },
     "//#ci:browser:examples-5": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -1945,6 +1975,7 @@
     },
     "//#ci:browser:examples-6": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -2001,6 +2032,7 @@
     },
     "//#ci:browser:starters-1": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -2062,6 +2094,7 @@
     },
     "//#ci:browser:starters-2": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -2123,6 +2156,7 @@
     },
     "//#ci:browser:compat-1": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -2174,6 +2208,7 @@
     },
     "//#ci:browser:compat-2": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -2225,6 +2260,7 @@
     },
     "//#ci:browser:parity:rest": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2268,6 +2304,7 @@
     },
     "//#ci:browser:parity:stories-1": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2311,6 +2348,7 @@
     },
     "//#ci:browser:parity:stories-2": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2354,6 +2392,7 @@
     },
     "//#ci:browser:parity:stories-3": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2397,6 +2436,7 @@
     },
     "//#ci:browser:parity:stories-4": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2440,6 +2480,7 @@
     },
     "//#ci:browser:parity:stories-5": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2483,6 +2524,7 @@
     },
     "//#ci:browser:parity:stories-6": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2526,6 +2568,7 @@
     },
     "//#ci:browser:parity:stories-7": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2569,6 +2612,7 @@
     },
     "//#ci:browser:parity:stories-8": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/storybook-angular#build",
         "@inth/storybook-astro#build",
         "@inth/storybook-react#build",
@@ -2612,6 +2656,7 @@
     },
     "//#ci:browser:journeys": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/angular#build",
         "@inth/astro#build",
         "@inth/integrations#build",
@@ -2669,6 +2714,7 @@
     },
     "//#ci:browser:styles": {
       "dependsOn": [
+        "//#ci:playwright-deps",
         "@inth/css-layer-preview#build",
         "@inth/tw3-css-test#build",
         "@inth/tw4-css-test#build",
