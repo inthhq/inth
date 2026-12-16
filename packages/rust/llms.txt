@@ -1,0 +1,15 @@
+# Inth Rust server SDK
+
+> Read these Markdown files relative to the installed crate's Cargo.toml.
+
+## Guides
+
+- [Check consent in a Rust worker](README.md): Check consent before a Rust worker sends an analytics event and skip queued events after withdrawal.
+- [Link a device at sign-in](docs/identity.md): Link a signed-in account to a browser or app with a trusted subject ID or an Inth identity token in Rust.
+- [Handle a failed Inth call in Rust](docs/errors.md): Diagnose Rust consent and sign-in errors and decide when to retry an Inth request.
+- [Compare the Node and Rust server SDKs](docs/node.md): Map @inth/node consent checks, identity tokens and device links to the Rust client.
+
+## Coding agents
+
+- [Find the installed Inth Rust docs](AGENTS.md): Find the Rust guides and examples that match the version of inth in your Cargo project.
+- [Integrate Inth into a Rust service](SKILL.md): Add Inth consent checks and device linking to a Tokio service using the installed Rust crate.
