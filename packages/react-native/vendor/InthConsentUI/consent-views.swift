@@ -1742,7 +1742,8 @@ private struct PreferencesList: View {
         let screen = session.screen
         let saveInBar = theme.placesSaveInNavigationBar(isAccessibilitySize: typeSize.isAccessibilitySize)
         let hasFailure = (session.failed && !session.failureMessage.isEmpty) || presenter.iabFailure != nil
-        let hasFooterContent = !screen.decisions.isEmpty || !saveInBar || hasFailure
+        let decisions = presenter.settingsDecisions
+        let hasFooterContent = !decisions.isEmpty || !saveInBar || hasFailure
         VStack(spacing: 0) {
             ConsentTagRow(
                 id: "inth.prefs.branding",
@@ -1755,11 +1756,11 @@ private struct PreferencesList: View {
                         Text(failure).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
                             .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("inth.prefs.error")
                     }
-                    if !screen.decisions.isEmpty {
+                    if !decisions.isEmpty {
                         EqualDecisionLayout(stacked: typeSize.isAccessibilitySize) {
-                            ForEach(screen.decisions) { control in
+                            ForEach(decisions, id: \.kind) { control in
                                 // The same look as on the first layer, so the pair reads as the same choice.
-                                Button(screen.label(control)) { presenter.decide(control, source: .dialog) }
+                                Button(control.label, action: control.perform)
                                     .buttonStyle(ConsentButtonStyle(variant: .decision, busy: busy(control.kind), settings: true, look: theme.policyLook(for: control.kind)))
                                     .accessibilityIdentifier(EnvelopeParts.actionID(control.kind, on: .settings))
                             }

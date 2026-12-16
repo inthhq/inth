@@ -20,6 +20,8 @@ Test in a region whose policy requires optional consent using a fresh install or
 | Enable analytics and save  | Analytics gate opens and the SDK initializes once.                             |
 | Disable analytics and save | The vendor's stop or reconfiguration API runs and optional collection stops.   |
 
+For IAB TCF, tap **Accept all**, relaunch, and open **Privacy settings**. Tap **Reject all** without a separate Save. Verify that the TC String changes and that purpose and vendor consent switches remain off when you reopen settings.
+
 ## Check failures and recovery
 
 1. Launch a fresh install offline. Confirm the app stays usable, no prompt appears, and optional gates remain closed.
