@@ -42,6 +42,21 @@ export const GENERATED_MODULE_ID = '@inth/sdk/generated';
 export const MANIFEST_CACHE_DIR = 'node_modules/.cache/inth';
 
 /**
+ * Mark only the original server export, then freeze the entire JSON tree.
+ * Vite inserts this expression after tree-shaking, so it must stand alone.
+ */
+export const serverSnapshotExpression = (json: string): string =>
+	[
+		'/* @__PURE__ */ (function (snapshot) {',
+		'Object.defineProperty(snapshot, Symbol.for("inth.generatedSnapshot"), { value: snapshot });',
+		'function freeze(value) { if (value && typeof value === "object") {',
+		'Object.freeze(value); Object.values(value).forEach(freeze);',
+		'} }',
+		'freeze(snapshot); return snapshot;',
+		`})(${json})`,
+	].join(' ');
+
+/**
  * Renders the module behind `@inth/sdk/generated`. With `serverOnly`, it
  * imports `server-only`, so a bundler that knows the marker (Next.js) fails
  * the build when client code imports it. With `clientStub`, `snapshot` is
@@ -52,13 +67,20 @@ export const MANIFEST_CACHE_DIR = 'node_modules/.cache/inth';
  */
 export const renderGeneratedModule = (
 	module: GeneratedManifestModule,
-	options: { clientStub?: boolean; serverOnly?: boolean } = {}
+	options: {
+		clientStub?: boolean;
+		serverOnly?: boolean;
+		serverRendered?: boolean;
+	} = {}
 ): string => {
-	let snapshot = `export const snapshot = ${JSON.stringify(module.snapshot, null, 2)};`;
+	let snapshot: string;
 	if (options.clientStub) {
 		snapshot =
 			'// The snapshot stays on the server; the browser bundle never gets it.\nexport const snapshot = undefined;';
-	} else if (!module.snapshot) {
+	} else if (module.snapshot) {
+		const json = JSON.stringify(module.snapshot, null, 2);
+		snapshot = `export const snapshot = ${options.serverRendered ? serverSnapshotExpression(json) : json};`;
+	} else {
 		snapshot =
 			'// The build has no snapshot, so the policy is read at runtime.\nexport const snapshot = undefined;';
 	}
@@ -200,7 +222,7 @@ export const writeManifestCacheModule = async (
 	const [server, browser] = await Promise.all([
 		writeModuleFile(
 			join(directory, 'manifest.js'),
-			renderGeneratedModule(module)
+			renderGeneratedModule(module, { serverRendered: true })
 		),
 		writeModuleFile(
 			join(directory, 'manifest.browser.js'),

@@ -41,7 +41,11 @@ import {
 import type { PrefetchOptions } from '../libs/prefetch/prefetch.model';
 import { loadStaticBannerRenderer } from '../load-static-banner-renderer';
 import { manifestNeedsLocation } from '../transports/manifest-browser-location';
-import { GENERATED_MODULE_ID, renderGeneratedModule } from './cache-module';
+import {
+	GENERATED_MODULE_ID,
+	renderGeneratedModule,
+	serverSnapshotExpression,
+} from './cache-module';
 import {
 	buildsHtml,
 	CONSENT_CHUNK_GROUPS,
@@ -751,7 +755,7 @@ export const createConsentManifestPlugin = (
 						snapshot:
 							clientStub || runtimeOnly ? undefined : await loadSnapshot(),
 					},
-					{ clientStub }
+					{ clientStub, serverRendered }
 				);
 			}
 			let snapshotLine = `export const snapshot = ${placeholderExpression(PLACEHOLDERS.snapshot)};`;
@@ -789,7 +793,15 @@ export const createConsentManifestPlugin = (
 				// One line, so the chunk's line mappings stay valid.
 				rendered = rendered.replace(
 					placeholderPattern(PLACEHOLDERS.snapshot),
-					snapshot ? `(${JSON.stringify(snapshot)})` : 'void 0'
+					() => {
+						if (!snapshot) {
+							return 'void 0';
+						}
+						const json = JSON.stringify(snapshot);
+						return serverRendered
+							? serverSnapshotExpression(json)
+							: `(${json})`;
+					}
 				);
 			}
 			if (readsProjectUrl) {

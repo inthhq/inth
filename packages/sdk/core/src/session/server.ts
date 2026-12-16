@@ -39,6 +39,7 @@ import type {
 	V3StateRequest,
 	V3WireCommand,
 } from '@inth/sdk-schema/v3';
+import { parseV3ManifestWire } from '@inth/sdk-schema/v3-wire';
 
 import type {
 	FirstPaintPayload,
@@ -53,6 +54,7 @@ import type {
 	ExperimentArmTheme,
 	ExperimentAssignment,
 } from '../libs/experiment';
+import { deepFreeze } from '../libs/freeze-data.model';
 import { warnInDevelopment } from '../libs/is-production';
 import {
 	hostnameFromHostHeader,
@@ -85,7 +87,7 @@ import {
 } from './first-paint-surface';
 import { gateHas } from './gate-has';
 import type { HasTarget } from './has';
-import { createManifestTransport } from './manifest';
+import { parsedManifestTransport } from './manifest';
 import {
 	cookieRestrictions,
 	decisionDeltaKey,
@@ -1035,15 +1037,36 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	return paint;
 };
 
+// Only generated modules own and freeze the whole tree. The non-enumerable
+// marker points back to that exact object, so a copy cannot inherit it.
+const generatedSnapshot = Symbol.for('inth.generatedSnapshot');
+
+// An edit produces a new object even when issuedAt and policy hashes match.
+const preparedSnapshots = new WeakMap<object, V3Manifest>();
+
 const parseInlineSnapshot = (input: unknown): V3Manifest | undefined => {
-	if (input === undefined) {
+	if (input === null || typeof input !== 'object') {
 		return undefined;
 	}
+	const prepared = preparedSnapshots.get(input);
+	if (prepared) {
+		return prepared;
+	}
+	let snapshot: V3Manifest;
 	try {
-		return parseV3Manifest(input);
+		snapshot = parseV3ManifestWire(parseV3Manifest(input));
 	} catch {
 		return undefined;
 	}
+	if (
+		Object.isFrozen(input) &&
+		Object.getOwnPropertyDescriptor(input, generatedSnapshot)?.value === input
+	) {
+		// The first-paint payload exposes parts of the parsed table to callers.
+		deepFreeze(snapshot);
+		preparedSnapshots.set(input, snapshot);
+	}
+	return snapshot;
 };
 
 const assignRequestDeclarations = (
@@ -1086,7 +1109,7 @@ export const firstPaintForRequest: FirstPaintResolver =
 			language: request.language,
 			now: request.now,
 			transport: request.manifest
-				? createManifestTransport({
+				? parsedManifestTransport({
 						...relay,
 						// A signed test context reads its own table.
 						cache: testContext ? undefined : serverManifestCache,
