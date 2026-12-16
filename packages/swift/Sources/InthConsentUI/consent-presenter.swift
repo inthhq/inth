@@ -374,6 +374,35 @@ public final class ConsentPresenter: ObservableObject {
         commitIAB(control.kind == "accept-all" ? .acceptAll : .rejectAll)
     }
 
+    struct SettingsDecision {
+        let kind: String
+        let label: String
+        let perform: @MainActor () -> Void
+    }
+
+    /// Once a choice is recorded the policy drops its first-layer controls. Native TCF
+    /// settings can still replace that choice through the same IAB commit as the banner.
+    var settingsDecisions: [SettingsDecision] {
+        guard let screen = envelope?.screen else { return [] }
+        let controls = screen.decisions
+        guard controls.isEmpty, screen.firstLayer == nil, iabSettings != nil else {
+            return controls.map { control in
+                SettingsDecision(kind: control.kind, label: screen.label(control)) { [weak self] in
+                    self?.decide(control, source: .dialog)
+                }
+            }
+        }
+        let labels = draft.decisionLabels
+        func decision(_ kind: String, _ fallback: String, _ action: ConsentWriteAction) -> SettingsDecision {
+            let label = screen.string("control.\(kind)")
+            return SettingsDecision(kind: kind, label: label.isEmpty ? fallback : label) { [weak self] in
+                guard let self, self.iabSettings != nil else { return }
+                self.commitIAB(action)
+            }
+        }
+        return [decision("reject-all", labels.rejectAll, .rejectAll), decision("accept-all", labels.acceptAll, .acceptAll)]
+    }
+
     /// Save settings: the staged TCF selection under a TCF second layer, else the envelope's
     /// staged switches.
     func saveSettings() {
