@@ -26,14 +26,14 @@ type RecordedThenable<Value> = PromiseLike<Value> & {
 const useSettled = function useSettled<Value>(
 	thenable: PromiseLike<Value>
 ): Value {
-	const recorded = thenable as RecordedThenable<Value>;
-	if (recorded.status === 'fulfilled') {
-		return recorded.value as Value;
-	}
 	const { use } = React as { use?: <Read>(usable: PromiseLike<Read>) => Read };
 	if (use) {
 		// oxlint-disable-next-line react-hooks/rules-of-hooks -- `use` keeps its own rules.
 		return use(thenable);
+	}
+	const recorded = thenable as RecordedThenable<Value>;
+	if (recorded.status === 'fulfilled') {
+		return recorded.value as Value;
 	}
 	throw thenable;
 };

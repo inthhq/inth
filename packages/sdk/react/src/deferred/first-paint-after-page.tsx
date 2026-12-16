@@ -110,6 +110,7 @@ const ServerScriptStart = ({
 					// oxlint-disable-next-line react/no-danger -- Empty: keeps the server's script.
 					dangerouslySetInnerHTML={{ __html: '' }}
 					suppressHydrationWarning
+					type="text/plain"
 				/>
 			);
 		}
@@ -130,6 +131,7 @@ const ServerScriptStart = ({
 				// oxlint-disable-next-line react/no-danger -- Empty: keeps the server's script.
 				dangerouslySetInnerHTML={{ __html: '' }}
 				suppressHydrationWarning
+				type="text/plain"
 			/>
 		);
 	}
