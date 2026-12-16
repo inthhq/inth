@@ -1,3 +1,17 @@
+## @inth/react-native@0.1.3
+
+### Identify the SDK on consent init
+
+Inspect the `x-inth-sdk` request header on `GET /v1/consent/init` to see the package, version and mode. The Swift and Kotlin SDKs report `inth-swift` and `inth-kotlin`. React Native and Nitro UI report their own package names. In a browser, React Native sends `sdk` and `mode` as query parameters on cross-origin requests.
+
+### Edit individual IAB choices on Android
+
+Android users can now change purposes, vendors and special features in the native IAB settings screen before saving. Previously the switches were disabled even when the screen supported saving individual choices.
+
+### Keep Reject all available in iOS privacy settings
+
+People who reopen the native IAB TCF privacy settings can withdraw consent in one tap. Reject all and Accept all stay available after a previous choice, including after the app restarts.
+
 ## @inth/react-native@0.1.2
 
 ### Open optional categories after a notice banner with settings-layer objections

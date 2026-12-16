@@ -1,44 +1,24 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@inth/react-native\":\n    type: patch\n  \"@inth/nitro-ui\":\n    type: patch\n---\n\n### Open optional categories after a notice banner with settings-layer objections\n\nUpdated the Swift and Kotlin policy gates so a delivered first-layer notice with a notice-or-higher floor and settings-layer objection switches delivers those objection routes, matching the web engine. The pre-JS gate on iOS and Android now reads the policy's first-layer floor and objection placement, so it opens the same gates before JavaScript starts.\n"
-    filename: 2026-12-10-notice-floor-objection-routes.md
+  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Identify the SDK on consent init\n\nInspect the `x-inth-sdk` request header on `GET /v1/consent/init` to see the package, version and mode. The Swift and Kotlin SDKs report `inth-swift` and `inth-kotlin`. React Native and Nitro UI report their own package names. In a browser, React Native sends `sdk` and `mode` as query parameters on cross-origin requests.\n"
+    filename: 2026-12-14-sdk-identity.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Report a failed Android consent write\n\nAndroid checks that the store acknowledged the consent queue before reporting a successful save. A failed grant stays out of the queue. A failed withdrawal continues to restrict processing in memory. Custom stores must implement writeDurably to confirm saves.\n"
-    filename: 2026-12-11-android-durable-save.md
+  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Edit individual IAB choices on Android\n\nAndroid users can now change purposes, vendors and special features in the native IAB settings screen before saving. Previously the switches were disabled even when the screen supported saving individual choices.\n"
+    filename: 2026-12-16-android-iab-controls.md
     v: 0.0.0
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Keep Android dry-run choices separate\n\nDebug builds fetch the hosted policy and store test choices separately. A dry run cannot send consent commands, clear a real queued refusal, or replace it with a test grant.\n"
-    filename: 2026-12-11-android-isolate-dry-run.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Respect marketing opt-outs before requesting tracking permission\n\nOn iOS the tracking prompt now reads restrictions from the active marketing gate. A signal without a matching policy binding leaves the prompt sequence unchanged.\n"
-    filename: 2026-12-11-respect-bound-signals.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Keep explicit IAB objections when an iOS app restarts\n\nOn iOS, reopening privacy settings after a restart now preserves which purposes and vendors the person explicitly objected to in a saved IAB decision. This also applies to React Native and NitroUI apps using the Swift core. Existing TC strings continue to enforce the same permissions.\n"
-    filename: 2026-12-11-restore-swift-iab-objections.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Name settings links consistently\n\nA settings link with no opt-out right uses the localized privacy settings label. The California opt-out title and icon are unchanged.\n"
-    filename: 2026-12-11-settings-link-label.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Verify that Reject all stays in effect on iOS\n\nA new regression test checks that reopening privacy settings and saving without edits keeps legitimate interests off for the tested IAB purposes and vendors. This adds test coverage only. App behavior is unchanged.\n"
-    filename: 2026-12-12-ios-reject-all-coverage.md
+  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Keep Reject all available in iOS privacy settings\n\nPeople who reopen the native IAB TCF privacy settings can withdraw consent in one tap. Reject all and Accept all stay available after a previous choice, including after the app restarts.\n"
+    filename: 2026-12-16-ios-withdrawal.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-10-notice-floor-objection-routes.md
-      - 2026-12-11-android-durable-save.md
-      - 2026-12-11-android-isolate-dry-run.md
-      - 2026-12-11-respect-bound-signals.md
-      - 2026-12-11-restore-swift-iab-objections.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-12-ios-reject-all-coverage.md
+      - 2026-12-14-sdk-identity.md
+      - 2026-12-16-android-iab-controls.md
+      - 2026-12-16-ios-withdrawal.md
     id: npm:@inth/nitro-ui
     updated: true
   - changelogIds:
-      - 2026-12-10-notice-floor-objection-routes.md
-      - 2026-12-11-android-durable-save.md
-      - 2026-12-11-android-isolate-dry-run.md
-      - 2026-12-11-respect-bound-signals.md
-      - 2026-12-11-restore-swift-iab-objections.md
-      - 2026-12-11-settings-link-label.md
-      - 2026-12-12-ios-reject-all-coverage.md
+      - 2026-12-14-sdk-identity.md
+      - 2026-12-16-android-iab-controls.md
+      - 2026-12-16-ios-withdrawal.md
     id: npm:@inth/react-native
     updated: true
 npm:packages:
