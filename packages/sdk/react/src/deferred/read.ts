@@ -21,15 +21,16 @@ const { use } = React as {
  * @internal
  */
 export const read = function read<Value>(promise: Recorded<Value>): Value {
+	// React 19 must see the same use() call when it retries a suspended render.
+	if (use) {
+		// oxlint-disable-next-line react-hooks/rules-of-hooks -- `read` is `use` with a React 18 fallback.
+		return use(promise);
+	}
 	if (promise.status === 'fulfilled') {
 		return promise.value as Value;
 	}
 	if (promise.status === 'rejected') {
 		throw promise.reason;
-	}
-	if (use) {
-		// oxlint-disable-next-line react-hooks/rules-of-hooks -- `read` is `use` with a React 18 fallback.
-		return use(promise);
 	}
 	throw promise;
 };

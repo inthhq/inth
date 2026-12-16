@@ -243,6 +243,7 @@ export const deferConsent = function deferConsent<Props extends object>(
 				},
 				nonce: options.nonce,
 				suppressHydrationWarning: true,
+				type: typeof window === 'undefined' ? undefined : 'text/plain',
 			}),
 			createElement(Suspense, { fallback: null }, createElement(Lazy, props))
 		);
