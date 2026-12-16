@@ -104,7 +104,7 @@ const withInthE2EInstall = (config, { projectUrl, consentCategories }) => {
 		gradle.modResults.contents = merge(gradle.modResults.contents, {
 			anchor: /^dependencies\s*\{/u,
 			comment: '//',
-			newSrc: `    def inthCoreVersion = findProperty('inth.core.version') ?: '0.1.2'
+			newSrc: `    def inthCoreVersion = findProperty('inth.core.version') ?: '0.1.3'
     implementation("com.inth:inth-core:$inthCoreVersion")
     implementation("com.inth:inth-android:$inthCoreVersion")`,
 			offset: 1,
