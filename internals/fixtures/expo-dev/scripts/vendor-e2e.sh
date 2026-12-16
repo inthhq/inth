@@ -410,8 +410,8 @@ else
     cp "${APP}/android/app/build/outputs/apk/release/app-release.apk" "${APK}"
   fi
   [[ "${PHASE}" != build ]] || exit 0
+  source "${REPO_ROOT}"/scripts/ci-android-emulator.sh
   AVD_NAME="inth-expo-e2e-${LABEL}-${RUN_ID}"
-  echo no | "${AVDMANAGER}" create avd --name "${AVD_NAME}" --package "${IMAGE}" --device pixel_6 > "${OUT}/avd.log" 2>&1
   # Start above the default 5554 so a developer's own emulator keeps its port.
   PORT="$(python3 -c 'import socket
 for p in range(5560, 5586, 2):
@@ -421,20 +421,7 @@ for p in range(5560, 5586, 2):
  finally: s.close()')"
   DEVICE="emulator-${PORT}"
   printf '%s\n' "${DEVICE}" > "${OUT}/device-id.txt"
-  # The emulator writes the guest log itself, so it survives a lost adb connection.
-  # The pixel_6 defaults (2 cores, 2.5 GB) starve the software-rendered image into system ANRs.
-  "${ANDROID_HOME}/emulator/emulator" -avd "${AVD_NAME}" -port "${PORT}" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
-    -cores 4 -memory 4096 -logcat "*:v" -logcat-output "${OUT}/emulator-logcat.log" > "${OUT}/emulator.log" 2>&1 &
-  EMULATOR_PID=$!
-  # Poll rather than `adb wait-for-device`, which never returns if the emulator exits.
-  STARTED="${SECONDS}"
-  for attempt in {1..240}; do
-    kill -0 "${EMULATOR_PID}" 2>/dev/null || android_failed "The emulator exited before it finished booting."
-    [[ "$("${ADB}" -s "${DEVICE}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ]] || break
-    sleep 1
-  done
-  [[ "$("${ADB}" -s "${DEVICE}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] \
-    || android_failed "The emulator did not finish booting after $(( SECONDS - STARTED )) s."
+  start_android expo 240 || android_failed "The emulator exited or did not finish booting."
   "${ADB}" -s "${DEVICE}" shell getprop ro.build.version.sdk > "${OUT}/device-version.txt"
   java -version > "${OUT}/toolchain.txt" 2>&1
   "${ADB}" -s "${DEVICE}" shell settings put system screen_off_timeout 2147483647

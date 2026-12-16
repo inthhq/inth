@@ -280,11 +280,11 @@ def await_vendor_probe(after: int, reason: str, analytics: bool) -> dict:
     raise JourneyFailure(f'No {reason} vendor probe after {after}')
 
 
-def send_vendor_probe(analytics: bool) -> dict:
+def send_vendor_probe(analytics: bool, button: ET.Element | None = None) -> dict:
     """Tap the probe button, and once more if the app reported no probe for 10 seconds:
     a touch the emulator drops while SystemUI restarts never reaches the app."""
     count = len(vendor_probes())
-    tap('fixture.vendor-probe')
+    tap_node(button if button is not None else await_node('fixture.vendor-probe'))
     deadline = time.monotonic() + 10
     while not any(row.get('reason') == 'button' for row in vendor_probes()[count:]):
         if time.monotonic() > deadline:
@@ -349,27 +349,67 @@ def await_firebase_event(name: str, timeout: float = 90) -> None:
 
 
 def firebase_mark() -> int:
-    log = out / 'firebase.log'
+    log = out / 'device.log'
     return log.stat().st_size if log.exists() else 0
 
 
-def firebase_connects(mark: int, timeout: float) -> bool:
-    """Whether the app's Firebase reached Google Play services' measurement service after mark.
+FIREBASE_INTERRUPTED = re.compile(
+    rb'\bActivityManager: (?:ANR in |(?:Killing|Start proc) \d+:|Process (?=.*has died))'
+    rb'com\.google\.android\.gms(?:\.persistent)?(?=[/\s]|$)'
+    rb'|\bFA\s*: (?:Service connection (?:suspended|failed)|Disconnected from device MeasurementService)'
+)
 
-    Firebase queues events in the app until it has bound to that service. While Play
-    services is ANR-ing after a first boot, the bind can hang for the life of the process
-    ('Connection attempt already in progress' on every call, then 'Tasks have been queued
-    for a long time'), and a granted probe is never logged; a new process binds at once."""
-    log = out / 'firebase.log'
+
+def firebase_connects(mark: int, timeout: float) -> bool:
+    """Wait for Play services to accept the app's grant on a working connection.
+
+    Read Firebase and ActivityManager in order. An ANR in the persistent process
+    can kill the measurement service seconds later, even after it accepted the
+    grant. Firebase's normal idle disconnect leaves the service healthy."""
+    log = out / 'device.log'
+    storage = re.compile(
+        rb'\bFA-SVC\s*: Setting storage consent for package: ' + re.escape(args.package.encode())
+        + rb', .*?\banalytics_storage=(granted|denied)\b'
+    )
+    bound = granted = False
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if log.exists():
             with log.open('rb') as file:
                 file.seek(mark)
-                if b'Connected to remote service' in file.read():
+                interrupted = False
+                for line in file:
+                    if not line.endswith(b'\n'):
+                        break  # logcat is still writing this line.
+                    mark += len(line)
+                    if FIREBASE_INTERRUPTED.search(line):
+                        interrupted = interrupted or bound
+                        bound = granted = False
+                    elif re.search(rb'\bFA\s*: Connected to remote service\b', line):
+                        bound = True
+                    elif bound and (consent := storage.search(line)):
+                        granted = consent[1] == b'granted'
+                if bound and granted:
                     return True
+                if interrupted and not bound:
+                    return False
         time.sleep(1)
     return False
+
+
+def send_granted_probe(mark: int) -> tuple[int, dict]:
+    # A hierarchy dump can take seconds. Check for service failures through that
+    # dump, and relaunch at most once before sending the named probe.
+    button = await_node('fixture.vendor-probe')
+    if not firebase_connects(mark, 60):
+        note('Firebase lost its connection or did not confirm the grant; relaunched the app')
+        mark = firebase_mark()
+        launch()
+        await_label('fixture.analytics', 'analytics:granted')
+        button = await_node('fixture.vendor-probe')
+        check(firebase_connects(mark, 90), 'Firebase did not confirm the grant after a relaunch')
+    since = governed_capture(0)[0]
+    return since, send_vendor_probe(True, button)
 
 
 def vendor_traffic_settles(after: int) -> tuple[int, list[dict]]:
@@ -428,17 +468,8 @@ def journey() -> None:
     granting = firebase_mark()
     commit_preferences(PREFERENCES_SAVE, 'fixture.analytics', 'analytics:granted', switch_measurement_on)
     capture('04-measurement-granted')
-    # The grant queues Firebase work, so a healthy process binds within seconds. The probe
-    # goes out only once it has; the step still needs Firebase to log that very probe.
-    if not firebase_connects(granting, 60):
-        note('Firebase did not reach Google Play services within 60 s of the grant; relaunched the app')
-        relaunching = firebase_mark()
-        launch()
-        await_label('fixture.analytics', 'analytics:granted')
-        check(firebase_connects(relaunching, 90), 'Firebase did not reach Google Play services after a relaunch either')
     # Vendor step 3: measurement is the category every helper defaults to.
-    grant_seq = governed_capture(0)[0]
-    grant_probe = send_vendor_probe(True)
+    grant_seq, grant_probe = send_granted_probe(granting)
     assert_vendors_capture('vendor-3-grant-measurement', grant_seq, grant_probe)
     await_firebase_event(grant_probe['name'])
 
