@@ -1,0 +1,59 @@
+[package]
+name = "inth"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Async Inth client for checking consent and linking signed-in users on a Rust server"
+license = "Apache-2.0"
+repository = "https://github.com/inthhq/inth"
+homepage = "https://inth.com"
+readme = "README.md"
+keywords = ["consent", "privacy", "inth"]
+categories = ["api-bindings", "asynchronous"]
+publish = false
+include = [
+  "src/**",
+  "examples/**",
+  "tests/**",
+  "docs/*.md",
+  "llms.txt",
+  "README.md",
+  "AGENTS.md",
+  "SKILL.md",
+  "LICENSE",
+  "NOTICE",
+]
+
+[[example]]
+name = "offline"
+test = true
+
+[dependencies]
+fastrand = "2"
+httpdate = "1"
+reqwest = { version = "0.13", default-features = false, features = [
+  "json",
+  "rustls",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["serde-well-known"] }
+tokio = { version = "1", features = ["time"] }
+uuid = { version = "1", default-features = false }
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = [
+  "http1",
+  "json",
+  "query",
+  "tokio",
+] }
+percent-encoding = "2"
+tokio = { version = "1", features = [
+  "io-util",
+  "macros",
+  "net",
+  "rt",
+  "sync",
+  "test-util",
+] }
