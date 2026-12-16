@@ -15,12 +15,12 @@ import {
 import type { ConsentRequestHeaderInputs } from '@inth/sdk/schema/types';
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import {
-	DEFAULT_RESOLVE_TIMEOUT_MS,
 	readRequestConsent,
 	registrableRootDomainOf,
 	resolveRenderBudgetMs,
 	resolveRequestProjectUrl,
 	snapshotMatchesProjectUrl,
+	withResolutionBudget,
 	writeConsentInputHeaders,
 } from '@inth/sdk/server';
 import type { FirstPaintInput } from '@inth/sdk/server';
@@ -163,8 +163,9 @@ const buildUpstreamHeaders = function buildUpstreamHeaders(
 	event: RequestEvent,
 	inputs: ConsentRequestHeaderInputs,
 	options: LoadConsentOptions
-): Record<string, string> {
+) {
 	const headers: Record<string, string> = { accept: 'application/json' };
+	const manifestHeaders: Record<string, string> = {};
 	writeConsentInputHeaders(headers, { ...inputs, gpc: undefined });
 	const userAgent = event.request.headers.get('user-agent');
 	if (userAgent) {
@@ -188,16 +189,21 @@ const buildUpstreamHeaders = function buildUpstreamHeaders(
 		const value = event.request.headers.get(headerName);
 		if (value) {
 			headers[lower] = value;
+			// Only explicit forwards can vary the table. GPC applies per visitor.
+			if (lower !== 'sec-gpc' && lower !== 'x-inth-gpc') {
+				manifestHeaders[lower] = value;
+			}
 		}
 	}
-	return headers;
+	return { manifestHeaders, upstreamHeaders: headers };
 };
 
 const buildRelayFetch = function buildRelayFetch(
 	event: RequestEvent,
 	rawProjectUrl: string,
 	resolvedBackendUrl: string,
-	options: LoadConsentOptions
+	fetch: typeof globalThis.fetch | undefined,
+	budgetMs: number | undefined
 ): FetchLike {
 	const isRelative = rawProjectUrl.startsWith('/');
 	const fetchBase: typeof globalThis.fetch = isRelative
@@ -209,16 +215,11 @@ const buildRelayFetch = function buildRelayFetch(
 					: urlStr;
 				return event.fetch(localUrl, init);
 			}
-		: (options.fetch ?? globalThis.fetch);
-
-	const budgetMs =
-		options.timeoutMs === undefined
-			? DEFAULT_RESOLVE_TIMEOUT_MS
-			: resolveRenderBudgetMs(options.timeoutMs);
+		: (fetch ?? globalThis.fetch);
 
 	return (input, init) => {
 		const fetchInit: RequestInit = { ...init, cache: 'no-store' };
-		if (budgetMs !== undefined && Number.isFinite(budgetMs)) {
+		if (budgetMs !== undefined) {
 			fetchInit.signal = AbortSignal.timeout(budgetMs);
 		}
 		return fetchBase(input, fetchInit) as unknown as ReturnType<FetchLike>;
@@ -231,6 +232,7 @@ const buildServerTransport = function buildServerTransport(input: {
 	rawProjectUrl: string;
 	resolvedBackendUrl: string;
 	relayFetch: FetchLike;
+	manifestHeaders: Record<string, string>;
 	upstreamHeaders: Record<string, string>;
 	inputs: ConsentRequestHeaderInputs;
 	testContext: string | null;
@@ -239,6 +241,7 @@ const buildServerTransport = function buildServerTransport(input: {
 	const {
 		inputs,
 		locals,
+		manifestHeaders,
 		mode,
 		now,
 		rawProjectUrl,
@@ -278,17 +281,21 @@ const buildServerTransport = function buildServerTransport(input: {
 		manifestMode.territory === undefined
 			? territoryOf(inputs.country, inputs.region)
 			: manifestMode.territory;
+	// SvelteKit adds cookies and Accept-Language inside event.fetch, after
+	// the transport would have chosen a shared key for the absolute URL.
+	const isolated = testContext || rawProjectUrl.startsWith('/');
 	return createManifestTransport({
 		backendURL: resolvedBackendUrl,
-		cache: testContext ? undefined : serverManifestCache,
+		cache: isolated ? undefined : serverManifestCache,
 		fetch: relayFetch,
 		headers: upstreamHeaders,
+		manifestHeaders,
 		now: () => now,
 		sdkPackage: '@inth/svelte',
 		snapshot: testContext ? undefined : snapshot,
 		territory,
 		testContext,
-		wordingCache: testContext ? undefined : serverWordingCache,
+		wordingCache: isolated ? undefined : serverWordingCache,
 	});
 };
 
@@ -407,7 +414,9 @@ export const loadConsent = async function loadConsent(
 
 	const requestHeaders = new Headers(event.request.headers);
 	writeConsentInputHeaders(requestHeaders, inputs);
+	const budgetMs = resolveRenderBudgetMs(options.timeoutMs);
 	const transport = buildServerTransport({
+		...buildUpstreamHeaders(event, inputs, options),
 		inputs,
 		locals,
 		mode,
@@ -417,15 +426,15 @@ export const loadConsent = async function loadConsent(
 			event,
 			rawProjectUrl,
 			resolvedBackendUrl,
-			options
+			options.fetch,
+			budgetMs
 		),
 		resolvedBackendUrl,
 		testContext: event.request.headers.get(TEST_CONTEXT_HEADER),
-		upstreamHeaders: buildUpstreamHeaders(event, inputs, options),
 	});
 
 	try {
-		const paint = await resolveFirstPaint(
+		const task = resolveFirstPaint(
 			firstPaintOptionsFor({
 				event,
 				inputs,
@@ -436,6 +445,8 @@ export const loadConsent = async function loadConsent(
 				transport,
 			})
 		);
+		// A shared read can outlive this render's own fetch timeout.
+		const paint = await withResolutionBudget(task, budgetMs);
 		consent.firstPaint = serializeFirstPaint(paint, firstPaintPayload(paint), {
 			now,
 			overrides: Object.keys(overrides).length > 0 ? overrides : undefined,

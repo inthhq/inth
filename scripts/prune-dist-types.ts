@@ -8,6 +8,29 @@ import { normalizePackagePath } from './manifest-utils';
 
 const declarationPattern = /\.d\.(?:ts|mts|cts)$/u;
 
+// Retain the explicit declaration roots of internal runtime imports.
+// A #specifier inside a declaration still needs a resolver.
+const typedImports = function typedImports(imports: unknown) {
+	if (imports === undefined) {
+		return undefined;
+	}
+	if (!imports || typeof imports !== 'object' || Array.isArray(imports)) {
+		throw new Error('Invalid package imports.');
+	}
+	for (const target of Object.values(imports)) {
+		if (
+			!target ||
+			typeof target !== 'object' ||
+			typeof target.types !== 'string'
+		) {
+			throw new Error(
+				'Declaration pruning requires explicit types for imports.'
+			);
+		}
+	}
+	return imports;
+};
+
 /** Remove declarations unreachable from explicit public type entry points. */
 export const pruneDistTypes = function pruneDistTypes(
 	packageDir: string
@@ -21,7 +44,7 @@ export const pruneDistTypes = function pruneDistTypes(
 		readFileSync(join(root, 'package.json'), 'utf8')
 	) as Record<string, unknown>;
 	// These routes need their own resolver before pruning can support them.
-	for (const key of ['typesVersions', 'typings', 'imports']) {
+	for (const key of ['typesVersions', 'typings']) {
 		if (manifest[key] !== undefined) {
 			throw new Error(`Declaration pruning does not support ${key}.`);
 		}
@@ -99,6 +122,7 @@ export const pruneDistTypes = function pruneDistTypes(
 			'Declaration pruning requires explicit public type entries.'
 		);
 	}
+	addTargets(typedImports(manifest.imports));
 	// Ambient declarations can affect consumers without a direct import edge.
 	for (const file of files) {
 		const source = ts.createSourceFile(

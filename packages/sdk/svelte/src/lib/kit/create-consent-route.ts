@@ -22,7 +22,6 @@ import {
 	createConsentRouteMethodHandlers,
 	INTH_VERSION_HEADER,
 	inthVersionHeaders,
-	manifestCacheKey,
 	snapshotMatchesProjectUrl,
 	trimPathSlashes,
 } from '@inth/sdk/server';
@@ -428,10 +427,9 @@ export const createConsentRoute = function createConsentRoute<
 		if (!response.ok) {
 			return response;
 		}
+		// Only the init transport can store a body with its HTTP lifetime
+		// and validator. A bare Map entry would be treated as a snapshot.
 		const parsed = parseV3Manifest(await response.json());
-		if (!testContext) {
-			manifestCache.set(manifestCacheKey(base), parsed);
-		}
 		const headers = new Headers({ 'content-type': 'application/json' });
 		const cc = response.headers.get('cache-control');
 		if (cc) {
@@ -477,15 +475,17 @@ export const createConsentRoute = function createConsentRoute<
 		}
 		const base = trimTrailingSlash(upstream.projectUrl);
 		const testContext = event.request.headers.get(TEST_CONTEXT_HEADER);
+		// event.fetch can resolve the same local path to a different project.
+		const isolated = testContext || upstream.projectUrl.startsWith('/');
 		const transport = createManifestTransport({
 			backendURL: base,
-			cache: testContext ? undefined : manifestCache,
+			cache: isolated ? undefined : manifestCache,
 			fetch: upstream.fetchImpl as unknown as FetchLike,
 			sdkPackage: '@inth/svelte',
 			snapshot: testContext ? undefined : upstream.snapshot,
 			territory: territoryFromEvent(event, upstream.locals, upstream.mode),
 			testContext,
-			wordingCache: testContext ? undefined : wordingCache,
+			wordingCache: isolated ? undefined : wordingCache,
 		});
 		const init = await transport.init(initQueryFromUrl(event.url));
 		return Response.json(init, {

@@ -29,9 +29,13 @@ import {
 	readManifestCache,
 	serverManifestCache,
 	serverWordingCache,
-	writeManifestCache,
+	shareableManifestUrl,
 	writeWordingCache,
 } from '../session/server-cache';
+import {
+	manifestRequestHeaders,
+	readServerManifest,
+} from '../session/server-manifest';
 import { TEST_CONTEXT_HEADER } from '../session/transport';
 import type { FetchLike } from '../session/transport';
 import { trimPathSlashes } from './server-adapter.model';
@@ -76,7 +80,7 @@ export interface PoliciesConsentRouteOptions {
 	 * Share the process-wide schema-3 manifest and wording caches with server
 	 * renders (`firstPaintForRequest`), so a manifest already read by a page
 	 * render is reused by `/v1/consent/manifest`, `/v1/consent/wording`, and
-	 * `/v1/consent/init` without another upstream request.
+	 * `/v1/consent/init` after any required revalidation.
 	 *
 	 * @default false
 	 */
@@ -196,6 +200,21 @@ const initQueryOf = function initQueryOf(url: URL): V3InitQuery {
 const unavailable = (message: string): Response =>
 	Response.json({ error: message }, { status: 502 });
 
+// A render can populate the shared cache using the compact wire parser.
+// Check the full response schema once before exposing that object over HTTP.
+const checked = new WeakMap<V3Manifest, V3Manifest>();
+const publicManifest = function publicManifest(
+	manifest: V3Manifest
+): V3Manifest {
+	const prior = checked.get(manifest);
+	if (prior) {
+		return prior;
+	}
+	const parsed = parseV3Manifest(manifest);
+	checked.set(manifest, parsed);
+	return parsed;
+};
+
 /**
  * The backend's base URL for a request, or `null` when none is configured
  * or a relative one points back at the route that is asking.
@@ -263,56 +282,58 @@ export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 		if (targetUrl === null) {
 			return unavailable('Consent manifest source is not configured.');
 		}
-		if (!testContext) {
-			const cached = readManifestCache(manifestCache, targetUrl);
-			if (cached !== undefined) {
-				return Response.json(cached.manifest, {
+		try {
+			const isolated = testContext || !shareableManifestUrl(targetUrl);
+			const cache = isolated ? new Map<string, V3Manifest>() : manifestCache;
+			const cached = readManifestCache(cache, targetUrl);
+			if (cached) {
+				return Response.json(publicManifest(cached.manifest), {
 					headers: {
 						age: String(cachedServerManifestAge(cached.meta)),
 						'cache-control': cached.meta?.cacheControl ?? 'public, max-age=60',
 					},
 				});
 			}
-		}
-		const fetchInit: RequestInit = {
-			headers: {
-				...inthVersionHeaders(),
-				...(testContext && { [TEST_CONTEXT_HEADER]: testContext }),
-			},
-			method: 'GET',
-		};
-		const response = await fetchImpl(targetUrl, fetchInit);
-		if (!response.ok) {
-			return response;
-		}
-		let parsed: V3Manifest;
-		try {
-			parsed = parseV3Manifest(await response.json());
+			const result = await readServerManifest({
+				cache,
+				check: publicManifest,
+				key: targetUrl,
+				now: Date.now,
+				async request(etag) {
+					try {
+						return await fetchImpl(targetUrl, {
+							headers: manifestRequestHeaders({
+								...inthVersionHeaders(),
+								...(testContext && { [TEST_CONTEXT_HEADER]: testContext }),
+								...(etag && { 'if-none-match': etag }),
+							}),
+							method: 'GET',
+						});
+					} catch {
+						return unavailable('Consent manifest upstream is unavailable.');
+					}
+				},
+			});
+			if ('error' in result) {
+				return result.error;
+			}
+			const headers = new Headers();
+			if (isolated) {
+				headers.set('cache-control', 'private, no-store');
+			} else {
+				if (result.cacheControl) {
+					headers.set('cache-control', result.cacheControl);
+				}
+				if (result.age) {
+					headers.set('age', result.age);
+				}
+			}
+			return Response.json(publicManifest(result.manifest), { headers });
 		} catch {
 			return unavailable(
 				'Consent manifest upstream returned an invalid payload.'
 			);
 		}
-		const cacheControl = response.headers.get('cache-control');
-		const upstreamAge = response.headers.get('age');
-		if (!testContext) {
-			writeManifestCache(manifestCache, targetUrl, parsed, {
-				age: upstreamAge,
-				cacheControl,
-			});
-		}
-		const headers = new Headers({ 'content-type': 'application/json' });
-		if (testContext) {
-			headers.set('cache-control', 'private, no-store');
-		} else {
-			if (cacheControl) {
-				headers.set('cache-control', cacheControl);
-			}
-			if (upstreamAge) {
-				headers.set('age', upstreamAge);
-			}
-		}
-		return new Response(JSON.stringify(parsed), { headers });
 	};
 
 	const serveWording = async (

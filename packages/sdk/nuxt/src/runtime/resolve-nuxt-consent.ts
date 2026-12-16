@@ -129,16 +129,18 @@ const buildServerTransport = function buildServerTransport(
 				: (mode.snapshot ?? readServerSnapshot());
 		const territory =
 			mode.territory === undefined ? derivedTerritory : mode.territory;
+		// Nitro resolves a local path against the current request's origin.
+		const local = backendURL.startsWith('/');
 		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL,
-			cache: serverManifestCache,
+			cache: local ? undefined : serverManifestCache,
 			fetch: fetchImpl,
 			headers: modeHeaders,
 			now: () => now,
 			sdkPackage: '@inth/nuxt',
 			snapshot: buildSnap,
 			territory,
-			wordingCache: serverWordingCache,
+			wordingCache: local ? undefined : serverWordingCache,
 		};
 		return createManifestTransport(manifestOptions);
 	}
