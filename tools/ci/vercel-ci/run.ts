@@ -621,6 +621,12 @@ const main = async (): Promise<void> => {
       await runCliNative(ctx);
       return;
     }
+    case "playwright-deps": {
+      const startedAt = Date.now();
+      await runCommand("bun", ["scripts/ci-browser-deps.ts", "--download"]);
+      logPhase("playwright-deps", startedAt);
+      return;
+    }
     case "sdk-scripts": {
       await runSdkScripts();
       return;
@@ -655,7 +661,7 @@ const main = async (): Promise<void> => {
     }
     default: {
       throw new Error(
-        `Unknown CI preset "${preset ?? ""}". Expected cli-native, sdk-scripts, sdk-core-test, sdk-tests, sdk-workspace-tests, browser, react-native, react-native-compat, or android.`
+        `Unknown CI preset "${preset ?? ""}". Expected cli-native, playwright-deps, sdk-scripts, sdk-core-test, sdk-tests, sdk-workspace-tests, browser, react-native, react-native-compat, or android.`
       );
     }
   }

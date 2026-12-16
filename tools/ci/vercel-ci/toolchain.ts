@@ -337,11 +337,7 @@ export const runReaped = async (
 };
 
 export const installBrowsers = async (): Promise<void> => {
-  await runCommand("bun", [
-    "scripts/install-browsers.ts",
-    "--with-deps",
-    "--only-shell",
-  ]);
+  await runCommand("bun", ["scripts/ci-browser-deps.ts"]);
 };
 
 interface TurboDryTask {
