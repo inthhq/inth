@@ -2,16 +2,13 @@
 """Fingerprint what each Android emulator suite depends on, so CI can skip a
 suite whose inputs have not changed since it last passed.
 
-  ci-android-fingerprint.py                 # print native=<hash> and apps=<hash>
+  ci-android-fingerprint.py                 # print kernel, demo and apps hashes
   ci-android-fingerprint.py --check WORKFLOW
 
-A fingerprint hashes git's object id for every file under the suite's input
-paths at HEAD, except files that match EXCLUDE, so it changes exactly when one of
-those files does. Listing too much only costs a rerun; listing too little lets a
-stale pass hide a regression, so when in doubt, add the path. --check fails if
-the workflow's pull_request path filter misses any input, or if its "!"
-patterns differ from EXCLUDE, because a PR that changes only that path would
-then never run the suite.
+Each fingerprint hashes the Git tree entries for its suite's inputs. When in
+doubt, include the path. A missing input can hide a regression. --check fails
+if the workflow's pull_request path filter misses any input or its "!" patterns
+differ from EXCLUDE.
 """
 from __future__ import annotations
 
@@ -21,21 +18,27 @@ import subprocess
 import sys
 from pathlib import Path
 
-# CI itself: changing how a suite runs must run it again.
+# Gradle configures the demo project even when assembling only the library.
+# Its publishing plugin also copies the root licenses into Android resources.
 COMMON = [
+    'LICENSE',
+    'NOTICE',
+    'examples/native/consent-demo/android/build.gradle.kts',
+    'packages/android',
+    'packages/native-protocol',
     '.github/workflows/android-emulator.yml',
+    '.github/actions/android-emulator',
     '.github/actions/free-runner-disk',
     'scripts/ci-android-emulator.sh',
     'scripts/ci-android-fingerprint.py',
     'scripts/ci-android-instrument.py',
+    'scripts/ci-android-reuse.py',
     'scripts/ci-android-toolchain.sh',
 ]
 
 SUITES = {
-    # The kernel suite and the native consent demo, built by packages/android.
-    'native': [
-        'packages/android',
-        'packages/native-protocol',
+    'kernel': [],
+    'demo': [
         'examples/native',
         'scripts/vendor_capture.py',
     ],
@@ -54,8 +57,6 @@ SUITES = {
         'packages/sdk/translations',
         'packages/sdk/ui',
         'packages/react-native',
-        'packages/android',
-        'packages/native-protocol',
         'packages/policies',
         'packages/cli/vendor/c15t-mobile',
         'packages/cli/src/native/mobile',
@@ -90,6 +91,14 @@ SUITES = {
         'pnpm-workspace.yaml',
         'turbo.json',
     ],
+}
+
+# The kernel APK uses inth-android and inth-core. Only the demo needs the
+# Compose UI, and only the kernel needs the library's instrumentation tests.
+# Keep all Gradle inputs in both fingerprints and all Android sources in Expo.
+EXCLUDED_PREFIXES = {
+    'kernel': ('packages/android/inth-consent-ui/src/',),
+    'demo': ('packages/android/inth-android/src/androidTest/',),
 }
 
 # Files under an input path that no Android build reads: the iOS sources that
@@ -137,15 +146,20 @@ def excluded(path: str) -> bool:
     return any(pattern.match(path) for pattern in EXCLUDED)
 
 
-def fingerprint(paths: list[str]) -> str:
-    """Hash the requested paths and git's entry for each input file at HEAD."""
-    wanted = sorted(set(paths + COMMON))
-    listing = subprocess.run(['git', 'ls-tree', '-r', 'HEAD', '--', *wanted],
-                             capture_output=True, text=True, check=True).stdout
-    entries = [line for line in listing.splitlines() if not excluded(line.split('\t', 1)[1])]
+def fingerprint(suite: str, ref: str = 'HEAD') -> str:
+    """Hash the suite's inputs at HEAD or replay a historical tree."""
+    wanted = sorted(SUITES[suite] + COMMON)
+    omit = EXCLUDED_PREFIXES.get(suite, ())
+    listing = subprocess.run(['git', 'ls-tree', '-rz', '--end-of-options', ref, '--', *wanted],
+                             capture_output=True, check=True).stdout
     digest = hashlib.sha256()
-    digest.update('\n'.join(wanted + EXCLUDE).encode())
-    digest.update('\n'.join(entries).encode())
+    digest.update('\0'.join([suite, *wanted, *EXCLUDE, *omit]).encode())
+    for entry in listing.split(b'\0'):
+        if not entry:
+            continue
+        path = entry.split(b'\t', 1)[1].decode(errors='surrogateescape')
+        if not path.startswith(omit) and not excluded(path):
+            digest.update(b'\0' + entry)
     return digest.hexdigest()
 
 
@@ -181,8 +195,8 @@ def main() -> None:
                              + ', '.join(f'!{pattern}' for pattern in EXCLUDE))
         print('The pull_request paths filter covers every suite input.')
         return
-    for suite, paths in SUITES.items():
-        print(f'{suite}={fingerprint(paths)}')
+    for suite in SUITES:
+        print(f'{suite}={fingerprint(suite)}')
 
 
 if __name__ == '__main__':
