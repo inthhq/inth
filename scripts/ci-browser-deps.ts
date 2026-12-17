@@ -27,6 +27,14 @@ interface BrowserDependencies {
 	installations: Map<string, string>;
 }
 
+// Apt checks the installed packages when it resolves the local archives.
+// Hashing the full dpkg database invalidates every shard after unrelated updates.
+export const browserDependencyImage = (root = '/') =>
+	createHash('sha256')
+		.update(process.arch)
+		.update(readFileSync(join(root, 'etc/os-release')))
+		.digest('hex');
+
 // The image can change independently of the lockfile. Check the restored
 // archives and their target before passing any local file to apt.
 const fingerprint = (
@@ -100,6 +108,7 @@ export const installCachedDependencies = async (
 					'install',
 					'-y',
 					'--no-remove',
+					'--allow-downgrades=false',
 					'--no-install-recommends',
 					'-o',
 					'Dir::Etc::sourceparts=',
@@ -137,11 +146,7 @@ if (import.meta.main) {
 	} else {
 		const dependencies = {
 			directory: resolve('build/ci-playwright-deps'),
-			image: createHash('sha256')
-				.update(process.arch)
-				.update(readFileSync('/etc/os-release'))
-				.update(readFileSync('/var/lib/dpkg/status'))
-				.digest('hex'),
+			image: browserDependencyImage(),
 			installations: browserInstallations(),
 		};
 		if (download) {
