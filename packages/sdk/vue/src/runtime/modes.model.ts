@@ -29,7 +29,7 @@ import type {
 
 import type { ConsentTesting, TestingContractContext } from '../testing';
 import { VITE_PROJECT_URL_ENV } from './env-names.model';
-import { withInitialInit } from './session-first-paint.model';
+import { withInitialInit } from './first-paint-snapshot.model';
 
 /** Options for {@link manifest}. */
 export interface ManifestModeOptions {

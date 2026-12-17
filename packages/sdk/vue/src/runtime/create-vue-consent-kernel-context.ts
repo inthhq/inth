@@ -472,6 +472,18 @@ export const createVueConsentKernelContext =
 			}
 		});
 
+		const firstPaintFullSurface: SessionSurface | null =
+			firstPaintProjected && firstPaintInert
+				? {
+						...firstPaintProjected,
+						controller: firstPaintInert.controller,
+						host,
+						openSettings: host.openSettings,
+						parts: sessionParts,
+						session: firstPaintInert.session,
+					}
+				: null;
+
 		const sessionSurface = computed<SessionSurface | null>(() => {
 			const liveSession = sessionRef.value;
 			const liveState = controllerState.value;
@@ -490,17 +502,7 @@ export const createVueConsentKernelContext =
 					session: liveSession,
 				};
 			}
-			if (firstPaintProjected && firstPaintInert) {
-				return {
-					...firstPaintProjected,
-					controller: firstPaintInert.controller,
-					host,
-					openSettings: host.openSettings,
-					parts: sessionParts,
-					session: firstPaintInert.session,
-				};
-			}
-			return null;
+			return firstPaintFullSurface;
 		});
 
 		const unsubscribe = kernel.subscribe((next) => {
@@ -608,6 +610,7 @@ export const createVueConsentKernelContext =
 				owned?.dispose();
 			},
 			experimentDefinition: owned ? owned.experiment : config.experiment,
+			firstPaintSurface: firstPaintFullSurface,
 			get iab() {
 				return iab.value;
 			},

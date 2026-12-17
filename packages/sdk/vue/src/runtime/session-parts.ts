@@ -23,10 +23,7 @@ import {
 	panelVendorSheet,
 	pressPanelRight,
 } from '@inth/sdk/ui/utils/envelope-primitives';
-import {
-	SESSION_CLASSES,
-	SESSION_CSS,
-} from '@inth/sdk/ui/utils/envelope-styles';
+import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	CarrierId,
 	SurfaceControl,
@@ -416,50 +413,7 @@ export const sessionLinks = function sessionLinks(
 	return stale ? h(Fragment, [stale, box]) : box;
 };
 
-const SESSION_STYLE_ID = 'inth-session-css';
-const sessionStyleUsers = new Map<HTMLElement, number>();
-
-/**
- * Mounts the shared session CSS (`.inth-equal-weight`, `.inth-opt-out-icon`)
- * into `document.head` with reference counting, and returns a cleanup handle.
- *
- * @internal
- */
-export const mountSessionStyle = function mountSessionStyle(
-	nonce?: string
-): () => void {
-	if (typeof document === 'undefined') {
-		return () => undefined;
-	}
-	const existing = document.getElementById(SESSION_STYLE_ID);
-	const style = existing ?? document.createElement('style');
-	style.id = SESSION_STYLE_ID;
-	if (nonce) {
-		style.setAttribute('nonce', nonce);
-	}
-	style.textContent = SESSION_CSS;
-	if (existing && !sessionStyleUsers.has(existing)) {
-		return () => undefined;
-	}
-	if (!existing) {
-		document.head.append(style);
-	}
-	sessionStyleUsers.set(style, (sessionStyleUsers.get(style) ?? 0) + 1);
-	let released = false;
-	return () => {
-		if (released) {
-			return;
-		}
-		released = true;
-		const users = (sessionStyleUsers.get(style) ?? 1) - 1;
-		if (users > 0) {
-			sessionStyleUsers.set(style, users);
-			return;
-		}
-		sessionStyleUsers.delete(style);
-		style.remove();
-	};
-};
+export { mountSessionStyle } from './session-style';
 
 export const sessionLegalLinks = function sessionLegalLinks(
 	surface: SessionSurface,

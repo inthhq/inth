@@ -33,8 +33,8 @@ import {
 	createSessionTestingTransport,
 	territoryOf,
 } from '@inth/sdk/testing';
-import { toNuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
-import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
+import { toNuxtFirstPaint } from '@inth/vue/runtime/first-paint-snapshot.model.js';
+import type { NuxtFirstPaint } from '@inth/vue/runtime/first-paint-snapshot.model.js';
 import type { RuntimeConsentConfig } from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
 
 import snapshot from '#@inth/sdk/server-manifest-snapshot';

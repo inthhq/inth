@@ -34,13 +34,9 @@ import {
 	toVueActiveUI,
 } from '@inth/vue/runtime/display-data.model.js';
 import type { VueConsentDisplayData } from '@inth/vue/runtime/display-data.model.js';
+import { applyFirstPaintToSnapshot } from '@inth/vue/runtime/first-paint-snapshot.model.js';
+import type { NuxtFirstPaint } from '@inth/vue/runtime/first-paint-snapshot.model.js';
 import { supersedePendingIABSave } from '@inth/vue/runtime/save-session-iab.js';
-import {
-	applyFirstPaintToSnapshot,
-	createFirstPaintSurface,
-} from '@inth/vue/runtime/session-first-paint.model.js';
-import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
-import { sessionParts } from '@inth/vue/runtime/session-parts.js';
 import type {
 	SessionSurface,
 	VueConsentSession,
@@ -54,6 +50,7 @@ import type { RegisteredScripts } from '@inth/vue/runtime/with-registered-script
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
 
+import { createDeferredFirstPaintStub } from './first-paint-surface-stub';
 import { scheduleDeferredEngine } from './schedule-deferred-engine';
 
 /** Builds the engine's context once its chunk has loaded. @internal */
@@ -199,11 +196,6 @@ export const createDeferredContext = function createDeferredContext(
 			activeUI.value = 'dialog';
 		},
 	};
-	const {
-		controller: inertController,
-		session: inertSession,
-		state: projected,
-	} = createFirstPaintSurface(options.firstPaint, initialSnapshot);
 	// A right pressed on the first paint records nothing there: it starts
 	// the engine and waits for its surface, which presses it once it has an
 	// envelope (or holds it, while it still shows its own first paint).
@@ -217,14 +209,13 @@ export const createDeferredContext = function createDeferredContext(
 		() => engineRef.value?.sessionSurface.value,
 		(surface) => heldRights.replay(surface)
 	);
-	const firstPaintSurface: SessionSurface = {
-		...heldRights.holdOn(projected),
-		controller: inertController,
+	const firstPaintSurface = createDeferredFirstPaintStub({
+		firstPaint: options.firstPaint,
+		heldRights,
 		host,
-		openSettings: host.openSettings,
-		parts: sessionParts,
-		session: inertSession,
-	};
+		initialSnapshot,
+		onWake: () => requestEngine(),
+	});
 
 	const sessionSurface = computed<SessionSurface | null>(() => {
 		if (engineRef.value) {
@@ -269,7 +260,9 @@ export const createDeferredContext = function createDeferredContext(
 	);
 	const viewStoredConsent = computed(() => viewSnapshot.value.explicitChoice);
 	const viewSessionSurface = computed<SessionSurface | null>(() =>
-		released.value ? sessionSurface.value : firstPaintSurface
+		released.value
+			? sessionSurface.value
+			: (engineRef.value?.firstPaintSurface ?? firstPaintSurface)
 	);
 
 	const context: VueConsentKernelContext = {
@@ -286,7 +279,6 @@ export const createDeferredContext = function createDeferredContext(
 			active = false;
 			stopSchedule?.();
 			stopHandingRights();
-			inertController.dispose();
 			handle.dispose();
 			engine?.dispose();
 		},

@@ -4,13 +4,13 @@ import {
 	setupColorScheme,
 } from '@inth/sdk/ui/utils/color-scheme';
 import { loadConsentBanner } from '@inth/vue/runtime/components/lazy-prompt.js';
+import type { NuxtFirstPaint } from '@inth/vue/runtime/first-paint-snapshot.model.js';
 import {
 	INIT_HEADER_NAMES,
 	pickAllowedInitHeaders,
 } from '@inth/vue/runtime/init-headers.model.js';
 import { provideVueConsentContext } from '@inth/vue/runtime/provide-vue-consent-context.js';
-import type { NuxtFirstPaint } from '@inth/vue/runtime/session-first-paint.model.js';
-import { mountSessionStyle } from '@inth/vue/runtime/session-parts.js';
+import { mountSessionStyle } from '@inth/vue/runtime/session-style.js';
 import { TOKENS_STYLE_ID } from '@inth/vue/runtime/tokens-style-id.js';
 import { consentConfigKey } from '@inth/vue/runtime/utils/consent-symbols.model.js';
 import type {
@@ -410,7 +410,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 			(appearance) => {
 				void renderPolicyAppearance(appearance);
 			},
-			{ immediate: true }
+			{ immediate: !nuxtApp.payload.serverRendered }
 		);
 	}
 	nuxtApp.vueApp.onUnmount(() => {
