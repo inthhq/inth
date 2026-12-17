@@ -632,7 +632,6 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 				filePath:
 					component.specifier ??
 					resolver.resolve(`./runtime/components/${component.file}.vue`),
-				global: true,
 				name: component.name,
 			});
 		}

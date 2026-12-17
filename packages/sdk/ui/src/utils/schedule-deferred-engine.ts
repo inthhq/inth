@@ -45,7 +45,49 @@ export interface ScheduleDeferredEngineOptions {
 	readonly listenServerStartFailed?: boolean;
 	/** Whether the page should wake immediately (e.g. failed server start). */
 	readonly wakeImmediately?: boolean;
+	/**
+	 * When `true`, yield one paint frame (`requestAnimationFrame` + macrotask)
+	 * after priority images finish loading before invoking `start`, so Chrome
+	 * paints the decoded LCP image before dynamic-import preload loops run.
+	 * User interaction still wakes `start` immediately.
+	 */
+	readonly afterPaint?: boolean;
 }
+
+const AFTER_PAINT_FALLBACK_MS = 100;
+
+const scheduleAfterPaint = (run: () => void): (() => void) => {
+	if (
+		typeof requestAnimationFrame !== 'function' ||
+		(typeof document !== 'undefined' && document.visibilityState === 'hidden')
+	) {
+		const timer = setTimeout(run, 0);
+		return () => clearTimeout(timer);
+	}
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let fallback: ReturnType<typeof setTimeout> | undefined;
+	const frame = requestAnimationFrame(() => {
+		if (fallback !== undefined) {
+			clearTimeout(fallback);
+			fallback = undefined;
+		}
+		timer = setTimeout(run, 0);
+	});
+	fallback = setTimeout(() => {
+		cancelAnimationFrame(frame);
+		fallback = undefined;
+		run();
+	}, AFTER_PAINT_FALLBACK_MS);
+	return () => {
+		cancelAnimationFrame(frame);
+		if (fallback !== undefined) {
+			clearTimeout(fallback);
+		}
+		if (timer !== undefined) {
+			clearTimeout(timer);
+		}
+	};
+};
 
 /**
  * Calls `start` once when the first wake condition fires: priority images
@@ -58,6 +100,7 @@ export const scheduleDeferredEngine = function scheduleDeferredEngine(
 	options: ScheduleDeferredEngineOptions = {}
 ): () => void {
 	const {
+		afterPaint = false,
 		ignoreBannerInput = false,
 		listenServerStartFailed = false,
 		onBannerPointerDown,
@@ -156,7 +199,18 @@ export const scheduleDeferredEngine = function scheduleDeferredEngine(
 		true
 	);
 
-	cleanups.push(afterPriorityImages(fire, { timeoutMs: ENGINE_TIMEOUT_MS }));
+	cleanups.push(
+		afterPriorityImages(
+			afterPaint
+				? () => {
+						if (!done) {
+							cleanups.push(scheduleAfterPaint(fire));
+						}
+					}
+				: fire,
+			{ timeoutMs: ENGINE_TIMEOUT_MS }
+		)
+	);
 	return dispose;
 };
 

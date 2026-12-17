@@ -13,7 +13,13 @@
  * @internal
  */
 
-import type { ConsentSnapshot, KernelIABState } from '@inth/sdk/engine';
+import { contractTwoHas } from '@inth/sdk/engine';
+import type {
+	ConsentSnapshot,
+	HasTarget,
+	KernelIABState,
+	LegacyCondition,
+} from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
 import { pendingBootSnapshot } from '@inth/sdk/runtime/deferred-boot';
@@ -24,7 +30,6 @@ import {
 import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
-import { isRunnableNow } from '@inth/sdk/surface-actions/plain-scripts';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import { createHeldRightPresses } from '@inth/sdk/ui/utils/held-right-presses';
 import {
@@ -34,9 +39,8 @@ import {
 	toVueActiveUI,
 } from '@inth/vue/runtime/display-data.model.js';
 import type { VueConsentDisplayData } from '@inth/vue/runtime/display-data.model.js';
-import { applyFirstPaintToSnapshot } from '@inth/vue/runtime/first-paint-snapshot.model.js';
+import { applyDeferredFirstPaintToSnapshot } from '@inth/vue/runtime/first-paint-snapshot.model.js';
 import type { NuxtFirstPaint } from '@inth/vue/runtime/first-paint-snapshot.model.js';
-import { supersedePendingIABSave } from '@inth/vue/runtime/save-session-iab.js';
 import type {
 	SessionSurface,
 	VueConsentSession,
@@ -89,7 +93,7 @@ export const createDeferredContext = function createDeferredContext(
 				? { ...options.firstPaint.overrides, ...options.config().overrides }
 				: undefined,
 	});
-	const initialSnapshot = applyFirstPaintToSnapshot(
+	const initialSnapshot = applyDeferredFirstPaintToSnapshot(
 		baseBoot,
 		options.firstPaint
 	);
@@ -206,7 +210,12 @@ export const createDeferredContext = function createDeferredContext(
 	const activeUI = computed<ConsentActiveUI>({
 		get: () => toVueActiveUI(snapshot.value.activeUI),
 		set: (value) => {
-			supersedePendingIABSave(handle.kernel);
+			if (engine) {
+				engine.activeUI.value = value;
+				if (handle.attached()) {
+					return;
+				}
+			}
 			showConsentSurface(handle.kernel, toKernelActiveUI(value));
 		},
 	});
@@ -348,7 +357,12 @@ export const createDeferredContext = function createDeferredContext(
 				if (
 					own.some(
 						(script) =>
-							script.alwaysLoad === true || isRunnableNow(script, current)
+							script.alwaysLoad === true ||
+							(script.category !== undefined &&
+								contractTwoHas(
+									current,
+									script.category as HasTarget | LegacyCondition
+								))
 					)
 				) {
 					requestEngine();
