@@ -29,8 +29,8 @@ import type { Ref } from 'vue';
 
 import type { ConsentConfig } from './config';
 import type { VueConsentDisplayData } from './display-data.model';
+import type { NuxtFirstPaint } from './first-paint-snapshot.model';
 import type { VueConsentMode } from './modes.model';
-import type { NuxtFirstPaint } from './session-first-paint.model';
 import type { SessionSurface, VueConsentSession } from './session-surface';
 import type { RegisteredScripts } from './with-registered-scripts';
 
@@ -149,6 +149,14 @@ export interface VueConsentKernelContext {
 	 * @internal
 	 */
 	bannerView?: ConsentBannerView;
+	/**
+	 * The engine context's full first-paint `SessionSurface`, when constructed
+	 * from `firstPaint`. Reused by Nuxt's deferred banner view during hydration
+	 * so the initial client bundle avoids projecting the full banner up front.
+	 *
+	 * @internal
+	 */
+	readonly firstPaintSurface?: SessionSurface | null;
 }
 
 /**
