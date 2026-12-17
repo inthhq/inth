@@ -60,6 +60,13 @@ const staticPartsPlugin = () =>
 		}
 	});
 
+// The parallel compilers evict each other's writes in Rspack's shared cache.
+// CI reuses the finished build through Turbo. Only local rebuilds reuse Rspack.
+const buildCache = (name: string) =>
+	process.env.CI === 'true' || process.env.CI === '1'
+		? false
+		: { cacheDirectory: `node_modules/.cache/rspack/${name}` };
+
 const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 	const source: {
 		define?: Record<string, string>;
@@ -80,6 +87,7 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 				jsOptions: { minimizerOptions: { module: false } },
 			},
 		},
+		performance: { buildCache: buildCache(name) },
 		source,
 		syntax: 'es2020' as const,
 		tools: {
@@ -122,6 +130,7 @@ export default defineConfig({
 				distPath: './dist-types',
 			},
 			format: 'esm',
+			performance: { buildCache: buildCache('esm') },
 			source: {
 				entry: {
 					devtools: './src/devtools.ts',
