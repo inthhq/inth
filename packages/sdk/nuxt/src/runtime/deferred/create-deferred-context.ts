@@ -112,6 +112,41 @@ export const createDeferredContext = function createDeferredContext(
 	let stopSchedule: (() => void) | undefined;
 
 	const handovers = new Map<symbol, RegisteredScripts>();
+	let cancelPendingInit: (() => void) | undefined;
+	const startAndWaitForInit = (
+		context: VueConsentKernelContext
+	): Promise<void> => {
+		if (options.config().enabled === false) {
+			context.start();
+			return Promise.resolve();
+		}
+		return new Promise<void>((resolve) => {
+			let settled = false;
+			let offApplied: () => void = () => undefined;
+			let offError: () => void = () => undefined;
+			const finish = () => {
+				if (settled) {
+					return;
+				}
+				settled = true;
+				cancelPendingInit = undefined;
+				offApplied();
+				offError();
+				resolve();
+			};
+			offApplied = context.kernel.events.on('init:applied', finish);
+			offError = context.kernel.events.on('command:error', (event) => {
+				if (event.command === 'init') {
+					finish();
+				}
+			});
+			cancelPendingInit = finish;
+			context.start();
+			if (context.kernel.getSnapshot().resolution.status !== 'unconfigured') {
+				finish();
+			}
+		});
+	};
 	const buildEngine = async (): Promise<
 		VueConsentKernelContext | undefined
 	> => {
@@ -129,8 +164,7 @@ export const createDeferredContext = function createDeferredContext(
 			handovers.set(token, context.registerScripts(scripts));
 		}
 		if (mounted) {
-			context.start();
-			await context.kernel.commands.init();
+			await startAndWaitForInit(context);
 			if (!active) {
 				context.dispose();
 				return undefined;
@@ -277,6 +311,7 @@ export const createDeferredContext = function createDeferredContext(
 		},
 		dispose() {
 			active = false;
+			cancelPendingInit?.();
 			stopSchedule?.();
 			stopHandingRights();
 			handle.dispose();

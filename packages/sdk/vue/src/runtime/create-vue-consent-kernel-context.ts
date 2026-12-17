@@ -52,6 +52,7 @@ import type {
 import { createHeldRightPresses } from '@inth/sdk/ui/utils/held-right-presses';
 import { computed, shallowRef } from 'vue';
 
+import { createDeferredFirstPaintHandover } from './deferred-first-paint-handover';
 import {
 	reuseDisplayData,
 	snapshotToDisplayData,
@@ -403,10 +404,6 @@ export const createVueConsentKernelContext =
 
 		const sessionRef = shallowRef<VueConsentSession | null>(null);
 		const controllerState = shallowRef<SurfaceState | null>(null);
-		const commitControllerState = (state: SurfaceState) => {
-			controllerState.value = state;
-			heldRights.replay(state);
-		};
 		const promptPending = shallowRef(false);
 
 		const syncBannerWithKernel = () => {
@@ -433,8 +430,32 @@ export const createVueConsentKernelContext =
 				(value as { pendingOptBackIns?: unknown }).pendingOptBackIns
 			);
 
+		let active = true;
+		let attachSession: (live: unknown) => void = () => undefined;
+		const firstPaintHandover = createDeferredFirstPaintHandover({
+			firstPaintInert,
+			firstPaintProjected,
+			getActiveController: () => activeController,
+			host,
+			kernel,
+			onAttachLive: (live) => {
+				if (active) {
+					attachSession(live);
+				}
+			},
+			parts: sessionParts,
+		});
+
+		const commitControllerState = (state: SurfaceState) => {
+			controllerState.value = state;
+			heldRights.replay(state);
+			if (activeController && state.envelope) {
+				firstPaintHandover.drainOnto(activeController);
+			}
+		};
+
 		const attachSessionController = (live: unknown) => {
-			if (!isControllerSession(live) || sessionRef.value === live) {
+			if (!active || !isControllerSession(live) || sessionRef.value === live) {
 				return;
 			}
 			unsubscribeController?.();
@@ -447,6 +468,9 @@ export const createVueConsentKernelContext =
 			});
 			activeController = controller;
 			sessionRef.value = live;
+			if (kernel.getSnapshot().activeUI === 'dialog') {
+				controller.settingsOpened();
+			}
 			commitControllerState(controller.getState());
 			if (typeof document !== 'undefined') {
 				unsubscribeController = controller.subscribe(() => {
@@ -456,13 +480,18 @@ export const createVueConsentKernelContext =
 				commitControllerState(controller.getState());
 			}
 		};
+		attachSession = attachSessionController;
 
 		const existingSession = getKernelSession(kernel);
 		if (existingSession) {
 			attachSessionController(existingSession as unknown as VueConsentSession);
 		}
 		const unsubscribeSessionBridge = onKernelSession(kernel, (live) => {
-			attachSessionController(live as unknown as VueConsentSession);
+			if (firstPaintHandover.isRecording()) {
+				firstPaintHandover.holdSession(live as unknown as VueConsentSession);
+			} else {
+				attachSessionController(live as unknown as VueConsentSession);
+			}
 			const overriddenLanguage = kernel.getSnapshot().overrides.language;
 			if (
 				overriddenLanguage &&
@@ -471,18 +500,6 @@ export const createVueConsentKernelContext =
 				void live.setLanguage(overriddenLanguage);
 			}
 		});
-
-		const firstPaintFullSurface: SessionSurface | null =
-			firstPaintProjected && firstPaintInert
-				? {
-						...firstPaintProjected,
-						controller: firstPaintInert.controller,
-						host,
-						openSettings: host.openSettings,
-						parts: sessionParts,
-						session: firstPaintInert.session,
-					}
-				: null;
 
 		const sessionSurface = computed<SessionSurface | null>(() => {
 			const liveSession = sessionRef.value;
@@ -502,7 +519,7 @@ export const createVueConsentKernelContext =
 					session: liveSession,
 				};
 			}
-			return firstPaintFullSurface;
+			return firstPaintHandover.surface.value;
 		});
 
 		const unsubscribe = kernel.subscribe((next) => {
@@ -526,7 +543,6 @@ export const createVueConsentKernelContext =
 			iabGuard.check(next);
 		});
 
-		let active = true;
 		const registered = new Map<symbol, readonly Script[]>();
 		let extraLoader: ScriptLoaderHandle | null = null;
 		let extraLoading: Promise<void> | null = null;
@@ -595,6 +611,7 @@ export const createVueConsentKernelContext =
 			clearRecords: () => runtime.clearRecords(),
 			dispose() {
 				active = false;
+				firstPaintHandover.dispose();
 				unsubscribeSessionBridge();
 				unsubscribeController?.();
 				unsubscribeController = null;
@@ -610,7 +627,9 @@ export const createVueConsentKernelContext =
 				owned?.dispose();
 			},
 			experimentDefinition: owned ? owned.experiment : config.experiment,
-			firstPaintSurface: firstPaintFullSurface,
+			get firstPaintSurface() {
+				return firstPaintHandover.surface.value;
+			},
 			get iab() {
 				return iab.value;
 			},
