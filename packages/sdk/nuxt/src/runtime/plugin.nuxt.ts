@@ -1,8 +1,4 @@
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
-import {
-	buildColorSchemeScript,
-	setupColorScheme,
-} from '@inth/sdk/ui/utils/color-scheme';
 import { loadConsentBanner } from '@inth/vue/runtime/components/lazy-prompt.js';
 import type { NuxtFirstPaint } from '@inth/vue/runtime/first-paint-snapshot.model.js';
 import {
@@ -17,7 +13,6 @@ import type {
 	RuntimeConsentConfig,
 	VueConsentKernelContext,
 } from '@inth/vue/runtime/vue-consent-kernel-context.model.js';
-import { defu } from 'defu';
 import { computed, markRaw, shallowRef, toRaw, watch } from 'vue';
 
 import {
@@ -34,7 +29,6 @@ import {
 
 import { COLOR_SCHEME_SCRIPT_KEY } from './color-scheme-script-key';
 import { createDeferredContext } from './deferred/create-deferred-context';
-import type { NuxtConsentBoot } from './deferred/deferred-boot.model';
 import type { NuxtEngineInput } from './deferred/engine';
 import { isDeferredBannerModule } from './deferred/is-deferred-banner-module';
 import { isSharedNuxtRender } from './is-shared-nuxt-render';
@@ -47,6 +41,36 @@ import type { NuxtConsentModeConfig } from './nuxt-mode';
 import type { NuxtConsentRequest } from './resolve-nuxt-consent';
 
 export { withClientData } from './with-client-data';
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' &&
+	value !== null &&
+	!Array.isArray(value) &&
+	Object.getPrototypeOf(value) === Object.prototype;
+
+const mergeConfigObjects = (
+	override: unknown,
+	defaults: unknown
+): Record<string, unknown> => {
+	const base = isPlainObject(defaults) ? defaults : {};
+	const next = isPlainObject(override) ? override : {};
+	const result: Record<string, unknown> = { ...base };
+	for (const [key, value] of Object.entries(next)) {
+		if (value === undefined) {
+			continue;
+		}
+		const fallback = result[key];
+		if (Array.isArray(value) && Array.isArray(fallback)) {
+			result[key] = [...value, ...fallback];
+			continue;
+		}
+		result[key] =
+			isPlainObject(value) && isPlainObject(fallback)
+				? mergeConfigObjects(value, fallback)
+				: value;
+	}
+	return result;
+};
 
 const loadEngineChunk = () =>
 	importChunk(
@@ -162,7 +186,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 	const appConfig = useAppConfig();
 	const runtimeConfig = useRuntimeConfig();
 	const config = computed(() => {
-		const merged = defu(
+		const merged = mergeConfigObjects(
 			appConfig.inth,
 			runtimeConfig.public.inth
 		) as Partial<RuntimeConsentConfig>;
@@ -181,6 +205,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 
 	const tokensCSS = shallowRef<string>();
 	const policyAppearanceCSS = shallowRef<string>('');
+	const colorSchemeScript = shallowRef<string>('');
 	const renderTokens = async (): Promise<void> => {
 		const { generateTokensCSS } =
 			await import('@inth/vue/runtime/theme-tokens.model.js');
@@ -200,7 +225,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 	};
 	useHead(
 		computed(() => {
-			const { colorScheme, nonce } = config.value;
+			const { nonce } = config.value;
 			const styles: Record<string, string>[] = [];
 			if (tokensCSS.value !== undefined) {
 				const style: Record<string, string> = {
@@ -225,10 +250,9 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 				styles.push(style);
 			}
 			const script: { innerHTML: string; key: string; nonce?: string }[] = [];
-			const scriptSource = buildColorSchemeScript(colorScheme);
-			if (scriptSource) {
+			if (colorSchemeScript.value) {
 				const tag: (typeof script)[number] = {
-					innerHTML: scriptSource,
+					innerHTML: colorSchemeScript.value,
 					key: COLOR_SCHEME_SCRIPT_KEY,
 				};
 				if (nonce) {
@@ -240,10 +264,24 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		})
 	);
 
-	const releaseColorScheme =
-		typeof window === 'undefined'
-			? () => undefined
-			: setupColorScheme(config.value.colorScheme);
+	let active = true;
+	let releaseColorScheme: () => void = () => undefined;
+	let colorSchemeStarted = false;
+	const startColorScheme = async (): Promise<void> => {
+		if (
+			colorSchemeStarted ||
+			typeof window === 'undefined' ||
+			config.value.colorScheme === null
+		) {
+			return;
+		}
+		colorSchemeStarted = true;
+		const { setupColorScheme } =
+			await import('@inth/sdk/ui/utils/color-scheme');
+		if (active) {
+			releaseColorScheme = setupColorScheme(config.value.colorScheme);
+		}
+	};
 
 	const sharedRender = useNuxtState('inth:shared-render', () =>
 		isSharedNuxtRender({
@@ -268,10 +306,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		'inth:first-paint',
 		() => undefined
 	);
-	const boot = useNuxtState<NuxtConsentBoot | undefined>(
-		'inth:boot',
-		() => undefined
-	);
+	const boot = useNuxtState<boolean>('inth:boot', () => false);
 
 	const request: NuxtConsentRequest | undefined =
 		SERVER_BUILD !== false && onServer && resolvesThisRequest
@@ -331,6 +366,12 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		await Promise.all([
 			renderTokens(),
 			renderPolicyAppearance(firstPaint?.init.policy.presentation.appearance),
+			(async () => {
+				const { buildColorSchemeScript } =
+					await import('@inth/sdk/ui/utils/color-scheme');
+				colorSchemeScript.value =
+					buildColorSchemeScript(config.value.colorScheme) ?? '';
+			})(),
 		]);
 		const { createNuxtEngineContext } = await import('./deferred/engine');
 		context = await createNuxtEngineContext(engineInput());
@@ -341,11 +382,11 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 			firstPaint &&
 			canDeferSessionEngine(firstPaint, config.value)
 		) {
-			boot.value = markRaw({ firstPaint });
+			boot.value = true;
 		}
 		markEnginePreload(
 			nuxtApp as unknown as Parameters<typeof markEnginePreload>[0],
-			Boolean(boot.value),
+			boot.value,
 			DEFERRED_ENGINE_MANIFEST_KEY
 		);
 		const event = (nuxtApp.ssrContext as NuxtSSRModules | undefined)?.event;
@@ -361,14 +402,14 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		}
 	} else {
 		if (!nuxtApp.payload.serverRendered) {
-			await renderTokens();
+			await Promise.all([renderTokens(), startColorScheme()]);
 		}
-		const bootState = boot.value ? toRaw(boot.value) : undefined;
-		if (bootState && nuxtApp.payload.serverRendered) {
+		if (boot.value && firstPaint && nuxtApp.payload.serverRendered) {
 			context = createDeferredContext({
 				config: () => config.value as RuntimeConsentConfig,
-				firstPaint: toRaw(bootState.firstPaint),
+				firstPaint,
 				loadEngine: async () => {
+					void startColorScheme();
 					const [createNuxtEngineContext] = await Promise.all([
 						loadEngineChunk(),
 						loadConsentBanner(),
@@ -390,15 +431,24 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		}
 	};
 
+	const deferred = Boolean(
+		boot.value && firstPaint && nuxtApp.payload.serverRendered
+	);
 	if (typeof window !== 'undefined') {
 		if (nuxtApp.payload.serverRendered || !serverResolves) {
 			nuxtApp.hook('app:mounted', () => {
 				context.start();
 				ensureSessionStyle();
+				if (!deferred) {
+					void startColorScheme();
+				}
 			});
 		} else {
 			context.start();
-			nuxtApp.hook('app:mounted', () => ensureSessionStyle());
+			nuxtApp.hook('app:mounted', () => {
+				ensureSessionStyle();
+				void startColorScheme();
+			});
 		}
 		watch(config, (next) => {
 			context.update(next as RuntimeConsentConfig);
@@ -414,6 +464,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		);
 	}
 	nuxtApp.vueApp.onUnmount(() => {
+		active = false;
 		removeSessionStyle?.();
 		removeSessionStyle = undefined;
 		context.dispose();

@@ -14,6 +14,7 @@ import type {
 	LegacyCondition,
 } from '@inth/sdk/engine';
 import type { V3InitOutput } from '@inth/sdk/schema/v3';
+import { toClientPolicy } from '@inth/sdk/session';
 import {
 	createSurfaceController,
 	projectFirstPaint,
@@ -25,14 +26,33 @@ import type {
 } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceEnvelope } from '@inth/sdk/ui/utils/envelope-surface';
 
+import { applyDeferredFirstPaintToSnapshot } from './first-paint-snapshot.model';
 import type { NuxtFirstPaint } from './first-paint-snapshot.model';
 
 export {
-	applyFirstPaintToSnapshot,
+	applyDeferredFirstPaintToSnapshot,
 	toNuxtFirstPaint,
 	withInitialInit,
 } from './first-paint-snapshot.model';
 export type { NuxtFirstPaint } from './first-paint-snapshot.model';
+
+/**
+ * Seeds a session kernel's initial snapshot with the full server first-paint
+ * `ClientPolicy`, gates, wording, experiment, and first layer. Loaded on SSR
+ * and inside the deferred engine chunk.
+ *
+ * @internal
+ */
+export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
+	base: ConsentSnapshot,
+	paint: NuxtFirstPaint
+): ConsentSnapshot {
+	return applyDeferredFirstPaintToSnapshot(
+		base,
+		paint,
+		toClientPolicy(paint.init)
+	);
+};
 
 const firstPaintView = function firstPaintView(
 	init: V3InitOutput

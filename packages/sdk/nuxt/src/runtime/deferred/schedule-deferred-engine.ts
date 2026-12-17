@@ -19,6 +19,7 @@ export const scheduleDeferredEngine = function scheduleDeferredEngine(
 	onTap: () => void
 ): () => void {
 	return scheduleDeferredEngineBase(start, {
+		afterPaint: true,
 		ignoreBannerInput: true,
 		onTap,
 	});

@@ -224,11 +224,11 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 			resolveFirstPaint(options),
 			budgetMs
 		);
-		const basePayload = firstPaintPayload(paint);
+		const { surface, ...compactPayload } = firstPaintPayload(paint);
 		const serverInit = serverInitOf(paint);
 		const payload = serverInit
-			? { ...basePayload, init: serverInit }
-			: basePayload;
+			? { ...compactPayload, init: serverInit }
+			: { ...compactPayload, surface };
 		return toNuxtFirstPaint(paint, payload, now, requestOverrides);
 	} catch {
 		return undefined;

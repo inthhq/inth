@@ -33,6 +33,7 @@ import { onDemandRuntimeModules } from '@inth/sdk/runtime/on-demand';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
+import type { FirstPaintPayload } from '@inth/sdk/server';
 import {
 	acceptedSessionExperiment,
 	assertRemovedOptionsAbsent,
@@ -279,7 +280,16 @@ export const createVueConsentKernelContext =
 					// A definition the session refuses would throw at `app.use`.
 					experiment: acceptedSessionExperiment(config.experiment, '@inth/vue'),
 					experimentalScriptRegistry: config.experimentalScriptRegistry,
-					firstPaint: options.firstPaint?.payload,
+					firstPaint: options.firstPaint
+						? {
+								...options.firstPaint.payload,
+								surface:
+									options.firstPaint.payload.surface ??
+									({
+										envelope: options.firstPaint.envelope,
+									} as unknown as FirstPaintPayload['surface']),
+							}
+						: undefined,
 					gpp: config.gpp,
 					i18n: (config as { i18n?: ConsentRuntimeOptions['i18n'] }).i18n,
 					iab: config.iab,
