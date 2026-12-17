@@ -1,6 +1,6 @@
 ---
 packages:
-  "group:inth": minor
+  "group:inth": patch
 ---
 
 ### Get setup instructions for a Go server
