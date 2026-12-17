@@ -20,9 +20,9 @@ import {
 import {
 	addComponent,
 	addImports,
+	addNitroPlugin,
 	addPlugin,
 	addServerHandler,
-	addServerPlugin,
 	addTemplate,
 	addTypeTemplate,
 	addVitePlugin,
@@ -106,11 +106,34 @@ const isNuxtDevToolsEnabled = (nuxt: Nuxt): boolean => {
 	return typeof devtools === 'boolean' ? devtools : devtools?.enabled !== false;
 };
 
+/**
+ * A server file and the Nitro v2 one beside it. Nuxt runs `nuxt` (written
+ * for `nuxt/server`) on Nitro v3 and other server builders, and `nitro2` on
+ * Nuxt 3 and 4.
+ */
+const serverVariants = (
+	resolve: (path: string) => string,
+	name: string,
+	suffix = ''
+): { nitro2: string; nuxt: string } => ({
+	nitro2: resolve(`./runtime/server/${name}.legacy${suffix}`),
+	nuxt: resolve(`./runtime/server/${name}${suffix}`),
+});
+
+/** The same pair for a Nitro plugin, which has no `nuxt/server` form. */
+const pluginVariants = (
+	resolve: (path: string) => string,
+	name: string
+): { nitro2: string; nitro3: string } => {
+	const { nitro2, nuxt } = serverVariants(resolve, name, '.nuxt');
+	return { nitro2, nitro3: nuxt };
+};
+
 const addDevToolsTab = (
 	nuxt: Nuxt,
 	resolve: (path: string) => string
 ): void => {
-	const handler = resolve('./runtime/server/devtools.get');
+	const handler = serverVariants(resolve, 'devtools', '.get');
 	addServerHandler({ handler, method: 'get', route: DEVTOOLS_PAGE_ROUTE });
 	addServerHandler({ handler, method: 'get', route: DEVTOOLS_ICON_ROUTE });
 	addPlugin(
@@ -444,6 +467,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 			options.colorScheme = null;
 		}
 		const resolver = createResolver(import.meta.url);
+		const resolve = (path: string): string => resolver.resolve(path);
 
 		const mode = assertValidMode(
 			options.mode,
@@ -502,7 +526,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 
 		if (routePrefix !== undefined) {
 			addServerHandler({
-				handler: resolver.resolve('./runtime/server/consent-route'),
+				handler: serverVariants(resolve, 'consent-route'),
 				route: `${routePrefix}/**`,
 			});
 		}
@@ -560,21 +584,17 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 		addPlugin(resolver.resolve('./runtime/plugin.nuxt'));
 		nuxt.options.nitro.virtual['#@inth/sdk/build-options'] = () =>
 			`export default ${JSON.stringify(built)};\n`;
-		addServerPlugin(resolver.resolve('./runtime/server/build-options.nuxt'));
+		addNitroPlugin(pluginVariants(resolve, 'build-options'));
 
 		let bannerFiles: string[] = [];
 		nuxt.options.nitro.virtual['#inth/banner-preload-files'] = () =>
 			`export default ${JSON.stringify(bannerFiles)};\n`;
-		addServerPlugin(
-			resolver.resolve('./runtime/server/banner-preload-priority.nuxt')
-		);
+		addNitroPlugin(pluginVariants(resolve, 'banner-preload-priority'));
 
 		const legacyEnv = legacyProjectUrlEnv(projectUrlSource);
 		nuxt.options.nitro.virtual['#inth/legacy-project-url-env'] = () =>
 			`export default ${JSON.stringify(legacyEnv)};\n`;
-		addServerPlugin(
-			resolver.resolve('./runtime/server/legacy-project-url.nuxt')
-		);
+		addNitroPlugin(pluginVariants(resolve, 'legacy-project-url'));
 
 		const styleSources: StyleSourceIndex = new Map();
 		addVitePlugin(() => collectStyleSources(styleSources), {
@@ -624,7 +644,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 		});
 
 		if (nuxt.options.dev && devtools && isNuxtDevToolsEnabled(nuxt)) {
-			addDevToolsTab(nuxt, (path) => resolver.resolve(path));
+			addDevToolsTab(nuxt, resolve);
 		}
 
 		for (const component of GLOBAL_COMPONENTS) {

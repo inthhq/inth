@@ -21,6 +21,7 @@ import {
 	useAppConfig,
 	useHead,
 	useRequestEvent,
+	useRequestFetch,
 	useRequestHeaders,
 	useRequestURL,
 	useRuntimeConfig,
@@ -312,6 +313,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		SERVER_BUILD !== false && onServer && resolvesThisRequest
 			? {
 					event: useRequestEvent(),
+					fetch: (useRequestFetch() as { native?: unknown }).native,
 					headers: useRequestHeaders(),
 					url: useRequestURL(),
 				}

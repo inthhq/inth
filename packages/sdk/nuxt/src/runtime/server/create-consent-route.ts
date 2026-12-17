@@ -1,6 +1,6 @@
 /**
- * The Nitro consent route for `manifest()` mode on the policies session:
- * one h3 handler mounted at `${routePrefix}/**` serving the schema-3 routes:
+ * The consent route for `manifest()` mode on the policies session: one
+ * handler mounted at `${routePrefix}/**` serving the schema-3 routes:
  *
  * - `GET …/v1/consent/manifest` — cached schema-3 manifest (`V3Manifest`)
  * - `GET …/v1/consent/wording` — cached wording set (`V3Wording`)
@@ -8,6 +8,10 @@
  *   relayed to the upstream backend
  * - `POST …/v1/consent/state`, `…/v1/consent/commands`, `…/v1/consent/impressions`
  *   — forwarded to the upstream backend
+ *
+ * It takes a web `Request` and answers with a web `Response`, and imports no
+ * server runtime, so `./consent-route` (`nuxt/server`) and
+ * `./consent-route.legacy` (Nitro v2) both run it.
  */
 import { COUNTRY_HEADERS, REGION_HEADERS } from '@inth/sdk/schema/types';
 import {
@@ -20,44 +24,42 @@ import {
 	INTH_VERSION_HEADER,
 	inthVersionHeaders,
 	sdkHeaders,
-	readWaitUntil,
 } from '@inth/sdk/server';
 import type { ManifestFetch } from '@inth/sdk/server';
 import { TEST_CONTEXT_HEADER, trimTrailingSlash } from '@inth/sdk/session';
 import type { ConsentConfig } from '@inth/vue';
-import { defineEventHandler, sendWebResponse, toWebRequest } from 'h3';
-import type { EventHandlerRequest, H3Event } from 'h3';
 
 import { readNuxtMode, readNuxtRoutePrefix } from '../nuxt-mode';
 import type { NuxtConsentModeConfig } from '../nuxt-mode';
 
 interface NitroRuntimeConfig {
+	app?: { baseURL?: string };
 	inth?: Record<string, unknown>;
 	public?: {
 		inth?: Record<string, unknown>;
 	};
 }
 
-type RuntimeConfigReader = (event?: H3Event<EventHandlerRequest>) => unknown;
-
 type RouteConfig = ConsentConfig & NuxtConsentModeConfig;
 
 interface RouteDependencies {
-	fetch: ManifestFetch;
+	/** The build's manifest snapshot, served without an upstream request. */
 	manifest?: V3Manifest;
-	useRuntimeConfig: RuntimeConfigReader;
-	onBackgroundRevalidate?: (
-		revalidation: Promise<void>,
-		event: H3Event<EventHandlerRequest>
-	) => void;
 }
 
-export const waitUntilFromEvent = function waitUntilFromEvent(
-	revalidation: Promise<void>,
-	event: H3Event<EventHandlerRequest>
-): void {
-	readWaitUntil(event)?.(revalidation);
-};
+/** One request to the consent route. */
+export interface ConsentRouteRequest {
+	/**
+	 * Reaches the upstream backend. A `projectUrl` that starts with `/` names
+	 * a route of this app, so this must answer such a path in-process.
+	 */
+	fetch: ManifestFetch;
+	request: Request;
+	/** The server's runtime config, as `useRuntimeConfig()` returns it. */
+	runtimeConfig: unknown;
+	/** What the router matched for `**`, when the server reports it. */
+	wildcard?: unknown;
+}
 
 const trimPathSlashes = (path: string): string =>
 	path.replace(/^\/+|\/+$/gu, '');
@@ -81,12 +83,10 @@ const readConsentConfig = function readConsentConfig(
 };
 
 const readSubpath = function readSubpath(
-	event: H3Event<EventHandlerRequest>,
+	wildcard: unknown,
 	request: Request,
 	prefix: string | undefined
 ): string {
-	const wildcard = (event.context.params as Record<string, string> | undefined)
-		?._;
 	if (typeof wildcard === 'string') {
 		return trimPathSlashes(wildcard);
 	}
@@ -97,19 +97,27 @@ const readSubpath = function readSubpath(
 	return trimPathSlashes(pathname);
 };
 
+/**
+ * Whether `projectUrl` names this app's own consent route. The route is
+ * mounted under `app.baseURL`, and a `projectUrl` path can be written with or
+ * without it, so both forms count.
+ */
 const isSelfLoop = (
 	projectUrl: string,
-	prefix: string | undefined
+	prefix: string | undefined,
+	baseURL: string
 ): boolean => {
 	if (!prefix) {
 		return false;
 	}
-	const normalizedPrefix = trimTrailingSlash(prefix);
 	const normalizedTarget = trimTrailingSlash(projectUrl);
-	return (
-		normalizedTarget === normalizedPrefix ||
-		normalizedTarget.startsWith(`${normalizedPrefix}/`)
-	);
+	return [prefix, `${trimTrailingSlash(baseURL)}${prefix}`].some((route) => {
+		const normalizedRoute = trimTrailingSlash(route);
+		return (
+			normalizedTarget === normalizedRoute ||
+			normalizedTarget.startsWith(`${normalizedRoute}/`)
+		);
+	});
 };
 
 const MANIFEST_SUBPATH = trimPathSlashes(V3_ROUTES.manifest);
@@ -136,17 +144,20 @@ const isManifestFresh = (manifest: V3Manifest, now: number): boolean =>
  * and `POST` `/v1/consent/state`, `/v1/consent/commands`, `/v1/consent/impressions`
  * mounted at `${routePrefix}/**`.
  *
+ * @returns The route as a function of one request. It keeps the manifest and
+ * wording it fetched, so create it once per server.
  * @internal
  */
 export const createConsentRoute = function createConsentRoute(
-	dependencies: RouteDependencies
+	dependencies: RouteDependencies = {}
 ) {
 	const manifestCache = new Map<string, V3Manifest>();
 	const wordingCache = new Map<string, V3Wording>();
 
 	const upstreamOf = (
 		config: RouteConfig,
-		prefix: string | undefined
+		prefix: string | undefined,
+		baseURL: string
 	): { base: string | undefined; inlineManifest: V3Manifest | undefined } => {
 		const mode = readNuxtMode(config);
 		const inlineManifest =
@@ -159,7 +170,7 @@ export const createConsentRoute = function createConsentRoute(
 			(mode.type === 'hosted'
 				? (mode as { projectUrl?: string }).projectUrl
 				: undefined);
-		if (rawBase && isSelfLoop(rawBase, prefix)) {
+		if (rawBase && isSelfLoop(rawBase, prefix, baseURL)) {
 			throw new TypeError(
 				`@inth/nuxt: projectUrl ${JSON.stringify(rawBase)} points at this app's own consent route (${prefix}).`
 			);
@@ -171,6 +182,7 @@ export const createConsentRoute = function createConsentRoute(
 	};
 
 	const fetchManifest = async (
+		fetch: ManifestFetch,
 		base: string,
 		request: Request
 	): Promise<V3Manifest> => {
@@ -188,7 +200,7 @@ export const createConsentRoute = function createConsentRoute(
 		if (testContext) {
 			headers[TEST_CONTEXT_HEADER] = testContext;
 		}
-		const upstream = await dependencies.fetch(`${base}${V3_ROUTES.manifest}`, {
+		const upstream = await fetch(`${base}${V3_ROUTES.manifest}`, {
 			headers,
 			method: 'GET',
 		});
@@ -205,6 +217,7 @@ export const createConsentRoute = function createConsentRoute(
 	};
 
 	const fetchWording = async (
+		fetch: ManifestFetch,
 		base: string,
 		url: URL,
 		request: Request
@@ -224,10 +237,10 @@ export const createConsentRoute = function createConsentRoute(
 		if (testContext) {
 			headers[TEST_CONTEXT_HEADER] = testContext;
 		}
-		const upstream = await dependencies.fetch(
-			`${base}${V3_ROUTES.wording}${url.search}`,
-			{ headers, method: 'GET' }
-		);
+		const upstream = await fetch(`${base}${V3_ROUTES.wording}${url.search}`, {
+			headers,
+			method: 'GET',
+		});
 		if (!upstream.ok) {
 			throw new Error(
 				`@inth/nuxt: upstream wording returned HTTP ${upstream.status}`
@@ -241,6 +254,7 @@ export const createConsentRoute = function createConsentRoute(
 	};
 
 	const relayInit = async (
+		fetch: ManifestFetch,
 		base: string,
 		url: URL,
 		request: Request
@@ -256,10 +270,10 @@ export const createConsentRoute = function createConsentRoute(
 				headers[name] = value;
 			}
 		}
-		const upstream = await dependencies.fetch(
-			`${base}${V3_ROUTES.init}${url.search}`,
-			{ headers, method: 'GET' }
-		);
+		const upstream = await fetch(`${base}${V3_ROUTES.init}${url.search}`, {
+			headers,
+			method: 'GET',
+		});
 		const body = await upstream.text();
 		return new Response(body, {
 			headers: {
@@ -272,6 +286,7 @@ export const createConsentRoute = function createConsentRoute(
 	};
 
 	const forwardPost = async (
+		fetch: ManifestFetch,
 		base: string,
 		subpath: string,
 		request: Request
@@ -292,7 +307,7 @@ export const createConsentRoute = function createConsentRoute(
 			}
 		}
 		const body = await request.text();
-		const upstream = await dependencies.fetch(`${base}/${subpath}`, {
+		const upstream = await fetch(`${base}/${subpath}`, {
 			body,
 			headers,
 			method: 'POST',
@@ -315,10 +330,10 @@ export const createConsentRoute = function createConsentRoute(
 		);
 
 	const routeRequest = async (
+		{ fetch, request }: ConsentRouteRequest,
 		method: string,
 		subpath: string,
 		url: URL,
-		request: Request,
 		upstream: ReturnType<typeof upstreamOf>
 	): Promise<Response> => {
 		const isGet = method === 'GET' || method === 'HEAD';
@@ -329,7 +344,7 @@ export const createConsentRoute = function createConsentRoute(
 			if (!upstream.base) {
 				return missingProjectUrl();
 			}
-			const manifest = await fetchManifest(upstream.base, request);
+			const manifest = await fetchManifest(fetch, upstream.base, request);
 			return Response.json(manifest, {
 				headers: { 'cache-control': 'public, max-age=60' },
 			});
@@ -338,7 +353,7 @@ export const createConsentRoute = function createConsentRoute(
 			if (!upstream.base) {
 				return missingProjectUrl();
 			}
-			const wording = await fetchWording(upstream.base, url, request);
+			const wording = await fetchWording(fetch, upstream.base, url, request);
 			return Response.json(wording, {
 				headers: { 'cache-control': 'public, max-age=3600, immutable' },
 			});
@@ -350,31 +365,34 @@ export const createConsentRoute = function createConsentRoute(
 			if (!upstream.base) {
 				return missingProjectUrl();
 			}
-			return relayInit(upstream.base, url, request);
+			return relayInit(fetch, upstream.base, url, request);
 		}
 		if (method === 'POST' && FORWARD_POST_SUBPATHS.has(subpath)) {
 			if (!upstream.base) {
 				return missingProjectUrl();
 			}
-			return forwardPost(upstream.base, subpath, request);
+			return forwardPost(fetch, upstream.base, subpath, request);
 		}
 		return Response.json({ error: 'Not found' }, { status: 404 });
 	};
 
-	return defineEventHandler(async (event) => {
-		const config = readConsentConfig(dependencies.useRuntimeConfig(event));
+	return (input: ConsentRouteRequest): Promise<Response> => {
+		const { request } = input;
+		const config = readConsentConfig(input.runtimeConfig);
 		const prefix = readNuxtRoutePrefix(config);
-		const request = toWebRequest(event);
 		const url = new URL(request.url);
-		const subpath = readSubpath(event, request, prefix);
+		const subpath = readSubpath(input.wildcard, request, prefix);
 		const method = request.method.toUpperCase();
 
 		let upstream: ReturnType<typeof upstreamOf>;
 		try {
-			upstream = upstreamOf(config, prefix);
+			upstream = upstreamOf(
+				config,
+				prefix,
+				(input.runtimeConfig as NitroRuntimeConfig | null)?.app?.baseURL ?? '/'
+			);
 		} catch (error) {
-			return sendWebResponse(
-				event,
+			return Promise.resolve(
 				Response.json(
 					{ error: error instanceof Error ? error.message : String(error) },
 					{ status: 500 }
@@ -382,13 +400,6 @@ export const createConsentRoute = function createConsentRoute(
 			);
 		}
 
-		const response = await routeRequest(
-			method,
-			subpath,
-			url,
-			request,
-			upstream
-		);
-		return sendWebResponse(event, response);
-	});
+		return routeRequest(input, method, subpath, url, upstream);
+	};
 };

@@ -5285,7 +5285,7 @@ importers:
         specifier: workspace:*
         version: link:../vue
       '@nuxt/kit':
-        specifier: ^3.0.0 || ^4.0.0
+        specifier: ^4.6.0
         version: 4.6.0(689686a4b1dd8f353cad8feb3aef67f0)
       defu:
         specifier: 6.1.7

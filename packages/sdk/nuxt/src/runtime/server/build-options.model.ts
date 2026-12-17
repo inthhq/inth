@@ -74,6 +74,19 @@ export const readBuiltOption = function readBuiltOption(
 };
 
 /**
+ * Logs that a runtime override of `name` is ignored, and how to change it.
+ */
+export const warnBuildOption = function warnBuildOption(
+	built: BuiltOptions,
+	name: BuiltOptionName
+): void {
+	const label = name === 'routePrefix' ? name : `mode.${name}`;
+	console.warn(
+		`[@inth/vue] ${buildOptionVariable(name)} is ignored: the build fixed \`inth.${label}\` as ${JSON.stringify(readBuiltOption(built, name) ?? null)}. Set it in nuxt.config.ts and rebuild.`
+	);
+};
+
+/**
  * The fixed options a runtime config no longer matches. A change to another
  * mode field, such as `manifestUrl`, is not an override.
  *
