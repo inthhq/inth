@@ -10,7 +10,8 @@ export interface SharedRenderInput {
 	/**
 	 * `event.context` of the request being rendered, on the server only.
 	 * Nitro sets `cache` while a route cache rule renders the response it
-	 * stores, and `_nitro.routeRules` for every request.
+	 * stores, and the route rules for every request: `_nitro.routeRules` on
+	 * Nitro v2, `routeRules` on Nitro v3.
 	 */
 	eventContext?: Readonly<Record<string, unknown>>;
 }
@@ -46,7 +47,9 @@ export const isSharedNuxtRender = function isSharedNuxtRender(
 	if (isEnabled(context?.cache)) {
 		return true;
 	}
-	const rules = asRecord(asRecord(context?._nitro)?.routeRules);
+	const rules =
+		asRecord(asRecord(context?._nitro)?.routeRules) ??
+		asRecord(context?.routeRules);
 	if (!rules) {
 		return false;
 	}

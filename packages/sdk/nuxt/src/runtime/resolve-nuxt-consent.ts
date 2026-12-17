@@ -54,10 +54,16 @@ export interface NuxtConsentRequest {
 	/** `useRequestURL()`. */
 	url?: URL | string;
 	/**
-	 * `useRequestEvent()`: its `fetch` answers this app's routes in-process
-	 * (Nitro's local fetch), and its `waitUntil` keeps detached work alive.
+	 * `useRequestEvent()`: on Nitro v2 its `fetch` answers this app's routes
+	 * in-process (Nitro's local fetch), and its `waitUntil` keeps detached
+	 * work alive.
 	 */
 	event?: { fetch?: unknown; waitUntil?: unknown } | null;
+	/**
+	 * `useRequestFetch().native`: answers this app's routes in-process on
+	 * Nitro v3, whose event has no `fetch`.
+	 */
+	fetch?: unknown;
 	/** Optional verified state from `readVerifiedState()` for signed-in grants on first paint. */
 	state?: VerifiedState;
 }
@@ -74,14 +80,13 @@ const resolveRequestFetch = (
 	backendURL: string,
 	request: NuxtConsentRequest
 ): FetchLike | undefined => {
-	if (
-		backendURL.startsWith('/') &&
-		!backendURL.startsWith('//') &&
-		typeof request.event?.fetch === 'function'
-	) {
-		return request.event.fetch as FetchLike;
+	if (!backendURL.startsWith('/') || backendURL.startsWith('//')) {
+		return undefined;
 	}
-	return undefined;
+	const inProcess = [request.event?.fetch, request.fetch].find(
+		(candidate) => typeof candidate === 'function'
+	);
+	return inProcess as FetchLike | undefined;
 };
 
 const buildServerTransport = function buildServerTransport(

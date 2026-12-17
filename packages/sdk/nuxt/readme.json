@@ -10,7 +10,7 @@
 		"Static hosting with a policy bundled at build time"
 	],
 	"prerequisites": [
-		"Nuxt 3 or 4",
+		"Nuxt 3 or 4, or the Nuxt 5 alpha",
 		"Node.js 20.19 or later",
 		"An [Inth project](https://inth.com), or `testing()` for development and tests"
 	],

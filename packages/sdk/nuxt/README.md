@@ -21,7 +21,7 @@ Nuxt cookie banner and preference center for Nuxt 3 and 4, with consent-gated sc
 
 ## Prerequisites
 
-- Nuxt 3 or 4
+- Nuxt 3 or 4, or the Nuxt 5 alpha
 - Node.js 20.19 or later
 - An [Inth project](https://inth.com), or `testing()` for development and tests
 

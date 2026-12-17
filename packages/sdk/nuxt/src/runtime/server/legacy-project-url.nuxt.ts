@@ -1,26 +1,37 @@
 /**
- * Nitro plugin: applies the c15t project URL variables to each request's
- * runtime config before Nuxt renders or the consent route answers, so the
- * server render, the route and the browser (through the payload) read one
- * value. See `./apply-legacy-project-url`.
+ * Nitro v3 plugin: applies the c15t project URL variables to the server's
+ * runtime config. Nitro v2 (Nuxt 3 and 4) runs
+ * `./legacy-project-url.legacy.nuxt` instead. See
+ * `./apply-legacy-project-url`.
+ *
+ * Nitro v3 keeps one runtime config for the server, where Nitro v2 gave each
+ * request a copy, so applying the variables again on a later request changes
+ * nothing.
  */
-import { defineNitroPlugin, useRuntimeConfig } from 'nitropack/runtime';
+import { useRuntimeConfig, useServerHooks } from 'nuxt/server';
 
 import variables from '#inth/legacy-project-url-env';
 
 import { applyLegacyProjectUrl } from './apply-legacy-project-url';
 import type { LegacyProjectUrlRuntimeConfig } from './apply-legacy-project-url';
 
-export default defineNitroPlugin((nitroApp) => {
+/** Nitro's `request` hook, which `nuxt/server` does not type. */
+interface RequestHooks {
+	hook: (name: 'request', listener: () => void) => void;
+}
+
+const applyLegacyProjectUrlEnv = function applyLegacyProjectUrlEnv(): void {
 	const env = globalThis.process?.env ?? {};
 	if (!variables.some(({ legacy }) => env[legacy])) {
 		return;
 	}
-	nitroApp.hooks.hook('request', (event) => {
+	(useServerHooks() as unknown as RequestHooks).hook('request', () => {
 		applyLegacyProjectUrl(
-			useRuntimeConfig(event) as unknown as LegacyProjectUrlRuntimeConfig,
+			useRuntimeConfig() as unknown as LegacyProjectUrlRuntimeConfig,
 			env,
 			variables
 		);
 	});
-});
+};
+
+export default applyLegacyProjectUrlEnv;
