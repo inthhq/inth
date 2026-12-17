@@ -21,6 +21,7 @@ import {
 	declaredConsentCategories,
 	firstPaintPayload,
 	resolveFirstPaint,
+	serverInitOf,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
@@ -223,12 +224,12 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 			resolveFirstPaint(options),
 			budgetMs
 		);
-		return toNuxtFirstPaint(
-			paint,
-			firstPaintPayload(paint),
-			now,
-			requestOverrides
-		);
+		const basePayload = firstPaintPayload(paint);
+		const serverInit = serverInitOf(paint);
+		const payload = serverInit
+			? { ...basePayload, init: serverInit }
+			: basePayload;
+		return toNuxtFirstPaint(paint, payload, now, requestOverrides);
 	} catch {
 		return undefined;
 	}

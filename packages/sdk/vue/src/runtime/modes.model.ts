@@ -209,7 +209,10 @@ const resolveManifestContract = (
 		options.initialInit
 	);
 	return {
-		contract: makePolicies({ transport }, options.onIdentityTokenExpired),
+		contract: makePolicies(
+			{ deferOnCleanFirstPaint: true, transport },
+			options.onIdentityTokenExpired
+		),
 		projectUrl: resolvedProjectUrl,
 	};
 };
