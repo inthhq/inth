@@ -898,9 +898,13 @@ jobs:
   # passing. The release-only jobs are skipped on pull requests and pushes; on
   # a release run they are skipped only when the plan did not select them.
   # Vercel CI reports its tasks separately.
+  #
+  # It does not run on a cancelled run. A newer push cancels the run in
+  # progress, and every job in it then reports `cancelled`. Running this check
+  # there left a failure on the commit beside the newer run's result.
   result:
     name: CI result
-    if: always() && (inputs.release == true || github.event_name == 'workflow_dispatch' || github.repository != 'inthhq/inth')
+    if: ${{ !cancelled() && (inputs.release == true || github.event_name == 'workflow_dispatch' || github.repository != 'inthhq/inth') }}
     needs:
       - plan
       - release-notes

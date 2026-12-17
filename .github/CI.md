@@ -40,7 +40,7 @@ The planner still computes the SDK, React Native and Android selections. On pull
 
 **Select checks** skips the entire **Native CLI** matrix before GitHub allocates runners when a change needs no CLI work. On pull requests, `tools/ci/cli-cache-key.ts` hashes `packages/cli/**`, `npm/**`, `docs/**`, `patches/**`, `.node-version` and the CLI's lockfile dependencies. A match restores the verified `packages/cli/artifacts/*.tgz` for that platform. Pushes to `main`, releases and manual runs always build the package.
 
-**CI result** runs last, every time. It requires a successful plan with an explicit CLI decision. The native matrix must pass when selected and be skipped otherwise. Every other `ci.yml` job must pass or be skipped. The release-only jobs count as not selected on pull requests and pushes. It does not cover Vercel CI, which reports its own status on the commit.
+**CI result** runs last on every run that is not cancelled. A newer push cancels the run in progress, and that run then reports no result; the newer run reports it. It requires a successful plan with an explicit CLI decision. The native matrix must pass when selected and be skipped otherwise. Every other `ci.yml` job must pass or be skipped. The release-only jobs count as not selected on pull requests and pushes. It does not cover Vercel CI, which reports its own status on the commit.
 
 ## Runners
 
