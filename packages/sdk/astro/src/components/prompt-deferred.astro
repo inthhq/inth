@@ -47,5 +47,8 @@ interface Props extends PromptProps {
 	inlineStyles={false}
 	nonce={Astro.locals.inth?.nonce}
 >
-	<slot name="fallback" slot="fallback" />
+	<Fragment slot="fallback">
+		<slot name="fallback" />
+		<template data-inth-prompt-pending></template>
+	</Fragment>
 </ConsentBanner>

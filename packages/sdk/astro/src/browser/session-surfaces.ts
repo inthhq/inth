@@ -1815,6 +1815,39 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		}
 	};
 
+	// Astro replaces the fallback without firing another page-load event.
+	// Watch only the island's parent until the server markup arrives.
+	const waitForDeferredPrompt = (): void => {
+		const pending = document.querySelector('[data-inth-prompt-pending]');
+		if (!pending?.parentNode) {
+			return;
+		}
+		const live = [
+			ROOT_SELECTOR,
+			PAGE_STATUS_SELECTOR,
+			`[${SESSION_CSS_ATTRIBUTE}]`,
+		]
+			.filter((selector) => document.querySelector(selector))
+			.join(',');
+		const observer = new MutationObserver((records) => {
+			if (pending.isConnected) {
+				return;
+			}
+			// Settings may already be open. Keep the live controls and their
+			// announcement region instead of adding a second, stale banner.
+			for (const { addedNodes } of records) {
+				for (const node of addedNodes) {
+					if (live && node instanceof Element && node.matches(live)) {
+						node.remove();
+					}
+				}
+			}
+			refresh();
+		});
+		observer.observe(pending.parentNode, { childList: true });
+		cleanups.push(() => observer.disconnect());
+	};
+
 	// oxlint-disable-next-line complexity -- The phase follows React's prompt surface step for step.
 	const renderSurfaces = function renderSurfaces(state: SurfaceState): void {
 		const spot = document.querySelector(`[${SESSION_PROMPT_SLOT_ATTRIBUTE}]`);
@@ -1953,6 +1986,9 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 					restoreFocus({ fallbacks: RETURN_TARGETS, opener: closedOpener });
 				}
 			}
+		}
+		if (!spot) {
+			waitForDeferredPrompt();
 		}
 		wasReopened = reopened;
 	};
