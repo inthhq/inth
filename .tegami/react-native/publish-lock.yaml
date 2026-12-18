@@ -1,24 +1,14 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Identify the SDK on consent init\n\nInspect the `x-inth-sdk` request header on `GET /v1/consent/init` to see the package, version and mode. The Swift and Kotlin SDKs report `inth-swift` and `inth-kotlin`. React Native and Nitro UI report their own package names. In a browser, React Native sends `sdk` and `mode` as query parameters on cross-origin requests.\n"
-    filename: 2026-12-14-sdk-identity.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Edit individual IAB choices on Android\n\nAndroid users can now change purposes, vendors and special features in the native IAB settings screen before saving. Previously the switches were disabled even when the screen supported saving individual choices.\n"
-    filename: 2026-12-16-android-iab-controls.md
-    v: 0.0.0
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Keep Reject all available in iOS privacy settings\n\nPeople who reopen the native IAB TCF privacy settings can withdraw consent in one tap. Reject all and Accept all stay available after a previous choice, including after the app restarts.\n"
-    filename: 2026-12-16-ios-withdrawal.md
+  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Correct the AppsFlyer SDK 7 warning on Android\n\nThe warning now recommends AppsFlyer SDK 6.16 to 6.x and explains that the manual helper does not coordinate session startup for SDK 7.\n"
+    filename: 2026-12-18-android-appsflyer-warning.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-14-sdk-identity.md
-      - 2026-12-16-android-iab-controls.md
-      - 2026-12-16-ios-withdrawal.md
+      - 2026-12-18-android-appsflyer-warning.md
     id: npm:@inth/nitro-ui
     updated: true
   - changelogIds:
-      - 2026-12-14-sdk-identity.md
-      - 2026-12-16-android-iab-controls.md
-      - 2026-12-16-ios-withdrawal.md
+      - 2026-12-18-android-appsflyer-warning.md
     id: npm:@inth/react-native
     updated: true
 npm:packages:

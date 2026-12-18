@@ -1,3 +1,9 @@
+## @inth/nitro-ui@0.1.4
+
+### Correct the AppsFlyer SDK 7 warning on Android
+
+The warning now recommends AppsFlyer SDK 6.16 to 6.x and explains that the manual helper does not coordinate session startup for SDK 7.
+
 ## @inth/nitro-ui@0.1.3
 
 ### Identify the SDK on consent init
