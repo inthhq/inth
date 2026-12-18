@@ -1193,7 +1193,7 @@ export const submit = async function submit(
 	const observer =
 		ctx.choiceMeta === undefined
 			? undefined
-			: core.options.onChoiceStart?.(ctx.choiceMeta.controlKind);
+			: core.options.onChoiceStart?.(ctx.choiceMeta.controlKind, ctx.source);
 	const submitCtx =
 		observer === undefined
 			? { ...ctx, observed }

@@ -872,6 +872,11 @@ interface ChoiceAttribution {
 	readonly surfaceShownAt: ConsentSnapshot['surfaceShownAt'];
 }
 
+interface ChoiceCapture {
+	readonly bannerChoice: boolean;
+	snapshot: ConsentSnapshot | null;
+}
+
 const choiceRecordedEventOf = (
 	snapshot: ConsentSnapshot,
 	committed: CommittedChoiceActs,
@@ -1851,7 +1856,7 @@ export const createSessionKernel = function createSessionKernel(
 	});
 	const serverSnapshot = snapshot;
 	let bannerShown = initialSurfaceShownAt.banner !== null;
-	const commitCaptures: ((committed: ConsentSnapshot) => void)[] = [];
+	const commitCaptures: ChoiceCapture[] = [];
 	let nextDeferredChoiceSink:
 		| Extract<KernelEvent, { type: 'choice:recorded' }>[]
 		| null = null;
@@ -1953,7 +1958,7 @@ export const createSessionKernel = function createSessionKernel(
 		const changed = sessionSnapshotChanged(snapshot, adopted);
 		const captureCommitted = commitCaptures.pop();
 		if (captureCommitted !== undefined) {
-			captureCommitted(changed ? adopted : snapshot);
+			captureCommitted.snapshot = changed ? adopted : snapshot;
 		}
 		if (changed) {
 			if (shownSurface === 'banner') {
@@ -2587,7 +2592,10 @@ export const createSessionKernel = function createSessionKernel(
 				snapshot.overrides.language ??
 				config.session.language ??
 				config.i18nLocale,
-			onChoiceStart: (controlKind): ChoiceCommitObserver | undefined => {
+			onChoiceStart: (
+				controlKind,
+				source
+			): ChoiceCommitObserver | undefined => {
 				const deferredSink = nextDeferredChoiceSink;
 				nextDeferredChoiceSink = null;
 				if (lifecycle.matches('disposed')) {
@@ -2599,9 +2607,11 @@ export const createSessionKernel = function createSessionKernel(
 						: null,
 					surfaceShownAt: snapshot.surfaceShownAt,
 				};
-				let committedSnapshot: ConsentSnapshot | null = null;
-				const captureSnapshot = (nextSnapshot: ConsentSnapshot): void => {
-					committedSnapshot = nextSnapshot;
+				const capture: ChoiceCapture = {
+					bannerChoice:
+						source === 'banner' &&
+						(controlKind === 'accept-all' || controlKind === 'reject-all'),
+					snapshot: null,
 				};
 				return {
 					onCommitted: (committed) => {
@@ -2612,7 +2622,7 @@ export const createSessionKernel = function createSessionKernel(
 							return;
 						}
 						const event = choiceRecordedEventOf(
-							committedSnapshot ?? snapshot,
+							capture.snapshot ?? snapshot,
 							committed,
 							attribution
 						);
@@ -2623,7 +2633,7 @@ export const createSessionKernel = function createSessionKernel(
 						eventBus.emit(event);
 					},
 					onDidNotify: () => {
-						const idx = commitCaptures.lastIndexOf(captureSnapshot);
+						const idx = commitCaptures.lastIndexOf(capture);
 						if (idx !== -1) {
 							commitCaptures.splice(idx, 1);
 						}
@@ -2639,7 +2649,7 @@ export const createSessionKernel = function createSessionKernel(
 						) {
 							refusedServices = null;
 						}
-						commitCaptures.push(captureSnapshot);
+						commitCaptures.push(capture);
 					},
 				};
 			},
@@ -2835,6 +2845,9 @@ export const createSessionKernel = function createSessionKernel(
 				activeUI === 'dialog' &&
 				(view === null ||
 					pendingDeferredTap !== null ||
+					(view.firstLayer === 'choice' &&
+						next.firstLayer === 'none' &&
+						commitCaptures.at(-1)?.bannerChoice) ||
 					(view.firstLayer === 'notice' && next.firstLayer === 'none'));
 			if (next.firstLayer !== view?.firstLayer && !keepsDialog) {
 				activeUI = undefined;
@@ -3049,14 +3062,20 @@ export const createSessionKernel = function createSessionKernel(
 			choicePurposes: taps.choicePurposes,
 			policy: taps.policy,
 		};
-		activeUI = 'none';
+		// The footer can hydrate before the banner replays its earlier tap.
+		// Preserve that later navigation while the live session loads.
+		const applied =
+			actionAt !== undefined && activeUI === 'dialog'
+				? Object.freeze({ ...planned, activeUI })
+				: planned;
+		({ activeUI } = applied);
 		now = nowMs;
-		snapshot = planned;
+		snapshot = applied;
 		dispatcher.deliver(listeners, snapshot);
-		if (previous.effectivePermissions !== planned.effectivePermissions) {
+		if (previous.effectivePermissions !== applied.effectivePermissions) {
 			eventBus.emit({
 				previous: previous.effectivePermissions,
-				snapshot: planned,
+				snapshot: applied,
 				type: 'permissions:changed',
 			});
 		}
