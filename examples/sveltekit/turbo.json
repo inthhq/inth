@@ -3,6 +3,8 @@
 	"extends": ["//"],
 	"tasks": {
 		"build": {
+			"passThroughEnv": ["!VERCEL", "!VERCEL_ENV"],
+			"outputs": [".svelte-kit/**", "build/**"],
 			"env": ["PUBLIC_INTH_PROJECT_URL"]
 		},
 		"check-types": {

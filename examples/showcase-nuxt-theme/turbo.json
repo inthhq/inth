@@ -3,6 +3,7 @@
 	"extends": ["//"],
 	"tasks": {
 		"build": {
+			"passThroughEnv": ["!VERCEL", "!VERCEL_ENV"],
 			"env": ["NUXT_PUBLIC_INTH_PROJECT_URL"]
 		},
 		"check-types": {

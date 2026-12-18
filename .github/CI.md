@@ -17,6 +17,10 @@ A missing or incompatible bundle falls back to Playwright's online installer. If
 
 Inspect a run with `vercel ci list`, `vercel ci inspect <run>` and `vercel ci logs <run> --failed`, each with `--scope inth`. Vercel CI is turned on for this repository; turn it off with `vercel ci disable --scope inth`.
 
+### Local builds on Vercel CI
+
+The browser checks serve Nuxt from `.output` and SvelteKit from its local build. On Vercel, Nuxt can write to `.vercel/output` and SvelteKit can try to install a hosting adapter. Turbo excludes `VERCEL` and `VERCEL_ENV` from the local example, benchmark and Tailwind matrix builds. The CI runner removes the same flags when a test builds a fixture directly. The Nuxt deployment fixtures still use `VERCEL` and `NITRO_PRESET` in their cache keys.
+
 ## How GitHub Actions selects checks
 
 `.github/workflows/ci.yml` starts with a **Select checks** job that runs `tools/ci/plan.ts`. The planner lists the changed files against the pull request's base (or the previous tip on a push to `main`) and reads the pnpm workspace graph with `pnpm ls --recursive`. A changed file selects the workspace that owns it and every workspace that depends on that one. Run it locally:
