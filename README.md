@@ -49,7 +49,7 @@ npx @inth/cli init
 | [`@inth/vue`](packages/sdk/vue/README.md) | Vue 3 plugin, components, and composables | [Vue](https://inth.com/docs/sdk/vue/quickstart) |
 | [`@inth/svelte`](packages/sdk/svelte/README.md) | Svelte 5 and SvelteKit components, stores, and request loading | [Svelte](https://inth.com/docs/sdk/svelte/quickstart), [SvelteKit](https://inth.com/docs/sdk/sveltekit/quickstart) |
 | [`@inth/angular`](packages/sdk/angular/README.md) | Angular 20, 21, and 22 standalone components, signals, and SSR | [Angular](https://inth.com/docs/sdk/angular/quickstart) |
-| [`@inth/solid`](packages/sdk/solid/README.md) | Solid 2 Vite components, hooks, and headless primitives (not yet published on npm) | [Solid](packages/sdk/docs/frameworks/solid/quickstart.mdx) |
+| [`@inth/solid`](packages/sdk/solid/README.md) | Solid 2 Vite components, hooks, and headless primitives | [Solid](https://inth.com/docs/sdk/solid/quickstart) |
 | [`@inth/sdk`](packages/sdk/sdk/README.md) | Plain HTML script tag (Webflow, WordPress, Framer) and vanilla JavaScript engine | [HTML](https://inth.com/docs/sdk/html/quickstart), [JavaScript](https://inth.com/docs/sdk/javascript/quickstart) |
 | [`@inth/integrations`](packages/sdk/integrations/README.md) | Consent-gated loaders for 70+ analytics, ad pixel, tag manager, chat, and embed vendors | [Integrations](https://inth.com/docs/sdk/integrations/overview) |
 | [`@inth/node`](packages/sdk/node/README.md) | Server client for Node.js, Vercel Functions, and Cloudflare Workers | [Node.js](https://inth.com/docs/sdk/node/quickstart) |

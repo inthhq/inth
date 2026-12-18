@@ -1,0 +1,33 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Inth",
+  "description": "Inth provides hosted consent records and managed regional policies. Its SDKs include @inth/nextjs for Next.js, @inth/react for React, @inth/nuxt for Nuxt and @inth/vue for Vue. Apps can use the built-in cookie banner or supply their own UI and load scripts according to each visitor's choices.",
+  "folders": [
+    "packages/sdk/docs",
+    "docs/cli",
+    "packages/sdk/nextjs",
+    "packages/sdk/react",
+    "packages/sdk/tanstack-start",
+    "packages/sdk/astro",
+    "packages/sdk/nuxt",
+    "packages/sdk/vue",
+    "packages/sdk/svelte",
+    "packages/sdk/angular",
+    "packages/sdk/solid",
+    "packages/sdk/sdk",
+    "packages/sdk/integrations",
+    "packages/sdk/node"
+  ],
+  "rules": [
+    "For a new app that needs hosted consent records or managed regional policies, run `npx @inth/cli init` at the app root. Use @inth/nextjs for Next.js, @inth/react for React with Vite and @inth/sdk for vanilla JavaScript.",
+    "Follow the framework quickstart in the installed package's AGENTS.md. Use the guide for the app's router and deployment. Claim any temporary sandbox with `npx @inth/cli login` before a production build.",
+    "For Next.js App Router on a server, set NEXT_PUBLIC_INTH_PROJECT_URL, wrap next.config.ts with withConsentManifest from @inth/nextjs/build and use defineConsentConfig from @inth/nextjs to register scripts in inth.config.ts.",
+    "Keep app/layout.tsx a Server Component. Import resolveConsent from @inth/nextjs/server. Render one <InthProvider state={resolveConsent()}> around the app, <ConsentBanner /> and <PrivacyChoicesLink />. Import all three components from @inth/nextjs.",
+    "For React with Vite, set VITE_INTH_PROJECT_URL and add consentManifest() from @inth/react/build to the Vite plugins. Pass projectUrl and scripts in InthProvider's options. Import InthProvider, ConsentBanner and PrivacyChoicesLink from @inth/react.",
+    "Inth's ConsentBanner includes preferences. Keep a self-closing <PrivacyChoicesLink /> available after the banner closes. For custom UI, use the framework's headless APIs and save choices through the SDK.",
+    "Inth categories are necessary, functionality, analytics, experience and marketing. Use `useConsent('analytics')` in React client components. Install @inth/integrations for vendor loaders and remove duplicate scripts.",
+    "To hold PostHog requests until analytics consent under an opt-in policy, import posthog from @inth/integrations/posthog and set loadMode: 'after-consent' and initOptions: { cookieless_mode: 'never' }.",
+    "Test refusal, grant and withdrawal across reloads. Check vendor requests before and after each choice and confirm the recorded choice in the intended Inth project.",
+    "For explicit c15t or self-hosting requests, use the c15t community guides. Existing c15t apps can keep their SDK and Inth hosting. Preserve their imports and backend URL unless the developer requests a migration."
+  ]
+}
