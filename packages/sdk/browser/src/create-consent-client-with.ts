@@ -129,6 +129,8 @@ export interface CreateConsentClientContext {
 	) => ClientSessionUIHandle;
 	/** Loads the session UI (`mountSessionUI`). Absent in headless builds. */
 	loadSessionUI?: SessionUILoader;
+	/** A thin banner already collected the first choice. Wait for its replay before mounting. */
+	deferSessionUI?: () => boolean;
 	/** DevTools launcher slot published on the script-tag global. */
 	publishDevToolsLauncher?: PublishDevToolsLauncher;
 	/** Package name reported on `window.inth`. */
@@ -987,6 +989,7 @@ export const createConsentClientWith = function createConsentClientWith(
 				uiOptions ?? (options.ui === false ? undefined : options.ui);
 			let createdUI: ClientSessionUIHandle | null = null;
 			const uiHooks: MountClientSessionUIHooks = {
+				deferMount: context.deferSessionUI,
 				onActiveUIChange: syncSessionActiveUI,
 				onDestroy: () => {
 					if (ui === createdUI) {

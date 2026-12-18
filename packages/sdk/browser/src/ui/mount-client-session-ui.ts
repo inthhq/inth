@@ -295,6 +295,7 @@ const mountMachine = createFSM<
 
 /** Hooks for {@link mountClientSessionUI}. @internal */
 export interface MountClientSessionUIHooks {
+	deferMount?: () => boolean;
 	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
 	onDestroy?: () => void;
 	onError?: (error: unknown) => void;
@@ -487,7 +488,7 @@ export const mountClientSessionUI = function mountClientSessionUI(
 
 	/** Load the UI bundle once a session exists and a surface is owed or requested. */
 	const findSession = function findSession(): void {
-		if (!runner.matches('waitingForSession')) {
+		if (!runner.matches('waitingForSession') || hooks.deferMount?.()) {
 			return;
 		}
 		const session = sessionOf(client.kernel);

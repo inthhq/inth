@@ -200,6 +200,13 @@ export const hasStoredConsentState = function hasStoredConsentState(): boolean {
 	}
 };
 
+/** The kernel compares the sorted scope, including necessary. Omit it for inferred categories. */
+export const thinChoicePurposes = (
+	categories: readonly AllConsentNames[] | undefined
+): readonly AllConsentNames[] | undefined =>
+	categories &&
+	[...new Set<AllConsentNames>(['necessary', ...categories])].sort();
+
 /** Read a pending tap written before reload so fast reloads never lose an optimistic choice. */
 export const readThinPendingTap = function readThinPendingTap():
 	| ThinPendingTap
@@ -243,7 +250,7 @@ export const readThinPendingTap = function readThinPendingTap():
 /** Persist an optimistic choice synchronously so a quick reload before `inth.engine.js` settles keeps it. */
 export const writeThinPendingTap = function writeThinPendingTap(
 	tap: ThinPendingTap
-): void {
+): boolean {
 	try {
 		const payload: Record<string, unknown> = {
 			a: tap.action,
@@ -254,8 +261,9 @@ export const writeThinPendingTap = function writeThinPendingTap(
 			payload.c = [...tap.choicePurposes];
 		}
 		window.localStorage.setItem(PENDING_TAP_KEY, JSON.stringify(payload));
+		return true;
 	} catch {
-		// Storage unavailable.
+		return false;
 	}
 };
 
