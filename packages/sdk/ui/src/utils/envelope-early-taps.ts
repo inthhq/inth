@@ -19,13 +19,14 @@ const LEAVE_TIMEOUT_MS = 3000;
 
 /**
  * Stops the early-tap script and records its last decisive tap into the
- * session, or shows the banner again when there is none to record.
+ * session, or shows the banner again when there is none to record. A null
+ * controller discards a tap the kernel already handled during startup.
  *
  * @returns Stops waiting for the banner to close, and shows the hidden
  * markup again.
  */
 export const replayEarlyTaps = function replayEarlyTaps(
-	controller: SurfaceController,
+	controller: SurfaceController | null,
 	host: SurfaceHost,
 	view: Window | null = typeof window === 'undefined' ? null : window
 ): () => void {
@@ -41,7 +42,10 @@ export const replayEarlyTaps = function replayEarlyTaps(
 		[...taps].reverse().find((t) => t.action !== 'customize') ?? taps.at(-1);
 	const unhide = () =>
 		view.document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
-	if (!(tap && controller.replayTap(tap, host)) || tap.action === 'customize') {
+	if (
+		!(tap && controller && controller.replayTap(tap, host)) ||
+		tap.action === 'customize'
+	) {
 		unhide();
 		return () => undefined;
 	}

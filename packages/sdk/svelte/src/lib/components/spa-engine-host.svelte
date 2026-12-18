@@ -19,12 +19,9 @@
 		ConsentRuntime,
 	} from '@inth/sdk/runtime';
 	import {
-		clearPendingStaticTap,
-		pendingStaticTapMatchesScope,
 		readPendingStaticTap,
 		whenNotPressingStaticBanner,
 	} from '@inth/sdk/runtime/deferred-boot';
-	import { earlyTapQueue } from '@inth/sdk/runtime/page-globals';
 	import { onKernelSession } from '@inth/sdk/session';
 	import { iabSurfaceActions } from '@inth/sdk/surface-state';
 	import {
@@ -38,8 +35,7 @@
 		setupColorScheme,
 		subscribeReducedMotion,
 	} from '@inth/sdk/ui/utils';
-	import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
-	import { NO_SURFACE_HOST } from '@inth/sdk/ui/utils/surface-parts';
+	import { replayStaticBannerTap } from '@inth/sdk/ui/utils/static-banner-replay';
 	import { onDestroy, onMount, untrack } from 'svelte';
 
 	import type {
@@ -113,6 +109,7 @@
 
 	let {
 		externalRuntime,
+		getPendingTap,
 		onBeforeStart,
 		onReady,
 		onReducedMotionChange,
@@ -123,6 +120,7 @@
 	}: {
 		externalRuntime?: ConsentRuntime;
 		standInKernel: ConsentKernel;
+		getPendingTap: () => ReturnType<typeof readPendingStaticTap>;
 		options: ProviderOptionsInput;
 		onBeforeStart?: (runtime: ConsentRuntime) => void;
 		onReady: (payload: {
@@ -130,12 +128,14 @@
 			owned?: ConsentProviderRuntime;
 			store: SessionStore;
 			state: ConsentManagerState;
-			replayDecisiveTap: () => boolean;
+			replayedDecisive: boolean;
 		}) => void;
 		onRuntimeSwap: (kernel: ConsentKernel) => void;
 		onReducedMotionChange: (reduced: boolean) => void;
 		onThemeChange: (theme: Theme | undefined) => void;
 	} = $props();
+
+	let attached = $state(false);
 
 	// The loader waits until a static-banner tap has replayed into the
 	// session. Its first pass then sees the visitor's choice and adopts the
@@ -254,68 +254,6 @@
 		onRuntimeSwap(currentKernel);
 	});
 
-	const clearPendingOncePersisted = (): void => {
-		if (runtime.kernel.getSnapshot().explicitChoice !== null) {
-			clearPendingStaticTap();
-			return;
-		}
-		const stop = runtime.kernel.subscribe((next) => {
-			if (next.explicitChoice !== null) {
-				clearPendingStaticTap();
-				stop();
-			}
-		});
-	};
-
-	const replayDecisiveTap = (): boolean => {
-		const taps = earlyTapQueue()?.taps ?? [];
-		const hasDecisive = taps.some((tap) => tap.action !== 'customize');
-		if (hasDecisive) {
-			replayEarlyTaps(ownedSession.store.controller, NO_SURFACE_HOST);
-			clearPendingOncePersisted();
-			return true;
-		}
-		const pending = readPendingStaticTap();
-		if (pending) {
-			const livePurposes = runtime.kernel.getSnapshot().session?.choicePurposes;
-			if (!pendingStaticTapMatchesScope(pending, livePurposes)) {
-				clearPendingStaticTap();
-				return false;
-			}
-			ownedSession.store.controller.replayTap(
-				{ action: pending.action, at: pending.at, prompt: pending.policy },
-				NO_SURFACE_HOST
-			);
-			clearPendingOncePersisted();
-			return true;
-		}
-		return false;
-	};
-
-	/**
-	 * Lets the script loader start once a replayed tap's choice is in the
-	 * session, or after 500 ms, as the Vue shell waits for it.
-	 */
-	const releaseAfterReplay = async (replayed: boolean): Promise<void> => {
-		if (replayed && runtime.kernel.getSnapshot().explicitChoice === null) {
-			await new Promise<void>((resolve) => {
-				let stop = (): void => undefined;
-				const timer = setTimeout(() => {
-					stop();
-					resolve();
-				}, 500);
-				stop = runtime.kernel.subscribe((next) => {
-					if (next.explicitChoice !== null) {
-						clearTimeout(timer);
-						stop();
-						resolve();
-					}
-				});
-			});
-		}
-		releaseScriptLoader();
-	};
-
 	onMount(() => {
 		let active = true;
 		onReducedMotionChange(prefersReducedMotion());
@@ -327,7 +265,6 @@
 			ownedRuntime.start();
 		}
 		void (async () => {
-			let replayed = false;
 			try {
 				await sessionSettled(runtime);
 				await whenNotPressingStaticBanner();
@@ -336,18 +273,26 @@
 				}
 				iabHandle = (runtime.iab as IABHandle | null) ?? null;
 				followIABStore(iabHandle);
+				// Attaching drains queued settings requests. Record the earlier
+				// choice first so it cannot dismiss the visitor's newer dialog.
+				const replayedDecisive = await replayStaticBannerTap(
+					runtime.kernel,
+					ownedSession.store.controller,
+					getPendingTap()
+				);
+				if (!active) {
+					return;
+				}
 				onReady({
 					owned: ownedRuntime,
-					replayDecisiveTap: () => {
-						replayed = replayDecisiveTap();
-						return replayed;
-					},
+					replayedDecisive,
 					runtime,
 					state: fullState,
 					store: ownedSession.store,
 				});
+				attached = true;
 			} finally {
-				await releaseAfterReplay(replayed);
+				releaseScriptLoader();
 			}
 		})();
 		return () => {
@@ -441,4 +386,8 @@
 {#if iabUnavailable}
 	{throwIABUnavailable()}
 {/if}
-<ownedSession.store.parts.RequiredLinks store={ownedSession.store} />
+<!-- The automatic banner follower must see the live surface. Running it
+     against the stand-in queues a banner after an explicit settings click. -->
+{#if attached}
+	<ownedSession.store.parts.RequiredLinks store={ownedSession.store} />
+{/if}

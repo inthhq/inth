@@ -1,20 +1,14 @@
 import type { HostedMode } from '@inth/sdk/modes';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
-import {
-	clearPendingStaticTap,
-	pendingStaticTapMatchesScope,
-	readPendingStaticTap,
-} from '@inth/sdk/runtime/deferred-boot';
-import { earlyTapQueue } from '@inth/sdk/runtime/page-globals';
+import type { PendingStaticTap } from '@inth/sdk/runtime/deferred-boot';
 import {
 	generatePolicyAppearanceCSS,
 	removePolicyAppearanceStyle,
 	syncPolicyAppearanceStyle,
 } from '@inth/sdk/ui/theme';
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
-import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
-import { NO_SURFACE_HOST } from '@inth/sdk/ui/utils/surface-parts';
+import { replayStaticBannerTap } from '@inth/sdk/ui/utils/static-banner-replay';
 import { getCurrentInstance, watch } from 'vue';
 import type { App } from 'vue';
 
@@ -198,43 +192,12 @@ export const installPlugin = function installPlugin(
  * @returns `true` when a decisive tap was replayed.
  * @internal
  */
-const clearPendingOncePersisted = (context: VueConsentKernelContext): void => {
-	if (context.kernel.getSnapshot().explicitChoice !== null) {
-		clearPendingStaticTap();
-		return;
-	}
-	const stop = context.kernel.subscribe((next) => {
-		if (next.explicitChoice !== null) {
-			clearPendingStaticTap();
-			stop();
-		}
-	});
-};
-
 export const replayDecisiveEarlyTap = function replayDecisiveEarlyTap(
-	context: VueConsentKernelContext
-): boolean {
+	context: VueConsentKernelContext,
+	pending: PendingStaticTap | undefined
+): boolean | Promise<boolean> {
 	const controller = context.sessionSurface.value?.controller;
-	const taps = earlyTapQueue()?.taps ?? [];
-	const hasDecisive = taps.some((tap) => tap.action !== 'customize');
-	if (controller && hasDecisive) {
-		replayEarlyTaps(controller, NO_SURFACE_HOST);
-		clearPendingOncePersisted(context);
-		return true;
-	}
-	const pending = readPendingStaticTap();
-	if (controller && pending) {
-		const livePurposes = context.kernel.getSnapshot().session?.choicePurposes;
-		if (!pendingStaticTapMatchesScope(pending, livePurposes)) {
-			clearPendingStaticTap();
-			return false;
-		}
-		controller.replayTap(
-			{ action: pending.action, at: pending.at, prompt: pending.policy },
-			NO_SURFACE_HOST
-		);
-		clearPendingOncePersisted(context);
-		return true;
-	}
-	return false;
+	return controller
+		? replayStaticBannerTap(context.kernel, controller, pending)
+		: false;
 };
