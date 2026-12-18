@@ -9,7 +9,7 @@ Make the service check current consent before it sends an opt-in analytics event
 
 ## Locate the service and its dependency
 
-1. Read the installed [guide index](AGENTS.md). If `inth` isn't installed, use the supplied crate directory as a Cargo path dependency. This preview is unpublished.
+1. Read the installed [guide index](AGENTS.md). If `inth` isn't installed, use the supplied crate directory as a Cargo path dependency.
 2. Trace the authenticated account ID from the verified session to the queue. Find the original site or app on the job and the call that sends the event.
 3. Stop and report any missing source of identity or property. Stop if the service doesn't run on Tokio. Don't invent IDs, add a second runtime or widen the scope to make the example work.
 

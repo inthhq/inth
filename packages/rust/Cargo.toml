@@ -10,7 +10,6 @@ homepage = "https://inth.com"
 readme = "README.md"
 keywords = ["consent", "privacy", "inth"]
 categories = ["api-bindings", "asynchronous"]
-publish = false
 include = [
   "src/**",
   "examples/**",

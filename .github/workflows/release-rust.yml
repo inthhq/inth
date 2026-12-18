@@ -1,0 +1,93 @@
+name: Release Rust SDK
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Reviewed inth crate version, for example 0.1.0
+        required: true
+        type: string
+      mode:
+        description: Claim uses the one-time token. Publish uses trusted publishing.
+        type: choice
+        options: [verify, claim, publish]
+        default: verify
+
+permissions: {}
+concurrency:
+  group: release-rust
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.repository == 'inthhq/inth' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    with:
+      products: rust
+      release: true
+    permissions:
+      contents: read
+
+  verify:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-server-release
+        with:
+          sdk: rust
+      - run: node tools/ci/server-release.ts rust verify
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+      - if: inputs.mode == 'claim'
+        run: pnpm tegami:rust check-name
+
+  publish:
+    needs: verify
+    if: inputs.mode == 'claim' || inputs.mode == 'publish'
+    environment: crates-io
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Require the release switch before using publish credentials
+        env:
+          ENABLED: ${{ vars.RUST_RELEASE_ENABLED }}
+        run: test "$ENABLED" = true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-server-release
+        with:
+          sdk: rust
+      - name: Exchange GitHub identity for a short-lived crates.io token
+        if: inputs.mode == 'publish'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
+      - name: Publish the crate and release notes
+        run: pnpm tegami:rust publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ inputs.mode == 'claim' && secrets.CRATES_IO_FIRST_PUBLISH_TOKEN || steps.auth.outputs.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ENABLED: ${{ vars.RUST_RELEASE_ENABLED }}
+          RELEASE_MODE: ${{ inputs.mode }}
+          RELEASE_VERSION: ${{ inputs.version }}
+      - name: Check the published crate in a fresh consumer
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          cd "$(mktemp -d)"
+          cargo init --name inth_consumer --vcs none
+          for delay in 0 10 30 60; do
+            sleep "$delay"
+            if cargo add "inth@=$VERSION"; then break; fi
+          done
+          cargo check --locked
+          cargo tree --locked -i "inth@$VERSION"

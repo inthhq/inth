@@ -27,6 +27,7 @@ export interface Plan {
   cli: boolean;
   full: boolean;
   go: boolean;
+  rust: boolean;
   /** Mobile workspaces a web change reaches through the graph but does not run. */
   mobileReached: string[];
   reactNative: boolean;
@@ -86,8 +87,7 @@ const cliRootFiles = [
   "docs/",
   "install.sh",
 ];
-// The SDK and React Native release lines keep their changelogs under
-// .tegami/; the rest of .tegami/ is the CLI's.
+// Go and Rust notes route with their packages before the root file checks.
 const sdkRootFiles = [
   ".tegami/react-native/",
   ".tegami/sdk/",
@@ -226,7 +226,7 @@ const buildPlan = (
   selected: Workspace[],
   flags: Pick<
     Plan,
-    "android" | "cli" | "full" | "go" | "reactNative" | "sdk" | "swift"
+    "android" | "cli" | "full" | "go" | "rust" | "reactNative" | "sdk" | "swift"
   >,
   mobileReached: string[],
   workspaces: Workspace[]
@@ -250,6 +250,7 @@ export type ProductOption =
   | Product
   | "android"
   | "go"
+  | "rust"
   | "react-native"
   | "swift";
 
@@ -257,6 +258,7 @@ const productOptions = new Set<string>([
   "android",
   "cli",
   "go",
+  "rust",
   "mobile",
   "react-native",
   "sdk",
@@ -266,7 +268,7 @@ const productOptions = new Set<string>([
 /** Every job for the given products, as a release or a manual run needs. */
 export const fullPlan = (
   workspaces: Workspace[],
-  products: ProductOption[] = ["cli", "sdk", "mobile", "go"]
+  products: ProductOption[] = ["cli", "sdk", "mobile", "go", "rust"]
 ): Plan => {
   const wants = (option: ProductOption) =>
     products.includes(option) || products.includes("mobile");
@@ -281,6 +283,7 @@ export const fullPlan = (
       full: true,
       go: products.includes("go"),
       reactNative,
+      rust: products.includes("rust"),
       sdk: products.includes("sdk") || android || reactNative || swift,
       swift,
     },
@@ -299,12 +302,18 @@ export const createPlan = (
   const owners = new Set<string>();
   let cli = false;
   let go = false;
+  let rust = false;
   let lockfile = false;
   let sdk = false;
   let sdkAll = false;
   let native = { ...noNative };
   for (const file of files) {
+    if (file.startsWith("packages/rust/") || file.startsWith(".tegami/rust/")) {
+      rust = true;
+      continue;
+    }
     if (
+      file.startsWith(".tegami/go/") ||
       file.startsWith("packages/go/") ||
       file.startsWith("packages/sdk/docs/go/") ||
       file.startsWith("packages/server-protocol/") ||
@@ -312,6 +321,7 @@ export const createPlan = (
     ) {
       go = true;
       if (file === "packages/server-protocol/cases.json") {
+        rust = true;
         owners.add("@inth/node");
       }
       continue;
@@ -400,6 +410,7 @@ export const createPlan = (
       full: false,
       go,
       reactNative,
+      rust,
       sdk: sdk || mobile || selected.length > 0,
       swift: native.swift,
     },

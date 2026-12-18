@@ -10,7 +10,9 @@ import type { ReleaseLine } from "./check-release-notes.ts";
 
 const branches: Record<ReleaseLine, string> = {
   cli: "tegami/version-packages",
+  go: "tegami/go-version-packages",
   mobile: "tegami/mobile-version-packages",
+  rust: "tegami/rust-version-packages",
   sdk: "tegami/sdk-version-packages",
 };
 
@@ -55,6 +57,12 @@ const affectsVersion = (file: string, line: ReleaseLine): boolean => {
   }
   if (file.startsWith(".tegami/")) {
     return path.posix.dirname(file) === RELEASE_LINES[line].changelogDir;
+  }
+  if (file.startsWith("packages/go/") || file.startsWith("packages/rust/")) {
+    return file.startsWith(`packages/${line}/`);
+  }
+  if (file === "packages/sdk/docs/go/quickstart.mdx") {
+    return line === "go";
   }
   if (/\.(?:md|mdx|(?:test|spec)\.[jt]sx?)$/u.test(file)) {
     return false;
@@ -133,7 +141,13 @@ export const planVersions = async (
   manual: boolean,
   lookup = openPulls
 ) => {
-  const plan = { cli: false, mobile: false, sdk: false };
+  const plan = {
+    cli: false,
+    go: false,
+    mobile: false,
+    rust: false,
+    sdk: false,
+  };
   const pending = git(
     root,
     "ls-tree",
@@ -154,7 +168,7 @@ export const planVersions = async (
           );
           return [];
         });
-  for (const line of ["cli", "mobile", "sdk"] as const) {
+  for (const line of ["cli", "go", "mobile", "rust", "sdk"] as const) {
     const notes = pending.filter((file) => releaseLineForNote(file) === line);
     if (!notes.length) {
       continue;
@@ -188,7 +202,12 @@ if (import.meta.main) {
     GITHUB_REPOSITORY,
     GITHUB_EVENT_NAME === "workflow_dispatch"
   );
-  const outputs = { sha: git(root, "rev-parse", "HEAD").trim(), ...plan };
+  const servers = (["go", "rust"] as const).filter((line) => plan[line]);
+  const outputs = {
+    servers: JSON.stringify(servers),
+    sha: git(root, "rev-parse", "HEAD").trim(),
+    ...plan,
+  };
   for (const [key, value] of Object.entries(outputs)) {
     console.log(`${key}=${value}`);
     appendFileSync(GITHUB_OUTPUT, `${key}=${value}\n`);

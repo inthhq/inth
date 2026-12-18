@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { isPrivateSdkName } from "../../packages/sdk/shared/sdk-parts.ts";
 
-export type ReleaseLine = "cli" | "mobile" | "sdk";
+export type ReleaseLine = "go" | "rust" | "cli" | "mobile" | "sdk";
 
 interface ReleaseLineSpec {
   readonly changelogDir: string;
@@ -24,11 +24,23 @@ export const RELEASE_LINES: Record<ReleaseLine, ReleaseLineSpec> = {
     group: "group:inth",
     label: "CLI",
   },
+  go: {
+    changelogDir: ".tegami/go",
+    command: "pnpm tegami:go",
+    group: "go:github.com/inthhq/inth/packages/go",
+    label: "Go SDK",
+  },
   mobile: {
     changelogDir: ".tegami/react-native",
     command: "pnpm tegami:mobile",
     group: "group:mobile",
     label: "Mobile SDKs",
+  },
+  rust: {
+    changelogDir: ".tegami/rust",
+    command: "pnpm tegami:rust",
+    group: "cargo:inth",
+    label: "Rust SDK",
   },
   sdk: {
     changelogDir: ".tegami/sdk",
@@ -47,7 +59,7 @@ const NON_SHIPPED_FILES =
   /(?:\.(?:md|mdx|spec|spec-d|stories|test|test-d|type-test)\.[^/]+|\.(?:md|mdx)|\/readme\.json|\/vitest\.config\.[^/]+|\/tsconfig[^/]*\.json|\/CHANGELOG\.md)$/u;
 
 const GENERATED_RELEASE_FILE =
-  /(?:^|\/)CHANGELOG\.md$|^\.tegami\/(?:(?:sdk|react-native)\/)?publish-lock\.yaml$/u;
+  /(?:^|\/)CHANGELOG\.md$|^\.tegami\/(?:(?:sdk|react-native|go|rust)\/)?publish-lock\.yaml$/u;
 
 const VALID_BUMPS = new Set(["major", "minor", "patch"]);
 
@@ -89,6 +101,19 @@ export const readSdkShippedDirs = (root: string): Set<string> => {
 const isShippedPath = (file: string): boolean =>
   !NON_SHIPPED_SEGMENTS.test(file) && !NON_SHIPPED_FILES.test(file);
 
+const serverLine = (file: string): ReleaseLine | undefined => {
+  if (file.startsWith("packages/go/") && !file.endsWith("_test.go")) {
+    return "go";
+  }
+  if (
+    file.startsWith("packages/rust/") &&
+    !file.startsWith("packages/rust/tests/")
+  ) {
+    return "rust";
+  }
+  return undefined;
+};
+
 /** Which release line a shipped file belongs to, or `undefined` if none. */
 export const releaseLineForFile = (
   file: string,
@@ -126,13 +151,18 @@ export const releaseLineForFile = (
       return "sdk";
     }
   }
-  return undefined;
+  return serverLine(file);
 };
 
 /** Which release line a `.tegami/` markdown note belongs to, if any. */
 export const releaseLineForNote = (file: string): ReleaseLine | undefined => {
   if (!file.endsWith(".md") || file.endsWith("/README.md")) {
     return undefined;
+  }
+  for (const line of ["go", "rust"] as const) {
+    if (path.posix.dirname(file) === RELEASE_LINES[line].changelogDir) {
+      return line;
+    }
   }
   if (/^\.tegami\/sdk\/[^/]+\.md$/u.test(file)) {
     return "sdk";
@@ -153,7 +183,7 @@ export interface ParsedReleaseNote {
 
 const parsePackageEntry = (line: string): [string, string] | undefined => {
   const entry =
-    /^\s+(?:"(?<dq>[^"]+)"|'(?<sq>[^']+)'|(?<bare>[^\s:]+))\s*:\s*["']?(?<bump>[a-z]+)["']?\s*$/u.exec(
+    /^\s+(?:"(?<dq>[^"]+)"|'(?<sq>[^']+)'|(?<bare>\S+))\s*:\s*["']?(?<bump>[a-z]+)["']?\s*$/u.exec(
       line
     );
   const name = entry?.groups?.dq ?? entry?.groups?.sq ?? entry?.groups?.bare;
