@@ -670,7 +670,8 @@ export interface ConsentSessionOptions {
 	onActsCommitted?: (committed: CommittedChoiceActs) => void;
 	/** Called when a press, save, or dismiss starts so a host can capture attribution and the exact committed snapshot. @internal */
 	onChoiceStart?: (
-		controlKind: ChoiceControlKind
+		controlKind: ChoiceControlKind,
+		source: BuildContext['source']
 	) => ChoiceCommitObserver | undefined;
 	/** Cross-tab locks (§3.7 rule 6); default `navigator.locks`, `null` uses the storage lease. */
 	locks?: LockManagerLike | null;
