@@ -221,7 +221,8 @@ internal class AutomaticIntegrationSession(
 		val consentClass = classes.find(VendorNames.APPS_FLYER_CONSENT)
 			?: throw VendorUnavailable(
 				if (classes.find(VendorNames.APPS_FLYER_7_CONSENT) != null) {
-					"AppsFlyer SDK 7 is not supported. Use AppsFlyer SDK 6.16 to 6.x, or the manual AppsFlyerIntegration helper."
+					"AppsFlyer SDK 7 is not supported. The manual helper does not handle SDK 7's " +
+						"session-ready listener. Use AppsFlyer SDK 6.16 to 6.x."
 				} else {
 					"${VendorNames.APPS_FLYER_CONSENT} was not found. Use AppsFlyer SDK 6.16 to 6.x."
 				},
