@@ -378,7 +378,7 @@ public struct SessionInvalidAgeError: Error, Equatable, Sendable, CustomStringCo
     public init(
         property: String? = nil,
         subjectId: String? = nil,
-        sdk: String = "inth-swift@0.1.3+e1",
+        sdk: String = "inth-swift@0.1.4+e1",
         transport: (any SessionTransport)? = nil,
         store: (any ConsentStore)? = nil,
         clock: SessionClock = SessionClock(),
