@@ -1,0 +1,23 @@
+name: Set up a server SDK release
+description: Install Tegami and the selected SDK toolchain.
+inputs:
+  sdk:
+    description: go or rust
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      with:
+        node-version-file: .node-version
+    - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+    - shell: bash
+      run: pnpm install --frozen-lockfile --filter . --ignore-scripts
+    - if: inputs.sdk == 'go'
+      uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      with:
+        go-version: "1.27.x"
+        cache: false
+    - if: inputs.sdk == 'rust'
+      shell: bash
+      run: rustup default stable

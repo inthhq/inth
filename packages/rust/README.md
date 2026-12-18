@@ -28,7 +28,7 @@ Give your agent this crate directory and the following prompt.
 ## Before you start
 
 - Install Rust 1.89 or later with Cargo.
-- Open the unpacked `inth` crate or `packages/rust` in a source checkout. This preview is unpublished. Add it to Cargo by path.
+- Open the unpacked `inth` crate or `packages/rust` in a source checkout.
 
 The offline example needs no Inth account, credentials or Node.js. To use your own service, you'll need Tokio and an Inth project.
 
@@ -54,7 +54,7 @@ The [worker](examples/offline/worker.rs) sends `view` for `account-7` on `shop.e
 
 ## 2. Add Inth to your service
 
-In the same shell, switch to your service's Cargo directory. Use the crate path you saved in step 1.
+In your service's Cargo directory, use `cargo add inth` once the crate is published on crates.io. To test a local candidate, use the path you saved in step 1.
 
 ```sh
 cargo add --path "$INTH_CRATE"

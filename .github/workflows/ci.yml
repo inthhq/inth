@@ -1,7 +1,7 @@
 name: CI
 
 # The checks Vercel CI cannot run: the native CLI on macOS, Windows and Linux
-# arm64, Swift and Go. Vercel CI runs the rest, from the tasks turbo.json tags
+# arm64, Swift, Go and Rust. Vercel CI runs the rest, from the tasks turbo.json tags
 # `ci`. tools/ci/plan.ts reads the change and the workspace graph and selects
 # the jobs; .github/CI.md has the routing table.
 #
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       products:
-        description: Comma-separated products to check (cli, sdk, mobile, go). Empty checks everything.
+        description: Comma-separated products to check (cli, sdk, mobile, go, rust). Empty checks everything.
         type: string
         default: ""
       release:
@@ -26,7 +26,7 @@ on:
   workflow_call:
     inputs:
       products:
-        description: Comma-separated products to check (cli, sdk, mobile, go). Empty routes by the change.
+        description: Comma-separated products to check (cli, sdk, mobile, go, rust). Empty routes by the change.
         type: string
         default: ""
       release:
@@ -62,6 +62,7 @@ jobs:
       browser: ${{ steps.plan.outputs.browser }}
       cli: ${{ steps.plan.outputs.cli }}
       go: ${{ steps.plan.outputs.go }}
+      rust: ${{ steps.plan.outputs.rust }}
       reactNative: ${{ steps.plan.outputs.reactNative }}
       sdk: ${{ steps.plan.outputs.sdk }}
       sdkPackageTests: ${{ steps.plan.outputs.sdkPackageTests }}
@@ -137,6 +138,54 @@ jobs:
           go test ../server-protocol/contract_test.go
       - name: Install from an isolated file proxy
         run: python3 tools/ci/go-candidate.py
+
+  rust:
+    name: Rust ${{ matrix.toolchain }}
+    needs: plan
+    if: needs.plan.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ["1.89.0", stable]
+    defaults:
+      run:
+        working-directory: packages/rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Rust and fetch locked dependencies
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal
+          rustup override set "$TOOLCHAIN"
+          cargo fetch --locked
+      - name: Check formatting, warnings and API documentation
+        if: matrix.toolchain == 'stable'
+        run: |
+          rustup component add rustfmt clippy
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
+      - name: Test the library, docs and offline example
+        run: cargo test --locked
+      # The mirror excludes tests/ directories. Require the corpus in source CI.
+      - name: Check shared HTTP cases
+        if: hashFiles('inrepo.json') != ''
+        run: |
+          set -o pipefail
+          cargo test --locked --test http shared_cases -- --ignored --nocapture | tee "$RUNNER_TEMP/shared.log"
+          grep -F 'test protocol::shared_cases ... ok' "$RUNNER_TEMP/shared.log"
+      - name: Test an unpacked crate in a clean consumer
+        if: matrix.toolchain == 'stable'
+        run: |
+          bash scripts/check-package.sh
+          cargo publish --locked --dry-run
 
   release-notes:
     name: Release notes
@@ -909,6 +958,7 @@ jobs:
       - plan
       - release-notes
       - go
+      - rust
       - docs
       - check
       - native
@@ -935,5 +985,7 @@ jobs:
             .plan.result == "success" and
             ((.plan.outputs.cli == "true" and .native.result == "success") or
              (.plan.outputs.cli == "false" and .native.result == "skipped")) and
+            (.plan.outputs.go != "true" or .go.result == "success") and
+            (.plan.outputs.rust != "true" or .rust.result == "success") and
             all(.[]; .result == "success" or .result == "skipped")
           ' >/dev/null

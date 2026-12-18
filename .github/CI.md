@@ -1,6 +1,6 @@
 # CI and releases
 
-The Inth CLI, web and mobile SDKs and Go module have independent checks and versions. GitHub Actions selects jobs by path. Vercel CI restores unchanged tasks from the Turborepo cache.
+The Inth CLI and the web, mobile, Go and Rust SDKs have independent checks and versions. GitHub Actions selects jobs by path. Vercel CI restores unchanged tasks from the Turborepo cache.
 
 ## Where checks run
 
@@ -33,10 +33,11 @@ CI_PRODUCTS=cli node tools/ci/plan.ts            # one product, as a release doe
 
 | Change | GitHub Actions jobs that run |
 | --- | --- |
-| `packages/cli/**`, `npm/**`, `docs/**`, `.tegami/**` (except `.tegami/sdk/**` and `.tegami/react-native/**`), `install.sh`, root lint and test configs | Native CLI on macOS arm64, Windows x64 and Linux arm64 |
+| `packages/cli/**`, `npm/**`, `docs/**`, `.tegami/*.md`, `install.sh`, root lint and test configs | Native CLI on macOS arm64, Windows x64 and Linux arm64 |
 | `packages/swift/**`, root `Package.swift`, the `ios/` half of `packages/react-native`, its Codegen specs and manifest | Swift |
 | `packages/native-protocol/**`, `examples/native/**` | Swift |
-| `packages/go/**`, `packages/sdk/docs/go/**`, `packages/server-protocol/**`, `tools/ci/go-candidate.py` | Go 1.26 and 1.27. The shared cases also feed the Node tests on Vercel CI. |
+| `packages/go/**`, `.tegami/go/**`, `packages/sdk/docs/go/**`, `packages/server-protocol/**`, `tools/ci/go-candidate.py` | Go 1.26 and 1.27. Changes to `cases.json` also select Rust and Node. |
+| `packages/rust/**`, `.tegami/rust/**` | Rust 1.89 and stable. Source CI requires the shared HTTP cases. The public mirror omits test directories, so release CI runs the remaining tests, doctests, offline example, package consumer and Cargo dry run. |
 | `pnpm-lock.yaml` | Everything except the Native CLI jobs, which run only when the change alters what a CLI install resolves (see below) |
 | `package.json`, `turbo.json`, `pnpm-workspace.yaml`, `.github/workflows/**`, `.github/actions/**`, `tools/ci/**`, `patches/**`, any file the planner does not know | Everything |
 
@@ -102,7 +103,8 @@ The manual live PostHog check, `android-posthog-live.yml`, runs by hand on `main
 | React Native | `release-react-native.yml` | React Native jobs | npm | `react-native@<version>` | Disabled |
 | Swift | SwiftPM mirror | Swift jobs | Git tags on `inthhq/inth-swift` read by SwiftPM | `<version>`, no prefix | Live |
 | Android | `release-android.yml` | Android jobs | Maven Central | `android@<version>` | Disabled |
-| Go | Manual after review | Go jobs and a clean module install | Go module proxy | `packages/go/v<version>` | Candidate only |
+| Go | `release-go.yml` | Go jobs and a clean module install | Go module proxy | `packages/go/v<version>` | Manual after approval |
+| Rust | `release-rust.yml` | Rust jobs and a clean crate install | crates.io | `rust@<version>` | Manual after approval |
 
 The release workflows run only in the public `inthhq/inth` repository. Each calls `ci.yml` with its product and `release: true` to verify before it publishes. Vercel CI does not run for a workflow call, and its output is not a GitHub artifact, so `release: true` turns on the jobs Vercel CI covers, on GitHub-hosted runners: Documentation, lint, types and unit tests, the SDK jobs, React Native and its compatibility matrix, and Android. It also adds Linux x64 to the **Native CLI** matrix, whose job uploads the `inth-Linux-X64` package that `release.yml` publishes. The planner selects which of these jobs a release runs from its `products`, as before Vercel CI. Pull requests and pushes never set `release`, so they skip those jobs. To run a release's checks without releasing, run CI by hand with `release` checked and the product in `products`.
 
@@ -114,17 +116,32 @@ SwiftPM resolves the root `Package.swift` from plain semver tags such as `1.2.3`
 
 `release.yml` keeps its file name because npm trusted publishing for `@inth/cli` names it (`packages/cli/scripts/tegami.ts`). Renaming the file makes npm reject the publish. `release-sdk.yml` keeps its name for the same reason (`tools/ci/sdk-release.ts`).
 
-The four workflows other than the CLI's run by hand only. Each verifies its product, then `tools/ci/release-guard.ts` stops the publish job. The guard refuses while the product's repository variable (`SDK_RELEASE_ENABLED`, `REACT_NATIVE_RELEASE_ENABLED`, `SWIFT_RELEASE_ENABLED`, `ANDROID_RELEASE_ENABLED`) is not `true`. It also refuses any `c15t`, `@c15t/*` or `com.c15t` artifact, even with the variable set. Every product now carries Inth names.
+The following guards apply to the web and mobile workflows. Each verifies its product, then `tools/ci/release-guard.ts` stops the publish job. The guard refuses while the product's repository variable (`SDK_RELEASE_ENABLED`, `REACT_NATIVE_RELEASE_ENABLED`, `SWIFT_RELEASE_ENABLED`, `ANDROID_RELEASE_ENABLED`) is not `true`. It also refuses any `c15t`, `@c15t/*` or `com.c15t` artifact, even with the variable set. Every product now carries Inth names.
 
 Tegami publishes the SDK line with npm trusted publishing. [.tegami/sdk/README.md](../.tegami/sdk/README.md) covers connecting trusted publishing, creating the `npm-sdk` environment and turning the line on. The other three publish steps are placeholders that fail. To turn one on: wire its publish step, give that job the permissions it needs, put its credentials in a protected environment, then set the variable.
 
 `release-sdk.yml` first asks Tegami for the publish status (`node tools/ci/sdk-release.ts status`). Only `pending` publishes, and only then does it build and pack the SDK; any other status only versions. It packs and publishes with `pnpm_config_ignore_scripts`, because its build step already ran everything each package's `prepack` would. The tarballs come out the same, and the pack checks cover the entry points `prepack` verifies.
 
+### Version the Go and Rust SDKs
+
+Run `pnpm tegami:go` or `pnpm tegami:rust` in the source checkout. Each change needs a heading, a description and an explicit bump. Go notes live in `.tegami/go/` and use `"go:github.com/inthhq/inth/packages/go"` under `packages`. Rust notes live in `.tegami/rust/` and use `"cargo:inth"`.
+
+Merge the change and its note. Review and merge the corresponding **Version Packages (go)** or **Version Packages (rust)** PR. The new publish lock triggers **Mirror Public**. Check that the mirror has reached `inthhq/inth` before dispatching a release. Each initial minor note produces 0.1.0. Keep the generated lock in Git after publishing. Subsequent drafts use the last version and check its publication status.
+
+On public `main`, run **Release Go SDK** or **Release Rust SDK** with the reviewed version, such as `0.1.0`, and leave the mode at `verify`. Both workflows check the SDK and its Tegami lock without publishing. Hold further changes to that SDK between merging its version PR and publishing. Tegami waits for the pending version before drafting another one, and verification refuses unversioned changes. If a later change reaches the mirror first, revert that change and its note together, then reapply them after publication. Restrict the `go-sdk` and `crates-io` GitHub environments to the `main` branch. Only enable the relevant release after approval.
+
+### Publish the Rust crate
+
+1. Run `pnpm tegami:rust check-name`. A 404 means crates.io has no listing for `inth`. Only a successful upload secures the name. Publish the real SDK on the first run.
+2. For that first upload, use a crates.io account with a verified email and create a short-lived API token with permission to publish a new crate. Store it as `CRATES_IO_FIRST_PUBLISH_TOKEN` in the `crates-io` environment. Set `RUST_RELEASE_ENABLED` to `true` and run **Release Rust SDK** in `claim` mode. The workflow checks availability again before upload.
+3. Revoke the token and remove the secret. Confirm ownership with `cargo owner --list inth` and add the team's maintainers. Verify a clean `cargo add inth@=0.1.0` install and check the release tag.
+4. In the crate's [trusted publishing settings](https://crates.io/docs/trusted-publishing), configure GitHub repository `inthhq/inth`, workflow `release-rust.yml` and environment `crates-io`. Use `publish` mode for subsequent versions. If the upload succeeded but tagging failed, check ownership and retry the same commit using trusted publishing. Never reuse a version for different code.
+
 ### Prepare a Go release
 
-1. Choose a module version. Update `Version`, the pinned install commands and the default version in `tools/ci/go-candidate.py` together. Write release notes covering the Go support window, API changes, migration steps and the worker example. Review those notes with the code.
+1. Review the module version. Tegami updates `Version` and the pinned install commands together. The candidate check reads the version from `client.go`. Write release notes covering the Go support window, API changes, migration steps and the worker example. Review those notes with the code.
 2. In the repository root run `python3 tools/ci/go-candidate.py --version v0.1.0` with the candidate version. Use `--proxy <new-directory>` to keep a disposable file proxy for clean developer and agent trials. The check applies mirror exclusions, installs in a fresh consumer and turns off downloads before testing examples, bundled guides and the protocol. Never use the trial's checksum settings for a public install.
-3. Review the public mirror commit. Check its diff, license, guides, examples, module path, version header and passing Go matrix. Repeat the candidate check on that commit. Confirm the developer and agent trials pass. Obtain explicit release approval before tagging that commit in `inthhq/inth` with the module prefix, for example `packages/go/v0.1.0`. Publish the reviewed notes with the release. This release does not change npm or mobile versions.
+3. Review the public mirror commit. Check its diff, license, guides, examples, module path, version header and passing Go matrix. Repeat the candidate check on that commit. Confirm the developer and agent trials pass. After explicit release approval, set `GO_RELEASE_ENABLED` to `true` and run **Release Go SDK** in `publish` mode on that commit. Tegami publishes the reviewed notes and the module tag, for example `packages/go/v0.1.0`. This release does not change npm or mobile versions.
 4. In a new module with an empty cache, `GOWORK=off`, the public Go proxy and checksum verification enabled, run the pinned quickstart and check `go list -m -json github.com/inthhq/inth/packages/go`. Verify the tag, checksum, package docs, worker output and catalog entry before enabling public installation links.
 5. Never move or delete a published tag. Correct a mistake with a new patch version. For an unusable release, include a documented `retract` directive for the affected version in the next release's `go.mod` and verify it with `go list -m -u -retracted`.
 
@@ -132,6 +149,9 @@ Tegami publishes the SDK line with npm trusted publishing. [.tegami/sdk/README.m
 
 | Name | Kind | Used by | Without it |
 | --- | --- | --- | --- |
+| `GO_RELEASE_ENABLED`, `RUST_RELEASE_ENABLED` | Repository variables | Go and Rust publishing in the `go-sdk` and `crates-io` environments | Only verification runs successfully |
+| `CRATES_IO_FIRST_PUBLISH_TOKEN` | Temporary secret in `crates-io` | First Rust release in `claim` mode | The first upload stops |
+| crates.io trusted publisher | Crate settings for `release-rust.yml` and `crates-io` | Subsequent Rust releases in `publish` mode | Token exchange fails |
 | `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD` | Secrets in the `macos-signing` environment | CLI release, macOS signing | The CLI release fails at signing, as before |
 | `SDK_RELEASE_ENABLED`, `REACT_NATIVE_RELEASE_ENABLED`, `SWIFT_RELEASE_ENABLED`, `ANDROID_RELEASE_ENABLED` | Repository variables | The disabled release workflows | The release refuses to publish |
 | npm trusted publishers for the SDK packages, and the `npm-sdk` environment they name, limited to `main` | npm settings; repository environments | `release-sdk.yml` | npm rejects the publish |

@@ -109,7 +109,10 @@ def verify(root, proxy, version):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="v0.1.0")
+    version = re.search(r'^const Version = "([^"]+)"$', (SOURCE / "client.go").read_text(), re.M)
+    if not version:
+        parser.error("missing SDK version in client.go")
+    parser.add_argument("--version", default=f"v{version[1]}")
     parser.add_argument("--proxy", type=Path, help="Keep the file proxy for an external trial")
     args = parser.parse_args()
     if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?", args.version):

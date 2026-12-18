@@ -92,6 +92,8 @@ The prompt no longer hangs when the terminal has no TTY.
 
 A change to the web SDK packages takes a note in `.tegami/sdk/` instead, with `"group:sdk"` as the package. Run `pnpm tegami:sdk` to write one; [Publishing the SDK](../.tegami/sdk/README.md) shows the format.
 
+For the server SDKs, run `pnpm tegami:go` or `pnpm tegami:rust`. Each has its own note directory and [version PR](CI.md#version-the-go-and-rust-sdks).
+
 See [publishing with Tegami](../.tegami/README.md) for how versions and releases work. Each product has its own release workflow; see [CI.md](CI.md#releases).
 
 ## Code style
