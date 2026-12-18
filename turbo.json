@@ -386,6 +386,7 @@
     },
     "@inth/tailwind-matrix-v3#build": {
       "dependsOn": ["^build"],
+      "passThroughEnv": ["!VERCEL", "!VERCEL_ENV"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/benchmarks/tailwind-matrix/build-fixtures.ts",
@@ -404,6 +405,7 @@
     },
     "@inth/tailwind-matrix-v4#build": {
       "dependsOn": ["^build"],
+      "passThroughEnv": ["!VERCEL", "!VERCEL_ENV"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/benchmarks/tailwind-matrix/build-fixtures.ts",
@@ -886,6 +888,7 @@
     },
     "sveltekit-demo#build": {
       "dependsOn": ["^build"],
+      "passThroughEnv": ["!VERCEL", "!VERCEL_ENV"],
       "outputs": [".svelte-kit/**", "build/**"]
     },
     "@inth/conformance#test": {

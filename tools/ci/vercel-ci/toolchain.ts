@@ -58,6 +58,10 @@ export const createToolContext = (): ToolContext => {
   return {
     env: (overrides?: NodeJS.ProcessEnv) => {
       const merged: NodeJS.ProcessEnv = { ...process.env, ...overrides };
+      // The browser suites start local servers. Deployment detection sends
+      // Nitro output to .vercel and makes SvelteKit install another adapter.
+      delete merged.VERCEL;
+      delete merged.VERCEL_ENV;
       if (pathEntries.length === 0) {
         return merged;
       }
