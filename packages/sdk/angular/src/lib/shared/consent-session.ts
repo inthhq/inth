@@ -17,15 +17,21 @@ import {
 } from '@angular/core';
 import type { EnvironmentProviders, Provider, Signal } from '@angular/core';
 import type { PresentationAction } from '@inth/sdk/engine';
-import { getKernelSession, onKernelSession } from '@inth/sdk/session';
+import {
+	getKernelSession,
+	onKernelSession,
+	wakeKernelSession,
+} from '@inth/sdk/session';
 import type { ConsentSession as CoreConsentSession } from '@inth/sdk/session';
 import { isOptOutConfirmationOpen } from '@inth/sdk/surface-actions';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
+	SurfaceBanner,
 	SurfaceBoundActions,
 	SurfaceController,
 	SurfaceHost,
+	SurfacePressOptions,
 	SurfacePressResult,
 	SurfaceRowView,
 	SurfaceSource,
@@ -119,6 +125,12 @@ const NO_HOST: SurfaceHost = {
 	openSettings: () => undefined,
 };
 
+interface HeldChoice {
+	readonly control: string;
+	readonly banner: SurfaceBanner;
+	readonly at: number;
+}
+
 /**
  * The live policies session as signals.
  *
@@ -160,6 +172,8 @@ export class ConsentSession {
 	readonly #bannerMounts = new Map<symbol, () => void>();
 	/** Right presses made on the first paint, for the live session. */
 	readonly #heldRightPresses = new Set<string>();
+	/** The last choice made on a custom banner before its live session attached. */
+	#heldChoice?: HeldChoice;
 
 	/** The shared controller's state: banner, footers, rows, links, carriers. */
 	readonly state: Signal<SurfaceState>;
@@ -385,6 +399,8 @@ export class ConsentSession {
 	}
 
 	#swapController(nextSession: AngularConsentSession): void {
+		const choice = this.#heldChoice;
+		this.#heldChoice = undefined;
 		this.#unsubscribeController();
 		this.#controller.dispose();
 		this.#activeSession = nextSession;
@@ -403,6 +419,9 @@ export class ConsentSession {
 		});
 		// Replay any pre-hydration taps waiting for the live session controller.
 		if (this.#isLiveSession()) {
+			if (choice && nextState.banner) {
+				this.#replayChoice(choice, nextState.banner);
+			}
 			for (const [host, stop] of [...this.#earlyTapHosts]) {
 				stop();
 				this.#earlyTapHosts.set(host, replayEarlyTaps(next, host));
@@ -477,6 +496,14 @@ export class ConsentSession {
 		source?: SurfaceSource,
 		host: SurfaceHost = this.#host
 	): void {
+		if (
+			layer === 'first' &&
+			source === 'custom-ui' &&
+			(action === 'accept' || action === 'reject') &&
+			this.#holdBannerChoice(this.#shown.banner?.footer.controls[action])
+		) {
+			return;
+		}
 		const done = this.#pendingTasks.add();
 		const run = async (): Promise<void> => {
 			try {
@@ -489,6 +516,64 @@ export class ConsentSession {
 			}
 		};
 		void run();
+	}
+
+	#holdBannerChoice(control: string | undefined): boolean {
+		const { banner } = this.#shown;
+		if (
+			!control ||
+			!banner ||
+			this.#activeSession !== this.#firstPaintCache?.session
+		) {
+			return false;
+		}
+		const choice = { at: Date.now(), banner, control };
+		this.#heldChoice = choice;
+		void this.#pendingTasks.run(async () => {
+			const live = await wakeKernelSession(untracked(this.#consent.kernel));
+			if (!live && this.#heldChoice === choice) {
+				this.#heldChoice = undefined;
+			}
+		});
+		return true;
+	}
+
+	#replayChoice(choice: HeldChoice, banner: SurfaceBanner): void {
+		if (
+			banner.view.envelope.hash !== choice.banner.view.envelope.hash ||
+			banner.policy !== choice.banner.policy
+		) {
+			return;
+		}
+		const controller = this.#controller;
+		const kernel = untracked(this.#consent.kernel);
+		const options: SurfacePressOptions = {
+			actionAt: choice.at,
+			source: 'custom-ui',
+		};
+		void this.#pendingTasks.run(async () => {
+			// A custom choice doesn't name its layer. If recording the banner
+			// answer closes a newer dialog, keep it mounted in this same render.
+			let previous = kernel.getSnapshot();
+			const stop = kernel.subscribe((snapshot) => {
+				const before = previous;
+				previous = snapshot;
+				if (
+					before.firstLayer === 'choice' &&
+					before.activeUI === 'dialog' &&
+					snapshot.firstLayer === 'none' &&
+					snapshot.activeUI === 'none' &&
+					this.#controller === controller
+				) {
+					kernel.set.activeUI('dialog');
+				}
+			});
+			try {
+				await controller.press(choice.control, options, banner.view);
+			} finally {
+				stop();
+			}
+		});
 	}
 
 	/** @internal */
@@ -736,9 +821,18 @@ export class ConsentSession {
 		checked: boolean | undefined,
 		options: { value?: boolean; source?: SurfaceSource }
 	): void {
+		const source = options.source ?? 'custom-ui';
+		if (
+			source === 'custom-ui' &&
+			control.layer === 'first' &&
+			(control.kind === 'accept-all' || control.kind === 'reject-all') &&
+			this.#holdBannerChoice(control.id)
+		) {
+			return;
+		}
 		const actions = this.#actions(
 			control.layer === 'first' && this.#shown.banner ? 'banner' : 'dialog',
-			options.source ?? 'custom-ui'
+			source
 		);
 		if (control.value !== undefined) {
 			const value = options.value ?? !checked;
