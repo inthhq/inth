@@ -46,6 +46,7 @@
 	import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 	import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
 	import type { Theme } from '@inth/sdk/ui/theme';
+	import { staticBannerSettings } from '@inth/sdk/ui/utils/static-banner-settings';
 	import { BROWSER } from 'esm-env';
 	import type { Component } from 'svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -91,7 +92,7 @@
 			vendors: options.vendors,
 		})
 	);
-	const pendingTap = untrack(() => {
+	let pendingTap = untrack(() => {
 		if (!BROWSER) {
 			return undefined;
 		}
@@ -607,24 +608,12 @@
 			if (!canDefer || snapshot.resolution.status !== 'matched') {
 				return EMPTY_SURFACE_STATE;
 			}
-			const wording = snapshot.wording as {
-				rights?: { privacyChoices?: string };
-				slots?: Record<string, string>;
-				trigger?: { label?: string };
-			} | null;
+			const { settings, slots } = staticBannerSettings(snapshot.wording);
 			return {
 				...EMPTY_SURFACE_STATE,
-				settings: { orderedActions: ['save'] },
-				slots: {
-					...EMPTY_SURFACE_STATE.slots,
-					'link.privacy-choices':
-						wording?.slots?.['link.privacy-choices'] ||
-						wording?.rights?.privacyChoices ||
-						'Your Privacy Choices',
-					'trigger.label':
-						wording?.slots?.['trigger.label'] || wording?.trigger?.label || '',
-				},
-			} as unknown as typeof EMPTY_SURFACE_STATE;
+				settings,
+				slots: { ...EMPTY_SURFACE_STATE.slots, ...slots },
+			};
 		},
 	};
 
@@ -698,7 +687,7 @@
 		owned?: ConsentProviderRuntime;
 		store: SessionStore;
 		state: ConsentManagerState;
-		replayDecisiveTap: () => boolean;
+		replayedDecisive: boolean;
 	}) => {
 		stopWake?.();
 		stopWake = undefined;
@@ -706,10 +695,9 @@
 		flushQueuedRuntimeState(payload.runtime);
 		liveState = payload.state;
 		handle.attach(payload.runtime.kernel);
-		const replayedDecisive = payload.replayDecisiveTap();
 		liveStore = payload.store;
 		if (
-			replayedDecisive ||
+			payload.replayedDecisive ||
 			(!payload.store.state.banner &&
 				payload.runtime.kernel.getSnapshot().activeUI !== 'dialog')
 		) {
@@ -760,12 +748,13 @@
 				const policyHash =
 					(currentSnap.policy as { hash?: string } | null)?.hash ??
 					'static-banner';
-				storePendingStaticTap({
+				pendingTap = {
 					action,
 					at,
 					choicePurposes: choiceScope,
 					policy: policyHash,
-				});
+				};
+				storePendingStaticTap(pendingTap);
 				const next = applyStaticBannerChoice(
 					currentSnap,
 					action,
@@ -810,6 +799,7 @@
 		EngineHost as unknown as Component<{
 			externalRuntime?: ConsentRuntime;
 			standInKernel: ConsentKernel;
+			getPendingTap: () => typeof pendingTap;
 			options: ProviderOptionsInput;
 			onBeforeStart?: (runtime: ConsentRuntime) => void;
 			onReady: typeof handleEngineReady;
@@ -827,6 +817,7 @@
 	<HostComponent
 		{externalRuntime}
 		standInKernel={handle.kernel}
+		getPendingTap={() => pendingTap}
 		{options}
 		onBeforeStart={flushQueuedRuntimeState}
 		onReady={handleEngineReady}

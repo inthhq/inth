@@ -40,6 +40,7 @@ import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
+import { staticBannerSettings } from '@inth/sdk/ui/utils/static-banner-settings';
 import { computed, getCurrentInstance, shallowRef } from 'vue';
 import type { App } from 'vue';
 
@@ -69,34 +70,6 @@ const warmAsync = (load: () => Promise<unknown>): void => {
 			// Preload failure is retried on actual boot.
 		}
 	})();
-};
-
-const readWordingSlot = (wording: unknown, slotKey: string): string => {
-	if (!wording || typeof wording !== 'object') {
-		return '';
-	}
-	const record = wording as {
-		rights?: { privacyChoices?: unknown };
-		slots?: Record<string, unknown>;
-		trigger?: { label?: unknown };
-	};
-	const direct = record.slots?.[slotKey];
-	if (typeof direct === 'string' && direct.length > 0) {
-		return direct;
-	}
-	if (
-		slotKey === 'link.privacy-choices' &&
-		typeof record.rights?.privacyChoices === 'string'
-	) {
-		return record.rights.privacyChoices;
-	}
-	if (
-		slotKey === 'trigger.label' &&
-		typeof record.trigger?.label === 'string'
-	) {
-		return record.trigger.label;
-	}
-	return '';
 };
 
 const hasConfiguredOverrides = (
@@ -188,7 +161,7 @@ export const createDeferredStaticBannerContext =
 			scripts: options.scripts,
 			vendors: options.vendors,
 		});
-		const pendingTap =
+		let pendingTap =
 			rawPendingTap && pendingStaticTapMatchesScope(rawPendingTap, choiceScope)
 				? rawPendingTap
 				: undefined;
@@ -308,27 +281,14 @@ export const createDeferredStaticBannerContext =
 				stopWake = undefined;
 				engine = real;
 				flushQueuedState();
-				handle.attach(real.kernel);
-				const replayedDecisive = mod.replayDecisiveEarlyTap(real);
-				if (
-					replayedDecisive &&
-					real.kernel.getSnapshot().explicitChoice === null
-				) {
-					await new Promise<void>((resolve) => {
-						let stop = (): void => undefined;
-						const timer = setTimeout(() => {
-							stop();
-							resolve();
-						}, 500);
-						stop = real.kernel.subscribe((next) => {
-							if (next.explicitChoice !== null) {
-								clearTimeout(timer);
-								stop();
-								resolve();
-							}
-						});
-					});
+				const replayedDecisive = await mod.replayDecisiveEarlyTap(
+					real,
+					pendingTap
+				);
+				if (!active) {
+					return undefined;
 				}
+				handle.attach(real.kernel);
 				engineRef.value = real;
 				if (
 					replayedDecisive ||
@@ -412,7 +372,6 @@ export const createDeferredStaticBannerContext =
 			if (!defer || snapshot.value.resolution.status !== 'matched') {
 				return null;
 			}
-			const { wording } = snapshot.value;
 			return {
 				appearance: undefined,
 				banner: null,
@@ -444,13 +403,7 @@ export const createDeferredStaticBannerContext =
 					subscribe: () => () => undefined,
 					view: null,
 				},
-				settings: { orderedActions: ['save'] },
-				slots: {
-					'link.privacy-choices':
-						readWordingSlot(wording, 'link.privacy-choices') ||
-						'Your Privacy Choices',
-					'trigger.label': readWordingSlot(wording, 'trigger.label'),
-				},
+				...staticBannerSettings(snapshot.value.wording),
 				text: {
 					dir: 'ltr',
 					language: 'en',
@@ -600,12 +553,13 @@ export const createDeferredStaticBannerContext =
 						const policyHash =
 							(currentSnap.policy as { hash?: string } | null)?.hash ??
 							'static-banner';
-						storePendingStaticTap({
+						pendingTap = {
 							action,
 							at,
 							choicePurposes: choiceScope,
 							policy: policyHash,
-						});
+						};
+						storePendingStaticTap(pendingTap);
 						const next = applyStaticBannerChoice(
 							currentSnap,
 							action,
