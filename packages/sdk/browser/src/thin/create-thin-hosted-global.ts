@@ -24,7 +24,7 @@ import type {
 	SaveResult,
 	Unsubscribe,
 } from '@inth/sdk-core';
-import { identifyInit } from '@inth/sdk-core/session';
+import { identifyInit, sameChoicePurposes } from '@inth/sdk-core/session';
 
 import type {
 	ConsentClient,
@@ -37,6 +37,7 @@ import type {
 import { createDeferred } from '../create-deferred';
 import type { GlobalApiBase, QueuedCall } from '../create-global-with';
 import type { HostedGlobalApi } from '../create-hosted-global';
+import { dropRejection } from '../drop-rejection';
 import { GLOBAL_NAME } from '../global-name';
 import {
 	ACTION_ATTRIBUTE,
@@ -71,6 +72,7 @@ import {
 	readThinReturningState,
 	resolveThinProjectUrl,
 	storePrefetchedInit,
+	thinChoicePurposes,
 	thinHas,
 	writeThinPendingTap,
 } from './thin-init.model';
@@ -147,14 +149,34 @@ const fetchThinInit = async (
 	}
 };
 
-const neverResolve = <T>(): Promise<T> =>
-	new Promise<T>(() => {
-		// Intentionally unsettled while a replaying tap suppresses session UI loading.
-	});
+// The kernel reads stored taps as init completes. A later tap or a failed
+// storage write needs the same policy and purpose checks before saving.
+const replayUnstoredTap = async (
+	client: ConsentClient,
+	tap: ThinPendingTap
+): Promise<void> => {
+	await client.ready();
+	const { session } = client.getSnapshot();
+	if (
+		session?.status === 'ready' &&
+		session.policy === tap.policy &&
+		session.firstLayer === 'choice' &&
+		(!tap.choicePurposes ||
+			sameChoicePurposes(tap.choicePurposes, session.choicePurposes))
+	) {
+		await client.kernel.commands.save(
+			tap.action === 'accept' ? 'all' : 'none',
+			{
+				actionAt: tap.at,
+				uiSource: 'banner',
+			}
+		);
+	}
+};
 
 interface UpgradeIntent {
 	readonly openSettings?: boolean;
-	readonly replayTap?: ThinPendingTap;
+	readonly replayTap?: { tap: ThinPendingTap; stored: boolean };
 }
 
 /**
@@ -199,7 +221,7 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 	const initListeners = new Set<(client: ConsentClient) => void>();
 	const bufferedAgent: Parameters<GlobalApiBase['provideAgent']>[0][] = [];
 	const bufferedGPP: Parameters<GlobalApiBase['provideGPP']>[0][] = [];
-	const queuedActions: QueuedCall[] = [];
+	let queuedActions: QueuedCall[] = [];
 
 	let initialized = false;
 	let disposed = false;
@@ -221,9 +243,8 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 
 	let realApi: HostedGlobalApi | null = null;
 	let upgradePromise: Promise<HostedGlobalApi> | null = null;
-	let pendingReplayTap: ThinPendingTap | null = null;
+	let pendingReplayTap: UpgradeIntent['replayTap'];
 	let pendingOpenSettings = false;
-	let suppressSessionUILoad = false;
 
 	const readyDeferred = createDeferred<ConsentSnapshot>();
 
@@ -380,15 +401,9 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 		if (disposed) {
 			throw new Error('@inth/sdk: client was disposed before engine loaded.');
 		}
-		const baseSessionLoader = createSessionFileLoader(own);
-		const gatedSessionLoader: typeof baseSessionLoader = (loadOpts) => {
-			if (suppressSessionUILoad) {
-				return neverResolve();
-			}
-			return baseSessionLoader(loadOpts);
-		};
 		const created = engine.createHostedGlobal({
-			loadSessionUI: gatedSessionLoader,
+			deferSessionUI: () => pendingReplayTap !== undefined,
+			loadSessionUI: createSessionFileLoader(own),
 			pkg: '@inth/sdk',
 		});
 		for (const agentMod of bufferedAgent.splice(0)) {
@@ -417,46 +432,37 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 			}
 		}
 
-		const tap = pendingReplayTap;
-		pendingReplayTap = null;
-		if (tap) {
-			await created.ready();
+		if (pendingReplayTap) {
+			const { tap, stored } = pendingReplayTap;
 			try {
-				if (tap.action === 'accept') {
-					await created.acceptAll();
+				if (stored) {
+					await created.ready();
 				} else {
-					await created.rejectAll();
+					await replayUnstoredTap(realClient, tap);
 				}
 			} finally {
-				clearThinPendingTap();
-				suppressSessionUILoad = false;
+				// Recheck the settled choice before starting any UI download.
+				pendingReplayTap = undefined;
+				realClient.ui?.update();
 			}
 			destroyThinUI();
-		} else if (pendingOpenSettings) {
-			pendingOpenSettings = false;
-			suppressSessionUILoad = false;
-			await created.ready();
+		}
+		if (banner) {
 			const offSwap = created.on('uiChanged', (nextUI) => {
 				if (nextUI !== 'none') {
 					destroyThinUI();
 					offSwap();
 				}
 			});
-			created.openDialog();
-		} else {
-			suppressSessionUILoad = false;
-			if (banner) {
-				const offSwap = created.on('uiChanged', (nextUI) => {
-					if (nextUI !== 'none') {
-						destroyThinUI();
-						offSwap();
-					}
-				});
+			if (!pendingOpenSettings) {
 				void clearThinBannerAfterReady(created, offSwap);
 			}
 		}
-
 		const finalSnap = await created.ready();
+		if (pendingOpenSettings && !disposed) {
+			pendingOpenSettings = false;
+			created.openDialog();
+		}
 		snapshot = finalSnap;
 		settleReady(finalSnap);
 
@@ -465,8 +471,8 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 			listener(realClient);
 		}
 
-		for (const call of queuedActions.splice(0)) {
-			const [method, ...args] = call;
+		while (queuedActions.length > 0) {
+			const [method, ...args] = queuedActions.shift() as QueuedCall;
 			const fn = (created as unknown as Record<string, unknown>)[method];
 			if (typeof fn === 'function') {
 				try {
@@ -489,11 +495,9 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 	): Promise<HostedGlobalApi> => {
 		if (intent.replayTap) {
 			pendingReplayTap = intent.replayTap;
-			suppressSessionUILoad = true;
 		}
 		if (intent.openSettings) {
 			pendingOpenSettings = true;
-			suppressSessionUILoad = false;
 			preloadSessionFile(own);
 		}
 		if (realApi) {
@@ -512,6 +516,8 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 				upgradePromise = null;
 				if (!readySettled) {
 					readyDeferred.reject(error);
+				} else if (!realApi && !disposed) {
+					emitEvent('error', error);
 				}
 				throw error;
 			}
@@ -528,11 +534,20 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 		const tap: ThinPendingTap = {
 			action,
 			at,
-			choicePurposes: resolvedOptions.consentCategories,
+			choicePurposes: thinChoicePurposes(resolvedOptions.consentCategories),
 			policy: latestInit.policy?.hash ?? '',
 		};
 		destroyThinUI();
-		writeThinPendingTap(tap);
+		if (realApi?.client) {
+			// Customize started the engine. Only a pending session still reads
+			// stored taps. It can recover this choice even across a fast reload.
+			const status = realApi.client.getSnapshot().session?.status ?? 'pending';
+			if (status !== 'pending' || !writeThinPendingTap(tap)) {
+				dropRejection(replayUnstoredTap(realApi.client, tap));
+			}
+			return;
+		}
+		const stored = writeThinPendingTap(tap);
 		revision += 1;
 		const next = buildThinSnapshot({
 			choice: { action, at },
@@ -547,7 +562,7 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 		);
 		activateThinGatedScripts(next, resolvedOptions.nonce);
 		updateSnapshot(next, { choiceChanged: true });
-		void upgradeToEngine({ replayTap: tap });
+		dropRejection(upgradeToEngine({ replayTap: { stored, tap } }));
 	};
 
 	const mountBannerWhenBodyReady = (
@@ -569,7 +584,7 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 					void upgradeToEngine();
 				},
 				onCustomize: () => {
-					void upgradeToEngine({ openSettings: true });
+					dropRejection(upgradeToEngine({ openSettings: true }));
 				},
 				onPreloadEngine: preloadEngine,
 				onPreloadPanel: () => {
@@ -632,7 +647,12 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 		latestInit = initPayload;
 		if (
 			restoredTap &&
-			restoredTap.policy === (initPayload.policy?.hash ?? '')
+			restoredTap.policy === (initPayload.policy?.hash ?? '') &&
+			(!restoredTap.choicePurposes ||
+				sameChoicePurposes(
+					restoredTap.choicePurposes,
+					thinChoicePurposes(resolvedOptions.consentCategories)
+				))
 		) {
 			revision += 1;
 			const restored = buildThinSnapshot({
@@ -649,8 +669,13 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 			activateThinGatedScripts(restored, resolvedOptions.nonce);
 			updateSnapshot(restored);
 			settleReady(restored);
-			void upgradeToEngine({ replayTap: restoredTap });
+			dropRejection(
+				upgradeToEngine({ replayTap: { stored: true, tap: restoredTap } })
+			);
 			return;
+		}
+		if (restoredTap) {
+			clearThinPendingTap();
 		}
 		revision += 1;
 		const matched = buildThinSnapshot({
@@ -709,7 +734,7 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 			realApi.openDialog();
 			return;
 		}
-		void upgradeToEngine({ openSettings: true });
+		dropRejection(upgradeToEngine({ openSettings: true }));
 	};
 
 	const attachThinPageActions = (): void => {
@@ -769,6 +794,10 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 			return realApi?.client ?? null;
 		},
 		closeConsentUI: () => {
+			pendingOpenSettings = false;
+			queuedActions = queuedActions.filter(
+				([method]) => method !== 'openDialog'
+			);
 			if (realApi) {
 				realApi.closeConsentUI();
 				return;
@@ -1090,9 +1119,10 @@ export const createThinHostedGlobal = function createThinHostedGlobal(
 				} else {
 					queuedActions.push(call as QueuedCall);
 					if (initialized) {
-						void upgradeToEngine(
-							method === 'openDialog' ? { openSettings: true } : {}
-						);
+						if (method === 'openDialog') {
+							preloadSessionFile(own);
+						}
+						dropRejection(upgradeToEngine());
 					}
 				}
 			}
