@@ -73,8 +73,6 @@ export function Banner() {
 
 With an awaited root loader, `banner.isVisible` is already `true` on the server so your banner renders in the first HTML. With a [streamed loader](/docs/frameworks/tanstack-start/rendering#stream-the-page-while-consent-resolves), `StreamedConsentSurface` wraps a `Suspense` boundary around the consent promise so your banner streams before hydration. Call headless hooks inside `StreamedConsentSurface`; hooks above it read unresolved state. `options={{ streamBanner: false }}` disables streaming for custom banners just like the built-in banner. On prerendered pages, the banner appears after hydration.
 
-Check `useModel()` before rendering custom surfaces: it returns `null` before resolution and `'none'` when no consent UI is owed.
-
 <import src="../../shared/react/headless.mdx#banner-api" />
 
 ## Build a custom consent gate

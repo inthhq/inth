@@ -512,6 +512,7 @@ export const ROOT_CI_MANIFEST: readonly ManagedRootTaskSpec[] = [
         "packages/nitro-ui/**",
         "apps/parity-runner/**",
         "apps/shadcn-registry/**",
+        "!apps/shadcn-registry/test-results/**",
         "benchmarks/**",
         "!benchmarks/reports/**",
         "examples/showcase-analytics/**",

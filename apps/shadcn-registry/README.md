@@ -1,11 +1,15 @@
 # Inth shadcn registry
 
 Source for the Inth items in the shadcn registry, served from
-`https://inth.com/r`. The items are presentation only. Each one renders the
-project's own shadcn components and gets its state and actions from Inth's
-headless hooks, so consent logic stays in the `@inth/react` package.
+`https://inth.com/r`. Each provider uses the Inth SDK's folding banner and
+draggable toolbar. The installed files connect them to your shadcn
+theme. The SDK supplies the policy, wording, vendor choices and actions.
 
-Users add the `@inth` namespace to the project's `components.json`:
+## Install a managed cookie banner
+
+Inth hosts your policies and consent records. For the self-hosted community edition, see [c15t](https://c15t.com/docs) and its separate `@c15t` registry.
+
+Add this entry under `registries` in your existing `components.json`. Keep the other settings. This also works when the CLI reports `Unknown registry "@inth"`.
 
 ```json
 {
@@ -15,22 +19,38 @@ Users add the `@inth` namespace to the project's `components.json`:
 }
 ```
 
-Then they install items with the shadcn CLI:
+Search the registry with `npx shadcn@latest search @inth -q "managed consent"`. For a new setup, install one provider.
 
-```bash
-npx shadcn add @inth/next-inth-provider
-```
+| App | Command |
+| --- | --- |
+| Next.js App Router | `npx shadcn@latest add @inth/next-inth-provider` |
+| React with Vite | `npx shadcn@latest add @inth/react-inth-provider` |
+| TanStack Start | `npx shadcn@latest add @inth/tanstack-start-inth-provider` |
+
+Choose **Customize** to expand category and vendor settings inside the banner. After a choice, the privacy button on the toolbar reopens the banner with the saved settings.
+
+Search lists four items per framework. The provider installs the banner and toolbar. Add the gate separately to keep an embed from loading until the visitor allows its category. If you already have a provider, install just the components you need.
+
+| Component | React | Next.js | TanStack Start |
+| --- | --- | --- | --- |
+| Banner | `@inth/react-consent-banner` | `@inth/next-consent-banner` | `@inth/tanstack-start-consent-banner` |
+| Toolbar | `@inth/react-inth-toolbar` | `@inth/next-inth-toolbar` | `@inth/tanstack-start-inth-toolbar` |
+| Gate | `@inth/react-consent-gate` | `@inth/next-consent-gate` | `@inth/tanstack-start-consent-gate` |
+
+For React with Vite, use `consentManifest({ staticBanner: false })`. The static HTML cannot see the shadcn theme. This also lets visitors reopen settings after a reload on SDK versions through 1.0.11.
+
+Follow the [shadcn setup guide](https://inth.com/docs/sdk/guides/shadcn) to mount the provider and verify a choice. Replace the demo project URL in `.env.local` and your host's build settings. Use `NEXT_PUBLIC_INTH_PROJECT_URL` for Next.js and `VITE_INTH_PROJECT_URL` for React and TanStack Start. Include any path prefix and rebuild.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `registry/shared` | UI items for Radix and Base UI projects |
-| `registry/aria` | UI items for React Aria projects |
+| `registry/shared` | Shared UI items, including the banner, toolbar and gate |
+| `registry/aria` | React Aria overrides for components with different props |
 | `registry/setup/<framework>` | The `inth-provider` item and, for Next.js, `inth.config.ts` |
 | `src/items.ts` | Item names, titles, descriptions, install notes and the Inth range |
 | `src/build-registry.ts` | Turns the sources into one JSON file per item per style |
-| `vendor/<base>` | Copies of the shadcn components the items import, used only for type-checking |
+| `vendor/<base>` | Copies of the shadcn components the items import, used for type-checking and browser tests |
 
 Every UI item ships three times, as `next-*`, `react-*` and
 `tanstack-start-*`. The build writes the Next.js and TanStack Start copies
@@ -40,9 +60,20 @@ that's where the setups differ.
 
 The `inth-provider` item installs `components/inth/inth-provider.tsx`. Its
 `InthProvider` wraps the SDK's `InthProvider`, imported as `InthSdkProvider`,
-and renders the banner, the dialog and its trigger, the way shadcn's
-`theme-provider` wraps `next-themes`. It depends on those items, so one
-`shadcn add` installs them all.
+and renders `ConsentBanner` and `InthToolbar`. The toolbar wraps the SDK's
+`ConsentBannerTriggerToolbar`. Its privacy button appears after a choice.
+App actions passed to `actions` stay visible. The SDK banner includes its
+own branding and settings.
+
+The banner and toolbar use the app's card, text and border colors. The
+toolbar pairs the SDK's Choicemark with `--card-foreground` on `--card`.
+Hover uses `--muted`. The banner uses `--primary` for enabled switches and
+filled primary buttons. Edit the token mappings in the installed components
+to change those colors without changing the rest of your app.
+
+The build writes a JSON file for every item. It omits items marked
+`unlisted` from each style's search index so older commands and direct
+URLs keep working.
 
 shadcn requests items at `{style}/{name}.json` using the project's `style`
 value. A `new-york` project on Tailwind v4 requests `new-york-v4` instead.
@@ -62,43 +93,61 @@ depend on.
   `@/lib/utils`. shadcn rewrites those to the project's aliases.
 - A `@/components/ui/*` import must be vendored for every base, so
   `check-types` covers it.
-- `registry/shared` and `registry/aria` must behave the same. A change to one
-  needs the matching change in the other.
+- Use `registry/shared` for all bases. Add a matching `registry/aria` file
+  only when React Aria needs different props. Keep the behavior the same.
 - The build derives dependencies from imports. Don't list them in
   `src/items.ts`.
 
 When an item starts using a hook or prop from a newer Inth release, raise
 `inthRange` in `src/items.ts`.
 
-Preferences are blocking by default. On every base, an outside click leaves
-blocking preferences open, and Escape and the close button close them.
-
-`presentation.preferences.blocking: false` differs by base, because shadcn's
-components don't expose all of it. The dialog and sheet pass
-`modal={dialog.blocking}`, and an outside click closes them:
-
-- Radix drops the overlay, the focus trap and the scroll lock.
-- Base UI drops the focus trap and the scroll lock. shadcn's `DialogContent`
-  and `SheetContent` still render the backdrop.
-- React Aria's `Modal` is always modal, so the setting only lets an outside
-  click close it.
-
 ## Commands
 
-Run these from `apps/shadcn-registry`. `check-types` and `fixtures` need the
-framework packages built, so run `pnpm sdk:build` from the repo root first.
+Build the SDK dependencies and run the same registry tests as CI from the
+repo root. Install Chromium once with the workspace's Playwright version.
+
+```bash
+pnpm --filter @inth/shadcn-registry exec playwright install chromium
+pnpm exec turbo run test --filter=@inth/shadcn-registry
+```
+
+For individual checks, run these from `apps/shadcn-registry` after the build.
 
 ```bash
 bun run build         # write dist/r for https://inth.com/r
 bun run check-types   # each base against its vendored components, plus each framework's copies
-bun run test          # build output: names, dependency links, imports, install paths
+bun run test          # registry output, shadcn resolution and the stock SDK comparison
 bun run lint
 bun run fixtures      # real shadcn projects, see below
 ```
 
+### Compare the shadcn provider with the stock SDK
+
+The default test suite builds the React provider from the registry and
+builds a second app with the stock `@inth/react` components. It opens each
+production bundle in a separate Chromium session. Both use the same local
+project and two Marketing vendors. Once you set up the workspace and
+Chromium, the test runs without an account or a network install.
+
+The Vite build keeps the SDK under `node_modules/@inth` so the check covers
+the same code splitting as an installed package. The test compares the
+first prompt, Customize, vendor controls, Marketing enabled, the toolbar
+after saving, keyboard focus after a reload and reopened settings. It checks the
+accessibility tree and the positions and sizes of controls within two
+CSS pixels. It also checks the rendered shadcn colors against the neutral
+Nova theme in light and dark mode, including hover and keyboard focus on
+the toolbar. The stock SDK keeps its own colors.
+
+Run just this comparison with `pnpm exec vp test run src/__tests__/sdk-parity.test.ts`.
+Review the paired `-stock.png` and `-shadcn.png` files in
+`test-results/sdk-parity/` when changing the UI. The four window sizes cover
+Radix, Base UI and React Aria, including dark mode and a 320px phone.
+
+### Install the items in real projects
+
 `fixtures` scaffolds a shadcn project for each framework and base with
 `shadcn init`, serves the registry from memory, runs `shadcn add` for every
-item, declares one marketing vendor, and type-checks the result. It packs
+item, declares two marketing vendors, and type-checks the result. It packs
 each framework's built `@inth` package and the `@inth` packages it depends on, and the
 projects install those tarballs the way they would install a release. The
 TanStack Start fixtures also replace `src/routes/__root.tsx` with the root
@@ -112,17 +161,17 @@ bun run fixtures --framework next --base aria
 ```
 
 Pass `--browser` to also build each project for production and click
-through it in Chromium. The run accepts, rejects and saves through the
-banner, dialog, sheet, trigger and gate, and checks that the choice
-survives a reload. It checks that the vendor's switch stays disabled while
-Marketing is off, turns it off once Marketing is on, and checks where the
-"Consent by" links on the banner, dialog and sheet point. For Next.js and
-TanStack Start it also checks that the server HTML has the banner on a
-first visit and not after a choice. The projects talk to the demo backend,
-so `--browser` needs network access. Install Chromium once first:
+through it in Chromium. The run expands the banner, grants Marketing while
+refusing one vendor, reloads and reopens settings from the toolbar. It verifies
+both switches, withdraws Marketing and checks the gate. Separate builds
+exercise older installs with a custom settings button. The tests check the
+"Consent by" links. For Next.js and TanStack Start they also check that the
+server HTML includes the banner only on a first visit. Each build uses an isolated local
+project. The test checks the destination of the consent command, its
+`recorded` status, and the resulting Marketing grant. Installing the shadcn
+templates still needs network access.
 
 ```bash
-bunx playwright@1.61.1 install chromium
 bun run fixtures --browser
 ```
 
@@ -139,8 +188,8 @@ and copy `components/ui` and `lib/utils.ts` from each
 
 ## Deploying
 
-The items pin their `@inth/*` framework package at `^1.0.0`, the first
-release with the headless hooks they use. When you raise `inthRange`,
+The items pin their `@inth/*` framework package at `^1.0.6`, the first
+release with the translated new-tab cue used by the branding link. When you raise `inthRange`,
 publish that release before deploying, or installs fail to resolve the
 dependency.
 

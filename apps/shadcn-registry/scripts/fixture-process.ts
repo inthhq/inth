@@ -20,14 +20,15 @@ export const run = (
 	command: string,
 	commandArgs: string[],
 	cwd: string,
-	log: string
+	log: string,
+	overrides?: NodeJS.ProcessEnv
 ): Promise<boolean> =>
 	new Promise((resolve) => {
 		const out = createWriteStream(log, { flags: 'a' });
 		out.write(`\n$ ${command} ${commandArgs.join(' ')}\n`);
 		const child = spawn(command, commandArgs, {
 			cwd,
-			env,
+			env: { ...env, ...overrides },
 			stdio: ['ignore', 'pipe', 'pipe'],
 		});
 		child.stdout.pipe(out, { end: false });
@@ -70,7 +71,8 @@ export const start = async (
 	commandArgs: string[],
 	cwd: string,
 	log: string,
-	url: string
+	url: string,
+	overrides?: NodeJS.ProcessEnv
 ): Promise<() => Promise<void>> => {
 	const out = createWriteStream(log, { flags: 'a' });
 	out.write(`\n$ ${command} ${commandArgs.join(' ')}\n`);
@@ -79,7 +81,7 @@ export const start = async (
 	const child = spawn(command, commandArgs, {
 		cwd,
 		detached: true,
-		env,
+		env: { ...env, ...overrides },
 		stdio: ['ignore', 'pipe', 'pipe'],
 	});
 	child.stdout.pipe(out, { end: false });

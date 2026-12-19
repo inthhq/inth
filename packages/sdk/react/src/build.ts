@@ -12,7 +12,10 @@
  * export default defineConfig({ plugins: [react(), consentManifest()] });
  * ```
  */
-import { createConsentManifestPlugin } from '@inth/sdk/build';
+import {
+	CONSENT_CHUNK_GROUPS,
+	createConsentManifestPlugin,
+} from '@inth/sdk/build';
 import type {
 	ConsentManifestPlugin,
 	ConsentManifestPluginOptions,
@@ -33,6 +36,20 @@ export const consentManifest = (
 ): ReactConsentManifestPlugin =>
 	createConsentManifestPlugin(options, {
 		adviseHostedForLocation: true,
+		// The toolbar imports createPortal. If Rolldown leaves react-dom in
+		// the entry, that entry and the initial Inth chunk import each other
+		// before React DOM initializes. Keep the portal entry separate from
+		// the much larger react-dom/client renderer.
+		consentChunkGroups: [
+			...CONSENT_CHUNK_GROUPS,
+			{
+				entriesAware: true,
+				includeDependenciesRecursively: false,
+				name: 'react-dom',
+				tags: ['$initial'],
+				test: /[\\/]node_modules[\\/]react-dom[\\/](?:index|cjs[\\/]react-dom\.[a-z-]+)\.js$/u,
+			},
+		],
 		envNames: ['VITE_INTH_PROJECT_URL'],
 		label: '@inth/react/build',
 		packages: ['@inth/react'],

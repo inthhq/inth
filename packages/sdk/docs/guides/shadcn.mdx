@@ -1,0 +1,216 @@
+---
+title: shadcn cookie banner
+description: Install an editable cookie banner with inline preferences for Next.js, React, or TanStack Start. Inth hosts your consent policies and records.
+group: guides
+---
+
+Use `@inth` for managed consent. Inth hosts your policies and consent records. Visitors choose **Customize** to expand preferences inside the banner. After they save, the privacy button in the draggable Inth toolbar reopens the same banner with their choices.
+
+Choose the **provider** for a new setup. It installs the framework SDK, the banner, and the toolbar. You can edit the shadcn theme tokens in your app. If you already have an Inth provider, add only the [individual components](#add-one-component) you need. [c15t](https://c15t.com/docs) is the community edition for self-hosted setups and has its own `@c15t` registry.
+
+## Connect the registry
+
+In an [initialized shadcn project](https://ui.shadcn.com/docs/installation), add the `@inth` entry to `components.json`. Keep your style, aliases, and other registries. Leave `{style}` and `{name}` as written. The CLI fills them in.
+
+```json title="components.json"
+{
+	"registries": {
+		"@inth": "https://inth.com/r/{style}/{name}.json"
+	}
+}
+```
+
+This mapping works even if the CLI reports `Unknown registry "@inth"`. Run the search from the directory that contains `components.json`.
+
+```sh
+npx shadcn@latest search @inth -q "managed consent"
+```
+
+## Install one provider
+
+Run the command for your framework. The examples use the default `@/components` alias.
+
+<Tabs items={['Next.js', 'React', 'TanStack Start']}>
+  <Tab value="Next.js">
+    ```sh
+    npx shadcn@latest add @inth/next-inth-provider
+    ```
+
+    Set `NEXT_PUBLIC_INTH_PROJECT_URL`, then [mount the provider in your root layout](#nextjs-app-router).
+  </Tab>
+
+  <Tab value="React">
+    ```sh
+    npx shadcn@latest add @inth/react-inth-provider
+    ```
+
+    Set `VITE_INTH_PROJECT_URL`, then [wrap your React app](#react-with-vite).
+  </Tab>
+
+  <Tab value="TanStack Start">
+    ```sh
+    npx shadcn@latest add @inth/tanstack-start-inth-provider
+    ```
+
+    Set `VITE_INTH_PROJECT_URL`, then [wire up your root route](#tanstack-start).
+  </Tab>
+</Tabs>
+
+For a one-off install you can also pass a full URL without editing `components.json`. This example is for Next.js with the `radix-nova` style. Use the folder for your style. Tailwind v4 projects using `new-york` use the `new-york-v4` folder.
+
+```sh
+npx shadcn@latest add https://inth.com/r/radix-nova/next-inth-provider.json
+```
+
+## Connect your Inth project
+
+Copy the public project URL from [your Inth project](/docs/concepts/choose-your-setup#connect-an-inth-project), including any path prefix. Add your app's origin to the project's trusted origins.
+
+Replace the demo URL `https://example-inth.inth.app` in `.env.local`. Set the same variable in your host's build settings. Restart the dev server and rebuild after changing it.
+
+Next.js reads `NEXT_PUBLIC_INTH_PROJECT_URL`. React and TanStack Start read `VITE_INTH_PROJECT_URL`. These values ship to the browser. Keep API keys out of them.
+
+For a temporary test project, run `npx @inth/cli init prompt` while signed out. The sandbox lasts 72 hours. Set `INTH_ALLOW_UNCLAIMED=1` only for a preview build. [Claim the project](/docs/guides/troubleshooting#this-inth-project-is-an-unclaimed-temporary-sandbox) before deploying to production.
+
+## Next.js App Router
+
+Wrap your existing Next.js config with `withConsentManifest`.
+
+<include src="../shared/examples/nextjs/next-config.mdx" />
+
+Mount the provider that shadcn installed in your root layout. Keep the layout a Server Component.
+
+{/* example: fragment */}
+
+```tsx title="app/layout.tsx"
+import type { ReactNode } from 'react';
+
+import { InthProvider } from '@/components/inth/inth-provider';
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+	return (
+		<html lang="en">
+			<body>
+				<InthProvider>{children}</InthProvider>
+			</body>
+		</html>
+	);
+}
+```
+
+Add your [consent-gated scripts](/docs/frameworks/next/scripts) to the installed `inth.config.ts` at the project root.
+
+## React with Vite
+
+In `vite.config.ts`, import `consentManifest` from `@inth/react/build` as in the [React starter](/docs/frameworks/react/quickstart#add-the-vite-plugin). Add `consentManifest({ staticBanner: false })` to your existing `plugins` array. Keep your Tailwind plugin and path aliases.
+
+The [static banner](/docs/frameworks/react/rendering#show-the-banner-from-indexhtml) in `index.html` cannot read your shadcn theme. With `staticBanner: false`, React renders the themed banner from the start. This also lets visitors reopen settings after a reload on SDK versions through 1.0.11.
+
+Wrap your app once where you mount React.
+
+{/* example: fragment */}
+
+```tsx title="src/main.tsx"
+import { createRoot } from 'react-dom/client';
+
+import { InthProvider } from '@/components/inth/inth-provider';
+
+import App from './App';
+
+createRoot(document.getElementById('root')!).render(
+	<InthProvider>
+		<App />
+	</InthProvider>
+);
+```
+
+Register [consent-gated scripts](/docs/frameworks/react/scripts) in `options.scripts` in the installed `inth-provider.tsx`.
+
+## TanStack Start
+
+Add `consentManifest()` before `tanstackStart()` in your Vite plugins.
+
+<include src="../shared/examples/tanstack-start/vite-config.mdx" />
+
+The installed provider exports `getConsentState`. Return its promise so the banner can stream while the page renders. Merge the loader and component below into your root route. Keep your existing document shell, head, and other loader data.
+
+{/* example: fragment */}
+
+```tsx title="src/routes/__root.tsx"
+import { consentLoaderOptions } from '@inth/tanstack-start/server';
+import { Outlet, createRootRoute } from '@tanstack/react-router';
+
+import { InthProvider, getConsentState } from '@/components/inth/inth-provider';
+
+export const Route = createRootRoute({
+	...consentLoaderOptions,
+	loader: () => ({ consent: getConsentState() }),
+	component: RootComponent,
+});
+
+function RootComponent() {
+	const { consent } = Route.useLoaderData();
+	return (
+		<InthProvider state={consent}>
+			<Outlet />
+		</InthProvider>
+	);
+}
+```
+
+Add [consent-gated scripts](/docs/frameworks/tanstack-start/scripts) to the shared `scripts` array in the installed `inth-provider.tsx` so the server and browser see the same categories.
+
+## Add one component
+
+If you already have an Inth provider, run the command for the component you need. Replace `react-` with `next-` or `tanstack-start-` for those frameworks.
+
+Render `<ConsentBanner />` inside the provider. It includes branding and lets visitors change category and vendor preferences in place. The installed `consent-banner.tsx` maps shadcn colors to [Inth theme tokens](/docs/customization/tokens). Remove a mapping to let the policy or SDK supply that color.
+
+```sh
+npx shadcn@latest add @inth/react-consent-banner
+```
+
+Use `<InthToolbar showWhen="after-consent" />` to reopen the banner with saved choices. The privacy button shows the SDK's Choicemark in your app's `--card-foreground` color on `--card`. Pass [`actions`](/docs/frameworks/react/components/consent-banner-trigger#configurable-toolbar) to add your own buttons. Only the privacy button waits for a choice.
+
+```sh
+npx shadcn@latest add @inth/react-inth-toolbar
+```
+
+Wrap an embed in `<ConsentGate category="marketing">` to load it only after the visitor allows Marketing. Keep the banner mounted so visitors can open settings from the placeholder.
+
+```sh
+npx shadcn@latest add @inth/react-consent-gate
+```
+
+## Update an existing shadcn installation
+
+shadcn copies files into your project. Updating the npm package alone leaves those copies in place.
+
+1. Rerun the [provider command](#install-one-provider) for your framework with `--diff`. Review the changes to `inth-provider.tsx`, `consent-banner.tsx` and `inth-toolbar.tsx`. Keep your project URL, scripts, vendors and local customizations.
+2. Replace the old `ConsentBannerTrigger` import and element with `InthToolbar` from `@/components/inth/inth-toolbar`. If you customized the SDK button, move `icon` to `preferences.icon` and `onClick` to `preferences.onSelect`.
+3. Apply the changes and remove any separate settings panel mounted alongside the banner. The banner now handles settings itself.
+4. For React with Vite, check [the manifest plugin](#react-with-vite). Rebuild and verify that the privacy button works after a reload.
+
+## Verify a choice
+
+Use a test project with an opt-in policy. A page with only necessary cookies may have no prompt. To try the banner before adding any third-party scripts, declare a Marketing category for the test.
+
+- In **React**, add `consentCategories: ['marketing']` next to `projectUrl` in the provider's `options`.
+- In **Next.js**, edit the installed `inth.config.ts`. Keep the import from `@inth/nextjs` and add the `options` shown below.
+- In **TanStack Start**, create `inth.config.ts` in the project root.
+
+{/* example: fragment */}
+
+```ts title="inth.config.ts"
+import { defineConsentConfig } from '@inth/tanstack-start';
+
+export default defineConsentConfig({
+	options: { consentCategories: ['marketing'] },
+});
+```
+
+1. Open a production build in a private window. Choose **Customize**, enable Marketing, and choose **Save choices**.
+2. In the browser's Network panel, check that `POST /v1/consent/commands` goes to your project's URL, including its path prefix. Look for `recorded` in the response and confirm the choice in that project's [consent records](https://inth.com/docs/consent/guides/consent-records).
+3. Reload, use the privacy button to reopen settings, and check the saved switches. Turn Marketing off, save, and verify the withdrawal.
+
+Remove the test category if your app doesn't use it. When you add scripts, remove duplicate loaders and [verify consent](/docs/guides/verify-consent) to check that each script waits for permission and stops loading after withdrawal.

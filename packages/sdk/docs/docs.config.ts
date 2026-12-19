@@ -82,6 +82,9 @@ export default defineDocsConfig({
 						urlPath: '/docs/customization/overview',
 					},
 					{
+						urlPath: '/docs/guides/shadcn',
+					},
+					{
 						urlPath: '/docs/guides/verify-consent',
 					},
 					{
@@ -132,6 +135,7 @@ export default defineDocsConfig({
 				'slots',
 				'class-names',
 				'tailwind',
+				'/guides/shadcn',
 				'translations',
 				'/guides/banner-experiments',
 			],

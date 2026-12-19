@@ -245,11 +245,12 @@ export const consentChunkGroupsConfig = function consentChunkGroupsConfig(
 };
 
 /**
- * Removes {@link CONSENT_CHUNK_GROUP} from a resolved config, for an app
+ * Removes the adapter's chunk groups from a resolved config for an app
  * the plugin learns only then is server-rendered.
  */
 export const dropConsentChunkGroup = function dropConsentChunkGroup(
-	config: ManifestPluginConfig
+	config: ManifestPluginConfig,
+	targets: readonly ConsentChunkGroup[]
 ): void {
 	const builds = [
 		config.build,
@@ -265,7 +266,7 @@ export const dropConsentChunkGroup = function dropConsentChunkGroup(
 		if (!groups) {
 			continue;
 		}
-		for (const target of CONSENT_CHUNK_GROUPS) {
+		for (const target of targets) {
 			const index = groups.indexOf(target);
 			if (index !== -1) {
 				groups.splice(index, 1);

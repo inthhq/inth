@@ -5,7 +5,7 @@
 		"lib": ["ES2022", "DOM", "DOM.Iterable"],
 		"target": "ES2022",
 		"paths": {
-			"@/components/inth/*": ["./registry/aria/*"],
+			"@/components/inth/*": ["./registry/aria/*", "./registry/shared/*"],
 			"@/components/ui/*": ["./vendor/aria/components/ui/*"],
 			"@/lib/utils": ["./vendor/aria/lib/utils"]
 		}

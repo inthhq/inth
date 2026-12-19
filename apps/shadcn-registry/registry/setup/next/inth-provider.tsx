@@ -3,8 +3,7 @@ import { InthProvider as InthSdkProvider } from "@inth/nextjs"
 import { resolveConsent } from "@inth/nextjs/server"
 
 import { ConsentBanner } from "@/components/inth/consent-banner"
-import { ConsentDialog } from "@/components/inth/consent-dialog"
-import { ConsentBannerTrigger } from "@/components/inth/consent-banner-trigger"
+import { InthToolbar } from "@/components/inth/inth-toolbar"
 
 export function InthProvider({ children }: { children: ReactNode }) {
   return (
@@ -12,8 +11,7 @@ export function InthProvider({ children }: { children: ReactNode }) {
     <InthSdkProvider state={resolveConsent()}>
       {children}
       <ConsentBanner />
-      <ConsentDialog />
-      <ConsentBannerTrigger showWhen="after-consent" />
+      <InthToolbar showWhen="after-consent" />
     </InthSdkProvider>
   )
 }

@@ -10,8 +10,7 @@ import {
 } from "@inth/tanstack-start/server"
 
 import { ConsentBanner } from "@/components/inth/consent-banner"
-import { ConsentDialog } from "@/components/inth/consent-dialog"
-import { ConsentBannerTrigger } from "@/components/inth/consent-banner-trigger"
+import { InthToolbar } from "@/components/inth/inth-toolbar"
 
 // Add consent-gated scripts here. The server function and the provider both
 // read them, so the server's banner offers the same categories as the
@@ -35,8 +34,7 @@ export function InthProvider({
     <InthSdkProvider state={state} scripts={scripts}>
       {children}
       <ConsentBanner />
-      <ConsentDialog />
-      <ConsentBannerTrigger showWhen="after-consent" />
+      <InthToolbar showWhen="after-consent" />
     </InthSdkProvider>
   )
 }

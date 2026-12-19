@@ -58,7 +58,7 @@ function InthLogo(props: React.ComponentProps<"svg">) {
   )
 }
 
-/** The c15t or INTH icon on its own, for compact places such as the trigger. */
+/** The c15t or INTH icon on its own, for custom controls. */
 export function ConsentBrandingMark(props: React.ComponentProps<"svg">) {
   const Mark = brandingMark(useBranding()) === "inth" ? InthLogo : C15tIcon
   return <Mark {...props} />
@@ -66,8 +66,7 @@ export function ConsentBrandingMark(props: React.ComponentProps<"svg">) {
 
 /**
  * The "Consent by" tag, linking to inth.com, or to c15t.com for `c15t`
- * branding. The banner and dialog attach it to an edge of their card. It
- * renders nothing for `none`.
+ * branding. The SDK banner includes its own tag. Hidden for `none`.
  */
 export function ConsentBranding({ className }: { className?: string }) {
   const branding = useBranding()
@@ -80,24 +79,27 @@ export function ConsentBranding({ className }: { className?: string }) {
   return (
     <a
       href={hostname ? `${site}?ref=${hostname}` : site}
+      target="_blank"
+      rel="noreferrer"
       data-branding={mark}
       className={cn(
-        "inline-flex min-h-7 items-center gap-1.5 rounded-xl border border-primary bg-primary px-2.5 py-1 text-[0.6875rem] leading-none font-medium whitespace-nowrap text-primary-foreground shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "relative inline-flex min-h-[26px] items-center gap-1.5 rounded-md border bg-card px-2.5 py-1 text-xs leading-none whitespace-nowrap text-muted-foreground shadow-xs outline-none before:absolute before:inset-x-0 before:-inset-y-2 hover:text-card-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
         className
       )}
     >
       <span>{common.securedBy}</span>
       {mark === "inth" ? (
         <>
-          <InthLogo className="h-[0.9375rem] w-auto" />
+          <InthLogo className="h-[0.9375rem] w-auto text-card-foreground" />
           <span className="sr-only">INTH</span>
         </>
       ) : (
         <span dir="ltr" className="inline-flex items-center gap-1">
-          <C15tIcon className="h-[0.9375rem] w-auto" />
+          <C15tIcon className="h-[0.9375rem] w-auto text-card-foreground" />
           <span className="tracking-tight">c15t</span>
         </span>
       )}
+      <span className="sr-only"> ({common.opensInNewTab})</span>
     </a>
   )
 }

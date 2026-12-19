@@ -8,7 +8,7 @@
  * The Inth range every item installs. Raise it when an item starts using a
  * hook or prop that older releases don't have.
  */
-export const inthRange = '^1.0.0';
+export const inthRange = '^1.0.6';
 
 export const frameworks = ['next', 'react', 'tanstack-start'] as const;
 export type Framework = (typeof frameworks)[number];
@@ -26,13 +26,6 @@ export const inthEntryByFramework = {
 
 export const bases = ['radix', 'base', 'aria'] as const;
 export type Base = (typeof bases)[number];
-
-/** Radix and Base UI share one source folder. React Aria has its own. */
-export const sourceFolderByBase = {
-	aria: 'aria',
-	base: 'shared',
-	radix: 'shared',
-} as const satisfies Record<Base, string>;
 
 const styleNames = [
 	'nova',
@@ -76,6 +69,8 @@ export interface UiItem {
 	description: string;
 	files: RegistryFile[];
 	docs?: string;
+	/** Keep existing installs working without advertising this item in search. */
+	unlisted?: boolean;
 }
 
 export interface SetupItem extends UiItem {
@@ -91,43 +86,57 @@ const component = (source: string): RegistryFile => ({
 export const uiItems: UiItem[] = [
 	{
 		description:
-			'Toggles for each consent category and its vendors, used by the dialog and sheet.',
+			'Category and vendor switches for custom prompts. The Inth banner includes its own settings.',
 		files: [component('consent-preferences.tsx')],
 		name: 'consent-preferences',
 		title: 'Consent preferences',
+		unlisted: true,
 	},
 	{
 		description:
-			'The "Consent by" tag on the banner, dialog and sheet, and the mark on the dialog trigger.',
+			'The "Consent by" tag for custom settings. The Inth banner already includes it.',
 		files: [component('consent-branding.tsx')],
 		name: 'consent-branding',
 		title: 'Consent branding',
+		unlisted: true,
 	},
 	{
 		description:
-			"Cookie banner that shows the actions the visitor's consent policy allows.",
+			"Cookie banner with built-in preferences that expand in place and follow the visitor's consent policy.",
 		files: [component('consent-banner.tsx')],
 		name: 'consent-banner',
 		title: 'Consent banner',
 	},
 	{
-		description: 'Preference dialog with a switch for each consent category.',
+		description:
+			'Optional shadcn dialog for a custom prompt that does not mount the Inth banner.',
 		files: [component('consent-dialog.tsx')],
 		name: 'consent-dialog',
 		title: 'Consent dialog',
+		unlisted: true,
 	},
 	{
 		description:
-			'Floating button that reopens the consent dialog after the banner closes.',
+			'Draggable toolbar to reopen consent settings and add your own actions beside the privacy button.',
+		files: [component('inth-toolbar.tsx')],
+		name: 'inth-toolbar',
+		title: 'Inth toolbar',
+	},
+	{
+		description:
+			'Draggable privacy button that reopens the Inth banner with settings expanded.',
 		files: [component('consent-banner-trigger.tsx')],
 		name: 'consent-banner-trigger',
 		title: 'Consent banner trigger',
+		unlisted: true,
 	},
 	{
-		description: 'Consent preferences in a side sheet instead of a dialog.',
+		description:
+			'Optional shadcn side sheet for a custom prompt that does not mount the Inth banner.',
 		files: [component('consent-sheet.tsx')],
 		name: 'consent-sheet',
 		title: 'Consent sheet',
+		unlisted: true,
 	},
 	{
 		description:
@@ -138,14 +147,17 @@ export const uiItems: UiItem[] = [
 	},
 ];
 
+const projectUrlNote = (variable: string) =>
+	`Replace the demo value of ${variable} with your Inth project URL, including any path prefix. Set it in your deployment environment too, then rebuild.`;
+
 export const setupItems: SetupItem[] = [
 	{
 		description:
-			'Adds inth.config.ts and an InthProvider that sets up Inth and renders the banner, the dialog and its trigger in the root layout.',
+			'Managed cookie banner for Next.js with hosted consent records. Edit the shadcn UI and inline preferences in your app.',
 		docs: [
 			'Wrap next.config.ts with withConsentManifest from @inth/nextjs/build, then render <InthProvider> from @/components/inth/inth-provider around {children} in app/layout.tsx.',
-			'NEXT_PUBLIC_INTH_PROJECT_URL points at a demo project. Replace it with your Inth or self-hosted backend URL.',
-			'The components build on the headless hooks: https://inth.com/docs/sdk/next/headless',
+			projectUrlNote('NEXT_PUBLIC_INTH_PROJECT_URL'),
+			'Follow the setup and verify a choice at https://inth.com/docs/sdk/guides/shadcn',
 		].join('\n'),
 		envVars: {
 			NEXT_PUBLIC_INTH_PROJECT_URL: 'https://example-inth.inth.app',
@@ -160,15 +172,15 @@ export const setupItems: SetupItem[] = [
 		],
 		framework: 'next',
 		name: 'inth-provider',
-		title: 'Inth provider',
+		title: 'Next.js cookie consent banner with Inth',
 	},
 	{
 		description:
-			'Adds an InthProvider that sets up Inth and renders the banner, the dialog and its trigger.',
+			'Managed cookie banner for React with hosted consent records. Edit the shadcn UI and inline preferences in your app.',
 		docs: [
-			'Add consentManifest() from @inth/sdk/build to vite.config.ts, then wrap your app in <InthProvider> from @/components/inth/inth-provider.',
-			'VITE_INTH_PROJECT_URL points at a demo project. Replace it with your Inth or self-hosted backend URL.',
-			'The components build on the headless hooks: https://inth.com/docs/sdk/react/headless',
+			'Add consentManifest({ staticBanner: false }) from @inth/react/build to vite.config.ts, then wrap your app in <InthProvider> from @/components/inth/inth-provider.',
+			projectUrlNote('VITE_INTH_PROJECT_URL'),
+			'Follow the setup and verify a choice at https://inth.com/docs/sdk/guides/shadcn',
 		].join('\n'),
 		envVars: {
 			VITE_INTH_PROJECT_URL: 'https://example-inth.inth.app',
@@ -176,16 +188,16 @@ export const setupItems: SetupItem[] = [
 		files: [component('inth-provider.tsx')],
 		framework: 'react',
 		name: 'inth-provider',
-		title: 'Inth provider',
+		title: 'React cookie consent banner with Inth',
 	},
 	{
 		description:
-			'Adds a getConsentState server function for the root loader and an InthProvider that sets up Inth and renders the banner, the dialog and its trigger.',
+			'Managed cookie banner for TanStack Start with hosted consent records. Edit the shadcn UI and inline preferences in your app.',
 		docs: [
 			'Add consentManifest() from @inth/tanstack-start/build to vite.config.ts, before tanstackStart().',
-			'In src/routes/__root.tsx, spread consentLoaderOptions from @inth/tanstack-start/server into createRootRoute, load { consent: await getConsentState() }, and render <InthProvider state={consent}><Outlet /></InthProvider> from @/components/inth/inth-provider in the root component.',
-			'VITE_INTH_PROJECT_URL points at a demo project. Replace it with your Inth or self-hosted backend URL.',
-			'The components build on the headless hooks: https://inth.com/docs/sdk/tanstack-start/headless',
+			'In src/routes/__root.tsx, spread consentLoaderOptions from @inth/tanstack-start/server into createRootRoute, return { consent: getConsentState() } from the loader, and render <InthProvider state={consent}><Outlet /></InthProvider> from @/components/inth/inth-provider in the root component.',
+			projectUrlNote('VITE_INTH_PROJECT_URL'),
+			'Follow the setup and verify a choice at https://inth.com/docs/sdk/guides/shadcn',
 		].join('\n'),
 		envVars: {
 			VITE_INTH_PROJECT_URL: 'https://example-inth.inth.app',
@@ -193,7 +205,7 @@ export const setupItems: SetupItem[] = [
 		files: [component('inth-provider.tsx')],
 		framework: 'tanstack-start',
 		name: 'inth-provider',
-		title: 'Inth provider',
+		title: 'TanStack Start cookie consent banner with Inth',
 	},
 ];
 
