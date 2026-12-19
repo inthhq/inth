@@ -1,4 +1,11 @@
-<h1 align="center">Inth</h1>
+<p align="center">
+  <a href="https://inth.com?utm_source=github&utm_medium=repo_homepage">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/inth-readme-banner-dark.png">
+      <img src=".github/assets/inth-readme-banner-light.png" alt="Inth: the privacy platform for websites and apps">
+    </picture>
+  </a>
+</p>
 
 <p align="center">Official privacy and consent SDKs and CLI for web, server, and mobile apps.</p>
 

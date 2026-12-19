@@ -1,3 +1,12 @@
+<p align="center">
+  <a href="https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Ftanstack-start">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/inthhq/inth/main/.github/assets/inth-readme-banner-dark.png">
+      <img src="https://raw.githubusercontent.com/inthhq/inth/main/.github/assets/inth-readme-banner-light.png" alt="Inth: the privacy platform for websites and apps">
+    </picture>
+  </a>
+</p>
+
 # @inth/tanstack-start: TanStack Start cookie banner and cookie consent management
 
 <p>
