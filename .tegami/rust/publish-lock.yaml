@@ -1,0 +1,11 @@
+core:changelogs:
+  - content: "---\npackages:\n  cargo:inth:\n    type: minor\n---\n\n### Check consent from a Rust server\n\nUse the async Inth client with Tokio and Rust 1.89 or later to link an account, issue identity tokens and check consent before sending an event. The offline worker demonstrates withdrawal and error handling without a project key.\n"
+    filename: 2026-12-18-rust-sdk.md
+    v: 0.0.0
+core:packages:
+  - changelogIds:
+      - 2026-12-18-rust-sdk.md
+    id: cargo:inth
+    updated: true
+server:version:
+  - 0.1.0
