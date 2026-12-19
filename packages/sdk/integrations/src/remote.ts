@@ -44,7 +44,7 @@ export type { RemoteOptionsValidation } from './remote-validate';
 /**
  * The manifest runtime level `manifest` needs: the highest level of any
  * step, field or runtime value it uses, and at least its own `requires`.
- * Form presence requires level 2.
+ * Every manifest feature today is level 1.
  *
  * The Inth server sets `requires` to this level when it is above 1, and
  * lists the entry only for a request whose `manifestLevel` is at least this
@@ -54,10 +54,7 @@ export type { RemoteOptionsValidation } from './remote-validate';
 export const manifestLevel = function manifestLevel(
 	manifest: ResolvedManifest
 ): number {
-	return Math.max(
-		manifest.waitForFormId === undefined ? 1 : 2,
-		manifest.requires ?? 1
-	);
+	return Math.max(1, manifest.requires ?? 1);
 };
 
 export interface RemoteIntegration {

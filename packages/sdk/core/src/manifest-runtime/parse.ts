@@ -109,7 +109,6 @@ const MANIFEST_KEYS: ReadonlySet<string> = new Set<keyof ResolvedManifest>([
 	'kind',
 	'schemaVersion',
 	'requires',
-	'waitForFormId',
 	'vendor',
 	'vendorDetails',
 	'category',
@@ -275,16 +274,6 @@ const manifestProblem = (
 	}
 	if (typeof requires === 'number' && requires > MANIFEST_RUNTIME_LEVEL) {
 		return `it needs manifest runtime level ${String(requires)}, and this SDK runs level ${MANIFEST_RUNTIME_LEVEL}`;
-	}
-	if (
-		(manifest.waitForFormId !== undefined ||
-			manifest.vendor === 'trusted-form') &&
-		(typeof requires !== 'number' ||
-			requires < 2 ||
-			typeof manifest.waitForFormId !== 'string' ||
-			!manifest.waitForFormId.trim())
-	) {
-		return 'waiting for a form needs a form ID and runtime level 2';
 	}
 	if (typeof manifest.vendor !== 'string' || manifest.vendor.length === 0) {
 		return 'it names no vendor';
