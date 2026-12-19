@@ -1,25 +1,16 @@
 # Next.js App Router
 
-Inth in a server-rendered Next.js App Router app. The build bundles your
-project's policy into the server, and the server resolves consent for each
-visitor from it, so the browser makes no `/init` request. PostHog loads only
-after the visitor allows measurement.
+This example uses `@inth/nextjs` to resolve consent on the server and keep
+PostHog blocked until the visitor allows analytics. Inth hosts the regional
+policies and consent records.
 
-## Files
+For your own app, run `npx @inth/cli init` in the app directory and follow
+the [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart).
 
-- `.env` sets `NEXT_PUBLIC_INTH_PROJECT_URL` to the demo project. The build,
-  the server and the browser read it.
-- `next.config.ts` wraps the config in `withConsentManifest`, which writes the
-  policy to `node_modules/.cache/inth/` during `next build` and `next dev`,
-  and finds `inth.config.ts`.
-- `inth.config.ts` loads PostHog after the visitor allows measurement.
-  `InthProvider` and `resolveConsent` read it without importing it.
-- `app/layout.tsx` starts `resolveConsent()` without awaiting it and renders
-  `InthProvider`, the banner, the dialog and a Privacy settings link.
+## 1. Run the example
 
-## Run
-
-From the repository root:
+Run these commands from the repository root. The example uses the demo
+project in `.env`.
 
 ```sh
 pnpm install
@@ -27,16 +18,32 @@ pnpm sdk:build
 bun run --cwd examples/nextjs dev
 ```
 
-Open `http://localhost:3100`. The app's `.env` points it at the
-`https://example-inth.inth.app` demo Inth project. `next dev` and
-`next build` download its policy when they start. If the download fails,
-`next build` stops with an error, and `next dev` logs a warning and the server
-fetches the policy at runtime.
+## 2. Connect a test project
 
-To use your own project, set `NEXT_PUBLIC_INTH_PROJECT_URL` in `.env.local` to
-its backend URL, and add the app's origin to its trusted origins. Rebuild after
-you change the policy, translations or vendors in your project. Replace
-`phc_your_project_key` in `inth.config.ts` with your PostHog project key.
+Set `NEXT_PUBLIC_INTH_PROJECT_URL` in `examples/nextjs/.env.local` to your
+project's URL. Add the app's origin to trusted origins. Replace
+`phc_your_project_key` in `inth.config.ts` with your PostHog test key
+and restart Next.js.
 
-The [Next.js quickstart](https://inth.com/docs/frameworks/next/quickstart)
-walks through these files.
+`next.config.ts` bundles the policy with `withConsentManifest`. Rebuild
+after policy changes. If the download fails, the server fetches the policy
+at runtime. Set `INTH_ON_BUILD_ERROR=fail` to stop the build instead.
+
+`app/layout.tsx` streams the page while `resolveConsent()` runs. You can
+[use your own banner](https://inth.com/docs/sdk/next/headless#minimal-example)
+inside the same `InthProvider`.
+
+## 3. Check a withdrawal
+
+The footer link appears when Inth manages consent and the active policy
+offers settings or privacy rights. For this test, use an opt-in policy with
+analytics settings and a generic privacy link. A link that names a right
+exercises that right.
+
+1. Open a private window and click **Accept All**. Check **Network** for
+   a PostHog request.
+2. Reopen settings from the footer. Turn off **Analytics** and save, or
+   [use a standalone reject button](https://inth.com/docs/sdk/next/hooks#save-from-a-visitor-action).
+3. Reload. PostHog should stay off. Check the project's
+   [consent records](https://inth.com/docs/consent/guides/consent-records)
+   for a grant and a withdrawal under the same subject and policy.

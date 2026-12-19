@@ -4,12 +4,14 @@ description: Gate features and save consent choices in Next.js Client Components
 group: frameworks
 ---
 
+Use `@inth/nextjs` hooks to show optional content and save a visitor's
+choice from your own button.
+
 ## Read only the state you need
 
-Import hooks from `@inth/nextjs` and call them in Client Components rendered
-inside `InthProvider` from your
+Call these hooks from Client Components inside `InthProvider` in the
 [App Router](/docs/frameworks/next/app-router) or
-[Pages Router](/docs/frameworks/next/pages-router) setup:
+[Pages Router](/docs/frameworks/next/pages-router).
 
 {/* example: fragment */}
 
@@ -28,7 +30,8 @@ export function OptionalFeature() {
 
 ## Save from a visitor action
 
-Render this Client Component inside `InthProvider`:
+Render `RejectButton` on a privacy page inside `InthProvider`. To replace
+the entire first prompt, use the [headless banner](/docs/frameworks/next/headless#minimal-example).
 
 {/* example: fragment */}
 
@@ -46,5 +49,15 @@ export function RejectButton() {
 	);
 }
 ```
+
+### Test a withdrawal
+
+1. In a private window under an opt-in policy, allow analytics.
+2. Click **Reject optional** on your privacy page. Check that
+   `POST /v1/consent/commands` returns `recorded`.
+3. Reload. Analytics should stay off. [Check the hosted record](/docs/guides/verify-consent#check-the-hosted-record)
+   for a grant followed by a withdrawal for the same subject.
+
+### Choose a hook for a complete prompt
 
 <import src="../../shared/react/hooks/overview.mdx#save-guidance" />

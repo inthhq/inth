@@ -1,40 +1,38 @@
 {
-	"title": "@inth/nextjs: Next.js cookie banner and cookie consent management",
-	"description": "Next.js cookie banner and preference center for the App Router and Pages Router, with consent-gated scripts. The server resolves each visitor's consent policy, such as GDPR opt-in in the EU, and sends it in the same response. Await `resolveConsent()` to put the banner in the first HTML. Use headless hooks for your own UI.",
-	"features": [
-		"Works with Next.js 15 and 16, on the App Router and the Pages Router",
-		"On dynamic pages, the server resolves each visitor's policy and sends it in the same response. Await `resolveConsent()` to put the banner in the first HTML",
-		"Your policy downloads at build time with `withConsentManifest`, so rendering never waits on the consent backend",
-		"Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system",
-		"Headless hooks for a fully custom design",
-		"Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog",
-		"IAB TCF 2.4 `IABConsentBanner` and hooks through the `@inth/react/iab` subpath",
-		"Translations for 53 languages through `@inth/nextjs/translations/<language>`"
-	],
+	"title": "@inth/nextjs: Cookie consent for Next.js",
+	"description": "Use `ConsentBanner` or [your own Next.js controls](https://inth.com/docs/sdk/next/headless#minimal-example) inside `InthProvider`. Inth runs the database and stores each choice with the regional policy that applied.",
 	"prerequisites": [
-		"Next.js 15 or 16",
-		"React 18 or 19",
+		"Next.js 15 or 16 with React 18 or 19",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com), or `testing()` for development and tests"
+		"For hosted records, use an [Inth project](https://inth.com/dashboard/sign-up?framework=next) or a CLI sandbox. Add your site to trusted origins. Claim a sandbox with `npx @inth/cli login` before production builds.",
+		"For local tests without a project, use `testing()` from `@inth/nextjs/testing`. It sends no records and throws in production builds."
 	],
 	"manualInstallation": [
 		"",
 		"```bash\npnpm add @inth/nextjs\n```",
 		"",
-		"Components inject their own styles automatically. Only Tailwind CSS 3 apps need a manual CSS import; see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets)."
+		"The components include their styles. For Tailwind CSS 3, [load the stylesheet yourself](https://inth.com/docs/sdk/customization/stylesheets)."
 	],
 	"usage": [
-		"Set `NEXT_PUBLIC_INTH_PROJECT_URL` to your Inth project URL in `.env`",
-		"Wrap `next.config.ts` in `withConsentManifest`, which downloads your policy at build time and finds `inth.config.ts`",
+		"For the App Router, set `NEXT_PUBLIC_INTH_PROJECT_URL` in `.env.local` and your build environment. For the [Pages Router](https://inth.com/docs/sdk/next/pages-router), use the server props guide.",
+		"Wrap your existing Next.js config with `withConsentManifest` from `@inth/nextjs/build` to bundle your policy at build time. Rebuild when the policy changes.",
 		"```ts\n// next.config.ts\nimport { withConsentManifest } from '@inth/nextjs/build'\nimport type { NextConfig } from 'next'\n\nconst nextConfig = {} satisfies NextConfig\n\nexport default withConsentManifest(nextConfig)\n```",
-		"Export the config from `inth.config.ts` at the project root",
+		"Export the config from `inth.config.ts` at the project root.",
 		"```ts\n// inth.config.ts\nimport { defineConsentConfig } from '@inth/nextjs'\n\nexport default defineConsentConfig({})\n```",
-		"Render `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink` in the root layout, and pass it `resolveConsent()`",
-		"```tsx\n// app/layout.tsx\nimport { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';\nimport { resolveConsent } from '@inth/nextjs/server';\nimport type { ReactNode } from 'react';\n\nimport './globals.css';\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>\n        {/* Not awaited: the page renders while consent resolves. */}\n        <InthProvider state={resolveConsent()}>\n          {children}\n          <ConsentBanner />\n          <footer>\n            <PrivacyChoicesLink />\n          </footer>\n        </InthProvider>\n      </body>\n    </html>\n  );\n}\n```",
-		"For the full setup, see the [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart)"
+		"Pass `resolveConsent()` to one `InthProvider` in your root layout. Keep your existing stylesheet imports.",
+		"```tsx\n// app/layout.tsx\nimport { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';\nimport { resolveConsent } from '@inth/nextjs/server';\nimport type { ReactNode } from 'react';\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>\n        <InthProvider state={resolveConsent()}>\n          {children}\n          <ConsentBanner />\n          <footer>\n            <PrivacyChoicesLink />\n          </footer>\n        </InthProvider>\n      </body>\n    </html>\n  );\n}\n```",
+		"On a privacy page, [add a custom reject button](https://inth.com/docs/sdk/next/hooks#save-from-a-visitor-action). Allow analytics, then click **Reject optional**. Check the same visitor’s record for a grant followed by a withdrawal.",
+		"Follow the [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart) to block PostHog until the visitor allows analytics."
 	],
 	"docsLink": "https://inth.com/docs/sdk/next/quickstart",
 	"quickStartLink": "https://inth.com/docs/sdk/next/quickstart",
 	"showCLIGeneration": true,
-	"showHosting": true
+	"showHosting": false,
+	"leadSections": {
+		"Check a hosted consent record": "Under an opt-in policy, click **Reject All** in a private window. Find the refusal in your project’s [consent records](https://inth.com/docs/consent/guides/consent-records) and match the time and policy."
+	},
+	"customSections": {
+		"Verify your integration": "[Check the saved choice](https://inth.com/docs/sdk/guides/verify-consent#check-the-hosted-record) in the project you connected.",
+		"Customize your setup": "- [Style the banner](https://inth.com/docs/sdk/next/customize) with theme tokens and slots.\n- [Gate analytics, ads and pixels](https://inth.com/docs/sdk/next/scripts) with `@inth/integrations`.\n- Import translations from `@inth/nextjs/translations/<language>` and IAB TCF components from `@inth/react/iab`."
+	}
 }

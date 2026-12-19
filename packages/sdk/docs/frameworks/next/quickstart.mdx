@@ -1,90 +1,102 @@
 ---
 title: Quickstart
-description: Add a cookie consent banner to a Next.js App Router app and hold back analytics until consent allows them.
+description: Add an Inth cookie banner to a Next.js App Router app and verify that PostHog waits for analytics consent.
 group: frameworks
 ---
 
-Add a consent banner to a Next.js App Router app. Your server resolves each
-visitor's consent in the same response as the page, and analytics wait until
-consent allows them.
+Show a cookie banner in the Next.js App Router and save each visitor's
+choice with the regional policy that applied.
+
+Use `ConsentBanner` or [build your own controls](/docs/frameworks/next/headless#minimal-example).
+For the Pages Router, a static export or cached pages,
+[choose another setup](#use-another-router-or-deployment).
+
+- Run Next.js 15 or 16 on a server.
+- Use an [Inth project](https://inth.com/dashboard/sign-up?framework=next)
+  or the CLI sandbox. Add your site to trusted origins.
+- Let Inth manage consent. For this test, use an opt-in policy with
+  analytics settings and a footer link that opens them.
 
 ## Set up with the CLI
 
-Run `npx @inth/cli init` at your app root (or `npx @inth/cli init copy` / `npx @inth/cli init prompt` on the first run to paste the prompt yourself). When signed out, it provisions a 72-hour temporary sandbox, writes your project URL to `.env.local`, and hands off to your coding agent; when signed in, it selects or creates a project and passes its URL to your agent or prompt. Claim sandboxes with `npx @inth/cli login` before production builds.
+Run this in the app directory to start a coding agent.
 
 ```sh
 npx @inth/cli init
 ```
 
-<Prompt title="Add Inth consent to this Next.js app" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of your app.">
-  Add Inth consent management to this Next.js App Router app.
+Select or create a project. If you're signed out, the CLI creates a
+72-hour sandbox and writes its URL to `.env.local`. To copy or print the
+task yourself, use `npx @inth/cli init copy` or `npx @inth/cli init prompt`
+on the first run.
 
-  1. Check that the app uses the App Router on a Next.js server. If it uses the Pages Router, `output: 'export'` or cached pages, stop and tell me.
-  2. Install `@inth/nextjs` and `@inth/integrations`. Read `node_modules/@inth/nextjs/AGENTS.md`, then follow the Next.js quickstart it links to, in order. Do not guess the API from memory.
-  3. Set `NEXT_PUBLIC_INTH_PROJECT_URL` in `.env.local`. Ask me for my project URL. `NEXT_PUBLIC_INTH_PROJECT_URL` wins over any legacy `NEXT_PUBLIC_C15T_BACKEND_URL`.
-  4. Wrap the Next.js config in `withConsentManifest` from `@inth/nextjs/build`. Add nothing to `.gitignore`.
-  5. Create `inth.config.ts` at the project root. Move every analytics and marketing script into it with the matching helper from `@inth/integrations`, carry over vendor settings such as PostHog's `region` or `apiHost`, and remove old loaders (`next/script`, `@next/third-parties`, tag managers). If a vendor has no helper, tell me.
-  6. In the root layout, render `InthProvider` with `state={resolveConsent()}` (not awaited), plus `ConsentBanner` and a footer `PrivacyChoicesLink`. Do not add `'use client'`, and mount a single `InthProvider` in the root layout.
-  7. Run `next build` and `next start`. In a browser, verify no vendor request fires before consent, rejecting survives a reload, and granting analytics loads PostHog.
-
-  List the files changed, any script still outside consent, and how you checked the requests.
+<Prompt title="Add Inth consent to Next.js" description="Or paste this task into your coding agent.">
+  1. Confirm the app uses a Next.js server and the App Router. For the Pages Router, static export, cached routes or an existing consent SDK, stop and tell me.
+  2. Install `@inth/nextjs` and `@inth/integrations`. Follow the Next.js quickstart in `node_modules/@inth/nextjs/AGENTS.md`.
+  3. Use the `NEXT_PUBLIC_INTH_PROJECT_URL` that Next.js loads for the build. Check the process environment, `.env.production.local`, `.env.local`, `.env.production` and `.env` in order. Only fall back to `NEXT_PUBLIC_C15T_BACKEND_URL` if the Inth variable is unset. Ask me if both are missing.
+  4. Wrap the Next.js config with `withConsentManifest`. Leave `.gitignore` unchanged. Move vendor loaders into `inth.config.ts`. Preserve settings, remove duplicates and flag any unsupported vendors.
+  5. Keep the root layout a Server Component. Pass `resolveConsent()` to one `InthProvider` without awaiting it. Add `ConsentBanner` and a footer `PrivacyChoicesLink`.
+  6. Test a production build. Confirm PostHog stays blocked after rejection and reload, then loads after a grant. Check the consent responses. Report changed files, requests and anything unverified.
 </Prompt>
 
-## Prerequisites
-
-- A Next.js App Router app on a server. Using Pages Router, `output: 'export'` or cached pages? See [Use another router or deployment](#use-another-router-or-deployment). Other frameworks are in the [framework list](/docs/frameworks).
-- An [Inth project](https://inth.com/dashboard/sign-up?framework=next) with your origin in trusted origins, or a temporary 72-hour sandbox from `npx @inth/cli init`.
-
-## Install the SDK
+## 1. Install the SDK
 
 <CommandTabs command="@inth/nextjs @inth/integrations" mode="install" />
 
-Components render their own styles. On Tailwind CSS 3, [load the stylesheet yourself](/docs/frameworks/next/customize#load-the-stylesheet-yourself).
+On Tailwind CSS 3, [load the stylesheet yourself](/docs/frameworks/next/customize#load-the-stylesheet-yourself).
 
-## Set the project URL
+## 2. Set the project URL
 
-Add your project URL to `.env.local` and your host's build settings:
+Replace the placeholder in `.env.local` and your host's build settings.
+The project URL is public.
 
 ```sh title=".env.local"
 NEXT_PUBLIC_INTH_PROJECT_URL=https://your-project.inth.app
 ```
 
-The URL is public. Rebuild after changes; `NEXT_PUBLIC_INTH_PROJECT_URL` overrides legacy `NEXT_PUBLIC_C15T_BACKEND_URL`.
+## 3. Bundle the policy
 
-## Bundle the manifest during builds
-
-Wrap your Next.js config in `withConsentManifest`:
+Wrap your existing Next.js config with `withConsentManifest` from
+`@inth/nextjs/build`.
 
 <include src="../../shared/examples/nextjs/quickstart-next-config.mdx" />
 
-`next build` and `next dev` bundle your policy so the server skips runtime fetches. Rebuild after policy edits. Set `INTH_ON_BUILD_ERROR=fail` to fail builds on fetch errors ([download failures](/docs/concepts/modes#what-happens-when-the-download-fails)).
+Rebuild after changing the policy or URL. If the download fails, the
+server fetches the policy at runtime. Set `INTH_ON_BUILD_ERROR=fail` to
+[stop the build instead](/docs/concepts/modes#what-happens-when-the-download-fails).
 
-## Add the consent config
+### Add the consent config
 
-Create `inth.config.ts` at the project root:
+Create `inth.config.ts` at the app root. Replace `phc_your_project_key`
+with a test key. Keep your PostHog `region` or `apiHost` and remove any
+other PostHog loader.
 
 <include src="../../shared/examples/nextjs/quickstart-config.mdx" />
 
-Keep secrets out of this file. Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), add `region: 'us'` or `apiHost` if needed, keep `cookieless_mode: 'never'`, and remove old loaders.
+The browser loads this file. Keep secrets out of it.
 
-## Resolve consent in the root layout
+## 4. Resolve consent in the root layout
 
-Render `InthProvider` in your root layout with `resolveConsent()` unawaited:
+Pass the promise from `resolveConsent()` to `InthProvider` so the page
+can stream while the server resolves the visitor's policy.
 
 <include src="../../shared/examples/nextjs/quickstart-layout.mdx" />
 
-Mount one `InthProvider` without `'use client'`. Unawaited `resolveConsent()` streams the page while blocking optional categories until resolved. For server-rendered banner HTML, see [App Router](/docs/frameworks/next/app-router#render-the-banner-in-the-server-html).
+To include the banner in the first HTML, [await consent](/docs/frameworks/next/app-router#render-the-banner-in-the-server-html).
 
-## Check it works
+## 5. Verify a choice
 
-Run `next build && next start` and open a private window with DevTools Network open:
+Claim a sandbox with `npx @inth/cli login` before building. Run `next build`
+and `next start`. Open a private window with DevTools on **Network**.
 
-1. Under an opt-in policy, the banner shows with no PostHog or `/v1/consent/init` request.
-2. Click **Reject All** and reload. The banner stays closed and PostHog stays blocked.
-3. Click the footer privacy link (your active policy's right title and trailing opt-out icon, such as **Your Privacy Choices** or **Do Not Sell or Share My Personal Information**), enable **Analytics**, and save. PostHog loads and `POST /v1/consent/commands` succeeds.
-4. Reopen the footer link, disable **Analytics**, and save. The page reloads without PostHog.
-
-Test EU rules locally with `resolveConsent({ country: 'DE' })`, then remove it. See [Next.js troubleshooting](/docs/frameworks/next/troubleshooting) and [verify consent](/docs/guides/verify-consent).
+1. Load the page. The banner appears without a browser request to
+   `/v1/consent/init` or PostHog.
+2. Click **Reject All**. Check that `POST /v1/consent/commands` returns
+   `recorded`. Reload. The banner stays closed and PostHog stays blocked.
+3. Open the footer privacy link, enable **Analytics** and save. PostHog loads.
+4. Turn **Analytics** off and save. The page reloads without PostHog.
+5. [Check the hosted record](/docs/guides/verify-consent#check-the-hosted-record)
+   for the refusal, grant and withdrawal in that order.
 
 ## Use another router or deployment
 
@@ -99,7 +111,11 @@ Test EU rules locally with `resolveConsent({ country: 'DE' })`, then remove it. 
 
 ## Next steps
 
-- [App Router](/docs/frameworks/next/app-router): await consent or serve a consent route.
-- [Scripts](/docs/frameworks/next/scripts): gate more vendors and control loading.
-- [Customize](/docs/frameworks/next/customize): change theme, layout and copy.
-- [Examples](/docs/examples): run this quickstart as a complete app.
+- [Test a regional policy](/docs/guides/verify-consent#check-regional-rules-and-gpc) with `resolveConsent({ country: 'DE' })`, then remove the override.
+- [Register other scripts](/docs/frameworks/next/scripts) or [style the banner](/docs/frameworks/next/customize).
+- [Run the example](/docs/examples) or [troubleshoot your setup](/docs/frameworks/next/troubleshooting).
+
+## Clean up
+
+An unclaimed sandbox expires after 72 hours. If you discard the sandbox,
+remove its temporary settings from `.env.local`.

@@ -1,4 +1,4 @@
-# @inth/nextjs: Next.js cookie banner and cookie consent management
+# @inth/nextjs: Cookie consent for Next.js
 
 <p>
 <a href="https://www.npmjs.com/package/@inth/nextjs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/%40inth%2Fnextjs.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/npm/%40inth%2Fnextjs.svg?variant=outline&mode=light" alt="Latest NPM Version"></picture></a>
@@ -8,25 +8,18 @@
 <a href="https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fnextjs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=dark"><img src="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=light" alt="Made by Inth"></picture></a>
 </p>
 
-Next.js cookie banner and preference center for the App Router and Pages Router, with consent-gated scripts. The server resolves each visitor's consent policy, such as GDPR opt-in in the EU, and sends it in the same response. Await `resolveConsent()` to put the banner in the first HTML. Use headless hooks for your own UI.
+Use `ConsentBanner` or [your own Next.js controls](https://inth.com/docs/sdk/next/headless#minimal-example) inside `InthProvider`. Inth runs the database and stores each choice with the regional policy that applied.
 
-## Key features
+## Check a hosted consent record
 
-- Works with Next.js 15 and 16, on the App Router and the Pages Router
-- On dynamic pages, the server resolves each visitor's policy and sends it in the same response. Await `resolveConsent()` to put the banner in the first HTML
-- Your policy downloads at build time with `withConsentManifest`, so rendering never waits on the consent backend
-- Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system
-- Headless hooks for a fully custom design
-- Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog
-- IAB TCF 2.4 `IABConsentBanner` and hooks through the `@inth/react/iab` subpath
-- Translations for 53 languages through `@inth/nextjs/translations/<language>`
+Under an opt-in policy, click **Reject All** in a private window. Find the refusal in your project’s [consent records](https://inth.com/docs/consent/guides/consent-records) and match the time and policy.
 
 ## Prerequisites
 
-- Next.js 15 or 16
-- React 18 or 19
+- Next.js 15 or 16 with React 18 or 19
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com), or `testing()` for development and tests
+- For hosted records, use an [Inth project](https://inth.com/dashboard/sign-up?framework=next) or a CLI sandbox. Add your site to trusted origins. Claim a sandbox with `npx @inth/cli login` before production builds.
+- For local tests without a project, use `testing()` from `@inth/nextjs/testing`. It sends no records and throws in production builds.
 
 ## Quick start
 
@@ -44,12 +37,12 @@ It selects or creates an Inth project, or starts a temporary 72-hour sandbox if 
 pnpm add @inth/nextjs
 ```
 
-Components inject their own styles automatically. Only Tailwind CSS 3 apps need a manual CSS import; see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets).
+The components include their styles. For Tailwind CSS 3, [load the stylesheet yourself](https://inth.com/docs/sdk/customization/stylesheets).
 
 ## Usage
 
-1. Set `NEXT_PUBLIC_INTH_PROJECT_URL` to your Inth project URL in `.env`
-2. Wrap `next.config.ts` in `withConsentManifest`, which downloads your policy at build time and finds `inth.config.ts`
+1. For the App Router, set `NEXT_PUBLIC_INTH_PROJECT_URL` in `.env.local` and your build environment. For the [Pages Router](https://inth.com/docs/sdk/next/pages-router), use the server props guide.
+2. Wrap your existing Next.js config with `withConsentManifest` from `@inth/nextjs/build` to bundle your policy at build time. Rebuild when the policy changes.
 
 ```ts
 // next.config.ts
@@ -61,7 +54,7 @@ const nextConfig = {} satisfies NextConfig
 export default withConsentManifest(nextConfig)
 ```
 
-3. Export the config from `inth.config.ts` at the project root
+3. Export the config from `inth.config.ts` at the project root.
 
 ```ts
 // inth.config.ts
@@ -70,7 +63,7 @@ import { defineConsentConfig } from '@inth/nextjs'
 export default defineConsentConfig({})
 ```
 
-4. Render `InthProvider` with `ConsentBanner` and `PrivacyChoicesLink` in the root layout, and pass it `resolveConsent()`
+4. Pass `resolveConsent()` to one `InthProvider` in your root layout. Keep your existing stylesheet imports.
 
 ```tsx
 // app/layout.tsx
@@ -78,13 +71,10 @@ import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import { resolveConsent } from '@inth/nextjs/server';
 import type { ReactNode } from 'react';
 
-import './globals.css';
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        {/* Not awaited: the page renders while consent resolves. */}
         <InthProvider state={resolveConsent()}>
           {children}
           <ConsentBanner />
@@ -98,17 +88,22 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 ```
 
-5. For the full setup, see the [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart)
-
-## Store consent records on Inth
-
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Fnextjs) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Set the project URL from your Inth dashboard as `projectUrl`.
-
-For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
+5. On a privacy page, [add a custom reject button](https://inth.com/docs/sdk/next/hooks#save-from-a-visitor-action). Allow analytics, then click **Reject optional**. Check the same visitor’s record for a grant followed by a withdrawal.
+6. Follow the [Next.js quickstart](https://inth.com/docs/sdk/next/quickstart) to block PostHog until the visitor allows analytics.
 
 ## Documentation
 
 See the [documentation](https://inth.com/docs/sdk/next/quickstart) for guides, API reference, and examples.
+
+## Verify your integration
+
+[Check the saved choice](https://inth.com/docs/sdk/guides/verify-consent#check-the-hosted-record) in the project you connected.
+
+## Customize your setup
+
+- [Style the banner](https://inth.com/docs/sdk/next/customize) with theme tokens and slots.
+- [Gate analytics, ads and pixels](https://inth.com/docs/sdk/next/scripts) with `@inth/integrations`.
+- Import translations from `@inth/nextjs/translations/<language>` and IAB TCF components from `@inth/react/iab`.
 
 ## Docs for AI agents
 

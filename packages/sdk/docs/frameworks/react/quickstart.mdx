@@ -1,77 +1,99 @@
 ---
 title: Quickstart
-description: Add a cookie consent banner to a React Vite app and hold back analytics until consent allows them.
+description: Add an Inth cookie banner to a React app built with Vite and check that PostHog waits for consent.
 group: frameworks
 ---
 
-Add a consent banner to a React Vite app. The browser resolves each visitor's policy from Inth, and analytics wait until consent allows them.
+Add a React banner that keeps PostHog off until the visitor allows analytics
+and records each choice in Inth.
+
+Use `ConsentBanner` or [build your own banner](/docs/frameworks/react/headless#minimal-example).
+For React Router or Remix, [check server rendering](/docs/frameworks/react/rendering#react-router-remix-and-other-server-rendered-apps).
+For Next.js or TanStack Start, [choose your framework](/docs/frameworks).
+
+- Start with a React 18 or 19 single-page app built with Vite.
+- Use an [Inth project](https://inth.com/dashboard/sign-up?framework=react)
+  or the CLI sandbox. Add your site to trusted origins.
+- Let Inth manage consent. For this test, use an opt-in policy with
+  analytics settings and a footer link that opens them.
 
 ## Set up with the CLI
 
-Run `npx @inth/cli init` at your app root (or `npx @inth/cli init copy` / `npx @inth/cli init prompt` on the first run to paste the prompt yourself). When signed out, it provisions a 72-hour temporary sandbox, writes your project URL to `.env.local`, and hands off to your coding agent; when signed in, it selects or creates a project and passes its URL to your agent or prompt. Claim sandboxes with `npx @inth/cli login` before production builds.
+Run this in the app directory to start a coding agent.
 
 ```sh
 npx @inth/cli init
 ```
 
-<Prompt title="Add Inth consent to this React app" description="Paste into Claude Code, Codex, Cursor, or another coding agent at the root of your app.">
-  Add Inth consent management to this React Vite app.
+Select or create a project. If you're signed out, the CLI creates a
+72-hour sandbox and writes its URL to `.env.local`. To copy or print the
+task yourself, use `npx @inth/cli init copy` or `npx @inth/cli init prompt`
+on the first run.
 
-  1. Check that the app is a React app built with Vite. If it uses Next.js or TanStack Start, stop and tell me.
-  2. Install `@inth/react` and `@inth/integrations`. Read `node_modules/@inth/react/AGENTS.md`, then follow the React quickstart it links to, in order. Do not guess the API from memory.
-  3. Set `VITE_INTH_PROJECT_URL` in `.env.local` (or the active mode file such as `.env.production` for `vite build`). Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
-  4. Add `consentManifest()` from `@inth/react/build` to `vite.config.ts`. Add nothing to `.gitignore`.
-  5. Create `src/consent.tsx` with `InthProvider`, `ConsentBanner`, and a footer `PrivacyChoicesLink`. Move every analytics and marketing script into `options.scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
-  6. Wrap `<App />` in `<Consent>` in `src/main.tsx` and wrap third-party iframes in `ConsentGate`.
-  7. Run `vite build` and `vite preview`. In a browser, check that no vendor request fires before consent, that rejecting survives a reload, and that granting analytics from the footer link loads PostHog.
-
-  Then list the files you changed, any script still outside consent, and how you checked the requests.
+<Prompt title="Add Inth consent to React with Vite" description="Or paste this task into your coding agent.">
+  1. Confirm this is a React single-page app built with Vite. For server rendering, another framework or an existing consent SDK, stop and tell me.
+  2. Install `@inth/react` and `@inth/integrations`. Follow the React quickstart in `node_modules/@inth/react/AGENTS.md`.
+  3. Resolve `VITE_INTH_PROJECT_URL` in the build process first, then `.env.[mode].local`, `.env.[mode]`, `.env.local` and `.env` in that order. Only fall back to `VITE_C15T_BACKEND_URL` if the Inth variable is unset. Ask me if both are missing.
+  4. Add `consentManifest()` from `@inth/react/build`. Leave `.gitignore` unchanged. Mount one `InthProvider`, `ConsentBanner` and a footer `PrivacyChoicesLink` above the router.
+  5. Register vendor scripts in `options.scripts`, preserve their settings and remove duplicate loaders. Gate iframes with `ConsentGate`. Flag any unsupported vendors.
+  6. Test a production build. Check that rejection keeps PostHog blocked after reload and granting analytics loads it. Report the files changed, consent responses and any unverified scripts.
 </Prompt>
 
-## Prerequisites
-
-- A React single-page app built with Vite. For Next.js or TanStack Start, see the [framework list](/docs/frameworks). For React Router framework mode or Remix, see [rendering](/docs/frameworks/react/rendering#react-router-remix-and-other-server-rendered-apps).
-- An [Inth project](https://inth.com/dashboard/sign-up?framework=react) with your origin in trusted origins, or a temporary 72-hour sandbox from `npx @inth/cli init`. See [connect an Inth project](/docs/concepts/choose-your-setup#connect-an-inth-project).
-
-## Install the SDK
+## 1. Install the SDK
 
 <CommandTabs command="@inth/react @inth/integrations" mode="install" />
 
-Components render their own `<style>` elements, so no stylesheet import is needed. On Tailwind CSS 3, [import the stylesheet yourself](/docs/frameworks/react/customize#import-the-stylesheet-yourself).
+On Tailwind CSS 3, [import the stylesheet yourself](/docs/frameworks/react/customize#import-the-stylesheet-yourself).
 
-## Set the project URL
+## 2. Set the project URL
 
-Add your Inth project URL, including any path prefix, to `.env.local` (if you ran `npx @inth/cli init`, update `.env.local` rather than `.env` because Vite loads `.env.local` after `.env`; mode-specific files such as `.env.production` win over `.env.local` during `vite build`) and your host's build settings:
+Replace the placeholder with your public project URL, including any path
+prefix. Set it in `.env.local` and your host's build settings.
 
 ```sh title=".env.local"
 VITE_INTH_PROJECT_URL=https://your-project.inth.app
 ```
 
-This URL is public. Rebuild after changing it; `VITE_INTH_PROJECT_URL` overrides legacy `VITE_C15T_BACKEND_URL`.
+Vite uses the build environment first, then `.env.[mode].local`,
+`.env.[mode]`, `.env.local` and `.env`. The default build mode is
+`production`. Rebuild after changing the URL.
 
-## Add the Vite plugin
+## 3. Add the Vite plugin
 
-Add `consentManifest()` from `@inth/react/build` to `vite.config.ts`:
+Register `consentManifest()` in `vite.config.ts` to
+[request the visitor's policy while the app loads](/docs/frameworks/react/rendering#send-init-before-the-app-loads).
 
 <include src="../../shared/examples/react/vite-config.mdx" />
 
-`consentManifest()` exposes your URL on `import.meta.env.VITE_INTH_PROJECT_URL` and prefetches `/v1/consent/init` from `index.html` ([early `/init`](/docs/frameworks/react/rendering#send-init-before-the-app-loads)).
+## 4. Mount the provider
 
-## Mount the provider
-
-Create `src/consent.tsx`:
+Create `src/consent.tsx`. Replace `phc_your_project_key` with a PostHog
+test key, keep your `region` or `apiHost` and remove any other PostHog loader.
 
 <include src="../../shared/examples/react/consent.mdx" />
 
-Inth resolves policies from `/v1/consent/init`, so edits apply without rebuilding. Replace `phc_your_project_key` (or pick another [integration](/docs/integrations/overview)), add `region: 'us'` or `apiHost` if needed, keep `cookieless_mode: 'never'`, and remove old PostHog loaders.
-
-Wrap your app in `src/main.tsx`, above any router:
+Wrap `App` above the router in `src/main.tsx`. Keep your app's existing
+import path and export style.
 
 <include src="../../shared/examples/react/main.mdx" />
 
+## 5. Verify a choice
+
+Claim a sandbox with `npx @inth/cli login` before building. Run `vite build`
+and `vite preview`. Open a private window with DevTools on **Network**.
+
+1. Load the page. Look for one `/v1/consent/init` request, a banner and
+   no requests to `posthog.com`.
+2. Click **Reject All**. Check that `POST /v1/consent/commands` returns
+   `recorded`. Reload. The banner stays closed and PostHog stays blocked.
+3. Open the footer privacy link, enable **Analytics** and save. PostHog loads.
+4. Turn **Analytics** off and save. The page reloads without PostHog.
+5. [Check the hosted record](/docs/guides/verify-consent#check-the-hosted-record)
+   for the refusal, grant and withdrawal in that order.
+
 ## Gate your own features
 
-Check a category with `useConsent`:
+Read the current permission with `useConsent`. The marketing banner should stay hidden when marketing is off.
 
 {/* example: fragment */}
 
@@ -85,21 +107,13 @@ export function MarketingBanner() {
 
 For third-party iframes, use [`ConsentGate`](/docs/frameworks/react/components/consent-gate).
 
-## Check it works
-
-Run `vite build` and `vite preview`, then open a private window with DevTools Network open.
-
-1. Under an opt-in policy, one `/v1/consent/init` request fires, the banner appears, and no requests go to `posthog.com`.
-2. Click **Reject All**, then reload. The banner stays closed and PostHog stays blocked.
-3. Click the footer privacy link (your active policy's right title and trailing opt-out icon, such as **Your Privacy Choices** or **Do Not Sell or Share My Personal Information**), enable **Analytics**, and save. PostHog loads and `POST /v1/consent/commands` succeeds.
-4. Reopen the footer link, turn **Analytics** off, and save. The page reloads without PostHog.
-
-Test an EU policy locally with `overrides: { country: 'DE' }`, then remove it. See [Troubleshooting](/docs/frameworks/react/troubleshooting) and [Verify consent](/docs/guides/verify-consent).
-
 ## Next steps
 
-- [Rendering and deployment](/docs/frameworks/react/rendering): SSR React apps, static banners, and build-time manifests.
-- [Scripts](/docs/frameworks/react/scripts): more vendors, revocation cleanup, and analytics events.
-- [Customize](/docs/frameworks/react/customize): theme tokens, layout, and copy.
-- [Components](/docs/frameworks/react/components): full React component and hook reference.
-- [Runnable React example](/docs/examples): run this quickstart as a complete app.
+- [Check a regional policy](/docs/guides/verify-consent#check-regional-rules-and-gpc) with `overrides: { country: 'DE' }`, then remove the override.
+- [Register other scripts](/docs/frameworks/react/scripts) or [style your banner](/docs/frameworks/react/customize).
+- [Run the example](/docs/examples) or [troubleshoot your setup](/docs/frameworks/react/troubleshooting).
+
+## Clean up
+
+An unclaimed sandbox expires after 72 hours. If you discard the sandbox,
+remove its temporary settings from `.env.local`.

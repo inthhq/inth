@@ -114,7 +114,11 @@ const Gate = ({ eager, pick, props }: GateProps): ReactNode => {
 	);
 	const showing = useSyncExternalStore(
 		subscribe,
-		() => kernel?.getSnapshot().activeUI === 'banner',
+		() => {
+			// A returning visitor can open settings before the banner has loaded.
+			const activeUI = kernel?.getSnapshot().activeUI;
+			return activeUI === 'banner' || activeUI === 'dialog';
+		},
 		() => false
 	);
 	const load = eager || !session || (showing && Boolean(session.attached));
