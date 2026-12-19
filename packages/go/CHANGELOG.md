@@ -1,7 +1,4 @@
----
-packages:
-  "go:github.com/inthhq/inth/packages/go": minor
----
+## github.com/inthhq/inth/packages/go@0.1.0
 
 ### Check consent from a Go server
 

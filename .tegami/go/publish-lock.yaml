@@ -1,0 +1,14 @@
+core:changelogs:
+  - content: "---\npackages:\n  go:github.com/inthhq/inth/packages/go:\n    type: minor\n---\n\n### Check consent from a Go server\n\nUse the first Go release on Go 1.26 or 1.27 to link an account, issue identity tokens and check consent before processing a queued event. The worker example shows how to skip a delivery after withdrawal. The module uses only the standard library.\n"
+    filename: 2026-12-18-go-sdk.md
+    v: 0.0.0
+core:packages:
+  - changelogIds:
+      - 2026-12-18-go-sdk.md
+    id: go:github.com/inthhq/inth/packages/go
+    updated: true
+go:packages:
+  - id: go:github.com/inthhq/inth/packages/go
+    version: 0.1.0
+server:version:
+  - 0.1.0
