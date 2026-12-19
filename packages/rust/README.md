@@ -8,11 +8,11 @@ Build a worker that sends an analytics event only if the user still allows it wh
 
 ## Set up with a coding agent
 
-Give your agent this crate directory and the following prompt.
+Give your agent the following prompt in your service's directory.
 
 ```text
 1. Read AGENTS.md and SKILL.md in the inth crate this service uses.
-   If it isn't installed, use the supplied crate directory as a path dependency.
+   If it isn't installed, add it with `cargo add inth`.
 2. Find the authenticated account ID, the job's original property and
    the analytics call. Stop and tell me if any of these are missing
    or the service doesn't use Tokio.
@@ -54,11 +54,13 @@ The [worker](examples/offline/worker.rs) sends `view` for `account-7` on `shop.e
 
 ## 2. Add Inth to your service
 
-In your service's Cargo directory, use `cargo add inth` once the crate is published on crates.io. To test a local candidate, use the path you saved in step 1.
+In your service's Cargo directory, add the crate from crates.io.
 
 ```sh
-cargo add --path "$INTH_CRATE"
+cargo add inth
 ```
+
+To test a local build instead, run `cargo add --path "$INTH_CRATE"` with the path you saved in step 1.
 
 Set `INTH_PROJECT_URL` to the HTTPS project URL from your dashboard. Store `INTH_SECRET_KEY` in your server's secret store. Call `Client::from_env()?` once at startup and clone the client into workers to share its connection pool.
 

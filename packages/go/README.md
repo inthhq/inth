@@ -6,7 +6,7 @@ Check an account's current consent before a worker records an event. Link a brow
 
 From a source checkout, run `go run ./examples/worker` in `packages/go`. The example starts its own test server. You need Go alone, with no project, key, CLI or Node.js.
 
-To try the v0.1.0 candidate in an empty directory, use a module proxy that contains the candidate. The public proxy can serve this version once its release tag exists. Skip the first two commands in a module that already depends on Inth.
+To try v0.1.0 in an empty directory, run these commands. Skip the first two in a module that already depends on Inth.
 
 ```sh
 go mod init example.org/worker
