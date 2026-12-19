@@ -97,6 +97,22 @@ const INTH_BADGE_QUERY = new URLSearchParams({
 	valueColor: '000000',
 }).toString();
 
+// A package README also shows on npm, and the tarball does not carry the
+// images. So the banner loads from the public repository.
+const BANNER_URL =
+	'https://raw.githubusercontent.com/inthhq/inth/main/.github/assets';
+
+/** Renders the Inth banner, which follows the reader's color scheme. */
+const renderBanner = (href: string): string =>
+	`<p align="center">
+  <a href="${href}">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="${BANNER_URL}/inth-readme-banner-dark.png">
+      <img src="${BANNER_URL}/inth-readme-banner-light.png" alt="Inth: the privacy platform for websites and apps">
+    </picture>
+  </a>
+</p>`;
+
 /** Appends a ShieldCN color mode query parameter to a badge URL. */
 const withBadgeMode = (url: string, mode: 'light' | 'dark'): string => {
 	const separator = url.includes('?') ? '&' : '?';
@@ -210,9 +226,13 @@ ${[
 ].join('\n')}
 </p>`;
 
-	// Like the c15t READMEs: the H1 carries the package name and the search
-	// phrase (such as "React cookie banner"), then the badges.
-	const bannerBlock = `# ${config.title}
+	// Like the c15t READMEs: the banner, then an H1 with the package name and
+	// the search phrase (such as "React cookie banner"), then the badges.
+	const bannerBlock = `${renderBanner(
+		`https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}`
+	)}
+
+# ${config.title}
 
 ${badgeBlock}`;
 

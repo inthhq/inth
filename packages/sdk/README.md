@@ -1,4 +1,13 @@
 <p align="center">
+  <a href="https://inth.com?utm_source=github&utm_medium=repo_homepage">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/inth-readme-banner-dark.png">
+      <img src="../../.github/assets/inth-readme-banner-light.png" alt="Inth: the privacy platform for websites and apps">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
   <a href="https://www.npmjs.com/package/@inth/sdk"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/@inth/sdk.svg?variant=outline&size=xs&mode=dark"><img src="https://shieldcn.dev/npm/@inth/sdk.svg?variant=outline&size=xs&mode=light" alt="Latest NPM Version"></picture></a>
   <a href="https://github.com/inthhq/inth"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&size=xs&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/stars.svg?variant=outline&size=xs&mode=light" alt="Stars"></picture></a>
   <a href="https://github.com/inthhq/inth/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&size=xs&mode=dark"><img src="https://shieldcn.dev/github/inthhq/inth/license.svg?variant=outline&size=xs&mode=light" alt="License"></picture></a>
