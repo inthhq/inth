@@ -1,14 +1,14 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Correct the AppsFlyer SDK 7 warning on Android\n\nThe warning now recommends AppsFlyer SDK 6.16 to 6.x and explains that the manual helper does not coordinate session startup for SDK 7.\n"
-    filename: 2026-12-18-android-appsflyer-warning.md
+  - content: "---\npackages:\n  group:mobile:\n    type: patch\n---\n\n### Clarify the AppsFlyer SDK 7 warning on iOS\n\nThe warning now recommends AppsFlyer iOS SDK 6.16 to 6.x and explains that the manual helper does not wait for SDK 7's session-ready listener.\n"
+    filename: 2026-12-19-ios-appsflyer-warning.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-18-android-appsflyer-warning.md
+      - 2026-12-19-ios-appsflyer-warning.md
     id: npm:@inth/nitro-ui
     updated: true
   - changelogIds:
-      - 2026-12-18-android-appsflyer-warning.md
+      - 2026-12-19-ios-appsflyer-warning.md
     id: npm:@inth/react-native
     updated: true
 npm:packages:
