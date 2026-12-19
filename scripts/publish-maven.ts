@@ -29,6 +29,7 @@ const artifacts = [
 	['inth-android', 'aar'],
 	['inth-consent-ui', 'aar'],
 ] as const;
+export const mavenCoordinates = artifacts.map(([name]) => `com.inth:${name}`);
 const checksumAlgorithms = ['md5', 'sha1', 'sha256', 'sha512'] as const;
 const deploymentStates = [
 	'PENDING',
