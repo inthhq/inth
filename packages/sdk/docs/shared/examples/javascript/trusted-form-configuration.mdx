@@ -1,0 +1,14 @@
+{/* Generated from internals/doc-snippets/javascript/src/trusted-form.ts (docs:trusted-form-configuration) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="src/consent-scripts.ts"
+import { trustedForm } from '@inth/integrations/trusted-form';
+
+export const scripts = [
+	trustedForm({
+		field: 'xxTrustedFormToken',
+		formId: 'contact-form',
+		pingField: 'xxTrustedFormPingUrl',
+		sandbox: true,
+	}),
+];
+```

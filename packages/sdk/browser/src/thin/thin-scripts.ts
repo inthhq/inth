@@ -45,6 +45,7 @@ const EARLY_SCRIPT_DISALLOWED_FIELDS = [
 	'vendor',
 	'vendorDetails',
 	'vendorId',
+	'waitForFormId',
 ] as const;
 
 const isPlainExternalScript = (script: Script): boolean => {

@@ -299,6 +299,8 @@ export type ConsentSignalType = 'gtag' | 'rudderstack' | 'clarity' | 'hubspot';
 
 export interface ResolvedManifest extends ManifestContract {
 	requires?: number;
+	/** Level 2. The script may start only in a document containing this form. */
+	waitForFormId?: string;
 	vendor: string;
 	vendorDetails?: VendorDetails;
 	category: HasCondition<AllConsentNames>;

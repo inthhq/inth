@@ -60,6 +60,7 @@ import * as attentiveModule from './vendors/email-and-sms/attentive';
 import * as customerIoModule from './vendors/email-and-sms/customer-io';
 import * as insiderModule from './vendors/email-and-sms/insider';
 import * as klaviyoModule from './vendors/email-and-sms/klaviyo';
+import * as trustedFormModule from './vendors/email-and-sms/trusted-form';
 import * as adaModule from './vendors/functional/ada';
 import * as adobeTargetModule from './vendors/functional/adobe-target';
 import * as appcuesModule from './vendors/functional/appcues';
@@ -145,6 +146,7 @@ export const vendorModules = {
 	statableAnalytics: statableAnalyticsModule,
 	theTradeDeskPixel: theTradeDeskModule,
 	tiktokPixel: tiktokPixelModule,
+	trustedForm: trustedFormModule,
 	umamiAnalytics: umamiAnalyticsModule,
 	vector: vectorModule,
 	vercelAnalytics: vercelAnalyticsModule,

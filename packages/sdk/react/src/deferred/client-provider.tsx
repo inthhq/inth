@@ -312,7 +312,7 @@ const resolvedStaticSnapshot = (
 };
 
 const NON_PLAIN_SCRIPT_KEYS =
-	'callbackOnly,textContent,onBeforeLoad,onLoad,onError,onDispose,onConsentChange,observeConsentBeforeLoad,persistAfterConsentRevoked,persistAfterDispose,anonymizeId,integration,integrationOptions,service,operation,vendor,vendorId,vendorDetails,iab,iabPurposes,iabLegIntPurposes,iabSpecialFeatures,validate,serverStart'.split(
+	'callbackOnly,textContent,onBeforeLoad,onLoad,onError,onDispose,onConsentChange,observeConsentBeforeLoad,persistAfterConsentRevoked,persistAfterDispose,anonymizeId,integration,integrationOptions,service,operation,vendor,vendorId,vendorDetails,waitForFormId,iab,iabPurposes,iabLegIntPurposes,iabSpecialFeatures,validate,serverStart'.split(
 		','
 	);
 
