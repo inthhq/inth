@@ -7,6 +7,7 @@ import type { ConsentSnapshot } from '../../consent-kernel.model';
 import { createDebugEmitter } from './create-debug-emitter';
 import { registerScriptDiagnostics } from './diagnostics';
 import type { ScriptDiagnostic, ScriptDiagnosticStatus } from './diagnostics';
+import { hasForm, waitForForms } from './form-presence';
 import { isCallbackOnly } from './is-callback-only';
 import { legacyCategoryOf } from './legacy-category';
 import {
@@ -620,6 +621,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let pendingScripts: readonly Script[] | undefined;
 	let reconcileRequested = false;
 	let forceReconcile = false;
+	let formObserver: MutationObserver | undefined;
+	let formReady = false;
 
 	// A callback can request changes while this pass is still mounting scripts.
 	const isCurrentPass = () =>
@@ -773,7 +776,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			effective.effectivePermissions !== lastConsents ||
 			!gatesUnchanged(snapshot.gates);
 
-		if (!force && isConsentStateUnchanged(snapshot)) {
+		if (!force && !formReady && isConsentStateUnchanged(snapshot)) {
 			return;
 		}
 		lastContract = snapshot.contract;
@@ -807,16 +810,33 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			pendingScripts ??= configured;
 			return;
 		}
+		formReady = false;
+		formObserver?.disconnect();
+		let waiting: Set<string> | undefined;
 		const batch: PendingMount[] = [];
 
 		for (const entry of normalized) {
 			const { script } = entry;
 			const hasConsent = hasScriptConsent(entry, pass);
-			const eligible = script.alwaysLoad === true || hasConsent;
+			const allowed = script.alwaysLoad === true || hasConsent;
+			const formId = script.waitForFormId;
+			const pendingForm =
+				allowed &&
+				formId !== undefined &&
+				!loadedElements.has(script.id) &&
+				!hasForm(formId);
+			if (pendingForm) {
+				(waiting ??= new Set()).add(formId);
+			}
+			const eligible = allowed && !pendingForm;
 			const previousEligibility = eligibilityByScriptId.get(script.id);
 			const previousConsent = consentByScriptId.get(script.id);
 			eligibilityByScriptId.set(script.id, eligible);
 			consentByScriptId.set(script.id, hasConsent);
+
+			if (pendingForm) {
+				continue;
+			}
 
 			// Always-loaded integrations can map several categories (Google
 			// Consent Mode), so they need updates even when mounting is unchanged.
@@ -850,8 +870,18 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			}
 		}
 		notifyHeldDenials(snapshot, pass);
-
 		flushPendingMounts(mountDeps, batch, isCurrentPass);
+
+		// A startup hook may have created the form. The observer's initial
+		// check can request another pass, invalidating any unflushed mounts.
+		formObserver =
+			waiting &&
+			waitForForms(waiting, () => {
+				formReady = true;
+				reconcileRequested = true;
+				// oxlint-disable-next-line no-use-before-define -- Reconcile only runs after drain is defined.
+				drain();
+			});
 		diagnostics?.notify();
 	};
 
@@ -950,6 +980,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		// Keep declarations and readers live through every disposal callback:
 		// an earlier onDispose can save a withdrawal before a later one runs.
 		cleaningUp = true;
+		formObserver?.disconnect();
 		pendingScripts = undefined;
 		for (const script of scripts) {
 			disposeScript(script);

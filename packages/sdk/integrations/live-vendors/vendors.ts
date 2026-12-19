@@ -962,6 +962,12 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 		vendor: 'attentive',
 	},
 	{
+		skipReason:
+			'Certify records the page. The live suite has no authorized sandbox for replay.',
+		tier: 'skip',
+		vendor: 'trusted-form',
+	},
+	{
 		allowUrlSubstrings: [
 			'cdp.customer.io/v1/projects/47e549aabef763c4f2fc/settings',
 			'cdp.customer.io/v1/analytics-js/',

@@ -700,7 +700,11 @@ const startsFor = function startsFor(
 			continue;
 		}
 		keys.add(key);
-		if (failedPredicates.has(script) || !(script.serverStart && script.src)) {
+		if (
+			script.waitForFormId !== undefined ||
+			failedPredicates.has(script) ||
+			!(script.serverStart && script.src)
+		) {
 			continue;
 		}
 		let start: ReturnType<NonNullable<Script['serverStart']>>;
@@ -1045,6 +1049,7 @@ const FIRST_PAINT_LOADER_FIELDS: readonly (keyof Script)[] = [
 	'alwaysLoad',
 	'anonymizeId',
 	'callbackOnly',
+	'waitForFormId',
 	'iabLegIntPurposes',
 	'iabPurposes',
 	'iabSpecialFeatures',
@@ -1073,6 +1078,7 @@ const FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS: readonly (keyof Script)[] = [
 	'onError',
 	'onLoad',
 	'persistAfterDispose',
+	'waitForFormId',
 ];
 
 const isFirstPaintPlainScript = (script: Script): boolean =>

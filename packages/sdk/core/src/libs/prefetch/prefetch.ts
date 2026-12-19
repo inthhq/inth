@@ -32,6 +32,7 @@ import { PREFETCH_WINDOW_KEY } from '../page-globals';
 import {
 	createBrowserRequestContext,
 	createRuntimeRequestContextMatcher,
+	matchesManifestLevel,
 	matchesStoredRequestContext,
 } from '../request-context';
 import {
@@ -180,6 +181,7 @@ const getMatchingPrefetchEntry = function getMatchingPrefetchEntry(options: {
 		// a prefetched response resolved with an explicit override.
 		return (
 			!!requestContext &&
+			matchesManifestLevel(requestContext) &&
 			matchesStoredRequestContext(requestContext, matcher) &&
 			requestContext.country === (matcher.country ?? null) &&
 			requestContext.region === (matcher.region ?? null) &&

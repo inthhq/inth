@@ -4,10 +4,10 @@
  * session's first `/init` so a single-page app sends one `/init` per page
  * load, not two.
  *
- * The script's request differs from the session's in ways the backend does
- * not answer differently: it names the manifest runtime level (the level a
- * request without one gets) and carries the journey, which the backend
- * only records. Everything that picks the answer must match: the project
+ * Schema 3 sends the full script list. The client checks each manifest's
+ * level before loading it, so a thin shell or edge prelude can omit the
+ * level here. The backend only records the journey.
+ * Everything that picks the answer must match: the project
  * URL, no country, region or GPC override other than the browser's own
  * signal, the same language, no age, no build registration and no
  * experiment arm, and no cookies (a `same-origin` request to another

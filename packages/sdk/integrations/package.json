@@ -458,6 +458,11 @@
 			"import": "./dist/vendors/email-and-sms/attentive.js",
 			"default": "./dist/vendors/email-and-sms/attentive.js"
 		},
+		"./trusted-form": {
+			"types": "./dist-types/vendors/email-and-sms/trusted-form.d.ts",
+			"import": "./dist/vendors/email-and-sms/trusted-form.js",
+			"default": "./dist/vendors/email-and-sms/trusted-form.js"
+		},
 		"./customer-io": {
 			"types": "./dist-types/vendors/email-and-sms/customer-io.d.ts",
 			"import": "./dist/vendors/email-and-sms/customer-io.js",

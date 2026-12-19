@@ -287,6 +287,7 @@ const EARLY_SCRIPT_DISALLOWED_FIELDS = [
 	'alwaysLoad',
 	'anonymizeId',
 	'callbackOnly',
+	'waitForFormId',
 	'iab',
 	'iabLegIntPurposes',
 	'iabPurposes',

@@ -1205,6 +1205,7 @@ export default defineDocsConfig({
 					pages: [
 						'activecampaign',
 						'attentive',
+						'trusted-form',
 						'braze',
 						'customer-io',
 						'insider',
