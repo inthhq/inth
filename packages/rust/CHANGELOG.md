@@ -1,7 +1,4 @@
----
-packages:
-  "cargo:inth": minor
----
+## inth@0.1.0
 
 ### Check consent from a Rust server
 
