@@ -1,42 +1,22 @@
 "use client"
 
-import {
-  type ConsentBannerTriggerVisibility,
-  useConsentBannerTrigger,
-  useConsentLabels,
-} from "@inth/react/headless"
+import type { ComponentProps } from "react"
+import { ConsentBannerTrigger as InthTrigger } from "@inth/react"
 
 import { cn } from "@/lib/utils"
-import { ConsentBrandingMark } from "@/components/inth/consent-branding"
-import { Button } from "@/components/ui/button"
 
+// Keep Inth's accessible name, privacy icon and draggable position.
 export function ConsentBannerTrigger({
   className,
-  showWhen,
-}: {
-  className?: string
-  showWhen?: ConsentBannerTriggerVisibility
-}) {
-  const { isVisible, openDialog } = useConsentBannerTrigger({ showWhen })
-  const { preferenceControls } = useConsentLabels()
-
-  if (!isVisible) {
-    return null
-  }
-
+  ...props
+}: ComponentProps<typeof InthTrigger>) {
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon-lg"
-      aria-label={preferenceControls.preferences}
+    <InthTrigger
+      {...props}
       className={cn(
-        "fixed end-4 bottom-4 z-40 rounded-full shadow-lg",
+        "border-border bg-card text-card-foreground hover:bg-accent",
         className
       )}
-      onClick={openDialog}
-    >
-      <ConsentBrandingMark className="size-5" />
-    </Button>
+    />
   )
 }

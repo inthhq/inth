@@ -3,81 +3,90 @@
 import * as React from "react"
 import { ChevronDownIcon } from "lucide-react"
 import {
-  type AllConsentNames,
   type PresentationAction,
-  useConsentDraft,
-  useExplicitChoice,
-  useRestrictions,
-} from "@inth/react"
-import {
+  type SessionSurface,
   useConsentLabels,
   useHeadlessConsentUI,
   useSessionSurface,
-  useTranslations,
 } from "@inth/react/headless"
 
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 
-// The copy the stock dialog falls back to when the translations leave
-// consentManagerDialog.vendors out.
-const defaultVendorCopy = {
-  disabledByCategory: "Turn on this category to choose vendors.",
-  privacyPolicy: "Privacy policy",
-  switchLabel: "Allow {vendor}",
-  title: "Vendors ({count})",
-}
+type PreferenceRow = Pick<
+  SessionSurface["rowViews"][number],
+  "id" | "title" | "description" | "note" | "checked" | "disabled" | "children"
+>
 
-/**
- * The vendors the stock dialog lists under one category, each with its own
- * switch. The switches stage grants on the same draft as the category
- * switches, so one save records both. They're disabled while the category is
- * off, since a vendor grant never turns its category on. Renders nothing when
- * the category lists no vendors.
- */
-function ConsentVendors({ category }: { category: AllConsentNames }) {
-  const surface = useSessionSurface()
-  const categoryRow = surface?.rowViews.find(
-    (row) => row.id === `purpose:${category}`
-  )
-  const vendors = categoryRow?.children ?? []
-  const { values, vendors: granted, setVendor } = useConsentDraft()
-  const { consentManagerDialog } = useTranslations()
+// Use the same session controls for the switches and Save. The session
+// discards unsaved edits when the visitor closes settings.
+function ConsentVendors({
+  category,
+  surface,
+}: {
+  category: PreferenceRow
+  surface: SessionSurface
+}) {
+  const vendors = category.children
   const id = React.useId()
-  const copy = { ...defaultVendorCopy, ...consentManagerDialog.vendors }
-  const categoryOn = values[category] === true
-  const title = copy.title.replace("{count}", String(vendors.length))
+  const [open, setOpen] = React.useState(false)
+  const count = vendors.length
+  if (!count) return null
 
-  if (vendors.length === 0) {
-    return null
-  }
+  const { text } = surface
+  const showLabel = count === 1
+    ? text.panel("vendors.view-one")
+    : text.panel("vendors.view", { count })
+  const hideLabel = count === 1
+    ? text.panel("vendors.hide-one")
+    : text.panel("vendors.hide", { count })
+  const onCount = vendors.filter((vendor) => vendor.checked).length
+  const controls = surface.rows.find(
+    (row) => row.control.id === category.id
+  )?.children
+  const actions = surface.actions.as("custom-ui")
 
   return (
-    <details className="group rounded-lg border">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-start font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-        {title}
+    <div className="grid gap-2">
+      <button
+        type="button"
+        className="flex min-h-8 items-center gap-2 rounded-md text-start text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="font-medium">
+          {open ? hideLabel : showLabel}
+          <span className="sr-only"> {text.panel("vendors.for", { category: category.title })}</span>
+        </span>
+        <span className="ms-auto text-muted-foreground">
+          {text.panel("vendors.on-count", { count: onCount })}
+        </span>
         <ChevronDownIcon
           aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
         />
-      </summary>
+      </button>
       <section
-        aria-label={title}
-        className="grid gap-3 border-t px-3 py-3 text-start"
+        id={id}
+        hidden={!open}
+        aria-label={text.panel("vendors.table", { category: category.title })}
+        className="divide-y rounded-lg border bg-muted/30 text-start"
       >
-        {!categoryOn && (
-          <p className="text-xs text-muted-foreground">
-            {copy.disabledByCategory}
-          </p>
-        )}
         {vendors.map((vendor) => {
           const name = vendor.title || vendor.id
           const nameId = `${id}-${vendor.id}-name`
-          const privacyPolicyUrl = surface?.vendorPolicies[vendor.id]
+          const operation =
+            controls?.find((row) => row.control.id === vendor.id)?.control
+              .operation ??
+            surface.necessaryCodeVendors?.find(
+              (entry) => entry.control.id === vendor.id
+            )?.control.operation
+          const privacyPolicyUrl = operation && surface.vendorPolicies[operation]
 
           return (
-            <div key={vendor.id} className="grid gap-1">
+            <div key={vendor.id} className="grid gap-1 px-3 py-2">
               <div className="flex items-center justify-between gap-4">
                 <span id={nameId} className="font-medium">
                   {name}
@@ -86,17 +95,15 @@ function ConsentVendors({ category }: { category: AllConsentNames }) {
                 {vendor.disabled !== true && (
                   <Switch
                     size="sm"
-                    aria-label={copy.switchLabel.replace("{vendor}", name)}
-                    aria-describedby={nameId}
-                    isSelected={granted[vendor.id] ?? true}
-                    isDisabled={!categoryOn}
-                    onChange={(isSelected) => setVendor(vendor.id, isSelected)}
+                    aria-labelledby={nameId}
+                    isSelected={vendor.checked}
+                    onChange={(checked) => actions.toggle(vendor.id, checked)}
                   />
                 )}
               </div>
-              {vendor.description && (
+              {(vendor.note || vendor.description) && (
                 <p className="text-xs text-muted-foreground">
-                  {vendor.description}
+                  {vendor.note || vendor.description}
                 </p>
               )}
               {privacyPolicyUrl && (
@@ -106,80 +113,94 @@ function ConsentVendors({ category }: { category: AllConsentNames }) {
                   rel="noopener noreferrer"
                   className="w-fit text-xs underline underline-offset-4 hover:text-foreground"
                 >
-                  {copy.privacyPolicy}
+                  {text.panel("vendors.policy", { vendor: name })}
                 </a>
               )}
             </div>
           )
         })}
       </section>
-    </details>
+    </div>
   )
 }
 
 export function ConsentPreferences({ className }: { className?: string }) {
-  const { displayedCategories, values, set } = useConsentDraft()
-  const explicitChoice = useExplicitChoice()
-  const restrictions = useRestrictions()
-  const { consentTypes } = useTranslations()
   const id = React.useId()
+  const surface = useSessionSurface()
+  if (!surface) return null
+
+  const rows: PreferenceRow[] = [...surface.rowViews]
+  if (!rows.some((row) => row.id === "purpose:necessary")) {
+    const { text } = surface
+    rows.unshift({
+      id: "purpose:necessary",
+      title: text.panel("necessary.title"),
+      description: text.panel("necessary.description"),
+      checked: true,
+      disabled: true,
+      note: undefined,
+      children:
+        surface.necessaryCodeVendors?.map(({ rowView }) => rowView) ?? [],
+    })
+  }
+  const actions = surface.actions.as("custom-ui")
 
   return (
-    <div className={cn("flex flex-col gap-4", className)}>
-      {displayedCategories.map((category) => {
-        const copy = consentTypes[category]
-        const titleId = `${id}-${category}-title`
-        const descriptionId = `${id}-${category}-description`
-        const restrictionId = `${id}-${category}-restriction`
-        // A privacy signal or the current policy overrides the saved grant,
-        // so the category stays off while its switch shows the grant. An
-        // unsaved toggle doesn't count.
-        const restricted =
-          category !== "necessary" &&
-          explicitChoice?.categories[category]?.value === true &&
-          (restrictions[category]?.length ?? 0) > 0
-        const describedBy = [
-          copy?.description && descriptionId,
-          restricted && restrictionId,
-        ]
-          .filter(Boolean)
-          .join(" ")
+    <div className={cn("text-sm", className)}>
+      {surface.staleNote && <output>{surface.staleNote}</output>}
+      <div className="divide-y rounded-xl border">
+        {rows.map((row) => {
+          const titleId = `${id}-${row.id}-title`
+          const descriptionId = `${id}-${row.id}-description`
+          const restrictionId = `${id}-${row.id}-restriction`
+          const describedBy = [
+            row.description && descriptionId,
+            row.note && restrictionId,
+          ]
+            .filter(Boolean)
+            .join(" ")
 
-        return (
-          <div key={category} className="grid gap-3">
-            <div className="flex items-start justify-between gap-4">
-              <div className="grid gap-1 text-start">
-                <span id={titleId} className="font-medium">
-                  {copy?.title ?? category}
-                </span>
-                {copy?.description && (
-                  <span id={descriptionId} className="text-muted-foreground">
-                    {copy.description}
+          return (
+            <div key={row.id} className="grid gap-2 p-3">
+              <div className="flex items-start justify-between gap-4">
+                <div className="grid gap-1 text-start">
+                  <span id={titleId} className="font-medium">
+                    {row.title}
                   </span>
+                  {row.description && (
+                    <span id={descriptionId} className="text-xs leading-relaxed text-muted-foreground">
+                      {row.description}
+                    </span>
+                  )}
+                </div>
+                {row.id === "purpose:necessary" ? (
+                  <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                    {surface.text.panel("status.always-on")}
+                  </span>
+                ) : (
+                  <Switch
+                    aria-labelledby={titleId}
+                    aria-describedby={describedBy || undefined}
+                    isSelected={row.checked}
+                    isDisabled={row.disabled}
+                    onChange={(isSelected) => actions.toggle(row.id, isSelected)}
+                    className="mt-0.5"
+                  />
                 )}
               </div>
-              <Switch
-                aria-labelledby={titleId}
-                aria-describedby={describedBy || undefined}
-                isSelected={values[category]}
-                isDisabled={category === "necessary"}
-                onChange={(isSelected) => set(category, isSelected)}
-                className="mt-0.5"
-              />
+              {row.note && (
+                <output
+                  id={restrictionId}
+                  className="text-start text-xs text-muted-foreground"
+                >
+                  {row.note}
+                </output>
+              )}
+              <ConsentVendors category={row} surface={surface} />
             </div>
-            {restricted && (
-              <output
-                id={restrictionId}
-                className="text-start text-xs text-muted-foreground"
-              >
-                Your saved choice is restricted by the current privacy
-                settings.
-              </output>
-            )}
-            <ConsentVendors category={category} />
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -191,18 +212,13 @@ export function ConsentPreferencesActions({
   className?: string
   onComplete?: () => void
 }) {
-  const draft = useConsentDraft()
-  const { dialog, performAction } = useHeadlessConsentUI()
+  const surface = useSessionSurface()
+  const { dialog } = useHeadlessConsentUI()
   const { actions } = useConsentLabels()
 
   async function handlePress(action: PresentationAction) {
-    const result = await performAction(action)
-    if (result?.ok) {
+    if (await surface?.actions.as("custom-ui").acted(action, surface.host)) {
       onComplete?.()
-    } else if (draft.isStale) {
-      // The policy changed under these edits and save refused them. Reload
-      // the current choices so the visitor reviews them before saving again.
-      draft.reset()
     }
   }
 
@@ -214,7 +230,7 @@ export function ConsentPreferencesActions({
     <div
       className={cn(
         "flex flex-col gap-2",
-        !stacked && "sm:flex-row sm:flex-wrap sm:justify-between",
+        !stacked && "sm:flex-row sm:flex-wrap",
         className
       )}
     >
@@ -222,13 +238,14 @@ export function ConsentPreferencesActions({
         <div
           key={group.join("-")}
           className={cn(
-            "flex flex-col gap-2",
-            !stacked && "sm:flex-row sm:flex-wrap"
+            "flex flex-1 gap-2",
+            stacked && "flex-col"
           )}
         >
           {group.map((action) => (
             <Button
               key={action}
+              className="h-auto min-h-10 flex-1 whitespace-normal"
               variant={
                 dialog.primaryActions.includes(action) ? "default" : "outline"
               }

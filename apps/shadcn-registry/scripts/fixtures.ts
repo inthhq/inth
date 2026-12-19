@@ -12,12 +12,12 @@
  * the way it would install a release.
  *
  * After `shadcn add`, the script makes the changes the install notes ask
- * for, declares one marketing vendor, and renders the gate on the home
+ * for, declares two marketing vendors, and renders the gate on the home
  * page.
  *
  *   bun scripts/fixtures.ts
  *   bun scripts/fixtures.ts --framework next --base aria
- *   bun scripts/fixtures.ts --inth ../../../other-checkout/packages/sdk/inth
+ *   bun scripts/fixtures.ts --inth ../../../other-checkout/packages/sdk/sdk
  *
  * Pass --browser to also build each project for production and click
  * through it in Chromium. See fixture-browser.ts. Pass --fresh to scaffold
@@ -42,6 +42,7 @@ import { parseArgs } from 'node:util';
 import type { Browser } from 'playwright';
 import { chromium } from 'playwright';
 
+import { startExampleFixture } from '../../../internals/fixtures/acceptance/src/fixture';
 import type { RegistryOutput } from '../src/build-registry';
 import { buildRegistry } from '../src/build-registry';
 import type { Base, Framework } from '../src/items';
@@ -55,6 +56,7 @@ import {
 } from '../src/items';
 import { checkInBrowser } from './fixture-browser';
 import { run } from './fixture-process';
+import { declareReactVendors, edit, fixtureVendors } from './fixture-template';
 
 const appDir = path.resolve(import.meta.dirname, '..');
 const shadcn = path.join(appDir, 'node_modules/.bin/shadcn');
@@ -70,16 +72,21 @@ const templates: Record<Framework, string> = {
 // Type-checks the item props a user is most likely to pass. Not rendered.
 const propsCheck = `import { ConsentBanner } from "@/components/inth/consent-banner"
 import { ConsentDialog } from "@/components/inth/consent-dialog"
-import { ConsentBannerTrigger } from "@/components/inth/consent-banner-trigger"
 import { ConsentGate } from "@/components/inth/consent-gate"
 import { ConsentSheet } from "@/components/inth/consent-sheet"
+import { InthToolbar } from "@/components/inth/inth-toolbar"
 
 export function InthProps() {
   return (
     <>
-      <ConsentBanner className="sm:max-w-md" />
+      <ConsentBanner className="[--consent-card-radius:var(--radius-lg)]" disableAnimation />
       <ConsentDialog className="sm:max-w-lg" />
-      <ConsentBannerTrigger className="bottom-8" />
+      <InthToolbar
+        defaultPosition="bottom-left"
+        className="shadow-md"
+        preferences={{ icon: "fingerprint" }}
+        actions={[{ id: "help", label: "Help", icon: "settings", onSelect: () => {} }]}
+      />
       <ConsentSheet side="left" />
       <ConsentGate category="marketing" className="aspect-video">
         <iframe title="Video" src="https://example.com/embed" />
@@ -132,7 +139,7 @@ export const Route = createRootRoute({
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
-  loader: async () => ({ consent: await getConsentState() }),
+  loader: () => ({ consent: getConsentState() }),
   component: RootComponent,
   shellComponent: RootDocument,
 })
@@ -189,16 +196,6 @@ export default function Page() {
 }
 `;
 
-// Declared in each fixture so the dialog lists a vendor switch under
-// Marketing. fixture-browser.ts looks for its name.
-const fixtureVendor = `{
-    id: "x-pixel",
-    name: "X Pixel",
-    category: "marketing",
-    description: "Measures which ads lead to sign-ups.",
-    privacyPolicyUrl: "https://x.com/privacy",
-  }`;
-
 const pick = <Value extends string>(
 	all: readonly Value[],
 	chosen: string[] | undefined,
@@ -212,17 +209,6 @@ const pick = <Value extends string>(
 		throw new Error(`${flag} ${unknown} isn't one of ${all.join(', ')}.`);
 	}
 	return chosen as Value[];
-};
-
-/** Replaces `from` in a template file, and fails if the template changed. */
-const edit = (file: string, from: string, to: string) => {
-	const content = readFileSync(file, 'utf8');
-	if (!content.includes(from)) {
-		throw new Error(
-			`${file} has no ${JSON.stringify(from)}. The template changed, so update scripts/fixtures.ts.`
-		);
-	}
-	writeFileSync(file, content.replace(from, to));
 };
 
 // Next.js keeps components at the project root. Vite and TanStack Start
@@ -245,6 +231,7 @@ const findFile = (dir: string, relative: string): string | undefined => {
 interface WorkspacePackage {
 	dependencies: Record<string, string>;
 	dir: string;
+	main?: string;
 }
 
 const readWorkspace = (packagesDir: string) => {
@@ -252,12 +239,19 @@ const readWorkspace = (packagesDir: string) => {
 	for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
 		const manifest = path.join(packagesDir, entry.name, 'package.json');
 		if (entry.isDirectory() && existsSync(manifest)) {
-			const { dependencies = {}, name } = JSON.parse(
-				readFileSync(manifest, 'utf8')
-			) as { dependencies?: Record<string, string>; name: string };
+			const {
+				dependencies = {},
+				main,
+				name,
+			} = JSON.parse(readFileSync(manifest, 'utf8')) as {
+				dependencies?: Record<string, string>;
+				main?: string;
+				name: string;
+			};
 			packages.set(name, {
 				dependencies,
 				dir: path.join(packagesDir, entry.name),
+				main,
 			});
 		}
 	}
@@ -302,21 +296,21 @@ const packWorkspace = async (
 	mkdirSync(packsDir, { recursive: true });
 	const packed = await Promise.all(
 		[...names].map(async (name): Promise<[string, string]> => {
-			const dir = workspace.get(name)?.dir ?? '';
-			if (!existsSync(path.join(dir, 'dist'))) {
+			const pkg = workspace.get(name);
+			if (!pkg?.main || !existsSync(path.join(pkg.dir, pkg.main))) {
 				throw new Error(
-					`${name} has no dist folder. Build it first: pnpm turbo run build --filter=${name}`
+					`${name} has no built entry point. Build it first: pnpm turbo run build --filter=${name}`
 				);
 			}
+			const { dir } = pkg;
 			const slug = name.replace('@', '').replace('/', '-');
 			const tarball = path.join(packsDir, `${slug}.tgz`);
-			// --ignore-scripts skips prepack, which regenerates the package's
-			// docs in the working tree.
-			const packArgs = ['pm', 'pack', '--ignore-scripts', '--quiet'];
+			// pnpm resolves workspace: versions from its own install. Skip
+			// prepack, which regenerates docs in the working tree.
 			if (
 				!(await run(
-					process.execPath,
-					[...packArgs, '--filename', tarball],
+					'pnpm',
+					['--config.ignore-scripts=true', 'pack', '--out', tarball],
 					dir,
 					log
 				))
@@ -336,7 +330,11 @@ const packWorkspace = async (
 };
 
 /** Points the project's SDK packages at the tarballs, before `shadcn add` installs its framework's package. */
-const installFromTarballs = (dir: string, tarballs: Map<string, string>) => {
+const installFromTarballs = (
+	dir: string,
+	framework: Framework,
+	tarballs: Map<string, string>
+) => {
 	const manifestFile = path.join(dir, 'package.json');
 	const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as Record<
 		string,
@@ -344,11 +342,9 @@ const installFromTarballs = (dir: string, tarballs: Map<string, string>) => {
 	>;
 	manifest.overrides = Object.fromEntries(
 		[...tarballs]
-			// The items install the framework packages themselves.
-			.filter(
-				([name]) =>
-					!(Object.values(inthEntryByFramework) as string[]).includes(name)
-			)
+			// shadcn installs the selected framework directly. Next.js and
+			// TanStack Start still need the workspace copy of React's adapter.
+			.filter(([name]) => name !== inthEntryByFramework[framework])
 			.map(([name, tarball]) => [name, `file:${tarball}`])
 	);
 	writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -392,12 +388,12 @@ const wire = (framework: Framework, dir: string) => {
 		edit(
 			config,
 			'import { defineConfig } from "vite"',
-			'import { consentManifest } from "@inth/sdk/build"\nimport { defineConfig } from "vite"'
+			'import { consentManifest } from "@inth/react/build"\nimport { defineConfig } from "vite"'
 		);
 		edit(
 			config,
 			'plugins: [react(), tailwindcss()]',
-			'plugins: [react(), tailwindcss(), consentManifest()]'
+			'plugins: [react(), tailwindcss(), consentManifest({ staticBanner: false })]'
 		);
 		writeFileSync(path.join(dir, 'src/App.tsx'), reactApp);
 		return;
@@ -417,31 +413,34 @@ const wire = (framework: Framework, dir: string) => {
 	writeFileSync(path.join(dir, 'src/routes/index.tsx'), startIndexRoute);
 };
 
-/** Declares {@link fixtureVendor} the way each framework's docs describe. */
+/** Declares {@link fixtureVendors} the way each framework's docs describe. */
 const declareVendor = (framework: Framework, dir: string, provider: string) => {
 	if (framework === 'next') {
 		edit(
 			path.join(dir, 'inth.config.ts'),
 			'defineConsentConfig({})',
-			`defineConsentConfig({\n  vendors: [\n    ${fixtureVendor},\n  ],\n})`
+			`defineConsentConfig({\n  vendors: [\n    ${fixtureVendors},\n  ],\n})`
 		);
 	} else if (framework === 'react') {
-		edit(
-			provider,
-			'projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string,',
-			`projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string,\n  vendors: [\n    ${fixtureVendor},\n  ],`
-		);
+		declareReactVendors(provider);
 	} else {
-		edit(
-			provider,
-			'<InthSdkProvider state={state} scripts={scripts}>',
-			`<InthSdkProvider\n      state={state}\n      scripts={scripts}\n      vendors={[\n        ${fixtureVendor},\n      ]}\n    >`
+		// The server loader and the browser must see the same vendors.
+		writeFileSync(
+			path.join(dir, 'inth.config.ts'),
+			`import { defineConsentConfig } from "@inth/tanstack-start"
+
+export default defineConsentConfig({
+  vendors: [
+    ${fixtureVendors},
+  ],
+})
+`
 		);
 	}
 };
 
 interface FixtureOptions {
-	browser?: Browser;
+	browser?: { instance: Browser; projectUrl: string };
 	fresh: boolean;
 	registryUrl: string;
 	tarballs: Map<string, string>;
@@ -489,7 +488,7 @@ const checkFixture = async (
 		(item) =>
 			`${options.registryUrl}/${style}/${itemName(framework, item)}.json`
 	);
-	installFromTarballs(dir, options.tarballs);
+	installFromTarballs(dir, framework, options.tarballs);
 	if (
 		!(await run(shadcn, ['add', ...urls, '--yes', '--overwrite'], dir, log))
 	) {
@@ -524,10 +523,11 @@ const checkFixture = async (
 			dir,
 			framework,
 			log,
+			projectUrl: options.browser.projectUrl,
 			provider,
 			screenshots: path.join(fixturesDir, name),
 		},
-		options.browser
+		options.browser.instance
 	);
 };
 
@@ -542,7 +542,7 @@ const { values: args } = parseArgs({
 });
 
 const inthDir = path.resolve(
-	args.inth ?? path.join(appDir, '../../packages/sdk/inth')
+	args.inth ?? path.join(appDir, '../../packages/sdk/sdk')
 );
 const fixtures = pick(frameworks, args.framework, '--framework').flatMap(
 	(framework) =>
@@ -565,6 +565,7 @@ const registryUrl = `http://127.0.0.1:${port}/r`;
 
 const failures: string[] = [];
 let browser: Browser | undefined;
+let project: Awaited<ReturnType<typeof startExampleFixture>> | undefined;
 try {
 	mkdirSync(fixturesDir, { recursive: true });
 	const tarballs = await packWorkspace(
@@ -580,6 +581,7 @@ try {
 	});
 	if (args.browser) {
 		browser = await chromium.launch();
+		project = await startExampleFixture();
 	}
 	console.log(`Registry at ${registryUrl}, projects in ${fixturesDir}`);
 
@@ -587,7 +589,10 @@ try {
 		const name = `${framework}-${base}`;
 		// oxlint-disable-next-line no-await-in-loop -- Parallel installs fight over Bun's cache and make the logs hard to read.
 		const problems = await checkFixture(framework, base, {
-			browser,
+			browser:
+				browser && project
+					? { instance: browser, projectUrl: project.projectUrl }
+					: undefined,
 			fresh: args.fresh,
 			registryUrl,
 			tarballs,
@@ -604,6 +609,7 @@ try {
 	}
 } finally {
 	await browser?.close();
+	await project?.close();
 	server.close();
 }
 

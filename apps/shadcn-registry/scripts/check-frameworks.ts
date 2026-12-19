@@ -8,15 +8,14 @@ import { spawnSync } from 'node:child_process';
 import {
 	cpSync,
 	mkdirSync,
-	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 
-import { toFrameworkSource } from '../src/build-registry';
-import { bases, frameworks, sourceFolderByBase } from '../src/items';
+import { toFrameworkSource, uiSource } from '../src/build-registry';
+import { bases, frameworks, uiItems } from '../src/items';
 
 const appDir = path.resolve(import.meta.dirname, '..');
 const checkDir = path.join(appDir, 'dist/framework-check');
@@ -29,11 +28,10 @@ let failed = false;
 for (const framework of frameworks.filter((name) => name !== 'react')) {
 	for (const base of bases) {
 		const outDir = path.join(checkDir, framework, base);
-		const sourceDir = path.join(appDir, 'registry', sourceFolderByBase[base]);
 		mkdirSync(path.join(outDir, 'inth'), { recursive: true });
 
-		for (const file of readdirSync(sourceDir)) {
-			const source = path.join(sourceDir, file);
+		for (const { source: file } of uiItems.flatMap((item) => item.files)) {
+			const source = path.join(appDir, uiSource(appDir, base, file));
 			writeFileSync(
 				path.join(outDir, 'inth', file),
 				toFrameworkSource(

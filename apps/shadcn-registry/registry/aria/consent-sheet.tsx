@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ConsentDraftProvider, useModel } from "@inth/react"
+import { useModel } from "@inth/react"
 import {
   useConsentTextDirection,
   useHeadlessConsentUI,
@@ -63,20 +63,17 @@ export function ConsentSheet({
         showCloseButton={false}
         className={className}
       >
-        {/* Mounted per open, so each open starts from the saved consent. */}
-        <ConsentDraftProvider>
-          <SheetHeader className="pe-12">
-            <SheetTitle>{consentManagerDialog.title}</SheetTitle>
-            <SheetDescription id={descriptionId}>
-              {consentManagerDialog.description}
-            </SheetDescription>
-          </SheetHeader>
-          <ConsentPreferences className="flex-1 overflow-y-auto px-4" />
-          <SheetFooter>
-            <ConsentPreferencesActions />
-            <ConsentBranding className="self-center" />
-          </SheetFooter>
-        </ConsentDraftProvider>
+        <SheetHeader className="pe-12">
+          <SheetTitle>{consentManagerDialog.title}</SheetTitle>
+          <SheetDescription id={descriptionId}>
+            {consentManagerDialog.description}
+          </SheetDescription>
+        </SheetHeader>
+        <ConsentPreferences className="flex-1 overflow-y-auto px-4" />
+        <SheetFooter>
+          <ConsentPreferencesActions />
+          <ConsentBranding className="self-center" />
+        </SheetFooter>
         <SheetClose
           variant="ghost"
           size="icon-sm"

@@ -4,6 +4,14 @@
 	"tasks": {
 		"build": {
 			"env": ["REGISTRY_BASE_URL"]
+		},
+		"test": {
+			"inputs": [
+				"$TURBO_EXTENDS$",
+				"$TURBO_ROOT$/internals/next-compat/shared/src/fixture/*.ts",
+				"$TURBO_ROOT$/internals/next-compat/shared/src/suite/static-server.ts"
+			],
+			"outputs": ["$TURBO_EXTENDS$", "test-results/sdk-parity/*.png"]
 		}
 	}
 }

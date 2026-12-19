@@ -253,6 +253,9 @@ importers:
       '@rsbuild/core':
         specifier: 1.7.5
         version: 1.7.5
+      '@tailwindcss/vite':
+        specifier: 4.3.2
+        version: 4.3.2(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@7.0.2))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@7.0.2)(vue-tsc@3.3.6(typescript@7.0.2))(yaml@2.9.0))
       '@tanstack/react-start':
         specifier: 1.170.1
         version: 1.170.1(466c177c95efd4d36633499e1ff10623)
@@ -295,6 +298,9 @@ importers:
       shadcn:
         specifier: 4.21.4
         version: 4.21.4(babel-plugin-macros@3.1.0)(supports-color@10.2.2)
+      tailwindcss:
+        specifier: ^4.3.2
+        version: 4.3.3
       tsrs:
         specifier: 'catalog:'
         version: 7.1.0-beta.tsrs4
@@ -42663,6 +42669,13 @@ snapshots:
       '@tailwindcss/oxide': 4.3.2
       tailwindcss: 4.3.2
       vite: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@6.0.3)(vue-tsc@3.3.6(typescript@6.0.3))(yaml@2.9.0)'
+
+  '@tailwindcss/vite@4.3.2(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@7.0.2))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@7.0.2)(vue-tsc@3.3.6(typescript@7.0.2))(yaml@2.9.0))':
+    dependencies:
+      '@tailwindcss/node': 4.3.2
+      '@tailwindcss/oxide': 4.3.2
+      tailwindcss: 4.3.2
+      vite: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@7.0.2))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@7.0.2)(vue-tsc@3.3.6(typescript@7.0.2))(yaml@2.9.0)'
 
   '@tanstack/devtools-client@0.0.8':
     dependencies:

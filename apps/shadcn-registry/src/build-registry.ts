@@ -11,7 +11,6 @@ import {
 	frameworks,
 	itemName,
 	setupItems,
-	sourceFolderByBase,
 	styles,
 	uiItems,
 } from './items';
@@ -34,7 +33,8 @@ export type RegistryOutput = Map<string, unknown>;
 // Named so the docs and tests can say which specifiers a UI item may use.
 export const uiInthImports = ['@inth/react', '@inth/react/headless'];
 
-const fromPattern = /(?<start>\bfrom\s+["'])(?<spec>[^"']+)(?<end>["'])/gu;
+const modulePattern =
+	/(?<start>\b(?:from\s+|import\s*\(\s*)["'])(?<spec>[^"']+)(?<end>["'])/gu;
 const sideEffectPattern = /^\s*import\s+["'](?<spec>[^"']+)["']/gmu;
 
 // Every project of the framework already has these. Listing one as a
@@ -62,7 +62,7 @@ const packageName = (spec: string): string => {
 /** Every module specifier a source file imports or re-exports from. */
 export const scanImports = (content: string): string[] => {
 	const specifiers = [
-		...Array.from(content.matchAll(fromPattern)),
+		...Array.from(content.matchAll(modulePattern)),
 		...Array.from(content.matchAll(sideEffectPattern)),
 	].map((match) => match.groups?.spec);
 	return [...new Set(specifiers.filter((spec) => spec !== undefined))];
@@ -84,7 +84,7 @@ export const toFrameworkSource = (
 	framework: Framework
 ): string =>
 	content.replace(
-		fromPattern,
+		modulePattern,
 		(match: string, start: string, spec: string, end: string) => {
 			if (uiInthImports.includes(spec)) {
 				const entry = inthEntryByFramework[framework];
@@ -202,17 +202,23 @@ const filePath = (style: string, file: RegistryFile): string =>
 		? `registry/${style}/components/inth/${file.source}`
 		: `registry/${style}/${file.source}`;
 
+// React Aria only needs its own sources for controls whose props differ.
+export const uiSource = (appDir: string, base: Base, source: string) => {
+	const aria = `registry/aria/${source}`;
+	return base === 'aria' && existsSync(path.join(appDir, aria))
+		? aria
+		: `registry/shared/${source}`;
+};
+
 const readSources = (
 	item: UiItem | SetupItem,
 	context: ItemContext
 ): (SourceFile & { registryFile: RegistryFile })[] => {
 	const isSetup = 'framework' in item;
-	const sourceDir = isSetup
-		? `registry/setup/${item.framework}`
-		: `registry/${sourceFolderByBase[context.base]}`;
-
 	return item.files.map((registryFile) => {
-		const file = `${sourceDir}/${registryFile.source}`;
+		const file = isSetup
+			? `registry/setup/${item.framework}/${registryFile.source}`
+			: uiSource(context.appDir, context.base, registryFile.source);
 		const raw = readFileSync(path.join(context.appDir, file), 'utf8');
 		// Setup files already import their own framework's entry points.
 		const content = isSetup
@@ -284,7 +290,8 @@ export const buildRegistry = (options: BuildOptions): RegistryOutput => {
 
 	for (const { base, name: style } of styles) {
 		const itemUrl = (name: string) => `${baseUrl}/${style}/${name}.json`;
-		const items = frameworks.flatMap((framework) => {
+		const items: ItemJson[] = [];
+		for (const framework of frameworks) {
 			const context = {
 				appDir: options.appDir,
 				base,
@@ -293,16 +300,14 @@ export const buildRegistry = (options: BuildOptions): RegistryOutput => {
 				itemUrl,
 				style,
 			};
-			return [
-				...uiItems.map((item) => buildItem(item, context)),
-				...setupItems
-					.filter((item) => item.framework === framework)
-					.map((item) => buildItem(item, context)),
-			];
-		});
-
-		for (const item of items) {
-			output.set(`${style}/${item.name}.json`, item);
+			const setup = setupItems.filter((item) => item.framework === framework);
+			for (const definition of [...setup, ...uiItems]) {
+				const item = buildItem(definition, context);
+				output.set(`${style}/${item.name}.json`, item);
+				if (!definition.unlisted) {
+					items.push(item);
+				}
+			}
 		}
 
 		const registry = {

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { ConsentDraftProvider, useModel, useTranslations } from "@inth/react"
+import { useModel, useTranslations } from "@inth/react"
 import {
   useConsentTextDirection,
   useHeadlessConsentUI,
@@ -70,22 +70,20 @@ export function ConsentDialog({ className }: { className?: string }) {
         dir={dir}
         // The built-in close button has an untranslated label.
         showCloseButton={false}
-        className={cn("sm:max-w-lg", className)}
+        className={cn("max-h-[calc(100dvh-6rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg", className)}
       >
-        {/* Mounted per open, so each open starts from the saved consent. */}
-        <ConsentDraftProvider>
-          <DialogHeader className="pe-8">
-            <DialogTitle>{consentManagerDialog.title}</DialogTitle>
-            <DialogDescription>
-              {consentManagerDialog.description}
-            </DialogDescription>
-          </DialogHeader>
-          <ConsentPreferences className="max-h-[60vh] overflow-y-auto" />
-          <DialogFooter>
-            <ConsentPreferencesActions className="flex-1" />
-          </DialogFooter>
-        </ConsentDraftProvider>
-        <ConsentBranding className="absolute top-full end-4 rounded-t-none border-t-0" />
+        <DialogHeader className="pe-8">
+          <DialogTitle>{consentManagerDialog.title}</DialogTitle>
+          <DialogDescription>
+            {consentManagerDialog.description}
+          </DialogDescription>
+        </DialogHeader>
+        {/* Leave room for the switches' wider hit areas inside the scroller. */}
+        <ConsentPreferences className="-mx-3 max-h-[60vh] overflow-y-auto px-3" />
+        <DialogFooter>
+          <ConsentPreferencesActions className="flex-1" />
+        </DialogFooter>
+        <ConsentBranding className="absolute end-0 bottom-full mb-2" />
         <DialogClose
           aria-label={common.close}
           onClick={closeUI}

@@ -1,50 +1,49 @@
 /**
  * Builds a fixture project for production, serves it and clicks through
- * the installed items in Chromium: banner, dialog, vendor switch, trigger
- * and gate, then the sheet in place of the dialog.
+ * the installed items in Chromium. Start with Inth’s folding banner,
+ * then exercise the optional shadcn dialog and sheet on their own.
  *
- * The fixture's InthProvider talks to the demo backend in its env file,
- * so the run needs network access, and the banner only shows where that
- * backend's policy asks for one.
+ * Each build targets the local acceptance project, including its path
+ * prefix. Verify the project's response as well as the rendered controls.
  */
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import type { V3CommandsResponse } from '@inth/sdk/schema/v3';
 import type { Browser, BrowserContext, Locator, Page } from 'playwright';
 import { expect } from 'playwright/test';
 
 import type { Framework } from '../src/items';
 import { freePort, run, start } from './fixture-process';
+import { edit } from './fixture-template';
 
 export interface BrowserFixture {
 	dir: string;
 	framework: Framework;
 	/** The installed `inth-provider.tsx`. */
 	provider: string;
+	projectUrl: string;
 	log: string;
 	/** Prefix for failure screenshots. */
 	screenshots: string;
 }
 
-// English copy from @inth/sdk/translations.
-const copy = {
-	acceptAll: 'Accept All',
-	allowVendor: 'Allow X Pixel',
-	bannerTitle: 'We value your privacy',
-	// The demo backend brands its projects INTH. Self-hosted ones show Inth.
-	branding: /^Consent by\s*(?:inth|INTH)$/u,
+// English copy from the acceptance project's policy.
+export const copy = {
+	acceptAll: 'Accept all',
+	allowVendor: 'X Pixel',
+	bannerTitle: 'Your privacy choices',
+	branding: /^Consent by\s*Inth\b/iu,
 	close: 'Close',
-	// The demo policy picks one, depending on where the visitor is.
-	customize: /^(?:Customize|Manage preferences)$/u,
+	customize: 'Customize',
 	embed: 'Marketing embed',
 	enableMarketing: 'Enable Marketing consent',
 	marketing: 'Marketing',
-	preferences: 'Manage preferences',
-	rejectAll: 'Reject All',
-	save: 'Save Settings',
-	// The fixture declares one marketing vendor. See fixtures.ts.
-	vendors: 'Vendors (1)',
+	preferences: 'Privacy settings',
+	rejectAll: 'Reject all',
+	save: 'Save choices',
+	vendors: /View 2 vendors for Marketing/u,
 } as const;
 
 const timeout = 15_000;
@@ -90,7 +89,7 @@ const toggle = async (control: Locator) => {
 };
 
 /** Waits for the consent cookie, which the server reads on the next request. */
-const waitForConsentCookie = async (context: BrowserContext) => {
+export const waitForConsentCookie = async (context: BrowserContext) => {
 	const deadline = Date.now() + timeout;
 	// oxlint-disable-next-line no-await-in-loop -- Polls the cookie jar.
 	while (!(await context.cookies()).some((cookie) => cookie.name === 'inth')) {
@@ -112,32 +111,32 @@ const serverRendersBanner = async (context: BrowserContext, url: string) => {
 	return (await response.text()).includes(`>${copy.bannerTitle}<`);
 };
 
-const elements = (page: Page) => {
+export const elements = (page: Page) => {
 	const main = page.getByRole('main');
-	const dialog = page.getByRole('dialog');
+	const banner = page.getByRole('region', { name: copy.bannerTitle });
+	const settings = page.getByRole('region', { name: copy.preferences });
+	const panel = banner.or(settings);
 	return {
-		banner: page.getByRole('region', { name: copy.bannerTitle }),
-		dialog,
-		dialogSwitch: dialog.getByRole('switch', {
-			exact: true,
-			name: copy.marketing,
-		}),
+		banner,
+		branding: page.getByRole('link', { name: copy.branding }),
 		embed: main.getByText(copy.embed),
 		gateButton: main.getByRole('button', { name: copy.enableMarketing }),
-		trigger: page.getByRole('button', { name: copy.preferences }),
-		vendorSwitch: dialog.getByRole('switch', { name: copy.allowVendor }),
-		vendors: dialog.getByText(copy.vendors, { exact: true }),
+		marketing: panel.getByRole('switch', { exact: true, name: copy.marketing }),
+		settings,
+		trigger: page
+			.getByRole('toolbar')
+			.getByRole('button', { name: 'Open privacy settings' }),
+		vendorSwitch: panel.getByRole('switch', { name: copy.allowVendor }),
+		vendors: panel.getByRole('button', { name: copy.vendors }),
 	};
 };
 
 /**
  * The branding link points at the brand it names and the page it was on.
- * The server HTML has no `ref`, so this waits for hydration to add it.
+ * The static first paint has no `ref`. Check it after the first interaction.
  */
 const checkBranding = async (name: string, link: Locator) => {
-	const site = (await link.textContent())?.includes('INTH')
-		? 'https://inth.com'
-		: 'https://c15t.com';
+	const site = 'https://inth.com';
 	const { hostname } = new URL(link.page().url());
 	const deadline = Date.now() + timeout;
 	for (;;) {
@@ -154,17 +153,20 @@ const checkBranding = async (name: string, link: Locator) => {
 	}
 };
 
-/**
- * Clicks the page corner, outside the preferences. The demo policy leaves
- * them blocking, which rules out outside dismissal, so they stay open.
- */
-const clickOutside = async (page: Page, name: string, surface: Locator) => {
-	await page.mouse.click(5, 5);
-	// Long enough for a close animation to finish.
-	await sleep(500);
-	if (!(await surface.isVisible())) {
-		throw new Error(`an outside click closed the blocking ${name}`);
-	}
+/** Check the viewport and the scrollable preference lists. React Aria's
+ * inner dialog lets its footer extend into the modal padding. */
+const checkWidth = async (surface: Locator) => {
+	const overflow = await surface.evaluate((root) => {
+		const scrollers = [root, ...root.querySelectorAll('*')].filter((element) =>
+			['auto', 'scroll'].includes(getComputedStyle(element).overflowX)
+		);
+		return Math.max(
+			...[document.documentElement, ...scrollers].map(
+				(element) => element.scrollWidth - element.clientWidth
+			)
+		);
+	});
+	expect(overflow).toBe(0);
 };
 
 /**
@@ -191,8 +193,43 @@ const watchErrors = (context: BrowserContext): string[] => {
 	return errors;
 };
 
+type Journey = (
+	page: Page,
+	url: string,
+	fixture: BrowserFixture
+) => Promise<void>;
+
+/** A change on screen alone does not prove the intended project recorded it. */
+const choose = async (
+	fixture: BrowserFixture,
+	control: Locator,
+	grant: boolean
+) => {
+	const [response] = await Promise.all([
+		control
+			.page()
+			.waitForResponse(
+				(result) =>
+					result.request().method() === 'POST' &&
+					result.url().split('?')[0] ===
+						`${fixture.projectUrl}/v1/consent/commands`
+			),
+		control.click(),
+	]);
+	expect(response.status()).toBe(200);
+	const { results, state } = (await response.json()) as V3CommandsResponse;
+	expect(results.length).toBeGreaterThan(0);
+	for (const result of results) {
+		expect(result.status).toBe('recorded');
+	}
+	expect(state.grants.some(({ purpose }) => purpose === 'marketing')).toBe(
+		grant
+	);
+	appendFileSync(fixture.log, `\nTest project recorded Marketing: ${grant}\n`);
+};
+
 /** The first HTML has the banner, and once the visitor chooses it doesn't. */
-const serverRenderJourney = async (page: Page, url: string) => {
+const serverRenderJourney: Journey = async (page, url, fixture) => {
 	const context = page.context();
 	const ui = elements(page);
 	await step('first visit', async () => {
@@ -202,7 +239,11 @@ const serverRenderJourney = async (page: Page, url: string) => {
 	});
 	await step('return visit', async () => {
 		await page.goto(url);
-		await ui.banner.getByRole('button', { name: copy.acceptAll }).click();
+		await choose(
+			fixture,
+			ui.banner.getByRole('button', { name: copy.acceptAll }),
+			true
+		);
 		await ui.banner.waitFor({ state: 'hidden' });
 		await waitForConsentCookie(context);
 		if (await serverRendersBanner(context, url)) {
@@ -211,105 +252,105 @@ const serverRenderJourney = async (page: Page, url: string) => {
 	});
 };
 
-/** First visit: choose through the dialog, then change it from the trigger and the gate. */
-const dialogJourney = async (page: Page, url: string) => {
+const bannerJourney: Journey = async (page, url, fixture) => {
 	const context = page.context();
 	const ui = elements(page);
-
+	const customize = ui.banner.getByRole('button', { name: copy.customize });
 	await step('banner shows', async () => {
 		await page.goto(url);
 		await ui.banner.waitFor();
-		// The demo policy's copy depends on where the visitor is.
-		await expect(ui.banner).toHaveAccessibleDescription(/\S/u, { timeout });
 		await ui.gateButton.waitFor();
-		if ((await ui.embed.count()) > 0) {
-			throw new Error('the marketing embed rendered before consent');
-		}
-		await checkBranding(
-			'banner',
-			ui.banner.getByRole('link', { name: copy.branding })
+		await expect(ui.embed).toHaveCount(0);
+		await expect(ui.branding).toHaveAttribute(
+			'href',
+			/^https:\/\/inth\.com(?:\?|$)/u
 		);
-		// The banner's customize button can share the trigger's name.
-		const bannerButtons = ui.banner.getByRole('button', {
-			name: copy.preferences,
-		});
-		if ((await ui.trigger.count()) > (await bannerButtons.count())) {
-			throw new Error('the trigger shows while the banner is up');
-		}
+		await expect(ui.trigger).toHaveCount(0);
 	});
-	await step('banner opens the dialog', async () => {
-		await ui.banner.getByRole('button', { name: copy.customize }).click();
-		await ui.dialog.waitFor();
-		await expect(ui.dialog).toHaveAccessibleDescription(/\S/u, { timeout });
-		await checkBranding(
-			'dialog',
-			ui.dialog.getByRole('link', { name: copy.branding })
-		);
+	await step('Customize unfolds choices inside the same banner', async () => {
+		await customize.click();
+		await ui.marketing.waitFor();
+		await checkBranding('banner', ui.branding);
+		await checkWidth(ui.banner);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(
+			ui.banner.getByText('Always on', { exact: true })
+		).toBeVisible();
+		await ui.marketing.press('Escape');
+		await customize.waitFor();
+		await expect(ui.marketing).toBeHidden();
+		await customize.click();
+		await ui.marketing.waitFor();
 	});
-	await step('vendor switch waits for its category', async () => {
+	await step('vendor choices open inside the banner', async () => {
 		await ui.vendors.click();
-		if (!(await ui.vendorSwitch.isDisabled())) {
-			throw new Error('the vendor switch is on while Marketing is off');
-		}
-	});
-	await step('dialog saves a category and a vendor', async () => {
-		await waitForChecked('Marketing', ui.dialogSwitch, false);
-		await toggle(ui.dialogSwitch);
-		await waitForChecked('Marketing', ui.dialogSwitch, true);
+		await expect(
+			ui.banner.getByRole('link', { name: 'X Pixel privacy policy' })
+		).toHaveAttribute('href', 'https://x.com/privacy');
+		await waitForChecked('Marketing', ui.marketing, false);
+		await waitForChecked('X Pixel', ui.vendorSwitch, false);
+		// A single vendor can be allowed while the rest stay off.
+		await toggle(ui.vendorSwitch);
+		await waitForChecked('X Pixel', ui.vendorSwitch, true);
+		await toggle(ui.vendorSwitch);
+		await waitForChecked('Marketing', ui.marketing, false);
+		await toggle(ui.marketing);
+		await waitForChecked('Marketing', ui.marketing, true);
 		await waitForChecked('X Pixel', ui.vendorSwitch, true);
 		await toggle(ui.vendorSwitch);
 		await waitForChecked('X Pixel', ui.vendorSwitch, false);
-		await ui.dialog.getByRole('button', { name: copy.save }).click();
-		await ui.dialog.waitFor({ state: 'hidden' });
+	});
+	await step('banner saves a category and a vendor', async () => {
+		await choose(
+			fixture,
+			ui.banner.getByRole('button', { name: copy.save }),
+			true
+		);
 		await ui.banner.waitFor({ state: 'hidden' });
 		await ui.embed.waitFor();
 		await waitForConsentCookie(context);
 	});
-	await step('trigger reopens the dialog', async () => {
+	await step('the toolbar reopens the saved choices after reload', async () => {
+		await page.reload();
+		await ui.embed.waitFor();
 		await ui.trigger.click();
-		await ui.dialog.waitFor();
-		await waitForChecked('Marketing', ui.dialogSwitch, true);
+		await ui.settings.waitFor();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await waitForChecked('Marketing', ui.marketing, true);
 		await ui.vendors.click();
 		await waitForChecked('X Pixel', ui.vendorSwitch, false);
 	});
-	await step('close button closes the dialog', async () => {
-		await ui.dialog.getByRole('button', { name: copy.close }).click();
-		await ui.dialog.waitFor({ state: 'hidden' });
+	await step('close discards unsaved changes', async () => {
+		await toggle(ui.marketing);
+		await waitForChecked('Marketing', ui.marketing, false);
+		await ui.settings.getByRole('button', { name: copy.close }).click();
+		await ui.settings.waitFor({ state: 'hidden' });
 	});
-	await step('Escape closes the dialog', async () => {
+	await step('Escape closes the reopened banner', async () => {
 		await ui.trigger.click();
-		await ui.dialog.waitFor();
-		await pressEscapeInside(ui.dialog);
+		await ui.settings.waitFor();
+		await waitForChecked('Marketing', ui.marketing, true);
+		await pressEscapeInside(ui.settings);
 	});
-	await step(
-		'outside click leaves the dialog open and Escape closes it',
-		async () => {
-			await ui.trigger.click();
-			await ui.dialog.waitFor();
-			await clickOutside(page, 'dialog', ui.dialog);
-			await page.keyboard.press('Escape');
-			await ui.dialog.waitFor({ state: 'hidden' });
-		}
-	);
-	await step('dialog withdraws consent and the page reloads', async () => {
+	await step('withdrawal reloads the page', async () => {
 		await ui.trigger.click();
-		await ui.dialog.waitFor();
-		await waitForChecked('Marketing', ui.dialogSwitch, true);
-		await toggle(ui.dialogSwitch);
-		await waitForChecked('Marketing', ui.dialogSwitch, false);
-		// Revoking a granted category reloads the page once the save settles
-		// (`reloadOnConsentRevoked`). Clicking the gate before then races it.
+		await ui.settings.waitFor();
+		await waitForChecked('Marketing', ui.marketing, true);
+		await toggle(ui.marketing);
+		await waitForChecked('Marketing', ui.marketing, false);
+		// Wait for reloadOnConsentRevoked before clicking the gate.
 		const reloaded = page.waitForEvent('load');
-		await ui.dialog.getByRole('button', { name: copy.save }).click();
+		await choose(
+			fixture,
+			ui.settings.getByRole('button', { name: copy.save }),
+			false
+		);
 		await reloaded;
 		await ui.gateButton.waitFor();
 		await ui.embed.waitFor({ state: 'hidden' });
 	});
-	await step('gate asks for consent', async () => {
-		await ui.gateButton.click();
-		await ui.dialog.waitFor();
-		await ui.dialog.getByRole('button', { name: copy.acceptAll }).click();
-		await ui.dialog.waitFor({ state: 'hidden' });
+	await step('gate grants Marketing consent', async () => {
+		await choose(fixture, ui.gateButton, true);
 		await ui.embed.waitFor();
 	});
 	await step('return visit keeps consent', async () => {
@@ -322,11 +363,15 @@ const dialogJourney = async (page: Page, url: string) => {
 };
 
 /** First visit: reject from the banner, and the gate stays closed after a reload. */
-const rejectJourney = async (page: Page, url: string) => {
+const rejectJourney: Journey = async (page, url, fixture) => {
 	const ui = elements(page);
 	await step('banner rejects', async () => {
 		await page.goto(url);
-		await ui.banner.getByRole('button', { name: copy.rejectAll }).click();
+		await choose(
+			fixture,
+			ui.banner.getByRole('button', { name: copy.rejectAll }),
+			false
+		);
 		await ui.banner.waitFor({ state: 'hidden' });
 		await ui.gateButton.waitFor();
 	});
@@ -339,50 +384,66 @@ const rejectJourney = async (page: Page, url: string) => {
 	});
 };
 
-/** The InthProvider renders ConsentSheet in place of ConsentDialog. */
-const sheetJourney = async (page: Page, url: string) => {
+/** Optional shadcn containers are for apps with a custom first layer. */
+const customJourney: Journey = async (page, url, fixture) => {
 	const ui = elements(page);
-	await step('banner opens the sheet', async () => {
+	const dialog = page.getByRole('dialog', { name: copy.preferences });
+	const marketing = dialog.getByRole('switch', { name: copy.marketing });
+	await step('the toolbar opens custom settings', async () => {
+		await page.setViewportSize({ height: 568, width: 320 });
 		await page.goto(url);
-		await ui.banner.getByRole('button', { name: copy.customize }).click();
-		await ui.dialog.waitFor();
-		await expect(ui.dialog).toHaveAccessibleDescription(/\S/u, { timeout });
+		await ui.trigger.click();
+		await dialog.waitFor();
+		await expect(dialog).toHaveAccessibleDescription(/\S/u, { timeout });
+		await expect(dialog.getByText('Always on', { exact: true })).toBeVisible();
+		await dialog.getByRole('button', { name: copy.vendors }).click();
+		const vendor = dialog.getByRole('switch', { name: copy.allowVendor });
+		await toggle(vendor);
+		await waitForChecked('X Pixel', vendor, true);
+		await checkWidth(dialog);
+		await expect(
+			dialog.getByRole('button', { name: copy.save })
+		).toBeInViewport({ ratio: 1 });
+		await toggle(vendor);
+		await waitForChecked('Marketing', marketing, false);
 		await checkBranding(
-			'sheet',
-			ui.dialog.getByRole('link', { name: copy.branding })
+			'custom settings',
+			dialog.getByRole('link', { name: copy.branding })
 		);
 	});
-	await step('sheet saves a switch', async () => {
-		await toggle(ui.dialogSwitch);
-		await waitForChecked('Marketing', ui.dialogSwitch, true);
-		await ui.dialog.getByRole('button', { name: copy.save }).click();
-		await ui.dialog.waitFor({ state: 'hidden' });
+	await step('custom settings save a switch', async () => {
+		await toggle(marketing);
+		await waitForChecked('Marketing', marketing, true);
+		await choose(
+			fixture,
+			dialog.getByRole('button', { name: copy.save }),
+			true
+		);
+		await dialog.waitFor({ state: 'hidden' });
 		await ui.embed.waitFor();
 	});
-	await step('trigger opens the sheet and close button closes it', async () => {
+	await step('closing settings discards edits', async () => {
 		await ui.trigger.click();
-		await ui.dialog.waitFor();
-		await ui.dialog.getByRole('button', { name: copy.close }).click();
-		await ui.dialog.waitFor({ state: 'hidden' });
-	});
-	await step('Escape closes the sheet', async () => {
+		await dialog.waitFor();
+		await toggle(marketing);
+		await waitForChecked('Marketing', marketing, false);
+		await dialog.getByRole('button', { name: copy.close }).click();
+		await dialog.waitFor({ state: 'hidden' });
 		await ui.trigger.click();
-		await ui.dialog.waitFor();
-		await pressEscapeInside(ui.dialog);
+		await dialog.waitFor();
+		await waitForChecked('Marketing', marketing, true);
+		await pressEscapeInside(dialog);
 	});
-	await step(
-		'outside click leaves the sheet open and Escape closes it',
-		async () => {
-			await ui.trigger.click();
-			await ui.dialog.waitFor();
-			await clickOutside(page, 'sheet', ui.dialog);
-			await page.keyboard.press('Escape');
-			await ui.dialog.waitFor({ state: 'hidden' });
-		}
-	);
+	await step('outside click closes non-blocking settings', async () => {
+		await ui.trigger.click();
+		await dialog.waitFor();
+		await dialog
+			.getByRole('button', { name: copy.close })
+			.click({ trial: true });
+		await page.mouse.click(5, 5);
+		await dialog.waitFor({ state: 'hidden' });
+	});
 };
-
-type Journey = (page: Page, url: string) => Promise<void>;
 
 /** Runs a journey in a fresh browser context. Returns why it failed. */
 const runJourney = async (
@@ -397,7 +458,7 @@ const runJourney = async (
 	const errors = watchErrors(context);
 	const page = await context.newPage();
 	try {
-		await journey(page, url);
+		await journey(page, url, fixture);
 		if (errors.length > 0) {
 			return `${label}: errors in the browser console:\n  ${errors.join('\n  ')}`;
 		}
@@ -426,7 +487,11 @@ const serve = async (
 	const bin = (name: string) =>
 		path.join(fixture.dir, 'node_modules/.bin', name);
 	const tool = fixture.framework === 'next' ? bin('next') : bin('vite');
-	if (!(await run(tool, ['build'], fixture.dir, fixture.log))) {
+	const env = {
+		NEXT_PUBLIC_INTH_PROJECT_URL: fixture.projectUrl,
+		VITE_INTH_PROJECT_URL: fixture.projectUrl,
+	};
+	if (!(await run(tool, ['build'], fixture.dir, fixture.log, env))) {
 		return [`${variant}: production build failed`];
 	}
 	const port = await freePort();
@@ -442,7 +507,7 @@ const serve = async (
 					'127.0.0.1',
 				];
 	const url = `http://127.0.0.1:${port}/`;
-	const stop = await start(tool, serveArgs, fixture.dir, fixture.log, url);
+	const stop = await start(tool, serveArgs, fixture.dir, fixture.log, url, env);
 	try {
 		return await check(url);
 	} finally {
@@ -451,8 +516,7 @@ const serve = async (
 };
 
 /**
- * Builds the fixture twice, once with the dialog and once with the sheet,
- * and runs the journeys against each production server.
+ * Exercises the default install and each standalone settings container.
  *
  * @returns Why each failed journey failed. Empty when all passed.
  */
@@ -460,9 +524,9 @@ export const checkInBrowser = async (
 	fixture: BrowserFixture,
 	browser: Browser
 ): Promise<string[]> => {
-	const failures = await serve(fixture, 'dialog', async (url) => {
+	const failures = await serve(fixture, 'banner', async (url) => {
 		const results = [
-			await runJourney(browser, url, dialogJourney, fixture, 'dialog'),
+			await runJourney(browser, url, bannerJourney, fixture, 'banner'),
 			await runJourney(browser, url, rejectJourney, fixture, 'reject'),
 		];
 		// The React fixture renders in the browser only.
@@ -481,26 +545,28 @@ export const checkInBrowser = async (
 	});
 
 	const provider = readFileSync(fixture.provider, 'utf8');
-	// Swaps the dialog for the sheet and keeps the dialog trigger.
-	const withSheet = provider
-		.replace(/\bConsentDialog\b/gu, 'ConsentSheet')
-		.replace(/\/consent-dialog"/gu, '/consent-sheet"');
-	writeFileSync(fixture.provider, withSheet);
-	try {
-		failures.push(
-			...(await serve(fixture, 'sheet', async (url) => {
+	// A custom app has its own prompt and a persistent settings button.
+	for (const variant of ['dialog', 'sheet']) {
+		try {
+			const component = variant === 'sheet' ? 'ConsentSheet' : 'ConsentDialog';
+			edit(fixture.provider, /\bConsentBanner\b/gu, component);
+			edit(fixture.provider, '/consent-banner"', `/consent-${variant}"`);
+			edit(fixture.provider, 'showWhen="after-consent"', 'showWhen="always"');
+			// oxlint-disable-next-line no-await-in-loop -- One build at a time in the same project.
+			const problems = await serve(fixture, variant, async (url) => {
 				const result = await runJourney(
 					browser,
 					url,
-					sheetJourney,
+					customJourney,
 					fixture,
-					'sheet'
+					variant
 				);
 				return result ? [result] : [];
-			}))
-		);
-	} finally {
-		writeFileSync(fixture.provider, provider);
+			});
+			failures.push(...problems);
+		} finally {
+			writeFileSync(fixture.provider, provider);
+		}
 	}
 	return failures;
 };

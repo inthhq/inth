@@ -54,6 +54,7 @@ import {
 	shouldGroupConsentChunks,
 } from './chunk-groups';
 import type {
+	ConsentChunkGroup,
 	ConsentChunkGroupsBuild,
 	ConsentChunkGroupsConfig,
 	ConsentManifestConfigContext,
@@ -165,12 +166,10 @@ export interface ConsentManifestPluginDefaults {
 	 */
 	adviseHostedForLocation?: boolean;
 	/**
-	 * Whether to add {@link CONSENT_CHUNK_GROUP} in Rolldown client builds.
-	 * Defaults to `true` for client-rendered apps (always skipped for
-	 * server-rendered apps). Pass `false` when the adapter registers its own
-	 * first-load chunk plugin (such as `@inth/svelte/vite`).
+	 * Rolldown groups for client builds. Adapters can extend the default
+	 * {@link CONSENT_CHUNK_GROUPS} or pass `false` to manage their own chunks.
 	 */
-	consentChunkGroups?: boolean;
+	consentChunkGroups?: boolean | readonly ConsentChunkGroup[];
 	/**
 	 * Whether to attach Vue's Rolldown dialog-chunking hooks
 	 * (`options` / `outputOptions` from {@link createDialogChunkPlugin}).
@@ -303,6 +302,10 @@ export const createConsentManifestPlugin = (
 	options: ConsentManifestPluginOptions,
 	defaults: ConsentManifestPluginDefaults
 ): ConsentManifestPlugin => {
+	const chunkGroups =
+		typeof defaults.consentChunkGroups === 'object'
+			? defaults.consentChunkGroups
+			: CONSENT_CHUNK_GROUPS;
 	const importers = ['@inth/sdk', ...(defaults.packages ?? [])];
 	const generatedIds = importers.map((name) => `${name}/generated`);
 	const { userConfigId } = defaults;
@@ -662,7 +665,7 @@ export const createConsentManifestPlugin = (
 			}
 			return {
 				...base,
-				...consentChunkGroupsConfig(userConfig, [...CONSENT_CHUNK_GROUPS]),
+				...consentChunkGroupsConfig(userConfig, [...chunkGroups]),
 			};
 		},
 		configResolved: (config: ManifestPluginConfig) => {
@@ -704,7 +707,7 @@ export const createConsentManifestPlugin = (
 				typeof rendered === 'function'
 			) {
 				// Server-rendered adapters keep their framework's chunking.
-				dropConsentChunkGroup(config);
+				dropConsentChunkGroup(config, chunkGroups);
 			}
 			if (serverRendered && options.initPrefetch) {
 				logger().warn(
