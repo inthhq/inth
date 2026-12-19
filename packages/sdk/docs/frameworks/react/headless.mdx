@@ -4,30 +4,39 @@ description: Build a custom React consent banner or embed gate with @inth/react/
 group: frameworks
 ---
 
-Build a fully custom consent banner or embed gate in React using hooks from `@inth/react/headless`.
+Use your own React banner while Inth handles policy decisions and stores
+each visitor's choice.
 
 <SdkDemo name="headless-bar" />
 
 ## When to go headless
 
-<import src="../../shared/react/headless.mdx#when-to-go-headless" />
-
-Check for an active policy before rendering custom surfaces. `useModel()` from `@inth/react` returns `null` before a rule resolves and `'none'` when no consent UI is owed; the built-in components render nothing in both states.
+Choose headless hooks for custom markup. For colors, copy or layout,
+[customize the built-in banner](/docs/frameworks/react/customize).
 
 ## Minimal example
 
-Headless hooks read the runtime from the nearest `InthProvider` from `@inth/react`. Render this banner inside `InthProvider` with `<ConsentBanner showPrompt={false} />` and a persistent preferences link mounted. `showPrompt={false}` hands the first layer to your banner, and the stock banner still shows settings when `openDialog()` or the link reopens it:
+In the [React quickstart](/docs/frameworks/react/quickstart), import `Banner`
+from `./consent-banner` in `src/consent.tsx`. Inside `InthProvider`, replace
+`<ConsentBanner />` with `<Banner />` and `<ConsentBanner showPrompt={false} />`.
+Keep `PrivacyChoicesLink` so visitors can reopen settings.
 
 <include src="../../shared/examples/react/headless-banner.mdx" />
+
+Under an opt-in policy, click **Reject All**. Reload, open the footer
+privacy link and check that **Analytics** is off.
+[Check the hosted record](/docs/guides/verify-consent#check-the-hosted-record)
+for the refusal and policy.
+
+## Render the actions for each policy
 
 <import src="../../shared/react/headless.mdx#banner-api" />
 
 ## Build a custom consent gate
 
-<import src="../../shared/react/headless.mdx#consent-gate" />
+Render `VideoGate` inside `InthProvider` around a video iframe. The hook
+waits for hydration and marketing permission before loading the video.
 
 <include src="../../shared/examples/react/headless-consent-gate.mdx" />
-
-Render `VideoGate` inside `InthProvider` around a third-party embed such as a YouTube `iframe`.
 
 <import src="../../shared/react/headless.mdx#consent-gate-api" />

@@ -1,4 +1,4 @@
-# @inth/react: React cookie banner and cookie consent components
+# @inth/react: Cookie consent for React
 
 <p>
 <a href="https://www.npmjs.com/package/@inth/react"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/npm/%40inth%2Freact.svg?variant=outline&mode=dark"><img src="https://shieldcn.dev/npm/%40inth%2Freact.svg?variant=outline&mode=light" alt="Latest NPM Version"></picture></a>
@@ -8,22 +8,18 @@
 <a href="https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Freact"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=dark"><img src="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=light" alt="Made by Inth"></picture></a>
 </p>
 
-React cookie banner and preference center for React 18 and 19, with consent-gated scripts. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.
+Use `ConsentBanner` or [your own React controls](https://inth.com/docs/sdk/react/headless#minimal-example) inside `InthProvider`. Inth runs the database and stores each choice with the regional policy that applied.
 
-## Key features
+## Check a hosted consent record
 
-- Works with React 18 and 19, including React Server Components through `use client` entry points
-- Prebuilt `ConsentBanner` that shows the first prompt and unfolds in place into the preference center, with a theme system
-- Headless hooks and compound components for a fully custom design
-- Analytics, ads, and pixels follow each visitor's choice through `@inth/integrations`, including Google Tag Manager, Google Consent Mode v2, GA4, Meta Pixel, and PostHog
-- IAB TCF 2.4 `IABConsentBanner` and hooks through the `@inth/react/iab` subpath
-- Translations for 53 languages through `@inth/react/translations/<language>`
+Under an opt-in policy, click **Reject All** in a private window. Find the refusal in your project’s [consent records](https://inth.com/docs/consent/guides/consent-records) and match the time and policy.
 
 ## Prerequisites
 
 - React 18 or 19
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com), or `testing()` for development and tests
+- For hosted records, use an [Inth project](https://inth.com/dashboard/sign-up?framework=react) or a CLI sandbox. Add your site to trusted origins. Claim a sandbox with `npx @inth/cli login` before production builds.
+- For local tests without a project, use `testing()` from `@inth/react/testing`. It sends no records and throws in production builds.
 
 ## Quick start
 
@@ -41,12 +37,12 @@ It selects or creates an Inth project, or starts a temporary 72-hour sandbox if 
 pnpm add @inth/react
 ```
 
-Components inject their own styles automatically, including IAB TCF components. Only Tailwind CSS 3 apps need a manual CSS import; see [stylesheets and CSS layers](https://inth.com/docs/sdk/customization/stylesheets).
+The components include their styles. For Tailwind CSS 3, [load the stylesheet yourself](https://inth.com/docs/sdk/customization/stylesheets).
 
 ## Usage
 
-1. Wrap your app in `InthProvider` with the project URL from your Inth dashboard
-2. Render `ConsentBanner` and `PrivacyChoicesLink` inside the provider, and mount it once for the life of the app
+1. Replace `https://your-project.inth.app` with your public project URL.
+2. Wrap your app in `Consent` above the router. Keep `PrivacyChoicesLink` in the footer. It appears when Inth manages consent and the policy offers settings or rights.
 
 ```tsx
 // src/consent.tsx
@@ -66,17 +62,22 @@ export function Consent({ children }: { children: ReactNode }) {
 }
 ```
 
-3. For the full setup, see the [React quickstart](https://inth.com/docs/sdk/react/quickstart)
-
-## Store consent records on Inth
-
-[Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40inth%2Freact) keeps your policies and consent records. You get policy storage, consent records, audit history, and a dashboard, with no database or server to run. Set the project URL from your Inth dashboard as `projectUrl`.
-
-For local development, previews, and tests, `testing()` keeps choices in the browser and sends no consent records. It throws in production builds.
+3. Use an opt-in policy with a link that opens settings. After a refusal, reload and open the footer link. Optional categories should still be off. For a custom banner, keep `<ConsentBanner showPrompt={false} />` for settings.
+4. Follow the [React quickstart](https://inth.com/docs/sdk/react/quickstart) to block PostHog until the visitor allows analytics.
 
 ## Documentation
 
 See the [documentation](https://inth.com/docs/sdk/react/quickstart) for guides, API reference, and examples.
+
+## Verify your integration
+
+[Check the saved choice](https://inth.com/docs/sdk/guides/verify-consent#check-the-hosted-record) in the project you connected.
+
+## Customize your setup
+
+- [Style the banner](https://inth.com/docs/sdk/react/customize) with theme tokens and slots.
+- [Gate analytics, ads and pixels](https://inth.com/docs/sdk/react/scripts) with `@inth/integrations`.
+- Import translations from `@inth/react/translations/<language>` and IAB TCF components from `@inth/react/iab`.
 
 ## Docs for AI agents
 

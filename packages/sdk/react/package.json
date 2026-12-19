@@ -1,7 +1,7 @@
 {
 	"name": "@inth/react",
 	"version": "1.0.11",
-	"description": "React cookie consent banner and preference center for Inth, with a folding consent banner, headless hooks, and consent-gated scripts for React 18 and 19.",
+	"description": "Add a cookie banner or your own consent UI to React 18 or 19 with regional policies and consent records hosted by Inth.",
 	"keywords": [
 		"banner",
 		"ccpa",

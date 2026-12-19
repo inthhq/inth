@@ -1,21 +1,15 @@
-# React (Vite)
+# React with Vite
 
-The smallest Inth setup for a client-rendered React app built with Vite: the
-stock consent banner and dialog, a "Privacy settings" link, and PostHog loaded
-only after the visitor allows measurement. The browser asks your Inth
-project's `/init` for each visitor's policy, and the backend picks it from the
-visitor's location.
+This example uses `@inth/react` to hold PostHog until the visitor allows
+analytics. Inth hosts the policy and records each choice.
 
-- `vite.config.ts` adds `consentManifest`, which adds an inline script to
-  `index.html` that starts the `/init` request while the app's JavaScript
-  downloads.
-- `src/consent.tsx` mounts `InthProvider` with the backend URL from
-  `VITE_INTH_PROJECT_URL`, PostHog, the banner, the dialog and the link.
-- `src/main.tsx` wraps the app in `Consent`.
+For your own app, run `npx @inth/cli init` in the app directory and follow
+the [React quickstart](https://inth.com/docs/sdk/react/quickstart).
 
-## Run it
+## 1. Run the example
 
-From the repository root:
+Run these commands from the repository root. The example uses the demo
+project in `.env`.
 
 ```sh
 pnpm install
@@ -23,16 +17,28 @@ pnpm sdk:build
 bun run --cwd examples/react dev
 ```
 
-The app's `.env` points it at the `https://example-inth.inth.app` demo Inth
-project. The browser asks it for each visitor's policy on every page load, so
-policy edits in the project apply without a rebuild. To use your own project,
-set `VITE_INTH_PROJECT_URL` in `.env.local` to its backend URL and add the
-app's origin to its trusted origins.
+## 2. Connect a test project
 
-Vite writes the backend URL into the bundle, so rebuild after changing it.
+Set `VITE_INTH_PROJECT_URL` in `examples/react/.env.local` to your project's
+URL. Add the app's origin to trusted origins. Replace `phc_your_project_key`
+in `src/consent.tsx` with your PostHog test key and restart Vite.
 
-Replace `phc_your_project_key` in `src/consent.tsx` with your PostHog project
-key.
+`vite.config.ts` starts the policy request while the page loads.
+`src/main.tsx` wraps the app in `Consent`. To [use your own banner](https://inth.com/docs/sdk/react/headless#minimal-example),
+render it inside `InthProvider` in `src/consent.tsx`. Keep
+`<ConsentBanner showPrompt={false} />` for settings and `PrivacyChoicesLink`
+in the footer.
 
-The [React quickstart](https://inth.com/docs/frameworks/react/quickstart)
-walks through each file.
+## 3. Check a refusal
+
+The footer link appears when Inth manages consent and the active policy
+offers settings or privacy rights. For this test, use an opt-in policy with
+analytics settings and a generic privacy link. A link that names a right
+exercises that right.
+
+1. Open a private window and click **Reject All**. Reload and check that
+   **Network** shows no requests to `posthog.com`.
+2. In your project's [consent records](https://inth.com/docs/consent/guides/consent-records),
+   match the refusal to your test time and policy.
+3. Open settings from the footer. Enable **Analytics** and save. PostHog
+   loads and the same subject now has a grant.
