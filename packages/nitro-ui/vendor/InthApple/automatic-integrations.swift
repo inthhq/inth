@@ -348,8 +348,9 @@ final class AutomaticIntegrations: @unchecked Sendable {
         if ObjC.responds(lib, "registerSessionReadyListener:") {
             return unsupported(
                 id,
-                "AppsFlyer iOS SDK 7 starts sessions from its session-ready listener, which Inth does not drive. "
-                    + "Use AppsFlyer iOS SDK 6, or AppsFlyerIntegration with your own closures."
+                "AppsFlyer iOS SDK 7 is not supported. "
+                    + "The manual helper does not wait for the session-ready listener before calling start. "
+                    + "Use AppsFlyer iOS SDK 6.16 to 6.x."
             )
         }
         guard let setStopped = ObjC.instanceMethod(lib, "setIsStopped:", ObjC.SendBool.self),
