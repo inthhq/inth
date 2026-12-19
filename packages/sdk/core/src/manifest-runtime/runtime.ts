@@ -11,7 +11,6 @@ import {
 	categoryConditionNames,
 	isCategoryName,
 } from '../modules/script-loader/category-condition';
-import { hasForm } from '../modules/script-loader/form-presence';
 import { mapConsentState } from './consent-mapping';
 import { RUNTIME_VALUE_KIND } from './types';
 import type { ManifestStep, ResolvedManifest, RuntimeValue } from './types';
@@ -741,10 +740,7 @@ const manifestServerStart = function manifestServerStart(
 	manifestOnBeforeLoad: Script['onBeforeLoad'],
 	inlineStepsStart: InlineStepsStart | undefined
 ): Script['serverStart'] {
-	if (
-		resolvedManifest.waitForFormId !== undefined ||
-		!(resolvedManifest.loadScript && inlineStepsStart)
-	) {
+	if (!(resolvedManifest.loadScript && inlineStepsStart)) {
 		return;
 	}
 	return (info, started) =>
@@ -800,29 +796,6 @@ const mappedConsentCategories = (
 	return categories.length > 0 ? categories : undefined;
 };
 
-// Certify removes its bootstrap tag after starting. A stopped recording
-// cannot resume in the same document, even when permission returns.
-const certifyStarted = (): boolean =>
-	typeof window !== 'undefined' &&
-	Boolean(
-		(window as Window & { trustedForm?: { lock?: unknown } }).trustedForm?.lock
-	);
-
-// Older npm hosts understand callbackOnly but ignore waitForFormId. Keep
-// the same predicate across rerenders so a pending download is not replaced.
-const certifyGuards = new Map<string, () => boolean>();
-const certifyGuard = (id: string | undefined) => {
-	if (!id || typeof document === 'undefined') {
-		return true;
-	}
-	let guard = certifyGuards.get(id);
-	if (!guard) {
-		guard = () => !hasForm(id) || certifyStarted();
-		certifyGuards.set(id, guard);
-	}
-	return guard;
-};
-
 const manifestToScript = function manifestToScript(
 	resolvedManifest: ResolvedManifest,
 	inlineStepsStart: InlineStepsStart | undefined
@@ -873,7 +846,6 @@ const manifestToScript = function manifestToScript(
 		target: resolvedManifest.target,
 		vendor: resolvedManifest.vendor,
 		vendorDetails: resolvedManifest.vendorDetails,
-		waitForFormId: resolvedManifest.waitForFormId,
 	};
 
 	if (
@@ -920,10 +892,6 @@ const manifestToScript = function manifestToScript(
 				}
 			);
 		};
-	}
-
-	if (resolvedManifest.vendor === 'trusted-form') {
-		script.callbackOnly = certifyGuard(resolvedManifest.waitForFormId);
 	}
 
 	script.serverStart = manifestServerStart(

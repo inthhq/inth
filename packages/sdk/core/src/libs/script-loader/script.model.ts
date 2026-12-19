@@ -264,9 +264,6 @@ export interface ScriptFields {
 	 */
 	callbackOnly?: boolean | (() => boolean);
 
-	/** Wait for this form in the current document before starting the script. */
-	waitForFormId?: string;
-
 	/**
 	 * Keep the element after consent is revoked. `true` also keeps pending
 	 * downloads; `'loaded'` keeps only elements whose load event completed.

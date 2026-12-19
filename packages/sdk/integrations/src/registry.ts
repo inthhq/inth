@@ -265,16 +265,6 @@ export const builtInScriptIntegrations = [
 	},
 	{
 		consentCategory: 'marketing',
-		docsSlug: 'trusted-form',
-		hint: 'Record lead form interactions and attach a certificate to the submission',
-		integrationCategory: 'email-and-sms',
-		key: 'trustedForm',
-		label: 'TrustedForm Certify',
-		packageSubpath: 'trusted-form',
-		vendor: 'trusted-form',
-	},
-	{
-		consentCategory: 'marketing',
 		docsSlug: 'attentive',
 		hint: 'SMS and email signup units with on-site event tracking',
 		integrationCategory: 'email-and-sms',

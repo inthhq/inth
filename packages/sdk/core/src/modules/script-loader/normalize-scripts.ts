@@ -113,7 +113,6 @@ export const hasSameResource = (previous: Script, next: Script): boolean => {
 		'src',
 		'textContent',
 		'callbackOnly',
-		'waitForFormId',
 		'anonymizeId',
 		'target',
 		'async',

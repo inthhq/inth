@@ -117,7 +117,10 @@ export const matchesStoredRequestContext = function matchesStoredRequestContext(
 	stored: SSRInitRequestContext,
 	matcher: RuntimeRequestContextMatcher
 ): boolean {
-	if (stored.projectUrl !== matcher.projectUrl) {
+	if (
+		stored.projectUrl !== matcher.projectUrl ||
+		!matchesManifestLevel(stored)
+	) {
 		return false;
 	}
 
