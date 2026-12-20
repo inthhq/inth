@@ -35,7 +35,7 @@ npx @inth/cli init
 
 ## Add the dependencies
 
-Ensure `mavenCentral()` is enabled in `settings.gradle.kts`, then add the `0.1.0` artifacts in `app/build.gradle.kts` (omit `inth-consent-ui` for [custom UI](/docs/frameworks/android/headless)):
+Enable `mavenCentral()` in `settings.gradle.kts`. For Inth's stock screens or [headless Compose blocks](/docs/frameworks/android/headless), add both dependencies to `app/build.gradle.kts`:
 
 {/* example: fragment */}
 
@@ -43,6 +43,8 @@ Ensure `mavenCentral()` is enabled in `settings.gradle.kts`, then add the `0.1.0
 implementation("com.inth:inth-android:0.1.0")
 implementation("com.inth:inth-consent-ui:0.1.0")
 ```
+
+`inth-consent-ui` provides `HeadlessConsentPrompt` and `ConsentGate`. Omit it only if you use the Android APIs directly without any of Inth's Compose components.
 
 Keep `inth-core`, `inth-android`, and `inth-consent-ui` on the same version.
 

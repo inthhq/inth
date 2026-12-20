@@ -28,10 +28,15 @@ and a permanent privacy-settings action.
 | --- | --- |
 | `com.inth:inth-core` | Kotlin/JVM consent engine. Policy, storage contracts, IAB authority and synchronous gates, without Android or UI dependencies. |
 | `com.inth:inth-android` | Android installation, protected storage, HTTP transport and foreground/reconnect services. Exposes core types. |
-| `com.inth:inth-consent-ui` | Optional Compose screens and a ViewModel-owned presenter. |
+| `com.inth:inth-consent-ui` | Stock screens, headless Compose blocks and a ViewModel-owned presenter. |
+
+Add `inth-consent-ui` alongside `inth-android` for stock screens or headless
+Compose blocks such as `HeadlessConsentPrompt` and `ConsentGate`. If you call
+the Android APIs directly without Inth's Compose components, you need only
+`inth-android`.
 
 Use the same native version for all three modules (`0.1.0` on Maven Central);
-RN's npm version is separate. An app with its own UI needs only `inth-android`.
+RN's npm version is separate.
 Native [Maven artifact preparation](../sdk/docs/internal/android-artifacts.md)
 and [publication setup](../sdk/docs/internal/mobile-releases.md) are maintainer
 instructions.
