@@ -23,7 +23,7 @@ Swift apps can use the core and platform services without the stock UI. Kotlin a
 
 | App type | Start here | What you add |
 | --- | --- | --- |
-| Kotlin with Compose | [Android quickstart](/docs/frameworks/android/quickstart) | Core and Android artifacts, plus optional Compose screens |
+| Kotlin with Compose | [Android quickstart](/docs/frameworks/android/quickstart) | Android artifact, plus the UI artifact for stock screens or headless Compose blocks |
 
 Kotlin apps can use the core and platform services without the stock UI. Swift apps use the Swift SDK, React Native and Expo apps use `@inth/react-native`, and NitroUI apps use `@inth/nitro-ui`; each has its own section of these docs.
 
@@ -66,7 +66,7 @@ Add `https://github.com/inthhq/inth-swift` (`from: "0.1.0"`) with Swift Package 
 
 ## Install the Android artifacts
 
-Resolve `com.inth:inth-core:0.1.0`, `com.inth:inth-android:0.1.0`, and (for stock screens) `com.inth:inth-consent-ui:0.1.0` from Maven Central (`mavenCentral()`). Keep all three artifacts on the same version.
+Add `com.inth:inth-android:0.1.0` from Maven Central (`mavenCentral()`). It includes `com.inth:inth-core:0.1.0` as a dependency. For stock screens or headless Compose blocks, also add `com.inth:inth-consent-ui:0.1.0`. Keep all three artifacts on the same version.
 
 </section>
 
