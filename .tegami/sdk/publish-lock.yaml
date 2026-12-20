@@ -1,82 +1,478 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Keep form input when importing the React banner from a subpath\n\nPages that import `ConsentBanner` from `@inth/react/consent-banner` or `@inth/react/components/consent-banner` now keep the server-rendered banner and any text visitors enter before hydration.\n"
-    filename: 2026-12-15-react-banner-subpaths.md
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Preserve URL fragments when appending consent query parameters\n\nCross-origin consent init requests and Google Additional Consent provider list requests now insert query parameters before any `#fragment`, so SDK identity and filter parameters are always sent to the server.\n"
+    filename: 2026-12-15-preserve-url-fragments-on-query-append.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Speed up repeat server renders with a bundled manifest\n\nOn a warm server, `firstPaintForRequest` validates a generated consent snapshot once and reuses the policy table across renders. It still checks expiry and resolves each visitor's consent separately. If the snapshot fails validation, the server requests the runtime manifest.\n\nThe generated snapshot and the nested policy data it shares with the server's first-paint result are now read-only. Use `structuredClone()` to copy either value before editing it.\n"
+    filename: 2026-12-15-reuse-server-snapshots.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Wait for language and age changes during startup\n\nIf you change the language or age as the first consent policy appears, initialization now waits for the updated policy before reporting success.\n"
+    filename: 2026-12-15-startup-refresh.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Save early choices on custom Angular banners\n\nServer-rendered Angular apps now record Accept all and Reject all on custom banners even if the consent engine is still loading. If the policy changes before the engine starts, the banner asks again.\n"
+    filename: 2026-12-16-angular-custom-banner.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Save choices on late-loading Astro banners\n\nOn cached Astro pages, Accept all and Reject all now save the visitor’s choice even when the `<ConsentBannerDeferred />` server island arrives after the consent client starts.\n"
+    filename: 2026-12-16-astro-deferred-banner.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Fix cache errors when building the browser SDK from source\n\nParallel builds of the browser SDK now keep separate Rspack caches for each script. This prevents cache write errors during local builds. The published scripts and types are unchanged.\n"
+    filename: 2026-12-16-browser-build-cache.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Verify choices from your own consent UI\n\nThe React and Next.js guides show how to use your own banner or button and confirm that the visitor's choice reached the right Inth project.\n"
+    filename: 2026-12-16-check-hosted-consent.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Fix React warnings on client-rendered pages\n\nReact no longer warns about empty scripts when Next.js or TanStack Start mounts `InthProvider` in the browser. This also fixes the warning for Next.js `deferConsent()` islands. Server-rendered scripts still run before hydration.\n\nReact 19.3 also no longer warns about a skipped `use()` call when the consent engine finishes loading.\n"
+    filename: 2026-12-16-client-script-placeholder.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Open Privacy settings on the first click after a banner choice\n\nOn sites that use the hosted script, visitors can open Privacy settings as soon as they choose Accept all or Reject all. The SDK records the choice once and shows it in the dialog, even if visitors click while the consent engine is still loading.\n"
+    filename: 2026-12-16-hosted-privacy-settings.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Keep Privacy settings open after a banner choice\n\nVisitors can open Privacy settings immediately after choosing Accept all or Reject all. If the banner is still loading, recording that choice no longer closes the settings they just opened.\n"
+    filename: 2026-12-16-keep-privacy-settings-open.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Keep interactive banner UI out of Nuxt's initial client bundle\n\n`@inth/nuxt` now separates the first-paint snapshot mapper and session stylesheet helper from the interactive surface controller, settings parts, and English fallback dictionary, and provides a lightweight synchronous first-paint surface stub until the deferred consent engine loads. Standalone privacy links and pre-engine right triggers continue to hydrate without flashing or unmounting, while reducing initial client JavaScript competing with above-the-fold images on mobile.\n"
+    filename: 2026-12-16-nuxt-defer-first-paint-ui.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Defer live consent session creation on untouched Nuxt pages\n\n`@inth/nuxt` now attaches `serverInitOf(paint)` to per-request server first-paint payloads, opts Vue's manifest contract into `deferOnCleanFirstPaint`, and awaits the runtime's own initial `init` instead of calling `init()` a second time. Untouched eligible pages resolve policy without downloading `session-core`, while first-layer Accept/Reject taps apply synchronously through `commitDeferredFirstPaintTap` and wake the live session in the background to persist the choice, and Customize/toggle/Save actions stage locally until the waking session attaches.\n"
+    filename: 2026-12-16-nuxt-defer-idle-live-session.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Reopen privacy settings in React after a reload\n\nIn React apps that load the banner on demand, returning visitors can reopen privacy settings from the footer once the consent session is ready. Previously, settings could stay closed if the page skipped the initial prompt.\n"
+    filename: 2026-12-16-reopen-react-preferences.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Skip repeat downloads of unchanged consent manifests\n\nServer renders now check the ETag of a public runtime manifest before downloading it again. Overlapping requests on one Node.js instance can share the same read. Each render still resolves the visitor's policy separately.\n\nSvelteKit's `loadConsent` keeps reads through `event.fetch` separate because SvelteKit can add visitor headers. Use an absolute project URL to share a public manifest across renders.\n\nIf a manifest requires revalidation and the origin cannot confirm the expired copy, the SDK falls back to hosted init. Treat policy data on the server's first paint as read-only.\n\nThe SDK still supports manifest runtime level 1. It skips integrations that require a newer runtime.\n"
+    filename: 2026-12-16-revalidate-server-manifests.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Show the privacy settings link before the first choice\n\nSvelte and Vue apps with a static banner now show the policy's settings label while the consent engine is still loading. This fixes an error that prevented Svelte from rendering the link. If a visitor clicks it immediately after Accept all or Reject all, settings open with the choice saved once.\n"
+    filename: 2026-12-16-static-banner-settings.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Run the Nuxt consent route on the Nuxt 5 alpha\n\nOn Nuxt 5 with Nitro v3, `@inth/nuxt` built and rendered the banner, but its consent route returned HTTP 500 for `/v1/consent/init`, `/v1/consent/wording` and consent writes. The route now runs on Nuxt 5, and the module's server code no longer needs Nuxt's Nitro v2 compatibility layer, so the `NUXT_B9003` build warning is gone.\n\nTwo more things now hold on Nuxt 5: a runtime override of `NUXT_PUBLIC_INTH_ROUTE_PREFIX` or `NUXT_PUBLIC_INTH_MODE_TYPE` no longer reaches the browser, and a `projectUrl` that names a route of your own app is read in-process during the server render.\n\nNuxt 3 and 4 run the same server code as before. `@inth/nuxt` accepts Nuxt 5 prereleases as a peer and now installs `@nuxt/kit` 4.6 or later, which also works in a Nuxt 3 app.\n"
+    filename: 2026-12-17-nuxt-5-consent-route.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Load less JavaScript when a Nuxt page opens\n\n`@inth/nuxt` defers more of the consent UI and removes duplicate data from server-rendered pages. After priority images load, the browser gets a frame to paint them before the consent engine starts loading. You can still use the built-in components by name in dynamic templates.\n"
+    filename: 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Show the React toolbar in Vite production builds\n\nVite production builds that use `ConsentBannerTriggerToolbar` could load the toolbar before React DOM and leave the page blank. The React manifest plugin now keeps the React DOM entry available to both the app and the toolbar.\n"
+    filename: 2026-12-17-react-toolbar-vite-startup.md
+    v: 0.0.0
+  - content: "---\npackages:\n  group:sdk:\n    type: patch\n---\n\n### Fix PostCSS warnings in Nuxt production builds\n\nNuxt 4.5 can now minify the consent dialog stylesheet without warnings. The mobile footer keeps its default spacing, custom padding and safe-area inset.\n"
+    filename: 2026-12-19-nuxt-dialog-padding.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/angular
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/astro
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/sdk-browser
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/sdk-core
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/sdk-dev-tools
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/sdk-iab
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/integrations
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/nextjs
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/node
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/nuxt
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/react
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/sdk-schema
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/sdk
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/solid
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/svelte
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/tanstack-start
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/sdk-translations
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/sdk-ui
     updated: true
   - changelogIds:
-      - 2026-12-15-react-banner-subpaths.md
+      - 2026-12-15-preserve-url-fragments-on-query-append.md
+      - 2026-12-15-reuse-server-snapshots.md
+      - 2026-12-15-startup-refresh.md
+      - 2026-12-16-angular-custom-banner.md
+      - 2026-12-16-astro-deferred-banner.md
+      - 2026-12-16-browser-build-cache.md
+      - 2026-12-16-check-hosted-consent.md
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-hosted-privacy-settings.md
+      - 2026-12-16-keep-privacy-settings-open.md
+      - 2026-12-16-nuxt-defer-first-paint-ui.md
+      - 2026-12-16-nuxt-defer-idle-live-session.md
+      - 2026-12-16-reopen-react-preferences.md
+      - 2026-12-16-revalidate-server-manifests.md
+      - 2026-12-16-static-banner-settings.md
+      - 2026-12-17-nuxt-5-consent-route.md
+      - 2026-12-17-nuxt-trim-startup-and-paint-yield.md
+      - 2026-12-17-react-toolbar-vite-startup.md
+      - 2026-12-19-nuxt-dialog-padding.md
     id: npm:@inth/vue
     updated: true
 npm:packages:

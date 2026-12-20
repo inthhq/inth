@@ -1,6 +1,6 @@
 {
 	"name": "@inth/nextjs",
-	"version": "1.0.11",
+	"version": "1.0.12",
 	"description": "Add a Next.js cookie banner or your own UI to the App Router or Pages Router with regional policies and consent records hosted by Inth.",
 	"keywords": [
 		"app-router",
